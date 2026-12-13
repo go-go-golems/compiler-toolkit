@@ -16,7 +16,8 @@ import type { MidIR, Features, FuncType } from '@go-go-golems/ctk-mid';
 import { STAGES, afterLegalize, fromLegal, legalize, prepareRv32, toLegal } from '@go-go-golems/ctk-backend/rv32';
 import type { LegalRunner, LegalizeOptions, PrepareOptions, Split, Stage } from '@go-go-golems/ctk-backend/rv32';
 import { FuncInst, compile, invoke } from '../runtime.ts';
-import type { Compiled, Instance } from '../runtime.ts';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
+import type { Instance } from '../runtime.ts';
 
 /**
  * Call a function with legalized arguments; returns the legalized results. A function of the same instance runs
@@ -79,7 +80,7 @@ export class LegalModule implements LegalRunner {
 }
 
 /** compile for the RV32-legalization engine: the `compile` of runtime.ts, the IR passes, then legalize */
-export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts: LegalizeOptions & { prepare?: PrepareOptions } = {}): Compiled {
+export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts: LegalizeOptions & { prepare?: PrepareOptions } = {}): MidProgram {
   const c = compile(bytes, features, { unwind: false });
   prepareRv32(c.ir, opts.prepare);
   const legal = legalize(c.ir, opts);
@@ -93,7 +94,7 @@ export function compileRv32(bytes: Uint8Array, features: Features = WASM2, opts:
  * a script.
  */
 export const rv32Engine = (prepare: PrepareOptions = {}) => ({
-  compile: (bytes: Uint8Array, features: Features): Compiled => {
+  compile: (bytes: Uint8Array, features: Features): MidProgram => {
     const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.RV32_STAGE;
     if (env && !(STAGES as readonly string[]).includes(env)) throw new Error(`RV32_STAGE=${env}: stages are ${STAGES.join(', ')}`);
     return compileRv32(bytes, features, { upTo: env as Stage | undefined, prepare });

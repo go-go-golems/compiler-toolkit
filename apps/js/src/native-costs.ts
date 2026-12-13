@@ -50,7 +50,7 @@ export function nativeCalls(p: WholeProgram, expected: string, siteOf: (v: AnyVa
     const host = buildWasiHost(dir);
     const so = join(dir, 'program.so'), cg = join(dir, 'calls.cg');
     const sites = new Map<string, AnyValue>();
-    compileToSo({ module: p.shell, ir: p.ir.clone() }, so, dir, { x64CallSites: sites });
+    compileToSo({ module: p.module, ir: p.ir.clone() }, so, dir, { x64CallSites: sites });
     const code = readFileSync(so);
     const binary = createHash('sha256').update(code).digest('hex');
     const stdout = execFileSync('valgrind', ['--tool=callgrind', '--dump-instr=yes', '--dump-line=no', '--compress-pos=no',

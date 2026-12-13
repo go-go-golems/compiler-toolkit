@@ -58,13 +58,13 @@ export const NATIVE_DIR = join(tmpdir(), `ctk-js-native-${createHash('sha256').u
 
 /** Build a module as a shared object (the runtime and the host are built in `dir` once) and instantiate it in a host
  * process. */
-export function nativeInstance(mod: { shell: WasmModule; ir: ModuleOf<MidIR> }, dir: string = NATIVE_DIR): NativeInstance {
+export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> }, dir: string = NATIVE_DIR): NativeInstance {
   mkdirSync(dir, { recursive: true });
   buildRuntime(dir);
   const host = buildHost(dir);
   const work = mkdtempSync(join(tmpdir(), 'ctk-js-host-'));
   const so = join(work, 'program.so');
-  compileToSo({ module: mod.shell, ir: mod.ir.clone() }, so, dir, { target: hostTarget() });
+  compileToSo({ module: mod.module, ir: mod.ir.clone() }, so, dir, { target: hostTarget() });
   const req = join(work, 'req');
   const resp = join(work, 'resp');
   const made = spawnSync('mkfifo', [req, resp], { encoding: 'utf8' });

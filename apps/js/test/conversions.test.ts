@@ -77,7 +77,7 @@ function nativeCalls(x: ImageModule, calls: [fn: string, args: ('f64' | 'i32')[]
   buildRuntime(dir);
   const host = buildHost(dir);
   const so = join(dir, `conversions-${process.pid}.so`);
-  compileToSo({ module: x.shell, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
+  compileToSo({ module: x.module, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
   const name = (n: string) => `x${Buffer.from(n).toString('hex')}`;
   const lines = [`instantiate 0 ${so}`];
   for (const [fn, types, values] of calls) lines.push(`invoke 0 ${name(fn)} ${values.map((v, k) => (types[k] === 'f64' ? bitsOf(v) : BigInt.asUintN(64, BigInt(v))).toString(16)).join(' ')}`);

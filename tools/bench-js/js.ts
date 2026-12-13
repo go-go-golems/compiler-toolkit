@@ -259,7 +259,7 @@ function compileWholeFor(name: string, cap: { source: string; listing: string },
   if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
   const p = compileWhole(module, profile ? { profile, tierUpOnEntry: !!wasm, osr } : {});
   if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
-  return { input: { ir: p.ir, shell: p.shell }, note: `${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''}` };
+  return { input: { ir: p.ir, module: p.module, features: p.features }, note: `${p.compiled.length} functions${p.feedback ? `; ${describeMatch(p.feedback)}` : ''}` };
 }
 
 /**

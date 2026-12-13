@@ -130,7 +130,7 @@ function nativeCalls(x: ImageModule, calls: [fn: string, args: number[]][]): big
   buildRuntime(dir);
   const host = buildHost(dir);
   const so = join(dir, `math-${process.pid}.so`);
-  compileToSo({ module: x.shell, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
+  compileToSo({ module: x.module, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
   const name = (n: string) => `x${Buffer.from(n).toString('hex')}`;
   const lines = [`instantiate 0 ${so}`];
   for (const [fn, args] of calls) {

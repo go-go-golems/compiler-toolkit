@@ -13,7 +13,8 @@ import { GC_EXTERNS, writeBarrier } from './gc.ts';
 import { LAYOUT } from './heap.ts';
 import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './symbols.ts';
 import { GLOBAL } from './lib.ts';
-import type { Label, Rt } from './lib.ts';
+import type { Label } from '@go-go-golems/ctk-mid';
+import type { Rt } from './lib.ts';
 
 type V = AnyValue;
 export type ExternMacro = (rt: Rt, args: V[], labels: Label[]) => V | undefined;

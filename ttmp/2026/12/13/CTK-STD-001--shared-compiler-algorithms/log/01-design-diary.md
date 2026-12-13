@@ -231,3 +231,5 @@ Start in packages/toolkit/test/blocks.test.ts. Follow readIncoming through the h
 The rerun command was `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 38fb680 --suites test/packages/toolkit,test/packages/mid,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/apps/js,definitions/dist,definitions/quickjs,task/program-c,task/program-js`. The narrowed cross-frontend suites are in CTK-MID-001/gate/61-program.ts.
 
 The rerun passed all 43 focused items. The toolkit, Mid, C and JS counts were 73, 91, 33 and 35 respectively per mode. Both distribution checks passed. The in-progress Mid changes were present in the test snapshot.
+
+Committed the repair in `328a7b1` and verified the updated vault report at `6fa1fcb`.

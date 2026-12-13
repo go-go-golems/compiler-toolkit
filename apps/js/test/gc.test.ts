@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import type { WasmModule } from '@go-go-golems/ctk-mid';
+import type { MidProgram, WasmModule } from '@go-go-golems/ctk-mid';
 import { ABORT, GLOBAL, HeapView, runtimeImage, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
 import { CARD_BYTES, ZAP_BYTE, classShapes, keepRoots } from '../src/rtq/gc.ts';
 import { rng } from './rng.ts';
@@ -16,10 +16,8 @@ import type { Rng } from './rng.ts';
 const ROOT_STACK = 4096;
 const SEMISPACE = 64 << 10;
 
-interface GcModule {
+interface GcModule extends MidProgram {
   m: RuntimeModule;
-  ir: ReturnType<RuntimeModule['finish']>['ir'];
-  shell: WasmModule;
   names: string[];
   /** an image FixedArray spanning multiple cards, its tagged pointer */
   holder: number;
@@ -40,10 +38,10 @@ function gcModule({ verify = true, interval = 0 } = {}): GcModule {
   m.memory.rootStack = { base, size: ROOT_STACK };
   m.memory.start = base + ROOT_STACK;
   m.gc.image = { end, objects: image.objects };
-  const { ir, shell, names } = m.finish();
+  const { ir, module: shell, names, features } = m.finish();
   keepRoots(ir, m);
   ir.apply(tk.std.verifySSA);
-  return { m, ir, shell, names, holder };
+  return { m, ir, module: shell, features, names, holder };
 }
 
 /** a module on an engine: its functions, memory and globals */
@@ -65,7 +63,7 @@ const WASM = new WeakMap<GcModule, object>();
 function onWasm(x: GcModule): Running {
   const W = (globalThis as unknown as { WebAssembly: { Module: new (b: Uint8Array) => object; Instance: new (m: object) => { exports: Record<string, any> } } }).WebAssembly;
   const exported = Object.values(GLOBAL).filter(g => g !== GLOBAL.abort && g !== GLOBAL.pending_exception);
-  const shell = { ...x.shell, exports: [...x.shell.exports, ...exported.map(g => ({ name: `g${g}`, kind: 'global' as const, index: g }))] };
+  const shell = { ...x.module, exports: [...x.module.exports, ...exported.map(g => ({ name: `g${g}`, kind: 'global' as const, index: g }))] };
   // the module's code once per module (emitting it is most of the cost), an instance per call
   let compiled = WASM.get(x);
   if (!compiled) WASM.set(x, (compiled = new W.Module(encode(emitModule(shell as WasmModule, x.ir.clone()).module))));

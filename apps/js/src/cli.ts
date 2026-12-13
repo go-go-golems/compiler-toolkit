@@ -179,7 +179,7 @@ if (cmd === 'bytecode') {
     const engine = (value('--engine') ?? 'wasm') as WholeEngine;
     const p = compileWhole(module, { gc: gcOptions(), ...profileOpt(), countBailouts: counting, tierUpOnEntry: engine === 'wasm' });
     if (flag('--stats')) {
-      if (p.profile) console.error(describeMatch(p.profile));
+      if (p.feedback) console.error(describeMatch(p.feedback));
       console.error(`compiled whole: ${p.compiled.length} functions; refused ${p.rejected.size}; closures of functions without IR ${p.withoutIR.length}`);
       for (const [f, why] of p.rejected) console.error(`  refused ${f}: ${why}`);
       for (const f of p.withoutIR) console.error(`  without IR: ${f}`);
@@ -192,7 +192,7 @@ if (cmd === 'bytecode') {
       process.stderr.write(rest);
       for (const x of bailouts) console.error(`bailout ${x.site} ${x.guard}${x.version ? ` v${x.version}` : ''} x${x.count}`);
       const out = value('-o');
-      if (out && p.profile) writeFileSync(out, writeProfile(withBailouts(p.profile.profile, bailouts)));
+      if (out && p.feedback) writeFileSync(out, writeProfile(withBailouts(p.feedback.profile, bailouts)));
     } else process.stderr.write(r.stderr);
     if (flag('--check')) {
       const same = r.stdout === expected();
@@ -249,7 +249,7 @@ if (cmd === 'bytecode') {
       if (cmd === 'asm') {
         const i = p.names.indexOf(positional[0]);
         if (i < 0) throw new Error(`${positional[0]} is not a function of the module (a JavaScript function f is f#call and f#direct)`);
-        const lines = compileMid(p.shell, p.ir, { target: hostTarget() }).asm.split('\n');
+        const lines = compileMid(p.module, p.ir, { target: hostTarget() }).asm.split('\n');
         const from = lines.findIndex(l => l.startsWith(`__ctkw_f${i}:`));
         console.log(lines.slice(from, lines.findIndex((l, k) => k > from && l.includes(`.size __ctkw_f${i},`))).join('\n'));
       }
@@ -289,7 +289,7 @@ if (cmd === 'bytecode') {
     } else if (cmd === 'asm') {
       const i = low.names.indexOf(positional[0]);
       if (i < 0) throw new Error(`${positional[0]} is not a compiled function`);
-      const lines = compileMid(low.shell, low.ir, { target: hostTarget() }).asm.split('\n');
+      const lines = compileMid(low.module, low.ir, { target: hostTarget() }).asm.split('\n');
       const from = lines.findIndex(l => l.startsWith(`__ctkw_f${i}:`));
       console.log(lines.slice(from, lines.findIndex((l, k) => k > from && l.includes(`.size __ctkw_f${i},`))).join('\n'));
     } else if (cmd === 'call') {
@@ -331,7 +331,7 @@ if (cmd === 'bytecode') {
         }
       }
     } else if (cmd === 'wasm') {
-      const bytes = encode(emitModule(low.shell, low.ir).module);
+      const bytes = encode(emitModule(low.module, low.ir).module);
       writeFileSync(value('-o') ?? 'out.wasm', bytes);
       console.error(`${bytes.length} bytes: ${low.names.join(', ')}`);
     } else throw new Error(`unknown command ${cmd}`);

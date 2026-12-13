@@ -74,7 +74,7 @@ test('an operand that is not a number or an oddball aborts, with the reason in t
   const m = new RuntimeModule();
   compileRtq(RUNTIME, m);
   // a probe that hands GenericAdd the meta map, a heap object of a kind the number world does not have
-  m.define('AddMap', [], [m.tagged], rt => rt.ret(rt.call('GenericAdd', rt.taggedConst(CLASS_MAPS.Map), rt.taggedConst(0))));
+  m.builtin('AddMap', [], [m.tagged], rt => rt.ret(rt.call('GenericAdd', rt.taggedConst(CLASS_MAPS.Map), rt.taggedConst(0))));
   const { ir, names } = m.finish();
   const ctx = interpreterContext(ir, names, m);
   assert.throws(() => ir.run('AddMap', [], ctx), /unreachable/);

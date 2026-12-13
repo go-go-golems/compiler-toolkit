@@ -30,7 +30,8 @@ import { check } from './check.ts';
 import { EXTERN_MACROS } from './externs.ts';
 import { tagged, writeBarrier } from './gc.ts';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
-import type { Label, Rt, RuntimeModule } from './lib.ts';
+import type { Label } from '@go-go-golems/ctk-mid';
+import type { Rt, RuntimeModule } from './lib.ts';
 import { parse } from './syntax.ts';
 import { NARROW, layout, midType, objectSize, show } from './types.ts';
 import type { ClassType, Type } from './types.ts';
@@ -575,7 +576,7 @@ export function lower(c: Checked, m: RuntimeModule): string[] {
   }
   for (const x of builtins) {
     const s = signature(x, m);
-    m.define(x.name, s.params as never, s.results as never, (rt, ...ps) => new Lowering(rt, c).builtin(x, ps));
+    m.builtin(x.name, s.params as never, s.results as never, (rt, ...ps) => new Lowering(rt, c).builtin(x, ps));
   }
   return builtins.map(x => x.name);
 }

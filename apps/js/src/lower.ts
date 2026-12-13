@@ -24,7 +24,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
-import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
+import type { MidProgram, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
 import type { IgnIR } from './ir.ts';
 import { declaredParams } from './ir.ts';
 import { defineEntry, defineResetRoots } from './boundary.ts';
@@ -50,11 +50,7 @@ type Block = TkBlock<any>;
 type AnyFn = Fn<any>;
 type B = AnyBuilder & Record<string, any>;
 
-export interface Lowered {
-  /** the mid module: function i is `names[i]` */
-  ir: ModuleOf<MidIR>;
-  /** the module description the backends take beside the IR */
-  shell: WasmModule;
+export interface Lowered extends MidProgram {
   names: string[];
   /** the ign functions that were not compiled, and why */
   rejected: Map<string, string>;
@@ -82,7 +78,7 @@ export function lowerIntegers(module: ModuleOf<IgnIR>, opts: LowerOptions = {}):
 }
 
 /** tjs to mid: one exported mid function per tjs function, named as in tjs (a module of int32 functions). */
-export function lowerTjs(tjs: ModuleOf<TjsIR>): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
+export function lowerTjs(tjs: ModuleOf<TjsIR>): MidProgram & { names: string[] } {
   // Integer functions have no tagged operands. Keep the unused exception global an i32 as well.
   const m = new RuntimeModule(I32_TAGGING);
   defineTjs(m, tjs, n => n);
@@ -108,13 +104,11 @@ export interface ProgramFunction {
   entry: string;
 }
 
-export interface CompiledProgram {
-  ir: ModuleOf<MidIR>;
-  shell: WasmModule;
+export interface CompiledProgram extends MidProgram {
   /** every mid function: the builtins the versions call, then the versions of the program's functions */
   names: string[];
   /** the runtime module it was built with (its memory, data and signatures) */
-  module: RuntimeModule;
+  runtime: RuntimeModule;
   /** the program's compiled functions, by name: every function with a generic version */
   functions: Map<string, ProgramFunction>;
   /** the functions each policy refused, and why */
@@ -158,12 +152,12 @@ export function lowerProgram(module: ModuleOf<IgnIR>, opts: LowerOptions = {}): 
   for (const f of functions.values()) defineEntry(m, f.entry, f.generic, f.arity);
   defineResetRoots(m);
   m.exported = n => n.includes('#');
-  const { ir, shell } = m.finish();
+  const { ir, module: shell, features } = m.finish();
   keepRoots(ir, m);
   // the builtins no version calls (most, for most programs): the exports are the roots
   removeDeadFunctions(shell, ir);
   const names = [...(ir.meta as ModuleMeta).fnNames];
-  return { ir, shell, names, module: m, functions, rejected: { int32: int32.rejected, generic: generic.rejected }, tjs: { int32: int32.tjs, generic: generic.tjs } };
+  return { ir, module: shell, features, names, runtime: m, functions, rejected: { int32: int32.rejected, generic: generic.rejected }, tjs: { int32: int32.tjs, generic: generic.tjs } };
 }
 
 /** the runtime's rtq sources, parsed and checked once (lowering them into a module is done for each program) */
@@ -202,7 +196,7 @@ const midOf = (m: RuntimeModule, rep: Rep | undefined): MidType => (rep === 'tag
 export function defineTjs(m: RuntimeModule, tjs: ModuleOf<TjsIR>, name: (fn: string) => string, pool: Map<string, number> = new Map()): void {
   const sig = (f: AnyFn) => ({ params: (f.meta.reps as Rep[]).map(r => midOf(m, r)), result: midOf(m, resultRep(f)) });
   for (const f of tjs.fns) m.declare(name(f.name), sig(f).params, [sig(f).result]);
-  for (const f of tjs.fns) m.define(name(f.name), sig(f).params, [sig(f).result], (rt, ...params) => lowerBody(rt, f, params, name, pool));
+  for (const f of tjs.fns) m.builtin(name(f.name), sig(f).params, [sig(f).result], (rt, ...params) => lowerBody(rt, f, params, name, pool));
 }
 
 /** the representation a function returns, which its policy records (`fn.meta.result`: int32 versions return int32,

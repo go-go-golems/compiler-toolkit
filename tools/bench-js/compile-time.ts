@@ -141,7 +141,7 @@ export function measure(name: string, file: string, opts: { ics: boolean; cc: bo
   const mid = ir.fns.reduce((n, f) => n + f.size, 0);
   prefix = '';
   const times: Record<string, number> = {};
-  const compiled = tk.instrument(perFn, () => compileMid(p.shell, ir, { target: hostTarget(), features: WASM3 }, times));
+  const compiled = tk.instrument(perFn, () => compileMid(p.module, ir, { target: hostTarget(), features: WASM3 }, times));
   lap('compileMid');
   for (const s of compiled.stats) {
     passes.push({ pass: 'allocate', fn: s.name, values: s.values, ms: s.ms.allocate });

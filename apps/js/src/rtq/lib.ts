@@ -12,9 +12,9 @@
 // is 0 or 1, `float64` an f64. The tag helpers below (the Smi section, field addresses, the map and the tagged pointer
 // allocation returns) are the only code that knows which.
 
-import type { AnyBuilder, AnyValue, Block, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { COLD, Mid, SsaBuilder, typedParams } from '@go-go-golems/ctk-mid';
-import type { FuncType, MidIR, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
+import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { ProgramBuilder, MidControl } from '@go-go-golems/ctk-mid';
+import type { Label, MidIR, MidRuntime, MidType, WasmModule } from '@go-go-golems/ctk-mid';
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, fixedObjects, root } from './heap.ts';
 import type { OddballName, Tagging } from './heap.ts';
 import { ALLOCATE_RAW_SLOW, finishGc, gcGlobals } from './gc.ts';
@@ -71,31 +71,12 @@ export interface ImageRefs {
   object(name: string): number;
 }
 
-export interface Label {
-  readonly block: Block<any>;
-  readonly types: readonly MidType[];
-  readonly params: readonly V[];
-}
-
-interface Sig {
-  params: MidType[];
-  results: MidType[];
-}
-
-export class RuntimeModule {
-  readonly ir: ModuleOf<MidIR> = Mid.module();
-  private readonly sigs = new Map<string, Sig>();
-  private readonly order: string[] = [];
-  private readonly indices = new Map<string, number>();
+export class RuntimeModule extends ProgramBuilder {
   /** how wide a tagged value is; `tagged` is its mid type, for signatures */
   readonly tagging: Tagging;
   readonly tagged: MidType;
   /** the memory: its size in 64 KiB pages, and where the allocation space starts (it ends with the memory) */
   readonly memory: MemoryPlan;
-  /** the imported functions, which come first in the function index space */
-  readonly imports: { module: string; name: string }[] = [];
-  /** the function table (table 0): function names, by table index */
-  readonly table: string[] = [];
   /** the program's image, for string constants and named image objects (none in a module of builtins alone) */
   image: ImageRefs | null = null;
   /** whether the program is strict code (rtq's StrictMode) */
@@ -103,118 +84,37 @@ export class RuntimeModule {
   /** the collector's options (rtq/gc.ts): a collection every `interval` allocations (0: when the space is full), the
    * heap verifier around each collection, the first semispace's size, the image the card table covers */
   gc: GcOptions = {};
-  /** the bytes the module's memory starts with: active data segments */
-  readonly datas: { at: number; bytes: Uint8Array }[] = [];
   /** which functions the module exports (by default every one) */
   exported: (name: string) => boolean = () => true;
   constructor(tagging: Tagging = TAGGING, memory: MemoryPlan = { pages: 1, start: LAYOUT.allocationStart }) {
+    super();
     this.tagging = tagging;
     this.tagged = tagging.type;
     this.memory = memory;
   }
 
-  /** the module's function types, in index order (call_indirect names one by its index) */
-  readonly types: FuncType[] = [];
-  private readonly signatures = new Map<string, number>();
-  private readonly slots = new Map<string, number>();
-  /** the index of a function type, adding it the first time */
-  typeIndex(params: MidType[], results: MidType[]): number {
-    const key = JSON.stringify({ params, results });
-    const found = this.signatures.get(key);
-    if (found !== undefined) return found;
-    const i = this.types.push({ params, results } as FuncType) - 1;
-    this.signatures.set(key, i);
-    return i;
-  }
-
-  /** import a function (before any function is declared: imports come first in the index space) */
-  importFunction(module: string, name: string, params: MidType[], results: MidType[]): number {
-    if (this.order.length > this.imports.length) throw new Error(`import ${module}.${name}: imports come before every declared function`);
-    this.imports.push({ module, name });
-    return this.declare(name, params, results);
-  }
-
-  /** a function's index in the table, adding it the first time */
-  tableIndex(name: string): number {
-    const found = this.slots.get(name);
-    if (found !== undefined) return found;
-    const i = this.table.push(name) - 1;
-    this.slots.set(name, i);
-    return i;
-  }
-
-  /** declare a function, so that calls to it can be built before its body */
-  declare(name: string, params: MidType[], results: MidType[]): number {
-    if (!this.sigs.has(name)) {
-      this.sigs.set(name, { params, results });
-      this.indices.set(name, this.order.length);
-      this.order.push(name);
-    }
-    return this.index(name);
-  }
-
-  /** whether a function is declared */
-  has(name: string): boolean {
-    return this.sigs.has(name);
-  }
-
-  index(name: string): number {
-    const i = this.indices.get(name);
-    if (i === undefined) throw new Error(`no runtime function ${name}`);
-    return i;
-  }
-
-  sig(name: string): Sig {
-    return this.sigs.get(name)!;
-  }
-
-  /** build a function's body with an Rt */
-  define(name: string, params: MidType[], results: MidType[], body: (rt: Rt, ...params: V[]) => void, dest = this.ir): void {
+  /** A JS builtin receives the tagged runtime helpers on top of Mid control. */
+  builtin(name: string, params: MidType[], results: MidType[], body: (rt: Rt, ...params: V[]) => void, dest = this.ir): void {
     const index = this.declare(name, params, results);
-    const fn = dest.fn(name, params.map(() => null), (b0: unknown, ...ps: V[]) => body(new Rt(b0 as B, this), ...ps));
-    Object.assign(fn.meta, { index, params, results, locals: [] });
+    this.define(index, (b, ...ps) => body(new Rt(b, this), ...ps), dest);
   }
 
-  /** the module with its description, ready for the interpreter (`context`) or the Wasm backend */
-  finish(emitted?: ReadonlySet<string>): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
-    // the allocator's slow path, the collector and the root stack's overflow (gc.ts)
+  override finish(emitted?: ReadonlySet<string>) {
     finishGc(this);
-    const defined = new Set(this.ir.fns.map(f => f.name));
-    for (const n of this.order.slice(this.imports.length))
-      if (!defined.has(n) && !emitted?.has(n)) throw new Error(`${n} is declared but not defined`);
-    return this.describe();
+    return super.finish(emitted);
   }
 
-  /** The declared interface. Body emission only needs signatures, indices and
-   * global types. finish() fills in the initializers after the image is known. */
-  describe(): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
-    const names = [...this.order];
-    const nImports = this.imports.length;
-    const types = this.types;
-    const allTypes = names.map(n => this.typeIndex(this.sig(n).params, this.sig(n).results));
-    const funcs = allTypes.slice(nImports);
-    const globals = moduleGlobals(this);
-    const tables = this.table.length ? [{ elem: 'funcref', limits: { min: this.table.length, max: this.table.length } }] : [];
-    const meta: ModuleMeta = { fnNames: names, funcTypes: allTypes.map(i => types[i]), types, imports: nImports, globals: globals.map(g => g.type), tables } as ModuleMeta;
-    Object.assign(this.ir.meta, meta);
-    const shell = {
-      types,
-      imports: this.imports.map((im, k) => ({ module: im.module, name: im.name, desc: { kind: 'func', type: allTypes[k] } })),
-      funcs,
-      tables,
-      tags: [],
+  override describe() {
+    return super.describe({
+      globals: moduleGlobals(this),
       mems: [{ limits: { min: this.memory.pages, max: this.memory.maxPages ?? this.memory.pages } }],
-      globals,
-      exports: [...names.filter(this.exported).map(n => ({ name: n, kind: 'func', index: names.indexOf(n) })), { name: 'memory', kind: 'memory', index: 0 }, { name: 'abort', kind: 'global', index: GLOBAL.abort }, { name: 'gc_count', kind: 'global', index: GLOBAL.gc_count }],
-      start: null,
-      elems: this.table.length ? [{ type: 'funcref', mode: 'active', table: 0, offset: [{ op: 'i32.const', value: 0 }], init: this.table.map(n => [{ op: 'ref.func', x: this.index(n) }]) }] : [],
-      datas: this.datas.map(d => ({ mode: 'active', memory: 0, offset: [{ op: 'i32.const', value: d.at }], bytes: d.bytes })),
-      codes: funcs.map(t => ({ type: t, locals: [], body: [] })),
-      dataCount: null,
-      names: new Map(names.map((n, i) => [i, n])),
-      customs: [],
-    } as unknown as WasmModule;
-    return { ir: this.ir, shell, names };
+      exports: [
+        ...this.order.filter(this.exported).map(name => ({ name, kind: 'func' as const, index: this.index(name) })),
+        { name: 'memory', kind: 'memory', index: 0 },
+        { name: 'abort', kind: 'global', index: GLOBAL.abort },
+        { name: 'gc_count', kind: 'global', index: GLOBAL.gc_count },
+      ],
+    });
   }
 }
 
@@ -222,8 +122,8 @@ export class RuntimeModule {
 export const PAGE = 65536;
 
 /** a module's globals (GLOBAL), with their first values */
-function moduleGlobals(m: { memory: MemoryPlan; tagging: Tagging }): { type: { type: MidType; mutable: boolean }; init: { op: string; value: number | bigint }[] }[] {
-  const i32 = (value: number) => ({ type: { type: 'i32' as MidType, mutable: true }, init: [{ op: 'i32.const', value }] });
+function moduleGlobals(m: { memory: MemoryPlan; tagging: Tagging }): WasmModule['globals'] {
+  const i32 = (value: number): WasmModule['globals'][number] => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] });
   const hole = root('the_hole');
   const rs = m.memory.rootStack ?? { base: 0, size: 0 };
   const gc = gcGlobals(m.memory);
@@ -286,26 +186,13 @@ export function interpreterContext(ir: ModuleOf<MidIR>, names: string[], m?: Run
 }
 
 /** one runtime function being built */
-export class Rt {
-  private labels = 0;
-  /**
-   * set by rtq's lowering: mid's SSA builder, which keeps the lowering's variables and gives block parameters where a
-   * variable's value differs between predecessors. Rt makes its blocks itself, so it hands each label to the builder
-   * (`adopt`), records every edge after building it, and seals a label when it is bound: by then every jump to it is
-   * built, except to a label made open (a loop's header), which the lowering seals after the loop's back edge.
-   */
-  ssa: SsaBuilder | null = null;
-  /** labels not sealed when bound */
-  private readonly open = new Set<Block<any>>();
-  /** while above zero, every label made is marked cold (mid's COLD): the inside of an rtq `deferred` region */
-  private coldDepth = 0;
-  readonly b: B;
+export class Rt extends MidControl {
   readonly module: RuntimeModule;
   readonly tagging: Tagging;
   /** the prefix of the mid ops on tagged values: `i32.` or `i64.` */
   private readonly t: string;
   constructor(b: B, module: RuntimeModule) {
-    this.b = b;
+    super(b);
     this.module = module;
     this.tagging = module.tagging;
     this.t = `${module.tagging.type}.`;
@@ -744,60 +631,6 @@ export class Rt {
     return this.tagPointer(at);
   }
 
-  // ---------------------------------------------------------------- control
-  /** a new label with parameters of these types; an open one is not sealed when bound (see LabelSsa) */
-  label(name: string, types: MidType[] = [], open = false): Label {
-    const block = this.b.block(`${name}${++this.labels}`) as Block<any>;
-    const params = types.length ? typedParams(this.b, block, types) : [];
-    this.ssa?.adopt(block);
-    if (open) this.open.add(block);
-    if (this.coldDepth > 0) COLD.set(block, true);
-    return { block, types, params };
-  }
-  /** build with every label made meanwhile marked cold: the backends lay them out last, the inliner does not count them */
-  cold<T>(body: () => T): T {
-    this.coldDepth++;
-    try {
-      return body();
-    } finally {
-      this.coldDepth--;
-    }
-  }
-  /** mark one label cold: a deferred region's entry, made before the region is built */
-  markCold(l: Label): void {
-    COLD.set(l.block, true);
-  }
-  /** continue building at a label: its parameters */
-  bind(l: Label): readonly V[] {
-    this.b.at(l.block);
-    if (this.ssa && !this.open.has(l.block) && !this.ssa.sealed.has(l.block)) this.ssa.seal(l.block);
-    return l.params;
-  }
-  /** an open label's jumps are all built */
-  seal(l: Label): void {
-    this.open.delete(l.block);
-    this.ssa?.seal(l.block);
-  }
-  goto(l: Label, ...args: V[]): void {
-    if (args.length !== l.types.length) throw new Error(`${l.block.name} takes ${l.types.length} values, not ${args.length}`);
-    this.b.jump(l.block.to(...args));
-    this.ssa?.edgesOut();
-  }
-  /** to `then` when c is not zero, else to `otherwise` */
-  branch(c: V, then: Label, otherwise: Label): void {
-    this.b.br(c, then.block.to(), otherwise.block.to());
-    this.ssa?.edgesOut();
-  }
-  /** to `out` when c is not zero; building goes on in a new block otherwise */
-  branchOut(c: V, out: Label, ...args: V[]): void {
-    const cont = this.label('ok');
-    this.b.br(c, out.block.to(...args), cont.block.to());
-    this.ssa?.edgesOut();
-    this.bind(cont);
-  }
-  ret(...vs: V[]): void {
-    this.b.ret(...vs);
-  }
   /** a call to another runtime function: its result */
   call(name: string, ...args: V[]): V {
     const { results } = this.module.sig(name);

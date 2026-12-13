@@ -50,7 +50,7 @@ export function streamProgram(program: Program, start: (shell: WasmModule, ir: M
     counters: null, stateIndex: new Map(), ic: installFeedback(image, 0, 0), icAt: new Map(),
     ics: false, cellsOf: new Map(), sets: new Map(),
   };
-  const { shell, ir } = m.describe();
+  const { module: shell, ir } = m.describe();
   const writer = start(shell, ir);
   const emitted = new Set<string>();
   for (const f of program.functions.values()) {
@@ -62,14 +62,14 @@ export function streamProgram(program: Program, start: (shell: WasmModule, ir: M
     if (reason) {
       if (f === program.root) throw new Error(reason);
       report(f.id, reason);
-      m.define(callName(f.id), params, [T], rt => rt.abort(ABORT.unsupported));
+      m.builtin(callName(f.id), params, [T], rt => rt.abort(ABORT.unsupported));
       continue;
     }
     const body = tjs.fn(f.id);
     const part = Mid.module();
     Object.assign(part.meta, ir.meta);
     const name = callName(f.id);
-    m.define(name, params, [T], (rt, ...ps) => lowerWholeBody(rt, body, ps, w), part);
+    m.builtin(name, params, [T], (rt, ...ps) => lowerWholeBody(rt, body, ps, w), part);
     removeDeadBlocks(part.fn(name));
     keepRoots(part, m, true);
     writer.emit(part);
@@ -79,5 +79,5 @@ export function streamProgram(program: Program, start: (shell: WasmModule, ir: M
   const final = m.finish(emitted);
   keepRoots(final.ir, m);
   writer.emit(final.ir);
-  writer.finish(final.shell);
+  writer.finish(final.module);
 }

@@ -2,7 +2,7 @@
 // tests' programs import from "env" (putchar and friends). Output is collected in a string. Node-free.
 
 import { hostFunc, instantiate } from '@go-go-golems/ctk-wasm';
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Extern, Instance } from '@go-go-golems/ctk-wasm';
 import type { FuncType, ValType } from '@go-go-golems/ctk-mid';
 import { profileFuncs, profileOf } from '@go-go-golems/ctk-wasm/run/profile';

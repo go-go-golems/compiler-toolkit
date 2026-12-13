@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { COLD, Mid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
+import { COLD, Mid, MidControl, mid, readMid, writeMid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -1139,4 +1139,39 @@ test('the optimizer on random functions: the same results, traps and stores', ()
     if (opt.fn('f').values().length < mod.fn('f').values().length) changed++;
   }
   assert.ok(changed > n / 2, `the optimizer shrank ${changed} of ${n}`);
+});
+
+test('program declarations survive renumbering and serialization with an import and a table root', () => {
+  const m = mid.program();
+  m.importFunction('host', 'tick', [], []);
+  const dead = m.declare('dead', [], []);
+  const inc = m.declare('inc', ['i32'], ['i32']);
+  const table = m.declare('identity', ['i32'], ['i32']);
+  const entry = m.declare('entry', ['i32'], ['i32']);
+  m.define(dead, b => b.ret());
+  m.define(inc, (b, x) => b.ret(b['i32.add'](x, b['i32.const'](1))));
+  m.define(table, (b, x) => b.ret(x));
+  m.define(entry, (b, x) => {
+    const c = new MidControl(b);
+    const out = c.label('out', ['i32']);
+    c.goto(out, b.call(x, { func: inc, ty: 'i32' }));
+    c.ret(...c.bind(out));
+  });
+  m.tableIndex('identity');
+  m.exportFunction('run', entry);
+  const { module, ir } = m.finish();
+  assert.equal(m.typeIndex(['ptr'], ['i32']), m.typeIndex(['i32'], ['i32']));
+  assert.deepEqual(outcome(ir, [41], 'entry'), [42]);
+  assert.equal(removeDeadFunctions(module, ir), 1);
+  const back = readMid(writeMid(module, ir));
+  for (const p of [{ module, ir }, back]) {
+    p.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+    assert.deepEqual(p.ir.meta.fnNames, ['tick', 'inc', 'identity', 'entry']);
+    assert.deepEqual(p.module.funcs, [1, 1, 1]);
+    assert.deepEqual(p.ir.meta.funcTypes, [0, 1, 1, 1].map(i => p.module.types[i]));
+    assert.equal(p.module.exports[0].index, 3);
+    assert.equal(p.module.elems[0].init[0][0].x, 2);
+    assert.deepEqual(outcome(p.ir, [41], 'entry'), [42]);
+    assert.deepEqual(outcome(p.ir, [41], 'identity'), [41]);
+  }
 });

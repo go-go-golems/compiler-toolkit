@@ -45,7 +45,7 @@ for (const tagging of Object.values(TAGGINGS)) {
   });
 
   test(`${n} tagging: NumberAdd as WebAssembly agrees with the host's + on the grid`, () => {
-    const { ir, shell } = build(tagging);
+    const { ir, module: shell } = build(tagging);
     const inst = new W.Instance(new W.Module(encode(emitModule(shell, ir).module)));
     const heap = new HeapView(new DataView((inst.exports.memory as { buffer: ArrayBuffer }).buffer), tagging).init();
     checkGrid(heap, inst.exports.NumberAdd as (a: Tagged, b: Tagged) => Tagged);

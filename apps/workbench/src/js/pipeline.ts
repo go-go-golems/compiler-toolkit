@@ -3,7 +3,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { jsCompilation, optimizerOptions, callName, directName } from '@go-go-golems/ctk-js/pipeline';
 import type { Translation } from '@go-go-golems/ctk-js/browser';
-import { optimizeMid, WASM3 } from '@go-go-golems/ctk-mid';
+import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { identify, printFunction, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompileSpec, CompileTrace, FnStep, IRSnapshot, OutputResult, Stage } from '@go-go-golems/ctk-workbench';
 import { backends } from '../backends.ts';
@@ -77,7 +77,7 @@ export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions:
     }
   }
   // Retain the backend inputs and the snapshots. Each target legalizes its own copy.
-  const { shell, names: fnNames } = p;
+  const { module: shell, features, names: fnNames } = p;
   return (target: NativeTarget, note: Progress): OutputResult => {
     note('selecting and allocating ' + target);
     const start = performance.now();
@@ -85,8 +85,8 @@ export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions:
     const tracer = new Tracer(traceNames, () => target, f => f.module === copy ? 'mid' : target, locate, true);
     type Native = ReturnType<typeof backends.compileMid> | ReturnType<typeof backends.compileRv32>;
     const result = tk.instrument(tracer.instruments(), (): Native => target === 'rv32'
-      ? backends.compileRv32(shell, copy, { features: WASM3 })
-      : backends.compileMid(shell, copy, { target, features: WASM3 }));
+      ? backends.compileRv32(shell, copy, { features })
+      : backends.compileMid(shell, copy, { target, features }));
     const backend = tracer.result();
     const trace: CompileTrace = { stages: [...stages, ...backend.stages], functions: Object.create(null) };
     const index = assemblyIndex(result.asm, fnNames);

@@ -61,11 +61,11 @@ interface Wasm {
 }
 
 /** an engine for a lowered program */
-export function engineFor(program: Pick<CompiledProgram, 'ir' | 'shell' | 'names' | 'module'>, name: EngineName): Engine {
-  const sig = (fn: string) => program.module.sig(fn) as { params: MidType[]; results: MidType[] };
+export function engineFor(program: Pick<CompiledProgram, 'ir' | 'module' | 'names' | 'runtime'>, name: EngineName): Engine {
+  const sig = (fn: string) => program.runtime.sig(fn) as { params: MidType[]; results: MidType[] };
   if (name === 'wasm') {
     const W = (globalThis as unknown as { WebAssembly: Wasm }).WebAssembly;
-    const exports = new W.Instance(new W.Module(encode(emitModule(program.shell, program.ir.clone()).module))).exports;
+    const exports = new W.Instance(new W.Module(encode(emitModule(program.module, program.ir.clone()).module))).exports;
     const abort = exports.abort as { value: number };
     return {
       name,
@@ -96,7 +96,7 @@ export function engineFor(program: Pick<CompiledProgram, 'ir' | 'shell' | 'names
       close: () => native.close(),
     };
   }
-  const ctx = interpreterContext(program.ir, program.names, program.module);
+  const ctx = interpreterContext(program.ir, program.names, program.runtime);
   return {
     name,
     invoke(fn, args) {

@@ -242,8 +242,8 @@ export function mathModule(pages = 256): ImageModule {
   m.gc.image = { end, objects: image.objects };
   m.memory.rootStack = { base, size: 1 << 16 };
   m.memory.start = base + (1 << 16);
-  const { ir, shell, names } = m.finish();
+  const { ir, module: shell, names, features } = m.finish();
   keepRoots(ir, m);
   ir.apply(tk.std.verifySSA);
-  return { m, image, ir, shell, names };
+  return { m, image, ir, module: shell, features, names };
 }

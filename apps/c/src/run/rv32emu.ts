@@ -10,7 +10,7 @@ import { CycleModel, P4_V1 } from '@go-go-golems/rv32';
 import type { FuncType } from '@go-go-golems/ctk-mid';
 import { TRAP_EXIT, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
 import { profileFuncs, profileOf } from '@go-go-golems/ctk-wasm/run/profile';
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { WasiOptions, WasiResult } from '@go-go-golems/ctk-wasm/wasi';
 
 /** the board's map as CTK-007's model scripts have it: code in PSRAM (the firmware's code arena), memories in PSRAM */

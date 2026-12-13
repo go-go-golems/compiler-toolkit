@@ -15,22 +15,23 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, Dominators, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
+import { COLD, Mid, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
 import './numtables.ts';
 import { Image, STATE } from './image.ts';
 import type { IgnIR } from './ir.ts';
-import { declaredParams } from './ir.ts';
+import { Ign, declaredParams } from './ir.ts';
 import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_BUILTIN } from './lower.ts';
-import type { LiteralValue } from './program.ts';
+import type { LiteralValue, Program } from './program.ts';
 import { functionNameOf } from './program.ts';
 import { checkedRuntime, fieldOffset, runtimeClass } from './rtq/classes.ts';
 import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber, root } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
-import { keepRoots, tagged } from './rtq/gc.ts';
+import { translateFunction, readsArguments } from './translate.ts';
+import { ROOT_STACK_OVERFLOW, keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
 import { feedbackOf, matchProfile } from './feedback.ts';
 import type { ProfileMatch } from './feedback.ts';
@@ -1359,6 +1360,56 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
   };
 };
 
+function wholeRuntime(strict: boolean, opts: WholeOptions) {
+  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
+  m.gc = { ...opts.gc };
+  m.strict = strict;
+  m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
+  if (opts.stdin) m.importFunction('wasi_snapshot_preview1', 'fd_read', ['i32', 'i32', 'i32', 'i32'], ['i32']);
+  m.importFunction('wasi_snapshot_preview1', 'clock_time_get', ['i32', 'i64', 'i32'], ['i32']);
+  const image = new Image();
+  image.stdin = !!opts.stdin;
+  m.image = image;
+  image.tableIndex = n => m.tableIndex(n);
+  const builtins = new Set(lower(checkedRuntime(), m));
+  return { m, image, builtins };
+}
+
+function installFeedback(image: Image, icEntries: number, cells: number): IcContext {
+  const functions = new Map<string, number>();
+  for (const [f, n] of image.builtinFunctions) if (!functions.has(n)) functions.set(n, f);
+  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), functionOf: n => functions.get(n) ?? 0, emptyObjectMap: image.object('ObjectFunctionMap'), cells };
+  image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.feedbackVector, ic.vector);
+  if (cells) image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.mapCells, cells);
+  return ic;
+}
+
+function finishImage(m: RuntimeModule, image: Image, main: number, counters: number | null): void {
+  m.define('_start', [], [], rt => {
+    const closure = rt.call('CreateClosure', rt.taggedConst(main), rt.imageObject('NativeContext'));
+    rt.call('RunMain', closure);
+    if (counters !== null) rt.call('DumpBailouts', rt.taggedConst(counters));
+    rt.ret();
+  });
+  m.exported = n => n === '_start';
+  // the memory: the image, the root stack, then the heap
+  const { datas, end } = image.finish();
+  m.datas.push(...datas);
+  const base = Math.ceil(end / 8) * 8;
+  m.gc.image = { end, objects: image.objects };
+  m.memory.rootStack = { base, size: ROOT_STACK_BYTES };
+  m.memory.start = base + ROOT_STACK_BYTES;
+  m.memory.pages = Math.ceil((m.memory.start + HEAP_BYTES) / PAGE);
+}
+
+function removeDeadBlocks(fn: AnyFn): void {
+  const rpo = tk.std.depthFirst(fn).rpo as Block[];
+  if (rpo.length === fn.blocks.length) return;
+  const live = new Set(rpo);
+  fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
+  fn.orderBlocks(rpo);
+}
+
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
@@ -1370,17 +1421,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     selections.iteration = selectIteration(tjs);
     if (opts.ics !== false) selections.construction = selectConstruction(tjs, MAX_ENTRIES, IC_KINDS.ownField | IC_KINDS.transition | IC_KINDS.double);
   }
-  const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
-  m.gc = { ...opts.gc };
-  m.strict = !!module.meta.strict;
-  m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
-  if (opts.stdin) m.importFunction('wasi_snapshot_preview1', 'fd_read', ['i32', 'i32', 'i32', 'i32'], ['i32']);
-  m.importFunction('wasi_snapshot_preview1', 'clock_time_get', ['i32', 'i64', 'i32'], ['i32']);
-  const image = new Image();
-  image.stdin = !!opts.stdin;
-  m.image = image;
-  image.tableIndex = n => m.tableIndex(n);
-  const builtins = new Set(lower(checkedRuntime(), m));
+  const { m, image, builtins } = wholeRuntime(!!module.meta.strict, opts);
   // the shared function infos: one per function a closure names, with its code (a stub when it has none)
   const sfis = new Map<string, number>();
   const bodies = new Map(module.fns.map(f => [f.name, f]));
@@ -1427,12 +1468,8 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
         icAt.set(v, icEntries);
         icEntries += (v.attrs.keys as string).split(',').length;
       }
-  const functions = new Map<string, number>();
-  for (const [f, n] of image.builtinFunctions) if (!functions.has(n)) functions.set(n, f);
   const { cells, cellsOf, sets } = mapCells(tjs, image, sfiOf);
-  const ic: IcContext = { vector: image.fixedArray(new Array(4 * Math.max(1, icEntries)).fill(0)), state: image.object('RuntimeState'), global: image.object('GlobalObject'), functionOf: n => functions.get(n) ?? 0, emptyObjectMap: image.object('ObjectFunctionMap'), cells };
-  image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.feedbackVector, ic.vector);
-  if (cells) image.setTagged(ic.state - HEAP_OBJECT_TAG, fieldOffset('FixedArray', 'objects') + 8 * STATE.mapCells, cells);
+  const ic = installFeedback(image, icEntries, cells);
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
   for (const f of tjs.fns) {
     if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
@@ -1450,32 +1487,14 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   }
   // _start: the program's function, called with an undefined receiver and no arguments
   const main = module.fns[0]?.name ?? 'main';
-  m.define('_start', [], [], rt => {
-    const closure = rt.call('CreateClosure', rt.taggedConst(sfiOf(main)), rt.imageObject('NativeContext'));
-    rt.call('RunMain', closure);
-    if (counters !== null) rt.call('DumpBailouts', rt.taggedConst(counters));
-    rt.ret();
-  });
-  m.exported = n => n === '_start';
-  // the memory: the image, the root stack, then the heap
-  const { datas, end } = image.finish();
-  m.datas.push(...datas);
-  const base = Math.ceil(end / 8) * 8;
-  m.gc.image = { end, objects: image.objects };
-  m.memory.rootStack = { base, size: ROOT_STACK_BYTES };
-  m.memory.start = base + ROOT_STACK_BYTES;
-  m.memory.pages = Math.ceil((m.memory.start + HEAP_BYTES) / PAGE);
+  finishImage(m, image, sfiOf(main), counters);
   const { ir, shell, names } = m.finish();
   // a handler no throwing op reaches any more (a try whose ops the types made unboxed, CTK-JS-013) is not reached in
   // mid either: its block goes, so that it does not use values its missing predecessors would have defined
   const program = new Set(tjs.fns.flatMap(f => [callName(f.name), directName(f.name)]));
   for (const fn of ir.fns as AnyFn[]) {
     if (!program.has(fn.name)) continue;
-    const rpo = tk.std.depthFirst(fn).rpo as Block[];
-    if (rpo.length === fn.blocks.length) continue;
-    const live = new Set(rpo);
-    fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
-    fn.orderBlocks(rpo);
+    removeDeadBlocks(fn);
   }
   if (opts.ssrExperiments?.includes('scan')) selections.scan = selectScan(tjs, ir);
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
@@ -2235,4 +2254,72 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
   b.origin();
   b.loc(null);
   if (propagate) b.at(propagate).ret(thrown());
+}
+
+/**
+ * Baseline source compilation. Declare every closure before translating any
+ * body, so forward references only need an index. The shared image grows as
+ * bodies introduce literals. Its final addresses and the GC layout are emitted
+ * with the runtime after the last body. No profile or cross-body speculation.
+ */
+export function streamProgram(program: Program, start: (shell: WasmModule, ir: ModuleOf<MidIR>) => {
+  emit(ir: ModuleOf<MidIR>): void;
+  finish(shell: WasmModule): void;
+}, report: (name: string, why: string) => void, gc?: GcOptions): void {
+  const { m, image } = wholeRuntime(program.strict, { gc });
+  const T = m.tagged;
+  const params: MidType[] = [T, T, T, 'i32', 'i32'];
+  const infos = new Map<string, number>();
+  // The root pass needs the overflow function's index in every fragment.
+  m.declare(ROOT_STACK_OVERFLOW, [], []);
+  m.declare('_start', [], []);
+  m.exported = n => n === '_start';
+  for (const f of program.functions.values()) {
+    const name = callName(f.id);
+    m.declare(name, params, [T]);
+    const flags = (program.strict ? 1 : 0) | (readsArguments(f) ? 2 : 0);
+    infos.set(f.id, image.sharedFunctionInfo(functionNameOf(f.name), f.parameterCount - 1, flags, m.tableIndex(name)));
+  }
+  const sfiOf = (target: string) => {
+    const s = infos.get(target);
+    if (s !== undefined) return s;
+    const missing = image.sharedFunctionInfo(jsName(target), 0, 4, m.tableIndex('NoIRStub'));
+    infos.set(target, missing);
+    return missing;
+  };
+  const w: WholeLowering = {
+    sfiOf, image, selections: {}, fns: new Map(), forced: null, guards: { n: 0 },
+    counters: null, stateIndex: new Map(), ic: installFeedback(image, 0, 0), icAt: new Map(),
+    ics: false, cellsOf: new Map(), sets: new Map(),
+  };
+  const { shell, ir } = m.describe();
+  const writer = start(shell, ir);
+  const emitted = new Set<string>();
+  for (const f of program.functions.values()) {
+    const ign = Ign.module();
+    ign.meta.strict = program.strict;
+    translateFunction(ign, f, program);
+    const { tjs, rejected } = speculateWhole(ign, { types: false, ics: false });
+    const reason = rejected.get(f.id);
+    if (reason) {
+      if (f === program.root) throw new Error(reason);
+      report(f.id, reason);
+      m.define(callName(f.id), params, [T], rt => rt.abort(ABORT.unsupported));
+      continue;
+    }
+    const body = tjs.fn(f.id);
+    const part = Mid.module();
+    Object.assign(part.meta, ir.meta);
+    const name = callName(f.id);
+    m.define(name, params, [T], (rt, ...ps) => lowerWholeBody(rt, body, ps, w), part);
+    removeDeadBlocks(part.fn(name));
+    keepRoots(part, m, true);
+    writer.emit(part);
+    emitted.add(name);
+  }
+  finishImage(m, image, sfiOf(program.root.id), null);
+  const final = m.finish(emitted);
+  keepRoots(final.ir, m);
+  writer.emit(final.ir);
+  writer.finish(final.shell);
 }

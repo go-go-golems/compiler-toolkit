@@ -167,6 +167,7 @@ const TYPEOF_LITERALS = ['number', 'string', 'symbol', 'boolean', 'bigint', 'und
 const NULL_PROTOTYPE = 1 << 4;
 /** the bytecodes that read the call's actual arguments: a function with one gets the `argv` parameter */
 const READS_ARGV = new Set(['CreateRestParameter', 'CreateUnmappedArguments']);
+export const readsArguments = (f: BytecodeFunction): boolean => f.instrs.some(i => READS_ARGV.has(i.name));
 
 /** a call: the callee, the receiver, the arguments, the feedback slot */
 const call = (t: Tx, callee: V, receiver: V, args: V[], slot: number): void => t.setAcc(t.b.call(callee, receiver, ...args, { slot }));
@@ -424,7 +425,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   };
   const handlerAt = new Set(f.handlers.map(h => h.handler));
   const P = f.parameterCount;
-  const readsArgv = f.instrs.some(i => READS_ARGV.has(i.name));
+  const readsArgv = readsArguments(f);
   const names = ['closure', 'this', ...Array.from({ length: P - 1 }, (_, i) => `a${i}`), ...(readsArgv ? ['argv'] : [])];
   if (f.resumeKind) names.push('frame');
   const fn = module.fn(f.id, names, (b0: unknown, closure: V, ...params: V[]) => {

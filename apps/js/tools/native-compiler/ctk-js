@@ -8,8 +8,8 @@ asm="$out.s"
 export TMPDIR="$root"
 "$root/ctkc-wasi" "$root/compiler.so" compiler < "$src" > "$asm"
 # RunMain can catch a JavaScript exception and still return normally to WASI.
-if ! test -s "$asm" || grep -q '^uncaught ' "$asm"; then
-  head -c 512 "$asm" >&2
+if ! tail -n 1 "$asm" | grep -qx '# ctk-js complete'; then
+  echo "Compiler did not finish writing assembly" >&2
   exit 1
 fi
 cc -shared -o "$out" "$asm" -L"$root" -lctkwasm "-Wl,-rpath,$root" -Wl,-z,noexecstack

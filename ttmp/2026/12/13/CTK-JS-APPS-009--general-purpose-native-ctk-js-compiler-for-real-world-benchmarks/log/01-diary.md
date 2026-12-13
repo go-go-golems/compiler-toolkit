@@ -218,3 +218,107 @@ Start at design-doc/02 and compare sources/01-first-probes.json with sources/02-
 ### Technical details
 
 The rebuild peaked at 14,334,712 KiB in Node. The compiler shared object is 19,016,736 bytes. No scheduled jobs remain for this ticket.
+
+## Step 5 — Resume the two blocked inputs
+
+I resumed at f4b21bc with the exact shared object in the checklist. The aim is to establish how far a previously unseen program gets through the native compiler before extending it.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> continue
+
+> commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+**Interpretation** Resume APPS-009, keep evidence of each diagnosis and preserve checkpoints in git. The goal remains output agreement with Node across the real programs using a single native compiler.
+
+### What I did
+
+Started `batch node --conditions=ctk-source $S/02-programs.mjs acorn-parse typescript`. Reviewed the bytecode translation, module metadata, root placement and function emission code while it ran.
+
+### Why
+
+The previous run reached Proxy only. A run with the handler correction can isolate later failures and show which compilation stage needs attention.
+
+### What worked
+
+Acorn translated and lowered all 367 functions. The last line from the native compiler was `emitting x64`. This is evidence that the handler path reached the backend. A probe of `readSync(fd, Buffer.alloc(9))` on AGENTS.md returned `9 # AGENTS.`. I used that prefix read to identify raw uncaught exceptions without reading a large assembler file.
+
+### What didn't work
+
+- The Acorn job accumulated more than 325 CPU seconds at about 2,082,628 KiB RSS with no assembly written. `gdb -q -nx -batch -ex 'set debuginfod enabled off' -ex 'bt 12' -ex detach -p 3821530` returned `ptrace: Inappropriate ioctl for device.` No stack was obtained. I ended my compiler process with `kill -TERM 3821530`. The runner captured status 143. This was an operator interruption. No allocator failure was reported by this process.
+- `packages/toolkit/src/attr*` used the wrong path. The shell reported `no matches found: packages/toolkit/src/attr*`. The implementation is in data.ts. An attempted read of packages/mid/src/opt/legalize.ts reported `No such file or directory`. Legalization lives in packages/mid/src/legalize.ts.
+- The same runner then started TypeScript. After over 185 CPU seconds I stopped this pre-streaming process with `kill -TERM 3873012`. It had parsed the file and printed `translating 21748`. Status 143 again records my intervention.
+
+### What I learned
+
+Acorn reached the backend. TypeScript completed source generation. A whole-module compiler keeps the full set of graphs through instruction selection. The actual operation consuming CPU during these attempts is unknown.
+
+### What was tricky to build
+
+The prior runner buffered compiler stderr until exit. I gave each job its own compiler.log, left stdout on disk and removed the size condition for catching uncaught exceptions.
+
+### What warrants a second pair of eyes
+
+Do not classify the two manual terminations as memory exhaustion. Compare the diagnostic stages and the new compiler's ability to produce output. There is no time comparison between the unfinished baseline and the new compiler.
+
+### What should be done in the future
+
+Test streaming translation, selection and emission. Verify it produces runnable targets, including an exception path and values live across GC.
+
+### Code review instructions
+
+Read `sources/03-interrupted.json` and compare the compilerSHA fields, then inspect `scripts/02-programs.mjs`.
+
+### Technical details
+
+The builder used the same compiler.so for both probes. The 2,082,432 and 2,078,976 KiB peaks refer to compiler RSS measured by /usr/bin/time. Neither number measures the live heap.
+
+## Step 6 — Compile disjoint bodies with one set of declarations
+
+The design revision in design-doc/01 records the choice of unit. I implemented the changes across the JS compiler and the x64 emitter and exercised them first with the Node-hosted compiler.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Refactored emitModule around startModule. Added streamX64, RuntimeModule.describe, the source-only streamProgram driver and a test of a forward call to a function that may throw. Separated signature assignment from final memory layout and indexed names, signatures and table entries.
+
+### Why
+
+Discard each function's Ign, TJS, Mid and machine graph once its assembly is written. Keep static resources shared. Calls across fragments use the normal generic entry.
+
+### What worked
+
+`batch bash $S/03-test.sh apps/js/test/stream-program.test.ts packages/backend/test/local-mid.test.ts` passed the new native test with forced GC, verification and a catch edge. `batch node_modules/.bin/tsc -p apps/js/tsconfig.json` passed. `batch bash $S/03-test.sh packages/backend/test/local-mid.test.ts` passed after the fix below.
+
+### What didn't work
+
+The same two-test command initially failed in the old emitter at packages/backend/src/x64/module.ts:177 with `ReferenceError: nIF is not defined`. The extraction moved the declaration inside startModule. The wrapper now uses layout.nImportFuncs.
+
+### What I learned
+
+Module names, function types and global types suffice for selection. Initial data and card-table offsets can be finalized after the source functions.
+
+### What was tricky to build
+
+A direct call without a definition in the current fragment needs potentially collecting treatment. The existing precise root pass accepts an empty collector list for exactly that. The runtime retains its reachability-based pass.
+
+### What warrants a second pair of eyes
+
+Review the stable index assumptions, the final descriptor, the lifetime of per-body metadata and the root-stack discipline. The baseline trades optimization for shorter graph lifetimes.
+
+### What should be done in the future
+
+Exercise the new path in a native compiler. Keep refusals and output matches distinct.
+
+### Code review instructions
+
+Start in apps/js/tools/native-compiler/entry.js. Follow streamProgram into wholeRuntime, finishImage, keepRoots and streamX64. Compare the two emitters' use of startModule.
+
+### Technical details
+
+The new builder was started with `batch bash $S/01-build.sh`. esbuild retained 4,361 functions on the generic path. Its input excludes the static specialization pipeline via ordinary dependency elimination. No coverage list was supplied.

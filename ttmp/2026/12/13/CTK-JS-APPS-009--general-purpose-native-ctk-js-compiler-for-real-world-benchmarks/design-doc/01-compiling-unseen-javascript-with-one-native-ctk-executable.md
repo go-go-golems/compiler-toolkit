@@ -91,3 +91,27 @@ Distinguish a source-reader error from a compiler error using one new Unicode sc
 - Timings and profile-directed builds belong to a separate measurement.
 - Native self-rebuild needs an independent comparison between compiler generations.
 - Other host platforms and machine targets need their own ABI validation.
+
+## Revision after the two interrupted runs
+
+Acorn reached x64 with a complete Mid module. TypeScript reached translation with 21,748 bytecode functions. Both pre-streaming attempts were interrupted manually after the observations in sources/03. Neither reported heap exhaustion. This revision tests whether shrinking the lifetime of compiler objects is enough to complete the programs.
+
+The native tool accepts source-generated scripts with CTK's existing synchronous execution model. The baseline compiler uses explicit source context sizes, the generic JS call convention and tagged values. It cannot use unbounded lexical scope sizes from a captured listing. The normal profiled and optimizing compiler continues to use the whole-module path.
+
+```text
+source -> bytecode program (shared address-to-function map)
+       -> declare every function, runtime signature and global
+       -> for each source body
+            Ign -> untyped TJS -> Mid -> precise GC roots
+                -> legalize -> x64 -> allocate -> write text
+       -> complete the runtime image and GC descriptor
+       -> emit runtime, constant pools, table, data and module descriptor
+```
+
+The first option was to emit one native function at a time from a complete Mid module. This would address the lifetime of machine instructions for Acorn. It would still require TypeScript to retain every Ign and TJS graph before emission begins. Start the unit of work at bytecode instead. Each function gets a temporary Ign module, a TJS module and a Mid module. Calls go through the uniform JS function entry and can reference a body that has yet to be written. Preserve the signature index of every builtin and user function. Keep the same compiler-toolkit selection rules and register allocator for both paths.
+
+A second option was to perform a second pass over all bodies to infer types, compute expected property counts and prove which calls can reach collection. The baseline uses the existing untyped mode of speculateWhole and leaves the expected count at zero. Objects can grow their property storage. The precise GC pass gets an empty collector list for isolated bodies. Under keepGcRoots this means any internal call can collect. The pass still saves only live tagged roots. Runtime functions use the existing collector reachability analysis.
+
+`RuntimeModule.describe` supplies function types, names and table structure before bodies are emitted. `finish` verifies definitions and emits the final addresses for the image, root stack and GC. The write barrier must see the completed image. `streamX64` shares one register-independent machine layout and module emitter across fragments. Its function-index set detects duplicate, missing and unexpected bodies. The assembler consumes complete lines in emission order. The CLI checks a final assembler comment because RunMain can print an uncaught exception and still return normally. Partial text is never a successful compiler result.
+
+The input bytecode program, symbol table, runtime graphs and shared constant pools remain live. Very large individual functions and global data segments are still possible memory limits. Input-independent compilation is a correctness goal. Performance comparisons with the normal profiled build would need separate evidence.

@@ -1,7 +1,7 @@
 // Run from the root with batch node --conditions=ctk-source .../02-programs.mjs [names...]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { JS_WORKLOADS, jsSize } from '../../../../../../tools/bench-js/js.ts';
 import { programSource } from '../../../../../../tools/bench-js/programs.ts';
@@ -16,6 +16,17 @@ const sha = buf => createHash('sha256').update(buf).digest('hex');
 const host = join(work, 'ctkc-wasi');
 const compiler = join(work, 'compiler.so');
 const compilerSHA = sha(readFileSync(compiler));
+function uncaught(file) {
+  // A raw WASI launch can return normally after reporting an exception.
+  const fd = openSync(file, 'r');
+  const prefix = Buffer.alloc('uncaught '.length);
+  try {
+    readSync(fd, prefix);
+    return prefix.toString() === 'uncaught ';
+  } finally {
+    closeSync(fd);
+  }
+}
 const selected = process.argv.length > 2 ? process.argv.slice(2) : names;
 function source(name, dir) {
   if (name === 'unicode') return '//'+ 'a'.repeat(65533) + '🚲\nconsole.log("λ🚲", typeof readStdin);';
@@ -42,17 +53,22 @@ for (const name of selected) {
     rec.node = expected.toString();
     rec.stage = 'compile';
     console.log('compile', name, rec.sourceBytes);
-    const stdin = openSync(js, 'r'), stdout = openSync(asm, 'w');
-    const child = spawnSync('/usr/bin/time', ['-f', '%M', '-o', 'peak', host, compiler, 'compiler'],
-      { cwd: dir, stdio: [stdin, stdout, 'pipe'] });
-    closeSync(stdin);
-    closeSync(stdout);
+    const log = join(dir, 'compiler.log');
+    const fds = [openSync(js, 'r'), openSync(asm, 'w'), openSync(log, 'w')];
+    let child;
+    try {
+      child = spawnSync('/usr/bin/time', ['-f', '%M', '-o', 'peak', host, compiler, 'compiler'],
+        { cwd: dir, stdio: fds });
+    } finally {
+      fds.forEach(fd => closeSync(fd));
+    }
+    if (child.error) throw child.error;
     rec.peakKiB = Number(readFileSync(join(dir, 'peak'), 'utf8').trim().split('\n').pop());
     rec.asmBytes = statSync(asm).size;
     rec.compilerExit = child.status;
-    rec.diagnostic = child.stderr.toString().trim();
-    if (rec.asmBytes && rec.asmBytes < 512 && readFileSync(asm, "utf8").startsWith("uncaught ")) throw new Error(readFileSync(asm, "utf8"));
-    if (child.status !== 0 || !rec.asmBytes) throw child.error || new Error('compiler failed');
+    rec.diagnostic = readFileSync(log, 'utf8').trim();
+    if (uncaught(asm)) throw new Error(readFileSync(asm, 'utf8'));
+    if (child.status !== 0 || !rec.asmBytes || rec.diagnostic.includes('compilation failed:')) throw new Error('compiler failed');
     rec.stage = 'link';
     execFileSync('cc', linkArgs(asm, so, work), { cwd: dir, stdio: 'pipe' });
     rec.soBytes = statSync(so).size;

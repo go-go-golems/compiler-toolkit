@@ -170,6 +170,22 @@ function pinPays(f: Fn<any>): boolean {
 
 /** Emit the module: `x64` is the selected machine IR, `m` the decoded module. */
 export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts: EmitOptions): { asm: string; stats: FunctionStats[] } {
+  const emitter = startModule(m, layout, opts);
+  // the machine function of each function index (R8: one map, not a search per function)
+  const byIndex = new Map<number, Fn<any>>((x64.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
+  m.funcs.forEach((_, j) => {
+    const i = layout.nImportFuncs + j;
+    const f = byIndex.get(i);
+    if (!f) throw new Error(`no machine function for function ${i}`);
+    emitter.emit(f);
+  });
+  return emitter.finish(m);
+}
+
+/** Function labels and constant pools belong to the module. In streaming mode
+ * each body can be released after writing its lines, including allocation stats.
+ * The final module supplies the data segments, table and initial global values. */
+export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, write?: (lines: string) => void) {
   const text: string[] = [];
   const rodata: string[] = [];
   const relro: string[] = [];
@@ -228,12 +244,8 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
   const lap = stopwatch(opts.times ?? {});
-  // the machine function of each function index (R8: one map, not a search per function)
-  const byIndex = new Map<number, Fn<any>>((x64.fns as Fn<any>[]).map(g => [g.meta.index as number, g]));
-  m.funcs.forEach((_, j) => {
-    const i = nIF + j;
-    const f = byIndex.get(i);
-    if (!f) throw new Error(`no machine function for function ${i}`);
+  const emit = (f: Fn<any>) => {
+    const i = f.meta.index as number;
     lap('emit');
     const t0 = now();
     splitCriticalEdges(f);
@@ -253,35 +265,43 @@ export function emitModule(m: WasmModule, x64: Module<any>, layout: Layout, opts
     if (!tail) text.push(...pre);
     for (const line of body) text.push(line);
     if (!tail) text.push(...post);
-    stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
-  });
+    if (write) {
+      write(text.join('\n'));
+      text.length = 0;
+    } else {
+      stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
+    }
+  };
 
-  // array entries of exported functions, and the C symbols
-  const exported = entryFunctions(m, nIF);
-  for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
-  for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
-  if (opts.cExports)
-    for (const e of m.exports)
-      if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
-        text.push(...cEntry(e.name, e.index, fts[e.index]));
-  if (opts.initSymbol)
-    text.push(
-      `  .globl ${opts.initSymbol}`,
-      `  .type ${opts.initSymbol}, @function`,
-      `${opts.initSymbol}:`,
-      `  lea rdi, [rip + .Ldesc]`, // a local label: the global symbol could be interposed
-      `  jmp ctkw_init_standalone@PLT`,
-    );
-  text.push(`__ctkw_text_end:`);
+  const finish = (m: WasmModule) => {
+    // array entries of exported functions, and the C symbols
+    const exported = entryFunctions(m, nIF);
+    for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
+    for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
+    if (opts.cExports)
+      for (const e of m.exports)
+        if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
+          text.push(...cEntry(e.name, e.index, fts[e.index]));
+    if (opts.initSymbol)
+      text.push(
+        `  .globl ${opts.initSymbol}`,
+        `  .type ${opts.initSymbol}, @function`,
+        `${opts.initSymbol}:`,
+        `  lea rdi, [rip + .Ldesc]`, // a local label: the global symbol could be interposed
+        `  jmp ctkw_init_standalone@PLT`,
+      );
+    text.push(`__ctkw_text_end:`);
 
-  const out = [...text];
-  out.push('  .section .rodata', ...rodata);
-  out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF));
-  out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
-  out.push('  .section .note.GNU-stack,"",@progbits', '');
-  const asm = out.join('\n');
-  lap('emit');
-  return { asm, stats };
+    const out = [...text];
+    out.push('  .section .rodata', ...rodata);
+    out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF));
+    out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
+    out.push('  .section .note.GNU-stack,"",@progbits', '');
+    const asm = out.join('\n');
+    lap('emit');
+    return { asm, stats };
+  };
+  return { emit, finish };
 }
 
 /** Raw array entries for host calls and potential targets of a direct or indirect tail call. */

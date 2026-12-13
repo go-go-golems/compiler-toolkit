@@ -132,3 +132,51 @@ Start in `integerIndices` and `sinkStates` in `src/retype.ts`. Check `test/induc
 ### Technical details
 
 The rule changes a proven integer representation only. Bounds and presence checks, callback execution, the double loop limit, ordinary double consumers and existing generic resume entries remain in place.
+
+## Step 3 — Check the arithmetic and measure the real loop
+
+The coordinator validated 3f0f06c on its own committed frontend snapshot. The TJS counter at offset 269 is now an int32 and offset 283 sends an int32 to the header. The TJS still includes recovery arithmetic for the overflow case.
+
+### Prompt Context
+
+See step 1. The decision depends on the actual selected SSR workload and the observable state when a guard fails.
+
+### What I did
+
+Ran `batch bash "$A/scripts/03-focused.sh" 3f0f06c apps/js/test/induction.test.ts` and `batch bash "$A/scripts/01-count.sh" 3f0f06c "$B"`. Here A and B are the 045 and 046 ticket directories. Inspected the captured operands and checked types with the combined worktree.
+
+### Why
+
+A correct synthetic recurrence alone would not show whether inlining produced a matching entry in flushSubtree. The native workload closes that gap.
+
+### What worked
+
+Both focused cases passed. The 200-render run returned `51078 891038458`, the same result as Node. Instruction references dropped from 8,217,079,667 to 8,131,401,067. The back edge, load and overflow check all use integer values.
+
+### What didn't work
+
+`batch node node_modules/typescript/bin/tsc --noEmit -p apps/js/tsconfig.json` reported `error TS2345: Argument of type '"keyed_load"' is not assignable to parameter of type 'OpNames<…>'` at induction.test.ts:39 and similarly for checked_int32_add and checked_float64_to_int32. TJS registers these operations dynamically. Annotated the test function as `Fn<any>`, matching retype.ts. The same command passed after the parallel 047 typing fix.
+
+### What I learned
+
+The instruction reduction was 1.04% of the whole program. The 7.35% attributed to the enclosing function in 044 included required string construction and safety checks.
+
+### What was tricky to build
+
+A site can still have a floating-point addition in the resume block. Check its block and its consumer, not just whether the op occurs anywhere.
+
+### What warrants a second pair of eyes
+
+Check the mutation of all incoming edges, and the treatment of implicit resume arguments.
+
+### What should be done in the future
+
+Publish the detailed report and preserve the cumulative baseline for 047.
+
+### Code review instructions
+
+Compare the operation lists in 045 and 046 sources/count.json at 269, 280 and 283.
+
+### Technical details
+
+The post-capture change here only annotates the test. The JS compiler in the measurement is exactly 3f0f06c.

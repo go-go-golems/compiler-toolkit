@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Fn } from '@go-go-golems/compiler-toolkit';
 import { ARG_REP, Deopt, INT32_MAX, Tjs } from '../src/tjs.ts';
 import { retypeAll } from '../src/retype.ts';
 
@@ -10,7 +10,7 @@ import { retypeAll } from '../src/retype.ts';
 // since keyed_load has no interpreter evaluation. Run the arithmetic arm directly.
 function loop(other?: number) {
   const tjs = Tjs.module();
-  const f = tjs.fn('copy', ['seed', 'limit', 'read', 'array'], (builder, seed, limit, read, array) => {
+  const f: Fn<any> = tjs.fn('copy', ['seed', 'limit', 'read', 'array'], (builder, seed, limit, read, array) => {
     const b = builder as AnyBuilder;
     const pre = b.block('pre'), head = b.block('head'), body = b.block('body');
     const load = b.block('load'), step = b.block('step'), done = b.block('done'), resume = b.block('resume');

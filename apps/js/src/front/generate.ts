@@ -1873,6 +1873,7 @@ export { boundIdentifiers };
 // A single suspension in a straight for-of can use a cursor instead of
 // materializing a resumable register frame. No source names are prescribed.
 function mapsIterable(fn: Node): boolean {
+  if (!fn.params) return false; // a module's top level, which modules.ts makes a generator
   const [items, mapper] = fn.params;
   if (fn.params.length !== 2 || items.type !== 'Identifier' || mapper.type !== 'Identifier' || items.name === mapper.name) return false;
   const [loop] = fn.body.body;

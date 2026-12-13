@@ -72,3 +72,103 @@ Start with scripts/02-timing.sh and scripts/01-baseline.patch. Compare jsCommand
 ### Technical details
 
 Three rounds match the prior scheduled baseline and the benchmark default. Memory is one process observation per configuration. The compiler's peak covers the Node worker, including imports and decoding. It excludes the training driver and compiler subprocesses such as cc.
+
+## Step 2 — Submit one timing request
+
+The scheduler accepted the instrumented benchmark as `r4774` for tree `7fe25317b5dd3169`. The only timed workload is React SSR. Both phases come from this request.
+
+### Prompt Context
+
+See Step 1. **Commit (code)** `225b874` — CTK-JS-043: isolate compiler and renderer memory for the merged SSR baseline.
+
+### What I did
+
+Ran `batch bash ttmp/2026/12/12/CTK-JS-043--react-ssr-baseline-after-property-iteration/scripts/02-timing.sh js043-baseline`. While the build ran, I checked all four prior timing records from CTK-JS-040 and 041 and corrected the training description in the three reports that cited those settings.
+
+### Why
+
+The old result is a comparison point for the new guarded configuration. Accurate input sizes matter for interpreting a profile. The underlying measurements and raw evidence are unchanged.
+
+### What worked
+
+The scheduler listed exactly `js/react-ssr`. The checkout uploaded at `225b874` plus the temporary benchmark patch. The original JS-040 and JS-041 records all say `train_n: 2` and `N2-R50-SEED54321`.
+
+### What didn't work
+
+`git add -- "$T"` with T set to this ticket reported `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/worktrees/js-023-v8-compare/index.lock': Read-only file system`. I requested permission and the authorized retry staged and committed the setup. No index workaround.
+
+### What I learned
+
+The training dimensions match the old result even though the former prose said otherwise.
+
+### What was tricky to build
+
+Startup is a separate program with no profile. It must still run under each build name so that the standard timing adjustment has a matching reference.
+
+### What warrants a second pair of eyes
+
+The temporary patch only supports the three configurations in this request. The memory run checks its stdout separately and is excluded from the three timing rounds.
+
+### What should be done in the future
+
+Check the sample spread before comparing this run with JS-041.
+
+### Code review instructions
+
+Read scripts/03-review.ts alongside tools/bench-js/render.ts. It uses the existing calculation for each adjusted time.
+
+### Technical details
+
+The scheduler includes both build and measure jobs. The benchmark stores readProfile's serialized profile digest and the source digest in each native compile record.
+
+### Scheduling notes for Step 2
+
+`npm run -s gate -- explain r4774` showed a wait for build memory, then a running build. The scheduler's estimate rose after the build exceeded its prediction. `npm run -s gate -- log r4774 bench/timed:build --tail 18` reported no failed item with an outcome. The database showed j4775 running and j4776 queued. `npm run -s gate -- log r4774 --job j4775 --tail 16` exited 2 with `gate: j4775 is not a job of r4774: log shows the jobs whose outcomes r4774 has (none yet)`. The log command requires an outcome. The hosts view still showed the job consuming a core at 250 seconds. Kept the original request.
+
+## Step 3 — Reject the first timing and retain its build
+
+Request `r4774` passed the build and timed jobs in 13:01. All six cells passed the output checks. The scheduler's spread flags and per-round interference make the elapsed-time comparison unsuitable for a baseline.
+
+### Prompt Context
+
+See Step 1. The comparison needs representative execution times.
+
+### What I did
+
+Read `js043-baseline.json` and the state file. Ran `node --conditions=ctk-source "$T/scripts/03-review.ts" "$T/sources/js043-baseline.json"` with T set to CTK-JS-043. Examined the scheduler's report of the completed build with `npm run -s gate -- log r4774 --job j4775 --tail 12`. Checked how `tools/bench/timing.sh` locates an existing build. Wrote scripts/04-reuse.patch and scripts/05-remeasure.sh to request the same timing item with the original work directory. The wrapper leaves the scheduler, CPU selection, timing runner and result handling intact.
+
+### Why
+
+The normal benchmark classifies a spread above 10% as noisy. Every renderer in this run exceeded that threshold. The critical comparison must keep exactly the same training profile, object files and memory records while allowing the elapsed times to be measured again. Recompiling on this busy machine would add work and introduce another variable.
+
+### What worked
+
+j4775 recorded one profile for 73 functions in 5,070 ms. The two native compiles together with their setup took 227,771 ms. The source and profile digests match. The optional configuration selected 34 iteration regions, three dispatches and one each of the remaining three passes. All three memory samples completed and the JS benchmark edits were reversed.
+
+### What didn't work
+
+`batch bash "$T/scripts/02-timing.sh" js043-baseline` returned success. The recorded wall spreads were 38.36% for Node, 46.46% for standard PGO and 20.29% for the optional configuration. CPU 29 was 48.4% busy during the third round in CPU 15's reserved group. The 1.871 ratio is unreliable. Kept the raw files with the original label and stripped trailing blanks in the state file only.
+
+### What I learned
+
+The scheduler's verdict covers successful execution and output. It records interference, and the report marks noisy results. Neither condition prevents the job from returning zero.
+
+### What was tricky to build
+
+The previous build directory outlives its request for a short time. The repeated measurement uses it read-only, with a distinct result label and one ordinary timing slot. The saved file `renderer-peak.json` is written last during the build and is checked before scheduling execution.
+
+### What warrants a second pair of eyes
+
+A repeated run must identify the original build and avoid reporting its compiler or memory measurements twice. Inspect both per-round interference and timing spread.
+
+### What should be done in the future
+
+Select a quieter measurement for the baseline. Do not combine noisy and quiet rounds.
+
+### Code review instructions
+
+Review the first records in sources and the reproduction commands in the report. The cached-build shortcut only applies to this one server directory. Independent reproduction starts with scripts/02-timing.sh.
+
+### Technical details
+
+j4776 measured all three renderers and their empty programs in three successive rounds on CPU 15. Clock readings of 3,787–3,790 MHz did not indicate how busy the surrounding cores were.

@@ -1,0 +1,7 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/startup,node,host,ns,0,45014806,35409798,52039085,0.3694,true,true,1
+js/startup,ours-pgo,host,ns,0,6036200,3813998,6447310,0.4363,true,true,0.1341
+js/startup,ssr-iteration,host,ns,0,3189441,3085399,4734674,0.5171,true,true,0.0709
+js/react-ssr,node,host,ns,200,546947425,474316075,684111143,0.3836,true,true,1
+js/react-ssr,ours-pgo,host,ns,200,1570946508,1381380613,2111177976,0.4646,true,true,2.8722
+js/react-ssr,ssr-iteration,host,ns,200,931544409,814658253,1003680610,0.2029,true,true,1.7032

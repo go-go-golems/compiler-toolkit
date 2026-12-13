@@ -294,7 +294,9 @@ class FunctionGenerator {
       this.emit('Return');
     }
     const parameterCount = 1 + params.filter(p => p.type !== 'RestElement').length;
-    return this.asm.finish({ resumeKind, id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
+    const result = this.asm.finish({ resumeKind, id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
+    if (resumeKind === 'generator' && mapsIterable(node)) result.mapsIterable = true;
+    return result;
   }
 
   /** a scope's lexical bindings start as the hole (a new context's slots are undefined) */
@@ -1867,3 +1869,22 @@ class FunctionGenerator {
 }
 
 export { boundIdentifiers };
+
+// A single suspension in a straight for-of can use a cursor instead of
+// materializing a resumable register frame. No source names are prescribed.
+function mapsIterable(fn: Node): boolean {
+  const [items, mapper] = fn.params;
+  if (fn.params.length !== 2 || items.type !== 'Identifier' || mapper.type !== 'Identifier' || items.name === mapper.name) return false;
+  const [loop] = fn.body.body;
+  if (fn.body.body.length !== 1 || loop.type !== 'ForOfStatement' || loop.await ||
+      loop.right.type !== 'Identifier' || loop.right.name !== items.name || loop.left.type !== 'VariableDeclaration' ||
+      loop.left.kind !== 'const' || loop.left.declarations.length !== 1) return false;
+  const variable = loop.left.declarations[0].id;
+  if (variable.type !== 'Identifier' || [items.name, mapper.name].includes(variable.name)) return false;
+  const body = loop.body.type === 'BlockStatement' ? loop.body.body : [loop.body];
+  const expr = body[0]?.expression;
+  const call = expr?.argument;
+  return body.length === 1 && body[0].type === 'ExpressionStatement' && expr?.type === 'YieldExpression' && !expr.delegate &&
+    call?.type === 'CallExpression' && !call.optional && call.callee.type === 'Identifier' && call.callee.name === mapper.name &&
+    call.arguments.length === 1 && call.arguments[0].type === 'Identifier' && call.arguments[0].name === variable.name;
+}

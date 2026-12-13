@@ -128,3 +128,20 @@ test('weak cache follows chains of live keys across copying collections and reha
     try { seen.add(1); } catch(e) { console.log(e.name); }
   `);
 });
+
+test('mapping generators are lazy and tagged templates retain their frozen site identity', () => {
+  compare(`
+    function* map(xs, f) { for (const x of xs) yield f(x); }
+    const values = [1,2,3];
+    const it = map(values, x => x * 2);
+    values[0] = 9;
+    console.log(it.next().value, it.return(7).value, it.next().done);
+    const m = new Map(map(new Map([['a', 3]]).entries(), ([k,v]) => [v, k]));
+    console.log(m.get(3));
+    function tag(parts) { return parts; }
+    function site(x) { return tag\`a\\n\${x}b\`; }
+    const t = site(1);
+    console.log(t === site(2), t === tag\`a\\n\${3}b\`, t.raw[0], Object.isFrozen(t), Object.isFrozen(t.raw));
+    console.log('  ok'.trimLeft(), String.prototype.trimLeft === String.prototype.trimStart);
+  `);
+});

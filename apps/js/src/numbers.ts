@@ -98,7 +98,7 @@ export function numberTypes(module: ModuleOf<IgnIR>, skip: ReadonlySet<string> =
   const fns = module.fns.filter(f => !skip.has(f.name));
   const byName = new Map(fns.map(f => [f.name, f]));
   const sites = creationSites(module);
-  const direct = new Set(fns.filter(f => !f.meta.argv && f !== module.fns[0]).map(f => f.name));
+  const direct = new Set(fns.filter(f => !f.meta.argv && !f.meta.resumeKind && f !== module.fns[0]).map(f => f.name));
   // the ctx_new op whose context a context value is, when it is known (a ctx_new, or a function's own context when the
   // function is made at one site); the parent of a context is the context its ctx_new extends
   const contextOf = (c: V, depth: number): V | null => {

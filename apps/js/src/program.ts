@@ -56,6 +56,8 @@ export interface BytecodeFunction {
   moduleSlots?: number;
   strict?: boolean;
   /** Only source-generated functions follow the CTK suspension convention. */
+  /** A synchronous generator whose only statement maps one yielded value per input. */
+  mapsIterable?: boolean;
   resumeKind?: 'async' | 'generator' | 'async-generator';
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
   id: string;

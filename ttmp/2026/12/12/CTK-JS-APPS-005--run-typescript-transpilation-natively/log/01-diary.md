@@ -117,3 +117,51 @@ Inspect the names list and source hash in the receipt, then review the function 
 ### Technical details
 
 The profile is for the original fixed transpileModule input only. No host values or results are substituted at execution time.
+
+## Step 3 — Lower the reached generator and tagged sites
+
+The public class and weak key changes from `d970233` and `b336a1c` supply the other compiler dependencies.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Recognized the synchronous generator whose entire body maps each item with a parameter function. Added a lazy cursor with next, return, throw and iterator closing. Cached the frozen cooked and raw arrays in one image cell per template site. Installed the legacy trim names as aliases.
+
+### Why
+
+TypeScript initializes an inverse option map via a generator. Eagerly producing an array would run the callback too soon. Tagged calls must observe stable identity at a site and distinct objects at different sites.
+
+### What worked
+
+`node --conditions=ctk-source apps/js/src/cli.ts rtq check` and `batch npm run check -w apps/js` passed. `batch bash "$A/07-test.sh" --test-name-pattern mapping` passed after the missing import was fixed.
+
+### What didn't work
+
+The first batch approval for the mapping command timed out with `The automatic permission approval review did not finish before its deadline`. The permitted retry identified `ReferenceError: root is not defined` in whole.ts:1802. Imported root from rtq/heap.ts. `rg ... packages/toolkit/src/module.ts` found `No such file or directory`. The Module class is in ir.ts.
+
+### What I learned
+
+The template constant must retain its original site when code is cloned. JSGetTemplateObject publishes the arrays after freezing.
+
+### What was tricky to build
+
+Leave the host generator bytecode intact. Only a generator with two distinct identifier parameters, a const iteration variable, one nondelegated yield and the matching callback is eligible.
+
+### What warrants a second pair of eyes
+
+The cursor implements the exercised iteration protocol. It does not model the full generator prototype hierarchy.
+
+### What should be done in the future
+
+Compile the measured set and compare output.
+
+### Code review instructions
+
+Review mapsIterable, JSMapIterable and the template_site lowering together with the regression.
+
+### Technical details
+
+CTK uses a uniform entry for the generator so it can inspect new.target and always return a tagged object.

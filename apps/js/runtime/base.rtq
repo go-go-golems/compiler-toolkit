@@ -84,6 +84,7 @@ class JSDate extends JSObject { value: Object; }
 class JSRegExp extends JSObject { data: Object; source: String; flags: Smi; }
 // an array iterator (Array.prototype.values, keys, entries; for-of over an array): iterated undefined once done, kind
 // 0 keys, 1 values, 2 entries
+class JSMappingIterator extends JSObject { source: Object; mapper: Object; next: Object; state: int32; }
 class JSArrayIterator extends JSObject { iterated: Object; nextIndex: Smi; kind: Smi; }
 // a string iterator (for-of over a string): by code points
 class JSStringIterator extends JSObject { string: String; nextIndex: Smi; }

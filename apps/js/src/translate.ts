@@ -625,6 +625,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   fn.meta.key = f.key;
   // its bytecode's size: what tjs's inliner measures a callee by (V8's limits are in bytecode bytes, CTK-JS-017 D4)
   fn.meta.bytecodeSize = f.instrs.reduce((n, i) => n + i.size, 0);
+  if (f.mapsIterable) fn.meta.mapsIterable = true;
   if (f.resumeKind) fn.meta.resumeKind = f.resumeKind;
   if (readsArgv) fn.meta.argv = true;
   // JumpIfTrue and JumpIfFalse branch on the accumulator as it is: V8 emits them only where it holds a boolean

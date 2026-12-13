@@ -307,3 +307,25 @@ builtin ReportAbort(reason: int32): void {
   WriteRaw(2, UnsafeCast<SeqOneByteString>(what));
   WriteRaw(2, UnsafeCast<SeqOneByteString>("\n"));
 }
+
+// A tagged template site in the image holds [cached, ...raw, ...cooked].
+// Freeze both arrays before publishing the result through the image barrier.
+builtin JSGetTemplateObject(site: FixedArray): Object {
+  if (site.objects[0] != UndefinedConstant()) {
+    return site.objects[0];
+  }
+  const n: int32 = (site.length - 1) / 2;
+  const raw: JSArray = AllocateJSArray(n, n, PackedElements());
+  const parts: JSArray = AllocateJSArray(n, n, PackedElements());
+  let i: int32 = 0;
+  while (i < n) {
+    JSStoreLiteralElement(raw, i, site.objects[1 + i]);
+    JSStoreLiteralElement(parts, i, site.objects[1 + n + i]);
+    i = i + 1;
+  }
+  SetIntegrityLevel(raw, true);
+  DefineDataProperty(parts, "raw", raw, ReadOnly() | DontEnum() | DontDelete());
+  SetIntegrityLevel(parts, true);
+  site.objects[0] = parts;
+  return parts;
+}

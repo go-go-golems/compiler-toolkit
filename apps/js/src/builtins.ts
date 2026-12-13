@@ -282,6 +282,9 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
           ['valueOf', 0],
         ] as const
       ).map(([k, n]) => method(k, `StringPrototype${k[0].toUpperCase()}${k.slice(1)}`, n)),
+      ...['Start', 'End'].map((suffix, i) => ({
+        key: i ? 'trimRight' : 'trimLeft', attrs: DE, value: { fn: 'StringPrototypeTrim' + suffix, name: 'trim' + suffix, length: 0 },
+      })),
       method('@@iterator', 'StringPrototypeIterator', 0),
     ],
   },
@@ -372,6 +375,9 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
   }),
   // the iterators' prototypes (runtime/iterate.rtq)
   { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [method('@@iterator', 'IteratorPrototypeIterator', 0)] },
+  { name: 'MappingIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [
+    method('next', 'MappingNext', 1), method('return', 'MappingReturn', 1), method('throw', 'MappingThrow', 1), toStringTag('Generator'),
+  ] },
   { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0), toStringTag('Array Iterator')] },
   { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0), toStringTag('String Iterator')] },
   ...['WeakMap', 'WeakSet'].flatMap((name): BuiltinObject[] => {
@@ -695,6 +701,7 @@ function installObjectModelMaps(image: Image): void {
     image.name(name + 'Map', image.map(type, image.object(name + 'Prototype'), E, {}));
   }
   image.name('DateMap', image.map('JSDate', image.object('DatePrototype'), E, {}));
+  image.name('MappingIteratorMap', image.map('JSMappingIterator', image.object('MappingIteratorPrototype'), E, {}));
   image.name('ArrayIteratorMap', image.map('JSArrayIterator', image.object('ArrayIteratorPrototype'), E, {}));
   image.name('StringIteratorMap', image.map('JSStringIterator', image.object('StringIteratorPrototype'), E, {}));
   image.name('RegExpStringIteratorMap', image.map('JSRegExpStringIterator', image.object('RegExpStringIteratorPrototype'), E, {}));

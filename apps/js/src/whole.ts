@@ -26,7 +26,7 @@ import { BINARY_BUILTIN, CHECK_TESTS, COMPARE_BUILTIN, MID, TYPEOF_CODES, UNARY_
 import type { LiteralValue } from './program.ts';
 import { functionNameOf } from './program.ts';
 import { checkedRuntime, fieldOffset, runtimeClass } from './rtq/classes.ts';
-import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber } from './rtq/heap.ts';
+import { ELEMENTS_KIND, HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, TAGGING, isSmiNumber, root } from './rtq/heap.ts';
 import { ABORT, PAGE, RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { lower } from './rtq/lower.ts';
@@ -541,7 +541,7 @@ function reachedFrom(head: Block): Block[] {
  * `version.name`, T1 its widened types; `version.osrOf`: the OSR versions of f's loops, which f's generic region calls
  * at their headers (§4.1). */
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access, version: { header?: Block; name?: string; osrOf?: ReadonlyMap<Block, string> } = {}): void {
-  if (f.meta.resumeKind) throw new Refusal('a resumable function');
+  if (f.meta.resumeKind && !f.meta.mapsIterable) throw new Refusal('a resumable function');
   const packed = packedInitializers(f);
   const header = version.header ?? null;
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
@@ -570,6 +570,10 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
   const fn = tjs.fn(header ? version.name! : f.name, names, (b0: unknown, closure: V, receiver0: V, ...rest: V[]) => {
     const b = b0 as B;
     const [, argc, argv] = isDirect || header ? [] : rest;
+    if (f.meta.mapsIterable) {
+      b.ret(b.runtime_call(rest[0], argc, argv, { builtin: 'JSMapIterable' }));
+      return;
+    }
     // the function's parameters, which every block of both regions sees
     const fnOut = new Map<V, V>();
     const [igClosure, igReceiver] = f.params as V[];
@@ -953,6 +957,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'ctx_new') set(call('AllocateContext', a(0), i32(v.attrs.slots < 0 ? blockContextLength : 2 + v.attrs.slots)));
       else if (k === 'ctx_get') set(b.load_context_slot(a(0), { depth: v.attrs.depth, slot: v.attrs.slot }));
       else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
+      else if (k === 'template_object') set(call('JSGetTemplateObject', b.template_site({ site: v.attrs.site, raw: v.attrs.raw, cooked: v.attrs.cooked })));
       else if (k === 'class_builder' && v.attrs.publicMethods) set(call('JSClassBuilder'));
       else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
       // ---- objects (CTK-JS-004 design-doc/01 §5)
@@ -1792,6 +1797,12 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       else if (k === 'tagged_constant') r = constant(v.attrs.value);
       else if (k === 'oddball_constant') r = v.attrs.which === 'hole' ? rt.root('the_hole') : rt.oddball(v.attrs.which);
       else if (k === 'string_constant') r = rt.taggedConst(w.image.string(v.attrs.value));
+      else if (k === 'template_site') {
+        const { site, raw, cooked } = v.attrs;
+        r = rt.taggedConst(w.image.named_('template:' + site, () => w.image.fixedArray([
+          root('undefined'), ...[...raw, ...cooked].map(s => s === null ? root('undefined') : w.image.string(s)),
+        ])));
+      }
       else if (k === 'argument') r = rt.argument(a(0), a(1), rt.int32(v.attrs.index));
       else if (k === 'generic_binary') r = builtin(BINARY_BUILTIN[v.attrs.operator], a(0), a(1));
       else if (k === 'generic_unary') r = builtin(UNARY_BUILTIN[v.attrs.operator], a(0));

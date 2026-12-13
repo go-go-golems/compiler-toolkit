@@ -1,0 +1,189 @@
+---
+Title: Diary
+Ticket: CTK-JS-049
+Status: active
+Topics:
+    - tooling
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Evidence, delivery, implementation and measurement of the retired-space fill policy."
+LastUpdated: 2026-12-12T20:49:13.809796505-05:00
+WhatFor: "Review the experiments and their limits."
+WhenToUse: "When reproducing CTK-JS-049."
+---
+
+# Diary
+
+## Step 1 — Determine who still reads the old space
+
+I started at `3fc372c` on `ctk-js-045/ssr-construction`. Before deciding where the write belongs, I looked for tests that would fail if it disappeared. One test uses a deliberately incomplete field visitor and disables automatic verification. A verifier-only switch would take away the specific diagnostic the test exercises.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> Ok, create 049, write design doc, Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+>
+> Then implement, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+**User follow-up (verbatim)** “Leave timing to the coordinator”
+
+**Assistant interpretation** Deliver the design before applying the runtime change. Use the existing React workload and keep validation local and focused.
+
+**Inferred user intent** Evaluate the least expensive remaining SSR opportunity while preserving the collector's debugging facilities.
+
+### What I did
+
+- Probed `docmgr status --summary-only`, `docmgr ticket list --ticket CTK-JS-049` and `remarquee --help`. The workspace contained 96 tickets and no 049. The installed upload tool exposes the upload command. Node is v24.18.0 and Valgrind is 3.22.0.
+- Used `docmgr ticket create-ticket`, `docmgr doc add` and `docmgr task add`. The `docmgr milestone record` dry run covered tasks and changelog. Applied operation `investigation`.
+- Read the collector in `apps/js/runtime/gc.rtq`, option bindings in `src/rtq/gc.ts`, class initialization in `src/rtq/lower.ts`, and the host-memory probes in `test/gc.test.ts`. Checked CTK-JS-005 section 5.9 against current code and inspected `CTK-JS-044*/sources/edges.tsv` and `CTK-JS-047*/sources/count.json`.
+
+### Why
+
+The native helper also initializes real objects. A global change to memory.fill would alter other callers and corrupt the meaning of the experiment.
+
+### What worked
+
+The GC caller alone had 111 fills costing 465,571,185 inclusive instructions in 044. The current collector still performs one full fill after verification. The runtime already exposes both the effective verifier setting and stress interval.
+
+### What didn't work
+
+- `ls apps/js/*AGENTS*` reported `zsh:1: no matches found: apps/js/*AGENTS*`. Confirmed with `find apps/js -name AGENTS.md` that the root rules apply.
+- `rg -n 'MemoryFill\(|memory.fill|gc_interval|GcInterval|verify: false|interval: 1' apps/js/{src,rtq,test,runtime} --glob '!*.listing'` included an extra path and reported `rg: apps/js/rtq: No such file or directory (os error 2)`. The bindings are under `apps/js/src/rtq`. Direct file reads confirmed them.
+
+### What I learned
+
+The post-collection verifier writes object-start and box bitmaps into the retired region. Filling before verification would leave some of the region unpoisoned. The stress interval can be set independently of verification.
+
+### What was tricky to build
+
+The visitor test uses the same class description for verification and evacuation. A missing field can escape both walks. Stress-only poisoning lets the test inspect the stale field before a separate class-invariant check.
+
+### What warrants a second pair of eyes
+
+Ensure `PrepareNextSpace` can still replace a too-small region in every mode, and check which writes initialize live objects.
+
+### What should be done in the future
+
+Write and publish the policy matrix and a worked example before changing the implementation.
+
+### Code review instructions
+
+Start at `gc.rtq:138–172` and `gc.test.ts:389–423` at `3fc372c`. Compare the probe with the current `VerifyHeapEnabled` binding and `GcInterval` global.
+
+### Technical details
+
+`0xf1` repeated eight times produces a word with low bits 01. The forwarding word has low bits 11. One is deliberately invalid and the other must remain readable during evacuation.
+
+## Step 2 — Establish a matched input and draft the design
+
+The previous measurements came from two separate revisions. To attribute the difference to the runtime change I started a fresh baseline from the branch tip. The 045 harness archives exactly the requested frontend, verifies both input hashes and checks the native output against Node.
+
+### Prompt Context
+
+See Step 1. The measurement covers instructions. Timing jobs remain with the coordinator.
+
+### What I did
+
+- Defined `A=ttmp/2026/12/12/CTK-JS-045--initialize-fresh-packed-array-literals-directly` and `T=ttmp/2026/12/12/CTK-JS-049--make-evacuated-space-poisoning-a-javascript-heap-diagnostic` at the worktree root.
+- Ran `batch bash "$A/scripts/01-count.sh" 3fc372c "$T"`. Used the same harness and destination on the retry.
+
+### Why
+
+The 047 measurement predates the constant extraction in `40b079f`. The table still has sixteen entries. A clean pre-change count avoids inferring binary equivalence from that fact.
+
+### What worked
+
+The approved batch retry reported `react-ssr200.js: OK` and `profile.json: OK` before compiling.
+
+### What didn't work
+
+`batch bash "$A/scripts/01-count.sh" 3fc372c "$T"` exited 134 in the sandbox before launching the workload. The queue lock failed with `OSError: [Errno 30] Read-only file system: '/run/user/1000/batch.start'`, followed by `Fatal Python error: _enter_buffered_busy: could not acquire lock for <_io.BufferedWriter name='<stderr>'> at interpreter shutdown, possibly due to daemon threads`. Waited for exit, requested escalation and retried through batch outside the sandbox.
+
+During the guide revision, `python3 - "$D"` with inline replacements failed at `batch bash "$run" 3fc372c "$out"` with `SyntaxError: invalid decimal literal`. A quote at the end of a triple-quoted replacement closed the string early. No changes to the guide were written. Retried with a slice between two known lines and reviewed the result.
+
+### What I learned
+
+The invocation completed successfully. `sources/before.json` records 7,930,141,969 Ir, exactly the 047 total. The saved Node stdout line is `51078 891038458`. The harness required full native output equality before emitting the count.
+
+### What was tricky to build
+
+Draft review notes, made before the second pass on the guide.
+
+- Comprehension. The first diagram introduces roots before explaining what the compiler preserves. The diagram in 1.2 uses a scan cursor before introducing the advancing top. Explain those dependencies in place. State the policy in the opening and illustrate what a caller actually passes.
+- Technical corrections. The reproduction example would overwrite the ticket's own evidence. Give it a new scratch directory in the worktree. Reference the measured baseline instead of a future count. Show how the second move demonstrates real reuse, not just two surviving reads.
+
+### What warrants a second pair of eyes
+
+Check the difference between the 044 inclusive edge, the new baseline and the final comparison. Only the first one observes the edge directly.
+
+### What should be done in the future
+
+Deliver the revised guide before touching the fixture or runtime.
+
+### Code review instructions
+
+Compare `sources/before.json` with `CTK-JS-047*/sources/count.json`. Inspect `apps/js/src/native-costs.ts` for the exact stdout check.
+
+### Technical details
+
+The installed `remarquee upload bundle --help` advertises `--remote-dir`, `--toc-depth` and `--non-interactive`. The worktree-local scripts/work directory is ignored for temporary files.
+
+## Step 3 — Deliver the intern guide
+
+The completed guide covers how live roots are recorded, two movements of a heap number, the independent stress and verification settings, and the ownership of three different fills. I revised the examples against the source before uploading this version.
+
+### Prompt Context
+
+See Step 1. The design must be available to the reader before implementation.
+
+### What I did
+
+Ran `docmgr doctor --ticket CTK-JS-049 --stale-after 30` and the following upload. Here `D` is `$T/design-doc/01-when-a-copying-collector-can-leave-old-bytes-alone.md`.
+
+```bash
+env TMPDIR="$(realpath "$T/scripts/work")" remarquee upload bundle "$D" \
+  --name "CTK-JS-049 When a copying collector can leave old bytes alone" \
+  --remote-dir /ai/2026/12/12/CTK-JS-049 --toc-depth 2 --non-interactive
+```
+
+### Why
+
+Deliver the proposed decision with the baseline and a runnable test plan. Keep the subsequent measured result in the ticket without replacing the reader's copy.
+
+### What worked
+
+The doctor passed. The approved upload returned `OK: uploaded CTK-JS-049 When a copying collector can leave old bytes alone.pdf -> /ai/2026/12/12/CTK-JS-049`.
+
+### What didn't work
+
+No delivery failures.
+
+### What I learned
+
+The uploaded file is the reviewed design as of this step. Cloud acceptance is the available evidence, with physical device sync unobserved.
+
+### What was tricky to build
+
+The trace has to distinguish the forwarding header from the number payload. Inspecting the header for unchanged bytes would give the wrong expectation in a successful ordinary collection.
+
+### What warrants a second pair of eyes
+
+Check the option table against explicit `verify: false` even when toolkit checks are enabled.
+
+### What should be done in the future
+
+Run the proposed ordinary-mode check against the unchanged collector first.
+
+### Code review instructions
+
+Start with Sections 2, 3 and 5 of the guide, then compare Section 7 with the test.
+
+### Technical details
+
+The bundle has one Markdown input and a two-level table of contents. The evidence file names are relative to the ticket.

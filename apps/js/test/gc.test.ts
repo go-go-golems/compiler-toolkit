@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram, WasmModule } from '@go-go-golems/ctk-mid';
-import { ABORT, GLOBAL, TAGGING, checkedRuntime, HeapView, runtimeImage, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
-import { CARD_BYTES, ZAP_BYTE, classShapes, keepRoots } from '../src/rtq/gc.ts';
+import { ABORT, GLOBAL, HeapView, runtimeImage, RuntimeModule, compileRtq, fieldOffset, interpreterContext, root, runtimeSources } from '../src/index.ts';
+import { CARD_BYTES, ZAP_BYTE, keepRoots } from '../src/rtq/gc.ts';
 import { rng } from './rng.ts';
 import type { Rng } from './rng.ts';
 
@@ -24,8 +24,8 @@ interface GcModule extends MidProgram {
 }
 
 /** the runtime lowered into a module with an image and a root stack: a module that collects */
-function gcModule({ verify = true, interval = 0 } = {}): GcModule {
-  const m = new RuntimeModule(undefined, { pages: 1, maxPages: 1024, start: 0 });
+function gcModule({ verify = true, interval = 0, Module = RuntimeModule } = {}): GcModule {
+  const m = new Module(undefined, { pages: 1, maxPages: 1024, start: 0 });
   const image = runtimeImage();
   m.image = image;
   image.tableIndex = n => (m.has(n) ? m.tableIndex(n) : 0);
@@ -406,18 +406,16 @@ for (const [name, run] of ENGINES)
   });
 
 test('stress without verification poisons the stale target when a visitor misses a field', () => {
-  // a visitor generated from a declaration that lost ConsOneByteString.second (shapes are generated once and cached).
-  // The verifier shares the visitor, so rules 2 and 3 miss the field too. Disable automatic verification
-  // to observe the poison in stress mode before explicitly checking the string's length invariant (rule 4).
-  const cons = classShapes({ classes: checkedRuntime().classes, tagging: TAGGING }).find(s => s.name === 'ConsOneByteString')!;
-  const saved = cons.tagged;
-  cons.tagged = saved.slice(0, -1);
-  let broken: GcModule;
-  try {
-    broken = gcModule({ verify: false, interval: 1 });
-  } finally {
-    cons.tagged = saved;
+  // Omit one field from this module's visitor only. The verifier also uses the visitor,
+  // so disable it until we can check the independent string length invariant (rule 4).
+  class MissingSecond extends RuntimeModule {
+    override installClasses(classes: Parameters<RuntimeModule['installClasses']>[0]): void {
+      super.installClasses(classes);
+      const cons = this.shapes.find(s => s.name === 'ConsOneByteString')!;
+      assert.equal(cons.tagged.pop(), fieldOffset('ConsOneByteString', 'second'));
+    }
   }
+  const broken = gcModule({ verify: false, interval: 1, Module: MissingSecond });
   const r = onInterpreter(broken);
   const mk = new Maker(r);
   const c = mk.cons(mk.string('first half'), mk.string('second half'), 21);

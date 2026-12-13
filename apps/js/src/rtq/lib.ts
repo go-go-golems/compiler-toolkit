@@ -18,7 +18,7 @@ import type { Label, MidIR, MidRuntime, MidType, WasmModule } from '@go-go-golem
 import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, root } from './representation.ts';
 import { fixedObjects } from './heap.ts';
 import type { OddballName, Tagging } from './representation.ts';
-import { ALLOCATE_RAW_SLOW, finishGc, gcGlobals } from './gc.ts';
+import { ALLOCATE_RAW_SLOW, classShapes, finishGc, gcGlobals } from './gc.ts';
 import type { GcLayout, GcOptions } from './gc.ts';
 import { GLOBAL, ABORT, PAGE } from './globals.ts';
 import { offsetOf } from './types.ts';
@@ -47,7 +47,13 @@ export interface ImageRefs {
 }
 
 export class RuntimeModule extends ProgramBuilder {
-  classes: ReadonlyMap<string, ClassType> = new Map();
+  private classes: ReadonlyMap<string, ClassType> = new Map();
+  shapes: ReturnType<typeof classShapes> = [];
+
+  installClasses(classes: ReadonlyMap<string, ClassType>): void {
+    this.classes = classes;
+    this.shapes = classShapes({ classes, tagging: this.tagging });
+  }
 
   fieldOffset(name: string, field: string): number {
     const cls = this.classes.get(name);

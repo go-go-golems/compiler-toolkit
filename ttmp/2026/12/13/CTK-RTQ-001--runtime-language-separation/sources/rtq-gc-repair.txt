@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-rtq.local.ts -> ttmp/2026/12/13/CTK-RTQ-001--runtime-language-separation/gate/62-rtq.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 7a5b04520aa43e91 (HEAD 96a187f + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/js                   x64
+  required    rtq/bindings                        x64
+  required    rtq/collector                       x64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 3 items, expected about 1 min (configured times: no run of these suites measured yet)
+[1:00] r1: 2 of 3 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 2 of 3 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 2 of 3 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test main (r1) on tree 7a5b04520aa43e91 after 3:56: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites rtq/collector,rtq/bindings,typecheck/apps/js: part of test's plan
+  (judged by the expectations it was submitted with, config a31a9ea5e863; this checkout is tree 067782fdc204788c)
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  rtq/bindings @x64                    laptop    checks-off 2, checks-on 2
+pass  rtq/collector @x64                   laptop    checks-off 68, checks-on 68
+exit=0

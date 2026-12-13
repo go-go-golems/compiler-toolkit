@@ -257,7 +257,7 @@ interface ClassShape {
 }
 
 /** every concrete class's shape, from the runtime's class declarations (runtime/*.rtq) */
-export function classShapes({ classes, tagging }: Pick<RuntimeModule, 'classes' | 'tagging'>): ClassShape[] {
+export function classShapes({ classes, tagging }: { classes: ReadonlyMap<string, ClassType>; tagging: RuntimeModule['tagging'] }): ClassShape[] {
   const out: ClassShape[] = [];
   for (const c of classes.values()) {
     if (c.types.own === null) continue;
@@ -298,7 +298,7 @@ export function heapObjectSize(rt: Rt, a: V): V {
   rt.goto(done, size);
   rt.bind(variable);
   const type = b['i32.load'](map, { offset: rt.module.fieldOffset('Map', 'instanceType'), align: 2 });
-  for (const s of classShapes(rt.module)) {
+  for (const s of rt.module.shapes) {
     if (!s.indexed) continue;
     const no = rt.label(`not_${s.name}`);
     const yes = rt.label(s.name);
@@ -346,7 +346,7 @@ export function visitTaggedFields(rt: Rt, a: V, visit: (slot: V) => void): void 
   const map = mapOf(rt, a);
   const type = b['i32.load'](map, { offset: rt.module.fieldOffset('Map', 'instanceType'), align: 2 });
   const groups = new Map<string, ClassShape[]>();
-  for (const s of classShapes(rt.module)) {
+  for (const s of rt.module.shapes) {
     const key = JSON.stringify([s.tagged, s.indexed?.tagged ? s.indexed : null, s.object ? s.size : null]);
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }

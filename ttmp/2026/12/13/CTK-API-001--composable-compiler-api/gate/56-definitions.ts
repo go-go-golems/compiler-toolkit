@@ -1,5 +1,5 @@
 import type { GateConfig } from '@go-go-golems/ctk-gate';
-import { ALL, at } from '#gate/lib.ts';
+import { ALL, at, NODE } from '#gate/lib.ts';
 
 // The host runner is the gb-riscv32 qjs-run binary mentioned by toolkit/README.md.
 // Supply it as qjs-run in the local gate's third-party directory.
@@ -16,4 +16,12 @@ export default (g: GateConfig) => {
     });
     g.join('test', { suites: [name], when: 'reached', strength: 'required', why: 'Public builder and declaration cutover' });
   }
+  const run = [...NODE, '--test', 'test/session.test.ts'].join(' ');
+  g.suite({
+    name: 'definitions/session', what: 'Profile reuse, JS inlining policy, inspection and completion', cwd: 'apps/js',
+    argv: ['bash', '-ec', run + ' && TK_CHECKS=1 ' + run], arch: ['x64'], report: 'node-test',
+    jobs: 1, minutes: 1, timeout: 10, workspaces: ['apps/js'],
+    expect: { 'checks-off': at(2), 'checks-on': at(2) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['definitions/session'], when: 'reached', strength: 'required', why: 'Real JS clients of the new definitions' });
 };

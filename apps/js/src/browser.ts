@@ -1,6 +1,8 @@
 // Source compilation, bytecode inspection and ign execution, without capture, file I/O or native tools.
 export { compileSource, FrontEndError } from './front/generate.ts';
 export type { SourceProgram } from './front/generate.ts';
+export { compileModules, ModuleSession } from './modules.ts';
+export type { ModulePackage } from './modules.ts';
 export { BYTECODES } from './bytecodes.ts';
 export { printInstr } from './decode.ts';
 export type { Instr } from './decode.ts';
@@ -10,3 +12,4 @@ export { CONSTANT_OPERAND, verifyFunction } from './verify.ts';
 export { translate } from './translate.ts';
 export type { Translation } from './translate.ts';
 export { HostRuntime } from './runtime.ts';
+export type { Activation, AsyncEvent } from './runtime.ts';

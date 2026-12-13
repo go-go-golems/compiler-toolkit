@@ -4,19 +4,30 @@
 // functions runs (a program that leaves one unexecuted says so in a comment).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TRANSLATED, importProgram } from '../src/index.ts';
+import { TRANSLATED, importProgram, compileModules, ModuleSession, type Program } from '../src/index.ts';
 import { PROGRAMS, fixture } from './corpus.ts';
 
 /** the bytecodes of every function of every corpus program, with the programs that contain each */
 export function corpusBytecodes(): Map<string, string[]> {
   const seen = new Map<string, string[]>();
-  for (const p of PROGRAMS)
-    for (const f of importProgram(fixture(p).listing).functions.values())
+  function record(p: string, program: Program) {
+    for (const f of program.functions.values())
       for (const i of f.instrs) {
         const list = seen.get(i.name) ?? [];
         if (!list.includes(p)) list.push(p);
         seen.set(i.name, list);
       }
+  }
+  for (const p of PROGRAMS) record(p, importProgram(fixture(p).listing));
+
+  // Script captures have neither module linkage nor the source compiler's
+  // template records. Exercise both in a linked module before counting it.
+  const pkg = compileModules('tag.mjs', {
+    'tag.mjs': 'import { raw } from "strings"; export default raw`value ${42}`',
+  });
+  const session = new ModuleSession(pkg, { libraries: { strings: { raw: String.raw } } });
+  assert.equal(session.run().default, 'value 42');
+  record(pkg.entry, pkg.program);
   return seen;
 }
 

@@ -1,7 +1,7 @@
 ---
 Title: ES modules and dynamic import
 Ticket: CTK-JS-MODULES-001
-Status: active
+Status: complete
 Topics:
     - js
 DocType: index
@@ -18,7 +18,7 @@ RelatedFiles:
       Note: Instance ownership and entry execution
 ExternalSources: []
 Summary: Compile a closed set of source files and link live JavaScript bindings in a single runtime.
-LastUpdated: 2026-12-12T19:39:22.095342292-05:00
+LastUpdated: 2026-12-12T20:21:41.589456719-05:00
 WhatFor: Plan ES modules and dynamic import for CTK browser applications.
 WhenToUse: Before implementing or reviewing CTK-JS-MODULES-001.
 ---

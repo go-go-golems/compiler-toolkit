@@ -108,6 +108,8 @@ const switchCases = (t: Tx): [number, number][] => switchTable(t.i, t.f.constant
  * for a switch, each case's target, then the next instruction).
  */
 function successors(t: Tx): number[] | null {
+  // A logical edge for discovery and sealing. The physical edge comes from entry.
+  if (t.f.resumeKind && t.i.name === 'SuspendGenerator') return [t.next()];
   const n = immediate(t.i.name);
   if (n === 'Return' || n === 'Throw' || n === 'ReThrow') return [];
   if (n === 'Jump' || n === 'JumpLoop') return [target(t)];
@@ -184,9 +186,15 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   LdaZero: t => t.setAcc(t.b.smi(0)),
   LdaSmi: (t, o) => t.setAcc(t.b.smi(o[0])),
   ...each(ODDBALL, (n, which) => [n, t => t.setAcc(t.b.oddball(which))]),
+  GetTemplateObject: (t, o) => {
+    const c = t.constant(o[0]);
+    if (c.kind !== 'template') return t.unsupported('a missing template record');
+    t.setAcc(t.b.template_object({ site: t.f.id + '@' + t.i.offset, raw: c.raw, cooked: c.cooked }));
+  },
   LdaConstant: (t, o) => {
     const c = t.constant(o[0]);
-    if (c.kind === 'number') t.setAcc(t.b.num(c.value));
+    if (c.kind === 'class-builder') t.setAcc(t.b.class_builder());
+    else if (c.kind === 'number') t.setAcc(t.b.num(c.value));
     else if (c.kind === 'string') t.setAcc(t.b.str(c.value));
     else t.unsupported(c.kind === 'inexact' ? `the constant is ${c.what}` : `a ${c.kind} constant`);
   },
@@ -214,9 +222,13 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   ToString: t => t.setAcc(t.b.to_string(t.acc())),
   ToObject: (t, o) => t.set(o[0], t.b.to_object(t.acc())),
   // ---- the global object
+  LdaModuleVariable: (t, o) => {
+    if (!t.f.file) return t.unsupported('a module without linkage');
+    t.setAcc(t.b.module_get({ file: t.f.file, index: o[0] }));
+  },
   LdaGlobal: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1] })),
   LdaGlobalInsideTypeof: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1], inside_typeof: true })),
-  StaGlobal: (t, o) => t.b.global_set(t.acc(), { key: t.name(o[0]), slot: o[1] }),
+  StaGlobal: (t, o) => t.b.global_set(t.acc(), { key: t.name(o[0]), slot: o[1], strict: !!t.f.strict }),
   // ---- contexts
   CreateFunctionContext: (t, o) => t.setAcc(t.b.ctx_new(t.ctx(), { slots: o[1], scope: 'function' })),
   CreateBlockContext: t => t.setAcc(t.b.ctx_new(t.ctx(), { slots: -1, scope: 'block' })),
@@ -272,7 +284,8 @@ export const TRANSLATIONS: Record<string, Translation1> = {
     else t.setAcc(t.b.regexp({ pattern: c.value, flags: regexpFlags(o[2]) }));
   },
   CreateArrayFromIterable: t => t.setAcc(t.b.array_from(t.acc())),
-  GetIterator: (t, o) => t.setAcc(t.b.get_iterator(t.get(o[0]), { slot: o[1] })),
+  GetIterator: (t, o) => t.setAcc(t.i.symbols[0] === 'async'
+    ? t.b.async_iterator(t.get(o[0])) : t.b.get_iterator(t.get(o[0]), { slot: o[1] })),
   // ---- for-in: the keys (ForInEnumerate), the loop's state in three registers (ForInPrepare: the keys twice, V8's cache
   // type and cache array, and their number), the test, the next key that is still there, the step
   ForInEnumerate: (t, o) => t.setAcc(t.b.for_in_keys(t.get(o[0]))),
@@ -289,9 +302,9 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   // which node 22 leaves off: inside for-in, `o[k]` is GetKeyedProperty)
   CreateEmptyArrayLiteral: (t, o) => t.setAcc(t.b.new_array({ slot: o[0] })),
   GetNamedProperty: (t, o) => t.setAcc(t.b.get_named(t.get(o[0]), { key: t.name(o[1]), slot: o[2] })),
-  SetNamedProperty: (t, o) => t.b.set_named(t.get(o[0]), t.acc(), { key: t.name(o[1]), slot: o[2] }),
+  SetNamedProperty: (t, o) => t.b.set_named(t.get(o[0]), t.acc(), { key: t.name(o[1]), slot: o[2], strict: !!t.f.strict }),
   GetKeyedProperty: (t, o) => t.setAcc(t.b.get_keyed(t.get(o[0]), t.acc(), { slot: o[1] })),
-  SetKeyedProperty: (t, o) => t.b.set_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { slot: o[2] }),
+  SetKeyedProperty: (t, o) => t.b.set_keyed(t.get(o[0]), t.get(o[1]), t.acc(), { slot: o[2], strict: !!t.f.strict }),
   // ---- calls: CallUndefinedReceiver<n> and CallProperty<n> name their registers, the others a list
   ...Object.fromEntries([0, 1, 2].map(n => [`CallUndefinedReceiver${n}`, (t: Tx, o: number[]) => call(t, t.get(o[0]), t.b.oddball('undefined'), o.slice(1, 1 + n).map(r => t.get(r)), o[1 + n])])),
   CallUndefinedReceiver: (t, o) => call(t, t.get(o[0]), t.b.oddball('undefined'), t.list(o[1], o[2]), o[3]),
@@ -404,6 +417,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   const P = f.parameterCount;
   const readsArgv = f.instrs.some(i => READS_ARGV.has(i.name));
   const names = ['closure', 'this', ...Array.from({ length: P - 1 }, (_, i) => `a${i}`), ...(readsArgv ? ['argv'] : [])];
+  if (f.resumeKind) names.push('frame');
   const fn = module.fn(f.id, names, (b0: unknown, closure: V, ...params: V[]) => {
     const raw = b0 as B;
     /** the current instruction's handler (null outside every try range) */
@@ -432,6 +446,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
       },
     });
     let handlerFrom = 0;
+    const frame = f.resumeKind ? params.pop() : undefined;
     const argv = readsArgv ? params.pop() : undefined;
     const ssa = new RegSsa(raw as AnyBuilder, new Array(FIRST_PARAM + P + f.registerCount).fill('i32'));
     let cur = raw.current as Block;
@@ -546,8 +561,12 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     // ---- the entry: the parameters and the closure's context into their variables
     params.forEach((p, k) => ssa.writeVar(FIRST_PARAM + k, cur, p));
     ssa.writeVar(CTX, cur, raw.context(closure));
-    raw.jump(edge(0));
-    ended([0]);
+    const resumes: [number, number][] = [];
+    if (frame) f.instrs.forEach((i, k) => {
+      if (i.name === 'ResumeGenerator' && reachable.has(i.offset)) resumes.push([f.instrs[k - 1].operands[3], i.offset]);
+    });
+    if (resumes.length) tx(0).switchOn(raw.frame_site(frame), resumes, 0);
+    else tx(0).jump(0);
 
     // ---- one block at a time, in offset order
     for (const [start, block] of blocks) {
@@ -568,8 +587,18 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         handlerFrom = f.instrs[k].offset;
         const t = tx(k);
         b.loc(`${f.id}@${t.i.offset}`, printInstr(t.i));
-        const translation = TRANSLATIONS[t.i.name] ?? t.unsupported('no translation yet');
-        translation(t, t.i.operands);
+        if (frame && t.i.name === 'SuspendGenerator') {
+          const [, , count, site] = t.i.operands;
+          const slots = Array.from({ length: 1 + P + count }, (_, j) => ssa.readVar(CTX + j, cur));
+          raw.frame_save(frame, ...slots, { site, offset: t.i.offset, purpose: t.i.symbols[0] });
+          raw.ret(t.acc());
+        } else if (frame && t.i.name === 'ResumeGenerator') {
+          for (let j = 0; j < 1 + P + t.i.operands[2]; j++) ssa.writeVar(CTX + j, cur, raw.frame_get(frame, { index: j }));
+          t.setAcc(b.frame_resume(frame));
+        } else {
+          const translation = TRANSLATIONS[t.i.name] ?? t.unsupported('no translation yet');
+          translation(t, t.i.operands);
+        }
         if (exits[k] !== null) break;
         const out = blockExits(k);
         if (out) {
@@ -589,11 +618,13 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   const { rpo } = tk.std.depthFirst(fn);
   const reachable = new Set(rpo);
   fn.removeBlocks(fn.blocks.filter(blk => !reachable.has(blk)));
+  if (f.strict) fn.meta.strict = true;
   fn.meta.name = f.name;
   fn.meta.address = f.address;
   fn.meta.key = f.key;
   // its bytecode's size: what tjs's inliner measures a callee by (V8's limits are in bytecode bytes, CTK-JS-017 D4)
   fn.meta.bytecodeSize = f.instrs.reduce((n, i) => n + i.size, 0);
+  if (f.resumeKind) fn.meta.resumeKind = f.resumeKind;
   if (readsArgv) fn.meta.argv = true;
   // JumpIfTrue and JumpIfFalse branch on the accumulator as it is: V8 emits them only where it holds a boolean
   const problems = booleanBranchProblems(fn);

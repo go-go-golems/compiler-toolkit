@@ -18,8 +18,8 @@ JavaScript source -> Acorn -> scopes -> bytecode
 ```
 
 The compiler reports unsupported functions in `refused`. Translation reports functions that could not be
-lowered in `skipped`. Inspect both before mounting a component. Closures and ordinary Promise calls work today.
-The [roadmap](ROADMAP.md) separates that support from the proposed async, module and class features.
+lowered in `skipped`. Inspect both before mounting a component. The [roadmap](ROADMAP.md) links the language
+designs to their [host execution cases](test/language.test.ts).
 
 ## Execution paths
 
@@ -29,8 +29,8 @@ functions with instructions, constants and positions. The [translator](src/trans
 `ign`, a control-flow graph whose operations describe JavaScript behavior.
 
 - **Host execution.** [HostRuntime](src/runtime.ts) interprets ign with the host's objects, closures and built-ins.
-  This is the application path. The source compiler currently refuses generators, async functions, classes,
-  `with`, direct `eval` and BigInt literals, among other cases.
+  The application path supports async functions, modules, classes, generators, async iteration and tagged
+  templates. Remaining limits include `with`, direct `eval` and BigInt literals.
 - **Function compilation.** Eligible functions can lower through typed JavaScript IR and Mid. CTK-JS-002
   provides both checked int32 specialization and a generic path using tagged values and runtime built-ins.
 - **Whole programs.** CTK-JS-003 compiles the program, its runtime and a heap image into one WASI command
@@ -53,6 +53,44 @@ new HostRuntime(module).main(); // 42
 ```
 
 Use trusted code. The host runtime runs with the host's JavaScript objects and is not a sandbox.
+
+### A browser package
+
+Use `compileModules(entry, sources)` for a closed map of JavaScript files. The result contains the file records
+and a single program with file-qualified functions. It can cross a worker boundary by structured cloning.
+Construct a fresh `ModuleSession` per application instance. Linking checks imports and creates live bindings.
+Calling `run()` evaluates the entry and its static dependencies and returns its namespace.
+
+```ts
+import { compileModules, ModuleSession } from '@go-go-golems/ctk-js/browser';
+
+const pkg = compileModules('main.js', {
+  'main.js': `import {items} from './items.js'
+    export async function sum() {
+      let total = 0
+      for await (const x of items()) total += x
+      return total
+    }`,
+  'items.js': 'export async function* items() { yield 20; yield 22 }',
+});
+const session = new ModuleSession(pkg);
+session.runtime.onAsync = event => console.log(event.fn, event.id, event.phase, event.offset);
+const app = session.run();
+console.log(await app.sum()); // 42
+```
+
+Relative paths stay inside the supplied package. Provide bare imports through
+`new ModuleSession(pkg, { libraries: { react: React }, globals })`. Dynamic `import(path)` uses the same
+resolution and instance table. All supplied files link at session construction. Dynamic dependencies execute
+their bodies on demand. Put awaits inside functions because top-level await is outside this package format.
+Use `session.runtime` for inspection. A module entry runs through `session.run()`, while `runtime.main()`
+is the entry for a script compiled with `compileSource`.
+
+The `onAsync` callback observes enter, suspend, resume and leave for resumable functions. A suspension and
+its matching resume carry the byte offset of the suspend instruction. Look up that offset in the function's
+`positions` map. `currentAsync()` returns the current activation during a synchronous execution step.
+The callback also observes the internal generators that initialize module bindings. A leave event reflects
+the body's completion before adoption of a returned promise. These APIs do not implement cancellation.
 
 ## Running the CLI
 

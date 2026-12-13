@@ -28,6 +28,8 @@ import type { RawFunction, RawHandler } from './listing.ts';
 import { verifyFunction } from './verify.ts';
 
 export type Constant =
+  | { kind: 'class-builder' }
+  | { kind: 'template'; raw: string[]; cooked: (string | null)[] }
   | { kind: 'number'; value: number }
   | { kind: 'string'; value: string }
   | { kind: 'function'; address: string; name: string }
@@ -50,6 +52,11 @@ export type LiteralValue =
   | { kind: 'array'; elements: LiteralValue[] };
 
 export interface BytecodeFunction {
+  file?: string;
+  moduleSlots?: number;
+  strict?: boolean;
+  /** Only source-generated functions follow the CTK suspension convention. */
+  resumeKind?: 'async' | 'generator' | 'async-generator';
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
   id: string;
   /**

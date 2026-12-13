@@ -1,7 +1,7 @@
 ---
 Title: Async functions and await in the CTK JavaScript host runtime
 Ticket: CTK-JS-ASYNC-001
-Status: active
+Status: complete
 Topics:
     - js
     - backend
@@ -17,7 +17,7 @@ RelatedFiles:
       Note: Continuation control flow
 ExternalSources: []
 Summary: Plan source-level async functions with visible continuations for the JavaScript host runtime.
-LastUpdated: 2026-12-12T19:32:16.373927475-05:00
+LastUpdated: 2026-12-12T20:21:41.192804615-05:00
 WhatFor: Track the design and implementation of native async syntax for CTK host execution.
 WhenToUse: When working on CTK-JS-ASYNC-001 and its PatchOS consumer.
 ---

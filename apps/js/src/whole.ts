@@ -541,6 +541,7 @@ function reachedFrom(head: Block): Block[] {
  * `version.name`, T1 its widened types; `version.osrOf`: the OSR versions of f's loops, which f's generic region calls
  * at their headers (§4.1). */
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access, version: { header?: Block; name?: string; osrOf?: ReadonlyMap<Block, string> } = {}): void {
+  if (f.meta.resumeKind) throw new Refusal('a resumable function');
   const packed = packedInitializers(f);
   const header = version.header ?? null;
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);

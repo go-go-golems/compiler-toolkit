@@ -257,7 +257,7 @@ export function analyze(program: Node): Analysis {
       scope: null as unknown as Scope,
       scopes: [],
       arrow,
-      strict: (parent?.strict ?? false) || hasUseStrict(body),
+      strict: !!node.classScope || node.sourceType === 'module' || (parent?.strict ?? false) || hasUseStrict(body),
       name: node.id?.name ?? '',
       simple: params.every(p => p.type === 'Identifier'),
       thisVar: null,
@@ -285,7 +285,7 @@ export function analyze(program: Node): Analysis {
     const here = fnOfScope(s);
     for (let t: Scope | null = s; t; t = t.parent) {
       let v = t.vars.get(name);
-      if (!v && name === 'arguments' && t.kind === 'function' && !t.fn.arrow) v = t.fn.argumentsVar ??= declare(t, 'arguments', 'arguments');
+      if (!v && name === 'arguments' && t.kind === 'function' && !t.fn.arrow && t.fn.node.sourceType !== 'module') v = t.fn.argumentsVar ??= declare(t, 'arguments', 'arguments');
       if (!v) continue;
       if (v.scope.fn !== here) v.captured = true;
       a.refs.set(id, v);
@@ -342,7 +342,12 @@ export function analyze(program: Node): Analysis {
   };
   /** an anonymous function given a name by where it is */
   const name = (value: Node | null | undefined, n: string | null): void => {
-    if (n === null || !anonymousFunction(value)) return;
+    if (n === null) return;
+    if (value?.classNameLiteral) {
+      value.classNameLiteral.value = n;
+      return;
+    }
+    if (!anonymousFunction(value)) return;
     (value as Node).inferredName ??= n;
   };
 

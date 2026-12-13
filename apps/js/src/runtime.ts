@@ -7,12 +7,14 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { TkError } from '@go-go-golems/compiler-toolkit';
 import { HOLE, InternalError, declaredParams } from './ir.ts';
 import { UnsupportedError } from './translate.ts';
-import type { FeedbackRecorder, IgnIR } from './ir.ts';
+import type { FeedbackRecorder, Frame, IgnIR } from './ir.ts';
 
 export interface IgnRuntime {
+  templateObject(site: string, raw: string[], cooked: (string | null)[]): readonly unknown[];
+  moduleBindings: Map<string, (() => unknown)[]>;
   /** read a global variable; a missing one is a ReferenceError unless the read is the operand of `typeof` */
   globalGet(name: string, insideTypeof: boolean): unknown;
-  globalSet(name: string, value: unknown): void;
+  globalSet(name: string, value: unknown, strict?: boolean): void;
   /** the context a closure was made in */
   contextOf(closure: unknown): unknown;
   /** a new context with `slots` variable slots, inside `parent` */
@@ -23,7 +25,7 @@ export interface IgnRuntime {
   /** a function object for the IR function `fn`, closed over `context` */
   newClosure(fn: string, context: unknown): unknown;
   /** assign a property; a failed assignment throws in strict code and is ignored in sloppy code */
-  set(object: unknown, key: unknown, value: unknown): void;
+  set(object: unknown, key: unknown, value: unknown, strict?: boolean): void;
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown;
   /** `new callee(...args)`, with `newTarget` as new.target */
   construct(callee: unknown, args: unknown[], newTarget: unknown): unknown;
@@ -70,7 +72,199 @@ const FUNCTIONS = new WeakMap<object, string>();
 export const closureFunction = (closure: unknown): string | undefined => ((typeof closure === 'function' ? FUNCTIONS.get(closure) : undefined));
 type Closure = (...args: unknown[]) => unknown;
 
+export interface Activation {
+  readonly id: number;
+  readonly fn: string;
+  readonly parent?: number;
+}
+
+export interface AsyncEvent extends Activation {
+  phase: 'enter' | 'suspend' | 'resume' | 'leave';
+  offset?: number;
+  purpose?: string;
+  outcome?: 'next' | 'throw' | 'return';
+}
+
 export class HostRuntime implements IgnRuntime {
+  readonly moduleBindings = new Map<string, (() => unknown)[]>();
+  private templates = new Map<string, readonly unknown[]>();
+
+  templateObject(site: string, raw: string[], cooked: (string | null)[]): readonly unknown[] {
+    const cached = this.templates.get(site);
+    if (cached) return cached;
+    const parts = cooked.map(s => s === null ? undefined : s);
+    Object.defineProperty(parts, 'raw', { value: Object.freeze(raw.slice()) });
+    Object.freeze(parts);
+    this.templates.set(site, parts);
+    return parts;
+  }
+
+  private serial = 0;
+  private active?: Activation;
+  onAsync?: (event: AsyncEvent) => void;
+
+  currentAsync(): Activation | undefined {
+    return this.active;
+  }
+
+  /** Only synchronous slices own the runtime's current activation and message. */
+  private activation(fn: string, args: unknown[]) {
+    const activation = { id: ++this.serial, parent: this.active?.id, fn };
+    const frame: Frame = { site: -1, offset: 0, purpose: '', slots: [], waiting: false, mode: 'next', value: undefined };
+    args.push(frame);
+    let message: unknown = HOLE;
+    this.onAsync?.({ ...activation, phase: 'enter' });
+    const step = (mode: Frame['mode'] = 'next', value?: unknown): unknown => {
+      const previous = this.active;
+      const saved = this.swapMessage(message);
+      this.active = activation;
+      try {
+        if (frame.waiting) this.onAsync?.({ ...activation, phase: 'resume', offset: frame.offset, purpose: frame.purpose, outcome: mode });
+        frame.waiting = false;
+        frame.mode = mode;
+        frame.value = value;
+        const result = this.module.run(fn, args, this);
+        if (frame.waiting) this.onAsync?.({ ...activation, phase: 'suspend', offset: frame.offset, purpose: frame.purpose });
+        else this.onAsync?.({ ...activation, phase: 'leave', outcome: 'return' });
+        return result;
+      } catch (error) {
+        this.onAsync?.({ ...activation, phase: 'leave', outcome: 'throw' });
+        throw error;
+      } finally {
+        message = this.swapMessage(saved);
+        this.active = previous;
+      }
+    };
+    return { frame, step };
+  }
+
+  private async invokeAsync(fn: string, args: unknown[]): Promise<unknown> {
+    const { frame, step } = this.activation(fn, args);
+    let result = step();
+    while (frame.waiting) {
+      let value;
+      try {
+        value = await result;
+      } catch (error) {
+        if (isInternal(error)) throw error;
+        result = step('throw', error);
+        continue;
+      }
+      result = step('next', value);
+    }
+    return result;
+  }
+
+  private generator(fn: string, args: unknown[], async: boolean) {
+    const { frame, step } = this.activation(fn, args);
+    step(); // Initialize parameters now. The body starts on the first next().
+    type Mode = Frame['mode'];
+    type Item = IteratorResult<unknown>;
+    let busy = false;
+    let done = false;
+    let delegate: Generator | AsyncGenerator | undefined;
+
+    // One consumer request may encounter several internal waits. The only
+    // values yielded by this driver are promises for the async queue to await.
+    function* advance(mode: Mode, value: unknown): Generator<unknown, Item, unknown> {
+      if (busy) throw new TypeError('Generator is already running');
+      if (done) {
+        if (mode === 'throw') throw value;
+        return { value: mode === 'return' ? (async ? yield value : value) : undefined, done: true };
+      }
+      busy = true;
+      try {
+        if (async && mode === 'return') {
+          try { value = yield value; }
+          catch (error) { mode = 'throw'; value = error; }
+        }
+        for (;;) {
+          if (delegate) {
+            try {
+              const request = delegate[mode](value);
+              const item = (async ? yield request : request) as Item;
+              if (!item.done) return item;
+              value = item.value;
+              if (mode !== 'return') mode = 'next';
+            } catch (error) {
+              if (isInternal(error)) throw error;
+              mode = 'throw';
+              value = error;
+            }
+            delegate = undefined;
+          }
+          const result = step(mode, value);
+          done = !frame.waiting;
+          if (done) return { value: result, done: true };
+          if (frame.purpose === 'await') {
+            try {
+              value = yield result;
+              mode = 'next';
+            } catch (error) {
+              if (isInternal(error)) throw error;
+              value = error;
+              mode = 'throw';
+            }
+            continue;
+          }
+          if (frame.purpose === 'yield') return { value: result, done: false };
+          delegate = async
+            ? (async function* () { return yield* (result as AsyncIterable<unknown>); })()
+            : (function* () { return yield* (result as Iterable<unknown>); })();
+          mode = 'next';
+          value = undefined;
+        }
+      } catch (error) {
+        done = true;
+        throw error;
+      } finally {
+        busy = false;
+      }
+    }
+
+    if (!async) {
+      const send = (mode: Mode, v: unknown) => advance(mode, v).next().value as Item;
+      return {
+        [Symbol.iterator]() { return this; },
+        next: (v?: unknown) => send('next', v),
+        throw: (v?: unknown) => send('throw', v),
+        return: (v?: unknown) => send('return', v),
+      };
+    }
+
+    type Request = { mode: Mode; value: unknown; resolve: (item: Item) => void; reject: (e: unknown) => void };
+    const queue: Request[] = [];
+    async function drain() {
+      while (queue.length) {
+        const request = queue[0];
+        const driver = advance(request.mode, request.value);
+        try {
+          let state = driver.next();
+          while (!state.done) {
+            let value;
+            try { value = await state.value; }
+            catch (error) { state = driver.throw(error); continue; }
+            state = driver.next(value);
+          }
+          request.resolve(state.value);
+        } catch (error) {
+          request.reject(error);
+        }
+        queue.shift();
+      }
+    }
+    const send = (mode: Mode, value: unknown) => new Promise<Item>((resolve, reject) => {
+      queue.push({ mode, value, resolve, reject });
+      if (queue.length === 1) void drain();
+    });
+    return {
+      [Symbol.asyncIterator]() { return this; },
+      next: (v?: unknown) => send('next', v),
+      throw: (v?: unknown) => send('throw', v),
+      return: (v?: unknown) => send('return', v),
+    };
+  }
+
   declare module: ModuleOf<IgnIR>;
   declare global: object;
   /** the context of the program's own function: V8's native context, which holds nothing a program's bytecode reads */
@@ -161,8 +355,8 @@ export class HostRuntime implements IgnRuntime {
     }
     return (this.global as Record<string, unknown>)[name];
   }
-  globalSet(name: string, value: unknown): void {
-    if (this.strict && !(name in this.global)) throw new ReferenceError(`${name} is not defined`);
+  globalSet(name: string, value: unknown, strict = false): void {
+    if ((strict || this.strict) && !(name in this.global)) throw new ReferenceError(`${name} is not defined`);
     (this.global as Record<string, unknown>)[name] = value;
   }
   contextOf(closure: unknown): unknown {
@@ -218,10 +412,15 @@ export class HostRuntime implements IgnRuntime {
       rt.feedback?.invoke(fn);
       // `new F` of a function of the program: the new object was made from F's initial map (profile.ts `made`)
       if (new.target !== undefined && isObject(this)) rt.feedback?.allocated?.(this as object, `new:${FUNCTIONS.get(new.target as never) ?? fn}`);
-      const receiver = rt.strict || isObject(this) ? this : this === undefined || this === null ? rt.global : Object(this);
+      const receiver = rt.strict || f.meta.strict || isObject(this) ? this : this === undefined || this === null ? rt.global : Object(this);
       const actual: unknown[] = [closure, receiver];
       for (let i = 0; i < declared; i++) actual.push(args[i]);
       if (argv) actual.push(args);
+      if (f.meta.resumeKind) {
+        if (new.target) throw new TypeError(fn + ' is not a constructor');
+        if (f.meta.resumeKind === 'async') return rt.invokeAsync(fn, actual);
+        return rt.generator(fn, actual, f.meta.resumeKind === 'async-generator');
+      }
       return rt.module.run(fn, actual, rt);
     } as Closure;
     CONTEXTS.set(closure, context as HostContext);
@@ -230,11 +429,11 @@ export class HostRuntime implements IgnRuntime {
     Object.defineProperty(closure, 'length', { value: declared, configurable: true });
     return closure;
   }
-  set(object: unknown, key: unknown, value: unknown): void {
+  set(object: unknown, key: unknown, value: unknown, strict = false): void {
     if (object === null || object === undefined) throw new TypeError(`Cannot set properties of ${object} (setting '${String(key)}')`);
     // strict code: the host's own strict assignment (this module is strict), whose refusals are V8's TypeErrors with
     // V8's texts; sloppy code: Reflect.set, whose refusals are silent
-    if (this.strict) (object as Record<PropertyKey, unknown>)[key as PropertyKey] = value;
+    if (strict || this.strict) (object as Record<PropertyKey, unknown>)[key as PropertyKey] = value;
     else Reflect.set(Object(object), key as PropertyKey, value, object);
   }
   call(callee: unknown, receiver: unknown, args: unknown[]): unknown {

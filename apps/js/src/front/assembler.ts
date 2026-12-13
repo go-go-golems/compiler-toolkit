@@ -234,7 +234,7 @@ export class Assembler {
   }
 
   /** The function, decoded from its bytes and verified as an imported one is. */
-  finish(f: { id: string; name: string; address: string; parameterCount: number; registerCount: number }): BytecodeFunction {
+  finish(f: { id: string; name: string; address: string; parameterCount: number; registerCount: number; resumeKind?: BytecodeFunction['resumeKind'] }): BytecodeFunction {
     const last = this.code[this.code.length - 1];
     if (!last || !['Return', 'Throw', 'ReThrow', 'Jump', 'JumpLoop'].includes(last.name)) throw new Error(`${f.id}: the code does not end with a return`);
     const { bytes, positions, handlers } = this.layout();

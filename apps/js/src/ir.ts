@@ -20,6 +20,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { LiteralValue } from './program.ts';
+import { classBuilder } from './classes.ts';
 import type { IgnRuntime } from './runtime.ts';
 
 /** An error of the engine, not of the program: a program's `catch` never sees it (translate.ts, the `eh` ops). */
@@ -302,6 +303,31 @@ const objects = tk.fragment('ign-objects').define(ir => {
   });
   // ---- iteration: [...x], the iterator of x, and for-in (the keys of an object, then each one that is still there)
   ir.op('array_from', { args: 1, effect: 'call', eval: ([x]) => [...(x as Iterable<unknown>)] });
+  ir.op('async_iterator', { args: 1, effect: 'call', eval: ([x]) => {
+    const source = x as AsyncIterable<unknown> & Iterable<unknown>;
+    const asyncMethod = source[Symbol.asyncIterator];
+    if (asyncMethod != null) {
+      const it = Reflect.apply(asyncMethod, source, []);
+      if (!isReceiver(it)) throw new TypeError('Async iterator is not an object');
+      return it;
+    }
+    // Async-from-sync unwraps promised values. A true async iterator owns
+    // its result object, so the loop only awaits next() in that case.
+    const it = source[Symbol.iterator]();
+    if (!isReceiver(it)) throw new TypeError('Iterator is not an object');
+    const next = it.next;
+    const unwrap = async (item: IteratorResult<unknown>) => {
+      if (!isReceiver(item)) throw new TypeError('Iterator result is not an object');
+      return { done: !!item.done, value: await item.value };
+    };
+    return {
+      next: () => unwrap(Reflect.apply(next, it, [])),
+      return: () => {
+        const close = it.return;
+        return close == null ? { done: true } : unwrap(Reflect.apply(close, it, []));
+      },
+    };
+  } });
   ir.op('get_iterator', {
     args: 1,
     attrs: { slot: 'int' },
@@ -360,8 +386,13 @@ export const Ign = tk
     if (a === HOLE) throw new ReferenceError(`Cannot access '${name}' before initialization`);
   } })
   // ---- the global object
+  .op('template_object', { attrs: { site: 'str', raw: 'any', cooked: 'any' }, effect: 'read',
+    eval: (_, a, rt: Rt) => rt.templateObject(a.site, a.raw, a.cooked) })
+  .op('class_builder', { eval: () => classBuilder })
+  .op('module_get', { attrs: { file: 'str', index: 'int' }, effect: 'read',
+    eval: (_, { file, index }, rt: Rt) => rt.moduleBindings.get(file)![index]() })
   .op('global_get', { attrs: { key: 'str', slot: 'int', inside_typeof: 'bool?' }, effect: 'read', eval: (_, { key: name, inside_typeof }, rt: Rt) => rt.globalGet(name, !!inside_typeof) })
-  .op('global_set', { args: 1, attrs: { key: 'str', slot: 'int' }, effect: 'write', result: false, eval: ([v], { key: name }, rt: Rt) => rt.globalSet(name, v) })
+  .op('global_set', { args: 1, attrs: { key: 'str', slot: 'int', strict: 'bool?' }, effect: 'write', result: false, eval: ([v], { key: name, strict }, rt: Rt) => rt.globalSet(name, v, strict) })
   // ---- contexts: the objects that hold the variables closures share
   .op('context', { args: 1, eval: ([closure], _, rt: Rt) => rt.contextOf(closure) })
   .op('ctx_new', { args: 1, attrs: { slots: 'int', scope: 'str' }, effect: 'write', eval: ([parent], { slots }, rt: Rt) => rt.newContext(parent, slots) })
@@ -371,9 +402,9 @@ export const Ign = tk
   // ---- objects
   .op('new_array', { attrs: { slot: 'int' }, effect: 'write', eval: () => [] })
   .op('get_named', { args: 1, attrs: { key: 'str', slot: 'int' }, effect: 'call', eval: ([o], { key: name }) => (o as any)[name] })
-  .op('set_named', { args: 2, attrs: { key: 'str', slot: 'int' }, effect: 'call', result: false, eval: ([o, v], { key: name }, rt: Rt) => rt.set(o, name, v) })
+  .op('set_named', { args: 2, attrs: { key: 'str', slot: 'int', strict: 'bool?' }, effect: 'call', result: false, eval: ([o, v], { key: name, strict }, rt: Rt) => rt.set(o, name, v, strict) })
   .op('get_keyed', { args: 2, attrs: { slot: 'int' }, effect: 'call', eval: ([o, k]) => (o as any)[k as any] })
-  .op('set_keyed', { args: 3, attrs: { slot: 'int' }, effect: 'call', result: false, eval: ([o, k, v], _, rt: Rt) => rt.set(o, k, v) })
+  .op('set_keyed', { args: 3, attrs: { slot: 'int', strict: 'bool?' }, effect: 'call', result: false, eval: ([o, k, v], { strict }, rt: Rt) => rt.set(o, k, v, strict) })
   // ---- calls: (callee, receiver, arguments…)
   .op('call', { args: '*', attrs: { slot: 'int' }, effect: 'call', eval: ([callee, receiver, ...args], _, rt: Rt) => rt.call(callee, receiver, args) })
   // ---- leaving a function by an exception
@@ -385,10 +416,32 @@ export const Ign = tk
   // first op takes it. `raise` is a throw inside a try: the exception becomes pending, and a jump goes to the handler.
   // swap_message is V8's SetPendingMessage: the pending message (opaque here) swapped with a value.
   .op('catch_branch', { args: '*', terminator: true, control: (_, __, rt: Rt) => (rt.hasPending() ? 0 : 1) })
+  // The frame is private to a single invocation. Slot zero holds the lexical
+  // context, followed by this, arguments and the allocated prefix of locals.
+  .op('frame_site', { args: 1, effect: 'read', eval: ([f]) => (f as Frame).site })
+  .op('frame_get', { args: 1, attrs: { index: 'int' }, effect: 'read', eval: ([f], a) => (f as Frame).slots[a.index] })
+  .op('frame_save', {
+    args: '*', attrs: { site: 'int', offset: 'int', purpose: 'str' }, effect: 'write', result: false,
+    eval: ([f, ...slots], a) => { Object.assign(f as Frame, a, { slots, waiting: true }); },
+  })
+  .op('frame_resume', { args: 1, effect: 'call', eval: ([f]) => {
+    const { mode, value, purpose } = f as Frame;
+    if (mode === 'throw') throw value;
+    return purpose === 'await' ? value : { returning: mode === 'return', value };
+  } })
   .op('caught', { effect: 'write', eval: (_, __, rt: Rt) => rt.takePending() })
   .op('raise', { args: 1, effect: 'write', result: false, eval: ([v], _, rt: Rt) => rt.raise(v) })
   .op('swap_message', { args: 1, effect: 'write', eval: ([v], _, rt: Rt) => rt.swapMessage(v) });
 
+export interface Frame {
+  slots: unknown[];
+  site: number;
+  offset: number;
+  purpose: string;
+  waiting: boolean;
+  mode: 'next' | 'throw' | 'return';
+  value: unknown;
+}
 export type IgnIR = typeof Ign;
 
 /**
@@ -438,7 +491,7 @@ for (const n of FEEDBACK_OPS) {
 }
 
 // ops with an effect that cannot throw: inside a try, they need no catch_branch after them
-Ign.extend(['ctx_new', 'ctx_get', 'ctx_set', 'closure', 'new_array', 'new_object', 'object_literal', 'array_literal', 'regexp', 'rest_args', 'arguments_object', 'caught', 'raise', 'swap_message'] as any, { throws: false });
+Ign.extend(['ctx_new', 'ctx_get', 'ctx_set', 'closure', 'new_array', 'new_object', 'object_literal', 'array_literal', 'regexp', 'rest_args', 'arguments_object', 'frame_site', 'frame_get', 'frame_save', 'caught', 'raise', 'swap_message'] as any, { throws: false });
 
 /** the ops that can throw: every op with an effect but those marked `throws: false`. Each has the optional attribute
  * `eh`: inside a try, its eval catches a JavaScript exception into the runtime's pending exception (rt.pend) and gives
@@ -476,4 +529,4 @@ function unmappedArguments(): IArguments {
 
 /** the parameters of an IR function that are the declared parameters of its bytecode: after the closure and the
  * receiver, and before `argv` when it has one */
-export const declaredParams = <T>(fn: { params: readonly T[]; meta: Record<string, unknown> }): T[] => fn.params.slice(2, fn.meta.argv ? -1 : undefined);
+export const declaredParams = <T>(fn: { params: readonly T[]; meta: Record<string, unknown> }): T[] => fn.params.slice(2, fn.params.length - Number(!!fn.meta.argv) - Number(!!fn.meta.resumeKind));

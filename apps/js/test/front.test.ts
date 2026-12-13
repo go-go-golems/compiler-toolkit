@@ -50,12 +50,12 @@ test('a binding a closure reads lives in a context slot; the others in registers
 });
 
 test('every function is compiled, called or not; what ign cannot run is refused by function, with why', () => {
-  const { program, refused } = compileSource('function never() { return 1; }\nfunction* gen() { yield 1; }\nconsole.log(1);');
+  const { program, refused } = compileSource('function never() { return 1; }\nfunction gen() { return 1n; }\nconsole.log(1);');
   assert.deepEqual([...program.functions.values()].map(f => f.id), ['main', 'never']);
   assert.equal(refused.length, 1);
   assert.equal(refused[0].fn, 'gen');
   assert.ok(refused[0].error instanceof FrontEndError);
-  assert.equal(refused[0].error.what, 'a generator function');
+  assert.equal(refused[0].error.what, 'a BigInt literal');
 });
 
 test('constants are exact: non-integral numbers, two-byte and long strings', () => {

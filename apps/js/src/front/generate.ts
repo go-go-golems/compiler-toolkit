@@ -14,6 +14,7 @@
 // called is left out of a capture, and calling it is the interpreter's error.
 
 import { parse } from 'acorn';
+import { lowerClasses } from './classes.ts';
 import type { BytecodeFunction, Constant, LiteralValue, Program } from '../program.ts';
 import { boilerplateOf, isProto, shapeOf, v8Literal } from '../source.ts';
 import { Assembler, CLOSURE_REG, CONTEXT_REG, Label, RUNTIME_IDS, THIS_REG, arg, reg } from './assembler.ts';
@@ -44,8 +45,11 @@ export const PARSE_OPTIONS = { ecmaVersion: 'latest', sourceType: 'script', allo
 
 /** Compile a program's text: every function it contains. A syntax error is acorn's SyntaxError. */
 export function compileSource(text: string, opts: { script?: boolean } = {}): SourceProgram {
-  const ast = parseProgram(text, opts.script);
-  const a = analyze(ast);
+  return compileTree(parseProgram(text, opts.script));
+}
+
+export function compileTree(ast: Node): SourceProgram {
+  const a = analyze(lowerClasses(ast));
   const functions = new Map<string, BytecodeFunction>();
   const refused: SourceProgram['refused'] = [];
   const why = new Map<string, string>();
@@ -62,6 +66,11 @@ export function compileSource(text: string, opts: { script?: boolean } = {}): So
   for (const fn of a.fnOf.values()) {
     try {
       const f = new FunctionGenerator(fn, a, ids.get(fn)!).generate();
+      if (fn.strict) f.strict = true;
+      if (ast.file) {
+        f.file = ast.file;
+        f.moduleSlots = ast.importSlots.size;
+      }
       functions.set(f.address, f);
       if (fn.parent === null) root = f;
     } catch (e) {
@@ -92,7 +101,7 @@ export function parseProgram(text: string, script = false): Node {
 }
 
 /** a function's address: its place in the source (the program's own is `src@root`) */
-export const addressOf = (n: Node): string => (n.type === 'Program' ? 'src@root' : `src@${n.start}`);
+export const addressOf = (n: Node): string => n.address ?? (n.type === 'Program' ? 'src@root' : `src@${n.start}`);
 
 /** `.1`, `.2`… on keys that repeat, in source order (program.ts does the same for a listing) */
 function rankKeys(fns: Iterable<BytecodeFunction>): void {
@@ -191,12 +200,36 @@ class FunctionGenerator {
     return k;
   }
 
+  private site = 0;
+
+  // A resume block has only one predecessor, the entry dispatcher. The payload
+  // becomes the result of the expression, or a throw in the original try range.
+  suspend(n: Node, purpose: 'await' | 'start' | 'yield' | 'yield*'): void {
+    this.asm.position(n.start);
+    this.emit('SuspendGenerator', CLOSURE_REG, reg(0), this.next, this.site++);
+    this.asm.code[this.asm.code.length - 1].symbols[0] = purpose;
+    this.asm.position(n.start);
+    this.emit('ResumeGenerator', CLOSURE_REG, reg(0), this.next);
+    if (purpose === 'await') return;
+    // Return from the suspension point through the enclosing finally blocks.
+    const m = this.mark();
+    const completion = this.temp();
+    const normal = new Label();
+    this.emit('Star', completion);
+    this.emit('GetNamedProperty', completion, this.str('returning'), this.slot());
+    this.emit('JumpIfToBooleanFalse', normal);
+    this.emit('GetNamedProperty', completion, this.str('value'), this.slot());
+    this.doReturn();
+    this.bind(normal);
+    this.emit('GetNamedProperty', completion, this.str('value'), this.slot());
+    this.reset(m);
+  }
+
   // ---- the function
   generate(): BytecodeFunction {
     const fn = this.fn;
     const node = fn.node;
-    if (node.generator) this.refuse('a generator function', node);
-    if (node.async) this.refuse('an async function', node);
+    const resumeKind = node.generator ? (node.async ? 'async-generator' : 'generator') : node.async ? 'async' : undefined;
     if (fn.argumentsVar && !fn.strict && fn.simple && fn.assignsParam) this.refuse('mapped arguments (a sloppy function that assigns a parameter and reads arguments)', node);
     const s = fn.scope;
     if (s.hasContext) {
@@ -246,6 +279,10 @@ class FunctionGenerator {
       this.reset(m);
     });
     const body: Node[] = node.type === 'Program' ? node.body : node.body.type === 'BlockStatement' ? node.body.body : [];
+    if (node.generator) {
+      this.emit('LdaUndefined');
+      this.suspend(node, 'start');
+    }
     this.initLexical(s);
     this.hoistFunctions(body);
     if (node.type === 'ArrowFunctionExpression' && node.body.type !== 'BlockStatement') {
@@ -257,7 +294,7 @@ class FunctionGenerator {
       this.emit('Return');
     }
     const parameterCount = 1 + params.filter(p => p.type !== 'RestElement').length;
-    return this.asm.finish({ id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
+    return this.asm.finish({ resumeKind, id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
   }
 
   /** a scope's lexical bindings start as the hole (a new context's slots are undefined) */
@@ -362,6 +399,8 @@ class FunctionGenerator {
     const v = this.a.refs.get(id);
     if (v === undefined) throw new Error(`${this.id}: identifier ${id.name} at ${id.start} was not resolved`);
     if (v === null) {
+      const slot = this.a.root.node.importSlots?.get(id.name);
+      if (slot !== undefined) return this.emit('LdaModuleVariable', slot, 0);
       if (id.name === 'undefined') return this.emit('LdaUndefined');
       this.asm.position(id.start);
       return this.emit(insideTypeof ? 'LdaGlobalInsideTypeof' : 'LdaGlobal', this.str(id.name), this.slot());
@@ -374,6 +413,7 @@ class FunctionGenerator {
     const v = this.a.refs.get(id);
     if (v === undefined) throw new Error(`${this.id}: identifier ${id.name} at ${id.start} was not resolved`);
     if (v === null) {
+      if (this.a.root.node.importSlots?.has(id.name)) return this.throwError('TypeError', 'Assignment to import.');
       const m = this.mark();
       const t = this.temp();
       this.emit('Star', t);
@@ -466,7 +506,7 @@ class FunctionGenerator {
       case 'ForInStatement':
         return this.forIn(n, labels);
       case 'ForOfStatement':
-        if (n.await) return this.refuse('for await', n);
+        if (n.await && !this.fn.node.async) return this.refuse('top-level for await', n);
         return this.forOf(n, labels);
       case 'SwitchStatement':
         return this.switchStatement(n, labels);
@@ -477,6 +517,7 @@ class FunctionGenerator {
       case 'ReturnStatement':
         if (n.argument) this.expr(n.argument);
         else this.emit('LdaUndefined');
+        if (n.argument && this.fn.node.async && this.fn.node.generator) this.suspend(n, 'await');
         return this.doReturn();
       case 'ThrowStatement':
         this.expr(n.argument);
@@ -644,18 +685,20 @@ class FunctionGenerator {
     this.reset(m);
   }
   /** the iterator of the value in register `obj`: [iterator, next] */
-  getIterator(obj: number): [number, number] {
+  getIterator(obj: number, async = false): [number, number] {
     const [iter, next] = this.temps(2);
     this.emit('GetIterator', obj, this.slot(), this.slot());
+    if (async) this.asm.code[this.asm.code.length - 1].symbols[0] = 'async';
     this.emit('Star', iter);
     this.emit('GetNamedProperty', iter, this.str('next'), this.slot());
     this.emit('Star', next);
     return [iter, next];
   }
   /** one step: `next()`'s result into `result`, checked to be an object; then its `done` in the accumulator */
-  iteratorStep(iter: number, next: number, result: number): void {
+  iteratorStep(iter: number, next: number, result: number, awaitAt?: Node): void {
     const ok = new Label();
     this.emit('CallProperty0', next, iter, this.slot());
+    if (awaitAt) this.suspend(awaitAt, 'await');
     this.emit('Star', result);
     this.emit('JumpIfJSReceiver', ok);
     this.asm.emitRuntime('CallRuntime', 'ThrowIteratorResultNotAnObject', result, 1);
@@ -668,7 +711,7 @@ class FunctionGenerator {
     const obj = this.temp();
     this.expr(n.right);
     this.emit('Star', obj);
-    const [iter, next] = this.getIterator(obj);
+    const [iter, next] = this.getIterator(obj, n.await);
     const [done, result] = this.temps(2);
     const saved = s?.hasContext ? this.temp() : 0;
     this.emit('LdaFalse');
@@ -680,7 +723,7 @@ class FunctionGenerator {
           this.bind(header);
           this.emit('LdaTrue');
           this.emit('Star', done);
-          this.iteratorStep(iter, next, result);
+          this.iteratorStep(iter, next, result, n.await ? n : undefined);
           this.emit('JumpIfToBooleanTrue', c.breakL);
           this.emit('GetNamedProperty', result, this.str('value'), this.slot());
           this.emit('Star', result);
@@ -694,13 +737,13 @@ class FunctionGenerator {
           this.jumpLoop(header);
         });
       },
-      token => this.closeIterator(iter, done, token),
+      token => this.closeIterator(iter, done, token, n.await ? n : undefined),
     );
     this.reset(m);
   }
   /** V8's BuildFinalizeIteration: unless the iteration is done, call the iterator's `return`; after a throw, whatever
    * it does is ignored */
-  closeIterator(iter: number, done: number, token: number): void {
+  closeIterator(iter: number, done: number, token: number, awaitAt?: Node): void {
     const m = this.mark();
     const end = new Label();
     const [ctx, method, res] = this.temps(3);
@@ -715,6 +758,7 @@ class FunctionGenerator {
     this.emit('JumpIfUndefinedOrNull', end);
     this.emit('Star', method);
     this.emit('CallProperty0', method, iter, this.slot());
+    if (awaitAt) this.suspend(awaitAt, 'await');
     this.emit('JumpIfJSReceiver', end);
     this.emit('Star', res);
     this.asm.emitRuntime('CallRuntime', 'ThrowIteratorResultNotAnObject', res, 1);
@@ -995,6 +1039,8 @@ class FunctionGenerator {
     const lit = n.type === 'Literal' || n.type === 'UnaryExpression' || n.type === 'BinaryExpression' || n.type === 'TemplateLiteral' ? v8Literal(n) : undefined;
     if (lit) return this.constant(lit.value, n);
     switch (n.type) {
+      case 'ClassBuilder':
+        return this.emit('LdaConstant', this.asm.constant({ kind: 'class-builder' }));
       case 'Literal':
         if (n.regex) {
           let bits = 0;
@@ -1058,18 +1104,43 @@ class FunctionGenerator {
       }
       case 'ClassExpression':
         return this.refuse('a class', n);
-      case 'TaggedTemplateExpression':
-        return this.refuse('a tagged template', n);
+      case 'TaggedTemplateExpression': {
+        const first = { type: 'TemplateObject', start: n.quasi.start, end: n.quasi.end, parts: n.quasi.quasis };
+        return this.call({ ...n, callee: n.tag, arguments: [first, ...n.quasi.expressions] });
+      }
+      case 'TemplateObject': {
+        const raw = n.parts.map((part: Node) => part.value.raw);
+        const cooked = n.parts.map((part: Node) => part.value.cooked);
+        this.asm.position(n.start);
+        return this.emit('GetTemplateObject', this.asm.constant({ kind: 'template', raw, cooked }), this.slot());
+      }
       case 'YieldExpression':
-        return this.refuse('yield', n);
+        if (n.argument) this.expr(n.argument);
+        else this.emit('LdaUndefined');
+        if (!n.delegate && this.fn.node.async) this.suspend(n, 'await');
+        return this.suspend(n, n.delegate ? 'yield*' : 'yield');
       case 'AwaitExpression':
-        return this.refuse('await', n);
+        if (!this.fn.node.async) return this.refuse('top-level await', n);
+        this.expr(n.argument);
+        return this.suspend(n, 'await');
       case 'MetaProperty':
         return this.refuse(`${n.meta.name}.${n.property.name}`, n);
       case 'Super':
         return this.refuse('super', n);
       case 'ImportExpression':
-        return this.refuse('import()', n);
+        if (!this.a.root.node.importSlots) return this.refuse('import() outside a module package', n);
+        {
+          const m = this.mark();
+          const callee = this.temp(), arg = this.temp();
+          this.emit('LdaModuleVariable', 0, 0);
+          this.emit('Star', callee);
+          this.expr(n.source);
+          this.emit('Star', arg);
+          this.asm.position(n.start);
+          this.emit('CallUndefinedReceiver1', callee, arg, this.slot());
+          this.reset(m);
+          return;
+        }
       default:
         return this.refuse(`an expression ${n.type}`, n);
     }

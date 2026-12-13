@@ -1,7 +1,7 @@
 ---
 Title: Async iterators and for await
 Ticket: CTK-JS-ASYNC-ITER-001
-Status: active
+Status: complete
 Topics:
     - js
 DocType: index
@@ -16,7 +16,7 @@ RelatedFiles:
       Note: Promise interoperation and host state
 ExternalSources: []
 Summary: Support for await...of over asynchronous and synchronous iterables, including async generators and cleanup.
-LastUpdated: 2026-12-12T19:39:24.718073673-05:00
+LastUpdated: 2026-12-12T20:21:42.922271381-05:00
 WhatFor: Plan async iterators and for await for CTK browser applications.
 WhenToUse: Before implementing or reviewing CTK-JS-ASYNC-ITER-001.
 ---

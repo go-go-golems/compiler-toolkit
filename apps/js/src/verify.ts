@@ -132,13 +132,40 @@ export function verifyFunction(f: BytecodeFunction, printed?: readonly string[])
   const problems: string[] = [];
   const at = new Set(f.instrs.map(i => i.offset));
   const end = f.instrs.length ? f.instrs[f.instrs.length - 1].offset + f.instrs[f.instrs.length - 1].size : 0;
+  const resumes = new Set(f.resumeKind ? f.instrs.filter(i => i.name === 'ResumeGenerator').map(i => i.offset) : []);
+  let site = 0;
   const goesTo = (o: number, what: string, report: (why: string) => void): void => {
+    if (resumes.has(o)) report('a jump into a resume block');
     if (!at.has(o)) report(`${what} ${Number.isNaN(o) ? 'is not a small integer' : `goes to ${o}, which is not the offset of an instruction`}`);
   };
   f.instrs.forEach((i, k) => {
     const report = (why: string): void => void problems.push(`@${i.offset} ${shown(i)}: ${why}`);
+    if (f.resumeKind && (i.name === 'SuspendGenerator' || i.name === 'ResumeGenerator')) {
+      const [closure, first, count, index] = i.operands;
+      if (closure !== -2 || first !== -7 || !Number.isInteger(count) || count < 0 || count > f.registerCount) return report('invalid frame registers');
+      if (i.name === 'SuspendGenerator') {
+        const next = f.instrs[k + 1];
+        const kinds = f.resumeKind === 'async' ? ['await'] : site === 0 ? ['start'] :
+          f.resumeKind === 'async-generator' ? ['await', 'yield', 'yield*'] : ['yield', 'yield*'];
+        if (index !== site++ || !kinds.includes(i.symbols[0] ?? '')) report('invalid suspension site');
+        if (next?.name !== 'ResumeGenerator' || count !== next.operands[2]) report('missing or mismatched resume');
+        else for (const h of f.handlers) {
+          if (h.from === next.offset || h.to === next.offset || h.handler === next.offset) report('handler splits a suspension pair');
+        }
+      } else if (f.instrs[k - 1]?.name !== 'SuspendGenerator') report('resume without suspend');
+    }
+    if (f.file && i.name === 'LdaModuleVariable') {
+      const [index, depth] = i.operands;
+      if (depth !== 0 || !Number.isInteger(index) || index < 0 || index >= (f.moduleSlots ?? 0)) report('invalid module binding');
+    }
     // ---- the constant pool
     for (const c of constantIndices(i)) if (c >= f.constants.length) report(`constant ${c} is outside the pool of ${f.constants.length}`);
+    if (i.name === 'GetTemplateObject' && (f.file || f.address.startsWith('src@') || f.constants[i.operands[0]]?.kind === 'template')) {
+      const c = f.constants[i.operands[0]];
+      if (c?.kind !== 'template' || !Array.isArray(c.raw) || !Array.isArray(c.cooked) || c.raw.length === 0 ||
+        c.raw.length !== c.cooked.length || !c.raw.every(s => typeof s === 'string') ||
+        !c.cooked.every(s => s === null || typeof s === 'string')) report('invalid template segments');
+    }
     // ---- the registers
     for (const r of registerOperands(i)) {
       let ref;

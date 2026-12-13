@@ -73,6 +73,7 @@ export interface IntegerFunctions {
 class Reject extends Error {}
 
 function typeFunction(f: AnyFn, candidates: Set<string>, sites: Map<string, { parent: AnyFn; context: V }>, callees: Map<V, string>): Map<V, Ty> {
+  if (f.meta.resumeKind) throw new Reject('a resumable function');
   const ty = new Map<V, Ty>();
   const no = (v: V, why: string): never => {
     throw new Reject(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`);
@@ -320,6 +321,7 @@ export interface NumberFunctions {
 
 /** why a function is outside the number world, or null; `candidates` the functions still assumed to be in it */
 function numberWorldProblem(f: AnyFn, candidates: Set<string>, sites: Map<string, { parent: AnyFn; context: V }>, callees: Map<V, string>): string | null {
+  if (f.meta.resumeKind) return 'a resumable function';
   const at = (v: V, why: string): string => `${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`;
   const [closure, receiver] = f.params as V[];
   if (receiver.uses.length) return at(receiver.uses[0], 'uses `this`');

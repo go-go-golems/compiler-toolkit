@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/core for ctk-cl-core on tree 934ae99746e1d7f9 (HEAD ac4bf9a + changes): 2 demands, 2 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/core: 7 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+FAIL  test ctk-cl/core (r1) on tree 934ae99746e1d7f9 after 0:04: 7 items, 7 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 6b55bd75cb15; this checkout is tree 8765e4f32e7e9764)
+FAIL  test/apps/common-lisp @x64           laptop    checks-off 60 (2 failed), checks-on 60 (2 failed)
+      test/apps/common-lisp/checks-off on laptop: 2 failed (60 passed): checks-off/test/source.test.ts: fail: (catch :k (multiple-value-bind (a) (throw :k (values 4 5)) (1+ a))): <input>:1:61: unsupported token 1+
+      test/apps/common-lisp/checks-on on laptop: 2 failed (60 passed): checks-on/test/source.test.ts: fail: (catch :k (multiple-value-bind (a) (throw :k (values 4 5)) (1+ a))): <input>:1:61: unsupported token 1+
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+ledger: 7 required items: 5 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/source.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/source.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/common-lisp@x64
+exit=1

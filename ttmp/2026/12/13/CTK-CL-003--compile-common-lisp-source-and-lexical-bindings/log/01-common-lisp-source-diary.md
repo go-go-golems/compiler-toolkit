@@ -70,3 +70,51 @@ Read the design beside apps/common-lisp/src/lower.ts and the ABI fixture in test
 ### Technical details
 
 Base f5dfe78 on ctk-cl/core. The compiler uses a single 64 KiB shadow page and i64 payloads. No test verdict yet.
+
+## Step 2. Compile source expressions and consume multiple values
+
+Design and initial task breakdown landed in `ac4bf9a`. Source programs now enter the existing resolved compiler after ordinary reading, atom encoding and normalization. An intentional missing-value fault demonstrates the difference between integer zero and NIL.
+
+### Prompt Context
+
+See step 1. The requested Common Lisp track needs verifiable programs in parallel with Scheme.
+
+### What I did
+
+Implemented `read.ts`, `atoms.ts` and `resolve.ts`. Extended the static result layout and lowerer with one producer-binding form, parameter mutation, lexical frame cells and special restoration. Wrote the recursive cleanup example and 26 additional offline tests.
+
+### Why
+
+Every operand may have effects or transfer. The primary helper snapshots the first result word for later use while the complete producer area remains valid on a transfer. A separate evaluator would not exercise this contract.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` passed all seven gate items on b6448762224fe288 with 62 tests in each mode and the type check. This includes a recursive Mid and WebAssembly example with a pending transfer, assignment and a short result sequence.
+
+### What didn't work
+
+The first local run of that command reported `<input>:1:61: unsupported token 1+` and `<input>:8:21: unsupported token 1-`. Added these operators to the reader. A separate run with `scalar(0)` replacing `scalar(missing)` caused four behavioral failures per mode. The first, `(values (values 4 5) (values) (values -9))`, produced 0n in place of NIL. TypeScript also reported `TS6133: 'missing' is declared but its value is never read.` The fault was reverted. `npm run -s gate -- test --base f5dfe78 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` started a preliminary fault run r5527. With six cases still queued and the fault already reproduced locally I ran `npm run -s gate -- cancel r5527`.
+
+### What I learned
+
+The earlier use of immutable parameter values was insufficient for SETQ. The existing caller argument array already provides separate mutable cells.
+
+### What was tricky to build
+
+LET must evaluate every initializer in the outer scope and only then install all bindings. LET* uses one binding producer per initializer. A missing lane outside the static result area requires no load.
+
+### What warrants a second pair of eyes
+
+Review ordinary and transferred producer completions, shadowed cells and the separation between block and catch tags.
+
+### What should be done in the future
+
+Add native coverage and retain the raw ANSI evidence. The workspace check alone does not establish the broader coverage.
+
+### Code review instructions
+
+Review source.test.ts and examples/bindings.lisp alongside the bind arm in lower.ts. See sources/source.txt, source-ok.txt and fault-local.txt.
+
+### Technical details
+
+`npm run -s gate -- plan checkpoint --base f5dfe78` first reported `error: unable to create temporary file: Read-only file system` from git in the sandbox. Rerunning with shared Git metadata access showed only the workspace and its type check.

@@ -8,6 +8,8 @@ export type Form =
   | readonly ['if', readonly ['=', Scalar, Scalar], Form, Form]
   | readonly ['let', readonly [string, Scalar], Form]
   | readonly ['setq', string, Scalar]
+  /** Consume a producer's values, substituting the last operand for missing words. */
+  | readonly ['bind', readonly string[], Form, Form, Integer]
   | readonly ['catch' | 'throw', Tag, Form]
   | readonly ['unwind-protect' | 'progn' | 'multiple-value-prog1', Form, Form];
 
@@ -45,6 +47,7 @@ export function layout(source: Source) {
         visit(form[2]);
         break;
       case 'let': visit(form[2]); break;
+      case 'bind':
       case 'if': visit(form[2]); visit(form[3]); break;
       case 'progn':
       case 'multiple-value-prog1':

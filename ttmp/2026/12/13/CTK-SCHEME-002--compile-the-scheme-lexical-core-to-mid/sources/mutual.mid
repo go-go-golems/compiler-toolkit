@@ -1,0 +1,376 @@
+fn alloc(%0) {
+  entry:
+    %1 = global.get global=0, ty="i32"
+    %2 = i32.add %1, %0
+    %3 = i32.lt_u %2, %1
+    br %3, tooLarge1(), ok4()
+  tooLarge1:
+    unreachable
+  grow2:
+    %12 = i32.sub %10, %4
+    %13 = memory.grow %12
+    %14 = i32.const -1
+    %15 = i32.eq %13, %14
+    br %15, tooLarge1(), ready3()
+  ready3:
+    global.set %2, 0
+    ret %1
+  ok4:
+    %4 = memory.size
+    %5 = i32.const 1
+    %6 = i32.const 1
+    %7 = i32.sub %2, %6
+    %8 = i32.const 16
+    %9 = i32.shr_u %7, %8
+    %10 = i32.add %5, %9
+    %11 = i32.gt_u %10, %4
+    br %11, grow2(), ready3()
+}
+fn apply(%0, %1, %2, %3, %4) {
+  entry:
+    jump dispatch1(%0, %1, %2, %3, %4)
+  dispatch1:
+    %5 = arg
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %9 = arg
+    %10 = i64.const 3
+    %11 = i64.and %5, %10
+    %12 = i64.const 1
+    %13 = i64.eq %11, %12
+    %14 = i32.eqz %13
+    br %14, invalid2(), ok3()
+  invalid2:
+    unreachable
+  ok3:
+    %15 = i32.wrap_i64 %5
+    %16 = i32.const 1
+    %17 = i32.sub %15, %16
+    %18 = i32.load %17 offset=4 align=4
+    %19 = i32.eq %6, %18
+    %20 = i32.eqz %19
+    br %20, invalid2(), ok4()
+  ok4:
+    %21 = i32.load %17 align=4
+    switch %21 [0 -> proc0_5(), 1 -> proc1_6(), 2 -> proc2_7()], invalid2()
+  proc0_5:
+    %22 = i64.load %17 offset=8 align=8
+    %23 = i64.const 0
+    %24 = i64.const 3
+    %25 = i64.and %7, %24
+    %26 = i64.eqz %25
+    %27 = i32.eqz %26
+    br %27, invalid2(), ok10()
+  proc1_6:
+    %104 = i64.load %17 offset=8 align=8
+    %105 = i64.const 0
+    %106 = i64.const 3
+    %107 = i64.and %7, %106
+    %108 = i64.eqz %107
+    %109 = i32.eqz %108
+    br %109, invalid2(), ok23()
+  proc2_7:
+    %186 = i64.load %17 offset=8 align=8
+    %187 = i64.const 400
+    %188 = i32.wrap_i64 %186
+    %189 = i64.load %188 align=8
+    %190 = i64.const 20
+    %191 = i64.const 8
+    %192 = i32.const 3
+    %193 = call apply(%189, %192, %7, %190, %191)
+    %194 = i64.const 3
+    %195 = i64.and %187, %194
+    %196 = i64.eqz %195
+    %197 = i32.eqz %196
+    br %197, invalid2(), ok34()
+  then8:
+    %42 = i64.const 3
+    %43 = i64.and %8, %42
+    %44 = i64.eqz %43
+    %45 = i32.eqz %44
+    br %45, invalid2(), ok12()
+  else9:
+    %61 = i32.wrap_i64 %22
+    %62 = i64.load %61 align=8
+    %63 = i64.const 4
+    %64 = i64.const 3
+    %65 = i64.and %7, %64
+    %66 = i64.eqz %65
+    %67 = i32.eqz %66
+    br %67, invalid2(), ok15()
+  ok10:
+    %28 = i64.const 2
+    %29 = i64.shr_s %7, %28
+    %30 = i64.const 3
+    %31 = i64.and %23, %30
+    %32 = i64.eqz %31
+    %33 = i32.eqz %32
+    br %33, invalid2(), ok11()
+  ok11:
+    %34 = i64.const 2
+    %35 = i64.shr_s %23, %34
+    %36 = i64.eq %29, %35
+    %37 = i64.const 6
+    %38 = i64.const 2
+    %39 = select %37, %38, %36
+    %40 = i64.const 2
+    %41 = i64.ne %39, %40
+    br %41, then8(), else9()
+  ok12:
+    %46 = i64.const 2
+    %47 = i64.shr_s %8, %46
+    %48 = i64.const 3
+    %49 = i64.and %9, %48
+    %50 = i64.eqz %49
+    %51 = i32.eqz %50
+    br %51, invalid2(), ok13()
+  ok13:
+    %52 = i64.const 2
+    %53 = i64.shr_s %9, %52
+    %54 = i64.add %47, %53
+    %55 = i32.wrap_i64 %54
+    %56 = i64.extend_i32_s %55
+    %57 = i64.eq %54, %56
+    %58 = i32.eqz %57
+    br %58, invalid2(), ok14()
+  ok14:
+    %59 = i64.const 2
+    %60 = i64.shl %54, %59
+    ret %60
+  ok15:
+    %68 = i64.const 2
+    %69 = i64.shr_s %7, %68
+    %70 = i64.const 3
+    %71 = i64.and %63, %70
+    %72 = i64.eqz %71
+    %73 = i32.eqz %72
+    br %73, invalid2(), ok16()
+  ok16:
+    %74 = i64.const 2
+    %75 = i64.shr_s %63, %74
+    %76 = i64.sub %69, %75
+    %77 = i32.wrap_i64 %76
+    %78 = i64.extend_i32_s %77
+    %79 = i64.eq %76, %78
+    %80 = i32.eqz %79
+    br %80, invalid2(), ok17()
+  ok17:
+    %81 = i64.const 2
+    %82 = i64.shl %76, %81
+    %83 = i64.const 4
+    %84 = i64.const 3
+    %85 = i64.and %8, %84
+    %86 = i64.eqz %85
+    %87 = i32.eqz %86
+    br %87, invalid2(), ok18()
+  ok18:
+    %88 = i64.const 2
+    %89 = i64.shr_s %8, %88
+    %90 = i64.const 3
+    %91 = i64.and %83, %90
+    %92 = i64.eqz %91
+    %93 = i32.eqz %92
+    br %93, invalid2(), ok19()
+  ok19:
+    %94 = i64.const 2
+    %95 = i64.shr_s %83, %94
+    %96 = i64.add %89, %95
+    %97 = i32.wrap_i64 %96
+    %98 = i64.extend_i32_s %97
+    %99 = i64.eq %96, %98
+    %100 = i32.eqz %99
+    br %100, invalid2(), ok20()
+  ok20:
+    %101 = i64.const 2
+    %102 = i64.shl %96, %101
+    %103 = i32.const 3
+    jump dispatch1(%62, %103, %82, %9, %102)
+  then21:
+    %124 = i64.const 3
+    %125 = i64.and %9, %124
+    %126 = i64.eqz %125
+    %127 = i32.eqz %126
+    br %127, invalid2(), ok25()
+  else22:
+    %143 = i32.wrap_i64 %104
+    %144 = i64.load %143 align=8
+    %145 = i64.const 4
+    %146 = i64.const 3
+    %147 = i64.and %7, %146
+    %148 = i64.eqz %147
+    %149 = i32.eqz %148
+    br %149, invalid2(), ok28()
+  ok23:
+    %110 = i64.const 2
+    %111 = i64.shr_s %7, %110
+    %112 = i64.const 3
+    %113 = i64.and %105, %112
+    %114 = i64.eqz %113
+    %115 = i32.eqz %114
+    br %115, invalid2(), ok24()
+  ok24:
+    %116 = i64.const 2
+    %117 = i64.shr_s %105, %116
+    %118 = i64.eq %111, %117
+    %119 = i64.const 6
+    %120 = i64.const 2
+    %121 = select %119, %120, %118
+    %122 = i64.const 2
+    %123 = i64.ne %121, %122
+    br %123, then21(), else22()
+  ok25:
+    %128 = i64.const 2
+    %129 = i64.shr_s %9, %128
+    %130 = i64.const 3
+    %131 = i64.and %8, %130
+    %132 = i64.eqz %131
+    %133 = i32.eqz %132
+    br %133, invalid2(), ok26()
+  ok26:
+    %134 = i64.const 2
+    %135 = i64.shr_s %8, %134
+    %136 = i64.sub %129, %135
+    %137 = i32.wrap_i64 %136
+    %138 = i64.extend_i32_s %137
+    %139 = i64.eq %136, %138
+    %140 = i32.eqz %139
+    br %140, invalid2(), ok27()
+  ok27:
+    %141 = i64.const 2
+    %142 = i64.shl %136, %141
+    ret %142
+  ok28:
+    %150 = i64.const 2
+    %151 = i64.shr_s %7, %150
+    %152 = i64.const 3
+    %153 = i64.and %145, %152
+    %154 = i64.eqz %153
+    %155 = i32.eqz %154
+    br %155, invalid2(), ok29()
+  ok29:
+    %156 = i64.const 2
+    %157 = i64.shr_s %145, %156
+    %158 = i64.sub %151, %157
+    %159 = i32.wrap_i64 %158
+    %160 = i64.extend_i32_s %159
+    %161 = i64.eq %158, %160
+    %162 = i32.eqz %161
+    br %162, invalid2(), ok30()
+  ok30:
+    %163 = i64.const 2
+    %164 = i64.shl %158, %163
+    %165 = i64.const 8
+    %166 = i64.const 3
+    %167 = i64.and %8, %166
+    %168 = i64.eqz %167
+    %169 = i32.eqz %168
+    br %169, invalid2(), ok31()
+  ok31:
+    %170 = i64.const 2
+    %171 = i64.shr_s %8, %170
+    %172 = i64.const 3
+    %173 = i64.and %165, %172
+    %174 = i64.eqz %173
+    %175 = i32.eqz %174
+    br %175, invalid2(), ok32()
+  ok32:
+    %176 = i64.const 2
+    %177 = i64.shr_s %165, %176
+    %178 = i64.add %171, %177
+    %179 = i32.wrap_i64 %178
+    %180 = i64.extend_i32_s %179
+    %181 = i64.eq %178, %180
+    %182 = i32.eqz %181
+    br %182, invalid2(), ok33()
+  ok33:
+    %183 = i64.const 2
+    %184 = i64.shl %178, %183
+    %185 = i32.const 3
+    jump dispatch1(%144, %185, %164, %9, %184)
+  ok34:
+    %198 = i64.const 2
+    %199 = i64.shr_s %187, %198
+    %200 = i64.const 3
+    %201 = i64.and %193, %200
+    %202 = i64.eqz %201
+    %203 = i32.eqz %202
+    br %203, invalid2(), ok35()
+  ok35:
+    %204 = i64.const 2
+    %205 = i64.shr_s %193, %204
+    %206 = i64.add %199, %205
+    %207 = i32.wrap_i64 %206
+    %208 = i64.extend_i32_s %207
+    %209 = i64.eq %206, %208
+    %210 = i32.eqz %209
+    br %210, invalid2(), ok36()
+  ok36:
+    %211 = i64.const 2
+    %212 = i64.shl %206, %211
+    ret %212
+}
+fn main() {
+  entry:
+    %0 = i32.const 8
+    global.set %0, 0
+    %1 = i64.const 2
+    %2 = i32.const 8
+    %3 = call alloc(%2)
+    i64.store %3, %1 align=8
+    %4 = i64.extend_i32_u %3
+    %5 = i64.const 2
+    %6 = i32.const 8
+    %7 = call alloc(%6)
+    i64.store %7, %5 align=8
+    %8 = i64.extend_i32_u %7
+    %9 = i64.const 2
+    %10 = i32.const 8
+    %11 = call alloc(%10)
+    i64.store %11, %9 align=8
+    %12 = i64.extend_i32_u %11
+    %13 = i32.const 16
+    %14 = call alloc(%13)
+    %15 = i32.const 0
+    i32.store %14, %15 align=4
+    %16 = i32.const 3
+    i32.store %14, %16 offset=4 align=4
+    i64.store %14, %8 offset=8 align=8
+    %17 = i64.extend_i32_u %14
+    %18 = i64.const 1
+    %19 = i64.or %17, %18
+    %20 = i32.wrap_i64 %4
+    i64.store %20, %19 align=8
+    %21 = i32.const 16
+    %22 = call alloc(%21)
+    %23 = i32.const 1
+    i32.store %22, %23 align=4
+    %24 = i32.const 3
+    i32.store %22, %24 offset=4 align=4
+    i64.store %22, %4 offset=8 align=8
+    %25 = i64.extend_i32_u %22
+    %26 = i64.const 1
+    %27 = i64.or %25, %26
+    %28 = i32.wrap_i64 %8
+    i64.store %28, %27 align=8
+    %29 = i32.const 16
+    %30 = call alloc(%29)
+    %31 = i32.const 2
+    i32.store %30, %31 align=4
+    %32 = i32.const 1
+    i32.store %30, %32 offset=4 align=4
+    i64.store %30, %4 offset=8 align=8
+    %33 = i64.extend_i32_u %30
+    %34 = i64.const 1
+    %35 = i64.or %33, %34
+    %36 = i32.wrap_i64 %12
+    i64.store %36, %35 align=8
+    %37 = i32.wrap_i64 %12
+    %38 = i64.load %37 align=8
+    %39 = i64.const 262148
+    %40 = i32.const 1
+    %41 = i64.const 0
+    %42 = i64.const 0
+    %43 = call apply(%38, %40, %39, %41, %42)
+    ret %43
+}

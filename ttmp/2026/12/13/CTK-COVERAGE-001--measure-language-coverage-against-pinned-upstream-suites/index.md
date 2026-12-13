@@ -24,6 +24,8 @@ Track each language profile against its semantic reference and pinned test corpu
 
 ## Key Links
 
+- [Offline references and restore command](sources/SPECS.md)
+
 - [Design and reference map](design-doc/01-from-upstream-inventories-to-compiler-conformance.md)
 - [Investigation diary](log/01-coverage-implementation-diary.md)
 

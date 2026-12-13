@@ -81,3 +81,51 @@ The gate invokes the inventory with a verified archive extracted into a fresh te
 ### Commit preparation
 
 `git diff --cached --check` found `scripts/registry.lisp:27: new blank line at EOF.` I removed that line before committing.
+
+## Step 2. Keep offline primary references in the language tickets
+
+I stored nine originals across six ticket source directories, including the complete HyperSpec distribution and Elixir release documentation. The local [reading index](../sources/SPECS.md) links to the documents directly. Each related implementation ticket also points to its reference files.
+
+### Prompt Context
+
+> you can download the specs and put them in the sources/ folder of the tickets, for future reference.
+
+### What I did
+
+I checked the publishers’ download pages and the documents’ terms. I selected HyperSpec 7.0, the original and corrected R7RS-small reports, JVMS 21, ECMA-262 edition 17, Elixir 1.15.1, RFC 9669 and the Linux 6.17 scheduler and verifier guides. I fetched the originals with curl, saved SHA-256 values and added a restore script. I kept the downloads in each ticket’s sources/specs directory and linked both research and implementation tickets to them.
+
+### Why
+
+The Elixir and kernel versions match the experiments. The fixed ECMAScript edition is a new reference point for the coverage audit. It does not establish which edition earlier contributors used. The HyperSpec is a derived reference. Elixir’s release documentation and Linux’s target-specific material require distinct treatment from a standardized language definition.
+
+### What worked
+
+`python3 ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/scripts/fetch-specs.py` verified all nine originals. A second run using just the script and manifest under /tmp/ctk-readings.3Ppw2UYn downloaded everything afresh. `diff -qr --exclude=.gitignore` on each pair of reading directories found no differences, including extracted HTML. All 59 local Markdown links in the twelve SPECS.md files resolved. The Elixir release checksum matched the publisher’s Docs.zip.sha256sum. Python zipfile reported no integrity errors. I confirmed that Python 3.13.2 supplies tarfile.data_filter before extracting.
+
+### What didn't work
+
+`curl -fsSL --max-time 15 'https://www.lispworks.com/documentation/common-lisp.html'` initially returned `curl: (6) Could not resolve host: www.lispworks.com`. The authorized network retry located the complete publisher archive. `pdfinfo` and `pdftotext` on the ECMA PDF emitted `Syntax Error: Can't get Fields array<0a>`. `mutool info -M` independently read all 876 pages and pdftotext extracted the final page. The independently repeated download had the same digest.
+
+### What I learned
+
+The four PDFs contain 876 pages for ECMAScript, 626 for the JVM and 88 for each Scheme report. The Elixir zip has 455 members and the HyperSpec archive has 2,350 members. The full copies are convenient for local text searches.
+
+### What was tricky to build
+
+The LispWorks notice covers the complete distribution. I preserved the archive and full directory. The Java specification refers to a limited license in Appendix A. Publisher files stay local. Only the restore instructions, URLs, hashes and narrow ignore rules enter Git.
+
+### What warrants a second pair of eyes
+
+Check sources/specs.json against the publisher links. Except for the independently published Elixir digest, these pins record observed bytes. Investigate a future mismatch before changing a pin.
+
+### What should be done in the future
+
+Connect individual clauses to executable cases in the coverage ticket. Keep a single copy for each version, shared by a study and its implementation.
+
+### Code review instructions
+
+Open sources/SPECS.md, follow the CTK-CL-001 guide to the transfer rules, then check the CTK-ELIXIR-002 link to Kernel. Review the restored paths and git ignore rules in each ticket.
+
+### Technical details
+
+The integration inventory is d319e66. The review version is 3ed4eba in [PR 102](https://github.com/go-go-golems/compiler-toolkit/pull/102). Reference restoration is a documentation operation outside the compiler test suites.

@@ -26,7 +26,7 @@ The supported measurement domain is a pinned upstream corpus on a named referenc
 
 ## Reference map
 
-This is a reading list and a record of which references informed the work. The repository has no complete offline set of these specifications. A checkout of an implementation's tests answers a different question from an edition of its language reference.
+Use the [offline reading index](../sources/SPECS.md) for fixed editions, local files and publisher links. The table distinguishes references consulted during implementation from references added for the coverage audit.
 
 | Surface | Reference and example rule | What CTK currently observes |
 |---|---|---|
@@ -63,5 +63,4 @@ For each suite retain the pin, case ID, relevant specification clause, input kin
 
 ## Later
 
-- Tracking complete standard text offline requires an edition and distribution decision for each reference. Stable primary links suffice for the current audit.
 - Full language implementations belong to their frontend tickets. This ticket makes missing features visible and measures progress.

@@ -447,3 +447,18 @@ The production changes in 3160d50, 487e7b5, 4a7160c, f782d86 and 1f2cfdb each ha
 ### Planner and branch receipts
 
 The integration commit is `3e12e21`. Review branch 08 carries the planner fix in `48423eb`. I merged this into 09 and then 10. `git diff --stat 3e12e21 -- ':!ttmp'` in the isolated worktree at `00e176b` printed no changes. See [the coverage investigation](../../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/log/01-coverage-implementation-diary.md) for the distinction between test selection and standards coverage.
+
+### Follow-up review stack
+
+I ran `git push --atomic origin ctk-refactor/04-mid-runtime ctk-refactor/05-rtq ctk-refactor/06-scx ctk-refactor/07-scheme ctk-refactor/08-common-lisp ctk-refactor/09-jvm ctk-refactor/10-elixir-closures ctk-refactor/11-coverage` after checking remote refs. I opened the following regular PRs against their immediate parent while the original stack ran its checks. The first new PR uses #94 as its base until that parent lands.
+
+- [#95](https://github.com/go-go-golems/compiler-toolkit/pull/95) Share SSA construction and build executable Mid programs without a Wasm detour (`f2a3d96`)
+- [#96](https://github.com/go-go-golems/compiler-toolkit/pull/96) Separate RTQ checking, runtime layouts and collector initialization (`afb2a92`)
+- [#97](https://github.com/go-go-golems/compiler-toolkit/pull/97) Compile a JavaScript scheduling policy to eBPF for Linux sched_ext (`95e1bf4`)
+- [#98](https://github.com/go-go-golems/compiler-toolkit/pull/98) Lower a lexical Scheme core to Mid and exercise R7RS examples (`d6bd107`)
+- [#99](https://github.com/go-go-golems/compiler-toolkit/pull/99) Preserve Common Lisp multiple values and dynamic exits across compiled calls (`48423eb`)
+- [#100](https://github.com/go-go-golems/compiler-toolkit/pull/100) Read and emit Java 21 class files for scalar methods (`32b2f36`)
+- [#101](https://github.com/go-go-golems/compiler-toolkit/pull/101) Lift Elixir anonymous functions and replay Kernel examples (`00e176b`)
+- [#102](https://github.com/go-go-golems/compiler-toolkit/pull/102) Inventory the ANSI Common Lisp suite and map language references to coverage (`3ed4eba`)
+
+This records publication for review. The pending 92–94 checkpoints remain separate from the local implementation evidence.

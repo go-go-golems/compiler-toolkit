@@ -1,0 +1,135 @@
+diff --git a/tools/bench-js/bench.ts b/tools/bench-js/bench.ts
+index faf733d..7c62f26 100644
+--- a/tools/bench-js/bench.ts
++++ b/tools/bench-js/bench.ts
+@@ -36,4 +36,6 @@
+
+ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
++import { execFileSync } from 'node:child_process';
++import { jsCommand } from './js.ts';
+ import { loadavg } from 'node:os';
+ import { dirname, join, resolve } from 'node:path';
+@@ -210,4 +212,8 @@ export async function runAll(o: Options, tools: Record<string, string>): Promise
+   }
+   const cells = work.map(judge);
++  if (!check) {
++    const peaks = JSON.parse(readFileSync(join(o.work, 'renderer-peak.json'), 'utf8'));
++    for (const c of cells) if (c.workload === 'js/react-ssr') c.detail = { ...c.detail, rendererPeakKiB: peaks[c.build] };
++  }
+   if (check)
+     for (const c of cells) {
+@@ -252,4 +258,19 @@ async function main(argv: readonly string[]): Promise<number> {
+     case 'build':
+       await buildJs(o.work, o.workloads, o.builds, false, { trainN: o.trainN, jobs: o.jobs });
++      // One independent child per renderer, outside all timing rounds.
++      const peaks: Record<string, number> = {};
++      for (const b of o.builds) {
++        const size = jsSize(jsWorkload('react-ssr'), b, false);
++        const [exe, args] = jsCommand(o.work, 'react-ssr', b, size, node22());
++        const measured = execFileSync('python3', ['-c', `
++import json, resource, subprocess, sys
++p = subprocess.run(sys.argv[1:], stdout=subprocess.PIPE, check=True)
++print(json.dumps([p.stdout.decode(), resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss]))
++`, exe, ...args], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } });
++        const [output, kib] = JSON.parse(measured);
++        if (output.replace(/\n$/, '') !== jsExpected(o.work, 'react-ssr', size) || !(kib > 0)) throw new Error('RSS run failed for ' + b);
++        peaks[b] = kib;
++      }
++      writeFileSync(join(o.work, 'renderer-peak.json'), JSON.stringify(peaks));
+       return 0;
+     case 'train':
+diff --git a/tools/bench-js/js.ts b/tools/bench-js/js.ts
+index 49727c5..ba49226 100644
+--- a/tools/bench-js/js.ts
++++ b/tools/bench-js/js.ts
+@@ -26,4 +26,6 @@
+
+ import { spawn, spawnSync } from 'node:child_process';
++import { createHash } from 'node:crypto';
++import { readProfile } from '@go-go-golems/ctk-js';
+ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+ import { dirname, join, resolve } from 'node:path';
+@@ -132,4 +134,5 @@ export const JS_BUILDS: Record<string, JsBuild> = {
+   ign: { runner: 'ign', what: 'the ign interpreter in node 22.23.5, at a smaller n' },
+   'ours-pgo': { runner: 'native', profiled: true, what: 'ours, compiled with the profile of a training run at the workload\'s train size' },
++  'ssr-iteration': { runner: 'native', profiled: true, what: 'CTK-JS-042 iteration, dispatch, output, scan, strings' },
+   'ours-pgo-wasm': { runner: 'wasm', profiled: true, what: 'ours-wasm, compiled with the profile of a training run at the workload\'s train size' },
+   'ours-pgo-no-osr': { runner: 'native', profiled: true, osr: false, what: 'ours-pgo without OSR versions (CTK-JS-022): a bailout goes on generically to the end of its invocation' },
+@@ -138,5 +141,5 @@ export const JS_BUILDS: Record<string, JsBuild> = {
+ /** the builds a run makes when none are named: every one (the profiled builds since CTK-JS-014's guarded code) but
+  * ours-pgo-no-osr, an A/B's build, named when wanted */
+-export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS).filter(b => b !== 'ours-pgo-no-osr');
++export const DEFAULT_JS_BUILDS: readonly string[] = Object.keys(JS_BUILDS).filter(b => b !== 'ours-pgo-no-osr' && b !== 'ssr-iteration');
+
+ export const jsWorkload = (name: string): JsWorkload => {
+@@ -159,5 +162,5 @@ export const trainSize = (w: JsWorkload, trainN?: number): Size | null => (w.tra
+ const base = (work: string, name: string, s: Size) => join(work, 'js', `${name}-${s.tag}`);
+ /** a build's compiled program (`.so`, `.wasm`): the profiled builds' have their own */
+-const compiled = (work: string, name: string, build: string, s: Size) => `${base(work, name, s)}${JS_BUILDS[build]?.profiled ? '.pgo' : JS_BUILDS[build]?.front ? '.front' : ''}${JS_BUILDS[build]?.osr === false ? '-no-osr' : ''}`;
++const compiled = (work: string, name: string, build: string, s: Size) => `${base(work, name, s)}${build === 'ssr-iteration' ? '.iteration' : ''}${JS_BUILDS[build]?.profiled ? '.pgo' : JS_BUILDS[build]?.front ? '.front' : ''}${JS_BUILDS[build]?.osr === false ? '-no-osr' : ''}`;
+ /** what a build's compile took (CTK-JS-016): beside its `.so` or `.wasm` */
+ const compileRecord = (work: string, name: string, build: string, s: Size) => `${compiled(work, name, build, s)}.${JS_BUILDS[build]!.runner}.compile.json`;
+@@ -247,5 +250,5 @@ const sameKind = (b: JsBuild, k: CompileKind): boolean =>
+  * and its shell. The rest of compileWhole's result (the ign module, the TJS IR, the image: hundreds of MB for a real
+  * program) is gone when this returns; `note` is what the build's log line says of it */
+-function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, { wasm, osr, front }: CompileKind): { input: BuildInput; note: string } {
++function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, { wasm, osr, front }: CompileKind, iteration: boolean) {
+   let program;
+   if (front) {
+@@ -256,7 +259,9 @@ function compileWholeFor(name: string, cap: { source: string; listing: string },
+   const { module, skipped } = translate(program);
+   if (skipped.length) throw new Error(`js/${name}: not translated: ${skipped.map(s => s.error.message).join('; ')}`);
+-  const p = compileWhole(module, profile ? { profile, tierUpOnEntry: !!wasm, osr } : {});
++  const p = compileWhole(module, profile ? { profile, tierUpOnEntry: !!wasm, osr,
++    ssrExperiments: iteration ? ['iteration', 'dispatch', 'output', 'scan', 'strings'] : undefined } : {});
++  if (iteration && name === 'react-ssr' && !p.ssrSelections?.iteration) throw new Error('iteration selected no regions');
+   if (p.rejected.size) throw new Error(`js/${name}: does not compile whole: ${[...p.rejected].map(([f, why]) => `${f}: ${why}`).join('; ')}`);
+-  return { input: { ir: p.ir, shell: p.shell }, note: `${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''}` };
++  return { input: { ir: p.ir, shell: p.shell } as BuildInput, selected: p.ssrSelections, note: `${p.compiled.length} functions${p.profile ? `; ${describeMatch(p.profile)}` : ''}` };
+ }
+
+@@ -271,5 +276,5 @@ function compileWholeFor(name: string, cap: { source: string; listing: string },
+ function compileBuilds(work: string, name: string, size: Size, cap: { source: string; listing: string }, builds: readonly string[], profile: Profile | null, kind: CompileKind): string {
+   const t0 = performance.now();
+-  const { input, note } = compileWholeFor(name, cap, profile, kind);
++  const { input, note, selected } = compileWholeFor(name, cap, profile, kind, builds[0] === 'ssr-iteration');
+   const whole = performance.now() - t0;
+   const t1 = performance.now();
+@@ -289,5 +294,8 @@ function compileBuilds(work: string, name: string, size: Size, cap: { source: st
+     }
+     const rec: CompileRecord = { ms: rounded({ compileWhole: whole, optimizeMid: optimized, ...times }), bytes };
+-    writeFileSync(compileRecord(work, name, b, size), JSON.stringify(rec));
++    const hash = (s: string) => createHash('sha256').update(s).digest('hex');
++    writeFileSync(compileRecord(work, name, b, size), JSON.stringify({ ...rec,
++      compilerPeakKiB: process.resourceUsage().maxRSS, selected, source: hash(cap.source),
++      profile: profile && hash(writeProfile(profile)) }));
+   }
+   return note;
+@@ -369,5 +377,12 @@ export function buildWorkload(job: BuildJob, log: (s: string) => void): void {
+       if (!these.length) continue;
+       const t0 = performance.now();
+-      const note = compileBuilds(work, name, size, cap, these, kind.profiled ? profile : null, kind);
++      // Use separate compiler processes so maxRSS cannot carry over from the other build.
++      for (const b of these) {
++        const request = { work, name, size, b, kind, train: kind.profiled && profile ? train : null };
++        const child = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url),
++          JSON.stringify(request), 'compile'], { stdio: 'inherit' });
++        if (child.status !== 0) throw child.error ?? new Error(`compile ${b} failed`);
++      }
++      const note = these.join(', ');
+       const how = `${kind.profiled && train ? ` with the profile of ${train.tag}${kind.wasm ? ' for Wasm' : ''}` : ''}${kind.osr ? '' : ' without OSR versions'}${kind.front ? ' from the source by our front end' : ''}`;
+       done.push(`compiled whole${how} in ${Math.round(performance.now() - t0)} ms (${note})`);
+@@ -429,3 +444,12 @@ export function runJs(work: string, name: string, build: string, s: Size, node:
+
+ // a workload's build process (buildJs): the job as its one argument
+-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildWorkload(JSON.parse(process.argv[2]!) as BuildJob, s => void process.stderr.write(`${s}\n`));
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  const job = JSON.parse(process.argv[2]!);
++  if (process.argv[3] === 'compile') {
++    const { work, name, size, b, kind, train } = job;
++    const file = base(work, name, size);
++    const cap = { source: readFileSync(file + '.js', 'utf8'), listing: readFileSync(file + '.listing', 'latin1') };
++    const profile = train ? readProfile(readFileSync(profileFile(work, name, train), 'utf8')) : null;
++    compileBuilds(work, name, size, cap, [b], profile, kind);
++  } else buildWorkload(job, s => void process.stderr.write(`${s}\n`));
++}

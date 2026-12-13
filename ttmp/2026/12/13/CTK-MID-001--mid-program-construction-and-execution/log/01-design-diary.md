@@ -195,3 +195,7 @@ Read `common/entries.ts` with both `select.ts` changes. Then follow the finish c
 ### Technical details
 
 The normal compiler and the stream each create a fresh NativeEntries. It retains numbers and signatures, never pointers to source functions. A module initializer still comes from the module description. An executable ref.func comes from the selector.
+
+### Verification after the repair
+
+Commit `94542b6` is the native change. The Scheme checkpoint preserved in `26ab355` reran both strategies against Guile on x64 with checks off and on. All sixteen results now agree in each strategy. The closed group also agrees in Wasm. See [the strict checkpoint](../../CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/sources/checkpoint.txt). The older distributed request r5095 excludes the repair. The integrated request recorded in [RTQ sources](../../CTK-RTQ-001--runtime-language-separation/sources/rtq-native-checkpoint.txt) includes both architecture jobs for packages/run.

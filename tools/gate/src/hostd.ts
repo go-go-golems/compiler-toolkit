@@ -136,6 +136,7 @@ export function withoutHeld(cpus: string, held: number[]): string {
 export class Hostd {
   readonly host: Host;
   readonly root: string;
+  private readonly recover: boolean;
   readonly jobsDir: string;
   readonly treesDir: string;
   readonly node: string;
@@ -157,14 +158,15 @@ export class Hostd {
   private readonly groups: number[][];
   private lockHeld: boolean | null = null;
 
-  constructor(host: Host, out: (o: object) => void, o: { root?: string; node?: string; trees?: Record<string, string>; timingLocks?: string[]; sys?: string } = {}) {
+  constructor(host: Host, out: (o: object) => void, o: { localJobs?: string; root?: string; node?: string; trees?: Record<string, string>; timingLocks?: string[]; sys?: string } = {}) {
     this.host = host;
     const cpus = host.timing?.groups.flat() ?? [];
     this.lockPaths = o.timingLocks ?? timingLocks(cpus, join(homedir(), 'ctk-uu'));
     this.groups = host.timing?.holds ? cpus.map(c => l3Group(c, o.sys)) : [];
     this.trees = o.trees ?? {};
     this.root = expand(o.root ?? host.root);
-    this.jobsDir = join(this.root, 'gated', 'jobs');
+    this.recover = !o.localJobs;
+    this.jobsDir = join(this.root, o.localJobs ?? 'gated/jobs');
     this.treesDir = join(this.root, 'gated', 'trees');
     this.node = o.node ?? process.execPath;
     this.out = out;
@@ -174,9 +176,10 @@ export class Hostd {
 
   /** take over the jobs left in their directories, say hello, and start following */
   start(): void {
-    writeFileSync(join(this.root, 'gated', 'hostd.owner'), `${process.pid}\n`);
+    // Independent --here schedulers must never adopt and stop each other's jobs.
+    if (this.recover) writeFileSync(join(this.root, 'gated', 'hostd.owner'), `${process.pid}\n`);
     const jobs: { id: string; state: 'running' | 'ended' }[] = [];
-    for (const id of readdirSync(this.jobsDir)) {
+    for (const id of this.recover ? readdirSync(this.jobsDir) : []) {
       const dir = join(this.jobsDir, id);
       if (existsSync(join(dir, 'collected')) || !existsSync(join(dir, 'job.json'))) continue;
       const ended = existsSync(join(dir, 'end.json'));

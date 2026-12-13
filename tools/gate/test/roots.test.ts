@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
+import { treeInfo } from '../cache.ts';
 import { ignoreChanges, lockReach, packageJsonReach, rootReach, workspaceListReach } from '../roots.ts';
 import { affected, expandWorkspaces, readWorkspaces } from '../select.ts';
 
@@ -101,7 +102,10 @@ test('.gitignore: a line that hides an untracked file a workspace reads selects 
   // a line that hides the fixture: the copy would lose it
   writeFileSync(join(repo, '.gitignore'), 'out/\n*.log\nfixture.txt\n');
   assert.deepEqual(ignoreChanges(repo, base), ['apps/typed/test/fixture.txt']);
-  const { reach, extra } = rootReach(repo, base, ['.gitignore'], ['apps/c', 'apps/typed'], e => expandWorkspaces(repo, e));
+  const tree = treeInfo(repo).hash;
+  writeFileSync(join(repo, 'package.json'), json({ name: 'renamed', workspaces: ['apps/*'] }));
+  const { reach, extra } = rootReach(repo, base, ['.gitignore', 'package.json'], ['apps/c', 'apps/typed'], e => expandWorkspaces(repo, e), { tree, worktree: true });
+  assert.deepEqual(reach.get('package.json'), { dirs: [] });
   const a = affected(readWorkspaces(repo), ['.gitignore', ...extra], reach);
   assert.deepEqual([[...a.direct], a.all], [['apps/typed'], false]);
 });

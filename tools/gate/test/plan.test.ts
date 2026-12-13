@@ -15,6 +15,8 @@ import { catalogue, CONFIG, REPO, SUITES } from './repo.ts';
 import { fingerprinter, treeOf } from '../src/inputs.ts';
 import { changeOf, defaultFamilies, plan, planTree, render } from '../src/plan.ts';
 import type { Change } from '../src/plan.ts';
+import { executableRequests } from '../src/cli.ts';
+import { narrowed } from '../src/render.ts';
 import { Scheduler } from '../src/scheduler.ts';
 import type { HostSpec, RequestSpec } from '../src/types.ts';
 import { PR_CASES, pullRequestChanges } from './prs.ts';
@@ -111,7 +113,12 @@ test('Csmith once, at pr, on the final tree; none extra at integrate when every 
   const campaigns = (p: ReturnType<typeof plan>) => p.requests.filter(r => r.demands.some(d => d.family === 'csmith'));
   for (const event of ['test', 'checkpoint', 'timing', 'sweep'] as const) assert.equal(campaigns(planFor(event, c)).length, 0, event);
   const pr = campaigns(planFor('pr', c));
+  assert.equal(pr[0]!.demands[0]!.strength, 'diagnostic', 'a campaign preview without argv cannot be a required run');
   assert.equal(pr.length, 1);
+  assert.deepEqual(executableRequests(pr, 'pr'), []);
+  assert.throws(() => executableRequests(pr, 'campaign'), /no configured runner/);
+  const required = { ...pr[0]!, demands: [{ ...pr[0]!.demands[0]!, strength: 'required' as const }] };
+  assert.throws(() => executableRequests([required], 'pr'), /no runner configured for required/);
   assert.deepEqual([pr[0]!.event, pr[0]!.tree, pr[0]!.demands[0]!.items.length], ['campaign', 'T', 440]);
   // a change that does not reach the C compiler needs no Csmith
   assert.equal(campaigns(planFor('pr', changeFor(['apps/query/src/x.ts']))).length, 0);
@@ -328,4 +335,8 @@ test('--arch narrows test and checkpoint to one architecture, says what it leave
     assert.ok(x64.notes.some(n => /^--arch x64 leaves out .*test\/apps\/js @arm64/.test(n)), x64.notes.join('\n'));
   }
   for (const event of ['pr', 'integrate'] as const) assert.throws(() => planFor(event, change, { arch: 'x64' }), new RegExp(`--arch: ${event} is a verdict on every architecture`));
+});
+
+test('an explicit change list cannot stand for a whole event', () => {
+  assert.equal(narrowed({ changed: ['apps/c/src/x.ts'] }), 'narrowed to --changed');
 });

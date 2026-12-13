@@ -9,7 +9,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { cpuCount, readAllowance, runBatches, writeAllowance } from '../batches.ts';
 import type { BatchOptions } from '../batches.ts';
-import { TIMING } from '../src/scheduler.ts';
+import { TIMING } from '../src/policy.ts';
 import type { HostSpec } from '../src/types.ts';
 import { UseModel } from '../src/use.ts';
 import { Driver, demand } from './sched-helpers.ts';

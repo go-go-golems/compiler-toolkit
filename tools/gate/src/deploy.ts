@@ -34,7 +34,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { treeFiles } from '../cache.ts';
+import { materialize } from '../cache.ts';
 import type { Config } from '../config.ts';
 import type { Host } from '../types.ts';
 import { cpuList } from './usage.ts';
@@ -181,26 +181,41 @@ export async function dashboardCommand(d: Deployment, args: string[]): Promise<n
 
 // ---------------------------------------------------------------- trees
 
-/** copy the worktree's files (tracked and untracked, not ignored: the tree hash's files) to `<root>/gated/trees/<tree>/`
- * on each host, unless they are there; a file `.complete` marks a finished copy */
-export async function upload(d: Deployment, repo: string, tree: string, names: string[], log: (l: string) => void): Promise<void> {
-  const files = treeFiles(repo);
-  await Promise.all(
-    names.map(async n => {
+// Stage beside the destination, so only a complete directory is visible to Hostd.
+// Concurrent publishers race on the rename, never on individual files.
+export async function upload(d: Deployment, repo: string, hash: string, names: string[], log: (l: string) => void): Promise<void> {
+  if (!/^[0-9a-f]+$/.test(hash)) throw new Error(`not a tree name: ${hash}`);
+  const tree = hash.slice(0, 16);
+  const tmp = mkdtempSync(join(tmpdir(), 'ctk-upload-'));
+  let source: string | undefined;
+  try {
+    const transfers = await Promise.allSettled(names.map(async n => {
       const h = host(d, n);
-      const dir = `${remote(h.root)}/gated/trees/${tree}`;
-      if (!/^[0-9a-f]+$/.test(tree)) throw new Error(`not a tree name: ${tree}`);
-      const t = Date.now();
-      const done = spawnSync(SSH[0]!, [...SSH.slice(1), h.ssh!, `test -e ${dir}/.complete`], { encoding: 'utf8', timeout: 30_000 });
+      const dir = `${safe(remote(h.root), 'root')}/gated/trees/${tree}`;
+      const ssh = (command: string) => spawnSync(SSH[0]!, [...SSH.slice(1), h.ssh!, command], { encoding: 'utf8', timeout: 30_000 });
+      const done = ssh(`test -e ${dir}/.complete`);
       if (done.status === 0) return log(`${n}: tree ${tree} is there`);
-      if (done.status === 255) throw new Error(`${n} unreachable: ${(done.stderr ?? '').trim().split('\n').pop()}`);
-      const r = await run(['rsync', '-a', '--mkpath', '--from0', '--files-from=-', '-e', SSH.join(' '), `${repo}/`, `${h.ssh}:${dir}/`], files.join('\0'));
-      if (r.code !== 0) throw new Error(`the copy to ${n} failed (rsync exit ${r.code}): ${r.err.trim().split('\n').slice(-2).join(' / ')}`);
-      const m = spawnSync(SSH[0]!, [...SSH.slice(1), h.ssh!, `touch ${dir}/.complete`], { encoding: 'utf8', timeout: 30_000 });
-      if (m.status !== 0) throw new Error(`${n}: could not mark the tree complete: ${(m.stderr ?? '').trim()}`);
-      log(`${n}: copied ${files.length} files of tree ${tree} in ${((Date.now() - t) / 1000).toFixed(1)} s`);
-    }),
-  );
+      if (done.status !== 1) throw new Error(`${n} unreachable: ${done.error ?? done.stderr?.trim()}`);
+      const t = Date.now();
+      source ??= materialize(repo, hash, tmp);
+      const stage = `${dir}.upload-${randomBytes(12).toString('hex')}`;
+      let published = false;
+      try {
+        const r = await run(['rsync', '-a', '--mkpath', '-e', SSH.join(' '), `${source}/`, `${h.ssh}:${stage}/`]);
+        if (r.code !== 0) throw new Error(`the copy to ${n} failed (rsync exit ${r.code}): ${r.err.trim().split('\n').slice(-2).join(' / ')}`);
+        const result = ssh(`touch ${stage}/.complete && mv -T ${stage} ${dir}`);
+        published = result.status === 0;
+        if (!published && ssh(`test -e ${dir}/.complete`).status !== 0)
+          throw new Error(`${n}: could not publish tree ${tree}: ${result.error ?? result.stderr?.trim()}`);
+        log(`${n}: copied tree ${tree} in ${((Date.now() - t) / 1000).toFixed(1)} s`);
+      } finally {
+        if (!published) ssh(`rm -rf -- ${stage}`);
+      }
+    }));
+    for (const result of transfers) if (result.status === 'rejected') throw result.reason;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 function run(argv: string[], input?: string): Promise<{ code: number | null; err: string }> {

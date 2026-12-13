@@ -36,11 +36,14 @@ import type { ToolVersions } from '../inputs.ts';
 import { ITEM_SCHEMA } from '../records.ts';
 import { policy as makePolicy, REUSE } from './policy.ts';
 import { Scheduler } from './scheduler.ts';
+import type { DemandState } from './scheduler.ts';
 import { UseModel } from './use.ts';
 import { p90Threads } from './usage.ts';
 import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
 import type { HostFacts, JobFacts } from './dash.ts';
-import type { Suite } from '../types.ts';
+import { submittedVerdict } from './verdict.ts';
+import { demandRecords, progressOf } from './evidence.ts';
+import type { DemandRecords, EndFile } from './evidence.ts';
 
 export interface Link {
   send(o: object): void;
@@ -56,6 +59,7 @@ export interface RemoteHost {
 }
 
 export interface RemoteOptions {
+  localJobs?: string;
   hosts: RemoteHost[];
   /** a directory: scheduler.json, lines/ */
   state: string;
@@ -73,29 +77,6 @@ export interface RemoteOptions {
   db?: string;
 }
 
-/** a job's end as job.ts writes it */
-export interface EndFile {
-  exit: number | null;
-  signal: string | null;
-  timedOut: boolean;
-  ms: number;
-  stopped?: boolean;
-  infra?: string;
-  /** it could not run for a reason in its tree (a fetch failed): CTK-033 B2 */
-  setup?: string;
-  error?: string;
-  /** enforced (tools/gate/job.ts): its copy's size, traced */
-  enforced?: { files: number; traced: boolean };
-  /** enforced: the files of the tree it read outside its declared inputs */
-  outside?: string[];
-  /** enforcement was asked; the suite declares why it cannot be */
-  unenforced?: string;
-  /** the runner failed as a process: the first line of its output that looks like an error (job.ts, CTK-035) */
-  firstError?: string;
-  /** what its host measured of its process tree (hostd.ts, CTK-037): added by the executor, not by job.ts */
-  usage?: Usage;
-}
-
 /** `gate log` (CTK-033 C1): one job's part of a request's failures, or of a demand asked for by name: the items that did
  * not pass with what their records say, and the end of the job's log, read by its host's executor */
 export interface LogPart {
@@ -111,26 +92,6 @@ export interface LogPart {
   /** its log's last lines (null: none to show, `why` says why) */
   log: string[] | null;
   why?: string;
-}
-
-/** what a client needs to judge a request (verdict.ts): per demand, its items' lines and its jobs' ends */
-export interface DemandRecords {
-  family: string;
-  variant: string;
-  arch: string;
-  suite?: string;
-  /** the suite as the request was submitted with it (its demand's `run.suite`): what it is judged by, whatever the
-   * judging checkout's configuration says now (CTK-033 B3); absent for a request from before */
-  submitted?: Suite;
-  strength: string;
-  items: number;
-  /** items the budget left out (recommended work) */
-  deferred?: number;
-  /** each item's ctk-records/2 line, from the job that proved or ran it (absent: no outcome) */
-  lines: Record<string, unknown>[];
-  /** `dir`: the job's directory on its host, under the host's root (`gated/jobs/<server id>-<job>`, hostd.ts);
-   * `unreported`: how many of the demand's items it ran to its end without reporting (CTK-035) */
-  jobs: ({ id: string } & Partial<EndFile> & { host?: string; dir?: string; neighbours?: Job['neighbours']; unreported?: number })[];
 }
 
 interface HostRt {
@@ -205,6 +166,7 @@ export class Remote {
     }
     this.sched.onReport = v => {
       if (v.interim) return;
+      if (v.state === 'done') this.db?.judgment(v.id, () => submittedVerdict(this.records(v.id)));
       this.done.set(v.id, v);
       for (const fn of this.waiting.get(v.id) ?? []) fn(v);
       this.waiting.delete(v.id);
@@ -695,38 +657,28 @@ export class Remote {
     this.pump();
   }
 
+  status(id: string): RequestView {
+    const view = this.sched.view(id);
+    if (view.state === 'active') {
+      view.progress = progressOf(this.sched.requests.get(id)!.demands, this.sched.jobs,
+        (job, item) => this.lines.get(job)?.has(item) ?? false, ds => this.recordsFor(ds));
+    }
+    return view;
+  }
+
   /** per demand of a request: its items' lines and its jobs' ends (what verdict.ts judges) */
   records(id: string): DemandRecords[] {
     const r = this.sched.requests.get(id);
     if (!r) throw new Error(`no request ${id}`);
-    return r.demands.map(ds => {
-      const jobs = new Set<string>();
-      const lines: Record<string, unknown>[] = [];
-      const unreported = new Map<string, number>();
-      for (const [item, res] of ds.results) {
-        if (!res.job || !this.sched.jobs.has(res.job)) continue;
-        // evidence from an earlier job of the same work: the job that proved it
-        jobs.add(res.job);
-        if (res.unreported) unreported.set(res.job, (unreported.get(res.job) ?? 0) + 1);
-        const rec = this.reload(res.job).get(item);
-        if (rec) lines.push(rec);
-      }
-      return {
-        family: ds.spec.family,
-        variant: ds.spec.variant,
-        arch: ds.spec.arch,
-        ...(ds.spec.suite ? { suite: ds.spec.suite } : {}),
-        ...(ds.spec.run?.suite ? { submitted: ds.spec.run.suite } : {}),
-        strength: ds.spec.strength,
-        items: ds.spec.items.length,
-        ...(ds.deferred.length ? { deferred: ds.deferred.length } : {}),
-        lines,
-        jobs: [...jobs].map(j => {
-          const job = this.sched.jobs.get(j);
-          return { id: j, ...(job?.host ? { host: job.host } : {}), dir: `gated/jobs/${this.serverId}-${j}`, ...this.endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}), ...(unreported.has(j) ? { unreported: unreported.get(j)! } : {}) };
-        }),
-      };
-    });
+    return r.demands.map(ds => this.recordsFor(ds));
+  }
+
+  private jobDir(job: string): string {
+    return `${this.o.localJobs ?? 'gated/jobs'}/${this.serverId}-${job}`;
+  }
+
+  private recordsFor(ds: DemandState): DemandRecords {
+    return demandRecords(ds, this.sched.jobs, j => this.jobDir(j), (job, item) => this.reload(job).get(item), job => this.endOf(job));
   }
 
   /** a request's failing items, by job, with the end of each job's log (`gate log`, CTK-033 C1). Only jobs whose outcomes
@@ -759,7 +711,7 @@ export class Remote {
       if ((o.suite || o.job) && !o.item) for (const res of ds.results.values()) if (res.job && (!o.job || res.job === o.job) && !byJob.has(res.job)) byJob.set(res.job, []);
       for (const [job, items] of byJob) {
         const j = job ? this.sched.jobs.get(job) : undefined;
-        const part: LogPart = { suite: ds.spec.suite ?? ds.spec.family, arch: ds.spec.arch, strength: ds.spec.strength, job: job || null, host: j?.host ?? null, dir: j ? `gated/jobs/${this.hostId(j)}` : null, items, log: null };
+        const part: LogPart = { suite: ds.spec.suite ?? ds.spec.family, arch: ds.spec.arch, strength: ds.spec.strength, job: job || null, host: j?.host ?? null, dir: j ? this.jobDir(j.id) : null, items, log: null };
         if (!j?.host) part.why = job ? `${job} never started` : 'no job ran them';
         else
           try {

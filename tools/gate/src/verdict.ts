@@ -19,7 +19,7 @@ import { sumItems } from '../records.ts';
 import type { GateRecord, ItemRecord, RunnerRecord } from '../records.ts';
 import type { JobResult, Suite, Verdict } from '../types.ts';
 import { judge } from '../verdict.ts';
-import type { DemandRecords } from './remote.ts';
+import type { DemandRecords } from './evidence.ts';
 
 export interface DemandVerdict {
   d: DemandRecords;
@@ -132,6 +132,12 @@ export function judgeRequest(recs: DemandRecords[], suites: Suite[], roots: Reco
   const demands = recs.map(d => judgeDemand(d, suites, roots, o));
   const bys = new Set(demands.filter(x => x.d.suite).map(x => x.by));
   return { ok: demands.every(x => x.ok || x.d.strength === 'diagnostic'), demands, by: bys.size > 1 ? 'mixed' : bys.has('configured') ? 'configured' : 'submitted' };
+}
+
+// The service cannot substitute today's checkout for a missing submitted rule.
+export function submittedVerdict(records: DemandRecords[]): 'pass' | 'fail' | undefined {
+  if (records.some(d => d.suite && !d.submitted)) return undefined;
+  return judgeRequest(records, []).ok ? 'pass' : 'fail';
 }
 
 /** one line per demand, as the gate prints a suite; failing verdicts' messages after it */

@@ -20,7 +20,7 @@ import { Remote } from '../src/remote.ts';
 import type { Link } from '../src/remote.ts';
 import type { Demand, Policy, RequestSpec } from '../src/types.ts';
 import { DEFAULT as DEFAULT_POLICY } from '../src/policy.ts';
-import { judgeRequest, renderVerdict } from '../src/verdict.ts';
+import { judgeRequest, renderVerdict, submittedVerdict } from '../src/verdict.ts';
 import { allowedOf, ledgerLines } from '../src/cli.ts';
 import { render } from '../src/render.ts';
 import { until } from './sched-helpers.ts';
@@ -130,6 +130,8 @@ test('remote: items listed on the host, lines streamed per item, a suite run who
     assert.match(notes.join('\n'), /listed 1 of 1 suites' items on here/);
     const v = await remote.report(id);
     assert.equal(v.verdict, 'fail', 'the scheduler sees the two known failures as failures');
+    assert.equal(submittedVerdict(remote.records(id)), 'pass');
+    assert.equal(submittedVerdict(remote.records(id).map(d => ({ ...d, submitted: undefined }))), undefined);
     const judged = judgeRequest(remote.records(id), SUITES);
     assert.deepEqual(judged.demands.map(x => [x.d.suite, x.ok, x.records.map(r => `${r.runnerKey} ${r.passed}/${r.failed}`).join(',')]), [
       ['listed', true, 'k 20/0'],
@@ -634,5 +636,22 @@ test('remote: a job stopped while its agent starts ends stopped at once, not aft
   } finally {
     ex.d.stop();
     await remote.close();
+  }
+});
+
+test('fresh local executors leave another run alone', () => {
+  const root = hostRoot('fresh');
+  const events: object[] = [];
+  const d = new Hostd(HOST(root), e => events.push(e), { localJobs: 'gated/local-jobs' });
+  assert.notEqual(d.jobsDir, join(root, 'gated', 'jobs'));
+  const dir = join(d.jobsDir, 'other-j1');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'job.json'), '{}');
+  try {
+    d.start();
+    assert.deepEqual((events[0] as { jobs: unknown[] }).jobs, []);
+    assert.equal(existsSync(join(root, 'gated', 'hostd.owner')), false);
+  } finally {
+    d.stop();
   }
 });

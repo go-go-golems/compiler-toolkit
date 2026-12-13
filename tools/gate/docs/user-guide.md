@@ -1253,6 +1253,10 @@ request then runs to its end beside the others, on the same shared machines.
 An event command waits by itself, printing a line of progress each minute, and prints the verdict when it is in. With
 `--detach` it returns at once with the request's id, and `npm run gate -- wait ID` waits for it later.
 
+**Reading a live request.** `status ID` and the progress line distinguish items with an outcome from reports in running jobs. A report counts once for a job and item that this request still awaits. That provisional count falls as jobs finish, are stopped or retried. Never add it to the outcome count. Running and queued jobs include shared work.
+
+When an entire required or recommended demand has settled, a failure by the submitted expectations includes a reason and a log command. The wait client checks on attachment and on its regular minute tick. It prints each finding once. Ask for `status ID` to read it again while the request runs. A known failure within the allowed counts and a failing diagnostic do not trigger a warning. The final verdict still comes from `wait`. These advisories use the original rules even if you ask `wait --as-configured` to re-evaluate at the end.
+
 **How long it will take.** The server estimates when a request will end, and says so three times: on the submission
 line, on each progress line, and in `explain`. In the toy repository (with the server of §7.3), a request whose job
 takes a little over a minute:
@@ -2012,8 +2016,7 @@ ledger: 200 required items: 182 passed, 0 known failures (suites that allow them
   …
 ```
 
-A campaign without `argv` is planned but not submitted (`csmith: no runner in the configuration (g.campaign's argv),
-not submitted`). `--also` takes suites only, so while you work, run seeds as a seeded suite. A task that wants its
+A campaign without `argv` is a diagnostic preview only. A standalone campaign request with no runnable work is refused. `--also` takes suites only, so while you work, run seeds as a seeded suite. A task that wants its
 campaign at its own milestones can say so in a script numbered after the one that declares the event: in this
 repository, after `90-events.ts`:
 
@@ -2316,3 +2319,9 @@ the machines' owner's to read, so tell the owner if the host does not come back.
 | sweep | the event for background coverage on asked-for engines | §10.4 |
 | timing family | the command a `timing` request runs on a reserved CPU | §10.5 |
 | verdict | PASS or FAIL for a request, judged by the expectations it was submitted with; a superseded or cancelled request has none | §3.3 |
+
+### Snapshot and local execution
+
+Remote submission plans and uploads the same captured Git tree. Edits made while the files transfer belong to the next request. Each host sees the tree after the transfer completes. A partial input fingerprint limits reuse to the same tree and the same known inputs.
+
+With `--here` the executor reads your checkout directly. Keep it stable for the run. Its persistent job logs are under `gated/local-jobs/` in the local host root, separate from the service's `gated/jobs/` in earlier examples. Independent local schedulers never take over another run's jobs.

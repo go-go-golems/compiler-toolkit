@@ -139,7 +139,7 @@ test('status and wait show a superseded request as SUPERSEDED by its successor, 
 
 test('estimates in words: rounded, "about", and what they come from; the submission and wait\'s progress lines (CTK-035 item 5)', async () => {
   const { about, etaText } = await import('../src/render.ts');
-  const { progressLine, submittedLine } = await import('../src/cli.ts');
+  const { progressLine, submittedLine, findingLines, statusLines } = await import('../src/cli.ts');
   assert.deepEqual([20_000, 60_000, 89_000, 4.4 * 60_000, 9.6 * 60_000, 12 * 60_000, 23 * 60_000, 57 * 60_000, 64 * 60_000, 80 * 60_000, 150 * 60_000].map(about), [
     'under a minute', 'about 1 min', 'about 1 min', 'about 4 min', 'about 10 min', 'about 10 min', 'about 25 min', 'about 55 min', 'about 1 h', 'about 1 h 15 min', 'about 2 h 30 min',
   ]);
@@ -154,6 +154,14 @@ test('estimates in words: rounded, "about", and what they come from; the submiss
   const v: RequestView = { id: 'r1150', requester: 'f', task: 't', event: 'test', tree: 'T', state: 'active', verdict: null, submittedAt: 0, firstStartAt: 0, finishedAt: null, items: { total: 787, cached: 0, shared: 0, run: 444, pending: 343, deferred: 0 }, savedMs: 0, failures: [] };
   assert.equal(progressLine(120_000, v, { ...measured, remainingMs: 2 * 60_000 }), '[2:00] r1150: 444 of 787 items have an outcome; about 2 min more (measured times)');
   assert.equal(progressLine(120_000, v, null), '[2:00] r1150: 444 of 787 items have an outcome');
+  v.progress = { running: 2, queued: 3, observed: 11, allowed: [], findings: [{ demand: 0, suite: 'a', arch: 'x64', reason: 'below minimum' }] };
+  assert.match(progressLine(120_000, v, null), /444 of 787 items have an outcome; 2 jobs running, 3 queued, 11 provisional/);
+  const seen = new Set<string>();
+  const first = findingLines(v, seen);
+  assert.match(first[0]!, /below minimum/);
+  assert.equal(first[1], '  npm run gate -- log r1150 a@x64');
+  assert.deepEqual(findingLines(v, seen), []);
+  assert.deepEqual(statusLines(v, { ok: true, demands: [] }).slice(-2), first);
 });
 
 test('status --head: the requests on this tree by event, newest first; what is proven; what the next event lacks (CTK-035 item 6)', async () => {

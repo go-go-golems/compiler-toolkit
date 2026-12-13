@@ -6,7 +6,7 @@
 // executor runs every suite's job enforced. SERVING, keyed by tree (design §4.3), is what it ran before. The
 // simulation's scenarios run DEFAULT, the scheduler's design without the audit.
 
-import type { Policy } from './types.ts';
+import type { Demand, HostSpec, Policy } from './types.ts';
 
 const MIN = 60_000;
 
@@ -77,4 +77,31 @@ export function policy(over: Partial<Policy> = {}): Policy {
     audit: { ...DEFAULT.audit, ...over.audit },
     overcommit: { ...DEFAULT.overcommit, ...over.overcommit },
   };
+}
+
+/** Completed proof and in-flight sharing must agree. Tree scope supplements a partial digest. */
+export function workKey(d: Demand, tree: string, keyBy: Policy['keyBy']): string {
+  const scope = keyBy === 'tree' || d.inputs.endsWith('?') ? tree : null;
+  return JSON.stringify([d.family, d.variant, d.arch, d.inputs, scope, Object.entries(d.params ?? {}).sort()]);
+}
+
+/** what a timed job needs (design §6.4, CTK-043): one of its host's timing slots, held while it runs; while one is held
+ * the host's other work is capped */
+export const TIMING = 'timing';
+/** what a timing request's build needs: a host with timing slots (its items run there, on its build), no slot */
+export const TIMING_HOST = 'timing-host';
+
+export function hostHas(host: HostSpec, need: string): boolean {
+  return need === TIMING || need === TIMING_HOST ? !!host.timing : !!host.data?.includes(need) || host.exclusive?.[need] !== undefined;
+}
+
+/** Permanent impossibility, distinct from waiting for resources on a capable host. */
+export function unrunnable(d: Demand, hosts: HostSpec[]): string | null {
+  const candidates = hosts.filter(h => h.arch === d.arch);
+  if (!candidates.length) return `no ${d.arch} host`;
+  const needs = d.needs ?? [];
+  const missing = needs.filter(n => !candidates.some(h => hostHas(h, n)));
+  if (missing.length) return `no ${d.arch} host has ${missing.join(', ')}`;
+  if (!candidates.some(h => needs.every(n => hostHas(h, n)))) return `no ${d.arch} host has all of ${needs.join(', ')}`;
+  return null;
 }

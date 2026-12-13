@@ -74,6 +74,10 @@ export class Local {
   }
 
   /** a request's final report, whenever it comes; anyone may wait for it, any number of times */
+  status(id: string): RequestView {
+    return this.sched.view(id);
+  }
+
   report(id: string): Promise<RequestView> {
     const r = this.sched.requests.get(id);
     if (!r) return Promise.reject(new Error(`no request ${id}`));

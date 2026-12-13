@@ -52,7 +52,10 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   mkdirSync(join(root, 'gated'), { recursive: true });
   const state = mkdtempSync(join(root, 'gated', `here-${process.pid}-`));
   const enforced = haveStrace();
+  // Persist logs but keep these jobs out of a recovering service's directory.
+  const localJobs = 'gated/local-jobs';
   const remote = new Remote({
+    localJobs,
     hosts: [{ spec: { name: host.name, arch: host.arch, cores: host.cores.length }, cpus: host.cores }],
     state,
     lister: host.name,
@@ -62,7 +65,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   });
   let d: Hostd | null = null;
   const link: Link = { send: m => setImmediate(() => d?.handle(m as Record<string, unknown>)), close: () => d?.stop() };
-  d = new Hostd(host, m => setImmediate(() => remote.event(host.name, m as Record<string, unknown>)), { trees: { [tree]: repo } });
+  d = new Hostd(host, m => setImmediate(() => remote.event(host.name, m as Record<string, unknown>)), { localJobs, trees: { [tree]: repo } });
   remote.attach(host.name, link);
   d.start();
   // its hello carries the toolchain: the fingerprints' toolchain part
@@ -78,7 +81,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
     ledger: async id => remote.sched.ledger(id),
     records: async id => remote.records(id),
     log: (id, o) => remote.logOf(id, o),
-    requests: async filter => listRequests([...remote.sched.requests.keys()].map(id => remote.sched.view(id)), filter),
+    requests: async filter => listRequests([...remote.sched.requests.keys()].map(id => remote.status(id)), filter),
     // one process, one worktree: the request it was made for, or the first that has its outcomes
     job: async id => {
       const requests = remote.sched.requestsOf(id);
@@ -86,7 +89,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
       return { request: requests[0]!, requests };
     },
     wait: id => remote.report(id),
-    status: async id => remote.sched.view(id),
+    status: async id => remote.status(id),
     explain: async id => remote.sched.explain(id, Date.now()),
     // one process, one worktree: every request is this one's
     cancel: async id => remote.cancel(id),

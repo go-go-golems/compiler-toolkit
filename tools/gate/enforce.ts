@@ -15,7 +15,7 @@ import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync,
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** the files of a tree: git's list in a checkout (tracked and untracked, not ignored), else every file but
- * node_modules (a gate's copy holds exactly the tree's files, cache.ts treeFiles) */
+ * node_modules (a gate's copy holds exactly the tree's files, cache.ts materialize) */
 export function treeList(tree: string): string[] {
   if (existsSync(join(tree, '.git')))
     return execFileSync('git', ['-C', tree, 'ls-files', '-z', '-c', '-o', '--exclude-standard', '--deduplicate'], { encoding: 'utf8', maxBuffer: 1 << 28 })

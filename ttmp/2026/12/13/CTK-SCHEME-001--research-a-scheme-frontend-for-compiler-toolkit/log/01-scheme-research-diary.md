@@ -1,7 +1,7 @@
 ---
 Title: Scheme research diary
 Ticket: CTK-SCHEME-001
-Status: active
+Status: complete
 Topics:
     - backend
     - tooling
@@ -14,8 +14,8 @@ RelatedFiles:
     - Path: repo://ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/sources/metadata-sample.txt
       Note: Two checks modes, native failure and metadata control
 ExternalSources: []
-Summary: ""
-LastUpdated: 2026-12-13T17:05:00.765103189-05:00
+Summary: "Evidence, commits and control experiments for a Scheme compiler design."
+LastUpdated: 2026-12-13T17:22:28.828287891-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -184,3 +184,55 @@ Review `scripts/03-probe.mjs` against `1463e2a`. Confirm that `check` always ass
 ### Technical details
 
 The measurements apply to fresh Mid, local x64 and the block-only Wasm comparison in Node. No AArch64 run, timing run, broad gate or Scheme collector integration took place here.
+
+## Step 4. Complete the implementation study and check its contracts
+
+The coordinator recorded the strict experiment in `26ab355`. I completed the [textbook study](../design-doc/01-compiling-scheme-with-the-compiler-toolkit.md), including a source-to-Mid walkthrough and the boundary between the repaired native path and the proposed Scheme runtime.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> Do you think we can stasrt an agent to research how to port scheme to ctk, and how to port common lisp. Two in depth documnts, textbook authoring style, references, experiments, etc...
+
+The Scheme study needs to answer which existing toolkit features can be used directly, how to represent the language's requirements and which claims have actually been tested.
+
+### What I did
+
+Read the corrected R7RS small report by topic, Racket's binding model, the Guile compiler manual and research by Clinger and by Hieb, Dybvig and Bruggeman. Examined the existing Elixir graph, JS collector integration, RTQ separation study, Mid root placement and native selector. Compared the closed tail group to a proposed CPS graph with persistent frames. Wrote the language profile, source examples, evidence tables, representation and lifetime analysis, phased acceptance criteria and review exercises.
+
+### Why
+
+Three procedures isolate a practical correctness problem in native entry planning. The second fixture separates that issue from harder obligations involving mutable cells and control re-entry. A reader can reproduce the first on CTK and use the second as an independent acceptance criterion for future implementation.
+
+### What worked
+
+The study follows `answer(1)` from a pending addition through the emitted Mid and the native request loop. Reference observations include the actual effects around each return from `dynamic-wind`. The proposed Scheme implementation uses named lexical identities, a shared activation convention and precise Mid roots. The document links the original failure to CTK-MID-001 and distinguishes before and after trees.
+
+### What didn't work
+
+The first lookup of `https://www.gnu.org/software/guile/manual/html_node/CPS-in-Guile.html` through web.open returned `Internal Error` and reported that the URL was not accessible. Web search located the full Guile manual's compiler chapter. One search wrapper tried to read `.content.map` on a string and reported `TypeError: Cannot read properties of undefined (reading 'map')`. I repeated the search and processed the returned text directly. An early Markdown link scan also mistook a computed JavaScript method invocation for a link. The revised scan skips fenced code.
+
+### What I learned
+
+Existing graph builders and verification are adequate for the measured cases. Precise roots protect values that survive collecting calls. Resumable Scheme control requires its own traced chain of frames and dynamic environments. Dynamic extent is observable through the order of callbacks, and the same location must retain its identity across multiple returns.
+
+### What was tricky to build
+
+A whole-document reading exposed several gaps. The initial stage used a list-valued counter before lists were part of the language, the printed control fixture needed explicit imports for a standalone program and the first presentation conflated top-level initialization with internal definitions. I split the counter acceptance test, stated imports, clarified the two binding rules and checked the exercise trace against the recurrence. I also made the distinction between a live tagged reference and its derived address explicit at the collection boundary.
+
+### What warrants a second pair of eyes
+
+Before adopting the persistent-frame proposal, compare its live memory and allocation cost against the control requirements. Verify the rule for publishing successor state under actual moving collection. R7RS does not specify a unique order for all subexpressions, so use portable outcomes in cross-engine comparisons.
+
+### What should be done in the future
+
+Start a production ticket with the source-to-Mid group and a shadowed primitive. Use the subsequent work units in section 8 for closures and collection, expansion, continuation re-entry and numeric coverage. No claim of Scheme conformance follows from this research.
+
+### Code review instructions
+
+Start with the first counterexample in section 1, then compare the control trace in section 5 to `scripts/04-control.scm`. Check the root protocol against `packages/mid/src/opt/gcroots.ts` and the stage boundaries against the supported profile.
+
+### Technical details
+
+`docmgr task check --ticket CTK-SCHEME-001 --id 43re,2riy` reported all tasks complete. `docmgr doctor --ticket CTK-SCHEME-001` reported `All checks passed`. I validated local link destinations and section anchors, checked `git diff --check` on the ticket, then closed the research ticket with `docmgr ticket close --ticket CTK-SCHEME-001`. The gate was already unlinked in step 3. The coordinator owns the final documentation commit.

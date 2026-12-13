@@ -1156,7 +1156,6 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'caught') set(b.take_exception());
       else if (k === 'raise') b.raise(a(0));
       else if (k === 'swap_message') set(undef());
-      else if (k === 'catch_branch') b.branch('catch_branch', [], v.edges.map(edge));
       else if (k === 'throw') b.branch('throw', [a(0)], []);
       // ---- control
       else if (k === 'jump') b.jump(edge(v.edges[0]));
@@ -1174,6 +1173,18 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       const ops = opsOf(blk);
       for (let i = from; i < Math.min(ops.length, until); i++) {
         at = { blk, i };
+        // translate.ts splits immediately after a protected operation. Mid branches to its handler
+        // from inside the operation, so convert the pre-throw live values before emitting it.
+        // The normal edge, unlike the handler, can depend on the result.
+        const next = ops[i + 1];
+        if (next?.kind === 'catch_branch') {
+          const handler = edge(next.edges[0]);
+          translateOp(ops[i]);
+          b.origin(next);
+          b.branch('catch_branch', [], [handler, edge(next.edges[1])]);
+          i++;
+          continue;
+        }
         translateOp(ops[i]);
       }
     };

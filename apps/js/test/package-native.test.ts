@@ -28,3 +28,20 @@ test('zero-delay callbacks retain arguments through GC, support cancellation and
     console.log('sync');
   `);
 });
+
+test('handler sees the old double on a failed call and the new integer on a failed coercion', () => {
+  compare(`
+    function read(x) {
+      let delta = 1.5;
+      try {
+        x();
+        delta = 0;
+        ++x;
+      } catch (e) {}
+      return delta;
+    }
+    function f() {}
+    f.valueOf = function () { throw 'coercion'; };
+    console.log(read(null), read(f));
+  `);
+});

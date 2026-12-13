@@ -167,3 +167,51 @@ Inspect `js.rtq`, `image.ts`, `builtins.ts` and `package-native.test.ts`. CPU an
 ### Technical details
 
 A failed source replay retains its stage and diagnostics in `work/sources`. Successful receipts are copied into the ticket.
+
+## Step 4 — Make protected operations receive the handler inputs in time
+
+Preact landed as `6e3adce`. The first Markdown-it blocker was a missing edge conversion. The next checkpoint isolates this repair from the base-class work.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Added a native test of two throws, then formed the handler edge before translating the protected operation. Its normal edge still uses the post-operation values.
+
+### Why
+
+The translator ends the block immediately after each protected operation. Native lowering may use the edge from inside the operation. Changing the production order fixes both the IR and the later lowering without a special case for increments.
+
+### What worked
+
+The regression now agrees with Node and verifies the heap at every collection. The Markdown-it host still matches and the compile now reaches a single refusal.
+
+### What didn't work
+
+`batch bash "$S/07-test.sh" --test-name-pattern handler` first failed with `Error: read: int32_to_float64 has no mid value` at whole.ts:1649. The same command passed after the fix. `batch bash "$S/08-replay.sh" markdown` then returned 1 with `f13@2 LdaConstant [0]: class_builder is not compiled yet`.
+
+### What I learned
+
+The edge has to be ready when the protected operation starts. An SSA check at its terminator alone cannot establish that.
+
+### What was tricky to build
+
+The failed call must observe 1.5, whereas the failed coercion observes the later 0.
+
+### What warrants a second pair of eyes
+
+The ordering relies on `translate.ts` emitting a protected operation and its catch terminator together.
+
+### What should be done in the future
+
+Implement the required base class subset.
+
+### Code review instructions
+
+See `whole.ts` region translation and the handler test.
+
+### Technical details
+
+The partial result is preserved in `sources/markdown.handler.json`.

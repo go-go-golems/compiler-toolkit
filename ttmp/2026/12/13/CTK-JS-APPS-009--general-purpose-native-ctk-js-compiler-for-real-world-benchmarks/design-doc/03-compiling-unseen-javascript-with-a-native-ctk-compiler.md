@@ -337,6 +337,25 @@ The APPS-001 driver defines an interface with a required price and an optional c
 
 The initial count of 21,748 functions grew to 22,060 after outlining. The compiler can enumerate all of them before it starts generating code. This figure measures the number of bodies considered. A separate count is needed for implementations available at execution time. In `apps/js/src/whole.ts:2341–2345`, a rejection of the root stops compilation. A rejected nested function retains its signature and receives a body that aborts with `ABORT.unsupported`. The message on standard error identifies it. There is no interpreter fallback for such a call. Preserving the signature lets the compiler represent a closure that is created but never invoked, which is common in large bundles.
 
+## Diagnosing a long interval without output
+
+An assembly file is an incomplete progress indicator. Consider a function that needs a large set of virtual registers. Its last visible predecessor might have finished minutes earlier. The source frontend, root placement, instruction selection and register allocation can each do work while the file length stays fixed. In `packages/backend/src/x64/module.ts:247–276`, the writer receives the text only after allocation, stack slot coalescing and emission of the body. The earlier whole-module path waited even longer, until all the text was ready.
+
+In the interrupted attempts, Acorn reported that it had reached x64 emission and used more than 325 CPU seconds. Markdown-it wrote 584 bytes and used over nine CPU minutes. TypeScript wrote 58,644 bytes for eleven functions and used over six CPU minutes. I stopped those processes. Exit status 143 recorded the stop. There was no reported heap exhaustion or register allocator convergence error. A debugger attach to the first Acorn process failed. The observations do not distinguish a long finite computation from repeated work that makes no progress. The later builds changed the size and lifetime of intermediate representations, so their completion alone cannot identify the earlier expensive pass.
+
+Four observations answer different questions.
+
+| Observation | Question answered | Existing implementation |
+|---|---|---|
+| Function identifier and stage on entry | Which operation started most recently? | `tk.instrument` before event and `tk.stage` in `packages/toolkit/src/instrument.ts:147–175` |
+| Value count before the pass and self time on return | How does pass cost change with function size? | `tools/bench-js/compile-time.ts:120–151` |
+| Allocation rounds, moves, spills and slots | Did the allocator repeatedly rewrite the function? | `packages/backend/src/common/regalloc.ts:148–179` |
+| Samples in the compiler and change in collection count | Did compilation spend its time executing compiler algorithms or runtime services? | `compiler.so` symbols, `names.json` and `apps/js/runtime/gc.rtq:138–139` |
+
+The existing toolkit hooks observe steps that actually enter the toolkit. I installed `tk.instrument` around `compileSource`, `translate` and generic `speculateWhole` for a two-function example. The resulting TJS contained both functions. The instrument saw zero events. Introducing an explicit `tk.stage` produced one event. Handwritten operations need explicit boundaries. In the x64 emitter the local clock already runs around allocation, but the streaming branch writes the body without adding its statistics to the module's array. Retaining every module in the trace would defeat the lifetime change. A small observer can copy the scalar counts as each function finishes.
+
+For native sampling the process of interest is `ctkc-wasi compiler.so compiler`. The ELF contains local symbols such as `__ctkw_f236`. In this build `names.json` identifies function 236 as `CollectGarbage`, 7835 as `streamProgram#direct` and 9364 as `streamX64#direct`. Those names describe the code running in the compiler. The current input function lives in the compiler's data. Joining the two requires a record of the input function and stage active at the time of a sample. A trace of the generated application's execution answers a different question.
+
 ## Evidence and review order
 
 The ticket stores small, inspectable receipts. The generated assembler files, native binaries and source bundles stay in the worktree. Source locations below refer to the implementation at `f513789`.

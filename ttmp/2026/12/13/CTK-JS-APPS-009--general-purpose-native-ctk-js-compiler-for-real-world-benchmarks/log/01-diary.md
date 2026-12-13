@@ -612,3 +612,72 @@ Read apps/js/src/whole.ts:2341–2345 and the APPS-001 drivers/typescript.js. Co
 ### Technical details
 
 The 312 helpers explain the change from 21,748 to 22,060. The submitted JavaScript bundle occupies 10,364,987 bytes. The peak file is written at process exit.
+
+## Step 13 — Measure what the existing pass hooks can see
+
+After 5060bbd I checked whether the existing instruments could explain the silent interval without changing the active compiler.
+
+### Prompt Context
+
+**User question (verbatim)**
+
+> why are th compilers "stalling", wat causes that, and why is it so hard to figure out they are stalling? do you we need more instrumentation / can we leverage some of our instrumentation?
+
+### What I did
+
+Inspected packages/toolkit/src/instrument.ts, tools/bench-js/compile-time.ts, apps/js/src/stages.ts, the streaming x64 emitter and the compiler name file. Probed a two-function program using Node and prepared scripts/08-observe.mjs to isolate the Markdown-it literal in both revisions.
+
+### Why
+
+Function completion cannot identify an active pass. Closure names in the compiler and in the program being compiled have distinct identities.
+
+### What worked
+
+`nm -n "$W/compiler.so"` showed __ctkw_f3 and __ctkw_f4. Function 236 in names.json is CollectGarbage. A tk.stage call inside tk.instrument produced a stage/input-body event. The current TypeScript assembly passed __ctkw_f5390.
+
+### What didn't work
+
+The same instrument saw zero events across compileSource, translate and generic speculateWhole. The x64 emitter discards its per-function statistics in streaming mode. These observations limit the usefulness of a trace of returning passes alone.
+
+### What I learned
+
+The source frontend and hand-written lowering require explicit stages. Node-hosted and native profiles measure different engines, even for the same source algorithm.
+
+### What was tricky to build
+
+The existing benchmark tool records optimizeMid and compileMid. streamX64 uses the same selection and allocation implementations with a different lifetime. A replay should use the streaming path directly.
+
+### What warrants a second pair of eyes
+
+Confirm the distinction between per-pass self time and time outside any instrumented step. No CPU samples from the interrupted jobs exist.
+
+### What should be done in the future
+
+Run the focused replay after the single active batch job exits. Keep the backend the same and inline caches disabled in both revisions. Inspect the nested steps before assigning a cause.
+
+### Code review instructions
+
+See design-doc/03, Diagnosing a long interval without output. For an equivalent probe run the code below from the repository root.
+
+### Technical details
+
+```sh
+node --conditions=ctk-source --input-type=module <<'JS'
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { compileSource } from './apps/js/src/front/generate.ts';
+import { translate } from './apps/js/src/translate.ts';
+import { speculateWhole } from './apps/js/src/whole.ts';
+let seen = new Set();
+const observe = {before(e){seen.add(e.kind + '/' + e.name)}};
+tk.instrument(observe, () => {
+  const {program} = compileSource('function add(a,b){return a+b} add(1,2)');
+  const {module} = translate(program);
+  const {tjs} = speculateWhole(module,{types:false,ics:false});
+  console.log('TJS functions', tjs.fns.length,'automatic', [...seen]);
+  tk.stage('input-body', () => {}, tjs.fns[0]);
+  console.log('with stage', [...seen]);
+});
+JS
+```
+
+The output was `TJS functions 2 automatic []` and `with stage [ 'stage/input-body' ]`. A git archive probe returned apps/js/src/whole.ts under the expected path.

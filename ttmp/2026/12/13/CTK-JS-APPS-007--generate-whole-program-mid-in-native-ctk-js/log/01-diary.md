@@ -113,3 +113,51 @@ Review runtime/bigint.rtq with test/package-native.test.ts. Read scripts/01-trai
 ### Technical details
 
 The initial Node builder cap of 20 GiB allows for a larger selection than APPS-006, which used 6.56 GiB for 930 compiler bodies, and for transient backend allocations. This is an upper bound, not a measurement. All generated files are ignored in scripts/work.
+
+## Step 3 — Diagnose the heap limit and execute the native result
+
+The compiler at c64506c reached runtime lowering. The first full run failed in collection. The same selection and source worked when the builder reserved both copying spaces up front.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Used GDB as in APPS-005. The `gdb -nx -batch` Python print probe returned `gdb Python ready`. Inspected the globals at collection and the trap. Recorded the relevant lines in sources/heap.txt. Added a name map from the builder and changed only its `gc.semispace`. Captured output from the separate compiler process and linked the result.
+
+### Why
+
+The default growing heap abandons earlier allocations. Two equal spaces put the normal one GiB heap budget into useful space. The compiler retains a large collection of IR nodes through lowering. The target still gets normal settings.
+
+### What worked
+
+`batch bash $S/05-bootstrap.sh` with the updated 02-build emitted 4,081,892 bytes and 314 functions. readMid accepted ctk-mid/1 and the WASI command returned the same `42` and newline as Node. The host builder peaked at 8,039,172 KiB. The native compiler peaked at 1,060,736 KiB. sources/result.json includes the bundle hash and selected count.
+
+### What didn't work
+
+`batch bash $S/05-bootstrap.sh` at c64506c exited 134 with `ctk-js: abort: the heap is exhausted` and `wasm trap: unreachable`. `batch bash $S/06-trap.sh` reproduced the abort at collection 64, during evacuation. The first run had no generated Mid bytes. An initial diary append was rejected before execution with `SyntaxError: Unexpected identifier 'python'` due to shell quoting. Reissued it in simpler form.
+
+### What I learned
+
+From 539951104 to 808386560 is 256 MiB. The other region ended at 405733376 and only held 128 MiB. HeapTop reached 405733272 while copying. The next 256 MiB would have required 1076822016 bytes, beyond 16384 pages. The memory plan raises the initial module size to include metadata in addition to both preallocated regions.
+
+### What was tricky to build
+
+Native code has no general frame unwind information here. Stack words that resemble return addresses suggest rtq lowering and toolkit value creation. They cannot establish the entire call chain. The collection failure itself is visible directly in heap counters.
+
+### What warrants a second pair of eyes
+
+The runtime sources, invariant tables and compiler body IDs are the resources used at packaging time. The host training run sees the same input and discards its generated text. Check scripts/03-generate.sh and 04-check.mjs for the actual producer and consumer.
+
+### What should be done in the future
+
+Review the final changes for unnecessary host-only edits and document the supported subset. Leave general GC growth policy for a separate investigation.
+
+### Code review instructions
+
+Compare sources/heap.txt with runtime/gc.rtq PrepareNextSpace and src/rtq/gc.ts layOut. Inspect the compiler and output receipts separately. The peak figures describe different jobs.
+
+### Technical details
+
+The compiler bundle SHA-256 remained 26bb92ce2a29427143b8d1ddd1c63fe68a483c84833d2a256abc877a89bf1fa0 across the heap experiment. Inspecting the output JSON confirmed _start, main#call, twice#call, twice#direct, ConsoleLog, CollectGarbage and WriteBarrier.

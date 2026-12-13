@@ -14,7 +14,11 @@ const {program} = compileSource(source);
 const {module, skipped} = translate(program, new Set(bodies));
 assert.deepEqual(skipped, []);
 console.log('Lowering selected compiler bodies', module.fns.length);
-const p = compileWhole(module, {ics:false});
+// Default growth stranded old spaces and failed copying into a 128 MiB region.
+// Give each space half the usual 1 GiB heap budget from the start.
+record.semispaceBytes = 512 * 1024 * 1024;
+const p = compileWhole(module, {ics:false, gc:{semispace:record.semispaceBytes}});
+writeFileSync(join(work,'names.json'),JSON.stringify(Object.fromEntries(p.shell.names)));
 assert.deepEqual([...p.rejected], []);
 assert.equal(p.compiled.length, record.selected);
 console.log('Linking',p.compiled.length);

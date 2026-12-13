@@ -1,17 +1,15 @@
 // Host control for the complete closed-input compiler. Embed the runtime in the same order as the CLI.
-import { build } from 'esbuild';
+import { files, input, bundle } from './bundle.mjs';
 import { writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { compileSource, translate, speculateWhole } from '@go-go-golems/ctk-js';
 import { linkArgs } from '@go-go-golems/ctk-wasm/native';
 import { buildWasiHost, runNative } from '@go-go-golems/ctk-wasm/run/native';
-import { runtimeSources } from '../../../../../../apps/js/src/rtq/sources.ts';
 
 const work = join(import.meta.dirname, 'work');
-const input = 'function twice(x) { return x+x; } console.log(twice(21))';
 const entry = `
 import { compileSource } from './front/generate.ts';
 import { translate } from './translate.ts';
@@ -24,15 +22,7 @@ const p = compileWhole(module, { ics: false });
 if (p.rejected.size) throw new Error('compiler rejected a function');
 console.log(compileMid(p.shell, p.ir, { target: 'x64', opt: false, importsThrow: false }).asm);
 `;
-const files = runtimeSources();
-const built = await build({ stdin: { contents: entry, resolveDir: resolve('apps/js/src') },
-  logOverride: { bigint: 'silent' }, write: false, conditions: ['ctk-source'], platform: 'browser', bundle: true,
-  format: 'iife', target: 'es2019', plugins: [{name: 'runtime-sources', setup(b) {
-    b.onLoad({filter: /\/rtq\/sources\.ts$/}, () => ({
-      contents: 'export function runtimeSources(){return ' + JSON.stringify(files) + '}'
-    }));
-  }}] });
-const source = built.outputFiles[0].text;
+const source = await bundle(entry);
 writeFileSync(join(work, 'assembly.js'), source);
 const record = { runtimeFiles: files.length, bytes: Buffer.byteLength(source), sha256: createHash('sha256').update(source).digest('hex') };
 console.log(record);

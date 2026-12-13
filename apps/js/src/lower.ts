@@ -33,7 +33,7 @@ import { speculate, speculateGeneric } from './speculate.ts';
 import type { Speculation } from './speculate.ts';
 import { ARG_REP, ARITH, INT32_MIN, Tjs, checksOf } from './tjs.ts';
 import type { CheckKind, Rep, TjsIR } from './tjs.ts';
-import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, isSmiNumber } from './rtq/heap.ts';
+import { HEAP_NUMBER_MAP, HEAP_OBJECT_TAG, HeapView, I32_TAGGING, LAYOUT, ODDBALL, SIZE, TAGGING, fieldsOf, isSmiNumber } from './rtq/heap.ts';
 import { RuntimeModule } from './rtq/lib.ts';
 import type { Rt } from './rtq/lib.ts';
 import { check } from './rtq/check.ts';
@@ -137,7 +137,8 @@ export function lowerIntegers(module: ModuleOf<IgnIR>, opts: LowerOptions = {}):
 
 /** tjs to mid: one exported mid function per tjs function, named as in tjs (a module of int32 functions). */
 export function lowerTjs(tjs: ModuleOf<TjsIR>): { ir: ModuleOf<MidIR>; shell: WasmModule; names: string[] } {
-  const m = new RuntimeModule();
+  // Integer functions have no tagged operands. Keep the unused exception global an i32 as well.
+  const m = new RuntimeModule(I32_TAGGING);
   defineTjs(m, tjs, n => n);
   return m.finish();
 }

@@ -1,30 +1,39 @@
 // Run from the repository root with batch bash .../00-run.sh 01-bootstrap.mjs.
-import { buildSync } from 'esbuild';
+import { input, bundle } from './bundle.mjs';
+import { readMid } from '@go-go-golems/ctk-mid';
 import { format } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { compileSource, translate, HostRuntime, BUILTIN_OBJECTS, compileWhole } from '@go-go-golems/ctk-js';
-import { compileToSo } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, compileToSo } from '@go-go-golems/ctk-wasm/native';
 import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 
 const work = join(import.meta.dirname, 'work');
-const input = 'function twice(x) { return x+x; } console.log(twice(21))';
+const stage = process.argv[2] ?? 'ign';
+assert.ok(['ign', 'mid'].includes(stage));
+const ign = `for (const fn of module.fns) {
+  console.log(fn.name, fn.blocks.length);
+  for (const v of fn.values()) console.log(v.id, v.kind, v.args.map(a => a.id).join(','), JSON.stringify(v.attrs));
+}
+`;
+const mid = `
+import { lowerIntegers } from './lower.ts';
+import { writeMid } from '@go-go-golems/ctk-mid';
+const p = lowerIntegers(module);
+if (!p.names.includes('twice')) throw new Error('missing integer function');
+console.log(writeMid(p.shell, p.ir));
+`;
 const entry = `
 import { compileSource } from './front/generate.ts';
 import { translate } from './translate.ts';
 const { program, refused } = compileSource(${JSON.stringify(input)});
 const { module, skipped } = translate(program);
 if (refused.length || skipped.length) throw new Error('compiler skipped a function');
-for (const fn of module.fns) {
-  console.log(fn.name, fn.blocks.length);
-  for (const v of fn.values()) console.log(v.id, v.kind, v.args.map(a => a.id).join(','), JSON.stringify(v.attrs));
-}
 `;
-const source = buildSync({ stdin: { contents: entry, resolveDir: resolve('apps/js/src') },
-  logOverride: { bigint: 'silent' }, write: false, conditions: ['ctk-source'], platform: 'browser', bundle: true, format: 'iife', target: 'es2019' }).outputFiles[0].text;
+const source = await bundle(entry + (stage === 'ign' ? ign : mid));
 writeFileSync(join(work, 'compiler.js'), source);
 const log = lines => ({log: (...a) => lines.push(format(...a) + '\n')});
 const expected = [];
@@ -70,7 +79,7 @@ assert.deepEqual(observed, expected);
 record.entered = probe.calls.size;
 record.outsideImage = [...used];
 console.log(record.entered, record.outsideImage);
-if (process.argv[2] === 'probe') process.exit(0);
+assert.deepEqual(record.outsideImage, []);
 const selected = translate(program, new Set(probe.calls.keys()));
 assert.equal(selected.module.fns.length, record.entered);
 const p = compileWhole(selected.module, { ics: false });
@@ -83,7 +92,19 @@ const rss = join(work, 'compiler.kib');
 const actual = execFileSync('/usr/bin/time', ['-f', '%M', '-o', rss, host, so, 'compiler'], { encoding: 'utf8' });
 record.nativePeakKiB = Number(readFileSync(rss, 'utf8'));
 writeFileSync(join(work, 'actual'), actual);
-assert.equal(actual, expected.join(''));
+if (stage === 'ign') assert.equal(actual, expected.join(''));
+else {
+  const program = readMid(actual);
+  record.midOps = program.ir.fn('twice').values().map(v => v.kind);
+  const target = join(work, 'integer.so');
+  compileToSo(program, target, work, { opt: false, importsThrow: false });
+  const name = Buffer.from('twice').toString('hex');
+  const answer = execFileSync(buildHost(work), [], { encoding: 'utf8',
+    input: `instantiate 0 ${target}\ninvoke 0 ${name} ${(21).toString(16)}\n` });
+  const reference = execFileSync(process.execPath, ['-e', input], {encoding:'utf8'});
+  assert.equal(answer, `ok\nok ${Number(reference).toString(16)}\n`);
+  record.twice21 = Number(reference);
+}
 record.match = true;
 console.log(record);
-writeFileSync(join(import.meta.dirname, '../sources/ign.json'), JSON.stringify(record, null, 2) + '\n');
+writeFileSync(join(import.meta.dirname, '../sources/' + stage + '.json'), JSON.stringify(record, null, 2) + '\n');

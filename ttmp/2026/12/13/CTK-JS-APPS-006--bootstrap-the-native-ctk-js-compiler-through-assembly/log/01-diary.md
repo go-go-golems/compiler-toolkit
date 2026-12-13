@@ -261,3 +261,51 @@ Start with the test at the end of package-native.test.ts. Follow translateFuncti
 ### Technical details
 
 The outer compiler builds the compiler executable. The encountered failure occurred before that executable could be run.
+
+## Step 6 — Execute a function from native-produced Mid
+
+The range split landed in 9ab3c01. The same compiler now runs to completion and writes the standard Mid interchange format.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Shared packaging between the two scripts. Reused lowerIntegers and writeMid in the native bundle, then readMid, compileToSo and ctkw-host in the driver. Made Mid numeric initialization independent of eager 64-bit operations. Kept rtq literal ranges with the checker, allowed tree shaking of Mid modules and used i32 tagging in the integer-only module.
+
+### Why
+
+The control showed no 64-bit arithmetic was needed to compile the function itself. The one remaining BigInt call in moduleGlobals initialized an unused exception slot. The integer-only module already has a suitable tagging policy.
+
+### What worked
+
+`batch bash "$S/00-run.sh" 01-bootstrap.mjs mid` passed. `cmp "$W/expected" "$W/actual"` found no difference. `batch node --conditions=ctk-source --test --test-name-pattern 'NaN|signed zeros|i64|traps|mid lowered' packages/mid/test/numeric.test.ts apps/js/test/tjs.test.ts` passed all seven checks.
+
+### What didn't work
+
+The first attempt was blocked by the error recorded in Step 5. The full assembly probe still exercises SIMD and AArch64 initialization, a TextEncoder and descriptor word conversions.
+
+### What I learned
+
+The integer path emits i32.add with an overflow check and trap. The native compiler peaked at 13,952 KiB. The Node builder peaked at 4,578,580 KiB.
+
+### What was tricky to build
+
+A shared DataView must read and write with the same byte order. The existing NaN, rounding and negative-zero tests cover these paths.
+
+### What warrants a second pair of eyes
+
+The package sideEffects declaration covers all Mid exports. Keep registration side effects out of this library. The i32 selection applies only to lowerTjs, which lowers integer functions.
+
+### What should be done in the future
+
+Move x86-64 selection, allocation and emission into the executable for this same export.
+
+### Code review instructions
+
+Inspect sources/mid.json and compare the inputs to writeMid and readMid in 01-bootstrap.mjs. The actual acceptance check is the returned integer.
+
+### Technical details
+
+Host invocation uses the existing instantiate and invoke protocol. The wrapper still supplies the argument to the export. The whole program including console.log remains a separate case.

@@ -46,3 +46,25 @@ Run `batch bash "$S/00-run.sh" 02-assembly.mjs`. Node reads the real 34 runtime 
 This is a host control. Node runs the 2,260,522-byte compiler bundle, which produces x86-64 assembly. The usual `linkArgs` and WASI host run the linked output. It prints `42`, as does Node on the original source. The compiler bundle itself has 5,090 bytecode functions. The source frontend refuses one unused constructor, translation skips none, and three functions in the unfiltered set fail untyped lowering. See `sources/assembly.json`.
 
 The constructor and DataView counts in that file come from instrumenting the bundled JavaScript on Node. They cover the whole run, including backend work. They count explicit calls, excluding operators on BigInts. In particular there are 73,175 BigInt calls, 15,878 signed 64-bit writes and 7,708 Int32Array constructions. A plain Number substitution would silently corrupt values. `apps/js/src/numtables.ts` computes powers and reciprocals wider than 64 bits, `image.ts` stores tagged words, and `packages/mid/src/numeric.ts` preserves double bit patterns. These are separate uses. The next experiment will distinguish importing a module from executing its numeric operations by exercising the existing integer function compiler.
+
+## Native Mid for an integer function
+
+Run `batch bash "$S/00-run.sh" 01-bootstrap.mjs mid`. Both functions still pass through Ign. `lowerIntegers` in `apps/js/src/lower.ts` applies integer speculation and check elimination, then lowers the supported functions. Here the export is `twice`. Its input and result must fit a signed 32-bit integer. The top-level script calls `console.log` and falls outside this policy. The experiment invokes the export with 21 through `ctkw-host`.
+
+```text
+Node builds compiler.so from the selected compiler functions
+    compiler.so runs natively
+        JS source -> bytecode -> Ign -> integer TJS -> Mid -> writeMid
+    Node reads the resulting ctk-mid/1 module with readMid
+        compileToSo -> cc -> integer.so
+    ctkw-host invokes twice(21) -> 42
+```
+
+The emitted operations are `jump, i32.add, i32.add_overflow, br, unreachable, ret`. The overflow predicate selects the trap for a result outside the supported representation. The host can read the module without rebuilding the input. The native program and the Node control emitted the same module in this run. The acceptance test executes the result.
+
+The compiler registered 2,733 functions and entered 648. No selected function was rejected. Peak RSS was 4,578,580 KiB for Node building the compiler and 13,952 KiB for the executing compiler. See `sources/mid.json`. The native compiler did not execute the backend at this step.
+
+- The Mid package exports pure modules, so declaring this to the bundler lets it drop unrelated passes. A separate hand-maintained list of Mid exports would duplicate that dependency graph.
+- The numeric evaluator now uses one DataView. A conversion uses matching byte orders and retains NaN handling. Constant expressions needed only by 64-bit operations stay inside their uses. The rtq literal ranges belong to the checker instance, which the integer compiler never constructs.
+- Integer-only lowering uses the existing i32 tagging for its unused exception global. The whole-program runtime still uses i64. This avoids converting even the placeholder to BigInt.
+- The outer compiler failed in `step` because an unprotected call shared a block with the first protected operation. `lowerWholeBody` uses one handler per block. The first call incorrectly required a Boolean defined later. Splitting at handler range endpoints keeps protection uniform. See the reduced regression in `apps/js/test/package-native.test.ts`.

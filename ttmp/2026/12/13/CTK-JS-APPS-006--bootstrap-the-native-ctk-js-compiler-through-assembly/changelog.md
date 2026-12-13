@@ -15,3 +15,7 @@ Native Ign matched Node on the closed twice input with 443 selected functions.
 ## 2026-12-13
 
 Separated profile lookup and linked the Node control for the complete compiler bundle.
+
+## 2026-12-13
+
+Executed the exported integer function from a native-produced Mid module. Full JavaScript image generation remains open.

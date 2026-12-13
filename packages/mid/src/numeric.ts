@@ -23,36 +23,34 @@ export const trap = (message: string): never => {
 };
 
 // ------------------------------------------------------------------ float bits
-const scratch = new ArrayBuffer(8);
-const F32 = new Float32Array(scratch, 0, 1);
-const U32 = new Uint32Array(scratch, 0, 1);
-const F64 = new Float64Array(scratch);
-const U64 = new BigUint64Array(scratch);
-
+// Use one view for both widths. Integer-only compilers can build Mid without creating
+// floating point arrays or evaluating any 64-bit integer expression at module startup.
+const scratch = new DataView(new ArrayBuffer(8));
 export const F32_NAN = 0x7fc00000;
-export const F64_NAN = 0x7ff8000000000000n;
-const F64_SIGN = 0x8000000000000000n;
-const F64_MAG = 0x7fffffffffffffffn;
+const canonicalNaN64 = () => 0x7ff8000000000000n;
+export const F64_NAN = /* @__PURE__ */ canonicalNaN64();
+const sign64 = () => 0x8000000000000000n;
+const magnitude64 = () => 0x7fffffffffffffffn;
 
 /** the f32 whose bits these are, as a number */
 export const f32 = (bits: number): number => {
-  U32[0] = bits;
-  return F32[0];
+  scratch.setUint32(0, bits);
+  return scratch.getFloat32(0);
 };
 /** the bits of an f32 value (a number already rounded to f32); a NaN becomes the canonical NaN */
 export const f32bits = (x: number): number => {
   if (x !== x) return F32_NAN;
-  F32[0] = x;
-  return U32[0];
+  scratch.setFloat32(0, x);
+  return scratch.getUint32(0);
 };
 export const f64 = (bits: bigint): number => {
-  U64[0] = bits;
-  return F64[0];
+  scratch.setBigUint64(0, bits);
+  return scratch.getFloat64(0);
 };
 export const f64bits = (x: number): bigint => {
-  if (x !== x) return F64_NAN;
-  F64[0] = x;
-  return U64[0];
+  if (x !== x) return canonicalNaN64();
+  scratch.setFloat64(0, x);
+  return scratch.getBigUint64(0);
 };
 export const isNaN32 = (bits: number): boolean => (bits & 0x7f800000) === 0x7f800000 && (bits & 0x7fffff) !== 0;
 export const isNaN64 = (bits: bigint): boolean =>
@@ -89,10 +87,10 @@ function remU32(a: number, b: number): number {
   if (b === 0) trap('integer divide by zero');
   return (a >>> 0) % (b >>> 0) | 0;
 }
-const I64_MIN = -(1n << 63n);
+const minI64 = () => -0x8000000000000000n;
 function divS64(a: bigint, b: bigint): bigint {
   if (b === 0n) trap('integer divide by zero');
-  if (a === I64_MIN && b === -1n) trap('integer overflow');
+  if (a === minI64() && b === -1n) trap('integer overflow');
   return a / b;
 }
 function divU64(a: bigint, b: bigint): bigint {
@@ -166,7 +164,7 @@ const satS32 = (x: number): number =>
   x !== x ? 0 : x <= -2147483648 ? -2147483648 : x >= 2147483647 ? 2147483647 : Math.trunc(x) | 0;
 const satU32 = (x: number): number => (x !== x || x <= 0 ? 0 : x >= 4294967295 ? -1 : Math.trunc(x) | 0);
 const satS64 = (x: number): bigint =>
-  x !== x ? 0n : x <= -9223372036854775808 ? I64_MIN : x >= 9223372036854775807 ? (1n << 63n) - 1n : BigInt(Math.trunc(x));
+  x !== x ? 0n : x <= -9223372036854775808 ? minI64() : x >= 9223372036854775807 ? (1n << 63n) - 1n : BigInt(Math.trunc(x));
 const satU64 = (x: number): bigint =>
   x !== x || x <= 0 ? 0n : x >= 18446744073709551615 ? -1n : i64(BigInt(Math.trunc(x)));
 
@@ -208,8 +206,8 @@ export const UNARY = {
   'f32.trunc': fun32(Math.trunc),
   'f32.nearest': fun32(nearest),
   'f32.sqrt': fun32(Math.sqrt),
-  'f64.abs': (a: bigint) => a & F64_MAG,
-  'f64.neg': (a: bigint) => a ^ F64_SIGN,
+  'f64.abs': (a: bigint) => a & magnitude64(),
+  'f64.neg': (a: bigint) => a ^ sign64(),
   'f64.ceil': fun64(Math.ceil),
   'f64.floor': fun64(Math.floor),
   'f64.trunc': fun64(Math.trunc),
@@ -326,7 +324,7 @@ export const BINARY = {
   'f64.div': fop64((x, y) => x / y),
   'f64.min': fop64(fmin),
   'f64.max': fop64(fmax),
-  'f64.copysign': (a: bigint, b: bigint) => (a & F64_MAG) | (b & F64_SIGN),
+  'f64.copysign': (a: bigint, b: bigint) => (a & magnitude64()) | (b & sign64()),
   'f64.eq': (a: bigint, b: bigint) => bool(f64(a) === f64(b)),
   'f64.ne': (a: bigint, b: bigint) => bool(f64(a) !== f64(b)),
   'f64.lt': (a: bigint, b: bigint) => bool(f64(a) < f64(b)),
@@ -349,7 +347,7 @@ export function formatF32(bits: number): string {
   return Object.is(x, -0) ? '-0' : String(x);
 }
 export function formatF64(bits: bigint): string {
-  if (isNaN64(bits)) return `${bits & F64_SIGN ? '-' : ''}nan:0x${(bits & 0xfffffffffffffn).toString(16)}`;
+  if (isNaN64(bits)) return `${bits & sign64() ? '-' : ''}nan:0x${(bits & 0xfffffffffffffn).toString(16)}`;
   const x = f64(bits);
   return Object.is(x, -0) ? '-0' : String(x);
 }

@@ -118,8 +118,20 @@ function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], so
     }
   }
 
-  function expr(e: Expr, env: Env, inGuard = false): V {
-    const child = (item: Expr) => expr(item, env, inGuard);
+  // Evaluate left to right, but only publish sibling bindings after the group.
+  // Record writes explicitly: x = x may supersede an earlier sibling's x = 2.
+  function siblings(items: Expr[], env: Env, inGuard = false, writes?: Env): V[] {
+    const pending: Env = new Map();
+    const values = items.map(item => expr(item, new Map(env), inGuard, pending));
+    pending.forEach((v, k) => {
+      env.set(k, v);
+      writes?.set(k, v);
+    });
+    return values;
+  }
+
+  function expr(e: Expr, env: Env, inGuard = false, writes?: Env): V {
+    const child = (item: Expr) => expr(item, env, inGuard, writes);
     loc(e);
     switch (e.kind) {
       case 'integer': return b.integer(e.digits);
@@ -131,12 +143,12 @@ function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], so
         throw Error(`${source.file}:${e.at} unbound variable ${e.name}`);
       }
       case 'tuple': {
-        const items = e.items.map(child);
+        const items = siblings(e.items, env, inGuard, writes);
         loc(e);
         return b.tuple(...items);
       }
       case 'cons': {
-        const h = child(e.head), t = child(e.tail);
+        const [h, t] = siblings([e.head, e.tail], env, inGuard, writes);
         loc(e);
         return b.cons(h, t);
       }
@@ -162,10 +174,13 @@ function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], so
             loc(e);
             b.ret(b.fail({ category: 'MatchError', message: 'no match of right hand side value' })).at(success);
           }
-          bindings.forEach((v, k) => env.set(k, v));
+          bindings.forEach((v, k) => {
+            env.set(k, v);
+            writes?.set(k, v);
+          });
           return value;
         }
-        const xs = e.args.map(child);
+        const xs = siblings(e.args, env, inGuard, writes);
         loc(e);
         switch (target) {
           case 'is_integer/1': return b.boolean_atom(b.is_integer(xs[0]));
@@ -185,7 +200,7 @@ function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], so
     for (const form of forms.slice(0, -1)) expr(form, env);
     const last = forms[forms.length - 1];
     if (!join && last.kind === 'call' && key(last.name, last.args.length) === id) {
-      const values = last.args.map(arg => expr(arg, env));
+      const values = siblings(last.args, env);
       loc(last);
       b.jump(header.to(...values));
     } else if (last.kind === 'case') {

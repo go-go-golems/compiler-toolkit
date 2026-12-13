@@ -5,9 +5,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { importProgram, translate } from '../src/index.ts';
+import { compileSource, importProgram, translate } from '../src/index.ts';
 import { join, numberTypes, repOf } from '../src/numbers.ts';
-import { checkedRuntime } from '../src/rtq/classes.ts';
 import { fixture } from './corpus.ts';
 
 type V = AnyValue;
@@ -17,8 +16,20 @@ const typesOf = (program: string) => {
   return { module, T: numberTypes(module) };
 };
 
-test('the rules assume no BigInt: the runtime has no BigInt class (CTK-JS-006 must revisit numbers.ts when it adds one)', () => {
-  assert.deepEqual([...checkedRuntime().classes.keys()].filter(n => /bigint/i.test(n)), []);
+test('negation preserves a possible BigInt and specializes a known Number', () => {
+  const { program, refused } = compileSource('function negate(x) { return -x; } negate(BigInt(7)); negate(7);');
+  assert.deepEqual(refused, []);
+  const { module, skipped } = translate(program);
+  assert.deepEqual(skipped, []);
+  const T = numberTypes(module);
+  const fn = module.fns.find(f => f.name === 'negate')!;
+  const neg = (fn.values() as V[]).find(v => v.kind === 'neg')!;
+  assert.equal(repOf(T.of(neg)), 'tagged');
+  assert.equal(T.results.get('negate'), 'any');
+
+  const numeric = compileSource('function negate(x) { return -x; } negate(7);');
+  const known = numberTypes(translate(numeric.program).module);
+  assert.equal(known.results.get('negate'), 'number');
 });
 
 test('the lattice: joins and representations', () => {
@@ -71,8 +82,8 @@ test('numbers.js: int32s from the bitwise operators, `+` of an unknown operand s
   const g = module.fn('generic');
   for (const v of g.values() as V[]) {
     if (['bitand', 'bitor', 'bitxor', 'shl', 'sar', 'bitnot'].includes(v.kind)) assert.equal(T.of(v), 'int32', v.kind);
-    if (['sub', 'mul', 'div', 'mod', 'exp', 'neg', 'shr'].includes(v.kind)) assert.equal(T.of(v), 'number', v.kind);
-    if (v.kind === 'add') assert.equal(T.of(v), 'any');
+    if (['sub', 'mul', 'div', 'mod', 'exp', 'shr'].includes(v.kind)) assert.equal(T.of(v), 'number', v.kind);
+    if (v.kind === 'add' || v.kind === 'neg') assert.equal(T.of(v), 'any', v.kind);
   }
   // mixed: v meets an int32 and a double; k is an int32 (| 0)
   const phis = (module.fn('mixed').blocks as { params: V[] }[]).flatMap(b => b.params).map(p => T.of(p));

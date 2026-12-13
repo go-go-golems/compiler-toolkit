@@ -653,7 +653,7 @@ function accessSize(v: V): number {
  */
 export const shareAddresses = tk
   .pass('share-addresses')
-  .about('accesses of a block with one index and scale share one computed address; displacements in registers')
+  .doc({ summary: 'accesses of a block with one index and scale share one computed address; displacements in registers' })
   .run(fn => {
     /** u, rewritten to address through `base` (its new first operand, or with `kb` its last), at displacement disp */
     const rebase = (u: V, at: Record<string, unknown>, first: V | null, kb: V | null) => {
@@ -773,7 +773,7 @@ function pressure(fn: Fn<any>): Map<Block<any>, { g: number; v: number }> {
  */
 export const hoistInvariants = tk
   .pass('a64-hoist-invariants')
-  .about('costly constants and memory-base displacements out of call-free loops, to the preheader')
+  .doc({ summary: 'costly constants and memory-base displacements out of call-free loops, to the preheader' })
   .run(fn => {
     const lp = tk.std.loops(fn as Fn<any>);
     const eligible = (lp.all as any[]).filter(

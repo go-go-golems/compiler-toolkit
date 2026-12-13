@@ -48,11 +48,11 @@ function main(argv: string[]): number {
     else path = a;
   }
   if (opts.pipelines) {
-    for (const [k, v] of Object.entries(PIPELINES)) console.log(`${k.padEnd(10)} ${v.join(' ') || '(no passes)'}`);
+    for (const [k, v] of Object.entries(PIPELINES)) console.log(`${k.padEnd(10)} ${v.steps.map(p => p.name).join(' ') || '(no passes)'}`);
     return 0;
   }
   if (opts.passes) {
-    for (const [k, p] of Object.entries(PASSES)) console.log(`${k.padEnd(12)} ${p.about}`);
+    for (const [k, p] of Object.entries(PASSES)) console.log(`${k.padEnd(12)} ${p.help().summary}`);
     return 0;
   }
   if (!path) {

@@ -35,7 +35,7 @@ const keyOf = (v: V): string => `${v.kind}:${v.kind === 'f32.const' ? v.attrs.bi
 
 export const hoistConstants = tk
   .pass('rv32-hoist-constants')
-  .about('i32 constants that need lui and f32 constants out of loops without calls, to the preheader')
+  .doc({ summary: 'i32 constants that need lui and f32 constants out of loops without calls, to the preheader' })
   .run(fn => {
     const loops = tk.std.loops(fn as Fn<any>).all as Loop<AnyBlock>[];
     if (!loops.length) return;

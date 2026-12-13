@@ -10,76 +10,34 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { isStmt, sweep, type TypedFn, type TypedModule, type TypedValue } from '../ir.ts';
 
-export interface TypedPass {
-  readonly name: string;
-  readonly about: string;
-  /** run the pass on `mod` (in place); whether it changed anything */
-  apply(mod: TypedModule): boolean;
-}
+import type { Pass, RuleSet } from '@go-go-golems/compiler-toolkit';
 
-const revision = (mod: TypedModule) => mod.fns.reduce((n, f) => n + f.revision, 0) + mod.fns.length * 1e9;
+export type TypedPass = Pass;
 
-/**
- * a pass run on each function: `body(f, mod, analyses)` says whether it changed f. `needs` names the analyses the body
- * reads (`tk.pass(…).needs`): each is computed for f's revision when the body first reads it.
- */
+/** Each function's parent is the module for this invocation. Pass definitions
+ * never keep the current module or a changed flag between runs. */
 export function fnPass<A extends Record<string, any> = {}>(
   name: string,
   about: string,
   body: (f: TypedFn, mod: TypedModule, analyses: A) => boolean,
   needs?: { [K in keyof A]: unknown },
 ): TypedPass {
-  let mod!: TypedModule;
-  let changed = false;
-  let p: any = tk.pass(name).about(about);
-  if (needs) p = p.needs(needs);
-  p.run((f: any, a: any) => {
-    if (body(f as TypedFn, mod, a as A)) changed = true;
-  });
-  return {
-    name,
-    about,
-    apply(m) {
-      mod = m;
-      changed = false;
-      m.apply(p);
-      return changed;
-    },
-  };
+  const p = tk.pass(name).doc({ summary: about });
+  if (needs) p.needs(needs as Record<string, any>);
+  return p.run((f, analyses) => body(f as TypedFn, f.module as TypedModule, analyses as A));
 }
 
 export function modulePass(name: string, about: string, body: (mod: TypedModule) => boolean): TypedPass {
-  let changed = false;
-  const p = tk
-    .pass(name)
-    .about(about)
-    .module((m: any) => {
-      changed = body(m as TypedModule);
-    });
-  return {
-    name,
-    about,
-    apply(m) {
-      changed = false;
-      m.apply(p as any);
-      return changed;
-    },
-  };
+  return tk.pass(name).doc({ summary: about }).module(m => body(m as TypedModule));
 }
 
-/** a pass of rewrite rules (tk.rules sets), driven until none fires, then the replaced trees swept */
-export function rulesPass(name: string, about: string, ...sets: unknown[]): TypedPass {
-  const p = (tk.pass(name).about(about) as any).rules(...sets);
-  return {
-    name,
-    about,
-    apply(m) {
-      const before = revision(m);
-      m.apply(p);
-      for (const f of m.fns) sweep(f as TypedFn);
-      return revision(m) !== before;
-    },
-  };
+/** The sweep is part of the Typed rewrite's contract. */
+export function rulesPass(name: string, about: string, ...sets: RuleSet[]): TypedPass {
+  const rewrite = tk.pass(name + '.rules').rules(...sets);
+  return tk.pass(name).doc({ summary: about }).module(m => {
+    m.apply(rewrite);
+    for (const f of m.fns) sweep(f as TypedFn);
+  });
 }
 
 /** the tree invariants: a list of problems (empty when they hold) */

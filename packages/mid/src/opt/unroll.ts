@@ -77,7 +77,7 @@ function unrollOne(fn: Fn<any>, tried: Set<AnyBlock>): boolean {
 
 export const unrollLoops = tk
   .pass('unroll-loops')
-  .about('loops of one block with an exact trip count run k copies of their block per iteration (k = 8, 4 or 2 dividing it)')
+  .doc({ summary: 'loops of one block with an exact trip count run k copies of their block per iteration (k = 8, 4 or 2 dividing it)' })
   .run(fn => {
     const tried = new Set<AnyBlock>();
     for (let n = 0; n < 64 && unrollOne(fn as Fn<any>, tried); n++);

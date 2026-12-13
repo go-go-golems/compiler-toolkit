@@ -135,5 +135,5 @@ export function nativeInductions(fn: Fn<any>): number {
 
 export const nativeIvs = tk
   .pass('rv32-native-ivs')
-  .about("a call-free loop's address induction value carried as a native address")
+  .doc({ summary: "a call-free loop's address induction value carried as a native address" })
   .run(fn => void nativeInductions(fn as Fn<any>));

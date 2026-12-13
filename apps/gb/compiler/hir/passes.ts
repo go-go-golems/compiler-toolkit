@@ -51,7 +51,7 @@ const removable = (v: HValue) => v.pure || (v.kind === 'load' && v.attrs.r !== '
 
 const dceFunctions = tk
   .pass('dce')
-  .about('remove values and block parameters nothing live needs')
+  .doc({ summary: 'remove values and block parameters nothing live needs' })
   .run((fn: HFn) => {
     const into = edgesInto(fn);
     const live = new Set<HValue>();
@@ -323,7 +323,7 @@ function forwardLoads(f: HFn, dom: Dom, { S, gl, taken }: MemCtx) {
 
 const gvn = tk
   .pass('gvn')
-  .about('global value numbering over the dominator tree, then load forwarding')
+  .doc({ summary: 'global value numbering over the dominator tree, then load forwarding' })
   .module((m: HModule) => {
     const ctx: MemCtx = { S: modref(m), gl: globalMap(m), taken: takenOf(m) };
     for (const f of m.fns) gvnFunction(f, ctx);
@@ -659,7 +659,7 @@ function foldFunction(f: HFn, returns: Map<string, number>, gl: Map<string, BIR.
 
 const fold = tk
   .pass('fold')
-  .about('constant folding, identities, rom loads, range tests, known bits; branches on constants become jumps')
+  .doc({ summary: 'constant folding, identities, rom loads, range tests, known bits; branches on constants become jumps' })
   .module((m: HModule) => {
     const returns = returnBounds(m);
     const gl = globalMap(m);
@@ -748,7 +748,7 @@ function cfgFunction(f: HFn) {
 
 const cfg = tk
   .pass('cfg')
-  .about('merge blocks, thread jumps, branches with equal edges become jumps, unreachable blocks go')
+  .doc({ summary: 'merge blocks, thread jumps, branches with equal edges become jumps, unreachable blocks go' })
   .run((f: HFn) => cfgFunction(f));
 
 // ------------------------------------------------------------------ ssa (the book's ssa.js)
@@ -859,7 +859,7 @@ function ssaFunction(f: HFn) {
 
 const ssa = tk
   .pass('ssa')
-  .about('locals (lget, lset) become values and block parameters (pruned SSA)')
+  .doc({ summary: 'locals (lget, lset) become values and block parameters (pruned SSA)' })
   .run((f: HFn) => ssaFunction(f));
 
 // ------------------------------------------------------------------ promote
@@ -1004,7 +1004,7 @@ function promoteFunction(f: HFn, S: Map<string, Summary>, gl: Map<string, BIR.Gl
 
 const promote = tk
   .pass('promote')
-  .about('state fields reached at constant offsets become locals, written back around calls and at returns')
+  .doc({ summary: 'state fields reached at constant offsets become locals, written back around calls and at returns' })
   .module((m: HModule) => {
     const S = modref(m);
     const gl = globalMap(m);
@@ -1062,7 +1062,7 @@ function licmFunction(f: HFn) {
 
 const licm = tk
   .pass('licm')
-  .about('pure values whose operands come from outside a loop move to its preheader')
+  .doc({ summary: 'pure values whose operands come from outside a loop move to its preheader' })
   .run((f: HFn) => licmFunction(f));
 
 // ------------------------------------------------------------------ dse
@@ -1189,7 +1189,7 @@ function dseFunction(f: HFn, { S, gl, taken }: MemCtx) {
 
 const dse = tk
   .pass('dse')
-  .about('a store of the value memory already holds goes')
+  .doc({ summary: 'a store of the value memory already holds goes' })
   .module((m: HModule) => {
     const ctx: MemCtx = { S: modref(m), gl: globalMap(m), taken: takenOf(m) };
     for (const f of m.fns) dseFunction(f, ctx);
@@ -1254,7 +1254,7 @@ function splitbrFunction(f: HFn) {
 
 const splitbr = tk
   .pass('splitbr')
-  .about('a branch on an or (or an and of booleans) becomes two branches; what only the second needs moves to it')
+  .doc({ summary: 'a branch on an or (or an and of booleans) becomes two branches; what only the second needs moves to it' })
   .run((f: HFn) => splitbrFunction(f));
 
 // ------------------------------------------------------------------ cases
@@ -1402,7 +1402,7 @@ function mergeCompare(f: HFn) {
 
 const cases = tk
   .pass('cases')
-  .about("a switch block's work for its cases moves into them; a compare before a switch on the same value joins it")
+  .doc({ summary: "a switch block's work for its cases moves into them; a compare before a switch on the same value joins it" })
   .run((f: HFn) => {
     if (!f.blocks.some((b) => b.terminator!.kind === 'switch')) return;
     sinkCases(f);
@@ -1498,7 +1498,7 @@ function devirtModule(m: HModule) {
 
 const devirt = tk
   .pass('devirt')
-  .about('a call through a handler table nothing writes becomes a switch over direct calls')
+  .doc({ summary: 'a call through a handler table nothing writes becomes a switch over direct calls' })
   .module(devirtModule);
 
 // ------------------------------------------------------------------ inline
@@ -1620,7 +1620,7 @@ function inlineModule(m: HModule, { limit = 80 } = {}) {
 
 const inline = tk
   .pass('inline')
-  .about('small or single-site callees are copied into their callers, leaves first')
+  .doc({ summary: 'small or single-site callees are copied into their callers, leaves first' })
   .module((m: HModule) => inlineModule(m));
 
 const PORTED = { dce, gvn, fold, cfg, ssa, promote, licm, dse, splitbr, cases, devirt, inline };

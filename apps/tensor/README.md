@@ -570,7 +570,7 @@ app adds to the IR through a fragment. Then it erases the statement. In `apps/te
 ```ts
 export const inline = tk
   .pass('inline')
-  .about('substitute a pointwise statement read once into its reader')
+  .doc({ summary: 'substitute a pointwise statement read once into its reader' })
   .run(fn => {
     const f = fn as TixFn;
     const result = metaOf(f).result;
@@ -719,7 +719,7 @@ kernels and outs together (`eraseAll`). In `apps/tensor/src/schedule.ts`:
 <!-- excerpt: src/schedule.ts /^export function fusePass/ /^  \}\);$/ -->
 ```ts
 export function fusePass(tix: TixFn, choice: FusionChoice) {
-  return tk.pass('fuse').about('group the statements into kernels as the fusion plan says').run(fn => {
+  return tk.pass('fuse').doc({ summary: 'group the statements into kernels as the fusion plan says' }).run(fn => {
     const f = fn as KernelsFn;
     if (f.values('contraction').length) throw Error('fuse: a contraction kernel is already scheduled');
     const plan: FusionPlan = fusionPlan(tix, choice);
@@ -827,7 +827,7 @@ The warp pass checks that each kernel it names qualifies, then sets an attribute
 <!-- excerpt: src/schedule.ts /^export function warpPass/ /^  \}\);$/ -->
 ```ts
 export function warpPass(tix: TixFn, kernels: readonly string[]) {
-  return tk.pass('warp').about('one warp per element for the split reductions of the named kernels').run(fn => {
+  return tk.pass('warp').doc({ summary: 'one warp per element for the split reductions of the named kernels' }).run(fn => {
     const f = fn as KernelsFn;
     for (const name of kernels) {
       const why = warpViolation(f, tix, name);

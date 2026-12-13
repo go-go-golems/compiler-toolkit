@@ -145,5 +145,5 @@ function addresses(i: V, j: number, H: AnyBlock, body: Set<AnyBlock>, inside: (x
 export const sr = (opts: OptOptions = {}) =>
   tk
     .pass('sr')
-    .about('addresses X + (i << k) of an induction variable i walked as pointers')
+    .doc({ summary: 'addresses X + (i << k) of an induction variable i walked as pointers' })
     .run(fn => void srFunction(fn as AnyFn, opts));

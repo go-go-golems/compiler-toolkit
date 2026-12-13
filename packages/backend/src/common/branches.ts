@@ -117,7 +117,7 @@ function split(t: V, pruned: { any: boolean }): V[] {
 /** the pass: every branch of a function, and the branches its splits make */
 export const splitBranches = tk
   .pass('split-branches')
-  .about('branches on and, or and select of compares become chains of branches on the compares')
+  .doc({ summary: 'branches on and, or and select of compares become chains of branches on the compares' })
   .run(fn => {
     const work = (fn.values('br') as V[]).slice();
     const pruned = { any: false };

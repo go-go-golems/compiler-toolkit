@@ -114,5 +114,5 @@ export function licmFunction(fn: AnyFn, opts: OptOptions = {}): number {
 export const licm = (opts: OptOptions = {}) =>
   tk
     .pass('licm')
-    .about('loop-invariant values (and loads nothing in the loop writes) to the loop preheaders')
+    .doc({ summary: 'loop-invariant values (and loads nothing in the loop writes) to the loop preheaders' })
     .run(fn => void licmFunction(fn as AnyFn, opts));

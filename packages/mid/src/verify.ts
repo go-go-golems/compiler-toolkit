@@ -168,7 +168,7 @@ export function midProblems(fn: any): string[] {
 /** mid's verifier, as a pass: throws with every problem of a function */
 export const verifyMid = tk
   .pass('verify-mid')
-  .about("mid's types, frames and facts")
+  .doc({ summary: "mid's types, frames and facts" })
   .run(fn => {
     const p = midProblems(fn);
     if (p.length) throw new Error(`verify-mid: ${fn.name}: ${p.length} problem${p.length > 1 ? 's' : ''}\n  ${p.join('\n  ')}`);

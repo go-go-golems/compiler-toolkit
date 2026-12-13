@@ -33,7 +33,7 @@ import { vectorizeLoops } from './opt/vectorize.ts';
 /** a `mem.check` before every load and store (scalar or SIMD), with the access's offset and width */
 export const boundsChecks = tk
   .pass('bounds-checks')
-  .about('an explicit mem.check before every load and store (no guard region)')
+  .doc({ summary: 'an explicit mem.check before every load and store (no guard region)' })
   .run(fn => {
     if (fn.module) fn.module.meta.boundsChecked = true;
     for (const v of fn.values() as AnyValue[]) {
@@ -207,7 +207,7 @@ export interface LegalizeMidOptions {
 export const legalizeMidWith = (opts: LegalizeMidOptions = {}) =>
   tk
     .pass('legalize-mid')
-    .about('mid to the Wasm subset: ptr to i32, symbols to constants, frames to __stack_pointer arithmetic, facts dropped, overflow predicates and high multiplies expanded')
+    .doc({ summary: 'mid to the Wasm subset: ptr to i32, symbols to constants, frames to __stack_pointer arithmetic, facts dropped, overflow predicates and high multiplies expanded' })
     .run(fn => legalizeFunction(fn, opts));
 
 /** mid → the Wasm subset (the header): pointers, symbols, frames, facts, overflow predicates and high multiplies */

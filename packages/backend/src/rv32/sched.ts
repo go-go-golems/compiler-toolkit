@@ -115,5 +115,5 @@ export function scheduleFn(fn: Fn<any>): void {
 
 export const schedule = tk
   .pass('rv32-schedule')
-  .about('loads and multiplies apart from their uses, inside runs of movable machine values')
+  .doc({ summary: 'loads and multiplies apart from their uses, inside runs of movable machine values' })
   .run(fn => scheduleFn(fn as Fn<any>));

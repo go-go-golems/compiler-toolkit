@@ -60,7 +60,7 @@ const peepholeRules = (Mini: Mini) =>
 
 const licm = tk
   .pass('licm')
-  .about('move loop-invariant pure values to the preheader')
+  .doc({ summary: 'move loop-invariant pure values to the preheader' })
   .needs({ loops: tk.std.loops })
   .run((f, { loops }) => {
     for (const loop of loops.innermostFirst())

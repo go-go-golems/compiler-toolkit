@@ -230,5 +230,5 @@ export function gvnFunction(fn: AnyFn, opts: OptOptions = {}): number {
 
 export const gvn = tk
   .pass('gvn')
-  .about('common subexpressions by dominator-scoped value numbering, loads by address and alias, global reads by generation')
+  .doc({ summary: 'common subexpressions by dominator-scoped value numbering, loads by address and alias, global reads by generation' })
   .run(fn => void gvnFunction(fn as AnyFn));

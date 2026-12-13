@@ -43,14 +43,14 @@ export interface CompileOptions {
 export const alternatives = () => [
   tk
     .pass('optimizer')
-    .about('the planned join order, then the cost planner')
+    .doc({ summary: 'the planned join order, then the cost planner' })
     .run(fn => {
       joinOrder().applyTo(fn);
       sequence.applyTo(fn);
       plan('cost').applyTo(fn);
     }),
-  tk.pass('syntactic').about("the binder's join order, the cost planner").run(fn => void plan('cost').applyTo(fn)),
-  tk.pass('naive').about('nested loops and sort aggregation').run(fn => void plan('naive').applyTo(fn)),
+  tk.pass('syntactic').doc({ summary: "the binder's join order, the cost planner" }).run(fn => void plan('cost').applyTo(fn)),
+  tk.pass('naive').doc({ summary: 'nested loops and sort aggregation' }).run(fn => void plan('naive').applyTo(fn)),
 ];
 
 /** The work an execution counts, also when it raises a QueryError (the work until then). */

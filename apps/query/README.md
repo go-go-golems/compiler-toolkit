@@ -448,7 +448,7 @@ placed before the block's root, then replaces the root with the new tree:
 export const joinOrder = (options: { readonly dpLimit?: number } = {}) =>
   tk
     .pass('join-order')
-    .about('reorder the joins of each select-join block by DPccp and the cost table')
+    .doc({ summary: 'reorder the joins of each select-join block by DPccp and the cost table' })
     .run(fn => {
       const f = fn as LogicalFn;
       if (rebuild(f, planJoins(f, options)).length) tk.std.dce.applyTo(f);
@@ -495,14 +495,14 @@ alternative for each function separately and keeps the winner for each. The firs
 export const alternatives = () => [
   tk
     .pass('optimizer')
-    .about('the planned join order, then the cost planner')
+    .doc({ summary: 'the planned join order, then the cost planner' })
     .run(fn => {
       joinOrder().applyTo(fn);
       sequence.applyTo(fn);
       plan('cost').applyTo(fn);
     }),
-  tk.pass('syntactic').about("the binder's join order, the cost planner").run(fn => void plan('cost').applyTo(fn)),
-  tk.pass('naive').about('nested loops and sort aggregation').run(fn => void plan('naive').applyTo(fn)),
+  tk.pass('syntactic').doc({ summary: "the binder's join order, the cost planner" }).run(fn => void plan('cost').applyTo(fn)),
+  tk.pass('naive').doc({ summary: 'nested loops and sort aggregation' }).run(fn => void plan('naive').applyTo(fn)),
 ];
 ```
 

@@ -28,7 +28,7 @@ const passable = (v: V): boolean => !OPS[v.kind]?.effect || READS.has(v.kind) ||
 
 export const foldLoads = tk
   .pass('fold-loads')
-  .about('a load used only by the next arithmetic on it, with nothing observable between, becomes its memory operand')
+  .doc({ summary: 'a load used only by the next arithmetic on it, with nothing observable between, becomes its memory operand' })
   .run(fn => {
     for (const blk of fn.blocks as Block<any>[]) {
       const vals = blk.values() as V[];

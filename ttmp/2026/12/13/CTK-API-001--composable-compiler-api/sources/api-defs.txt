@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 3801eb78fb30a86c (HEAD 94b68f2 + changes): 3 demands, 3 items before listing
+  required    test/packages/toolkit               x64
+  required    definitions/dist                    x64
+  required    definitions/quickjs                 x64
+  --suites leaves out test/apps/gb, test/apps/query, test/apps/tensor, test/apps/typed, test/packages/backend, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 16 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+PASS  test main (r1) on tree 3801eb78fb30a86c after 0:13: 16 items, 16 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/toolkit,definitions/dist,definitions/quickjs: part of test's plan
+  (judged by the expectations it was submitted with, config f7d07640d9e7; this checkout is tree 244c25e381880e71)
+pass  test/packages/toolkit @x64           laptop    checks-off 65, checks-on 65
+pass  definitions/dist @x64                laptop    ok 1
+pass  definitions/quickjs @x64             laptop    ok 1
+exit=0

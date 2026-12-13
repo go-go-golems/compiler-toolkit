@@ -248,7 +248,7 @@ export function unfused(tix: TixFn): KernelsModule {
  * outs are erased together.
  */
 export function fusePass(tix: TixFn, choice: FusionChoice) {
-  return tk.pass('fuse').about('group the statements into kernels as the fusion plan says').run(fn => {
+  return tk.pass('fuse').doc({ summary: 'group the statements into kernels as the fusion plan says' }).run(fn => {
     const f = fn as KernelsFn;
     if (f.values('contraction').length) throw Error('fuse: a contraction kernel is already scheduled');
     const plan: FusionPlan = fusionPlan(tix, choice);
@@ -463,7 +463,7 @@ export interface LoopPlan {
  * the accumulation order and fits its bindings and tiles, and the launch rule is total.
  */
 export function tilePass(tix: TixFn, plan: LoopPlan) {
-  return tk.pass('tile').about('give contraction kernels the loop nests, staged tiles and launch rule of the plan').run(fn => {
+  return tk.pass('tile').doc({ summary: 'give contraction kernels the loop nests, staged tiles and launch rule of the plan' }).run(fn => {
     const f = fn as KernelsFn;
     for (const entry of plan.kernels) {
       const found = contractionOf(f, tix, entry.kernel, { split: entry.split === true });
@@ -512,7 +512,7 @@ export function warpViolation(f: KernelsFn, tix: TixFn, kernel: string): string 
 }
 /** Warp lanes: the named one-statement kernels are printed with one warp per element for their split reductions. */
 export function warpPass(tix: TixFn, kernels: readonly string[]) {
-  return tk.pass('warp').about('one warp per element for the split reductions of the named kernels').run(fn => {
+  return tk.pass('warp').doc({ summary: 'one warp per element for the split reductions of the named kernels' }).run(fn => {
     const f = fn as KernelsFn;
     for (const name of kernels) {
       const why = warpViolation(f, tix, name);

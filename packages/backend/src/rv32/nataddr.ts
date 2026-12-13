@@ -133,5 +133,5 @@ export function shareNativeAddresses(fn: Fn<any>): number {
 
 export const nativeAddresses = tk
   .pass('rv32-native-addresses')
-  .about('accesses of one block through one address register share s11 + x')
+  .doc({ summary: 'accesses of one block through one address register share s11 + x' })
   .run(fn => void shareNativeAddresses(fn as Fn<any>));

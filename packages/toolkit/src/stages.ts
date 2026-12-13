@@ -2,10 +2,12 @@
 // and again only when one of them changed. set() replaces a node's value (an input), invalidate() recomputes it. The
 // graph's type N maps each node's name to its value's type, so get('asm') is typed.
 
+import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { stageStep } from './instrument.ts';
 
 interface Node {
+  info: Documented;
   name: string;
   deps: string[];
   f: (...a: any[]) => unknown;
@@ -18,10 +20,11 @@ interface Node {
 
 type DepValues<N, D extends readonly unknown[]> = { -readonly [I in keyof D]: D[I] extends keyof N ? N[D[I]] : never };
 
-export class StageGraph<N extends Record<string, unknown> = {}> {
+export class StageGraph<N extends Record<string, unknown> = {}> extends Documented {
   declare name: string;
   declare _nodes: Map<string, Node>;
   constructor(name: string) {
+    super();
     this.name = name;
     this._nodes = new Map();
     return strict(this, t => `stage graph ${t.name}`);
@@ -39,6 +42,7 @@ export class StageGraph<N extends Record<string, unknown> = {}> {
     for (const d of deps as string[]) this._get(d, name);
     this._nodes.set(name, {
       name,
+      info: new Documented(),
       deps: deps as string[],
       f: f as (...a: any[]) => unknown,
       value: undefined,
@@ -48,6 +52,9 @@ export class StageGraph<N extends Record<string, unknown> = {}> {
       runs: 0,
     });
     return this;
+  }
+  stageNamed(name: keyof N & string): Documented {
+    return this._get(name).info;
   }
   get<K extends keyof N & string>(name: K): N[K] {
     const n = this._get(name);

@@ -324,7 +324,7 @@ A second cost is visible in file sizes. The one-function Unicode probe generated
 
 ## What it means to compile TypeScript
 
-The largest package has three distinct inputs. The first is the TypeScript implementation of CTK that esbuild bundles when building the native compiler. The second is the JavaScript distribution of the TypeScript compiler together with a driver. This is the 10,364,987-byte source submitted to native CTK. The third is a small TypeScript module contained in a string inside that driver. The resulting native application receives this string in a call to TypeScript's `transpileModule`.
+The largest package has three distinct inputs. The first is the TypeScript implementation of CTK that esbuild bundles when building the native compiler. The second is the JavaScript distribution of TypeScript 5.9.3 together with a driver. This is the 10,364,987-byte source submitted to native CTK. The third is a small TypeScript module contained in a string inside that driver. The resulting native application receives this string in a call to TypeScript's `transpileModule`.
 
 ```text
 CTK sources                -> compiler.so
@@ -355,6 +355,28 @@ Four observations answer different questions.
 The existing toolkit hooks observe steps that actually enter the toolkit. I installed `tk.instrument` around `compileSource`, `translate` and generic `speculateWhole` for a two-function example. The resulting TJS contained both functions. The instrument saw zero events. Introducing an explicit `tk.stage` produced one event. Handwritten operations need explicit boundaries. In the x64 emitter the local clock already runs around allocation, but the streaming branch writes the body without adding its statistics to the module's array. Retaining every module in the trace would defeat the lifetime change. A small observer can copy the scalar counts as each function finishes.
 
 For native sampling the process of interest is `ctkc-wasi compiler.so compiler`. The ELF contains local symbols such as `__ctkw_f236`. In this build `names.json` identifies function 236 as `CollectGarbage`, 7835 as `streamProgram#direct` and 9364 as `streamX64#direct`. Those names describe the code running in the compiler. The current input function lives in the compiler's data. Joining the two requires a record of the input function and stage active at the time of a sample. A trace of the generated application's execution answers a different question.
+
+### A replay with one input expression
+
+I extracted the array at byte 90,716 of Markdown-it and placed it inside `function table() { return … }`. An earlier comparison changed both the handling of arrays and the inline cache setting. The replay keeps inline caches off for both revisions and calls the same `streamX64` backend. It loads the application sources from Git at `3d2384a` and `f513789`, in that order, in a single Node 24.18.0 process. It stops when the table's code has been emitted. The expression refers to bindings in the original program so this replay addresses compilation only.
+
+```sh
+batch node --conditions=ctk-source --cpu-prof --cpu-prof-dir="$S/work" \
+  --cpu-prof-name=table.cpuprofile "$S/08-observe.mjs"
+```
+
+| Observation within the table | Expanded literals | Mixed array recipes |
+|---|---:|---:|
+| Mid values passed to x64 | 23,483 | 2,639 |
+| Assembly bytes for this function | 556,159 | 63,267 |
+| Samples with `emitTable` on the stack | 682 | 89 |
+| Samples including `allocate` in `regalloc.ts` | 277 | 34 |
+| Samples including `run` in `select.ts` | 241 | 38 |
+| Samples including `emitFunction` in `emit.ts` | 42 | 10 |
+
+The toolkit observer saw legalization, selection and dead code elimination. Its enclosing stage also accounted for work outside these events. In the original case, 431.39 ms of 846.51 ms were outside those three events. The CPU profile makes that interval more legible. Of 682 samples with `emitTable` on the stack, 277 included register allocation. The selector accounted for another 241. Printing the function's instructions accounted for 42. To reproduce these counts, locate each `emitTable` node in the profile's `nodes` array in recording order and sum `hitCount` over the subtree rooted at the named frame. The last three groups are inside the total. They do not cover every sample.
+
+Representing much of this expression as data removed about 89% of the Mid values that the backend previously processed. That is evidence of a smaller compilation problem across several passes. The measurements come from one instrumented replay under Node, with a shared backend and possible warmup effects. Only the larger input had hundreds of samples. The replay cannot attribute a percentage of the original native process's CPU time to register allocation. It does identify two operations worth sampling in the native compiler.
 
 ## Evidence and review order
 

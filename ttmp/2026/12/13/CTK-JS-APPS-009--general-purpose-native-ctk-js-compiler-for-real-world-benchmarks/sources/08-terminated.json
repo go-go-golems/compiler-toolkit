@@ -1,0 +1,25 @@
+{
+  "compilerSHA": "2561d24e075e234158ff1d5d96da8b225367e1e80e5278b60ccdfbf088dd702e",
+  "sha256": "f712adeb387c7e41132b2007ffe4089e6d881aa8fd90b8b8099630f5c32602ea",
+  "stage": "compile",
+  "batchExit": 143,
+  "asmBytes": 140484667,
+  "emitted": 12991,
+  "diagnostic": [
+    "compiling 22060 functions",
+    "lowering flatMapIterator a resumable function",
+    "lowering mapDefinedIterator a resumable function",
+    "lowering singleIterator a resumable function",
+    "lowering arrayReverseIterator a resumable function",
+    "lowering getElementIterator a resumable function",
+    "lowering entries a resumable function",
+    "lowering generateJsxAttributes a resumable function",
+    "lowering generateJsxChildren a resumable function",
+    "lowering f702 a resumable function",
+    "lowering generateLimitedTupleElements a resumable function",
+    "lowering generateObjectLiteralElements a resumable function",
+    "lowering getUnmatchedProperties a resumable function"
+  ],
+  "lastLine": "  .size __ctkw_f13719, . - __ctkw_f13719",
+  "note": "Client ended before time wrote peak or harness wrote result.json. No completion marker. SIGTERM source unknown."
+}

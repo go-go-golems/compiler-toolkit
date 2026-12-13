@@ -681,3 +681,57 @@ JS
 ```
 
 The output was `TJS functions 2 automatic []` and `with stage [ 'stage/input-body' ]`. A git archive probe returned apps/js/src/whole.ts under the expected path.
+
+## Step 14 — Separate termination from compiler cost and profile the isolated table
+
+Commit 1b98471 added a replay for the table. While the uninstrumented TypeScript job was running I received the follow-up questions recorded below.
+
+### Prompt Context
+
+**User questions (verbatim)**
+
+> are we stalling again?
+
+> what are we compiling? is that a reasonable size?
+
+> what's the sigterM? was stuff slow because we are profiling or using instrumentation?
+
+### What I did
+
+Checked the current assembly size, counted completed .size directives, read the package version from APPS-001 and compared the input sizes. After the batch client exited, checked `batch --list` and read the signal handling in the scheduler. Saved sources/08-terminated.json and moved the incomplete assembly and log to partial-* in the TypeScript work directory.
+
+### Why
+
+Retain partial evidence even when the wrapper did not write result.json. The previous result in that directory describes a different binary. Distinguish interrupted jobs from a compiler refusing a source construct.
+
+### What worked
+
+`batch node --conditions=ctk-source --cpu-prof --cpu-prof-dir=$S/work --cpu-prof-name=table.cpuprofile $S/08-observe.mjs` returned 0. The single table occupied 23,483 Mid values and 556,159 assembly bytes at 3d2384a. At f513789 the same table occupied 2,639 Mid values and 63,267 bytes. Both use generic streaming compilation. I summed the hit counts below each named stack frame using the profile nodes.
+
+### What didn't work
+
+`batch node --conditions=ctk-source $S/02-programs.mjs typescript` ended with status 143 at 12:22 ET, without a compiler error or a peak RSS record. The last completed label was __ctkw_f13719. There were 12 resumable diagnostics and 140,484,667 bytes of text. There was no completion marker and no surviving batch job. I did not send the signal. The sender is unknown.
+
+### What I learned
+
+batch exits 128 plus the signal number on its own signal handler and can also propagate a child status. The scheduler documents 137 for its memory kill. 143 alone identifies neither sender nor resource cause. This invocation had no pass recorder or profiler. External time recorded peak RSS on completed invocations only.
+
+### What was tricky to build
+
+With streaming, previous labels do not give a resumable compiler checkpoint. The runtime image builder and shared pools still live in the process. I relaunched the same command from the beginning in an attached terminal, after the replay exited.
+
+### What warrants a second pair of eyes
+
+Review the limits of a Node-hosted replay. The order of the two profiles is fixed. Count samples under emitTable only. Passing a single source expression avoids conflating the cost of selection with initialization of the rest of the module.
+
+### What should be done in the future
+
+Finish the TypeScript check and record all diagnostics. The next native profile should sample compiler.so and attach the current input body at each stage.
+
+### Code review instructions
+
+Compare sources/08-terminated.json and sources/09-observe.json with design-doc/03. See /home/manuel/.local/bin/batch:81 for signal handling and scripts/02-programs.mjs for the uninstrumented harness.
+
+### Technical details
+
+From 682 original backend samples under emitTable, allocate in regalloc.ts included 277 and run in select.ts included 241. At the new revision the corresponding counts were 34 and 38 of 89. These counts cannot establish the profile of the interrupted native binary. The archived CPU profile stays in ignored scripts/work.

@@ -8,7 +8,11 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/scripts/03-probe.mjs
+      Note: Compile and compare the Scheme fixture
+    - Path: repo://ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/sources/metadata-sample.txt
+      Note: Two checks modes, native failure and metadata control
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T17:05:00.765103189-05:00
@@ -73,3 +77,55 @@ Read `packages/mid/src/program.ts`, `apps/wasm/src/translate.ts` around return_c
 ### Technical details
 
 Use the local ticket gate, with explicitly declared ticket inputs and repeated checks modes. The trial covers a bounded integer subset and examines stack structure through the emitted Mid operations. No production change is part of this ticket.
+
+## Step 2. Compile the group and isolate a native calling error
+
+Commit `f696092` recorded the scope. I implemented a closed Scheme experiment, then changed just the module metadata to distinguish a frontend lowering error from native entry generation. The experiment found an observable difference in a compiled caller.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> create a ticket and store scripts and experiments and design / analysis docs in the tickets. commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+The coordinating agent is handling shared code separately in CTK-MID-001.
+
+### What I did
+
+Added `scripts/01-mutual.scm`, `02-reader.rkt`, `03-probe.mjs` and `gate/71-scheme.ts`. Racket read the forms. Guile evaluated the original forms with independent calls. I declared Mid functions before constructing their bodies, built either parallel block transfers or tail calls, verified SSA and Mid, and executed both. The block case also produced a Wasm module. Each gate request ran in tmux. I recorded the command summaries and complete job output under `sources/`.
+
+### Why
+
+The inputs select each exit and force the two argument positions to exchange roles. Zero exercises the base case. One and two exercise both transfers. Three through five repeat the transitions with changed arguments. The adjacent even and odd long runs fit the toolkit's fuel budget while putting tens of thousands of calls between a caller and a return.
+
+### What worked
+
+Ran `npm run -s gate -- link ttmp/2026/12/13/CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/gate` and `npm run -s gate -- test --here --base a4ece2a --suites scheme/tail`. Local x64 request r1 passed on tree `ef63a7482ed007aa`. Repeated the same test command with an extra metadata control, r1 on tree `60a1f32e8cfe5721`. These are separate in-process schedulers. In both checks modes the fused function plus caller (8 blocks, 33 Mid values) matched all 16 Guile results in Mid, x64 and Wasm. The Wasm binary was 154 bytes. The separate functions (7 blocks, 30 values) matched in Mid.
+
+### What didn't work
+
+The first run reported `{"call":["answer",1],"scheme":104,"actual":4}` and six other mismatches on native separate functions. That comparison was intentionally diagnostic, so the test command exited successfully. The same seven disagreements appeared in both checks modes of the second run. `answer(65537)` returned −32764 instead of −32664. All calls directly into `left` matched. A log search `grep -n '^(fn\|{\)' .../first-sample.txt` yielded `grep: Unmatched ) or \)`. Searching the JSON prefixes directly located the records.
+
+### What I learned
+
+On this revision the native backend consults Wasm bodies for entry point generation. Mid builds a shell with empty bodies. In the separate-function run the native assembly exposed zero `__ctkw_tail_body` labels. The diagnostic changed only the shell by inserting one `return_call` marker per tail site. This restored two labels and all 16 results without changing the executable Mid functions. Those synthetic bodies are metadata for one experiment and were never serialized as Wasm.
+
+### What was tricky to build
+
+A host invocation has a pending-tail loop. With no wrapper on the native callee, the loop can resolve a pending transfer after the enclosing procedure has already returned. Then the inner result replaces the outer one. Keeping the same inputs for direct entry and compiled call made this visible. I saved the completed worker logs (`9b174a-j4` and `19123f-j3`), since early worker logs contained partial samples.
+
+### What warrants a second pair of eyes
+
+The x64 and AArch64 generators share the scan. Only local x64 has been measured. An exported target gets a generic entry. Private targets and indirect dispatch need explicit coverage in the production repair.
+
+### What should be done in the future
+
+After CTK-MID-001, remove the artificial control from the active experiment and require both lowerings to agree. Add a separate language-level control fixture for repeated continuation invocation and dynamic extent.
+
+### Code review instructions
+
+Compare `sources/first-sample.txt` and `sources/metadata-sample.txt`. Read the lowerer's `tail` and `value` functions and the `metadata-control` branch, then inspect `tailEntries` in the original native module generator. Keep the failed observations even after a successful retest.
+
+### Technical details
+
+The probe measures outcomes, Mid graph sizes, wrapper labels, assembly text bytes and Wasm bytes. These do not measure elapsed compiler or program performance. It does not prove an unbounded execution property by testing a finite input.

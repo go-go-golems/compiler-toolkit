@@ -1,0 +1,2 @@
+# Preserve published source including trailing spaces and blank lines.
+ch*.scm.html -text -whitespace

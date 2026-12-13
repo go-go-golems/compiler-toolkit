@@ -1,12 +1,14 @@
 // Run from the repository root with batch bash .../00-run.sh 01-bootstrap.mjs.
 import { buildSync } from 'esbuild';
-import { writeFileSync } from 'node:fs';
+import { format } from 'node:util';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { compileSource, translate, HostRuntime, BUILTIN_OBJECTS, compileWhole } from '@go-go-golems/ctk-js';
 import { compileToSo } from '@go-go-golems/ctk-wasm/native';
-import { buildWasiHost, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 
 const work = join(import.meta.dirname, 'work');
 const input = 'function twice(x) { return x+x; } console.log(twice(21))';
@@ -24,7 +26,7 @@ for (const fn of module.fns) {
 const source = buildSync({ stdin: { contents: entry, resolveDir: resolve('apps/js/src') },
   logOverride: { bigint: 'silent' }, write: false, conditions: ['ctk-source'], platform: 'browser', bundle: true, format: 'iife', target: 'es2019' }).outputFiles[0].text;
 writeFileSync(join(work, 'compiler.js'), source);
-const log = lines => ({log: (...a) => lines.push(a.join(' ') + '\n')});
+const log = lines => ({log: (...a) => lines.push(format(...a) + '\n')});
 const expected = [];
 new Function('console', source)(log(expected));
 writeFileSync(join(work, 'expected'), expected.join(''));
@@ -77,11 +79,11 @@ const so = join(work, 'compiler.so'), host = buildWasiHost(work);
 console.log('link', p.compiled.length);
 compileToSo({ module: p.shell, ir: p.ir }, so, work, { opt: false, importsThrow: false });
 record.buildPeakKiB = process.resourceUsage().maxRSS;
-const result = runNative(host, so, ['compiler']);
-console.log('exit', result.code, result.signal, result.stderr.slice(-600), result.stdout.slice(-220));
-writeFileSync(join(work, 'actual'), result.stdout);
-assert.equal(result.code, 0);
-assert.equal(result.stdout, expected.join(''));
+const rss = join(work, 'compiler.kib');
+const actual = execFileSync('/usr/bin/time', ['-f', '%M', '-o', rss, host, so, 'compiler'], { encoding: 'utf8' });
+record.nativePeakKiB = Number(readFileSync(rss, 'utf8'));
+writeFileSync(join(work, 'actual'), actual);
+assert.equal(actual, expected.join(''));
 record.match = true;
 console.log(record);
 writeFileSync(join(import.meta.dirname, '../sources/ign.json'), JSON.stringify(record, null, 2) + '\n');

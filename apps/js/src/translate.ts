@@ -6,7 +6,7 @@
 // jump becomes `br`, the others `jump`, Return `ret`.
 //
 // Registers. V8's interpreter keeps a function's state in an accumulator, the registers r0…, the parameters and the
-// current context. Here each of them is a variable of an SSA builder (mid's SsaBuilder, Braun et al.): a bytecode that
+// current context. Here each of them is a variable of an SSA builder (mid's VariableSsa, Braun et al.): a bytecode that
 // writes one calls writeVar, one that reads calls readVar, and the builder makes the block parameters where two values
 // meet. Ldar, Star and Mov therefore produce no IR at all. A block is sealed once all its predecessors are translated:
 // blocks are translated in offset order, so a loop header is sealed at its JumpLoop.
@@ -22,7 +22,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { SsaBuilder } from '@go-go-golems/ctk-mid';
+import { VariableSsa } from '@go-go-golems/ctk-mid/variable-ssa';
 import { printInstr, regAfter, regRef } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { Ign, RUNTIME_FUNCTIONS, THROWING, regexpFlags } from './ir.ts';
@@ -49,8 +49,8 @@ export class UnsupportedError extends Error {
 }
 
 /** mid's SSA builder for an IR without value types: parameters are plain, and a variable read before any write is undefined */
-class RegSsa extends SsaBuilder {
-  override newBlock(name: string): Block {
+class RegSsa extends VariableSsa {
+  newBlock(name: string): Block {
     const blk = this.b.block(name) as Block;
     this.adopt(blk);
     return blk;
@@ -60,18 +60,8 @@ class RegSsa extends SsaBuilder {
     this.varParams.set(p, x);
     return p;
   }
-  override zeroOf(x: number): V {
-    let z = this.zero.get(x);
-    if (z) return z;
-    const b = this.b as B;
-    const here = b.current as Block;
-    const term = this.entry.terminator;
-    if (term) b.before(term);
-    else b.at(this.entry);
-    z = b.oddball('undefined') as V;
-    b.at(here);
-    this.zero.set(x, z);
-    return z;
+  override initialValue(): V {
+    return (this.b as B).oddball('undefined') as V;
   }
 }
 
@@ -444,7 +434,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     let splits = 0;
     /** inside a try range, an op that can throw catches into the pending exception, and the block ends after it with a
      * branch to the handler (design §5.2); the translations build ops through this */
-    const b = new Proxy(raw, {
+    const b = f.handlers.length === 0 ? raw : new Proxy(raw, {
       get(target, p) {
         const x = Reflect.get(target, p, target);
         if (typeof x !== 'function') return x;
@@ -467,7 +457,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     let handlerFrom = 0;
     const frame = f.resumeKind ? params.pop() : undefined;
     const argv = readsArgv ? params.pop() : undefined;
-    const ssa = new RegSsa(raw as AnyBuilder, new Array(FIRST_PARAM + P + f.registerCount).fill('i32'));
+    const ssa = new RegSsa(raw as AnyBuilder);
     let cur = raw.current as Block;
     const at = new Map<number, number>(f.instrs.map((i, k) => [i.offset, k]));
     const blocks = new Map<number, Block>();

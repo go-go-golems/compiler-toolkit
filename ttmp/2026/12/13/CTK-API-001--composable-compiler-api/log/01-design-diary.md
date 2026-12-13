@@ -179,3 +179,7 @@ Read docs.ts, stages.ts, the final cases in definitions.test.ts and the browser 
 ### Technical details
 
 The test verifies immediate reference release and lazy recomputation. It does not claim that an external holder of a compiled program releases memory.
+
+### Verification and publication
+
+Commit `082f4d5` contains the choices and graph retention changes. [The final definition gate](../sources/choice-release.txt) passed all 18 items. It includes 66 toolkit cases in each mode, the two JS session tests in each mode, JS type checking, distribution checks and QuickJS. Closed nznw and the ticket. Published *Defining passes and reusing specialization across compiler experiments* to go-go-parc and verified the remote tip `7f5f682`. The two preceding JS restructuring reports are in `29ec059`. Their distributed verdicts are still tracked independently.

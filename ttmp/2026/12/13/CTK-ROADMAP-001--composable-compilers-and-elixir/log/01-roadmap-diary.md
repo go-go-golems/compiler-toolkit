@@ -237,3 +237,62 @@ Heads at creation were `5a1ba7a`, `67af5d7` and `9fbd6b1`. The main branch was n
 ### Review state
 
 The user followed up with “no need to draft them, open them”. I marked [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92), [#93](https://github.com/go-go-golems/compiler-toolkit/pull/93) and [#94](https://github.com/go-go-golems/compiler-toolkit/pull/94) ready for review. A separate metadata fetch confirmed state open and draft false for all three. Their base branches and commits stayed unchanged. The isolated workbench branch passed all 31 focused items. No merge was requested.
+
+## Step 7. Backfill the cross-ticket commit record
+
+I audited the ticket diaries against the local commits since the merged baseline. The individual entries cover implementation and debugging. Some closing commits were missing from their own histories, and the branch tips in GitHub differ from the implementation history. This index separates those two records.
+
+### Prompt Context
+
+**User prompt (verbatim)** “commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill). backfill diary if necessary. always diary”
+
+I understand this to cover investigation and failures as well as completed milestones. A reviewer should be able to resume a ticket from the evidence in the repository.
+
+### What I did
+
+I compared `git log --reverse --oneline 1aa481b..HEAD` to the dated ticket diaries, checked the three GitHub PR states, and read the running gate logs without staging incomplete output.
+
+### Why
+
+The ticket diaries carry the commands and diagnostics. One chronological index also explains why a local fix can exist without appearing in the review stack.
+
+### What worked
+
+| Work | Local commits in order | Report in go-go-parc |
+|---|---|---|
+| Executable Elixir and architecture baseline | `14aaef4`, `5a1ba7a` | `179f20b` |
+| JS import and emission | `d0971e3`, `124a63b` | `29ec059` |
+| JS profiling, compilation and measurement | `84eed23`, `694604c`, `059beae`, `94b68f2`, `a515ddc` | `29ec059` |
+| Composition and JS sessions | `1bbcbdd`, `3d121ea`, `082f4d5`, `38fb680` | `7f5f682` |
+| Workbench | `513f672`, `8f408a3` | `e541449` |
+| Publication record | `0eb32fc`, `3f146f0` | See the reports above |
+| Shared algorithms and toolkit IR | `e990150`, `68d35d7`, `f249808`, `328a7b1` | `3037ff0`, corrected in `6fa1fcb` |
+| Mid and execution | `32d68ef`, `4bb1148`, `20d13ea` | `8f71528` |
+
+### What didn't work
+
+No new failures during the audit. The STD diary Step 5 records the previously observed SSA regression and its repair. The Mid diary Step 3 covers the missing Wasm input and successful repeat.
+
+### What I learned
+
+The distributed checks outlive individual commits. A gate result applies to its submitted snapshot. I will keep checkpoint results with the original tickets.
+
+### What was tricky to build
+
+The local history interleaves the workbench and toolkit changes. The isolated PR #94 tree has its own 31-item workbench verdict. It excludes subsequent shared compiler work.
+
+### What warrants a second pair of eyes
+
+Check the PR base before merging each dependent branch. GitHub returned three open results for `is:pr is:open draft:false` in this repository. The local main branch remains unpublished.
+
+### What should be done in the future
+
+Continue with the RTQ checker and runtime layout boundary. Record the pending remote outcomes in their own ticket logs.
+
+### Code review instructions
+
+Use Step 6 for the three GitHub heads. Use this table to follow the compiler worktree. Read the ticket's failure and verification sections before interpreting a check as conclusive.
+
+### Technical details
+
+Open requests at the audit were `r4990` and `r5002` for JS emission, `r5020` for JS optimization and `r5095` for the shared changes. The local Mid repeat ran 134 items successfully. The untracked file `apps/Untitled` is outside this work.

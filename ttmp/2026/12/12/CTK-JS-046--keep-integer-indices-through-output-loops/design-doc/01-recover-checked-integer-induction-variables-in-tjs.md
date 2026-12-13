@@ -15,6 +15,8 @@ RelatedFiles:
       Note: Local TJS rewrite and bailout sinking
     - Path: repo://apps/js/src/whole.ts
       Note: Integer index lowering
+    - Path: repo://apps/js/test/induction.test.ts
+      Note: Loop counter and side entry regression graph
 ExternalSources: []
 Summary: Recover a checked integer loop counter for direct keyed access while preserving overflow and bailout semantics.
 LastUpdated: 2026-12-12T20:24:53.181591599-05:00

@@ -74,3 +74,61 @@ Read design section 2, then `retype.ts`, `whole.ts:2073–2085` and the retained
 ### Technical details
 
 The starting revision is `61e0f96`. No builds or test jobs launched here. The measured 7.35% is the self cost of the entire function.
+
+## Step 2 — Recover the counter at the header and preserve the checked exit
+
+I added a rule before local retyping in `apps/js/src/retype.ts` and a focused TJS graph in `apps/js/test/induction.test.ts`. It handles a forwarded initial value and deliberately includes a second incoming edge in the negative cases. The implementation is ready for the coordinator's validation.
+
+### Prompt Context
+
+**User prompt** See step 1.
+
+**Assistant interpretation** Treat an integer checked after increment as an integer on the next iteration, while preserving the full numeric value and program state when a check fails.
+
+**Inferred user intent** Address the conversion sequence in the observed output loop and other programs with the same structure.
+
+**Commit (design)** `2ef9273` — “CTK-JS-045: design fresh array initialization and CTK-JS-046 loop retyping”.
+
+### What I did
+
+- Read the feature-test playbook, the toolkit guide on block arguments and edge mutation, and the existing `simplify` and `sinkStates` implementations. The retained profile shows a direct arithmetic result guard, followed by the exact widening of its integer result.
+- Added `integerIndices`. It recognizes checked double addition or subtraction with a signed integer constant and an indexed use of the same header parameter. Each incoming edge must derive from an explicit `int32_to_float64`, possibly forwarded through a chain of single-edge block parameters. A visited set terminates cycles. Resume entries, cold blocks and OSR versions are excluded.
+- Replaced the incoming operands with their exact signed integer sources, changed the header representation and restored an exact double view for other users. Keyed accesses take the integer operand. The original conversion guard becomes a checked arithmetic operation at the same position. Existing state sinking can reconstruct the exact sum in the continuation.
+- Added one graph fixture with an optional heap read and executable arithmetic path. It checks an integer key, completion for a fractional limit, overflow at the signed boundary with the original value passed for resumption, and rejection of fractional and negative-zero seeds carried over another edge.
+- Ran `git diff --check -- apps/js/src/retype.ts`. The coordinator owns compilation, all test invocations and benchmark runs.
+
+### Why
+
+Changing `numberTypes` would require excluding paths that are still present when it runs. The retyping pass sees the graph after speculative exits and can use the already established integer fact. The array access lowering is already able to consume it.
+
+### What worked
+
+The toolkit provides block parameters, `ARG_REP`, `setEdge`, `setArg` and `replaceWith`. No shared toolkit or Mid edits were needed. The whitespace check passed. Validation of the changed execution remains pending at this checkpoint.
+
+### What didn't work
+
+Source searches for example tests guessed filenames that do not exist. `sed -n '1,88p' apps/js/test/osr.test.ts` printed `sed: can't read apps/js/test/osr.test.ts: No such file or directory`. `sed -n '1,140p' apps/js/test/iteration.test.ts`, `sed -n '1,95p' apps/js/test/ssr-output.test.ts` and `sed -n '1,110p' apps/js/src/front/index.ts` produced the same diagnostic for their respective paths. The relevant examples were `test/map-effects.test.ts` and `test/retype.test.ts`. The public JS entry point is `src/index.ts`.
+
+### What I learned
+
+The toolkit deduplicates predecessor blocks. A conditional can still carry two different values to one destination. The proof inspects actual edges and rejects a forwarded parameter with more than one possible input.
+
+### What was tricky to build
+
+A guard can overflow after an effectful callback. Moving the guard earlier would change the order of observable effects. The original exact double sum is retained for bailout uses and existing sinking places the reconstruction on the cold path where legal. The edge updates precede changes to other operand uses so that neighboring slots sharing a terminator retain their proper representation.
+
+### What warrants a second pair of eyes
+
+Review whether all incoming sources dominate the selected edges, including a preheader's forwarded value. The test's keyed access is checked structurally because TJS provides no host evaluator for `keyed_load`. The actual workload exercises it in native code.
+
+### What should be done in the future
+
+Compare the optimized key and back edge with the retained profile. Inspect an unexpected guard failure before drawing conclusions from instruction counts or timing.
+
+### Code review instructions
+
+Start in `integerIndices` and `sinkStates` in `src/retype.ts`. Check `test/induction.test.ts` against the graph in design section 2. The coordinator will record test and benchmark commands here.
+
+### Technical details
+
+The rule changes a proven integer representation only. Bounds and presence checks, callback execution, the double loop limit, ordinary double consumers and existing generic resume entries remain in place.

@@ -516,3 +516,51 @@ Review arrayRecipe and literal in whole.ts together with the mixed table test. T
 The successful Crypto control is preserved in 06-crypto-control.json. The complete new receipt will use a different digest.
 
 The final build for this step translated 4,377 functions and emitted 4,376 entries. `batch node --conditions=ctk-source $S/07-table.mjs > $T/sources/07-table.json` measured four clone calls and 1,376 TJS values with generic access versus 16,397 values for the inline-cache expansion. This comparison also changes property lowering. The call counts establish actual selection. Full execution is the independent correctness check.
+
+## Step 11 — Verify every registered benchmark on the corrected binary
+
+The compiler built from f513789 matched all ten entries in the real-program group in tools/bench-js. Three additional package programs and the independent input test also matched. The remaining TypeScript attempt is separate.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Ran `batch node --conditions=ctk-source $S/02-programs.mjs markdown crypto acorn-parse react-ssr unicode richards deltablue navier-stokes splay semver-many picomatch-many cookie-many mustache preact`. Collected the rows with scripts/04-receipt.mjs, which filters earlier compiler digests. Ran `batch bash $S/05-driver.sh` and launched `batch node --conditions=ctk-source $S/02-programs.mjs typescript`.
+
+### Why
+
+Keep the evidence for the registered group independent of a much larger experimental compiler application.
+
+### What worked
+
+The command returned zero. All 14 completed rows have compilerSHA 2561d24e… and reference v22.23.5. The Markdown-it run emitted 10,953,939 bytes of assembly and ran all the way to matching HTML. The malformed source driver returned the expected syntax error and rejected incomplete assembly.
+
+### What didn't work
+
+No failure in this matrix subset. No claims about the incomplete TypeScript attempt.
+
+### What I learned
+
+The mixed-array correction reached the initializer that the original all-static implementation missed. Completion and exact stdout were measured. The experiment cannot attribute elapsed time to a particular pass.
+
+### What was tricky to build
+
+The helper collects partial receipts safely by matching compiler identities. Prior test results stay in 04-streaming.json.
+
+### What warrants a second pair of eyes
+
+Assess TypeScript separately and complete the report.
+
+### What should be done in the future
+
+Read design-doc/03, compare the results table against sources/06-final.json and inspect the three status fields and Node output for each case.
+
+### Code review instructions
+
+The 16,837,136-byte native compiler is separate from the 2,265,136-byte Acorn target and the 1,974,688-byte React SSR target. RSS refers to compilation, not target execution.
+
+### Technical details
+
+undefined

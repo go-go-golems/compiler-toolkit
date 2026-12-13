@@ -23,7 +23,7 @@ Keep this list current as each program reaches a new stage. For each new blocker
 ## Confirmed compiler work
 
 - [x] **Exception handling without Proxy.** Acorn and TypeScript produced `uncaught ReferenceError: Proxy is not defined` before lowering. The first driver then handed that text to the assembler. `translateFunction` in `apps/js/src/translate.ts` previously created a Proxy for functions with handlers. Commit 8049a4f wraps the operations listed in `apps/js/src/ir.ts` under `THROWING`. The native catch test exercised both paths under GC stress. Acorn now matches Node and the separate TypeScript check remains below. A general Proxy implementation is unnecessary for this use if those checks pass.
-- [ ] **Compiler diagnostics and failure status.** `RunMain` in `apps/js/runtime/js.rtq` prints uncaught exceptions on stdout and can return success. Commit 8049a4f catches compiler errors, writes diagnostics on stderr and checks for empty output in the launcher. Verify malformed input through the command-line driver. Ensure the driver exits unsuccessfully before the linker, without presenting a stale target as a new build. Record any remaining direct-host limitation separately.
+- [x] **Compiler diagnostics and failure status.** `RunMain` in `apps/js/runtime/js.rtq` prints uncaught exceptions on stdout and can return success. Commit 8049a4f catches compiler errors, writes diagnostics on stderr and checks for empty output in the launcher. scripts/05-driver.sh verified that a syntax error stops before linking even when RunMain returns normally. Use the shell driver to check completion.
 - [x] **Runtime input.** a876177 provides opt-in `readStdin` with UTF-8 decoding across reads. The test caught a temporary string violating `VerifyString`. Raw scratch space and representation selection fixed it. The targeted native test passed under forced collection.
 
 ## Language gaps observed while building the compiler
@@ -45,7 +45,7 @@ Both diagnostics below concern interpreter helpers bundled into the compiler. No
 - [x] Verify the generic calling convention and precise roots across a protected call. The targeted test used collection and verification at every allocation.
 - [x] Compare Acorn and React SSR with Node. Both passed with the same compiler and neither printed any refusal.
 - [ ] Complete the other eight registered programs and the four APPS-001 packages.
-- [ ] Exercise an invalid source through the shell driver. It must reject incomplete output before linking.
+- [x] Exercise an invalid source through the shell driver. It must reject incomplete output before linking.
 
 The compiler fingerprint and results are in sources/04-streaming.json. A complete output comparison uses matching compilerSHA values and scripts/02-programs.mjs. Keep the source digests, exit statuses, diagnostics and RSS with each row. Review design-doc/01 for the change in representation and design-doc/03 for the report.
 
@@ -55,3 +55,9 @@ The compiler fingerprint and results are in sources/04-streaming.json. A complet
 - [x] Preserve nested array identities by materializing the image data on each evaluation. Exercise double, tagged and holey elements with GC verification.
 - [x] Partition eligible declarations and literal properties before scope allocation. Test mutable captures, declaration order, function names and writes to the original binding.
 - [ ] Rebuild and measure the full target matrix. Preserve the results by compiler hash. The first streaming compiler stopped part way through the Markdown-it and TypeScript initializers by operator intervention.
+
+## Corrected mixed-array build at f513789
+
+- [x] Confirm in TJS that Markdown-it uses array recipes even with object and computed rows. See sources/07-table.json.
+- [x] Verify all ten registered programs, the independent Unicode probe and Mustache, Preact and Markdown-it. All 14 passed with compiler 2561d24e and the pinned v22.23.5 script-mode reference.
+- [ ] Check the remaining TypeScript result separately. Inspect the emitted diagnostics even if the output matches.

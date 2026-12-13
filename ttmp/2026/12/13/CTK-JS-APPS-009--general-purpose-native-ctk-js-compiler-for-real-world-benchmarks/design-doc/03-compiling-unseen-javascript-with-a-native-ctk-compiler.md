@@ -126,7 +126,7 @@ The smallest change to the original backend would have emitted one machine funct
 
 ## Module identity before body emission
 
-`streamProgram` in `apps/js/src/whole.ts:2292` creates a runtime and an image. The image contains the JS objects, strings, builtin functions and shared function information needed at startup. A closure created during execution holds a reference to this information and its own lexical context. The record includes the JS name, formal parameter count, flags and a function-table index.
+`streamProgram` in `apps/js/src/whole.ts:2302` creates a runtime and an image. The image contains the JS objects, strings, builtin functions and shared function information needed at startup. A closure created during execution holds a reference to this information and its own lexical context. The record includes the JS name, formal parameter count, flags and a function-table index.
 
 The compiler reserves all user function indices before generating a single user body. Consider a call to `later` in a function `read`, where the declaration of `later` comes second. The compiler knows the uniform signature and how to create the closure. The assembler resolves the code label when it processes the complete output. Neither function's graph has to stay live to resolve the other one's name.
 
@@ -290,3 +290,52 @@ The script computes 42. The shell command leaves both the assembler text and the
 The initial runner used `node input.js` from a directory inside an ES module package. Octane Crypto contains an assignment to `setupEngine` without a declaration. A strict ES module rejects the assignment. The reference failed before CTK ran. `tools/bench-js/js/node-run.cjs` uses `vm.compileFunction` and invokes the resulting function with an undefined receiver. This is the source convention used by CTK. Under that convention the benchmark executes successfully. The corrected runner uses Node v22.23.5 and compares output bytes after checking the process status.
 
 Replaying an old result requires verifying both the source hash and the actual compiler. The first set of streaming results included a Unicode test, nine registered workloads and two package programs that successfully ran. A separate control verified Crypto after the reference correction. No result from an older binary is counted in the final matrix. The helper `04-receipt.mjs` labels a record pending whenever its compiler digest differs.
+
+## Results for the installed compiler
+
+The build at `f513789` produced a 16,837,136-byte shared object. Its SHA-256 digest is `2561d24e075e234158ff1d5d96da8b225367e1e80e5278b60ccdfbf088dd702e`. The source frontend reported 4,377 functions, and whole-program lowering reported 4,376 compiled entries. Both numbers describe the compiler bundle. They include code for the compiler itself, independently of the number of functions in a submitted application.
+
+Two diagnostics are worth preserving. The interpreter's `ctor` helper in `apps/js/src/classes.ts:29` uses `new.target` in an ordinary function. Source compilation refuses this occurrence. Class constructor syntax already follows a separate frontend rewrite. The interpreter's async iterator adapter `unwrap` in `apps/js/src/ir.ts:319` requires resumable execution. The whole-program lowering rejects this body. The compiler can compile programs without executing either interpreter helper. These observations do not establish general support for ordinary `new.target` expressions or suspension.
+
+The following rows are correctness runs. An application passes when the native compiler writes complete assembly, the system linker accepts it, the native target exits successfully and stdout agrees byte for byte with the pinned reference. The function count comes from the source frontend in the native process. The assembly includes runtime code, tables and initial data. ELF size measures the linked target shared object, excluding the separate host and its support library.
+
+| Input | Source bytes | Functions | Assembly bytes | ELF bytes | Compiler RSS in KiB | Node comparison |
+|---|---:|---:|---:|---:|---:|---|
+| unicode | 65,580 | 1 | 5,102,700 | 952,472 | 2,082,304 | Match |
+| richards | 18,198 | 49 | 5,459,183 | 1,017,368 | 2,082,816 | Match |
+| deltablue | 28,130 | 85 | 5,672,937 | 1,060,920 | 2,082,560 | Match |
+| navier-stokes | 15,716 | 46 | 6,367,062 | 1,168,704 | 2,082,560 | Match |
+| splay | 13,829 | 30 | 5,378,140 | 1,003,712 | 2,082,560 | Match |
+| crypto | 50,331 | 142 | 9,483,010 | 1,728,576 | 2,082,688 | Match |
+| acorn-parse | 505,784 | 367 | 11,324,508 | 2,265,136 | 2,082,688 | Match |
+| react-ssr | 302,609 | 372 | 10,710,062 | 1,974,688 | 2,082,560 | Match |
+| semver-many | 70,024 | 169 | 6,746,760 | 1,275,864 | 2,082,560 | Match |
+| picomatch-many | 55,739 | 73 | 6,364,741 | 1,199,320 | 2,082,432 | Match |
+| cookie-many | 7,266 | 14 | 5,322,067 | 994,368 | 2,082,560 | Match |
+| mustache | 16,477 | 47 | 5,448,194 | 1,021,320 | 2,082,432 | Match |
+| preact | 26,684 | 54 | 6,375,044 | 1,185,664 | 2,082,560 | Match |
+| markdown | 253,361 | 297 | 10,953,939 | 2,075,640 | 2,082,688 | Match |
+
+The ten registered programs cover five Octane tasks and five package tasks. Acorn produced the same syntax-tree census, including the same node counts. React SSR produced the checksum `5179 2944188655` at check size. Mustache, Preact and Markdown-it produced their expected rendered text. The Unicode probe is independent of the application count. None of these diagnostics listed a skipped target function.
+
+The compiler build process peaked at 13,147,220 KiB, about 12.54 GiB. It ran in Node and built the compiler itself. The compiler processes for the rows above each peaked near 1.99 GiB RSS. A copying collector reserves two 1,008 MiB regions. The remaining 32 MiB below the signed 2 GiB boundary accommodate static data, the root stack and collector metadata in this build. A high-water mark close to the size of both regions is consistent with touching them over the course of several collections. RSS alone cannot identify the live objects at a given collection.
+
+A second cost is visible in file sizes. The one-function Unicode probe generated a 952,472-byte shared object. This path compiles the runtime with its table of builtins intact. The original whole-program optimizer can perform reachability pruning using all the graphs at once. The baseline trades that information for the ability to release those graphs. Earlier results for an optimized, pruned target cannot be applied to the streaming baseline.
+
+## Evidence and review order
+
+The ticket stores small, inspectable receipts. The generated assembler files, native binaries and source bundles stay in the worktree. Source locations below refer to the implementation at `f513789`.
+
+| Question | Starting point |
+|---|---|
+| What did the first compiler do? | `sources/01-first-probes.json` and `sources/02-rebuild.json` |
+| Which compiles were interrupted? | `sources/03-interrupted.json` and `sources/04-streaming.json`, together with diary steps 5 and 9 |
+| Which helpers were introduced? | `scripts/06-initializers.mjs`, `sources/05-initializers.json` and `apps/js/src/front/outline.ts:82` |
+| What does the native host read? | `apps/js/runtime/stdin.rtq:4` and `apps/wasm/src/native/wasi-host.c:356` |
+| Where does a body become temporary? | `apps/js/src/whole.ts:2302` and `apps/js/src/rtq/lib.ts:190` |
+| What keeps tagged values valid? | `apps/js/src/rtq/gc.ts:231` and `packages/mid/src/opt/gcroots.ts:167` |
+| Which code writes the machine instructions? | `packages/backend/src/compile.ts:138` and `packages/backend/src/x64/module.ts:188` |
+| Did the literal transformation run? | `sources/07-table.json` and `apps/js/test/stream-program.test.ts` |
+| Did one compiler match Node? | `sources/06-final.json`, `scripts/02-programs.mjs` and `scripts/oracle.mjs` |
+
+A reviewer can start with the small native tests before attempting the full build. The input test uses the actual WASI reader. The streaming test first runs the compiler under Node to isolate the code generation algorithm, then runs the resulting native program. The application matrix exercises an additional layer by running the compiler itself as native code. Each layer narrows the possible explanation for a failure.

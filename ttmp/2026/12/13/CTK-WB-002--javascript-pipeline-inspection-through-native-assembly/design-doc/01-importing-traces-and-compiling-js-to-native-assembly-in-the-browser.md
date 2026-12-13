@@ -58,6 +58,12 @@ Save the optimizer flag with the project. Apply profiling as a one-shot compiler
 
 The user also pointed to QJS Bench's listings. The archive's `web-src/assemble.py` credits Form Skate for its visual language. It bundles a separate dock and two patched QuickJS Wasm engines. This work keeps the IR Workbench-derived shell. Prefer the existing virtual list, measure result and opcode columns from the current snapshot, and emphasize opcode families. A plain syntax highlighter could not align values with result-free instructions. Retain the original strings for diffing and use only toolkit-recorded origins for the operation sequence. QuickJS's pass alignment infers matches between opcode streams. There is no need for that approximation when the toolkit already supplies value provenance.
 
+## Reading a whole-program RV32 listing
+
+For JS compiled through `compileRv32Mid`, use `emitModule`'s paired function and allocation records with the assembler's relocated symbol table. Subtract the link base for a code-relative offset. A simple name substitution in the text loses frame sizes and fails to account for compressed instructions. Keep raw assembly and machine bytes intact. Provide the workbench with per-label metadata and notes on listing rows. The existing JSON capture can include these records without the binary.
+
+Default to the selected function, with a whole-module switch for startup and runtime inspection. Preserve module line numbers and follow the function selector in either view. Use the backend's helper signatures and trap messages. Keep comments independently switchable. This provides useful names at function granularity. Full debugger source stepping would require line mappings carried through native emission.
+
 ## Later
 
 - RV32 execution requires a runtime host and its own correctness gate.

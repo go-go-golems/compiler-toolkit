@@ -107,7 +107,20 @@ function listing(value: unknown, target: string): Listing {
     const n = object(value);
     notes[index(Number(key), count)] = { help: text(n.help), loc: n.loc === undefined ? undefined : text(n.loc) };
   }
-  return { target, text: body, ms: number(o.ms), index: entries, notes, trace: trace(o.trace) };
+  let symbols: Listing['symbols'];
+  if (o.symbols !== undefined) {
+    const table: NonNullable<Listing['symbols']> = Object.create(null);
+    for (const [key, value] of Object.entries(object(o.symbols))) {
+      const start = index(Number(key), count);
+      const s = object(value);
+      const end = index(s.end, count + 1);
+      const name = text(s.name);
+      requireField(start < end && entries[name] === start, 'function range');
+      table[start] = { name, end, offset: index(s.offset) };
+    }
+    symbols = table;
+  }
+  return { target, text: body, ms: number(o.ms), index: entries, notes, symbols, trace: trace(o.trace) };
 }
 
 export function decodeCapture(json: string): Capture {

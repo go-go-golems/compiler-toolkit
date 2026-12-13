@@ -15,6 +15,8 @@ RelatedFiles:
       Note: Data-only validation
     - Path: repo://apps/workbench/src/js/pipeline.ts
       Note: Native lowering and function identity
+    - Path: repo://apps/workbench/src/rv32-listing.ts
+      Note: Backend symbols and comments
     - Path: repo://packages/workbench/src/page/instruction.ts
       Note: Aligned IR and value origins
 ExternalSources: []
@@ -325,3 +327,59 @@ Review `sources/live2.txt`, `sources/listings2.txt`, `sources/layout2.txt` and t
 ### Technical details
 
 `npm run -s capture -w apps/workbench -- ../js/corpus/fib.js dist/fib-a64.json --script --fn fib --fn main --target a64 --no-opt` produced the script artifact. `npm run -s gate -- checkpoint --base 39f7e27 --no-supersede --suites test/apps/workbench,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench,test/tools/gate,typecheck/tools/gate,typecheck/apps/js,test/apps/js,ladder/js,bench-js,bench-js-programs,stress/js-gc` submitted r4903 with 1,119 items.
+
+## Step 7. Separate a JS function from RV32 runtime code
+
+The user asked:
+
+> what is all the riscv32 assembly that's generated for such a small twice function, and can we add debug symbols and other comments to it to make it more readable?
+
+During the gate run the user also asked:
+
+> can you forward the gate dashboard in a tmux?
+
+The browser verification record landed in `487e38c`.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Counted functions, labels, directives and instruction lines in the generated RV32 listing. Used the RV32 emitter's ordered functions and allocation stats, the assembler's resolved symbols, and the exported helper and trap tables. Kept machine code and assembly unchanged. Added a Function and Whole module selector and comments in Output, plus symbol range validation in JSON import.
+
+### Why
+
+A small direct function was hard to identify in the surrounding whole-program output. A name alone misses the extent of the function. Instructions can change size during relaxation, so deriving byte offsets by counting lines would be misleading.
+
+### What worked
+
+The unprofiled example listed 269 functions and 168,228 lines. The 27 instruction lines of `f268` include frame setup, checks, helper calls, cold paths and return. `main#call` had folded the result to 42. `task/pipeline` and both workbench type checks passed. The profiled JSON with symbol metadata and comments measured 4,594,522 bytes.
+
+### What didn't work
+
+The unquoted `tmux has-session -t =ctk-gate-dashboard` probe failed with `zsh:1: ctk-gate-dashboard not found`. Quoting the exact name fixed expansion. An unquoted curl argument failed with `zsh:1: no matches found: http://127.0.0.1:8731/api/state?window=1h`. The quoted URL returned live job data. The gate dashboard remains available through the requested tmux session.
+
+### What I learned
+
+`emitModule` appends functions and stats together. `printAs` emits one line per entry in `Func.code`, including block labels. The image stores symbol offsets relative to its code base. The compiler has no DWARF line program for these instructions.
+
+### What was tricky to build
+
+Output now renders a window onto the original listing. Translating the index for the gutter, highlights, notes and jumps consistently avoids looking up the wrong instruction. JSON import verifies the line range against the associated function index.
+
+### What warrants a second pair of eyes
+
+Review `rv32-listing.ts`, especially address provenance and trap names. No assignment of a source line to an individual native instruction is inferred. Verify the captured and live views both jump to `twice#direct`.
+
+### What should be done in the future
+
+The user's resumable-optimizer follow-up was explicitly a question. No server or session implementation was added. The natural home is CTK-API-001 over `tk.graph` with JS and Typed as clients.
+
+### Code review instructions
+
+Follow the value returned by `backends.compileRv32` through `src/js/pipeline.ts`, then inspect the JSON decoder and the Output view in `packages/workbench`.
+
+### Technical details
+
+`tmux new-session -d -s ctk-gate-dashboard 'npm run -s gate -- dashboard'` forwarded the read-only page to `http://127.0.0.1:8731/`. A local GET returned HTTP 200. `npm run -s gate -- test --here --base 39f7e27 --suites task/pipeline,typecheck/apps/workbench,typecheck/packages/workbench` verified assembly and capture metadata.

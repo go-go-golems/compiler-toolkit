@@ -27,3 +27,7 @@ Added the shared JS native producer, browser host and Node capture command. The 
 ## 2026-12-13
 
 2f77b30 aligned the listings and added the operation trail. All local Chromium checks passed. Submitted the remote checkpoint as r4903.
+
+## 2026-12-13
+
+Added RV32 function scope, code offsets and switchable comments to live and captured JS. Chromium passed both origins.

@@ -77,6 +77,8 @@ async function inspectCapture(label: string, page: Page): Promise<void> {
     const line = steps[i].ir.lines.find(l => l.lineage && l.loc);
     await w.select('tjs', 'twice', line.ref);
     const ok = w.S.lineage?.ref === line.ref && document.querySelector('[data-jump]')?.value === 'twice' &&
+      document.querySelector('[data-scope=function]')?.classList.contains('on') &&
+      document.querySelector('.asm-comment')?.textContent.includes('twice#direct') &&
       document.querySelector('#compileBtn').disabled && await w.compile() === null && w.targets.length === 2;
     w.open('run');
     w.open('source');
@@ -135,6 +137,23 @@ async function inspectNative(label: string, page: Page): Promise<void> {
       output.trace.stages.some(st => st.name === 'record profile') && output.index.twice >= 0 &&
       document.querySelector('[data-jump]').value === 'twice' && steps.some(st => st.group === 'mid' && st.stage !== 'lower');
   })()`), `${label}: profiled RV32, aligned IR, opcode trail, Mid passes, CFG, historical lineage and assembly jump`);
+  check(await page.eval(`(() => {
+    const output = workbench.S.outputs.get('rv32');
+    const symbol = output.symbols[output.index.twice];
+    const height = () => document.querySelector('[data-jump]').closest('.tabbody').querySelector('.vl-inner').offsetHeight;
+    const small = height();
+    const named = document.querySelector('.asm-comment').textContent.includes(symbol.name);
+    document.querySelector('[data-comments]').click();
+    const clean = !document.querySelector('.asm-comment');
+    document.querySelector('[data-comments]').click();
+    document.querySelector('[data-scope=module]').click();
+    const all = height();
+    const jump = document.querySelector('[data-jump]');
+    jump.value = 'main#call';
+    jump.dispatchEvent(new Event('change'));
+    document.querySelector('[data-scope=function]').click();
+    return named && clean && all > small && document.querySelector('.asm-comment').textContent.includes('main#call');
+  })()`), `${label}: RV32 function scope, symbol jump, full listing and comment toggle`);
   await run(page);
   await page.waitFor("document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')", 60000);
   check((await termText(page)).includes('42'), `${label}: Run uses Ign with RV32 on screen`);

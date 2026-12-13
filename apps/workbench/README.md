@@ -20,11 +20,17 @@ Open `apps/workbench/dist/workbench-js.html` directly, or use `/workbench-js.htm
 
 Native inspection accepts small function bodies and scripts supported by the JS whole-program compiler. Linked modules use bytecode and Ign. The browser skips object-shape feedback when it cannot distinguish a Proxy safely. For Node feedback or a lighter viewing session, import a saved trace.
 
+### Read RV32 assembly
+
+**Function** isolates the selected entry by default. Select **Whole module** to see the surrounding runtime, startup and call wrappers. The function picker can jump directly to `main#call`, `twice#call` or `twice#direct`. The direct entry contains the arithmetic. Optimizing the caller can fold `twice(21)` to `42` while the separate function still exists.
+
+**Comments** shows the compiler symbol, frame size, named callees, helper signatures and trap explanations. The `code +0x…` address is an offset from the start of the assembled code after compression and relaxation. Gutter numbers always refer to lines of the complete listing. These annotations travel in the JSON capture. The generated image and its ABI are unchanged. The workbench has no instruction-level DWARF line table.
+
 ### Open a Node capture
 
 ```sh
 npm run capture -w apps/workbench -- :twice dist/twice.json --train
-npm run capture -w apps/workbench -- ./input.js dist/example.json --script --fn main --target a64 --no-opt
+npm run capture -w apps/workbench -- ../js/corpus/fib.js dist/example.json --script --fn fib --fn main --target a64 --no-opt
 ```
 
 Paths are relative to `apps/workbench`. Choose a new output file. Target ids are `rv32` (default), `x64` and `a64`. Omit `--script` for a function body. Repeat `--fn` to select functions. By default the command traces `twice` in the built-in example or the project's functions in an input file. `--train` runs trusted input to collect a profile. `--no-opt` skips the Mid optimizer. The backends still perform required lowering.

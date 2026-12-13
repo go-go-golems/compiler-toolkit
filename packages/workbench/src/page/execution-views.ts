@@ -12,7 +12,8 @@ export function executionViews(wb: Workbench): Record<string, View> {
   const V: Record<string, View> = {};
 
   // ---------- Output ----------
-  let outList: VList | null = null;
+  let wholeModule = false;
+  let comments = true;
   V.output = {
     title: 'Output',
     on: ['compile', 'output', 'fn'],
@@ -41,32 +42,63 @@ export function executionViews(wb: Workbench): Record<string, View> {
       const lines = o.text.split('\n');
       const fns = Object.keys(o.index).sort();
       const lang: Lang = S.target === 'wasm' ? 'wat' : 'asm';
-      const start = S.fn && o.index[S.fn] !== undefined ? o.index[S.fn] : -1;
-      el.innerHTML = `<div class="tabbody col"><div class="toolbar">${seg}<select data-jump title="Go to a function">${['<option value="">function…</option>', ...fns.map(f => `<option ${f === S.fn ? 'selected' : ''}>${esc(f)}</option>`)].join('')}</select><span class="sp"></span><span class="dim">${lines.length.toLocaleString('en')} lines${o.binary ? ` · ${bytes(o.binary.length)}` : ''} · ${ms(o.ms)}</span></div><div class="vlhost"></div></div>`;
-      wire();
-      outList = new VList(el.querySelector('.vlhost')!, {
-        count: lines.length,
-        line: i => {
-          const note = o.notes?.[i];
-          const code = highlight(lines[i], lang);
-          return note ? `<span title="${esc(note.help)}">${code}</span>${note.loc ? ` <span class="loc">${esc(note.loc)}</span>` : ''}` : code;
-        },
-        onClick: i => {
-          const loc = parseLoc(o.notes?.[i]?.loc ?? '');
-          if (!loc) return;
-          S.file = loc.file;
-          S.loc = loc;
-          wb.open('source');
-          wb.emit('source', 'loc');
-        },
-        gutter: i => String(i + 1),
-        cls: i => (i === start ? 'hl' : ''),
-        at: start >= 0 ? start : undefined,
-      });
-      el.querySelector<HTMLSelectElement>('[data-jump]')!.onchange = e => {
-        const f = (e.target as HTMLSelectElement).value;
-        if (f && o.index[f] !== undefined) outList!.scrollTo(o.index[f], false);
+      const draw = (fn: string) => {
+        const start = Object.hasOwn(o.index, fn) ? o.index[fn] : -1;
+        const symbol = o.symbols?.[start];
+        const single = symbol && !wholeModule;
+        const first = single ? start : 0;
+        const last = single ? symbol.end : lines.length;
+        const display = symbol
+          ? `<div class="toolbar">
+               <div class="seg sm"><button data-scope="function" class="${single ? 'on' : ''}">Function</button><button data-scope="module" class="${single ? '' : 'on'}">Whole module</button></div>
+               <label class="chk"><input type="checkbox" data-comments ${comments ? 'checked' : ''}> Comments</label>
+               <span class="dim">${esc(symbol.name)} · code +0x${symbol.offset.toString(16)} · ${Object.keys(o.symbols!).length} functions in module</span>
+             </div>` : '';
+        el.innerHTML = `<div class="tabbody col"><div class="toolbar">${seg}<select data-jump title="Go to a function">
+          <option value="">function…</option>${fns.map(f => `<option ${f === fn ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>
+          <span class="sp"></span><span class="dim">${(last - first).toLocaleString('en')} lines${o.binary ? ` · ${bytes(o.binary.length)} image` : ''} · ${ms(o.ms)}</span>
+          </div>${display}<div class="vlhost"></div></div>`;
+        wire();
+        const list = new VList(el.querySelector('.vlhost')!, {
+          count: last - first,
+          line: i => {
+            const note = o.notes?.[first + i];
+            const code = highlight(lines[first + i], lang);
+            if (!note) return code;
+            const comment = o.symbols && comments ? ` <span class="asm-comment"># ${esc(note.help)}</span>` : '';
+            const loc = note.loc ? ` <span class="loc">${esc(note.loc)}</span>` : '';
+            return `<span title="${esc(note.help)}">${code}</span>` + comment + loc;
+          },
+          onClick: i => {
+            const loc = parseLoc(o.notes?.[first + i]?.loc ?? '');
+            if (!loc) return;
+            S.file = loc.file;
+            S.loc = loc;
+            wb.open('source');
+            wb.emit('source', 'loc');
+          },
+          gutter: i => String(first + i + 1),
+          cls: i => (first + i === start ? 'hl' : ''),
+          at: start >= 0 ? start - first : undefined,
+        });
+        el.querySelectorAll<HTMLElement>('[data-scope]').forEach(button => {
+          button.onclick = () => {
+            wholeModule = button.dataset.scope === 'module';
+            draw(fn);
+          };
+        });
+        el.querySelector<HTMLInputElement>('[data-comments]')?.addEventListener('change', e => {
+          comments = (e.target as HTMLInputElement).checked;
+          list.redraw();
+        });
+        el.querySelector<HTMLSelectElement>('[data-jump]')!.onchange = e => {
+          const f = (e.target as HTMLSelectElement).value;
+          if (!f || !Object.hasOwn(o.index, f)) return;
+          if (o.symbols) draw(f);
+          else list.scrollTo(o.index[f], false);
+        };
       };
+      draw(S.fn ?? '');
     },
   };
 

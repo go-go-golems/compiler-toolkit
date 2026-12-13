@@ -67,7 +67,8 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
     const start = performance.now();
     const copy = ir.clone();
     const tracer = new Tracer(traceNames, () => target, f => f.module === copy ? 'mid' : target, locate, true);
-    const result: { asm: string; image?: Uint8Array } = tk.instrument(tracer.instruments(), () => target === 'rv32'
+    type Native = ReturnType<typeof backends.compileMid> | ReturnType<typeof backends.compileRv32>;
+    const result = tk.instrument(tracer.instruments(), (): Native => target === 'rv32'
       ? backends.compileRv32(shell, copy, { features: WASM3 })
       : backends.compileMid(shell, copy, { target, features: WASM3 }));
     const backend = tracer.result();
@@ -82,7 +83,7 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
     return {
       target, text: result.asm, index, trace,
       ms: performance.now() - start + stages.reduce((sum, s) => sum + s.ms, 0),
-      ...(result.image ? { binary: result.image } : {}),
+      ...('inspect' in result ? { binary: result.image, ...result.inspect(index) } : {}),
     };
   };
 }

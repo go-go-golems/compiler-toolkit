@@ -6,3 +6,4 @@
 - [x] Import captured snapshots into the existing workbench views without executing input <!-- t:uowg -->
 - [x] Compile to native assembly in the browser with optimization and profiling controls <!-- t:o46q -->
 - [ ] Verify both modes, document operation and record the final checkpoint <!-- t:jpge -->
+- [x] Focus RV32 output on the selected function and add readable symbols, code offsets and optional comments <!-- t:x9as -->

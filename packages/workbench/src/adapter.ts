@@ -114,6 +114,8 @@ export interface OutputResult {
   program?: unknown;
   /** Per-line source positions and hover text, resolved in the compiler worker. */
   notes?: Record<number, { loc?: string; help: string }>;
+  /** Function labels by listing line. end excludes .size, offset is relative to the code base. */
+  symbols?: Record<number, { name: string; end: number; offset: number }>;
   trace: CompileTrace;
   ms: number;
   /** listing lines that begin a function, by name */

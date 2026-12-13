@@ -29,6 +29,19 @@ test('capture a real direct entry, changed IR, provenance and RV32 assembly with
     assert.ok(steps.some(s => s.group === 'mid' && s.stage !== 'lower'));
     assert.ok(snapshots.some(s => s.ir === 'rv32' && s.blocks.length > 0));
     assert.match(data.assembly.text.split('\n')[data.assembly.index.twice], /^f\d+:$/);
+    const { symbols, notes, text, index } = data.assembly;
+    const symbol = symbols![index.twice];
+    assert.equal(symbol.name, 'twice#direct');
+    assert.ok(symbol.offset > 0);
+    assert.match(text.split('\n')[symbol.end], /\.size/);
+    assert.ok(notes![index.twice].help.includes('code +0x'));
+    for (const [i, line] of text.split('\n').entries()) {
+      if (line.includes('call\t__adddf3')) assert.match(notes![i].help, /add two doubles/);
+    }
+    const savedEnd = raw.assembly.symbols[index.twice].end;
+    raw.assembly.symbols[index.twice].end = index.twice;
+    assert.throws(() => decodeCapture(JSON.stringify(raw)), /function range/);
+    raw.assembly.symbols[index.twice].end = savedEnd;
     raw.assembly.index.twice = -1;
     assert.throws(() => decodeCapture(JSON.stringify(raw)), /nonnegative/);
     raw.assembly.index.twice = 0;

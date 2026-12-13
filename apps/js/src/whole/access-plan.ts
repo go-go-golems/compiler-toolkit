@@ -1,5 +1,6 @@
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { feedbackOf } from '../feedback.ts';
+import { MAX_POLYMORPHISM } from '../profile.ts';
 import type { FunctionProfile, MapPath } from '../profile.ts';
 import { isNum } from '../numbers.ts';
 import { Layout } from '../layout.ts';
@@ -15,7 +16,7 @@ type V = AnyValue;
 
 export const ALL_LOAD_KINDS = IC_KINDS.ownField | IC_KINDS.holder | IC_KINDS.constant;
 /** the most entries a site has: V8's polymorphic limit, the profile's (profile.ts MAX_POLYMORPHISM) */
-export const MAX_ENTRIES = 4;
+export const MAX_ENTRIES = MAX_POLYMORPHISM;
 
 /** how a function's property accesses compile: with inline caches (`ics`), and when the program has a profile, the
  * function's entry (`fp`; none: the function never ran in training) choosing each site's entries and kinds */

@@ -3,7 +3,7 @@ import type { AnyValue, Block as TkBlock, Loc, ModuleOf } from '@go-go-golems/co
 import type { IgnIR } from '../ir.ts';
 import { matchProfile } from '../feedback.ts';
 import type { ProfileMatch } from '../feedback.ts';
-import type { Profile } from '../profile.ts';
+import type { WholeOptions } from './program.ts';
 import { isNum, numberTypes } from '../numbers.ts';
 import { Layout } from '../layout.ts';
 import type { NumberTypes } from '../numbers.ts';
@@ -53,12 +53,14 @@ export interface WholeSpeculation {
 /** no types: every value tagged, no direct calls (the first pass, which finds the functions that refuse) */
 const UNTYPED: NumberTypes = { of: () => 'any', callees: new Map(), direct: new Set(), closed: new Set(), params: new Map(), results: new Map(), narrowed: new Map(), guardedCallees: new Map(), hotCalls: new Set() };
 
+type PlanOptions = Pick<WholeOptions, 'profile' | 'ics' | 'tierUpOnEntry' | 'eliminateLoads' | 'osr'> & { types?: boolean };
+
 /** Translate every function of a program to tjs for a whole program. The functions that refuse an op are found first,
  * untyped; then the static number types (numbers.ts) of the others choose every value's representation, and the calls
  * of known callees become direct calls (CTK-JS-013 design-doc/01 §3). `types: false` translates untyped. `profile`: a
  * training run's (profile.ts), whose entries are found for the program's functions by key; the values it narrows
  * (narrow.ts) are speculated (CTK-JS-012 design-doc/01 §5.9). */
-export function speculateWhole(module: ModuleOf<IgnIR>, opts: { types?: boolean; profile?: Profile; ics?: boolean; tierUpOnEntry?: boolean; eliminateLoads?: boolean; osr?: boolean } = {}): WholeSpeculation {
+export function speculateWhole(module: ModuleOf<IgnIR>, opts: PlanOptions = {}): WholeSpeculation {
   const profile = opts.profile ? matchProfile(module, opts.profile) : null;
   const ics = opts.ics ?? true;
   const first = tk.stage('tjs.discover', () => translateAll(module, UNTYPED, profile, UNTYPED, ics, null));

@@ -1,3 +1,5 @@
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { WholeSpeculation } from './plan.ts';
 import type { AnyValue, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { removeDeadFunctions } from '@go-go-golems/ctk-mid';
 import type { MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
@@ -41,16 +43,29 @@ const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'ConstructionStor
 
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
-  const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
+  const plan = speculateWhole(module, opts);
+  return linkWhole(module, plan, opts);
+}
+
+// These rewrites operate on TJS. Dispatch is counted later, when the branch
+// emitter actually selects it. Scan and output require different Mid snapshots.
+function selectTjs(tjs: WholeSpeculation['tjs'], opts: WholeOptions): SsrSelections {
   const selections: SsrSelections = {};
-  if (opts.ssrExperiments?.includes('strings')) selections.strings = guardLiteralChains(tjs);
+  if (opts.ssrExperiments?.includes('strings')) selections.strings = tk.stage('tjs.strings', () => guardLiteralChains(tjs), tjs);
   if (opts.ssrExperiments?.includes('dispatch')) selections.dispatch = 0;
-  if (opts.ssrExperiments?.includes('props')) selections.props = selectProps(tjs);
+  if (opts.ssrExperiments?.includes('props')) selections.props = tk.stage('tjs.props', () => selectProps(tjs), tjs);
   if (opts.ssrExperiments?.includes('iteration')) {
-    selections.iteration = selectIteration(tjs);
-    if (opts.ics !== false) selections.construction = selectConstruction(tjs, MAX_ENTRIES, IC_KINDS.ownField | IC_KINDS.transition | IC_KINDS.double);
+    selections.iteration = tk.stage('tjs.iteration', () => selectIteration(tjs), tjs);
+    if (opts.ics !== false) selections.construction = tk.stage('tjs.construction', () => selectConstruction(tjs, MAX_ENTRIES, IC_KINDS.ownField | IC_KINDS.transition | IC_KINDS.double), tjs);
   }
-  const { m, image, builtins } = wholeRuntime(!!module.meta.strict, opts);
+  return selections;
+}
+
+/** Consumes the plan's TJS. A second link needs its own copy if selections mutate it. */
+export function linkWhole(module: ModuleOf<IgnIR>, plan: WholeSpeculation, opts: WholeOptions): WholeProgram {
+  const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = plan;
+  const selections = selectTjs(tjs, opts);
+  const { m, image, builtins } = tk.stage('js.runtime', () => wholeRuntime(!!module.meta.strict, opts));
   // the shared function infos: one per function a closure names, with its code (a stub when it has none)
   const sfis = new Map<string, number>();
   const bodies = new Map(module.fns.map(f => [f.name, f]));
@@ -100,24 +115,26 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   const { cells, cellsOf, sets } = mapCells(tjs, image, sfiOf);
   const ic = installFeedback(image, icEntries, cells);
   const sigOf = (f: AnyFn): [MidType[], MidType[]] => [(f.meta.reps as Rep[]).map(r => midOf(m, r)), [midOf(m, f.meta.result as Rep)]];
-  for (const f of tjs.fns) {
-    if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
-    m.declare(callName(f.name), [T, T, T, 'i32', 'i32'], [T]);
-    if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
-  }
-  for (const f of tjs.fns) {
-    const w = { selections, sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false, cellsOf, sets };
-    if (!f.meta.direct) {
-      m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
-      continue;
+  const w = { selections, sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false, cellsOf, sets };
+  tk.stage('js.lower', () => {
+    for (const f of tjs.fns) {
+      if (builtins.has(callName(f.name))) throw new Error(`the program's function ${f.name} has the name of a runtime builtin`);
+      m.declare(callName(f.name), [T, T, T, 'i32', 'i32'], [T]);
+      if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
     }
-    m.define(directName(f.name), ...sigOf(f), (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
-    m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, closure, receiver, _newTarget, argc, argv) => defineAdapter(rt, f, closure, receiver, argc, argv));
-  }
+    for (const f of tjs.fns) {
+      if (!f.meta.direct) {
+        m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
+        continue;
+      }
+      m.define(directName(f.name), ...sigOf(f), (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
+      m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, closure, receiver, _newTarget, argc, argv) => defineAdapter(rt, f, closure, receiver, argc, argv));
+    }
+  });
   // _start: the program's function, called with an undefined receiver and no arguments
   const main = module.fns[0]?.name ?? 'main';
   finishImage(m, image, sfiOf(main), counters);
-  const { ir, shell, names } = m.finish();
+  const { ir, shell } = tk.stage('js.finish', () => m.finish());
   // a handler no throwing op reaches any more (a try whose ops the types made unboxed, CTK-JS-013) is not reached in
   // mid either: its block goes, so that it does not use values its missing predecessors would have defined
   const program = new Set(tjs.fns.flatMap(f => [callName(f.name), directName(f.name)]));
@@ -125,13 +142,13 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     if (!program.has(fn.name)) continue;
     removeDeadBlocks(fn);
   }
-  if (opts.ssrExperiments?.includes('scan')) selections.scan = selectScan(tjs, ir);
-  const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
-  if (opts.ssrExperiments?.includes('output')) selections.output = selectOutput(ir, shell);
-  keepRoots(ir, m);
+  if (opts.ssrExperiments?.includes('scan')) selections.scan = tk.stage('mid.scan', () => selectScan(tjs, ir), ir);
+  const pruned = tk.stage('mid.prune-builtins', () => pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys), ir);
+  if (opts.ssrExperiments?.includes('output')) selections.output = tk.stage('mid.output', () => selectOutput(ir, shell), ir);
+  tk.stage('mid.roots', () => keepRoots(ir, m), ir);
   // the inline caches' miss handlers stay calls: each site's cold path calls one, and mid's inliner would copy the
   // handler (and the generic access it makes) into every site, which made React's mid six times larger (CTK-JS-007)
   for (const fn of ir.fns as AnyFn[]) if (IC_MISS_HANDLERS.has(fn.name)) (fn.meta as { noinline?: boolean }).noinline = true;
-  removeDeadFunctions(shell, ir);
+  tk.stage('mid.remove-dead-functions', () => removeDeadFunctions(shell, ir), ir);
   return { ssrSelections: selections, pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites, osr };
 }

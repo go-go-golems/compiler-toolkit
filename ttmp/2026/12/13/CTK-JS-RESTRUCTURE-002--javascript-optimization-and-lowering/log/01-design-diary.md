@@ -7,12 +7,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/src/lower-ops.ts
+      Note: Common arithmetic guards
+    - Path: repo://apps/js/src/runtime-image.ts
+      Note: Runtime providers
+    - Path: repo://apps/js/src/whole/exits.ts
+      Note: Returning exceptions and unconditional exits
+    - Path: repo://apps/js/src/whole/link.ts
+      Note: Ordered phase boundary
+    - Path: repo://apps/js/src/whole/resumes.ts
+      Note: Live arguments, cuts and after-call resumption
 ExternalSources: []
-Summary: "Replace whole.ts with explicit JS planning, specialization, lowering and linking phases."
+Summary: Replace whole.ts with explicit JS planning, specialization, lowering and linking phases.
 LastUpdated: 2026-12-13T10:32:13.741129363-05:00
-WhatFor: "Replace whole.ts with explicit JS planning, specialization, lowering and linking phases."
-WhenToUse: "Resume the design and trace decisions to the source snapshot."
+WhatFor: Replace whole.ts with explicit JS planning, specialization, lowering and linking phases.
+WhenToUse: Resume the design and trace decisions to the source snapshot.
 ---
 
 # Design diary
@@ -130,3 +140,51 @@ Follow the direct native entry import and then start from whole/plan.ts for spec
 ### Technical details
 
 The live gate is `npm run -s gate -- test --here --base 124a63b --suites typecheck/apps/js,typecheck/apps/workbench,js/flow,js/link`. Its full log will be recorded after completion.
+
+## Step 4. Share trap checks while keeping exit policies separate
+
+The first scheduling commit `694604c` passed the [four-part gate](../sources/js-split2.txt) including 12 linking and 24 flow cases in each mode. Extracting common checked arithmetic next removed a second ordering of checks from the two lowerers.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Moved numeric opcode tables and checked arithmetic to `lower-ops.ts`. The host supplies its restart callback. Whole compilation supplies the continuation associated with the last operand. Split exceptions, call ABI and property miss selection from the main visitor. Exposed an internal consuming link step for an existing plan and instrumented the TJS and Mid phase boundaries.
+
+### Why
+
+Overflow examines a result. Integer divide by zero must be detected before the instruction. Sharing this order is useful even though only the whole program uses a generic continuation.
+
+### What worked
+
+The extended checks-off run passed 21 cases including the typed optimizer trace, load-elimination switch, per-image provider test, host integer semantics and both native entry schedules.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 124a63b --suites typecheck/apps/js` reported `src/whole/lower.ts(112,7): error TS2304: Cannot find name 'NOT_NUMBERS'.` and `src/whole/lower.ts(112,64): error TS2304: Cannot find name 'NOT_NUMBER_BUILTINS'.` Removed the redundant local definition of stored after moving it to properties.ts.
+
+### What I learned
+
+Each property site needs the ability to branch to a state or call a throwing builtin. A general insertion API with automatic fallback could silently change which path returns.
+
+### What was tricky to build
+
+The scan selection is before builtin pruning. The output selection requires the pruned function table and the original helper, before root placement and dead-function elimination. Dispatch is decided in the branch emitter.
+
+### What warrants a second pair of eyes
+
+Review `lower-ops.ts` and the two failure callbacks first. Check `whole/exits.ts` for the cold propagation block and active handler.
+
+### What should be done in the future
+
+The x64 and arm64 distributed checkpoint and native benchmark reports are still needed.
+
+### Code review instructions
+
+Use `npm run -s gate -- test --here --base 124a63b --suites typecheck/apps/js,typecheck/apps/workbench,js/link,js/flow` with the ticket gate linked.
+
+### Technical details
+
+Timing request r5015 measures `tools/bench/uu.sh js-restructure2-native bench-js --workloads acorn-parse,react-ssr --builds node,ours-pgo`. The new RSS field is the build process high-water mark. The single compiler build per workload avoids attribution across compiler builds.

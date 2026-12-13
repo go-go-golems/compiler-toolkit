@@ -74,3 +74,25 @@ test("retype.js: node's output with its own profile and with Smis only (overflow
     }
   }
 });
+
+test('the optimizer reports the TJS it mutates and honors the load-elimination option', () => {
+  for (const eliminateLoads of [true, false]) {
+    const steps: string[] = [];
+    const targets = new Set<unknown>();
+    const result = tk.instrument({
+      before(e) {
+        if (e.kind === 'stage' && e.name.startsWith('tjs.') && e.target) {
+          steps.push(e.name);
+          targets.add(e.target);
+        }
+      },
+    }, () => speculateWhole(module, { profile: own, eliminateLoads }));
+    assert.deepEqual(steps, [
+      'tjs.inline', 'tjs.virtualize', 'tjs.split-accesses',
+      ...(eliminateLoads ? ['tjs.eliminate-loads'] : []), 'tjs.retype',
+    ]);
+    assert.equal(targets.size, 1);
+    assert.ok(targets.has(result.tjs));
+    assert.equal(result.maps !== null, eliminateLoads);
+  }
+});

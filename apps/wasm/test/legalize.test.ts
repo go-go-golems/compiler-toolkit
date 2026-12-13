@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runScript } from '../src/spec/runner.ts';
-import { compile } from '../src/runtime.ts';
+import { compile } from '../src/compile.ts';
 import { boundsChecks } from '@go-go-golems/ctk-mid';
 
 for (const [suite, name] of [

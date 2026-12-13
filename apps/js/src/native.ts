@@ -1,5 +1,5 @@
 // native.ts — compiled functions as native code of this machine: mid through ctk-backend to assembler text, the system C
-// compiler to a shared object (apps/wasm's native/build.ts), loaded and called by apps/wasm's spec host over its line
+// compiler to a shared object (ctk-run's native/build.ts), loaded and called by apps/wasm's spec host over its line
 // protocol (`instantiate <id> <path>`, `invoke <id> <hex name> <hex bits>…`, `get <id> <hex name>`). Needs a C compiler;
 // x86-64 or AArch64.
 //
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR, MidType, WasmModule } from '@go-go-golems/ctk-mid';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
 
 /** a native trap: the host's message, and the reason compiled code recorded in its global `abort` (0: none) */
 export class NativeTrap extends Error {

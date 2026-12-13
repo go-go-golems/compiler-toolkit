@@ -35,6 +35,7 @@ interface TestSpec {
  * (`npm run check`) is the workspace's typecheck/ suite */
 const TESTS: TestSpec[] = [
   { ws: 'packages/toolkit', expect: { 'checks-off': at(51), 'checks-on': at(51) } },
+  { ws: 'packages/run', expect: { 'checks-off': at(3), 'checks-on': at(3) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   // CTK-015 phase 4a: the optimizer's tests (opt.test.ts) are here; phase 4b added 10, CTK-018 one
   { ws: 'packages/mid', expect: { 'checks-off': at(55), 'checks-on': at(55) } },
   { ws: 'packages/rv32', expect: { 'checks-off': at(43) } },

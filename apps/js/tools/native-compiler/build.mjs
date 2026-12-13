@@ -2,8 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { compileSource, translate, compileWhole } from '@go-go-golems/ctk-js';
-import { compileToSo } from '@go-go-golems/ctk-wasm/native';
-import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
+import { compileToSo, buildWasiHost } from '@go-go-golems/ctk-run/native';
 import { bundle } from './bundle.mjs';
 
 const out = resolve(process.argv[2]);
@@ -23,9 +22,9 @@ const p = compileWhole(module, { ics: false, stdin: true, gc: { semispace: 1008 
 record.diagnostics.push(...p.rejected);
 record.compiled = p.compiled.length;
 console.log(record);
-writeFileSync(join(out, 'names.json'), JSON.stringify(Object.fromEntries(p.shell.names)));
+writeFileSync(join(out, 'names.json'), JSON.stringify(Object.fromEntries(p.module.names)));
 buildWasiHost(out);
-compileToSo({ module: p.shell, ir: p.ir }, join(out, 'compiler.so'), out, { opt: false, importsThrow: false });
+compileToSo({ module: p.module, ir: p.ir }, join(out, 'compiler.so'), out, { opt: false });
 record.buildPeakKiB = process.resourceUsage().maxRSS;
 writeFileSync(join(out, 'build.json'), JSON.stringify(record, null, 2) + '\n');
 console.log(record);

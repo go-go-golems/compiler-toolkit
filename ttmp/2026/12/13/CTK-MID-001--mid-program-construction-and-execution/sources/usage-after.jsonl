@@ -1,0 +1,9 @@
+{"entry":"@go-go-golems/ctk-run/wasi","inputs":1,"bytes":13918,"bad":[]}
+{"entry":"@go-go-golems/ctk-run/web","inputs":4,"bytes":14282,"bad":[]}
+{"entry":"@go-go-golems/ctk-run/interp","inputs":68,"bytes":30021,"bad":[]}
+{"entry":"apps/workbench/src/run-worker.ts","inputs":4,"bytes":18201,"bad":[]}
+{"stage":"prepared","liveHeapBytes":408296880,"peakKiB":666820}
+{"stage":"wasm","liveHeapBytes":409654584,"peakKiB":785628}
+{"stage":"native","liveHeapBytes":413861504,"peakKiB":892716}
+{"stage":"native","liveHeapBytes":413939392,"peakKiB":894796}
+{"stage":"wasm","liveHeapBytes":414045760,"peakKiB":902704}

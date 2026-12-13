@@ -3,11 +3,7 @@
 // lambdas receive (`module.run(name, args, instance)`), mid's `MidRuntime`: a load reads `ctx.mem0()`, a call goes
 // through `ctx.call`, a frame moves `ctx.stackPointer`. Traps are thrown `Trap`s; a module that cannot be linked throws a `LinkError`.
 
-import { decode } from './binary.ts';
-import { validate } from './validate.ts';
-import { translate } from './translate.ts';
-import type { TranslateOptions } from './translate.ts';
-import { Trap, trap, WASM3, checkParamFacts, funcTypes, funcTypeText, sameFuncType, WasmException } from '@go-go-golems/ctk-mid';
+import { Trap, trap, checkParamFacts, funcTypes, funcTypeText, sameFuncType, WasmException } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, MidProgram, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
@@ -212,12 +208,6 @@ export function invoke(f: FuncInst, args: unknown[]): unknown[] {
   } finally {
     depth--;
   }
-}
-
-export function compile(bytes: Uint8Array, features: Features = WASM3, opts: TranslateOptions = {}): MidProgram {
-  const module = decode(bytes, { features });
-  validate(module, features);
-  return { module, ir: translate(module, features, opts), features };
 }
 
 export class Instance implements MidRuntime {

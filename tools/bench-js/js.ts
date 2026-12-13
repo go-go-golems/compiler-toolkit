@@ -6,14 +6,14 @@
 //   node            node 22.23.5, all of V8's tiers (Ignition, Sparkplug, TurboFan; this node has no Maglev)
 //   node-sparkplug  node --max-opt=1: Ignition and Sparkplug, V8's baseline compiler
 //   node-jitless    node --jitless: Ignition only
-//   ours            the whole program compiled by our native backend, run by apps/wasm's WASI host (ctkc-wasi)
+//   ours            the whole program compiled by our native backend, run by ctk-run's WASI host (ctkc-wasi)
 //   ours-wasm       the whole program as Wasm on node 22.23.5's engine (Liftoff, then TurboFan), fd_write in JS
 //   ign             apps/js's ign interpreter, in node 22.23.5, at a smaller n (the workload's `ign`)
 //   ours-pgo        ours, compiled with the profile of a training run (CTK-JS-014): the workload at its training size
 //                   (`train`, never the timed size) on the ign interpreter, recorded (apps/js's profile.ts)
 //   ours-pgo-wasm   the same as Wasm
 //
-// ours and ours-wasm are apps/js's buildNative and buildWasm, runWhole's builds: mid's optimizer, then the backend.
+// ours and ours-wasm are ctk-run's compileNative and ctk-backend's wasmBinary, runWhole's builds: mid's optimizer, then the backend.
 // Each workload is built in a node process of its own, with a heap of BUILD_HEAP_MB (buildJs, buildWorkload).
 // The node builds run a program as apps/js's capture does (js/node-run.cjs); every node is the one that captures,
 // node v22.23.5, never the machine's. A workload is a kernel (`apps/js/bench/<name>.js`, whose `run(n)` the program
@@ -28,10 +28,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NODE_RELEASE, V8_VERSION, buildNative, buildWasm, capture, captureNode, compileSource, compileWhole, describeMatch, describeProfile, importProgram, recordProfile, translate, writeProfile } from '@go-go-golems/ctk-js';
-import type { BuildInput, Profile } from '@go-go-golems/ctk-js';
+import { NODE_RELEASE, V8_VERSION, capture, captureNode, compileSource, compileWhole, describeMatch, describeProfile, importProgram, recordProfile, translate, writeProfile } from '@go-go-golems/ctk-js';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
+import type { Profile } from '@go-go-golems/ctk-js';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
-import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost, compileNative } from '@go-go-golems/ctk-run/native';
 import { installNode22 } from '../../apps/js/tools/node22.ts';
 import { programSource } from './programs.ts';
 
@@ -211,7 +213,7 @@ export function trainJs(work: string, name: string, train: Size, log: (s: string
 }
 
 /** what a compiled build's compile took (CTK-JS-016 design-doc/01 §4), ms per stage: `compileWhole` (apps/js),
- * `optimizeMid` (mid's optimizer, once for the builds of one compile), then the build's own (buildNative's, buildWasm's:
+ * `optimizeMid` (mid's optimizer, once for the builds of one compile), then the build's own (compileNative's, wasmBinary's:
  * the backend's stages, cc), and the binary's bytes */
 export interface CompileRecord {
   ms: Record<string, number>;
@@ -248,7 +250,7 @@ const sameKind = (b: JsBuild, k: CompileKind): boolean =>
 /** a workload's capture compiled whole (with the profile, when there is one), as what its builds take: its functions
  * and its shell. The rest of compileWhole's result (the ign module, the TJS IR, the image: hundreds of MB for a real
  * program) is gone when this returns; `note` is what the build's log line says of it */
-function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, { wasm, osr, front }: CompileKind): { input: BuildInput; note: string } {
+function compileWholeFor(name: string, cap: { source: string; listing: string }, profile: Profile | null, { wasm, osr, front }: CompileKind): { input: MidProgram; note: string } {
   let program;
   if (front) {
     const r = compileSource(cap.source);
@@ -281,12 +283,13 @@ function compileBuilds(work: string, name: string, size: Size, cap: { source: st
     const file = compiled(work, name, b, size);
     let times: Record<string, number>, bytes: number;
     if (JS_BUILDS[b]!.runner === 'wasm') {
-      const r = buildWasm(input, { optimize: false });
-      writeFileSync(`${file}.wasm`, r.bytes);
-      times = r.times;
-      bytes = r.bytes.length;
+      const start = performance.now();
+      const binary = wasmBinary(input);
+      times = { emit: performance.now() - start };
+      writeFileSync(`${file}.wasm`, binary);
+      bytes = binary.length;
     } else {
-      times = buildNative(input, `${file}.so`, { optimize: false, dir: nativeDir(work) }).times;
+      times = compileNative(input, `${file}.so`, nativeDir(work)).times;
       bytes = statSync(`${file}.so`).size;
     }
     const rec: CompileRecord = { ms: rounded({ compileWhole: whole, optimizeMid: optimized, ...times }), bytes, buildPeakKiB: process.resourceUsage().maxRSS };

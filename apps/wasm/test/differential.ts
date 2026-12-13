@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile, instantiate } from '../src/runtime.ts';
+import { compile } from '../src/compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
 import { Trap } from '@go-go-golems/ctk-mid';
 import { runScript } from '../src/spec/runner.ts';
 import { runScriptNative } from '../src/spec/native.ts';
-import { buildHost } from '../src/native/build.ts';
+import { buildHost } from '@go-go-golems/ctk-run/native';
 import { testOut } from './out.ts';
 
 export type Calls = [fn: string, arg: number][];

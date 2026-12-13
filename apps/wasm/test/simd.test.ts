@@ -22,8 +22,8 @@ import {
 } from '@go-go-golems/ctk-mid';
 import type { Shape, V128, Features } from '@go-go-golems/ctk-mid';
 import { decode } from '../src/binary.ts';
-import { compile, instantiate } from '../src/runtime.ts';
-import { compileWasm } from '../src/compile.ts';
+import { compile, compileWasm } from '../src/compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
 import { compileRv32 } from '../src/rv32/engine.ts';
 import { runScript } from '../src/spec/runner.ts';
 import { I, simd, uleb, v128const, wasm } from './asm.ts';

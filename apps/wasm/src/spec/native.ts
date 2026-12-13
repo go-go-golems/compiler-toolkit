@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { compileWasm } from '../compile.ts';
 import { CompileError, UnsupportedError, v128 } from '@go-go-golems/ctk-mid';
 import type { V128 } from '@go-go-golems/ctk-mid';
-import { hostTarget, linkAll } from '../native/build.ts';
+import { hostTarget, linkAll } from '@go-go-golems/ctk-run/native';
 import type { NativeTarget } from '@go-go-golems/ctk-backend';
 import { FEATURES, messageMatches, parseValue, specDir, v128Matches } from './runner.ts';
 import type { Command, JsonValue, ScriptResult, SpecSuite } from './runner.ts';

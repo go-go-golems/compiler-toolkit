@@ -19,10 +19,7 @@ import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadFunctions, specializeMid, verifyMid } from '@go-go-golems/ctk-mid';
-import type { SpecializeReport, WasmModule } from '@go-go-golems/ctk-mid';
-import type { MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
-import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import type { MidProgram } from '@go-go-golems/ctk-mid';
+import type { SpecializeReport, WasmModule, MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
 import { selectMembers } from './link/archive.ts';
 import type { Library } from './link/archive.ts';
 export type { Library, MemberIndex } from './link/archive.ts';
@@ -104,14 +101,6 @@ export interface CompileResult {
   /** the program: its module description and its functions in mid */
   program: Lowered;
   warnings: string[];
-}
-
-/**
- * A program as a Wasm binary: its mid through ctk-backend's Wasm emitter (legalization, then the structurizer: design
- * §5.1) into the module description, encoded. The program is not changed (its functions are copied first).
- */
-export function wasmBinary(p: MidProgram): Uint8Array {
-  return encode(emitModule(p.module, p.ir.clone()).module);
 }
 
 /** compile one translation unit (and the C library, if opts.libc); throws CError (with file:line:col) on the first error */

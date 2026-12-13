@@ -6,7 +6,7 @@
 //
 //   doom.mid    always: the program in mid (midfile.ts)
 //   wasm        doom.wasm, for a browser (web/) and V8
-//   native      doom.so, ctk-backend's x86-64 backend, and ctkc-doom: apps/wasm's native WASI host with native/ctk_dg_sdl.c
+//   native      doom.so, ctk-backend's x86-64 backend, and ctkc-doom: ctk-run's native WASI host with native/ctk_dg_sdl.c
 //               (SDL2: the one program here that links it); play.ts runs them
 //   rv32        doom.rv32.bin and doom.rv32.json, ctk-backend's RV32 backend, for the PicoCalc
 // DIR defaults to apps/c/out/doom. The sources are fetched by the harness (realworld.ts fetch doom).
@@ -15,13 +15,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildRuntime, NATIVE_SRC } from '@go-go-golems/ctk-wasm/native';
+import { buildRuntime, NATIVE_SRC, compileNative, NATIVE_OUT, WASI_HOST_SRC } from '@go-go-golems/ctk-run/native';
 import { loadProject, programs, REALWORLD } from '../manifest.ts';
 import { fetchProject } from '../fetch.ts';
 import { buildCtkc } from '../build.ts';
 import { readProgram } from '../../src/run/midfile.ts';
-import { wasmBinary } from '../../src/index.ts';
-import { compileNative, NATIVE_OUT, WASI_HOST_SRC } from '@go-go-golems/ctk-wasm/run/native';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 
 export const DEFAULT_OUT = join(REALWORLD, '..', 'out', 'doom');

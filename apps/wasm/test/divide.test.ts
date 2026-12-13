@@ -21,7 +21,7 @@ import { decode } from '../src/binary.ts';
 import { validate } from '../src/validate.ts';
 import { translate } from '../src/translate.ts';
 import { WASM2 } from '@go-go-golems/ctk-mid';
-import { buildHost, buildRuntime, compileToSo } from '../src/native/build.ts';
+import { buildHost, buildRuntime, compileToSo } from '@go-go-golems/ctk-run/native';
 import { I, wasm } from './asm.ts';
 import { testOut } from './out.ts';
 

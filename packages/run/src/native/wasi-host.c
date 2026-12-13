@@ -17,7 +17,7 @@
 // `wasm trap: MESSAGE` on stderr and exits with 134 (as the interpreter's and the RV32 emulator's runners do), so that every
 // engine reports the same outcome. Host functions check every pointer the module passes against its memory's size.
 //
-// Modelled on apps/wasm/src/native/host.c (the spec-test host): the same dlopen, descriptor and ctkw_* calls.
+// Modelled on packages/run/src/native/host.c (the spec-test host): the same dlopen, descriptor and ctkw_* calls.
 //
 // More imports (CTK-019): a file linked with this one may define `ctkc_host_lookup`, which is asked first for every
 // import and returns a host function or null, and `ctkc_host_exit`, called by proc_exit before the process ends (weak

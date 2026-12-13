@@ -13,7 +13,8 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { legalizeMid } from '@go-go-golems/ctk-mid';
-import type { Func, Instr, MidIR, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import { encode } from './encode.ts';
+import type { Func, Instr, MidIR, MidProgram, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { makeReducible } from './reducible.ts';
 import type { ReducibleOptions, ReducibleStats } from './reducible.ts';
@@ -149,4 +150,9 @@ export function emitModule(shell: WasmModule, ir: ModuleOf<MidIR>, opts: EmitOpt
   }
   if (codes.length !== shell.funcs.length || codes.some(c => !c)) throw new Error('emitModule: the mid module does not define every function of the module');
   return { module: { ...shell, codes }, funcs };
+}
+
+/** Emit a prepared program without consuming its functions. */
+export function wasmBinary(p: MidProgram): Uint8Array {
+  return encode(emitModule(p.module, p.ir.clone()).module);
 }

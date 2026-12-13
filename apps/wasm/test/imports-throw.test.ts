@@ -14,8 +14,9 @@ import { encode } from '@go-go-golems/ctk-backend/wasm';
 import { WASM3, WasmException, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidIR, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import { decode } from '../src/binary.ts';
-import { buildHost, compileToSo } from '../src/native/build.ts';
-import { compile, hostFunc, instantiate } from '../src/runtime.ts';
+import { buildHost, compileToSo } from '@go-go-golems/ctk-run/native';
+import { compile } from '../src/compile.ts';
+import { hostFunc, instantiate } from '@go-go-golems/ctk-run';
 import { translate } from '../src/translate.ts';
 import { validate } from '../src/validate.ts';
 import { I, wasm } from './asm.ts';
@@ -127,7 +128,7 @@ test('natively, a module compiled for imports that cannot throw links only host 
     const host = buildHost(dir);
     const so = (name: string, bytes: Uint8Array, importsThrow?: boolean) => {
       const path = join(dir, `${name}.so`);
-      compileToSo(bytes, path, dir, { importsThrow });
+      compileToSo(compile(bytes, WASM3, { importsThrow }), path, dir);
       return path;
     };
     // its exceptions unwind as before; its import is the spec host's print_i32, a host function

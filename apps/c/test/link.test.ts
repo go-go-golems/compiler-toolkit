@@ -2,19 +2,20 @@
 // extern variables, tentative definitions, a user definition overriding the library's, and the linker's errors.
 // The sources are inline; hosted programs run as WASI commands on the interpreter.
 
+import { outputText } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compileProgram, CError } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
 import type { SourceFile } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { run } from '../src/run/test-host.ts';
 
 const files = (srcs: Record<string, string>): SourceFile[] => Object.entries(srcs).map(([path, text]) => ({ path, text }));
 const hosted = (srcs: Record<string, string>) =>
   compileProgram(files(srcs), { ...withLibc([]) });
-const runHosted = (srcs: Record<string, string>) => runWasi(hosted(srcs).program);
+const runHosted = (srcs: Record<string, string>) => outputText(runWasi(hosted(srcs).program), 'latin1');
 
 test('functions, extern variables and statics across three units', () => {
   const r = runHosted({

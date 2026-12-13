@@ -22,12 +22,13 @@ import { benchmarks } from '../../apps/wasm/bench/benchmarks.ts';
 import type { Benchmark } from '../../apps/wasm/bench/benchmarks.ts';
 import { p4Benchmarks, p4Defines } from '../../apps/wasm/bench/p4.ts';
 import { benchDir, build as buildBase, findTools, nativeCflags, run, toolVersions, warnings, wasmCflags, wasmLdflags } from '../../apps/wasm/bench/build.ts';
-import { buildRuntime, compileToSo } from '../../apps/wasm/src/native/build.ts';
+import { buildRuntime, compileToSo } from '@go-go-golems/ctk-run/native';
 import { compileRv32Image } from '../../apps/wasm/src/rv32/compile.ts';
 import { EmuRuntime, P4_LAYOUT, compileRv32Mid } from '@go-go-golems/ctk-backend/rv32';
 import type { EmuLayout } from '@go-go-golems/ctk-backend/rv32';
-import { compile as ctkc, wasmBinary } from '../../apps/c/src/index.ts';
-import { roundTrip } from '../../apps/wasm/src/compile.ts';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compile as ctkc } from '../../apps/c/src/index.ts';
+import { compile, roundTrip } from '@go-go-golems/ctk-wasm';
 import { fileResolver } from '../../apps/c/src/front/resolve.ts';
 import { readProgram, writeProgram } from '../../apps/c/src/run/midfile.ts';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
@@ -126,7 +127,8 @@ export function buildKernels(work: string, builds: readonly string[], kernels: r
         run(process.env['GCC'] ?? 'gcc', [...nativeCflags, ...warnings, '-o', so, src]);
       } else {
         // the driver instantiates a kernel with no imports (ctkw_init_standalone): none can throw
-        compileToSo(asBuilt(b!, loadModule(modulePath(work, b!.module!, k))), so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', importsThrow: false, name: `${k}-${name}` });
+        const input = asBuilt(b!, loadModule(modulePath(work, b!.module!, k)));
+        compileToSo(input instanceof Uint8Array ? compile(input, undefined, { importsThrow: false }) : input, so, lib, { checked: !!b!.checked, vectorize: b!.vectorize !== false, cExports: true, initSymbol: 'bench_init', name: `${k}-${name}` });
       }
     }
     log(`build: ${name}, ${kernels.length} objects, ${((performance.now() - t0) / 1000).toFixed(1)} s`);

@@ -4,6 +4,7 @@
 // it, the values live across the calls are in Wasm locals (registers) the scan cannot see, and it prints "roots missed":
 // the test fails without the pass, which is what makes it a test of the pass.
 
+import { outputText } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -11,14 +12,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileProgram, wasmBinary } from '../src/index.ts';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compileProgram } from '../src/index.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { nativeModule, referenceModule } from '../realworld/run.ts';
 import type { ProgramSpec, Project } from '../realworld/manifest.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'gcroots', 'list.c');
 const text = readFileSync(file, 'utf8');
@@ -36,13 +38,13 @@ const stores = (p: Lowered): number =>
   p.ir.fns.flatMap(f => f.values()).filter(v => (v.kind === 'i32.store' || v.kind === 'i64.store') && v.attrs.volatile && v.args[0].kind === 'stack.slot').length;
 
 test('interp: roots kept with -fgc-roots=gc_collect, missed without', () => {
-  assert.equal(runWasi(prog('collector'), { args: ['list'] }).stdout, KEPT);
-  assert.equal(runWasi(prog('every call'), { args: ['list'] }).stdout, KEPT);
-  assert.match(runWasi(prog('without'), { args: ['list'] }).stdout, /roots missed/);
+  assert.equal(outputText(runWasi(prog('collector'), { args: ['list'] }), 'latin1').stdout, KEPT);
+  assert.equal(outputText(runWasi(prog('every call'), { args: ['list'] }), 'latin1').stdout, KEPT);
+  assert.match(outputText(runWasi(prog('without'), { args: ['list'] }), 'latin1').stdout, /roots missed/);
 });
 
 test('rv32emu: roots kept with -fgc-roots=gc_collect', () => {
-  assert.equal(runRv32Emu(prog('collector'), { args: ['list'] }).stdout, KEPT);
+  assert.equal(outputText(runRv32Emu(prog('collector'), { args: ['list'] }), 'latin1').stdout, KEPT);
 });
 
 const hasCC = (() => {
@@ -60,7 +62,7 @@ test('native: roots kept with -fgc-roots=gc_collect, missed without', { skip: pr
     const run = (name: 'without' | 'collector') => {
       const so = join(work, `${name}.so`);
       compileNative(prog(name), so);
-      const r = runNative(host, so, ['list']);
+      const r = outputText(runNative(host, so, ['list']), 'latin1');
       assert.equal(r.signal, null);
       return r.stdout;
     };
@@ -86,7 +88,7 @@ test("a program's reference module follows its manifest's -fgc-roots, in every r
       const p = { m: { name: 'list', flags } } as unknown as Project;
       const so = join(work, `ref${flags.length}.so`);
       assert.equal(referenceModule(p, { name: 'list', sources: [] } as unknown as ProgramSpec, bytes, so), null);
-      return runNative(host, so, ['list']).stdout;
+      return outputText(runNative(host, so, ['list']), 'latin1').stdout;
     };
     assert.equal(run(['-fgc-roots=gc_collect']), KEPT);
     assert.match(run([]), /roots missed/);
@@ -116,7 +118,7 @@ test('native reference compilation keeps roots in Wasm locals', { skip: process.
     const so = join(work, 'ref.so');
     writeFileSync(bytes, wasmBinary({ ...input, module }));
     assert.equal(nativeModule(bytes, so, ['gc_collect']), null);
-    const run = runNative(host, so, ['list']);
+    const run = outputText(runNative(host, so, ['list']), 'latin1');
     assert.equal(run.code, 0, run.stderr);
     assert.equal(run.stdout, KEPT);
   } finally {
@@ -128,12 +130,12 @@ test('a function whose only frame is an inlined callee\'s gets a frame of its ow
   // inlined-frame.c: build() checks the IR (verifySSA) after the pass
   const f = join(dirname(file), 'inlined-frame.c');
   const p = compileProgram([{ path: f, text: readFileSync(f, 'utf8') }], { ...hosted([]), check: true, gcRoots: ['gc_collect'] }).program;
-  assert.equal(runWasi(p, { args: ['x'] }).stdout, '122\n');
+  assert.equal(outputText(runWasi(p, { args: ['x'] }), 'latin1').stdout, '122\n');
 });
 
 test('a named collector small enough to inline keeps its calls (PR #22 review)', () => {
   // with WRAPPED_COLLECTOR, gc_collect is a one-line wrapper around a noinline scan; optimized, the inliner would
   // remove it, and the pass would find no call to gc_collect: every root missed
   const p = build({ gcRoots: ['gc_collect'], defines: { WRAPPED_COLLECTOR: '1' } });
-  assert.equal(runWasi(p, { args: ['list'] }).stdout, KEPT);
+  assert.equal(outputText(runWasi(p, { args: ['list'] }), 'latin1').stdout, KEPT);
 });

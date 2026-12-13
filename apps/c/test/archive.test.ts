@@ -3,13 +3,14 @@
 // linked with such a library, its `main` called by WASI's names (link.ts wasiMain). The library here is a few inline
 // members; libc/library.ts makes wasi-libc one.
 
+import { outputText } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, compileProgram, parse, preprocess, selectMembers, unitSymbols } from '../src/index.ts';
 import type { Library, MemberIndex } from '../src/index.ts';
 import type { TUnit } from '../src/sema/tast.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 
 const unit = (text: string, path = 'm.c'): TUnit => analyze(parse(preprocess(text, path, { resolve: fileResolver([]) }).tokens), { hosted: true });
 
@@ -71,9 +72,9 @@ test("a program linked with an archive: the start file calls main by WASI's name
   const build = (src: string) => compileProgram([{ path: 'p.c', text: src }], { resolve: fileResolver([]), libc: lib, check: true });
   // main(void) is __main_void itself; args.c's weak one is not taken
   const r1 = build('int say(const char *); int main(void) { say("void\\n"); return 3; }');
-  assert.deepEqual(runWasi(r1.program), { code: 3, stdout: 'void\n', stderr: '' });
+  assert.deepEqual(outputText(runWasi(r1.program), 'latin1'), { code: 3, stdout: 'void\n', stderr: '' });
   assert.ok(!r1.program.ir.fns.some(f => f.name === '__main_void' || f.name === 'never'));
   // main(argc, argv) is __main_argc_argv, which args.c's __main_void calls
   const r2 = build('int say(const char *); __attribute__((constructor)) static void hi(void) { say("ctor "); } int main(int argc, char **argv) { say(argv[0]); return argc + 6; }');
-  assert.deepEqual(runWasi(r2.program), { code: 7, stdout: 'ctor prog', stderr: '' });
+  assert.deepEqual(outputText(runWasi(r2.program), 'latin1'), { code: 7, stdout: 'ctor prog', stderr: '' });
 });

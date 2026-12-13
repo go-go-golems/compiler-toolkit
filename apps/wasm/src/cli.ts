@@ -16,9 +16,9 @@ import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { WASM1, WASM3, tagTypeIndices, funcTypeText, funcTypes, f32bits, f64bits, formatF32, formatF64, formatV128, fromLanes, isShape } from '@go-go-golems/ctk-mid';
 import type { ValType, WasmModule, V128 } from '@go-go-golems/ctk-mid';
-import { compile, instantiate } from './runtime.ts';
+import { compile, compileWasm } from './compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
 import { spectest } from './spec/runner.ts';
-import { compileWasm } from './compile.ts';
 import { writeFileSync } from 'node:fs';
 
 function usage(): never {

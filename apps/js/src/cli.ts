@@ -46,7 +46,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { compileMid } from '@go-go-golems/ctk-backend';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import { hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { hostTarget } from '@go-go-golems/ctk-run/native';
 import { capture } from './capture.ts';
 import { printInstr, jumpTarget } from './decode.ts';
 import { checkElimination } from './checks.ts';

@@ -9,8 +9,8 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import { join } from 'node:path';
-import { memFS } from '@go-go-golems/ctk-wasm/wasi';
-import type { MemFS } from '@go-go-golems/ctk-wasm/wasi';
+import { memFS } from '@go-go-golems/ctk-run/wasi';
+import type { MemFS } from '@go-go-golems/ctk-run/wasi';
 
 /** the files and directories under `dir` as a MemFS */
 export function loadDir(dir: string): MemFS {

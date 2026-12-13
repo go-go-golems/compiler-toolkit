@@ -1,13 +1,14 @@
 // native.ts — the native engine (node): a WASI command compiled from mid by ctk-backend's native backend (x86-64, or
 // AArch64 on an arm64 host) to a shared object, linked with this app's runtime (src/native/runtime.c), and run by the
 // native WASI host (src/native/wasi-host.c) in a child process. Builds go to a directory the caller chooses
-// (apps/wasm/out/wasi by default, ignored by git); the runtime and the host are rebuilt only when their sources change.
+// (packages/run/out/wasi by default, ignored by git); the runtime and the host are rebuilt only when their sources change.
 // apps/c (its CLI, tests, corpora and real-world ladder), apps/js (whole programs) and tools/bench use it.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+export { NATIVE_SRC, buildHost, buildRuntime, compileToSo, hostTarget, linkAll, linkArgs } from '../native/build.ts';
 import { NATIVE_SRC, buildRuntime, compileToSo } from '../native/build.ts';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Compiled } from '@go-go-golems/ctk-backend';
@@ -36,19 +37,15 @@ export function buildWasiHost(dir: string = NATIVE_OUT): string {
   return out;
 }
 
-/** compile a program (or a Wasm binary: the real-world ladder's reference builds) to the shared object `so` (with its
-   assembler text next to it), linked with the runtime in `dir`. A binary is compiled for imports that cannot throw
-   (apps/wasm's `importsThrow: false`): the WASI host links only its own C functions, which cannot */
-export function compileNative(prog: MidProgram | Uint8Array, so: string, dir: string = NATIVE_OUT): Compiled {
-  // the backend optimizes the module in place: it gets a copy, the program stays as it is
-  return compileToSo(prog instanceof Uint8Array ? prog : { module: prog.module, ir: prog.ir.clone() }, so, dir, { importsThrow: false });
+/** Compile a prepared program on a private IR copy. The caller owns Mid optimization. */
+export function compileNative(prog: MidProgram, so: string, dir: string = NATIVE_OUT): Compiled {
+  return compileToSo({ module: prog.module, ir: prog.ir.clone() }, so, dir, { features: prog.features });
 }
 
 export interface NativeRun {
   code: number;
-  /** stdout and stderr, bytes as Latin-1 characters */
-  stdout: string;
-  stderr: string;
+  stdout: Uint8Array;
+  stderr: Uint8Array;
   /** set when the host did not exit normally (killed by a signal, or by the timeout) */
   signal: string | null;
 }
@@ -68,7 +65,7 @@ export function hostFlags(opts: RunOptions, dash: '--' | '-'): string[] {
 
 /** run a compiled command with the host: argv is `args` (the program's name first), stdin the given bytes */
 export function runNative(host: string, so: string, args: string[], opts: RunOptions = {}): NativeRun {
-  const r = spawnSync(host, [...hostFlags(opts, '--'), so, ...args], { input: opts.stdin ?? new Uint8Array(0), encoding: 'latin1', timeout: opts.timeout ?? 60000, maxBuffer: 1 << 28 });
+  const r = spawnSync(host, [...hostFlags(opts, '--'), so, ...args], { input: opts.stdin ?? new Uint8Array(0), timeout: opts.timeout ?? 60000, maxBuffer: 1 << 28 });
   if (r.error && !r.signal) throw r.error;
-  return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr, signal: r.signal };
+  return { code: r.status ?? -1, stdout: r.stdout ?? new Uint8Array(), stderr: r.stderr ?? new Uint8Array(), signal: r.signal };
 }

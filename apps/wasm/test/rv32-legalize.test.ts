@@ -203,7 +203,7 @@ test('a legalized function is well-formed SSA, and its values record the pass th
 });
 
 test('constants that need lui leave call-free loops for the preheader; small ones stay', async () => {
-  const { compile } = await import('../src/runtime.ts');
+  const { compile } = await import('../src/compile.ts');
   const { prepareRv32, afterLegalize } = await import('@go-go-golems/ctk-backend/rv32');
   const { I, wasm } = await import('./asm.ts');
   // f(n): s = 0; i = 0; do { s = s * 0x9e3779b9 + 7 + i; i++ } while (i != n); return s
@@ -232,7 +232,7 @@ test('constants that need lui leave call-free loops for the preheader; small one
 });
 
 test('inlining (mid opt/inline.ts): small calls and one level of recursion, same results and traps', async () => {
-  const { compile } = await import('../src/runtime.ts');
+  const { compile } = await import('../src/compile.ts');
   const { inlineCalls } = await import('@go-go-golems/ctk-mid');
   const { outcomes } = await import('./differential.ts');
   const { I, wasm } = await import('./asm.ts');
@@ -266,7 +266,7 @@ test('inlining (mid opt/inline.ts): small calls and one level of recursion, same
 });
 
 test('inlining (mid opt/inline.ts): further levels of direct recursion, same results and traps', async () => {
-  const { compile } = await import('../src/runtime.ts');
+  const { compile } = await import('../src/compile.ts');
   const { inlineCalls } = await import('@go-go-golems/ctk-mid');
   const { outcomes } = await import('./differential.ts');
   const { I, wasm } = await import('./asm.ts');

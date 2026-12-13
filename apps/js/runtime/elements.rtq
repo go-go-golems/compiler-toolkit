@@ -215,6 +215,9 @@ macro WrappedString(o: JSObject): Object {
 // ---------------------------------------------------------------- own elements
 // element i of o's own elements: its value (a getter called with o as the receiver), or the_hole when there is none
 transitioning builtin GetOwnElement(o: JSObject, i: int32): Object {
+  if (Is<JSTypedArray>(o)) {
+    return TypedElement(UnsafeCast<JSTypedArray>(o), i);
+  }
   const s: Object = WrappedString(o);
   if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
     return StringFromCharCode(StringCharCodeAt(UnsafeCast<String>(s), i));
@@ -238,6 +241,9 @@ transitioning builtin GetOwnElement(o: JSObject, i: int32): Object {
 }
 
 builtin HasOwnElement(o: JSObject, i: int32): bool {
+  if (Is<JSTypedArray>(o)) {
+    return TypedIndex(UnsafeCast<JSTypedArray>(o), i);
+  }
   const s: Object = WrappedString(o);
   if (s != NullConstant() && i < UnsafeCast<String>(s).length) {
     return true;
@@ -289,6 +295,13 @@ transitioning builtin GetElement(receiver: Object, i: int32): Object {
   }
   while (true) {
     const o: JSObject = UnsafeCast<JSObject>(holder);
+    if (Is<JSTypedArray>(o)) {
+      const v: Object = TypedElement(UnsafeCast<JSTypedArray>(o), i);
+      if (v == TheHoleConstant()) {
+        return UndefinedConstant();
+      }
+      return v;
+    }
     if (HasDictionaryElements(o)) {
       const d: FixedArray = UnsafeCast<FixedArray>(o.elements);
       const e: int32 = DictionaryFind(d, SmiTag(i));
@@ -464,6 +477,10 @@ transitioning builtin SetInheritedElement(o: JSObject, i: int32, receiver: Objec
 
 // receiver[i] = value
 transitioning builtin SetElement(receiver: Object, i: int32, value: Object): void {
+  if (Is<JSTypedArray>(receiver)) {
+    StoreTypedElement(UnsafeCast<JSTypedArray>(receiver), i, ToInt32(value));
+    return;
+  }
   typeswitch (receiver) {
     case (r: JSReceiver): {
       const o: JSObject = UnsafeCast<JSObject>(r);
@@ -631,6 +648,12 @@ builtin DefineAccessorElement(o: JSObject, i: int32, getter: Object, setter: Obj
 
 // delete receiver[i]
 transitioning builtin DeleteElement(receiver: Object, i: int32, strict: bool): Boolean {
+  if (Is<JSTypedArray>(receiver) && TypedIndex(UnsafeCast<JSTypedArray>(receiver), i)) {
+    if (strict) {
+      ThrowTypeError("Cannot delete typed array element");
+    }
+    return FalseConstant();
+  }
   typeswitch (receiver) {
     case (r: JSReceiver): {
       const o: JSObject = UnsafeCast<JSObject>(r);

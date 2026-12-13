@@ -1,7 +1,7 @@
 ---
 Title: Markdown-it and native typed storage
 Ticket: CTK-JS-APPS-003
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: Native Markdown-it and typed storage.
-LastUpdated: 2026-12-12T23:26:01.409855754-05:00
+LastUpdated: 2026-12-12T23:37:00.663818862-05:00
 WhatFor: Application coverage on the native JS runtime.
 WhenToUse: Replaying the native workloads.
 ---

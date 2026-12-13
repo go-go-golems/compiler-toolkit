@@ -546,14 +546,45 @@ macro ThisNumber(receiver: Object, method: String): Number {
   }
 }
 
-// Number.prototype.toString(radix): radix 10 (other radixes: open, CTK-JS-006)
+// Format integers up to the largest exactly representable safe integer in any radix.
 transitioning builtin NumberPrototypeToString(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   const n: Number = ThisNumber(receiver, "Number.prototype.toString");
   const radix: Object = GetArgument(argc, argv, 0);
-  if (radix != UndefinedConstant() && ToIntegerClamped(radix) != 10) {
+  if (radix == UndefinedConstant()) {
+    return NumberToString(n);
+  }
+  const r: int32 = ToIntegerClamped(radix);
+  if (r < 2 || r > 36) deferred {
+    ThrowRangeError("toString() radix argument must be between 2 and 36");
+  }
+  const x: float64 = NumberValue(n);
+  if (r == 10 || x == 0.0 || x - x != 0.0) {
+    return NumberToString(n);
+  }
+  let v: float64 = Float64Abs(x);
+  if (v > 9007199254740991.0 || Float64Floor(v) != v) deferred {
     Abort(5);
   }
-  return NumberToString(n);
+  const base: float64 = ChangeInt32ToFloat64(r);
+  // 53 binary digits and a possible minus sign.
+  const out: SeqOneByteString = AllocateSeqOneByteString(54);
+  let i: int32 = 54;
+  while (v > 0.0) {
+    const q: float64 = Float64Floor(v / base);
+    const d: int32 = TruncateFloat64ToInt32(v - q * base);
+    i = i - 1;
+    if (d < 10) {
+      out.chars[i] = 48 + d;
+    } else {
+      out.chars[i] = 87 + d;
+    }
+    v = q;
+  }
+  if (x < 0.0) {
+    i = i - 1;
+    out.chars[i] = 45;
+  }
+  return SubString(out, i, 54);
 }
 builtin NumberPrototypeValueOf(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return ThisNumber(receiver, "Number.prototype.valueOf");

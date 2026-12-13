@@ -41,6 +41,7 @@ export interface BuiltinObject {
 
 // Internal function constants, only reachable through the class_builder operation.
 const CLASS_BUILTINS = ['BaseClassBuilder', 'BaseClassAdd', 'BaseClassFinish', 'BaseClassConstruct'];
+const BUFFER_TYPES = ['ArrayBuffer', 'DataView', 'Uint8Array', 'Uint16Array', 'Uint32Array'];
 const DE = ATTR.dontEnum;
 const FROZEN = ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete;
 // a key `@@<name>` is the well-known symbol (image.ts), and a function under it is named `[Symbol.<name>]`
@@ -133,6 +134,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Boolean', value: { object: 'BooleanConstructor' }, attrs: DE },
       { key: 'Array', value: { object: 'ArrayConstructor' }, attrs: DE },
       { key: 'RegExp', value: { object: 'RegExpConstructor' }, attrs: DE },
+      ...BUFFER_TYPES.map(key => ({ key, value: { object: key + 'Constructor' }, attrs: DE })),
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
       { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
       { key: 'JSON', value: { object: 'JSONObject' }, attrs: DE },
@@ -342,6 +344,31 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: '@@iterator', value: { fn: 'ArrayPrototypeValues', length: 0, name: 'values' }, attrs: DE },
     ],
   },
+  ...BUFFER_TYPES.flatMap((name): BuiltinObject[] => {
+    const prototype = name + 'Prototype', ctor = name + 'Constructor';
+    const statics = [constant('prototype', { object: prototype })];
+    const props: BuiltinProperty[] = [{ key: 'constructor', value: { object: ctor }, attrs: DE }, toStringTag(name)];
+    if (name === 'ArrayBuffer') {
+      statics.push(method('isView', 'ArrayBufferIsView', 1));
+      props.push(getter('byteLength', 'BufferLength'));
+    } else {
+      props.push(getter('buffer', 'ViewBuffer'), getter('byteLength', 'ViewLength'), getter('byteOffset', 'ViewOffset'));
+      if (name === 'DataView') {
+        props.push(method('getUint32', 'ViewGet32', 1), method('setUint32', 'ViewSet32', 2));
+      } else {
+        const width = constant('BYTES_PER_ELEMENT', { number: Number(name.slice(4, -5)) / 8 });
+        statics.push(width, method('from', name + 'From', 1));
+        props.push(width, getter('length', 'TypedLength'), method('set', 'TypedSet', 1), method('fill', 'TypedFill', 1),
+          method('subarray', 'TypedSubarray', 2), method('slice', 'TypedSlice', 2),
+          { key: '@@iterator', value: { fn: 'ArrayPrototypeValues', length: 0, name: 'values' }, attrs: DE });
+      }
+    }
+    return [
+      { name: ctor, kind: 'function', prototype: 'FunctionPrototype',
+        fn: { builtin: ctor, length: name === 'ArrayBuffer' || name === 'DataView' ? 1 : 3, name }, props: statics },
+      { name: prototype, kind: 'object', prototype: 'ObjectPrototype', props },
+    ];
+  }),
   // the iterators' prototypes (runtime/iterate.rtq)
   { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [method('@@iterator', 'IteratorPrototypeIterator', 0)] },
   { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0), toStringTag('Array Iterator')] },
@@ -650,6 +677,10 @@ function installObjectModelMaps(image: Image): void {
   // the maps of RegExp (lastIndex its in-object field 0: writable, not enumerable, not configurable), Date and the
   // iterators
   image.name('RegExpMap', image.map('JSRegExp', image.object('RegExpPrototype'), E, { inObject: 1, descriptors: [{ key: 'lastIndex', attrs: ATTR.dontEnum | ATTR.dontDelete, field: 0 }] }));
+  for (const name of BUFFER_TYPES) {
+    const type = name === 'ArrayBuffer' ? 'JSArrayBuffer' : name === 'DataView' ? 'JSBufferView' : 'JSTypedArray';
+    image.name(name + 'Map', image.map(type, image.object(name + 'Prototype'), E, {}));
+  }
   image.name('DateMap', image.map('JSDate', image.object('DatePrototype'), E, {}));
   image.name('ArrayIteratorMap', image.map('JSArrayIterator', image.object('ArrayIteratorPrototype'), E, {}));
   image.name('StringIteratorMap', image.map('JSStringIterator', image.object('StringIteratorPrototype'), E, {}));

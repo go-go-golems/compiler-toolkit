@@ -63,3 +63,21 @@ test('base class construction, method receivers and non-enumerable descriptors',
     console.log(new Empty() instanceof Empty);
   `);
 });
+
+test('typed storage shares subarrays, copies slices and preserves unsigned words through collection', () => {
+  compare(`
+    const u = new Uint16Array([65537, -1, 42]);
+    console.log(u.length, u.byteLength, u[0], u[1], u[3], Object.keys(u).join());
+    const a = Uint8Array.from([1,2,3,4,5,6]);
+    a.set(a.subarray(0, 3), 1);
+    const v = new DataView(a.buffer, 1, 4);
+    console.log(a[3], v.getUint32(0), v.getUint32(0, true));
+    const copy = a.slice(1, 4);
+    v.setUint32(0, 0xfedcba98);
+    console.log(a[1], a[4], copy[0], v.getUint32(0), v.byteOffset);
+    const t = new Uint32Array(new ArrayBuffer(8));
+    t.fill(-1, -1);
+    console.log(t[0], t[1], new Uint8Array(t.buffer)[4], ArrayBuffer.isView(t));
+    try { v.getUint32(1); } catch(e) { console.log(e.name); }
+  `);
+});

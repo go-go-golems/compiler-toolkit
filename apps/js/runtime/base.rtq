@@ -74,6 +74,9 @@ class JSPrimitiveWrapper extends JSObject { value: Object; }
 // an unmapped arguments object: `length` is its in-object field 0
 class JSArgumentsObject extends JSObject {}
 class JSBoundFunction extends JSObject { target: Object; boundThis: Object; boundArguments: FixedArray; }
+class JSArrayBuffer extends JSObject { data: ByteArray; }
+class JSBufferView extends JSObject { buffer: JSArrayBuffer; offset: int32; byteLength: int32; }
+class JSTypedArray extends JSBufferView { width: int32; }
 // a Date: its time value (a Number)
 class JSDate extends JSObject { value: Object; }
 // a regular expression: data a RegExpData (CTK-JS-006; undefined until it compiles the pattern), flags V8's bits (g 1,

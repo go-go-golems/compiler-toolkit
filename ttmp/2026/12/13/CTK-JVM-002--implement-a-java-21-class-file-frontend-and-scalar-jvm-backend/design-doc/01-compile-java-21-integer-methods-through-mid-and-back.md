@@ -112,7 +112,7 @@ This separation between operand stack and local slots makes dataflow visible to 
 
 ### Why the independent program exchanges two arguments
 
-The [JDK comparison](../scripts/01-openjdk.mjs) independently builds a Mid function with three loop parameters. A nonzero count jumps back to the same block, exchanging the first two parameters and decrementing the count. The exit returns the difference between the first two parameters.
+The [JDK comparison](../../../../../../apps/jvm/conformance/01-openjdk.mjs) independently builds a Mid function with three loop parameters. A nonzero count jumps back to the same block, exchanging the first two parameters and decrementing the count. The exit returns the difference between the first two parameters.
 
 ```text
 entry(x, y, n)      jump loop(x, y, n)
@@ -169,17 +169,14 @@ The next target optimization should remove unconditional jumps to an adjacent su
 
 ## Reproduction
 
-Run these commands from the workspace root in a tmux session after installing the workspace dependencies. The Java comparison requires a Java 21 JDK. The ticket suite uses the local x64 gate. Its link is local to the checkout. The reference base identifies the tree before implementation.
+Run these commands from the workspace root in a tmux session after installing the workspace dependencies. The Java comparison requires a Java 21 JDK. The shared configuration registers both suites for reached JVM workspaces on x64. The reference base identifies the tree before implementation.
 
 ```sh
-ticket=ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend
-npm run -s gate -- link "$ticket/gate"
 npm run -s gate -- test --here --base bbaa365 \
   --suites test/packages/jvm,typecheck/packages/jvm,test/apps/jvm,typecheck/apps/jvm,jvm/openjdk
-npm run -s gate -- unlink 73-jvm.local.ts
 ```
 
-The [suite](../gate/73-jvm.ts) calls [the script](../scripts/01-openjdk.mjs) in both toolkit modes. It creates a fresh temporary directory and removes it when finished. The Java tool versions and all class measurements appear in the job log. The Java tools are not included in the gate's standard tool fingerprint list. Keep the recorded version with the result and force a fresh comparison after changing JDKs.
+The [suite](../../../../../../.gate.d/73-jvm.ts) calls [the script](../../../../../../apps/jvm/conformance/01-openjdk.mjs) in both toolkit modes. It creates a fresh temporary directory and removes it when finished. The Java tool versions and all class measurements appear in the job log. The Java tools are not included in the gate's standard tool fingerprint list. Keep the recorded version with the result and force a fresh comparison after changing JDKs.
 
 ## Later
 
@@ -194,7 +191,7 @@ The [suite](../gate/73-jvm.ts) calls [the script](../scripts/01-openjdk.mjs) in 
 
 OpenJDK uses [jtreg](https://github.com/openjdk/jtreg) to run regression tests. Its [FAQ](https://github.com/openjdk/jtreg/blob/master/src/share/doc/javatest/regtest/faq.md) distinguishes the HotSpot, JDK and language-tool suites. The HotSpot compiler cases are the most direct source of small integer methods for this target. The JDK library tests presume an implementation of library services. Language-tool tests primarily exercise Java source processing. Neither is the current purpose of the bytecode importer.
 
-The new `jvm/jtreg` comparison takes integer method bodies from [OpenJDK C2 IR tests at revision `f563cf09856563245a02ed11a56265597d214b24`](https://github.com/openjdk/jdk/tree/f563cf09856563245a02ed11a56265597d214b24/test/hotspot/jtreg/compiler/c2/irTests). Each selected file declares GPL version 2 only in its header. The [manifest](../scripts/jtreg.json) records the upstream path, immutable revision, individual SHA-256 digests, explicit exclusions and expected method counts. [The fetcher](../scripts/02-fetch.mjs) downloads the originals to the gate's third-party cache. The repository carries the selection and comparison code. None of the original test files or generated Java classes are vendored.
+The new `jvm/jtreg` comparison takes integer method bodies from [OpenJDK C2 IR tests at revision `f563cf09856563245a02ed11a56265597d214b24`](https://github.com/openjdk/jdk/tree/f563cf09856563245a02ed11a56265597d214b24/test/hotspot/jtreg/compiler/c2/irTests). Each selected file declares GPL version 2 only in its header. The [manifest](../../../../../../apps/jvm/conformance/jtreg.json) records the upstream path, immutable revision, individual SHA-256 digests, explicit exclusions and expected method counts. [The fetcher](../../../../../../apps/jvm/conformance/02-fetch.mjs) downloads the originals to the gate's third-party cache. The repository carries the selection and comparison code. None of the original test files or generated Java classes are vendored.
 
 | Upstream file | Methods selected | Explicit exclusions |
 |---|---:|---:|
@@ -214,7 +211,7 @@ The counts concern the selected declaration pattern in these ten files. They do 
 
 ### What changes when adapting the tests
 
-[The comparison](../scripts/03-jtreg.mjs) keeps each selected method's body and parameter list. It puts the declarations into a temporary class, changes instance methods to static methods, and retains the original file header. The harness annotations, driver code and C2-specific assertions are omitted. The temporary source is compiled by `javac --release 21 -g:none`. This exercises actual upstream expressions. It does not execute jtreg or test whether HotSpot produces a particular internal optimization.
+[The comparison](../../../../../../apps/jvm/conformance/03-jtreg.mjs) keeps each selected method's body and parameter list. It puts the declarations into a temporary class, changes instance methods to static methods, and retains the original file header. The harness annotations, driver code and C2-specific assertions are omitted. The temporary source is compiled by `javac --release 21 -g:none`. This exercises actual upstream expressions. It does not execute jtreg or test whether HotSpot produces a particular internal optimization.
 
 The application is validated on thirteen deterministic argument vectors. The list includes uniform zero, minimum and maximum integer tuples, all four sign combinations of 10 and 20, the two orders of the signed endpoints, and shift counts of 31, 32, 33 and −1. These exercise the effective shift distance on either side of the JVM's five-bit mask, including a negative count. The last vectors include alternating bit patterns. The deterministic inputs replace the upstream random component. A method receives only the prefix matching its arity, so several rows can exercise the same effective arguments for a unary method.
 
@@ -225,10 +222,7 @@ For each row, a Java driver calls the javac-produced wrapper and the class emitt
 The first invocation requires access to the pinned upstream source. After that the fetcher rechecks the cache. Run the following from the repository root with a JDK 21 installation, curl and the workspace dependencies available.
 
 ```sh
-ticket=ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend
-npm run -s gate -- link "$ticket/gate"
 npm run -s gate -- test --here --base bbaa365 --suites jvm/jtreg
-npm run -s gate -- unlink 73-jvm.local.ts
 ```
 
 The [initial run](../sources/jtreg-initial-run.txt) checked 114 methods in each toolkit mode. Reviewing the selected declarations exposed that `combineConstants` in the multiplication file places its opening brace immediately after the closing parenthesis. The extractor now accepts either spacing and the manifest requires that method in the count.

@@ -225,3 +225,51 @@ Compare [the pin file](../scripts/jtreg.json), [the fetcher](../scripts/02-fetch
 The fetcher reuses `thirdParty` from the Wasm spec fetcher for the configured cache root. The tests receive that root through the gate's `{thirdParty}` argument placeholder. The generated source wrappers retain the relevant original header and are removed with all class files after each run.
 
 I changed the selector to accept optional spaces before the opening brace and raised the multiplication requirement from 12 to 13. The coordinator repeated the same gate invocation and removed only `73-jvm.local.ts`. The [final result](../sources/jtreg-expanded.txt) passed on tree `67ed926ede62427e` in six seconds. The [first transcript](../sources/jtreg-initial-run.txt), job `095ab2-j2`, showed 1,482 rows per mode. The [final transcript](../sources/jtreg-expanded-run.txt), job `3d6c9c-j2`, includes `combineConstants` and shows 1,495 rows for 115 methods and 13 vectors per mode. I checked the final task, updated the changelog and reran `docmgr doctor --ticket CTK-JVM-002 --stale-after 30` and `git diff --check` successfully.
+
+## Step 5. Check JVM entry backedges and make the two OpenJDK comparisons durable
+
+Review on #100 found a valid Mid CFG that could not be emitted. It also identified that future worktrees would need to opt into the JDK comparisons. I moved both comparisons into the shared gate and fixed the emitter. This completes the review corrections for the current profile.
+
+### Prompt Context
+
+The request to consolidate reviews and prioritize the main project is recorded in the roadmap diary and [the Elixir diary](../../CTK-ELIXIR-002--native-elixir-compilation/log/01-design-diary.md). The two findings are [gate registration](https://github.com/go-go-golems/compiler-toolkit/pull/100#discussion_r4906750560) and [entry backedges](https://github.com/go-go-golems/compiler-toolkit/pull/100#discussion_r4906750562).
+
+### What I did
+
+I constructed a function with a computed zero condition, an untaken edge to its own entry and a return of its input. I placed the target after initialization using the existing Code.mark for any entry with a predecessor. I moved the scripts to apps/jvm/conformance, moved the configuration to .gate.d/73-jvm.ts, added jvm/* to the shared test and checkpoint takes and declared the pin manifest in GATE_READS.
+
+### Why
+
+A legal branch target needs a bytecode offset and verifier frame even when a particular execution never takes the branch. Every new checkout also needs to know that the class files should pass OpenJDK verification.
+
+### What worked
+
+Java and javac reported 21.0.13.1. The [first run](../sources/review-jvm.txt) passed 7 backend and 5 frontend tests per mode. OpenJDK checked the emitted retry method with the other four methods on 15 inputs, and the jtreg comparison again checked 1,495 rows per mode.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base bbaa365 --suites test/apps/elixir,test/packages/jvm` originally failed with `missing JVM branch destination` in both modes. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base bbaa365 --suites jvm/openjdk,jvm/jtreg,test/apps/jvm,typecheck/apps/jvm,test/packages/jvm,typecheck/packages/jvm,test/tools/gate,typecheck/tools/gate` then reported `ConfigError: 73-jvm.ts: dataPins: ENOENT: no such file or directory` for the enforced gate workspace's apps/jvm/conformance/jtreg.json. I added the missing GATE_READS path, allowing historical roots without the new workspace to omit the pin. The [second run](../sources/review-shared.txt) passed 39 of 40 items with `the plans differ from fixtures/plans.json in 2 places` for test/tools/gate and check/ticket-references. I regenerated with `npm run -s -w tools/gate plans:update` without local links, yielding 19 cases and 154 families.
+
+### What I learned
+
+The class verifier can check an otherwise nonterminating branch without taking it. The emitted frame describes the locals after the prologue. A backedge must not rerun the prologue.
+
+### What was tricky to build
+
+The planner itself reads configuration data inside its enforced test. An input for a differential suite may also have to be an input to the planner.
+
+### What warrants a second pair of eyes
+
+Inspect the new TEST_TAKES entry and consider the JDK prerequisite on scheduler hosts. The declared suite runs on x64. The ticket-local link has been removed.
+
+### What should be done in the future
+
+Keep further JVM language expansion deferred in favor of the main compiler work and Scheme.
+
+### Code review instructions
+
+Start with packages/jvm/test/backend.test.ts and the single change in packages/jvm/src/index.ts. Check the independent Java driver, then .gate.d/73-jvm.ts and the two changed tool input lists.
+
+### Technical details
+
+The earlier scripts and gate links in the diary describe historical paths. The current entry points are [the driver](../../../../../../apps/jvm/conformance/01-openjdk.mjs), [manifest](../../../../../../apps/jvm/conformance/jtreg.json), [fetcher](../../../../../../apps/jvm/conformance/02-fetch.mjs), [comparison](../../../../../../apps/jvm/conformance/03-jtreg.mjs) and [gate](../../../../../../.gate.d/73-jvm.ts).

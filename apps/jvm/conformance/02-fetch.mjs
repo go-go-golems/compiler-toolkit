@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { thirdParty } from '../../../../../../apps/wasm/src/spec/data.ts';
+import { thirdParty } from '../../wasm/src/spec/data.ts';
 
 const data = JSON.parse(readFileSync(new URL('./jtreg.json', import.meta.url), 'utf8'));
 const cache = join(thirdParty(), 'ctk-jtreg-' + data.revision);

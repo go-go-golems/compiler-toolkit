@@ -19,3 +19,4 @@ Implemented scalar Java 21 class translation in both directions. Verified import
 ## 2026-12-13
 
 Added an adapted differential comparison of 115 integer methods from ten pinned OpenJDK C2 jtreg files. Both toolkit modes passed 1,495 method/vector rows each. Kept all GPLv2-only Java sources external.
+- Registered both OpenJDK suites in the shared gate, moved the scripts into apps/jvm/conformance and added an entry-backedge verifier regression.

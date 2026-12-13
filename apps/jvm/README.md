@@ -34,3 +34,7 @@ Supply trusted, previously verified Java 21 version 65.0 classes that extend `ja
 Supported instructions include `nop`, integer constants, `bipush`, `sipush`, integer `ldc` and `ldc_w`, integer locals and increments including `wide` forms, `dup`, `pop`, `ineg`, add, subtract, multiply, bitwise operations, shifts, signed integer conditions, `goto`, `goto_w`, same-class `invokestatic` and `ireturn`. The frontend preserves operand-stack joins through typed block arguments. It computes local initialization and translates mutable slots through Mid's SSA builder.
 
 The importer does not verify arbitrary class files, preserve class attributes, or implement object, exception or runtime linkage semantics. Do not use it as a verifier or expose it directly to untrusted uploads.
+
+## OpenJDK verification
+
+The shared gate schedules `jvm/openjdk` and `jvm/jtreg` on x64 when a change reaches the JVM workspace. The [OpenJDK driver](conformance/01-openjdk.mjs) uses Java 21 to verify generated classes in both toolkit modes, including a branch to the method entry after local initialization. The [jtreg comparison](conformance/03-jtreg.mjs) checks selected integer methods against javac. It needs curl on the first fetch and a JDK supporting `--release 21`. The [manifest](conformance/jtreg.json) identifies the upstream files.

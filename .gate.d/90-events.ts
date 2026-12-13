@@ -23,6 +23,7 @@
 import type { Event, EventPolicy, GateConfig, Take } from '@go-go-golems/ctk-gate';
 
 const TEST_TAKES: Take[] = [
+  { suites: ['jvm/*'], when: 'reached', strength: 'required', why: 'verify JVM classes and compare integer methods with OpenJDK' },
   { suites: ['typecheck/*'], when: 'reached', strength: 'required', why: 'the type-check of every workspace the change reaches' },
   { suites: ['test/*'], when: 'own', strength: 'required', why: 'the tests of the workspaces it changed, checks off and on' },
   { suites: ['spec/native', 'bench'], when: 'reached', strength: 'required', why: 'for a compiler change: the spec suites natively and the benchmarks\' checksums' },

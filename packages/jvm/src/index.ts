@@ -42,7 +42,8 @@ function lower(fn: Fn, pool: ConstantWriter, owner: string, methods: Map<number,
     c.jump(labels.get(e.block)!);
   };
   for (const b of fn.blocks) {
-    if (b !== fn.entry) c.mark(labels.get(b)!);
+    // A branch to entry skips the initialization prologue and needs a stack map.
+    if (b !== fn.entry || b.preds.length) c.mark(labels.get(b)!);
     for (const v of b.values() as V[]) {
       switch (v.kind) {
         case 'arg': case 'i32.const': continue;

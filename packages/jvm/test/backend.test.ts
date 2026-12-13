@@ -42,3 +42,16 @@ test('unsupported trapping arithmetic is rejected', () => {
   m.define(f, (b, x) => b.ret(b['i32.div_s'](x, b['i32.const'](-1))));
   assert.throws(() => compileJvmMid(m.finish(), 'Div'), /i32.div_s/);
 });
+
+test('a backedge to entry resolves after the local initialization prologue', () => {
+  const m = mid.program();
+  const f = m.declare('retry', ['i32'], ['i32']);
+  m.define(f, (b, x) => {
+    const exit = b.block('exit');
+    const zero = b['i32.sub'](x, x);
+    b.br(zero, b.current.to(), exit.to());
+    b.at(exit).ret(x);
+  });
+  const cls = readClass(compileJvmMid(m.finish(), 'Entry'));
+  assert.equal(cls.methods.find(method => method.name === 'retry')!.maxLocals, 2);
+});

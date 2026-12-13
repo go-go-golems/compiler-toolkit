@@ -31,7 +31,7 @@ const driver = `public final class Runner {
       System.out.println(x + " " + Input.score(x) + " " + Imported.score(x)
           + " " + Input.sumTo(n) + " " + Imported.sumTo(n)
           + " " + Input.mix(x,k) + " " + Imported.mix(x,k)
-          + " " + Independent.swap(x,k,n));
+          + " " + Independent.swap(x,k,n) + " " + Independent.retry(x));
     }
   }
 }`;
@@ -49,6 +49,14 @@ function independent() {
     b.br(count, loop.block.to(c, a, b['i32.sub'](count, b['i32.const'](1))), exit.block.to(a, c));
     const [left, right] = ctl.bind(exit);
     b.ret(b['i32.sub'](left, right));
+  });
+  const retry = m.declare('retry', ['i32'], ['i32']);
+  m.exportFunction('retry', retry);
+  m.define(retry, (b, x) => {
+    const exit = b.block('exit');
+    // An untaken backedge must still have a valid target and verifier frame.
+    b.br(b['i32.sub'](x, x), b.current.to(), exit.to());
+    b.at(exit).ret(x);
   });
   return m.finish();
 }
@@ -90,7 +98,7 @@ try {
   const midInput = evaluator(input), midOut = evaluator(importJvm(imported));
   const built = evaluator(standalone), round = evaluator(importJvm(paired));
   for (const [i, line] of results.entries()) {
-    const [x, score, gotScore, sum, gotSum, mix, gotMix, swap] = line.split(' ').map(Number);
+    const [x, score, gotScore, sum, gotSum, mix, gotMix, swap, retry] = line.split(' ').map(Number);
     const n = x & 15, k = x ^ 33;
     assert.equal(x, inputs[i]);
     console.log('x', x, 'score', score, 'sum', sum, 'mix', mix, 'swap', swap);
@@ -102,11 +110,12 @@ try {
       assert.equal(midOut(method, ...args), want, method + ' re-import ' + x);
     }
     const expected = (n & 1 ? k - x : x - k) | 0;
+    assert.equal(retry, x);
     assert.equal(swap, expected);
     assert.equal(built('swap', x, k, n), expected);
     assert.equal(round('swap', x, k, n), expected);
   }
-  console.log('PASS', inputs.length, 'inputs each for score, sumTo, mix and swap');
+  console.log('PASS', inputs.length, 'inputs each for score, sumTo, mix, swap and retry');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

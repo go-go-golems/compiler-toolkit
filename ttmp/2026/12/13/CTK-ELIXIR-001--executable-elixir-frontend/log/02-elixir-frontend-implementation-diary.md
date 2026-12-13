@@ -46,3 +46,53 @@ I checked all three tasks, verified the lock entry, and ran `docmgr doctor --tic
 ## Combined checkpoint
 
 The coordinator's [r4894](../../CTK-ARCH-001--architecture-experiments/sources/checkpoint2.txt) passed the workspace typecheck and all seven tests in each mode on uu. The separate live comparison remains the reference for all 21 BEAM results. The code and saved fixtures are in the working tree. No commit was made.
+
+## Step 4. Reproduce and repair the binding bug from review
+
+I examined the three stacked GitHub PRs and reproduced the open review comment against Elixir. This local change prepares the bottom branch for another check.
+
+### Prompt Context
+
+> morme PRs we can open ? or should we merge the current ones
+
+> (maybe there's codex findings)
+
+### What I did
+
+Read the review threads for #92, #93 and #94. Only [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92#discussion_r4906216295) had an unresolved finding. Compared the exact CI failures on all three branches. Built the new regression on the unchanged #92 source and ran it again after the fix.
+
+### Why
+
+Elixir evaluates sibling forms in order with the incoming bindings. Binding during an earlier expression changes what a later form in the enclosing sequence can see. It must not change an adjacent element of the same tuple.
+
+### What worked
+
+`elixir -e` on the function in examples/siblings.ex returned `{{2, 1}, [3, 2], {4, 3}, 4}` for input 1. The repaired PR worktree passed eight Elixir and six JS number tests in each mode plus both type checks. The integrated worktree passed the live Elixir comparison and the eight cases per mode.
+
+### What didn't work
+
+`elixir src/quote.exs siblings.ex < examples/siblings.ex > examples/siblings.json` in the new temporary worktree returned `No version is set for command elixir`. Generated the fixture with the configured compiler checkout instead. Before repair, `npm run -s gate -- test --here --base 1aa481b --suites test/apps/elixir` reported `Expected values to be strictly deep-equal:` for siblings.test.ts in both modes. CI jobs 151234647096, 151234719424 and 151234789616 all failed on the stale BigInt and generic negation assertions.
+
+### What I learned
+
+Using changed-value comparisons to detect writes misses `x = x`. Track explicit writes during each child and publish them in order after the full group.
+
+### What was tricky to build
+
+Each cons is a nested pair. The pending write set from its tail must reach its parent after lowering the child, without exposing the head assignment to that tail. Self-tail calls also bypass ordinary call lowering.
+
+### What warrants a second pair of eyes
+
+Review the handling of repeated assignments and the distinction between an ordered sequence of forms and siblings within one form. The JavaScript repair at the base of the stack exercises tagged and numeric negation.
+
+### What should be done in the future
+
+Retest the published PR heads when updated. No merge, remote update or review dismissal was made here.
+
+### Code review instructions
+
+Read src/compiler.ts siblings and the binding case. Compare the fixture with test/siblings.test.ts. Check the red and green transcripts under sources.
+
+### Technical details
+
+Linked gate/54-numbers.ts with the ticket gate directory for the focused run on #92. The command used `--suites test/apps/elixir,typecheck/apps/elixir,js/numbers,typecheck/apps/js`. The separate integrated run used `--base bbaa365 --suites test/apps/elixir,typecheck/apps/elixir,live/elixir`.

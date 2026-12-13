@@ -1,0 +1,5 @@
+#gate node_modules ready
+#gate cl/transfer: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/scripts/03-compare.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/8d04f1-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:07:23.437Z
+#gate enforced: 240 of the tree's 5662 files (its declared inputs), traced
+SBCL (6 7), Mid and Wasm agree

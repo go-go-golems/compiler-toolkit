@@ -182,3 +182,53 @@ Compare [baseline](../sources/first-run.txt) with [revised execution](../sources
 ### Technical details
 
 The gate report is an exit-code suite. Each of the two node invocations internally checks every result with strict equality and invokes `java -Xverify:all` on all classes. Wall time is a local gate observation only. No throughput measurement was performed.
+
+## Step 4. Review the evidence and propose the production boundaries
+
+The coordinator committed the single-use scheduling change and repeated-use case as `92ab989`. I finished [the design and analysis](../design-doc/01-from-jvm-bytecode-to-mid-and-back-to-verified-class-files.md) and checked the package boundaries against the existing implementation. This step changes documentation only.
+
+### Prompt Context
+
+See [Step 1](#step-1-identify-the-two-directions-and-select-an-observable-join). The two directions require one account of the shared representation and separately checkable evidence for each translation.
+
+### What I did
+
+Traced input PC 13 through a Mid block parameter to output PC 20. Reconstructed the explicit frame deltas from the final disassembly. Read the current common edge-copy code and Wasm stackification, Mid local SSA, GC root handling, exception tags and workbench backend entry points. Checked the relevant Java 21 specification passages and Java 24 class-file API documentation. Marked every larger capability as a proposal. Linked the runner, scripts and observations from the ticket index.
+
+### Why
+
+The production plan needs to identify where another frontend can reuse the target, where another backend can consume imported Mid, and where language semantics require new operations. Keeping the class model shared between the two codecs avoids repeating descriptor and instruction definitions. The actual experiment uses a smaller, trusted fixture reader and emitter directly in the ticket.
+
+### What worked
+
+All relative file links resolved and the Markdown code fences were paired. `docmgr task check --ticket CTK-JVM-001 --id mitb` marked the final task complete. `docmgr doctor --ticket CTK-JVM-001 --stale-after 30` reported `All checks passed`. The gate link check `test ! -L .gate.d/73-jvm.local.ts` succeeded. The original, fault and revised results remain under `sources/`. No generated class or temporary gate link is needed to read the analysis.
+
+### What didn't work
+
+A wildcard check `ls .gate.d/*73-jvm* 2>/dev/null || true` printed `zsh:1: no matches found: .gate.d/*73-jvm*`. I checked the literal link name instead. The first `git diff --check -- ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend` reported `ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/design-doc/01-from-jvm-bytecode-to-mid-and-back-to-verified-class-files.md:422: new blank line at EOF.` I removed the extra blank line and repeated the check.
+
+### What I learned
+
+A short method isolates three different questions. The incoming stack type determines whether the class verifies. The SSA edge argument determines which value the program uses. A change to the arithmetic opcode can preserve the first property while violating the second. The division example shows why even correct instruction selection starts with checking the meaning of both operations.
+
+### What was tricky to build
+
+**Reader review.** The original progression needed a clearer distinction between a stack argument at a join and a changing local at a loop header. The added `sumTo` example uses an empty stack and two loop-carried locals. The independent expression listing explains the backend before the more involved join. I also identified the extra jumps and constant that explain the size difference from javac.
+
+**Technical corrections.** I removed an imprecise operation count, counted `n` as one of the two evolving locals in `sumTo` and added the entry-prologue case for a branch back to bytecode PC 0. The review of `packages/mid/src/ssa.ts` confirmed the requirement to adopt externally created blocks before incoming edges and report outgoing edges before sealing. These details concern the proposed loop implementation.
+
+### What warrants a second pair of eyes
+
+The measured case is deliberately narrow. The first production implementation needs independent verifier dataflow, scheduling restrictions for effectful operations, checks on arbitrary inputs, and explicit runtime decisions for division, object identity and exceptions. The type-state and runtime sections explain the observable cases that should drive that review.
+
+### What should be done in the future
+
+Begin with the class-file model and a scalar JVM target. Implement the verifier and importer for static integer methods and run them through both a native CTK target and the JVM. Add the comparison view after the stage artifacts and source locations have a stable contract.
+
+### Code review instructions
+
+Read Sections 2 and 4 alongside [the emitted and imported listings](../sources/resident-run.txt). Compare [the deliberate failure](../sources/fault-excerpt.txt) with the arithmetic example in Section 5. Sections 6 and 7 distinguish semantic mismatches from missing infrastructure. Section 8 identifies ownership and milestones.
+
+### Technical details
+
+This research used OpenJDK 21.0.13.1 on the local x64 gate and toolkit source imports. The Java 24 class-file API is a documented alternative and was not executed. The experiment did not attempt native execution, a speed comparison, arbitrary class verification or a production package export. The coordinator owns final commits and publication.

@@ -60,11 +60,11 @@ export function readWorkspaces(repo: string): Workspace[] {
 export const mergeBase = (repo: string, base: string, head = 'HEAD'): string =>
   execFileSync('git', ['-C', repo, 'merge-base', head, base], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-/** files that differ from the commit `mb` (committed or not) and untracked ones, relative to the repository */
-export function changedFiles(repo: string, mb: string): string[] {
-  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  const diff = git('diff', '--name-only', '-z', mb).split('\0');
-  const untracked = git('ls-files', '-z', '-o', '--exclude-standard').split('\0');
+// A move deletes one input and adds another. --name-only alone can hide the deletion.
+export function changedFiles(repo: string, base: string, tree?: string): string[] {
+  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
+  const diff = git('diff', '--no-renames', '--name-only', '-z', base, ...(tree ? [tree] : []), '--').split('\0');
+  const untracked = tree ? [] : git('ls-files', '-z', '-o', '--exclude-standard').split('\0');
   return [...new Set([...diff, ...untracked].filter(Boolean))].sort();
 }
 
@@ -134,17 +134,16 @@ export function affected(ws: Workspace[], files: string[], roots: Map<string, Re
 /** a change of the repository at `repo` against `base` (from the merge base): the worktree's (or the commit `head`'s)
  * changed files, or `changed` as given, and what the root files among them reach. Without a merge base (no git, an
  * unknown base) the root files are not read precisely */
-export function changeAgainst(repo: string, o: { base: string; head?: string; changed?: string[]; git: boolean }): { files: string[]; roots: Map<string, Reach>; mergeBase: string | null } {
+export function changeAgainst(repo: string, o: { base: string; head?: string; snapshot?: { hash: string; head: string }; changed?: string[]; git: boolean }): { files: string[]; roots: Map<string, Reach>; mergeBase: string | null } {
   let mb: string | null = null;
   if (o.git)
     try {
-      mb = mergeBase(repo, o.base, o.head);
+      mb = mergeBase(repo, o.base, o.head ?? o.snapshot?.head);
     } catch {
       // no base to compare with
     }
   if (!o.changed && !mb) throw new Error(`no merge base with ${o.base}: give the changed files (--changed)`);
-  const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
-  let files = o.changed ?? (o.head ? git('diff', '--name-only', '-z', mb!, o.head).split('\0').filter(Boolean).sort() : changedFiles(repo, mb!));
+  let files = o.changed ?? changedFiles(repo, mb!, o.snapshot?.hash ?? o.head);
   let roots = new Map<string, Reach>();
   if (mb) {
     const ws = readWorkspaces(repo).map(w => w.dir);

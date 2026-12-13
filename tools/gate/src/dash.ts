@@ -27,7 +27,7 @@ import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Suite } from '../types.ts';
-import type { DemandRecords } from './remote.ts';
+import type { DemandRecords } from './evidence.ts';
 import type { Scheduler } from './scheduler.ts';
 import { judgeDemand, judgeRequest } from './verdict.ts';
 import type { EventClass, Job, LedgerLine, RequestView } from './types.ts';

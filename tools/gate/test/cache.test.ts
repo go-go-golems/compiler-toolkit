@@ -2,11 +2,12 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { treeFiles, treeInfo } from '../cache.ts';
+import { changedFiles } from '../select.ts';
+import { materialize, treeIndex, treeInfo } from '../cache.ts';
 
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, '-c', 'user.email=gate@test', '-c', 'user.name=gate', ...args], { encoding: 'utf8' });
@@ -36,7 +37,17 @@ test('tree hash: the worktree as git add -A sees it, without touching the index'
     assert.equal(treeInfo(dir).hash, withB.hash);
     // a deleted tracked file leaves the copy's list
     rmSync(join(dir, 'a.txt'));
-    assert.deepEqual(treeFiles(dir).sort(), ['.gitignore', 'b.txt']);
+    const dest = mkdtempSync(join(tmpdir(), 'ctk-export-'));
+    try {
+      writeFileSync(join(dir, 'b.txt'), 'later');
+      const copy = materialize(dir, withB.hash, dest);
+      assert.deepEqual(readdirSync(copy).sort(), ['.gitignore', 'a.txt', 'b.txt']);
+      assert.equal(readFileSync(join(copy, 'b.txt'), 'utf8'), 'b\n');
+      assert.equal(readFileSync(join(copy, 'a.txt'), 'utf8'), 'a\n');
+      assert.deepEqual([...treeIndex(dir, treeInfo(dir).hash).keys()], ['.gitignore', 'b.txt']);
+    } finally {
+      rmSync(dest, { recursive: true, force: true });
+    }
     assert.notEqual(treeInfo(dir).hash, withB.hash);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -70,6 +81,21 @@ test("tree hash: a same-size edit in the index's own tick is seen (git's racily 
     rmSync(fresh);
     assert.notEqual(expected, before);
     assert.equal(treeInfo(dir).hash, expected);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('moving a file between workspaces changes both owners', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-gate-move-'));
+  try {
+    git(dir, 'init', '-q');
+    for (const name of ['before', 'after']) mkdirSync(join(dir, name));
+    writeFileSync(join(dir, 'before/x.ts'), 'export const x = 1;');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-qm', 'base');
+    git(dir, 'mv', 'before/x.ts', 'after/x.ts');
+    assert.deepEqual(changedFiles(dir, 'HEAD'), ['after/x.ts', 'before/x.ts']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -465,7 +465,7 @@ inputs, needs, engine) and add their own.
 | `inputs` | `InputDecl` |  |  |
 | `needs` | `string[]` |  | host data (`data:NAME` under the third-party directory), exclusive resources (`board:p4`) and a timing slot (`timing`) it needs |
 | `engine` | `string` |  |  |
-| `argv` | `string[]` |  | its runner, run in the tree's root with GATED_ITEMS; absent: it has none yet, and is planned but not submitted |
+| `argv` | `string[]` |  | its runner, run in the tree's root with GATED_ITEMS; absent: diagnostic preview only |
 | `maxItems` | `number` |  | at most this many items in one job |
 <!-- /fields:campaign -->
 
@@ -474,7 +474,7 @@ An event's `campaigns` decides when a campaign runs: at `once` (this repository'
 `argv`, each job runs that command in the tree's root (enforced, in a copy of the campaign's declared inputs, as a
 suite's job) on at most `maxItems` items, by the job contract: `GATED_ITEMS`
 names its items, and it appends one `ctk-records/2` line per item to `GATED_RESULTS` (user guide §3.1). Without
-`argv`, the client prints `csmith: no runner in the configuration (g.campaign's argv), not submitted`.
+`argv`, the plan marks it diagnostic and the client omits it. A campaign-only command needs runnable work.
 
 ```ts
 // .gate.d/50-campaigns.ts

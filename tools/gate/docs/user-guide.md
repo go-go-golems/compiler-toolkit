@@ -2012,8 +2012,7 @@ ledger: 200 required items: 182 passed, 0 known failures (suites that allow them
   …
 ```
 
-A campaign without `argv` is planned but not submitted (`csmith: no runner in the configuration (g.campaign's argv),
-not submitted`). `--also` takes suites only, so while you work, run seeds as a seeded suite. A task that wants its
+A campaign without `argv` is a diagnostic preview only. A standalone campaign request with no runnable work is refused. `--also` takes suites only, so while you work, run seeds as a seeded suite. A task that wants its
 campaign at its own milestones can say so in a script numbered after the one that declares the event: in this
 repository, after `90-events.ts`:
 
@@ -2316,3 +2315,9 @@ the machines' owner's to read, so tell the owner if the host does not come back.
 | sweep | the event for background coverage on asked-for engines | §10.4 |
 | timing family | the command a `timing` request runs on a reserved CPU | §10.5 |
 | verdict | PASS or FAIL for a request, judged by the expectations it was submitted with; a superseded or cancelled request has none | §3.3 |
+
+### Snapshot and local execution
+
+Remote submission plans and uploads the same captured Git tree. Edits made while the files transfer belong to the next request. Each host sees the tree after the transfer completes. A partial input fingerprint limits reuse to the same tree and the same known inputs.
+
+With `--here` the executor reads your checkout directly. Keep it stable for the run. Its persistent job logs are under `gated/here-jobs/` in the local host root, separate from the service's `gated/jobs/` in earlier examples. Independent local schedulers never take over another run's jobs.

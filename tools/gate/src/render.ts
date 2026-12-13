@@ -55,7 +55,7 @@ export function render(v: RequestView, o: { causes?: number; itemsPerCause?: num
 /** how a request's selection narrowed its event's plan (CTK-035, CTK-044): `narrowed to x64`, `narrowed to --suites
  * a,b`, both joined; null when it ran the event's whole plan (`--also` only adds) */
 export function narrowed(sel: RequestView['selection']): string | null {
-  const parts = [...(sel?.suites?.length ? [`--suites ${sel.suites.join(',')}`] : []), ...(sel?.arch ? [sel.arch] : [])];
+  const parts = [...(sel?.changed ? ['--changed'] : []), ...(sel?.suites?.length ? [`--suites ${sel.suites.join(',')}`] : []), ...(sel?.arch ? [sel.arch] : [])];
   return parts.length ? `narrowed to ${parts.join(' on ')}` : null;
 }
 

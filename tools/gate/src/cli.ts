@@ -48,6 +48,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { changedFiles } from '../select.ts';
 import { isGit, treeInfo } from '../cache.ts';
 import type { Config } from '../config.ts';
 import { CONFIG_DIR, describeConfig, findRoot, link, loadConfig, unlink } from '../load.ts';
@@ -61,7 +62,8 @@ import type { Deployment } from './hostd.ts';
 import { startHere } from './here.ts';
 import { planTree } from './plan.ts';
 import type { TreePlanOptions } from './plan.ts';
-import type { DemandRecords, LogPart } from './remote.ts';
+import type { DemandRecords } from './evidence.ts';
+import type { LogPart } from './remote.ts';
 import { codeCheck, gateCode, isGateCode } from './code.ts';
 import { copyOver, dbCommand } from './db-cli.ts';
 import { etaText, narrowed, notRun, render, sourceLine } from './render.ts';
@@ -355,6 +357,16 @@ async function submitEvent(config: Config, event: Event, argv: string[]): Promis
   }
 }
 
+export function executableRequests(requests: RequestSpec[], event: Event): RequestSpec[] {
+  const executable = requests.map(r => ({ ...r, demands: r.demands.filter(dm => {
+    if (dm.suite || dm.params?.['argv']) return true;
+    if (dm.strength !== 'diagnostic') throw new Error(`${dm.family}: no runner configured for ${dm.strength} work`);
+    return false;
+  }) })).filter(r => r.demands.length);
+  if (event === 'campaign' && requests.length && !executable.length) throw new Error('campaign: no configured runner for the selected campaigns');
+  return executable;
+}
+
 async function submitPlanned(
   event: Event,
   o: TreePlanOptions,
@@ -362,7 +374,7 @@ async function submitPlanned(
 ): Promise<number> {
   const { c, d, info, tree, detach, dry, json, label, extra } = a;
   const config = o.config;
-  const pl = planTree(o);
+  const pl = planTree({ ...o, snapshot: info });
   const notes: string[] = [...pl.notes];
   // the server's code against this tree's (CTK-033 B4): a pr that changes the gate is refused unless its own code runs
   if (a.code) {
@@ -380,8 +392,8 @@ async function submitPlanned(
   // what it narrowed or added (CTK-035, CTK-044): `status --head` does not count a request sent with --suites or --arch
   // as its event's plan. A timed run's --arch is its architecture, not a narrowing
   const arch = o.arch && event !== 'timing' ? o.arch : undefined;
-  const selection = o.suites?.length || o.also?.length || arch ? { selection: { ...(o.suites?.length ? { suites: o.suites } : {}), ...(o.also?.length ? { also: o.also } : {}), ...(arch ? { arch } : {}) } } : {};
-  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, ...selection, ...(a.keep ? { supersede: false } : {}) }));
+  const selection = { changed: o.changed, suites: o.suites, also: o.also, arch };
+  let requests: RequestSpec[] = pl.requests.map(r => ({ ...r, tree, config: stamp, source, selection, ...(a.keep ? { supersede: false } : {}) }));
   const timing = catalogueOf(config).timings()[0];
   if (event === 'timing') {
     if (!label || !/^[\w.-]+$/.test(label)) throw new Error('timing needs --label NAME (letters, digits, . _ -): it names the results');
@@ -399,9 +411,8 @@ async function submitPlanned(
       demands: r.demands.map(dm => (dm.family === timing!.name ? { ...dm, ...(items ? { items } : {}), params: params(t.argv) } : dm.family === `${timing!.name}:build` && t.build ? { ...dm, params: params(t.build.argv) } : dm)),
     }));
   }
-  // what gated cannot run: a campaign without a runner (Csmith's is still CTK-011's ticket script)
-  for (const r of requests) for (const dm of r.demands) if (!dm.suite && !dm.params?.['argv']) notes.push(`${dm.family}: no runner in the configuration (g.campaign's argv), not submitted`);
-  requests = requests.map(r => ({ ...r, demands: r.demands.filter(dm => dm.suite || dm.params?.['argv']) })).filter(r => r.demands.length);
+  // Only diagnostic previews can be left out. A required demand is never silently dropped.
+  requests = executableRequests(requests, event);
   if (a.here) {
     const away = requests.flatMap(r => r.demands.filter(dm => dm.arch !== a.here));
     if (away.length) notes.push(`--here runs ${a.here} only: ${away.length} demands of other architectures left out (${[...new Set(away.map(dm => dm.suite ?? dm.family))].slice(0, 5).join(', ')}${away.length > 5 ? ', …' : ''})`);
@@ -423,7 +434,7 @@ async function submitPlanned(
     log(a.here ? `would run ${requests.length} request(s) here` : `would upload the tree to ${hosts.join(', ')} and submit ${requests.length} request(s) to the server on ${d?.server.host}`);
     return 0;
   }
-  if (d) await upload(d, o.config.root, tree, hosts, log);
+  if (d) await upload(d, o.config.root, info.hash, hosts, log);
   const ids = await submitAll(c, event, requests, (r, s) => log(`${submittedLine(s.id, r, s)}${s.notes.length ? `\n  ${s.notes.join('\n  ')}` : ''}`));
   if (detach) {
     process.stdout.write(`${ids.join(' ')}\n`);
@@ -653,7 +664,7 @@ export function headLines(tree: { hash: string; head: string; dirty: boolean; br
 function inertOnly(repo: string, a: string, b: string, inert: string[]): string | null {
   if (!inert.length) return null;
   try {
-    const files = execFileSync('git', ['-C', repo, 'diff', '--name-only', '-z', a, b], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }).split('\0').filter(Boolean);
+    const files = changedFiles(repo, a, b);
     if (!files.length || !files.every(f => inert.some(d => f.startsWith(d)))) return null;
     return inert.filter(d => files.some(f => f.startsWith(d))).join(', ');
   } catch {

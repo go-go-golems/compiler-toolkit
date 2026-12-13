@@ -52,7 +52,10 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   mkdirSync(join(root, 'gated'), { recursive: true });
   const state = mkdtempSync(join(root, 'gated', `here-${process.pid}-`));
   const enforced = haveStrace();
+  // Persist logs but keep these jobs out of a recovering service's directory.
+  const localJobs = 'gated/here-jobs';
   const remote = new Remote({
+    localJobs,
     hosts: [{ spec: { name: host.name, arch: host.arch, cores: host.cores.length }, cpus: host.cores }],
     state,
     lister: host.name,
@@ -62,7 +65,7 @@ export async function startHere(config: Config, repo: string, tree: string, o: {
   });
   let d: Hostd | null = null;
   const link: Link = { send: m => setImmediate(() => d?.handle(m as Record<string, unknown>)), close: () => d?.stop() };
-  d = new Hostd(host, m => setImmediate(() => remote.event(host.name, m as Record<string, unknown>)), { trees: { [tree]: repo } });
+  d = new Hostd(host, m => setImmediate(() => remote.event(host.name, m as Record<string, unknown>)), { localJobs, trees: { [tree]: repo } });
   remote.attach(host.name, link);
   d.start();
   // its hello carries the toolchain: the fingerprints' toolchain part

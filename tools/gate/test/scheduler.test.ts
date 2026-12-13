@@ -638,3 +638,12 @@ test('forecast: a few hundred live jobs on two hosts in well under a second (CTK
   assert.ok(ms < 1000, `${ms.toFixed(0)} ms`);
   if (process.env['CTK_TIMES']) process.stderr.write(`forecast of the last of 300 requests: ${ms.toFixed(1)} ms, ${Math.round(f.remainingMs / 1000)} s ahead\n`);
 });
+
+test('partial fingerprints retain the known inputs even on one tree', () => {
+  const d = new Driver([UU], REUSE);
+  const ask = (inputs: string) => d.submit({ tree: 'A', demands: [demand('spec', 1, { inputs })] });
+  ask('first?');
+  d.end(d.started[0]!);
+  assert.equal(d.view(ask('first?')).items.cached, 1);
+  assert.equal(d.view(ask('second?')).items.cached, 0);
+});

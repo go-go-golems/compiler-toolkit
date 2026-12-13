@@ -19,7 +19,7 @@ import { sumItems } from '../records.ts';
 import type { GateRecord, ItemRecord, RunnerRecord } from '../records.ts';
 import type { JobResult, Suite, Verdict } from '../types.ts';
 import { judge } from '../verdict.ts';
-import type { DemandRecords } from './remote.ts';
+import type { DemandRecords } from './evidence.ts';
 
 export interface DemandVerdict {
   d: DemandRecords;

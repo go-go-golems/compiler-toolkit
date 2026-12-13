@@ -14,7 +14,7 @@ import { timingItems } from '../src/cli.ts';
 import { hostSpec } from '../src/deploy.ts';
 import { Hostd, l3Group, timingLocks, withoutHeld } from '../src/hostd.ts';
 import { changeOf, plan } from '../src/plan.ts';
-import { TIMING, TIMING_HOST } from '../src/scheduler.ts';
+import { TIMING, TIMING_HOST } from '../src/policy.ts';
 import type { HostSpec, Job } from '../src/types.ts';
 import type { Host } from '../types.ts';
 import { CONFIG } from './repo.ts';

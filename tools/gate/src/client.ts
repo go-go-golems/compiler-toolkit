@@ -10,7 +10,8 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { render } from './render.ts';
-import type { DemandRecords, LogPart } from './remote.ts';
+import type { DemandRecords } from './evidence.ts';
+import type { LogPart } from './remote.ts';
 import type { ToolVersions } from '../inputs.ts';
 import type { Arch, ForecastResult, LedgerLine, RequestFilter, RequestSpec, RequestView } from './types.ts';
 

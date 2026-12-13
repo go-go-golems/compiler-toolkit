@@ -25,7 +25,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
 import { p90Threads } from './usage.ts';
 import { fileURLToPath } from 'node:url';
-import { Scheduler } from './scheduler.ts';
+import { Scheduler, type RequestState } from './scheduler.ts';
 import type { Job, LogLine } from './types.ts';
 
 export const DB_VERSION = 4;
@@ -159,9 +159,6 @@ function backfillP90(db: DatabaseSync): void {
 type Value = SQLInputValue | undefined | boolean;
 const v = (x: Value): SQLInputValue => (x === undefined ? null : typeof x === 'boolean' ? (x ? 1 : 0) : x);
 const json = (x: unknown): string | null => (x === undefined || x === null ? null : JSON.stringify(x));
-
-/** the scheduler's request state (scheduler.ts RequestState) */
-export type RequestState = Scheduler['requests'] extends Map<string, infer R> ? R : never;
 
 interface Row {
   table: string;

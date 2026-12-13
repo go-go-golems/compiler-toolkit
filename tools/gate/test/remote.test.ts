@@ -636,3 +636,20 @@ test('remote: a job stopped while its agent starts ends stopped at once, not aft
     await remote.close();
   }
 });
+
+test('fresh local executors leave another run alone', () => {
+  const root = hostRoot('fresh');
+  const events: object[] = [];
+  const d = new Hostd(HOST(root), e => events.push(e), { localJobs: 'gated/here-jobs' });
+  assert.notEqual(d.jobsDir, join(root, 'gated', 'jobs'));
+  const dir = join(d.jobsDir, 'other-j1');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'job.json'), '{}');
+  try {
+    d.start();
+    assert.deepEqual((events[0] as { jobs: unknown[] }).jobs, []);
+    assert.equal(existsSync(join(root, 'gated', 'hostd.owner')), false);
+  } finally {
+    d.stop();
+  }
+});

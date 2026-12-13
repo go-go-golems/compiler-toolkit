@@ -77,3 +77,31 @@ The extract pairs the `get_named` label from the `ign` track in `capture/c/stage
 ### Handoff checks
 
 `docmgr doctor --ticket CTK-JS-050 --stale-after 30` passed. The local link check resolved all 16 links in the initial ticket documents. Recomputing the selected rows from the saved TSV confirmed 1,426,600 calls and 428,262,064 inclusive instructions, 5.82% of the recorded total. The README points to the same handoff, design and tasks. Five investigation tasks remain open.
+
+## Step 2 — Prepare the accumulated JS changes for review
+
+The review spans 043 through 050, including the measured changes to the renderer and the open handoff. Production and test changes are confined to `apps/js`. The other files are ticket evidence and reports.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> Now open a PR with what we have so far.
+
+**Assistant interpretation** Publish the current branch for review against main. Leave 050 open.
+
+**Inferred user intent** Give the coordinator a single reviewable change with its measurements and outstanding validation clearly identified.
+
+### Evidence and commits
+
+- `c5284c3` recorded the 050 handoff. `git fetch origin main` returned `dcc5c0a`. `git merge-tree --write-tree --name-only origin/main HEAD` completed without conflicts. No existing open PR matched the branch.
+- `git diff --check origin/main...HEAD` passed. The largest new blob was 319,474 bytes. The 044 through 048 series, including 049 before 048, has the same recorded output at every measured revision.
+- `npm run -s gate -- plan checkpoint --base origin/main` identified only the JS and dependent benchmark workspaces. The plan covered 13 items across the two hosts.
+
+### Noteworthy decisions or failures
+
+The first plan attempt printed `gate: spawnSync git EPERM`. The same read-only plan outside the sandbox succeeded. `ls .gate.d/*local*` produced `zsh:1: no matches found: .gate.d/*local*`. `find .gate.d -name '*.local.ts'` confirmed there were no local overrides.
+
+### Remaining requirements and next action
+
+Publish the branch and open the PR without merging. The coordinator owns the narrowed native checkpoint before merge. No new timing or gate request was sent.

@@ -5,6 +5,7 @@ import type { ModulePackage, Program, Translation } from '@go-go-golems/ctk-js/b
 import { lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompilerAdapter, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
 
+import { isSource } from './projects.ts';
 import { targets, isNative } from './targets.ts';
 import { prepare } from './pipeline.ts';
 
@@ -70,6 +71,7 @@ export function jsAdapter(): CompilerAdapter {
     async compile(files, spec, progress) {
       compiled = null;
       pipeline = build = undefined;
+      if (spec.options.mode === 'modules') files = Object.fromEntries(Object.entries(files).filter(([name]) => isSource(name)));
       sources = files;
       const start = performance.now();
       const diagnostics: Diagnostic[] = [];

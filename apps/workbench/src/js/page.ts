@@ -1,7 +1,7 @@
-import { ProjectStore } from '@go-go-golems/ctk-workbench';
+import { ProjectStore, unpackText } from '@go-go-golems/ctk-workbench';
 import { idbKV, startWorkbench } from '@go-go-golems/ctk-workbench/page';
 import type { Runner } from '@go-go-golems/ctk-workbench/page';
-import { codeUrl, compilerConnection } from '../connection.ts';
+import { codeUrl, compilerConnection, need } from '../connection.ts';
 import { blankJSProject, examples } from './projects.ts';
 import { jsViews } from './views.ts';
 
@@ -32,11 +32,12 @@ const ign: Runner = {
 };
 
 async function main() {
+  const projects = examples(JSON.parse(await unpackText(need('examples'))));
   const kv = await idbKV('ctk-workbench-js');
   await startWorkbench({
     title: 'ctk workbench',
     subtitle: 'JavaScript → Ign → TJS → Mid → native',
-    projects: new ProjectStore(examples, kv, blankJSProject),
+    projects: new ProjectStore(projects, kv, blankJSProject),
     initial: 'twice',
     targetsFor: (p, targets) => p.spec.compile.options.mode === 'modules' ? targets.filter(t => t.id === 'bytecode') : targets,
     namespace: 'js.',

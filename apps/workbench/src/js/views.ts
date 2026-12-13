@@ -2,7 +2,7 @@ import { esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
 import type { Workbench, View } from '@go-go-golems/ctk-workbench/page';
 import { openTrace } from './import.ts';
 import { isNative, nativeNames } from './targets.ts';
-import { modes } from './projects.ts';
+import { isSource, modes } from './projects.ts';
 
 export function jsViews(wb: Workbench): Record<string, View> {
   const S = wb.S;
@@ -34,7 +34,7 @@ export function jsViews(wb: Workbench): Record<string, View> {
         }
         el.innerHTML = `<div class="tabbody col"><div class="scroll"><div class="block saveform settings">
           <header><h2>JavaScript</h2></header>
-          <label>Entry file<select name="entry">${project.paths().map(path => `<option ${path === c.sources[0] ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
+          <label>Entry file<select name="entry">${project.paths().filter(isSource).map(path => `<option ${path === c.sources[0] ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
           <label>Source mode<select name="mode">${Object.entries(modes).map(([key, title]) => `<option value="${key}" ${key === sourceMode ? 'selected' : ''}>${esc(title.split(' · ')[0])}</option>`).join('')}</select></label>
           <p class="note" data-help></p>
           <label>Trace functions (* for all)<input class="filter" name="trace" value="${esc(c.trace.join(' '))}"></label>

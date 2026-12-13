@@ -35,3 +35,7 @@ Added RV32 function scope, code offsets and switchable comments to live and capt
 ## 2026-12-13
 
 9793710 added annotated RV32 output. Local browser and workbench tests passed, as did scoped remote checkpoint r4915. Added the request for guided examples.
+
+## 2026-12-13
+
+Added 20 guided JavaScript projects with README files and result checks. The local Ign run passed every lesson.

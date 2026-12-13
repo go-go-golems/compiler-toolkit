@@ -445,3 +445,51 @@ See `apps/js/src/modules.ts`, `apps/workbench/build/build.ts`, `packages/workben
 ### Technical details
 
 Local command `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites browser/js,browser/c,test/apps/workbench,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench`. Repeated the screenshot with `task/listing` and unlinked both ticket scripts. The earlier JS and stress requests were still running when the user asked for examples.
+
+## Step 9. Build a sequence of 20 executable examples
+
+The preceding diary backfill and verification landed in `9a2f8a9`. The source and guide now live side by side in each project directory.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Grouped 20 projects into expressions, loops and calls, state and effects, algorithms and modules. Preserved the Twice and Linked modules ids. Moved their inline code into the same file layout as the new lessons. Added an expected answer, a traceable function and an edit to try in each guide.
+
+### Why
+
+A guide should work both in the checkout and in the single offline page. Reuse the workbench blob packer and project store. The CLI uses the same files as the page. Catalog order supplies a reading sequence without depending on directory iteration.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites task/examples,typecheck/apps/workbench` passed 20 example cases and the type check. Every case compiled without diagnostics, produced an Ign snapshot for its selected function, ran to its expected result and had that answer in its README.
+
+### What didn't work
+
+An initial multi-file tool call failed to parse with `SyntaxError: missing ) after argument list` before running any edits. Split the edits and test creation into two calls. No example required a compiler change.
+
+### What I learned
+
+Module compilation takes a file map and compiles every value. The adapter must omit Markdown before calling it, even with a valid JavaScript entry. The entry picker uses the same predicate.
+
+### What was tricky to build
+
+The test for the old module project relied on its array position. It now selects its stable id. Tests call the same runner as the workbench, including module linking and export serialization.
+
+### What warrants a second pair of eyes
+
+Check the documentation against the traces, especially dynamic addition and array indexing. Scripted native checks run the capture command separately for each eligible lesson so one runtime cannot leak into another.
+
+### What should be done in the future
+
+Render the Markdown and add links to move through the sequence. Check behavior after edits, a project change and a page reload.
+
+### Code review instructions
+
+Start with `apps/workbench/build/js-projects.ts`. Read one simple project such as clamp and then the three files in ledger. See `test/examples.test.ts` for the catalog contract.
+
+### Technical details
+
+`npm run -s gate -- test --no-supersede --base 39f7e27 --suites task/native-examples` requests one trained RV32 capture per single-file project. The suite reads the output back and checks for an entry in the symbol table. Module lessons stay on the linked Ign path.

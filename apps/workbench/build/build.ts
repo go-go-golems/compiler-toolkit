@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packBlob, singleHtml } from '@go-go-golems/ctk-workbench/build';
+import { gatherJS } from './js-projects.ts';
 import { bundleJSPage, bundleJSWorker, bundleNative, bundlePage, bundleRunner, bundleWorker } from './bundle.ts';
 import { buildLibcPack } from './libc-pack.ts';
 import { freedoomWad, gatherProjects } from './projects.ts';
@@ -54,6 +55,7 @@ export async function buildWorkbench(opts: { js?: boolean; out?: string; full?: 
   if (opts.js) {
     const [page, worker] = await Promise.all([bundleJSPage(minify), bundleJSWorker(minify)]);
     add('worker', worker.code, 'JavaScript compiler and Ign host');
+    add('examples', JSON.stringify(gatherJS()), 'JavaScript examples and guides');
     sizes.page = { bytes: page.bytes, packed: page.bytes, inline: true };
     sizes.css = { bytes: Buffer.byteLength(css), packed: Buffer.byteLength(css), inline: true };
     const html = singleHtml({ title: 'ctk JavaScript workbench', css, body: '<noscript>JavaScript required.</noscript>', blobs, scripts: [page.code] });

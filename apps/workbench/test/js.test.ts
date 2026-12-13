@@ -4,7 +4,10 @@ import type { ModulePackage, Program } from '@go-go-golems/ctk-js/browser';
 import { adapterClient, serveAdapter, WorkerClient } from '@go-go-golems/ctk-workbench/worker';
 import { memoryKV, ProjectStore } from '@go-go-golems/ctk-workbench';
 import { execute, jsAdapter } from '../src/js/compiler.ts';
-import { blankJSProject, examples } from '../src/js/projects.ts';
+import { gatherJS } from '../build/js-projects.ts';
+import { blankJSProject, examples as builtins } from '../src/js/projects.ts';
+
+const examples = builtins(gatherJS());
 
 test('a cloned JS output runs independently and leaves Ign provenance in the compiler', async () => {
   const channel = new MessageChannel();
@@ -35,7 +38,7 @@ test('a cloned JS output runs independently and leaves Ign provenance in the com
 
 test('a module session links both files, and offsets from math.js point into math.js', async () => {
   const adapter = jsAdapter();
-  const project = examples[1];
+  const project = examples.find(p => p.spec.id === 'modules')!;
   const sum = await adapter.compile(await project.files(), project.spec.compile, () => {});
   assert.ok(sum.ok, JSON.stringify(sum.diagnostics));
   const ir = sum.trace.functions['math.js:add'][0].ir!;

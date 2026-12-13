@@ -14,23 +14,14 @@ export function blankJSProject(id: string): ProjectSpec {
   return p;
 }
 
-function example(id: string, title: string, about: string, files: Record<string, string>, mode: keyof typeof modes, fn: string): BuiltinProject {
-  const spec = blankJSProject(id);
-  Object.assign(spec, { title, about, group: 'JavaScript', licence: 'MIT', focus: { file: 'main.js', fn } });
-  spec.compile.options.mode = mode;
-  return {
-    spec,
-    size: { files: Object.keys(files).length, bytes: Object.values(files).reduce((n, t) => n + t.length, 0) },
-    files: async () => ({ ...files }),
-  };
+export const isSource = (path: string) => !path.toLowerCase().endsWith('.md');
+
+interface PackedExample {
+  spec: ProjectSpec;
+  size: BuiltinProject['size'];
+  files: Record<string, string>;
 }
 
-export const examples = [
-  example('twice', 'Twice', 'Compile a function body, inspect the addition and run it to get 42.', {
-    'main.js': 'function twice(x) {\n  return x + x\n}\nreturn twice(21)\n',
-  }, 'body', 'twice'),
-  example('modules', 'Linked modules', 'Follow an imported function across two files. The entry exports total = 42.', {
-    'main.js': 'import { add } from "./math.js"\nexport const total = add(20, 22)\n',
-    'math.js': 'export function add(a, b) {\n  return a + b\n}\n',
-  }, 'modules', 'main.js:main'),
-];
+export function examples(index: PackedExample[]): BuiltinProject[] {
+  return index.map(({ spec, size, files }) => ({ spec, size, files: async () => ({ ...files }) }));
+}

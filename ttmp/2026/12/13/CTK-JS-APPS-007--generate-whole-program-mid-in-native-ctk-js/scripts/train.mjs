@@ -1,36 +1,16 @@
-import { build } from 'esbuild';
-import { resolve, join } from 'node:path';
+import { bundle } from '../../../../../../apps/js/tools/native-compiler/bundle.mjs';
+import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { Session } from 'node:inspector/promises';
 import { runInNewContext } from 'node:vm';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { compileSource, translate } from '@go-go-golems/ctk-js';
-import { runtimeSources } from '../../../../../../apps/js/src/rtq/sources.ts';
-import { decimalTables } from '../../../../../../apps/js/src/decimal-tables.ts';
 
 export const input = 'function twice(x) { return x+x; } console.log(twice(21))';
-const tables = Object.entries(decimalTables).map(([name, make]) => [name, String.fromCharCode(...make())]);
 
 export async function train(work, entry) {
-  const built = await build({ stdin: { contents: entry, resolveDir: resolve('apps/js/src') },
-    logOverride: { bigint: 'silent' }, write: false, conditions: ['ctk-source'], platform: 'browser', bundle: true,
-    format: 'iife', target: 'es2019', plugins: [{name: 'resources', setup(b) {
-      b.onLoad({filter: /\/rtq\/sources\.ts$/}, () => ({
-        contents: 'export function runtimeSources(){return ' + JSON.stringify(runtimeSources()) + '}'
-      }));
-      b.onLoad({filter: /\/decimal-tables\.ts$/}, () => ({
-        contents: `export const decimalTables = {};
-          for (const [name, s] of ${JSON.stringify(tables)}) {
-            decimalTables[name] = () => {
-              const a = new Uint8Array(s.length);
-              for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
-              return a;
-            };
-          }`
-      }));
-    }}] });
-  const source = built.outputFiles[0].text;
+  const source = await bundle(entry);
   writeFileSync(join(work,'compiler.js'), source);
   // Coverage alone crosses the process boundary. No training output is saved.
   const session = new Session();

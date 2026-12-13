@@ -434,26 +434,26 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     let splits = 0;
     /** inside a try range, an op that can throw catches into the pending exception, and the block ends after it with a
      * branch to the handler (design §5.2); the translations build ops through this */
-    const b = f.handlers.length === 0 ? raw : new Proxy(raw, {
-      get(target, p) {
-        const x = Reflect.get(target, p, target);
-        if (typeof x !== 'function') return x;
-        if (handler === null || typeof p !== 'string' || !THROWING.has(p)) return x.bind(target);
-        return (...a: unknown[]): V => {
-          const last = a[a.length - 1];
-          const plain = last !== null && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype;
-          if (!plain && last !== undefined && typeof last !== 'object') throw new Error(`${p}: give its attributes as an object inside a try`);
-          const v = x.apply(target, plain ? [...a.slice(0, -1), { ...(last as object), eh: true }] : [...a, { eh: true }]) as V;
-          const cont = ssa.newBlock(`b${handlerFrom}_${++splits}`);
-          raw.branch('catch_branch', [], [blocks.get(handler!.handler)!.to(), cont.to()]);
-          ssa.edgesOut();
-          ssa.seal(cont);
-          cur = cont;
-          raw.at(cont);
-          return v;
-        };
-      },
-    });
+    // The throwing ops are known when Ign is defined. Override only those
+    // methods, so the native compiler does not require the host's Proxy API.
+    // All cursor and location changes stay on raw.
+    const b: B = f.handlers.length ? Object.create(raw) : raw;
+    if (b !== raw) for (const p of THROWING) {
+      b[p] = (...a: unknown[]): V => {
+        if (!handler) return raw[p](...a);
+        const last = a[a.length - 1];
+        const plain = last !== null && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype;
+        if (!plain && last !== undefined && typeof last !== 'object') throw new Error(`${p}: give its attributes as an object inside a try`);
+        const v = raw[p](...(plain ? [...a.slice(0, -1), { ...(last as object), eh: true }] : [...a, { eh: true }])) as V;
+        const cont = ssa.newBlock(`b${handlerFrom}_${++splits}`);
+        raw.branch('catch_branch', [], [blocks.get(handler.handler)!.to(), cont.to()]);
+        ssa.edgesOut();
+        ssa.seal(cont);
+        cur = cont;
+        raw.at(cont);
+        return v;
+      };
+    }
     let handlerFrom = 0;
     const frame = f.resumeKind ? params.pop() : undefined;
     const argv = readsArgv ? params.pop() : undefined;
@@ -601,7 +601,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         handler = handlerOf(f.instrs[k].offset);
         handlerFrom = f.instrs[k].offset;
         const t = tx(k);
-        b.loc(`${f.id}@${t.i.offset}`, printInstr(t.i));
+        raw.loc(`${f.id}@${t.i.offset}`, printInstr(t.i));
         if (frame && t.i.name === 'SuspendGenerator') {
           const [, , count, site] = t.i.operands;
           const slots = Array.from({ length: 1 + P + count }, (_, j) => ssa.readVar(CTX + j, cur));

@@ -122,3 +122,51 @@ Review stdin.rtq and stdin.test.ts together. The invalid sequences cover truncat
 ### Technical details
 
 The 65,535 ASCII units place the next four-byte character across the reader boundary. UTF-8 decoding preserves JavaScript source offsets.
+
+## Step 3 — Remove training and compile unseen programs
+
+Reader commit a876177. This step packages the compiler, separates its input from the build and exercises the native pipeline.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Extracted bundle.mjs from APPS-007 and replaced the embedded entry with a stdin driver. Added the native build script, a command-line linker and a differential runner. Used `batch bash $S/01-build.sh` and `batch node --conditions=ctk-source $S/02-programs.mjs unicode richards` for the first check.
+
+### Why
+
+No coverage or training execution can be needed when a compiler receives a program for the first time.
+
+### What worked
+
+First build translated 4,860 functions and emitted 4,859 entries, including the existing stub for ctor. Build peak 16,403,856 KiB. The first compiler (3b55a0d2…) with the initial reader emitted working assembly for Unicode and Richards. Node matched both. The target reported typeof readStdin as undefined.
+
+### What didn't work
+
+`batch node --conditions=ctk-source $S/02-programs.mjs acorn-parse typescript` produced `uncaught ReferenceError: Proxy is not defined` on both. The runner tried to assemble the error text and cc reported `Error: no such instruction: \`uncaught ReferenceError:Proxy is not defined'`. `rg ... packages/mid/src/*root*` gave `no matches found`. The root pass lives in opt/gcroots.ts.
+
+### What I learned
+
+The translateFunction exception path used Proxy even before any operation threw. The IR already has a finite set of throwing operations.
+
+### What was tricky to build
+
+Replaced the Proxy with an object inheriting from the builder and explicit overrides of THROWING. Kept mutable source location and cursor on the original builder. Compiler errors now go to stderr.
+
+### What warrants a second pair of eyes
+
+Check handlers under both source and bytecode generation. Confirm that the two interpreter helper diagnostics stay off the compilation path.
+
+### What should be done in the future
+
+Rerun the large probes on the rebuilt compiler. Determine actual graph storage requirements.
+
+### Code review instructions
+
+Compare apps/js/src/translate.ts to ir.ts THROWING, then follow apps/js/tools/native-compiler/entry.js. The second build includes the verified reader.
+
+### Technical details
+
+The script takes no training input and chooses no body set. The builder records peak RSS separately. File-backed stdin crosses 65,536 bytes in the Unicode case. The two large programs are 505,784 and 10,364,987 bytes.

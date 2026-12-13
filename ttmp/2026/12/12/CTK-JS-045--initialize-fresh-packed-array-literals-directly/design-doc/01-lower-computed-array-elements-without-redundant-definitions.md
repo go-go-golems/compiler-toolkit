@@ -1,7 +1,7 @@
 ---
 Title: Lower computed array elements without redundant definitions
 Ticket: CTK-JS-045
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing

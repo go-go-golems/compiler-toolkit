@@ -1,7 +1,7 @@
 ---
 Title: Diary
 Ticket: CTK-JS-045
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -124,3 +124,53 @@ Compare `apps/js/test/literal-init.test.ts` with `packedInitializers` and the tw
 ### Technical details
 
 The count script uses the existing nativeCalls profile and source origins from stages.ts on the exact JS-044 inputs. The archived frontend is temporary. Only the compact JSON belongs in sources.
+
+## Step 3 — Reconcile the costs and publish the project report
+
+**Commit (code)** daf85f2. The measured implementation removed the generic definitions at all three targeted offsets. The basic allocation stayed intact.
+
+### Prompt Context
+
+See step 1. The user requested a deep technical article in go-go-parc after each implementation.
+
+### What I did
+
+Ran `batch bash "$A/scripts/01-count.sh" daf85f2 "$A"` from the repository root. Compared the input digests, total and direct site counts to 044. Wrote design-doc/02 and copied its full body under Projects/2026/12/12 in go-go-parc. Committed and pushed just the report as ce12e3b.
+
+### Why
+
+The offline projection made a specific prediction about helper traffic. Total instructions alone would not tell us whether the right sites changed.
+
+### What worked
+
+Native output matched `51078 891038458`. Total Ir fell from 8,443,798,867 to 8,217,079,667. There were 451,600 allocations and 451,600 calls to the literal helper at each of 125, 135 and 145. The combined native check afterward passed again. One file was published at ce12e3b. The vault's other changes were left alone.
+
+### What didn't work
+
+An early `ls -lh "$W"/run-*/ctk-costs-*/program.so` reported no matches while compilation was in progress. Waited for the foreground job. `cp -n` warned that its behavior is non-portable. The copy compared equal to the rendered note. The subsequent articles use an explicit destination absence check.
+
+### What I learned
+
+The helper model predicted 219,477,600 fewer instructions. The whole-program reduction was 226,719,200. The difference was outside those helper bodies.
+
+### What was tricky to build
+
+The article distinguishes construction work from object lifetime. The counts do not indicate fewer allocations or a measured change in elapsed time.
+
+### What warrants a second pair of eyes
+
+The model is specific to this exact bundle, training profile and compiler configuration. It should not be extrapolated to arbitrary array literals.
+
+### What should be done in the future
+
+Revisit mixed literals only with evidence. Continue with the independently measured counter change.
+
+### Code review instructions
+
+Inspect the reported calls in sources/count.json. The report body in design-doc/02 matches the published article.
+
+### Technical details
+
+The source trees for snapshots are ignored. All three counts use identical pass settings. The active worktree is shared with the next two changes.
+
+A final `docmgr doc relate --ticket CTK-JS-045 --file-note "$p:Full report also published to go-go-parc"` hit `zsh:14: bad math expression: operator expected at 'report als...'` during shell expansion. Bracing the path variable fixed the command. Ticket doctor passed.

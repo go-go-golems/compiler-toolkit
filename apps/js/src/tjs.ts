@@ -485,3 +485,15 @@ export type TjsIR = typeof Tjs;
 export interface TjsContext {
   call(target: string, args: unknown[]): unknown;
 }
+
+Tjs.opNamed('untag_int32').doc(({ value }) => {
+  const state = value?.arg(1);
+  return {
+    summary: 'Convert a tagged value to a signed 32-bit integer or resume generic execution.',
+    detail: state?.kind === 'bailout_state'
+      ? `Failure at ${state.attrs.site} resumes in ${state.attrs.to} with ${state.args.length} saved values.`
+      : 'The second operand records the continuation. Fractions, negative zero and values outside the int32 range cannot use this representation.',
+    examples: ['b.untag_int32(tagged, state)'],
+    highlights: value ? value.args.flatMap(arg => arg.id === null ? [] : [arg.id]) : [],
+  };
+});

@@ -92,3 +92,6 @@ export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, mapPathText, wit
 export { ProfileRecorder, kindOf, recordProfile } from './profile-recorder.ts';
 export { adversarialProfile, wrongMaps } from './profile-faults.ts';
 export type { BailoutCount, FunctionProfile, Kind, MapPath, Profile, Receiver, SlotFeedback, SlotKind, Target } from './profile.ts';
+export { jsCompilation } from './whole/session.ts';
+export { optimizerOptions, maxCallee, eliminateLoads } from './whole/optimize.ts';
+export type { OptimizerOptions } from './whole/optimize.ts';

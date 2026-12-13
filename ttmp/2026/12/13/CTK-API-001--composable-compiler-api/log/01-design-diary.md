@@ -83,3 +83,51 @@ Start with `packages/toolkit/test/definitions.test.ts` and `test/types.test.ts`.
 ### Technical details
 
 Linked `gate/56-definitions.ts` for the local request. The runner SHA-256 is `99305e866a2a8baf817743160f429b057a6a99af67c6f16c5ffb2ae62cc242a5`. See each verdict for its suite selection on base `94b68f2`.
+
+## Step 3. Recompute the profiled optimizer without replaying training
+
+The builders and Typed landed in `1bbcbdd`. JS now builds its named optimizer from the same definitions as its single-run compiler. An interactive graph can afford a private copy at the mutation boundary. The one-shot and streaming paths do not pay for that copy.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Added `jsCompilation(source, frontend)`, explicit training and settings nodes, and independent calls to specialization, optimization and linking. Bound the actual hot-callee budget and derived a variant without load elimination. Added contextual help on the live TJS guard.
+
+### Why
+
+Training can run arbitrary program effects. Changing an inlining limit should not silently execute them a second time.
+
+### What worked
+
+[The second session run](../sources/api-session2.txt) passed both cases twice. In an A/B/A sequence the session ran its frontend, recorder and specialization once each and optimization three times. Zero budget changed TJS. Both results matched fresh builds and a second graph was unaffected.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 94b68f2 --suites typecheck/apps/js,definitions/session` first failed with `AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: assert.ok(value)`. The ordinary result profile did not generate untag_int32. The type check also reported `TS2345: Argument of type '"overflow.js"' is not assignable to parameter of type '"retype.js"'.` Used a string source domain, explicit run keys and the existing Smi adversarial profile to produce a real guard.
+
+### What I learned
+
+A maximal budget and a disabled one expose different bodies. A profile alone does not imply a narrowed representation or an eligible inlining site.
+
+### What was tricky to build
+
+The test reads actual operation attributes from the second argument and serializes only the result of the help callback. The operation is installed by a dynamic fragment, so the test filters existing values by kind.
+
+### What warrants a second pair of eyes
+
+Verify clone behavior on a native backend in addition to TJS comparisons. Retained representation and cold-block side tables matter there.
+
+### What should be done in the future
+
+Connect the workbench editor to a graph per input, resolve controls for the page, and capture the actual pass changes.
+
+### Code review instructions
+
+Review `apps/js/src/whole/session.ts`, `whole/optimize.ts` and `test/session.test.ts`. Compare the boundary in `whole/plan.ts` for a one-shot call.
+
+### Technical details
+
+The graph is lazy. Its linked node ran zero times for a TJS-only comparison. A profile edit recomputed specialization. A source change recomputed Ign.

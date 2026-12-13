@@ -81,7 +81,7 @@ test('the optimizer reports the TJS it mutates and honors the load-elimination o
     const targets = new Set<unknown>();
     const result = tk.instrument({
       before(e) {
-        if (e.kind === 'stage' && e.name.startsWith('tjs.') && e.target) {
+        if (e.kind === 'module' && e.name.startsWith('tjs.') && e.target) {
           steps.push(e.name);
           targets.add(e.target);
         }

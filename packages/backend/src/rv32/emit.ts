@@ -10,7 +10,7 @@
 
 import { isCold } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, Block, Fn, Value } from '@go-go-golems/compiler-toolkit';
 import { F, X } from '@go-go-golems/rv32';
 import type { Func, Inst, Line, Table } from '@go-go-golems/rv32';
 import { CTX32, CTX_SYMBOL, FUNC32, TABLE32, TRAP, TRAP_SYMBOL } from './abi.ts';
@@ -47,7 +47,17 @@ export const INVERT: Record<string, string> = {
   eq: 'ne', ne: 'eq', lt: 'ge', ge: 'lt', ltu: 'geu', geu: 'ltu', gt: 'le', le: 'gt', gtu: 'leu', leu: 'gtu',
 };
 
+/** what a line of code was emitted for */
+export interface Made {
+  /** the machine value */
+  value?: Value<any>;
+  /** code that computes no value, or a special part of a value's */
+  part?: 'prologue' | 'epilogue' | 'copy' | 'slow path' | 'trap';
+}
+
 export interface EmitContext {
+  /** filled with what each line was emitted for, when given */
+  made?: Map<Line, Made>;
   layout: Layout32;
   /** drop a check that an earlier check's fast test of the same register implies (default true; see `regions`) */
   shareChecks?: boolean;
@@ -69,13 +79,25 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   // s11 + 2047: two instructions each before, phase 4b)
   const T6 = N('t6');
   let t6Base: number | null = null;
+  // what is being emitted, for m.made
+  let made: Made = {};
+  const push = (line: Line) => {
+    out.push(line);
+    m.made?.set(line, made);
+  };
+  const emitting = (what: Made, body: () => void) => {
+    const save = made;
+    made = what;
+    body();
+    made = save;
+  };
   const I = (op: string, fields: Omit<Inst, 'op'> = {}) => {
     if (fields.rd === T6 || op === 'call' || op === 'jal' || op === 'jalr') t6Base = null;
-    out.push({ op, ...fields });
+    push({ op, ...fields });
   };
   const label = (name: string) => {
     t6Base = null;
-    out.push({ label: name });
+    push({ label: name });
   };
   const tables: Table[] = [];
   let nlabels = 0;
@@ -166,12 +188,13 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     !framed.has(f.entry) &&
     (f.blocks as AnyBlock[]).some(b => !framed.has(b) && (b.terminator as V | null)?.kind === 'ret') &&
     !(f.blocks as AnyBlock[]).some(b => !framed.has(b) && (b.terminator as V | null)?.kind === 'switch' && succs(b).some(t => framed.has(resolve(t))));
-  const prologue = () => {
-    if (checkStack) load('lw', 't6', ['s9', CTX32.stackLimit]);
-    addSp(-frame);
-    if (checkStack) I('bltu', { rs1: N('sp'), rs2: N('t6'), target: trapLabel(TRAP.stackExhausted) });
-    saved.forEach((r, i) => store(str(r), r, spRef(savedBase + 4 * i)));
-  };
+  const prologue = () =>
+    emitting({ part: 'prologue' }, () => {
+      if (checkStack) load('lw', 't6', ['s9', CTX32.stackLimit]);
+      addSp(-frame);
+      if (checkStack) I('bltu', { rs1: N('sp'), rs2: N('t6'), target: trapLabel(TRAP.stackExhausted) });
+      saved.forEach((r, i) => store(str(r), r, spRef(savedBase + 4 * i)));
+    });
   /** framed blocks entered only from frameless ones: the prologue goes right before them, in line */
   const inlinePro = new Set<AnyBlock>(wrap ? (f.blocks as AnyBlock[]).filter(b => framed.has(b) && (b.preds as AnyBlock[]).every(p => !framed.has(p))) : []);
   /** the label of the code that starts block b: its prologue's when that is in line */
@@ -190,9 +213,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   // the prologue
   if (frame && !wrap) prologue();
   const epilogue = () => {
-    if (frameless) return void I('ret');
-    saved.forEach((r, i) => load(ldr(r), r, spRef(savedBase + 4 * i)));
-    if (frame) addSp(frame);
+    if (!frameless)
+      emitting({ part: 'epilogue' }, () => {
+        saved.forEach((r, i) => load(ldr(r), r, spRef(savedBase + 4 * i)));
+        if (frame) addSp(frame);
+      });
     I('ret');
   };
 
@@ -204,8 +229,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       if (!p.uses.length) return;
       byCls[clsOf(p)!].push({ dst: reg(p), src: reg(args[i]) });
     });
-    for (const mv of sequentialize(byCls.x, 't6')) I('mv', { rd: N(mv.dst), rs1: N(mv.src) });
-    for (const mv of sequentialize(byCls.f, 'ft11')) I('fmv.s', { rd: N(mv.dst), rs1: N(mv.src) });
+    const copy = (op: string, mv: Move) =>
+      emitting({ value: params.find(p => p.uses.length && reg(p) === mv.dst), part: 'copy' }, () => I(op, { rd: N(mv.dst), rs1: N(mv.src) }));
+    for (const mv of sequentialize(byCls.x, 't6')) copy('mv', mv);
+    for (const mv of sequentialize(byCls.f, 'ft11')) copy('fmv.s', mv);
   };
 
   // Checks whose fast test proves a later one. memcheck's fast test `bgeu x, s10` proves u32(x) + 8 <= memsize, more
@@ -247,6 +274,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
 
   order.forEach((blk, bi) => {
     const next = order[bi + 1];
+    made = {};
     frameless = wrap && !framed.has(blk);
     if (m.shareChecks !== false) findRegions((blk.values() as V[]).filter(v => v.kind !== 'arg'));
     if (inlinePro.has(blk)) {
@@ -267,6 +295,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     let prev: V | null = null;
     for (const v of blk.values() as V[]) {
       if (v.kind === 'arg') continue;
+      made = { value: v };
       if (v.op.terminator) terminator(v, next);
       else if (dropped.has(v)) {
         // implied by an earlier check's fast test (regions, above)
@@ -375,8 +404,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
     const save = out;
     const base = t6Base; // the cold code runs only when the fast path branches to it: t6 here is as before
     out = cold;
-    label(l);
-    body();
+    emitting({ ...made, part: 'slow path' }, () => {
+      label(l);
+      body();
+    });
     out = save;
     t6Base = base;
     return l;
@@ -566,7 +597,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
           const buf: Line[] = [];
           out = buf;
           label(copy!);
-          for (const w of region.vals) instr(w);
+          for (const w of region.vals) emitting({ value: w, part: 'slow path' }, () => instr(w));
           I('j', { target: region.back });
           out = save;
           cold.push(...buf);
@@ -710,6 +741,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
   }
 
   // the prologue copies of shrink-wrapping: the frame, then the block
+  made = { part: 'prologue' };
   out = cold;
   for (const b of order)
     if (stubs.has(b)) {
@@ -718,6 +750,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: EmitCont
       I('j', { target: labels.get(b)! });
     }
   // the trap stubs: the code in t6, then the runtime's trap entry
+  made = { part: 'trap' };
   for (const code of [...traps].sort((p, q) => p - q)) {
     label(`trap${code}`);
     I('li', { rd: N('t6'), imm: code });

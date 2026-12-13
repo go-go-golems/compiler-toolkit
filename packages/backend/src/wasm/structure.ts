@@ -117,10 +117,12 @@ export interface StructureInput {
   local: ReadonlyMap<AnyValue, number>;
   /** the function has results (its body's end must not be reachable as a fall-through) */
   results: number;
+  /** Link value instructions back to their Mid definitions for inspection. */
+  keepOrigins?: boolean;
 }
 
 /** the function's body as a wasm tree (a seq) */
-export function structure({ fn, stack, tee, local, results }: StructureInput): Node {
+export function structure({ fn, stack, tee, local, results, keepOrigins }: StructureInput): Node {
   const b = W.builder() as any;
   const { rpo } = tk.std.depthFirst(fn);
   const num = new Map<AnyBlock, number>(rpo.map((x, i) => [x, i]));
@@ -301,17 +303,26 @@ export function structure({ fn, stack, tee, local, results }: StructureInput): N
 
   // values
   const ins = (i: Instr, ...args: Node[]): Node => b.instr(...args, { ins: i });
+  // The operands have already been built. Scope the origin to just this instruction.
+  const valueInstr = (v: AnyValue, ...args: Node[]): Node => {
+    const i = instrOf(v);
+    if (!keepOrigins) return ins(i, ...args);
+    b.origin(v);
+    const node = ins(i, ...args);
+    b.origin();
+    return node;
+  };
   /** a's value as operand i of u: its tree where it is computed (a stack value, or a tee's first read), else its local */
   const use = (u: AnyValue, i: number, a: AnyValue): Node =>
     !inTree(u, i, a) ? operand(a) : stack.has(a) ? tree(a) : ins({ op: 'local.tee', x: local.get(a)! }, tree(a));
   /** a's value read where it is already computed: a constant, or its local */
   const operand = (a: AnyValue): Node => {
-    if (REMAT.has(a.kind)) return ins(instrOf(a));
+    if (REMAT.has(a.kind)) return valueInstr(a);
     const l = local.get(a);
     if (l === undefined) throw new Error(`internal: ${fn.name}: ${a.ref} (${a.kind}) has no local and is not a stack value`);
     return b['local.get']({ local: l });
   };
-  const tree = (v: AnyValue): Node => ins(instrOf(v), ...(v.args as AnyValue[]).map((a, i) => use(v, i, a)));
+  const tree = (v: AnyValue): Node => valueInstr(v, ...(v.args as AnyValue[]).map((a, i) => use(v, i, a)));
   const not = (c: Node): Node => (c.kind === 'instr' && c.attrs.ins.op === 'i32.eqz' && c.args.length === 1 ? c.args[0] : ins({ op: 'i32.eqz' }, c));
   const parallel = (ms: Move[]): Node[] => {
     if (ms.length === 1) return [b['local.set'](operand(ms[0].src), { local: ms[0].dst })];

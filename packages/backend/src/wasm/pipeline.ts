@@ -30,6 +30,8 @@ export interface EmitOptions {
   reducible?: ReducibleOptions;
   /** keep each function's wtree (for printing) */
   keepTree?: boolean;
+  /** Retain instruction origins for tracing. These references keep the input IR alive. */
+  keepOrigins?: boolean;
 }
 
 export interface EmittedWasm {
@@ -39,6 +41,8 @@ export interface EmittedWasm {
   /** the body, without its final `end` (as the decoder gives it) */
   body: Instr[];
   tree?: Node;
+  /** Mid values per body instruction when keepOrigins is set. Synthetic instructions can have an empty list. */
+  contributors?: Node[][];
   stats: WasmFuncStats;
 }
 
@@ -106,12 +110,13 @@ export function emitFunction(fn: AnyFn, opts: EmitOptions = {}): EmittedWasm {
   tk.stage('split-edges', () => splitCriticalEdges(fn), fn);
   const { stack, tee } = stackify(fn);
   const locals = assignLocals(fn, stack, params);
-  const tree = structure({ fn, stack, tee, local: locals.of, results: results.length });
-  const { body } = emitTree(fn.name, tree);
+  const tree = structure({ fn, stack, tee, local: locals.of, results: results.length, keepOrigins: opts.keepOrigins });
+  const { body, contributors } = emitTree(fn.name, tree, { keepOrigins: opts.keepOrigins });
   return {
     name: fn.name,
     locals: locals.decls,
     body,
+    ...(contributors ? { contributors } : {}),
     ...(opts.keepTree ? { tree } : {}),
     stats: {
       blocks: fn.blocks.length,

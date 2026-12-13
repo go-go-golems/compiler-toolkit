@@ -233,3 +233,7 @@ Read #92, #93 and #94 in order. The PR descriptions link to the exercises, techn
 ### Technical details
 
 Heads at creation were `5a1ba7a`, `67af5d7` and `9fbd6b1`. The main branch was not pushed. The isolated worktree has the exact code of #94.
+
+### Review state
+
+The user followed up with “no need to draft them, open them”. I marked [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92), [#93](https://github.com/go-go-golems/compiler-toolkit/pull/93) and [#94](https://github.com/go-go-golems/compiler-toolkit/pull/94) ready for review. A separate metadata fetch confirmed state open and draft false for all three. Their base branches and commits stayed unchanged. The isolated workbench branch passed all 31 focused items. No merge was requested.

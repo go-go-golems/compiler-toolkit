@@ -189,3 +189,7 @@ Start with hot-call/README.md, then follow test/pipeline.test.ts through compile
 ### Technical details
 
 The final local run also exercised the toolkit's new SSA policy in the working tree. Run the isolated branch checkpoint before merge.
+
+### Independent branch verification
+
+The [isolated gate](../sources/wb-isolated.txt) on the exact head `9fbd6b1` passed all 31 items including Chromium, with 28 shared and 44 application tests per mode. [PR #94](https://github.com/go-go-golems/compiler-toolkit/pull/94) records this separate run. Published *Following a JavaScript call through two optimizer configurations* to go-go-parc and verified `e541449`.

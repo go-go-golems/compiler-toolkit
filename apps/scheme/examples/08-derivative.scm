@@ -1,0 +1,11 @@
+(import (scheme base))
+; Differentiate a product of two variables, then check the symbolic tree.
+(define (deriv expression variable)
+  (cond ((number? expression) 0)
+        ((symbol? expression) (if (eq? expression variable) 1 0))
+        ((eq? (car expression) '*)
+         (let ((a (cadr expression)) (b (caddr expression)))
+           (list '+ (list '* a (deriv b variable))
+                    (list '* (deriv a variable) b))))
+        (else (error "unknown expression" expression))))
+(equal? (deriv '(* x y) 'x) '(+ (* x 0) (* 1 y)))

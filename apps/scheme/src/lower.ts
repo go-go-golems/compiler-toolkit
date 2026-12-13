@@ -1,19 +1,13 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
-import { mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
+import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import type { Binding, Core, Expr } from './core.ts';
 
-type Env = Map<Binding, V>;
-const FALSE = 2n, TRUE = 6n, WORD = 8;
-const word = (index: number) => ({ offset: index * WORD, align: 3 });
-const code = { offset: 0, align: 2 }, arity = { offset: 4, align: 2 };
+import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
-export function decode(value: bigint): number | boolean {
-  if (value === FALSE || value === TRUE) return value === TRUE;
-  if ((value & 3n) === 0n) return Number(value >> 2n);
-  throw Error('expected an integer or Boolean result');
-}
+type Env = Map<Binding, V>;
+const code = { offset: 0, align: 2 }, arity = { offset: 4, align: 2 };
 
 // This closed-program arena starts at an aligned nonzero address. Its lifetime
 // is one call of main. Grow by the number of additional Wasm pages required.
@@ -39,6 +33,7 @@ function allocator(b: AnyBuilder, size: V) {
 
 export function lower(core: Core): MidProgram {
   const p = mid.program({
+    exports: [{ name: 'memory', kind: 'memory', index: 0 }],
     mems: [{ limits: { min: 1 } }],
     globals: [{ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: WORD }] }],
   });
@@ -63,12 +58,52 @@ export function lower(core: Core): MidProgram {
     const require = (test: V) => c.branchOut(b['i32.eqz'](test), failure());
     const boolean = (test: V): V => b.select(w(TRUE), w(FALSE), test);
     const truth = (v: V): V => b['i64.ne'](v, w(FALSE));
-    const tag = (v: V): V => b['i64.and'](v, w(3n));
+    const tagged = (x: V, mask: bigint, tag: bigint): V => b['i64.eq'](b['i64.and'](x, w(mask)), w(tag));
+    const immediate = (x: V, first: bigint): V =>
+      b['i32.and'](b['i64.ge_s'](x, w(first)), tagged(x, 7n, first & 7n));
+    function pair(a: V, d: V) {
+      const address = reserve(2);
+      b['i64.store'](address, a, word(0));
+      b['i64.store'](address, d, word(1));
+      return b['i64.or'](wide(address), w(PAIR));
+    }
+    function real(v: V) {
+      const address = reserve(1);
+      b['f64.store'](address, v, word(0));
+      return b['i64.or'](wide(address), w(REAL));
+    }
 
     function primitive(name: string, args: V[]) {
-      if (name === 'not') return boolean(b['i64.eq'](args[0], w(FALSE)));
+      const [x, y] = args;
+      switch (name) {
+        case 'not': return boolean(b['i64.eq'](x, w(FALSE)));
+        case 'list': return args.reduceRight((rest, item) => pair(item, rest), w(EMPTY));
+        case 'cons': return pair(x, y);
+        case 'car': case 'cdr': case 'set-car!': case 'set-cdr!': {
+          require(tagged(x, 7n, PAIR));
+          const address = b['i32.sub'](ptr(x), i(Number(PAIR)));
+          const field = word(name.includes('cdr') ? 1 : 0);
+          if (name.startsWith('set-')) {
+            b['i64.store'](address, y, field);
+            return w(FALSE);
+          }
+          return b['i64.load'](address, field);
+        }
+        case 'string=?': case 'eq?': case 'eqv?': return boolean(b['i64.eq'](x, y));
+        case 'null?': return boolean(b['i64.eq'](x, w(EMPTY)));
+        case 'pair?': return boolean(tagged(x, 7n, PAIR));
+        case 'symbol?': return boolean(immediate(x, SYMBOL));
+        case 'string?': return boolean(immediate(x, STRING));
+        case 'number?': return boolean(b['i32.or'](tagged(x, 3n, 0n), tagged(x, 7n, REAL)));
+        case 'integer?': return boolean(tagged(x, 3n, 0n));
+        case 'boolean?': return boolean(b['i32.or'](b['i64.eq'](x, w(FALSE)), b['i64.eq'](x, w(TRUE))));
+        case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
+        case 'error': require(i(0)); return w(FALSE);
+      }
+      if (name !== 'zero?' && (!['+', '-', '*', '=', '<', '>', '<=', '>='].includes(name) || args.length !== 2))
+        throw Error('unsupported numeric operation ' + name);
       const [a, z] = args.map(v => {
-        require(b['i64.eqz'](tag(v)));
+        require(tagged(v, 3n, 0n));
         return b['i64.shr_s'](v, w(2n));
       });
       if (name === 'zero?') return boolean(b['i64.eqz'](a));
@@ -96,6 +131,11 @@ export function lower(core: Core): MidProgram {
       b.loc(e.at);
       let result: V;
       switch (e.kind) {
+        case 'constant':
+          if (e.tag === 'real') result = real(b['f64.const'](f64bits(e.value)));
+          else if (e.tag === 'empty') result = w(EMPTY);
+          else result = w((e.tag === 'symbol' ? SYMBOL : STRING) + BigInt(e.value * WORD));
+          break;
         case 'literal':
           result = w(typeof e.value === 'boolean' ? (e.value ? TRUE : FALSE) : BigInt(e.value) << 2n);
           break;
@@ -144,7 +184,7 @@ export function lower(core: Core): MidProgram {
           b['i32.store'](ref, i(fn.params.length), arity);
           let field = 1;
           for (const capture of fn.free) b['i64.store'](ref, env.get(capture)!, word(field++));
-          result = b['i64.or'](wide(ref), w(1n));
+          result = b['i64.or'](wide(ref), w(CLOSURE));
           break;
         }
         case 'primitive': {
@@ -176,7 +216,7 @@ export function lower(core: Core): MidProgram {
     if (incoming && loop) {
       c.goto(loop, ...incoming);
       const [self, argc, ...args] = c.bind(loop);
-      require(b['i64.eq'](tag(self), w(1n)));
+      require(tagged(self, 7n, CLOSURE));
       const ref = b['i32.sub'](ptr(self), i(1));
       require(b['i32.eq'](argc, b['i32.load'](ref, arity)));
       const labels = core.procedures.map(fn => c.label('proc' + fn.id + '_'));

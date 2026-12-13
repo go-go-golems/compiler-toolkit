@@ -1,0 +1,12 @@
+(import (scheme base))
+; A pair holds references to the front and rear cells of a queue.
+(define q (cons '() '()))
+(define (enqueue! x)
+  (let ((new (list x)))
+    (if (null? (car q))
+        (set-car! q new)
+        (set-cdr! (cdr q) new))
+    (set-cdr! q new)))
+(enqueue! 19)
+(enqueue! 23)
+(+ (caar q) (cadr (car q)))

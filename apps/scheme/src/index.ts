@@ -3,7 +3,8 @@ import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { printFunction } from '@go-go-golems/ctk-workbench/trace';
 import { expand } from './expand.ts';
 import { read } from './reader.ts';
-import { lower, decode } from './lower.ts';
+import { lower } from './lower.ts';
+import { decode } from './values.ts';
 
 export { read, expand, lower, decode };
 export type { Atom, Datum, Form } from './reader.ts';
@@ -18,6 +19,10 @@ export function compile(source: string, file = '<input>') {
     forms, core, program,
     snapshots: () => program.ir.fns.map(fn => printFunction(fn, 'mid')),
     wasm: () => wasmBinary(program),
-    run: () => decode(instantiate(program).invoke('main', [])[0] as bigint),
+    run: () => {
+      const instance = instantiate(program);
+      const result = instance.invoke('main', [])[0] as bigint;
+      return decode(result, instance.mem0().dv, core);
+    },
   };
 }

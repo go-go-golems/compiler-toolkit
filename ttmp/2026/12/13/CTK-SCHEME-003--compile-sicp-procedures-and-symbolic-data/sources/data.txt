@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-scheme/sicp for ctk-sicp on tree f4d9c61c1f6d0840 (HEAD 0fbcce7 + changes): 2 demands, 2 items before listing
+  required    test/apps/scheme                    x64
+  required    typecheck/apps/scheme               x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-scheme/sicp: 7 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+FAIL  test ctk-scheme/sicp (r1) on tree f4d9c61c1f6d0840 after 0:12: 7 items, 7 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/scheme,typecheck/apps/scheme: part of test's plan
+  (judged by the expectations it was submitted with, config 6b55bd75cb15; this checkout is tree 21ada503c83951fd)
+FAIL  test/apps/scheme @x64                laptop    checks-off 38 (1 failed), checks-on 38 (1 failed)
+      test/apps/scheme/checks-off on laptop: 1 failed (38 passed): checks-off/test/data.test.ts: fail: library procedures use their own bindings and can be shadowed: i32.wrap_i64 takes 1 arg, got 0
+      test/apps/scheme/checks-on on laptop: 1 failed (38 passed): checks-on/test/data.test.ts: fail: library procedures use their own bindings and can be shadowed: i32.wrap_i64 takes 1 arg, got 0
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+ledger: 7 required items: 5 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/apps/scheme @x64  checks-off/test/data.test.ts  [j2]
+  fail     test/apps/scheme @x64  checks-on/test/data.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/scheme@x64
+exit=1

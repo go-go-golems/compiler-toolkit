@@ -21,11 +21,16 @@ export interface Initializer { binding: Binding; value: Expr }
 
 export const primitives = new Map([
   ['+', 2], ['-', 2], ['*', 2], ['=', 2], ['<', 2], ['>', 2], ['<=', 2], ['>=', 2],
-  ['zero?', 1], ['not', 1],
+  ['zero?', 1], ['not', 1], ['/', 2], ['quotient', 2], ['remainder', 2], ['modulo', 2],
+  ['min', 2], ['max', 2], ['sqrt', 1], ['floor', 1], ['ceiling', 1], ['round', 1], ['truncate', 1],
+  ['cons', 2], ['car', 1], ['cdr', 1], ['set-car!', 2], ['set-cdr!', 2], ['list', 2],
+  ['eq?', 2], ['eqv?', 2], ['string=?', 2], ['null?', 1], ['pair?', 1], ['symbol?', 1],
+  ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
 ]);
 
 export type Expr = { at: Atom['at'] } & (
   | { kind: 'literal'; value: number | boolean }
+  | { kind: 'constant'; tag: 'empty' | 'symbol' | 'string' | 'real'; value: number }
   | { kind: 'get'; binding: Binding }
   | { kind: 'set'; binding: Binding; value: Expr }
   | { kind: 'let'; recursive: boolean; inits: Initializer[]; body: Expr }
@@ -37,6 +42,8 @@ export type Expr = { at: Atom['at'] } & (
 );
 
 export interface Core {
+  symbols: string[];
+  strings: string[];
   main: Expr;
   procedures: Procedure[];
   bindings: Binding[];

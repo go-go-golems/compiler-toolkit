@@ -34,6 +34,6 @@ export function digits(value: bigint): number[] {
 }
 
 // Globals are private to one module instance. A root slot is eight bytes in keepGcRoots.
-export const G = { sp: 0, limit: 1, base: 2, top: 3, moves: 4, peak: 5, allocations: 6, collections: 7 };
-export const initial = [0, PAGE, PAGE, PAGE, 0, 0, 0, 0];
+export const G = { sp: 0, limit: 1, base: 2, top: 3, moves: 4, peak: 5, allocations: 6, collections: 7, livePeak: 8 };
+export const initial = [0, PAGE, PAGE, PAGE, 0, 0, 0, 0, 0];
 export const rootStack = { sp: G.sp, limit: G.limit };

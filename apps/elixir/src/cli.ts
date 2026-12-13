@@ -29,7 +29,7 @@ if (values.engine === 'ex') {
       : (await import('./native.ts')).nativeSession(program);
     try {
       console.log(JSON.stringify(encode(instance.run(name, ...input))));
-      if (values.stats) console.error(JSON.stringify({ roots: program.roots, heap: instance.statistics() }));
+      if (values.stats) console.error(JSON.stringify({ eliminated: program.eliminated, roots: program.roots, heap: instance.statistics() }));
     } finally {
       if ('close' in instance && typeof instance.close === 'function') instance.close();
     }

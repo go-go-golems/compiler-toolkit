@@ -79,7 +79,19 @@ export function session(compiled: Lowered, invoke: Invoke) {
         for (let i = len - 1; i >= 0; i--) n = n * BigInt(BASE) + BigInt(read(i));
         result = kind === NEG ? -n : n;
       } else if (kind === CONS) {
-        result = cons(unpack(read(0)), unpack(read(1)));
+        // Walk the spine before rebuilding immutable cells. An element can
+        // share a suffix with this very list, so consult the cache at each step.
+        const cells: [number, Term][] = [];
+        let tail = word;
+        while ((tail & 3) === 1 && !seen.has(tail) && (invoke('$read', tail - 1) & MASK) === CONS) {
+          cells.push([tail, unpack(invoke('$read', tail - 1 + WORD))]);
+          tail = invoke('$read', tail - 1 + 2 * WORD);
+        }
+        result = unpack(tail);
+        for (let i = cells.length - 1; i >= 0; i--) {
+          result = cons(cells[i][1], result);
+          seen.set(cells[i][0], result);
+        }
       } else if (kind === TUPLE) {
         const fields: Term[] = [];
         for (let i = 0; i < len; i++) fields.push(unpack(read(i)));

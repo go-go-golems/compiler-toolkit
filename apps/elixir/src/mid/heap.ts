@@ -71,6 +71,8 @@ function collector(p: ProgramBuilder, space: number, stress: boolean) {
     c.goto(fields, c.add(field, WORD), limit);
 
     c.bind(done);
+    const live = b['i32.sub'](c.get(G.top), base), peak = c.get(G.livePeak);
+    c.set(G.livePeak, b.select(live, peak, b['i32.gt_u'](live, peak)));
     if (stress) b['memory.fill'](old, c.i(0xff), c.i(space));
     c.ret(c.get(G.top));
   });

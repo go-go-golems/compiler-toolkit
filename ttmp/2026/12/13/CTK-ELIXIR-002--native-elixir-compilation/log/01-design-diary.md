@@ -375,3 +375,51 @@ Start at apps/elixir/test/mid.test.ts then follow lower.ts, session.ts and nativ
 ### Technical details
 
 Each space defaults to one Wasm page. Failure payloads share tag 3 with the empty list. The first page contains root slots. See sources/ex-cli.txt.
+
+## Step 9. Use Ex use lists to remove nonescaping constructors
+
+Lowering and the CLI landed in `58d7b8d`. Specialization now operates before root insertion so liveness follows the fields that survive.
+
+### Prompt Context
+
+Continue the native ticket, measuring the optimization separately from execution correctness.
+
+### What I did
+
+Identified tuples, list cells and closures used solely by matching projections or known-arity invocation. Passed their operands directly and ran optimizeMid after root insertion. Added Allocation, a bounded-heap test, an iterative host list reader, a live-set counter and a measurement script.
+
+### Why
+
+Discarding field evaluation could suppress an arithmetic failure. Only the constructor is removed. Returning a cell or sending it over an edge keeps its allocation.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir` passed the initial optimizer probe. `npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,live/elixir` then passed all 14 items, 26 tests per mode plus typecheck and live comparison. Three allocations per iteration became zero. A 24-byte space allowed churning and trapped on retaining a third cell. Native mutual recursion reached 2²⁰ transfers.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir` on the new tests passed at runtime but job 77dd24-j3 reported `TS2304: Cannot find name 'WebAssembly'`. Checked the observable RuntimeError name without adding DOM types.
+
+### What I learned
+
+The graph already records users including edge arguments. Its use lists suffice for this conservative local optimization.
+
+### What was tricky to build
+
+Direct invocation is unsafe when the same closure also occurs among the arguments. Wrong arity must reach the ordinary dispatcher. Tail-transferring functions follow the Wasm frontend’s noinline convention.
+
+### What warrants a second pair of eyes
+
+Review source.arg(field) and closure captures in lower.ts, with special attention to any future op carrying an edge.
+
+### What should be done in the future
+
+Collect scheduled timing, generated sizes and spills, then submit the shared checkpoint.
+
+### Code review instructions
+
+Read examples/allocation.ex and test/mid.test.ts together. Inspect sources/ex-limits-live.txt.
+
+### Technical details
+
+The workload length 32767 is the largest n for which n(n+1)/2 is a positive signed 30-bit immediate. The timing script measures a warm invocation including host calls.

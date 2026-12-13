@@ -6,6 +6,7 @@ import { compare, demo, example, reference } from './samples.ts';
 import type { Reference } from './samples.ts';
 
 assert.deepEqual(parse(example('siblings.ex'), 'siblings.ex'), JSON.parse(example('siblings.json')));
+assert.deepEqual(parse(example('allocation.ex'), 'allocation.ex'), JSON.parse(example('allocation.json')));
 const parsed = parse(example('demo.ex'), 'demo.ex');
 assert.deepEqual(parsed, demo);
 const live: Reference = JSON.parse(execFileSync('elixir', ['test/reference.exs'], { encoding: 'utf8' }));

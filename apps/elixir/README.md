@@ -54,6 +54,10 @@ Each call starts with an empty heap. Arguments and results can contain integers,
 
 The first 64 KiB page holds precise roots. Two copying spaces default to one page each. Set `lower(source, { space: bytes })` for larger inputs. The input graph must fit in one space, as must the surviving objects plus the next allocation. Exhaustion traps. Heap statistics count program allocations separately from input loading. The host exchanges individual words, so large inputs can spend significant time in transport.
 
+## Local allocation elimination
+
+[Allocation.walk/2](examples/allocation.ex) builds a tuple, a list cell and a closure on each iteration. The lowered program can use their constituent values directly. Compare `lower(source, { specialize: false })` with `lower(source)`. The `eliminated` field counts static constructors, and `statistics().allocations` counts allocations executed during the last call. Returning the object, testing its equality or passing it to another function retains its representation. A field expression can still raise even when its result is unused.
+
 ## Language and values
 
 - A single `defmodule` contains ordered `def` and `defp` clauses grouped by name and arity. Use parentheses for zero-argument calls. Bodies support sequences, bindings, local calls, anonymous functions with lexical capture and invocation via `f.(x)`, integer addition and subtraction, tuples, proper lists and `case`.

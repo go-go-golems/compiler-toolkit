@@ -1,6 +1,6 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue as V, Block, Fn } from '@go-go-golems/compiler-toolkit';
-import { keepGcRoots, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { compile } from '../compiler.ts';
 import type { Source } from '../ast.ts';
@@ -36,7 +36,21 @@ function dispatch(p: ProgramBuilder, lifted: ExProgram['lifted'], arity: number)
   });
 }
 
-function body(c: Emit, f: Fn<any>, params: V[], atoms: Atoms) {
+// Only eliminate constructors whose complete use list we understand. An
+// edge argument, return, equality comparison or escaping call keeps the object.
+function local(v: V) {
+  switch (v.kind) {
+    case 'tuple': return v.uses.every((u: V) =>
+      u.kind === 'is_tuple' && u.attrs.size === v.args.length ||
+      u.kind === 'item' && u.attrs.field < v.args.length);
+    case 'cons': return v.uses.every((u: V) => ['is_cons', 'head', 'tail'].includes(u.kind));
+    case 'closure': return v.uses.every((u: V) => u.kind === 'apply' && u.arg(0) === v &&
+      u.args.length === v.attrs.arity + 1 && !u.args.slice(1).includes(v));
+    default: return false;
+  }
+}
+
+function body(c: Emit, f: Fn<any>, params: V[], atoms: Atoms, scalar: Set<V>) {
   const b = c.b;
   const blocks = tk.std.depthFirst(f).rpo as Block[];
   const start = new Map<Block, Block>();
@@ -61,7 +75,15 @@ function body(c: Emit, f: Fn<any>, params: V[], atoms: Atoms) {
       if (v.kind === 'arg' || v.kind === 'param') continue;
       b.origin(v);
       if (v.loc) b.loc(v.loc.where, v.loc.text);
-      const xs = (v.own as V[]).map(of);
+      if (scalar.has(v)) continue;
+      const source = v.own[0] as V;
+      const folded = scalar.has(source);
+      if (folded && v.kind !== 'apply') {
+        const field = v.kind === 'item' ? v.attrs.field : Number(v.kind === 'tail');
+        out.set(v, v.kind === 'is_tuple' || v.kind === 'is_cons' ? c.i(1) : of(source.arg(field)));
+        continue;
+      }
+      const xs = (folded ? [...source.args, ...v.own.slice(1)] : v.own).map(of);
       const [x, y] = xs;
       const a = v.attrs;
       let result: V;
@@ -84,7 +106,7 @@ function body(c: Emit, f: Fn<any>, params: V[], atoms: Atoms) {
           break;
         case 'closure': result = c.alloc(CLOSURE, [c.i(c.p.index(a.callee)), ...xs]); break;
         case 'add': case 'sub': case 'call': case 'apply': {
-          const name = v.kind === 'call' ? a.callee : v.kind === 'apply' ? '$apply' + (xs.length - 1) : '$' + v.kind;
+          const name = folded ? source.attrs.callee : v.kind === 'call' ? a.callee : v.kind === 'apply' ? '$apply' + (xs.length - 1) : '$' + v.kind;
           const next = values[i + 1];
           if (next?.kind === 'ret' && next.arg(0) === v) {
             tail(c, name, xs);
@@ -107,7 +129,12 @@ function body(c: Emit, f: Fn<any>, params: V[], atoms: Atoms) {
   }
 }
 
-export function lower(source: Source, options: HeapOptions = {}) {
+export interface LowerOptions extends HeapOptions {
+  /** Disable to measure the same graph without local allocation elimination. */
+  specialize?: boolean;
+}
+
+export function lower(source: Source, options: LowerOptions = {}) {
   const ex = compile(source), atoms = new Atoms(), p = heap(options);
   integers(p);
   equality(p);
@@ -115,14 +142,17 @@ export function lower(source: Source, options: HeapOptions = {}) {
     c.returnIf(c.b['i32.ne'](c.tag(x), c.i(1)), c.i(0));
     c.ret(c.b['i32.eq'](c.load(c.ptr(x)), h));
   });
+  const scalar = new Set<V>();
+  if (options.specialize !== false)
+    for (const f of ex.module.fns) for (const v of f.values()) if (local(v)) scalar.add(v);
   const arities = new Set<number>();
   for (const f of ex.module.fns) {
     p.declare(f.name, f.params.map(() => 'i32'), ['i32']);
-    for (const v of f.values()) if (v.kind === 'apply') arities.add(v.args.length - 1);
+    for (const v of f.values()) if (v.kind === 'apply' && !scalar.has(v.arg(0))) arities.add(v.args.length - 1);
   }
   for (const arity of arities) dispatch(p, ex.lifted, arity);
   for (const f of ex.module.fns) {
-    p.define(p.index(f.name), (b, ...args) => body(new Emit(b, p), f, args, atoms));
+    p.define(p.index(f.name), (b, ...args) => body(new Emit(b, p), f, args, atoms, scalar));
   }
   const exported = new Set(source.clauses.filter(row => row.visibility === 'def').map(row => row.name + '/' + row.patterns.length));
   for (const name of exported) p.exportFunction(name, p.index(name));
@@ -130,7 +160,13 @@ export function lower(source: Source, options: HeapOptions = {}) {
   program.ir.apply(verifyMid);
   const roots = keepGcRoots(program.ir, { mode: 'precise', rootStack, collectors: ['$alloc'] });
   program.ir.apply(verifyMid);
-  return { ex, program, atoms, roots, exported };
+  // As in the Wasm frontend, inlining a tail transfer into a caller with
+  // a continuation would bypass that continuation.
+  for (const f of program.ir.fns)
+    if (f.values().some(v => v.kind === 'tail.call')) f.meta.noinline = true;
+  optimizeMid(program.ir);
+  program.ir.apply(verifyMid);
+  return { ex, program, atoms, roots, exported, eliminated: scalar.size };
 }
 
 export type Lowered = ReturnType<typeof lower>;

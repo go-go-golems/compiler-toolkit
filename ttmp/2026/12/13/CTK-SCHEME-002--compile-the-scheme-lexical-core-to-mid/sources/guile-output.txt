@@ -1,0 +1,12 @@
+#gate node_modules ready
+#gate scheme/guile: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-SCHEME-002--compile-the-scheme-lexical-core-to-mid/scripts/01-guile.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/dc0581-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-13T22:32:25.330Z
+#gate enforced: 257 of the tree's 5801 files (its declared inputs), traced
+{ node: 'v24.18.0', cpu: 'x64', guile: 'guile (GNU Guile) 3.0.9' }
+{"name":"01-mutual","guile":"-32664","mid":"-32664","wasm":"-32664","native":"-32664","values":327,"wasmBytes":921,"asmTextBytes":9275}
+{"name":"02-shadow","guile":"42","mid":"42","wasm":"42","native":"42","values":105,"wasmBytes":354,"asmTextBytes":4935}
+{"name":"03-hygiene","guile":"42","mid":"42","wasm":"42","native":"42","values":102,"wasmBytes":346,"asmTextBytes":4864}
+{"name":"04-shared","guile":"2","mid":"2","wasm":"2","native":"2","values":186,"wasmBytes":630,"asmTextBytes":6836}
+{"name":"05-higher-order","guile":"42","mid":"42","wasm":"42","native":"42","values":193,"wasmBytes":633,"asmTextBytes":6804}
+{"name":"06-growth","guile":"1","mid":"1","wasm":"1","native":"1","values":155,"wasmBytes":543,"asmTextBytes":6113}
+{"name":"07-branch","guile":"#t","mid":"#t","wasm":"#t","native":"#t","values":117,"wasmBytes":391,"asmTextBytes":5115}

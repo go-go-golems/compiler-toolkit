@@ -26,6 +26,34 @@ const { decisions, ex } = program.snapshots('sum/2');
 
 Both snapshots use the workbench's `IRSnapshot` format. They share the real CFG, with each decision's branch targets in success then failure order. Source locations use `file:line:column`. The `module` property exposes the toolkit module for inspection. Use `run` to resolve local functions and supply the interpreter's call context.
 
+## Run compiled functions
+
+```sh
+npm run ex -w apps/elixir -- --engine native --stress-gc --stats examples/demo.ex sum \
+  '["list",[["integer","2"],["atom","skip"],["integer","5"]]]' '["integer","0"]'
+```
+
+Choose `ex` (default), `mid`, `wasm` or `native`. Omit the function to inspect Ex or the lowered Mid IR. Compiled modes accept `--stats` to print root and heap counts on stderr and `--stress-gc` to collect and overwrite discarded memory before each allocation. Native runs require Linux x86-64 or AArch64 with a C compiler. WebAssembly needs tail calls.
+
+```ts
+import { lower, midSession, wasmSession } from '@go-go-golems/ctk-elixir/mid';
+import { nativeSession } from '@go-go-golems/ctk-elixir/native';
+
+const lowered = lower(source, { stress: true });
+const instance = nativeSession(lowered);
+try {
+  for (const engine of [midSession(lowered), wasmSession(lowered), instance]) {
+    console.log(engine.run('keep_fixture'), engine.statistics());
+  }
+} finally {
+  instance.close();
+}
+```
+
+Each call starts with an empty heap. Arguments and results can contain integers, atoms, tuples and proper lists. Compiled functions can create and invoke closures internally. Closures cannot cross the compiled session boundary. Local tail calls transfer directly, including between functions. Non-tail recursion still consumes stack.
+
+The first 64 KiB page holds precise roots. Two copying spaces default to one page each. Set `lower(source, { space: bytes })` for larger inputs. The input graph must fit in one space, as must the surviving objects plus the next allocation. Exhaustion traps. Heap statistics count program allocations separately from input loading. The host exchanges individual words, so large inputs can spend significant time in transport.
+
 ## Language and values
 
 - A single `defmodule` contains ordered `def` and `defp` clauses grouped by name and arity. Use parentheses for zero-argument calls. Bodies support sequences, bindings, local calls, anonymous functions with lexical capture and invocation via `f.(x)`, integer addition and subtraction, tuples, proper lists and `case`.
@@ -47,7 +75,6 @@ The repository gate runs the saved examples in both toolkit checks modes. The ti
 
 ## Later
 
-- Cross-function tail dispatch and native code belong to the runtime and native compiler work.
 - Macros, general guards, binaries, processes and OTP are outside this sequential subset.
 - Editing arbitrary source in-browser needs a parser deployment. The normalized module already supports browser inspection.
 

@@ -16,9 +16,11 @@ console.log(`Elixir ${live.elixir} OTP ${live.otp}: ${live.samples.length} outco
 assert.throws(() => parse('defmodule X do\n def foo(), do: if true, do: 3\nend', 'bad.ex'), /bad.ex:2:\d+ unsupported :if/);
 
 assert.throws(() => parse('defmodule X do\n def foo(), do: "str"\nend', 'bad.ex'), /bad.ex:2:\d+ unsupported literal "str"/);
-const cli = execFileSync('node', ['--conditions=ctk-source', 'src/cli.ts', 'examples/demo.ex', 'sum',
-  '["list",[["integer","2"],["atom","skip"],["integer","5"]]]', '["integer","0"]'], { encoding: 'utf8' });
-assert.deepEqual(JSON.parse(cli), ['integer', '7']);
+for (const flags of [[], ['--engine', 'native', '--stress-gc', '--stats']]) {
+  const cli = execFileSync('node', ['--conditions=ctk-source', 'src/cli.ts', ...flags, 'examples/demo.ex', 'sum',
+    '["list",[["integer","2"],["atom","skip"],["integer","5"]]]', '["integer","0"]'], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(cli), ['integer', '7']);
+}
 
 const upstream = (name: string) => example('../test/upstream/' + name);
 const examples = parse(upstream('kernel.ex'), 'kernel.ex');

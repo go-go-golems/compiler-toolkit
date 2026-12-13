@@ -327,3 +327,51 @@ Read the two arms of packages/backend/src/wasm/structure.ts then packages/run/te
 ### Technical details
 
 sources/ex-engine-fixed.txt records the passing selection. No timing claim follows from gate duration.
+
+## Step 8. Lower Ex graphs and run portable terms through three engines
+
+Shared execution landed in `715bfbc`. The Elixir frontend now reuses Ex block structure, defers calls until after declaration and exposes a common invocation interface.
+
+### Prompt Context
+
+Continue CTK-ELIXIR-002 and keep the implementation diary.
+
+### What I did
+
+Lowered Ex block arguments, tests, projections, arithmetic, local calls, lifted closures and observable errors. Added a portable term bridge and CLI selection. Declared native test tools and both host architectures.
+
+### Why
+
+Compiling the existing graph preserves decision order across execution engines. Explicit tail operations already serve mutual recursion on the selected targets.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,live/elixir` passed all 14 selected items on x64 after linking the CTK-ELIXIR-001 gate. This includes the live Elixir comparison, native CLI sum, 33 recorded outcomes on each compiled engine, and identity of a shared tail after movement.
+
+### What didn't work
+
+The earlier Wasm and typecheck failures are recorded in step 7. No failure in the CLI rerun.
+
+### What I learned
+
+The host can stage a shared DAG ahead of time when loading cannot collect. A new invocation resets its heap, so only portable data crosses this boundary.
+
+### What was tricky to build
+
+Tail calls have no result to test locally. Ordinary calls need an immediate check to prevent evaluation after an error.
+
+### What warrants a second pair of eyes
+
+Inspect the treatment of raw code indices in the closure scanner and the distinction between empty list and failures.
+
+### What should be done in the future
+
+Measure allocation elimination, memory pressure and deep tail recursion.
+
+### Code review instructions
+
+Start at apps/elixir/test/mid.test.ts then follow lower.ts, session.ts and native.ts. Run the shell example in apps/elixir/README.md through the live suite.
+
+### Technical details
+
+Each space defaults to one Wasm page. Failure payloads share tag 3 with the empty list. The first page contains root slots. See sources/ex-cli.txt.

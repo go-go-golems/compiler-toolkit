@@ -160,6 +160,12 @@ export function verifyFunction(f: BytecodeFunction, printed?: readonly string[])
     }
     // ---- the constant pool
     for (const c of constantIndices(i)) if (c >= f.constants.length) report(`constant ${c} is outside the pool of ${f.constants.length}`);
+    if (i.name === 'GetTemplateObject' && (f.file || f.address.startsWith('src@') || f.constants[i.operands[0]]?.kind === 'template')) {
+      const c = f.constants[i.operands[0]];
+      if (c?.kind !== 'template' || !Array.isArray(c.raw) || !Array.isArray(c.cooked) || c.raw.length === 0 ||
+        c.raw.length !== c.cooked.length || !c.raw.every(s => typeof s === 'string') ||
+        !c.cooked.every(s => s === null || typeof s === 'string')) report('invalid template segments');
+    }
     // ---- the registers
     for (const r of registerOperands(i)) {
       let ref;

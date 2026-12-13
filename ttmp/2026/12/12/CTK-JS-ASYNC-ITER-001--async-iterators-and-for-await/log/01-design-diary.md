@@ -96,3 +96,78 @@ Read the [design](../design-doc/01-consume-and-produce-asynchronous-iterators.md
 ### Technical details
 
 From this ticket directory run `node scripts/01-host.mjs`. It imports no compiler code or outside services.
+
+## Step 2. Await loop cleanup and serialize asynchronous generator operations
+
+The consumer shares the existing for-of emitter. An async generator adds a request queue around the generator driver. Internal waits leave the request at the head of that queue.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+```text
+then work on all these:    CTK-JS-ASYNC-001         Critical
+  ───────────────────────  ──────────
+   CTK-JS-MODULES-001       Critical
+  ───────────────────────  ──────────
+   CTK-JS-CLASSES-001       High
+  ───────────────────────  ──────────
+   CTK-JS-GENERATORS-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-ASYNC-ITER-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-TEMPLATES-001     Medium
+
+
+---
+
+commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+```
+
+**Assistant interpretation** — Implement CTK-JS-ASYNC-ITER-001 in the compiler worktree, record the evidence and commit a reviewable change.
+
+**Inferred user intent** — Let browser applications use ordinary JavaScript while keeping compiled code and execution inspectable.
+
+**Commit (code)** — `b71daa6`
+
+### What I did
+
+- Probed native async generator entry and rejection. The start log was visible before the first promise settled. A real async iterator delivered a promise-valued property unchanged.
+- Marked asynchronous acquisition on GetIterator. Inserted suspensions after next and return in the existing loop and close regions.
+- Added async generator metadata, implicit awaits for delivered expressions, and FIFO request processing. Exercised early return through an async delegate.
+
+### Why
+
+A loop with a second implementation of break, continue and throw would duplicate delicate handler logic. The synchronous fallback needs to unwrap values while the asynchronous protocol already owns its result.
+
+### What worked
+
+All 13 language cases passed with and without TK_CHECKS=1. A separate compiled collect and values example returned `[1, "closed", "after", 3]`. The queued requests produced values 2, 4, 8 and undefined with done flags false, false, true and true.
+
+### What didn't work
+
+The focused tests passed on the first run. A blanket await on every value would have failed the native promise-identity observation, so only the synchronous fallback unwraps it.
+
+### What I learned
+
+The second loop visited offset 243 twice. The final advance reporting done is itself asynchronous.
+
+### What was tricky to build
+
+The generator driver can wait to complete a yield expression. A rejection there must reenter the handler around that expression. A throw from a later step must reject only its own consumer request.
+
+### What warrants a second pair of eyes
+
+Review queued return while delegating, failure of return during an earlier throw, and the first synchronous section of next.
+
+### What should be done in the future
+
+Service-owned subscriptions and cancellation belong in the consumer. The compiler cannot make a pending external promise settle.
+
+### Code review instructions
+
+Run `git show b71daa6`. Follow FunctionGenerator.forOf and closeIterator, the async_iterator operation and the advance and drain functions in runtime.ts.
+
+### Technical details
+
+The compiled trace suspended collect at 48 for next and 134 for close. It suspended values at 135 during cleanup. A separate loop over a promise array used 243 for both advances.

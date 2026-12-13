@@ -186,6 +186,11 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   LdaZero: t => t.setAcc(t.b.smi(0)),
   LdaSmi: (t, o) => t.setAcc(t.b.smi(o[0])),
   ...each(ODDBALL, (n, which) => [n, t => t.setAcc(t.b.oddball(which))]),
+  GetTemplateObject: (t, o) => {
+    const c = t.constant(o[0]);
+    if (c.kind !== 'template') return t.unsupported('a missing template record');
+    t.setAcc(t.b.template_object({ site: t.f.id + '@' + t.i.offset, raw: c.raw, cooked: c.cooked }));
+  },
   LdaConstant: (t, o) => {
     const c = t.constant(o[0]);
     if (c.kind === 'class-builder') t.setAcc(t.b.class_builder());

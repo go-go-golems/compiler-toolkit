@@ -29,6 +29,7 @@ import { verifyFunction } from './verify.ts';
 
 export type Constant =
   | { kind: 'class-builder' }
+  | { kind: 'template'; raw: string[]; cooked: (string | null)[] }
   | { kind: 'number'; value: number }
   | { kind: 'string'; value: string }
   | { kind: 'function'; address: string; name: string }

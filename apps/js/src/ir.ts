@@ -386,6 +386,8 @@ export const Ign = tk
     if (a === HOLE) throw new ReferenceError(`Cannot access '${name}' before initialization`);
   } })
   // ---- the global object
+  .op('template_object', { attrs: { site: 'str', raw: 'any', cooked: 'any' }, effect: 'read',
+    eval: (_, a, rt: Rt) => rt.templateObject(a.site, a.raw, a.cooked) })
   .op('class_builder', { eval: () => classBuilder })
   .op('module_get', { attrs: { file: 'str', index: 'int' }, effect: 'read',
     eval: (_, { file, index }, rt: Rt) => rt.moduleBindings.get(file)![index]() })

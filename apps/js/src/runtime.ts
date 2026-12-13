@@ -10,6 +10,7 @@ import { UnsupportedError } from './translate.ts';
 import type { FeedbackRecorder, Frame, IgnIR } from './ir.ts';
 
 export interface IgnRuntime {
+  templateObject(site: string, raw: string[], cooked: (string | null)[]): readonly unknown[];
   moduleBindings: Map<string, (() => unknown)[]>;
   /** read a global variable; a missing one is a ReferenceError unless the read is the operand of `typeof` */
   globalGet(name: string, insideTypeof: boolean): unknown;
@@ -86,6 +87,18 @@ export interface AsyncEvent extends Activation {
 
 export class HostRuntime implements IgnRuntime {
   readonly moduleBindings = new Map<string, (() => unknown)[]>();
+  private templates = new Map<string, readonly unknown[]>();
+
+  templateObject(site: string, raw: string[], cooked: (string | null)[]): readonly unknown[] {
+    const cached = this.templates.get(site);
+    if (cached) return cached;
+    const parts = cooked.map(s => s === null ? undefined : s);
+    Object.defineProperty(parts, 'raw', { value: Object.freeze(raw.slice()) });
+    Object.freeze(parts);
+    this.templates.set(site, parts);
+    return parts;
+  }
+
   private serial = 0;
   private active?: Activation;
   onAsync?: (event: AsyncEvent) => void;

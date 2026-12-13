@@ -1104,8 +1104,16 @@ class FunctionGenerator {
       }
       case 'ClassExpression':
         return this.refuse('a class', n);
-      case 'TaggedTemplateExpression':
-        return this.refuse('a tagged template', n);
+      case 'TaggedTemplateExpression': {
+        const first = { type: 'TemplateObject', start: n.quasi.start, end: n.quasi.end, parts: n.quasi.quasis };
+        return this.call({ ...n, callee: n.tag, arguments: [first, ...n.quasi.expressions] });
+      }
+      case 'TemplateObject': {
+        const raw = n.parts.map((part: Node) => part.value.raw);
+        const cooked = n.parts.map((part: Node) => part.value.cooked);
+        this.asm.position(n.start);
+        return this.emit('GetTemplateObject', this.asm.constant({ kind: 'template', raw, cooked }), this.slot());
+      }
       case 'YieldExpression':
         if (n.argument) this.expr(n.argument);
         else this.emit('LdaUndefined');

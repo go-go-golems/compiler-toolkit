@@ -223,3 +223,43 @@ test('async yield rejection enters its handler and a failed request releases the
   assert.equal(b.status, 'rejected');
   assert.deepEqual(c, {status: 'fulfilled', value: {value: undefined, done: true}});
 });
+
+test('a tagged site preserves raw segments, argument order and per-runtime identity', () => {
+  const log: string[] = [];
+  const object = {};
+  const viewer = {
+    get tag() {
+      log.push('get');
+      return function(this: unknown, parts: TemplateStringsArray, ...args: unknown[]) {
+        log.push('call');
+        assert.equal(this, viewer);
+        return { parts, args };
+      };
+    },
+  };
+  const rt = runtime('return [(x) => viewer.tag`a\\n${log.push("first")}${x}`, () => viewer.tag`\\unicode`]', { viewer, log });
+  const [a, bad] = rt.main() as Function[];
+  const item = a(object);
+  assert.deepEqual(log, ['get', 'first', 'call']);
+  assert.equal(item.args[1], object);
+  assert.equal(item.parts[0], 'a\n');
+  assert.equal(item.parts.raw[0], 'a\\n');
+  assert.equal(Object.keys(item.parts).includes('raw'), false);
+  assert.ok(Object.isFrozen(item.parts) && Object.isFrozen(item.parts.raw));
+  assert.equal(item.parts, (rt.main() as Function[])[0]().parts);
+  assert.equal(bad().parts[0], undefined);
+  assert.equal(bad().parts.raw[0], '\\unicode');
+  const other = new HostRuntime(rt.module, { viewer, log });
+  assert.notEqual(item.parts, (other.main() as Function[])[0]().parts);
+  assert.equal(runtime('const tag = p => p; return tag`a` === tag`a`').main(), false);
+});
+
+test('template records survive JSON encoding and malformed lengths fail verification', () => {
+  const {program} = compileSource('return (x => x)`\\unicode`');
+  const f = program.root;
+  f.constants = JSON.parse(JSON.stringify(f.constants));
+  assert.equal((new HostRuntime(translate(program).module).main() as string[])[0], undefined);
+  const site = f.constants.find(c => c.kind === 'template')!;
+  site.raw.pop();
+  assert.match(verifyFunction(f).join(), /invalid template segments/);
+});

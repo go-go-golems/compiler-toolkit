@@ -73,3 +73,56 @@ Read the opening `score` example in the design, then `packages/mid/src/control.t
 ### Technical details
 
 The selected class version is 65.0, corresponding to ordinary Java 21 classes. The JVM method descriptor `(I)I` maps to one Mid `i32` parameter and one `i32` result. No test verdict is claimed at this checkpoint.
+
+## Step 2. Compile the two methods and expose a semantic mismatch
+
+The parent committed the research setup as `26bfc59`. I built a fixture-specific Java 21 class reader, a Mid translator, a small JVM class emitter and a differential runner. The first unmodified experiment passed. Replacing target subtraction with addition in a temporary fault run made the differential comparison fail even though Java accepted the type-correct program. I restored subtraction immediately.
+
+### Prompt Context
+
+See [Step 1](#step-1-identify-the-two-directions-and-select-an-observable-join). This step checks both directions against a real verifier. It includes an independently built Mid method and a signed division example outside the supported arithmetic subset.
+
+### What I did
+
+- `scripts/01-import.mjs` reads the trusted fixture with bounded input slices. It discovers instruction boundaries, turns forward control flow into block edges, and assigns typed parameters to nonempty incoming stacks. Both programs pass through `tk.std.verifySSA` and `verifyMid`.
+- `scripts/02-emit.mjs` emits a fresh class from Mid. It builds its own constant pool and code array, assigns operand stack depths at block entries, resolves signed branch offsets and generates a full frame at every non-entry block.
+- `scripts/03-roundtrip.mjs` runs javac on the fixture, translates it, independently builds `x*x - x` in Mid, emits both classes, and shows the disassembly and actual results. A separately compiled runner calls all three classes under `java -Xverify:all`. The JVM and JS harness compare integers exactly.
+- I linked `gate/73-jvm.ts` using `npm run -s gate -- link ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/gate`. The gate command was `npm run -s gate -- test --here --base a4ece2a --suites jvm/roundtrip` in tmux. The ticket-local gate runs both toolkit modes.
+
+### Why
+
+Only input programs for which every operation is pure and total are safe for the current recursive expression emitter. The independent polynomial needs no class input and its expected mathematical result is reduced with `BigInt.asIntN(32, …)`. The arithmetic fault asks whether the oracle detects a valid but incorrect emitted method.
+
+### What worked
+
+The first gate completed in nine seconds on tree `61443944d39b3e10`, job `ac294c-j2`. Both modes reported `PASS 15 inputs per method`. The inputs straddle the sign and carry boundaries of the actual formulas, including the first wrapped products and extreme int values. The input method occupied 16 code bytes. The first emitted version occupied 25 code bytes with full frames at offsets 8, 14 and 20. The independent JVM method occupied six code bytes. See [first transcript](../sources/first-run.txt) and [verdict](../sources/first.txt).
+
+### What didn't work
+
+The expected semantic counterexample is `Integer.MIN_VALUE / -1`. Java returned −2147483648, while `i32.div_s` reported `integer overflow`. This was asserted by the runner, not treated as an implementation failure.
+
+I planted an emitter fault with `sed -i "s/'i32.sub', 0x64/'i32.sub', 0x60/" ttmp/2026/12/13/CTK-JVM-001--research-jvm-bytecode-as-a-compiler-toolkit-frontend-and-backend/scripts/02-emit.mjs`, repeated the same gate command, and saw `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:` followed by `6 !== -6` at `03-roundtrip.mjs:63:12`. The [failure excerpt](../sources/fault-excerpt.txt) and [verdict](../sources/fault.txt) show tree `a083935735cda1f3`. I reversed the substitution and checked the target opcode was `0x64`. The failing mutation is absent from the repository scripts.
+
+### What I learned
+
+The JVM verifier establishes type consistency. It cannot distinguish two valid integer operations with different numerical meanings. The signed division counterexample shows that a JVM frontend needs explicit semantic lowering even for some common integer operations.
+
+### What was tricky to build
+
+The JVM specifies a branch displacement relative to the branch opcode. The stack map frame deltas use the offset of the previous frame plus one. Both require final code layout. The branch arms appear in opposite order in Mid and javac output, so copying frame offsets from the input would be incorrect.
+
+### What warrants a second pair of eyes
+
+The reader is a trusted-fixture reader. It does not validate a complete Java class. Emission assumes the scalar expression grammar. Recursive evaluation of shared values can duplicate work. Cross-block values other than the parameter and a single edge argument need a more general allocation strategy.
+
+### What should be done in the future
+
+Measure a small layout change using the same gate and the restored arithmetic opcode. Compare code size and use a fresh class verification run. Document the constraints that would make this approach suitable for more methods.
+
+### Code review instructions
+
+Check the input disassembly, the serialized join parameter in `Imported` and the three full-frame offsets. In the fault run, compare the first divergent emitted value with the still-correct input Java and Mid columns.
+
+### Technical details
+
+Observed JDK and javac version 21.0.13.1. Runtime-generated Java sources and classes are confined to a temporary job directory and cleaned up in a finally block. The persisted transcript removes trailing whitespace from the gate log. The gate uses a ticket-only dependency on `packages/mid` and prints the JDK version because the repository does not track a Java toolchain in its standard fingerprint list.

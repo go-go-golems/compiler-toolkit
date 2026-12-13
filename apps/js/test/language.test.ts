@@ -124,3 +124,51 @@ test('module cycles see hoisted functions and lexical holes, star conflicts fail
     c: 'export let x = 1', d: 'export let x = 1',
   })), /ambiguous/);
 });
+
+test('class receivers distinguish prototype membership, super access and a private brand', () => {
+  const result = runtime(`return (() => {
+ class Item { #id; constructor(id){ this.#id = id } get label(){return 'row'+this.#id} static owns(o){return #id in o} }
+ class Row extends Item { constructor(id){ super(id) } info() {return super.label} }
+ const item = new Row(7)
+ return [item.info(), item instanceof Item,Item.owns(item), Item.owns(Object.create(Item.prototype))]
+})()`).main();
+  assert.deepEqual(result, ['row7', true, true, false]);
+});
+
+test('class bodies initialize in order and preserve the home object and new target', () => {
+  const log: string[] = [];
+  class Base {
+    constructor() { log.push('base'); }
+    set x(_: unknown) { throw Error('setter'); }
+    render(this: { x: number }) { return this.x; }
+    static identity() { return this; }
+  }
+  const result = runtime(`
+    class Row extends Base {
+      static #name = 'row';
+      static { log.push(this.#name) }
+      #n = 1;
+      #add(x) { return x + this.#n }
+      x = (log.push('field'), 7);
+      constructor() { log.push('before'); super(); this.target = new.target }
+      [log.push('key') && 'render']() { return super.render() }
+      static identity() { return super.identity() }
+      inc() { this.#n++; return this.#add(3) }
+    }
+    class Leaf extends Row {}
+    const r = new Leaf()
+    return [r.target === Leaf, r.render.call({x:8}), r.inc(), Leaf.identity() === Leaf,
+      r instanceof Base, Object.keys(Row.prototype), Object.keys(r)]
+  `, { Base, log, Object }).main();
+  assert.deepEqual(result, [true, 8, 5, true, true, [], ['x', 'target']]);
+  assert.deepEqual(log, ['key', 'row', 'before', 'base', 'field']);
+});
+
+test('class evaluation allocates fresh identities and super can replace the receiver', () => {
+  const make = runtime('return () => class { #n; has(x) { return #n in x } }').main() as () => any;
+  const A = make(), B = make();
+  assert.equal(new A().has(new B()), false);
+  assert.throws(() => A(), TypeError);
+  assert.throws(() => runtime('class A extends Object {constructor() {this.x = 2; super()}} return new A()').main(), ReferenceError);
+  assert.deepEqual(runtime('class A {constructor(){return {n:3}}} class B extends A {x=this.n+1} return new B()').main(), {n:3,x:4});
+});

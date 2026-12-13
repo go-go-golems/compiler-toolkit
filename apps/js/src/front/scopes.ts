@@ -257,7 +257,7 @@ export function analyze(program: Node): Analysis {
       scope: null as unknown as Scope,
       scopes: [],
       arrow,
-      strict: node.sourceType === 'module' || (parent?.strict ?? false) || hasUseStrict(body),
+      strict: !!node.classScope || node.sourceType === 'module' || (parent?.strict ?? false) || hasUseStrict(body),
       name: node.id?.name ?? '',
       simple: params.every(p => p.type === 'Identifier'),
       thisVar: null,

@@ -14,6 +14,7 @@
 // called is left out of a capture, and calling it is the interpreter's error.
 
 import { parse } from 'acorn';
+import { lowerClasses } from './classes.ts';
 import type { BytecodeFunction, Constant, LiteralValue, Program } from '../program.ts';
 import { boilerplateOf, isProto, shapeOf, v8Literal } from '../source.ts';
 import { Assembler, CLOSURE_REG, CONTEXT_REG, Label, RUNTIME_IDS, THIS_REG, arg, reg } from './assembler.ts';
@@ -48,7 +49,7 @@ export function compileSource(text: string, opts: { script?: boolean } = {}): So
 }
 
 export function compileTree(ast: Node): SourceProgram {
-  const a = analyze(ast);
+  const a = analyze(lowerClasses(ast));
   const functions = new Map<string, BytecodeFunction>();
   const refused: SourceProgram['refused'] = [];
   const why = new Map<string, string>();
@@ -65,6 +66,7 @@ export function compileTree(ast: Node): SourceProgram {
   for (const fn of a.fnOf.values()) {
     try {
       const f = new FunctionGenerator(fn, a, ids.get(fn)!).generate();
+      if (fn.strict) f.strict = true;
       if (ast.file) {
         f.file = ast.file;
         f.moduleSlots = ast.importSlots.size;
@@ -1034,6 +1036,8 @@ class FunctionGenerator {
     const lit = n.type === 'Literal' || n.type === 'UnaryExpression' || n.type === 'BinaryExpression' || n.type === 'TemplateLiteral' ? v8Literal(n) : undefined;
     if (lit) return this.constant(lit.value, n);
     switch (n.type) {
+      case 'ClassBuilder':
+        return this.emit('LdaConstant', this.asm.constant({ kind: 'class-builder' }));
       case 'Literal':
         if (n.regex) {
           let bits = 0;

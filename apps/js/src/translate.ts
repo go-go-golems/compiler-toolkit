@@ -188,7 +188,8 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   ...each(ODDBALL, (n, which) => [n, t => t.setAcc(t.b.oddball(which))]),
   LdaConstant: (t, o) => {
     const c = t.constant(o[0]);
-    if (c.kind === 'number') t.setAcc(t.b.num(c.value));
+    if (c.kind === 'class-builder') t.setAcc(t.b.class_builder());
+    else if (c.kind === 'number') t.setAcc(t.b.num(c.value));
     else if (c.kind === 'string') t.setAcc(t.b.str(c.value));
     else t.unsupported(c.kind === 'inexact' ? `the constant is ${c.what}` : `a ${c.kind} constant`);
   },
@@ -611,6 +612,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   const { rpo } = tk.std.depthFirst(fn);
   const reachable = new Set(rpo);
   fn.removeBlocks(fn.blocks.filter(blk => !reachable.has(blk)));
+  if (f.strict) fn.meta.strict = true;
   fn.meta.name = f.name;
   fn.meta.address = f.address;
   fn.meta.key = f.key;

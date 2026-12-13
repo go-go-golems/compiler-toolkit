@@ -96,3 +96,79 @@ Read the [design](../design-doc/01-link-and-evaluate-javascript-modules-in-a-bro
 ### Technical details
 
 From this ticket directory run `node scripts/01-host.mjs`. It imports no compiler code or outside services.
+
+## Step 2. Compile closed packages and link live module bindings
+
+The module package stays structured-cloneable. The browser host verifies and links it in a separate session for each window.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+```text
+then work on all these:    CTK-JS-ASYNC-001         Critical
+  ───────────────────────  ──────────
+   CTK-JS-MODULES-001       Critical
+  ───────────────────────  ──────────
+   CTK-JS-CLASSES-001       High
+  ───────────────────────  ──────────
+   CTK-JS-GENERATORS-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-ASYNC-ITER-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-TEMPLATES-001     Medium
+
+
+---
+
+commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+```
+
+**Assistant interpretation** — Implement CTK-JS-MODULES-001 in the compiler worktree, record the evidence and commit a reviewable change.
+
+**Inferred user intent** — Let browser applications use ordinary JavaScript while keeping compiled code and execution inspectable.
+
+**Commit (code)** — `7ba8cac`
+
+### What I did
+
+- Probed Acorn with a named import, a namespace re-export and a dynamic import in a default export.
+- Added compileModules and ModuleSession in src/modules.ts. Kept file-qualified addresses on function constants and source positions local to each file.
+- Compiled module entry as a generator yielding getter closures after hoisting. Resolved re-exports to the same getter, with slot zero reserved for dynamic imports.
+- Exercised the bundled entry through esbuild and a new VM context.
+
+### Why
+
+Using captured bindings lets the existing hole checks implement cyclic lexical reads. Generators separate creation of all cells from synchronous dependency evaluation.
+
+### What worked
+
+From apps/js, `node --conditions=ctk-source --test test/language.test.ts test/browser.test.ts` passed 8 tests. A separate browser-entry probe printed 0 followed by 1 1 true 0. A second session stayed at zero.
+
+### What didn't work
+
+The focused tests passed on the first run. I added duplicate function and root identity checks during a subsequent review.
+
+### What I learned
+
+Imported aliases and named re-exports can share the exporting closure by identity. A star conflict depends on the origin of a binding, even if the values happen to compare equal.
+
+### What was tricky to build
+
+A cycle can read a hoisted function before a body starts. A lexical variable in the same situation must still be uninitialized. Splitting execution at the getter array preserves both cases.
+
+### What warrants a second pair of eyes
+
+Review canonicalization, names that arrive through multiple stars and trusted host library injection.
+
+### What should be done in the future
+
+Asynchronous graph evaluation for top-level await is separate. Dynamic imports work with ordinary asynchronous functions.
+
+### Code review instructions
+
+Run `git show 7ba8cac`. Start at compileFile, trace the yielded getters into ModuleSession, then follow LdaModuleVariable through verify and translate.
+
+### Technical details
+
+The probe emitted `a.js:read 0 LdaModuleVariable [1], [0]` and `a.js:lazy 0 LdaModuleVariable [0], [0]`. The second operand is the reserved context depth zero.

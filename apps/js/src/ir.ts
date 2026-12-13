@@ -20,6 +20,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { LiteralValue } from './program.ts';
+import { classBuilder } from './classes.ts';
 import type { IgnRuntime } from './runtime.ts';
 
 /** An error of the engine, not of the program: a program's `catch` never sees it (translate.ts, the `eh` ops). */
@@ -360,6 +361,7 @@ export const Ign = tk
     if (a === HOLE) throw new ReferenceError(`Cannot access '${name}' before initialization`);
   } })
   // ---- the global object
+  .op('class_builder', { eval: () => classBuilder })
   .op('module_get', { attrs: { file: 'str', index: 'int' }, effect: 'read',
     eval: (_, { file, index }, rt: Rt) => rt.moduleBindings.get(file)![index]() })
   .op('global_get', { attrs: { key: 'str', slot: 'int', inside_typeof: 'bool?' }, effect: 'read', eval: (_, { key: name, inside_typeof }, rt: Rt) => rt.globalGet(name, !!inside_typeof) })

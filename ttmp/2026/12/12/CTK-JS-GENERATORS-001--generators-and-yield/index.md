@@ -1,7 +1,7 @@
 ---
 Title: Generators and yield
 Ticket: CTK-JS-GENERATORS-001
-Status: active
+Status: complete
 Topics:
     - js
 DocType: index
@@ -18,7 +18,7 @@ RelatedFiles:
       Note: Control flow and exception edges
 ExternalSources: []
 Summary: Run generator functions as independent resumable iterators with next, throw, return and yield delegation.
-LastUpdated: 2026-12-12T19:39:23.875091267-05:00
+LastUpdated: 2026-12-12T20:21:42.467946758-05:00
 WhatFor: Plan generators and yield for CTK browser applications.
 WhenToUse: Before implementing or reviewing CTK-JS-GENERATORS-001.
 ---

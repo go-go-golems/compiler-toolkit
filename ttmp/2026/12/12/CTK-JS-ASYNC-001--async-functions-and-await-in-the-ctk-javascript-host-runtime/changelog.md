@@ -23,3 +23,7 @@ Renamed the async ticket to avoid the React SSR ID in PR 85. Rebased on 1769a75 
 ## 2026-12-12
 
 c408744 — Compile and resume async functions
+
+## 2026-12-12
+
+Implemented the host feature, validated the bundled example and published the report at go-go-parc d5e4441. Final shared checkpoint r4813 running.

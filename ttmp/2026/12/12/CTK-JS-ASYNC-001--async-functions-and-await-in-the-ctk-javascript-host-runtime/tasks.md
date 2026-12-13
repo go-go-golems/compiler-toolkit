@@ -7,4 +7,4 @@
 - [x] Compile async functions and verify the suspend and resume pairs <!-- t:po3x -->
 - [x] Translate continuations to ign and execute them in HostRuntime <!-- t:v1az -->
 - [x] Preserve handler semantics and expose activation locations for hosts <!-- t:1yo6 -->
-- [ ] Exercise the feature with the repository gate and prepare the CTK implementation PR <!-- t:tgoy -->
+- [x] Exercise the feature with the repository gate and prepare the CTK implementation PR <!-- t:tgoy -->

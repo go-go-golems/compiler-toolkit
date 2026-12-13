@@ -1,7 +1,7 @@
 ---
 Title: Classes, inheritance, super and private fields
 Ticket: CTK-JS-CLASSES-001
-Status: active
+Status: complete
 Topics:
     - js
 DocType: index
@@ -18,7 +18,7 @@ RelatedFiles:
       Note: Host constructors, closures and receiver identity
 ExternalSources: []
 Summary: Support JavaScript classes with lexical private names, inheritance and receiver-correct super operations.
-LastUpdated: 2026-12-12T19:39:22.926452456-05:00
+LastUpdated: 2026-12-12T20:21:42.004353552-05:00
 WhatFor: Plan classes, inheritance, super and private fields for CTK browser applications.
 WhenToUse: Before implementing or reviewing CTK-JS-CLASSES-001.
 ---

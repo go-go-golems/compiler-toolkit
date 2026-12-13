@@ -1,7 +1,7 @@
 ---
 Title: Tagged template literals
 Ticket: CTK-JS-TEMPLATES-001
-Status: active
+Status: complete
 Topics:
     - js
 DocType: index
@@ -22,7 +22,7 @@ RelatedFiles:
       Note: Constant operand checks
 ExternalSources: []
 Summary: Call template tags with stable frozen string arrays, raw text and the original substitution values.
-LastUpdated: 2026-12-12T19:39:25.657762349-05:00
+LastUpdated: 2026-12-12T20:21:43.328796535-05:00
 WhatFor: Plan tagged template literals for CTK browser applications.
 WhenToUse: Before implementing or reviewing CTK-JS-TEMPLATES-001.
 ---

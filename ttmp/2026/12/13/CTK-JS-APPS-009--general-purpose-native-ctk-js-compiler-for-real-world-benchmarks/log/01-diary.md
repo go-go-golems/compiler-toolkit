@@ -322,3 +322,51 @@ Start in apps/js/tools/native-compiler/entry.js. Follow streamProgram into whole
 ### Technical details
 
 The new builder was started with `batch bash $S/01-build.sh`. esbuild retained 4,361 functions on the generic path. Its input excludes the static specialization pipeline via ordinary dependency elimination. No coverage list was supplied.
+
+## Step 7 — Match Acorn and React with one native binary
+
+Commit 3d2384a completed the streaming integration. The rebuilt compiler generated working code for both applications without a training run.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Ran `batch node --conditions=ctk-source $S/02-programs.mjs acorn-parse react-ssr`. Added scripts/04-receipt.mjs to snapshot rows only when their compilerSHA matches the current file.
+
+### Why
+
+Detect stale work files after a compiler rebuild and avoid combining results across compiler versions.
+
+### What worked
+
+Acorn matched 732 bytes of Node output. React matched `5179 2944188655` followed by a newline. Both processes returned zero and the compiler diagnostics reported 367 and 372 functions respectively. The shared object was 16,634,576 bytes. The outer build peaked at 12,768,792 KiB.
+
+### What didn't work
+
+No new failures in this pair. The prior interrupted runs provide no elapsed-time or speedup baseline.
+
+### What I learned
+
+The two compiler invocations still used about 2 GiB of peak resident memory. Earlier release of IR is compatible with the same high-water mark in a copying collector.
+
+### What was tricky to build
+
+A correct prefix cannot prove complete assembly. The revised runner uses a positional read for the terminal comment. A six-byte read at offset two in AGENTS.md returned `AGENTS`.
+
+### What warrants a second pair of eyes
+
+The baseline runs generic JavaScript code. A timing comparison with a profiled compiler would need separate configuration and evidence.
+
+### What should be done in the future
+
+Finish the remaining applications and review all compiler diagnostics.
+
+### Code review instructions
+
+Compare the first two program rows of sources/04-streaming.json to the corresponding Node outputs and the compiler SHA-256. The article is a draft until the matrix is complete.
+
+### Technical details
+
+Started `batch node --conditions=ctk-source $S/02-programs.mjs unicode richards deltablue navier-stokes splay crypto semver-many picomatch-many cookie-many mustache preact markdown typescript` for the remaining checks. Each is serial in the same scheduled request.

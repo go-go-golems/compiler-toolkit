@@ -1,0 +1,67 @@
+{
+  "compilerSHA": "0b5f828609d462dc0fa813089380c1fcbbcb4830009ae3029a7c0ea9ef11ac9f",
+  "compilerBytes": 16634576,
+  "build": {
+    "functions": 4361,
+    "translated": 4361,
+    "diagnostics": [
+      [
+        "ctor",
+        "new.target (at 1585527)"
+      ],
+      [
+        "unwrap",
+        "a resumable function"
+      ]
+    ],
+    "compiled": 4360,
+    "buildPeakKiB": 12768792
+  },
+  "results": [
+    {
+      "name": "acorn-parse",
+      "compilerSHA": "0b5f828609d462dc0fa813089380c1fcbbcb4830009ae3029a7c0ea9ef11ac9f",
+      "stage": "pass",
+      "sourceBytes": 505784,
+      "sha256": "568acf106ea932b40a84d8e99323327f815b9b9937d84edcbb7d5ecdd60e3021",
+      "node": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33\n",
+      "peakKiB": 2082176,
+      "asmBytes": 11322161,
+      "compilerExit": 0,
+      "diagnostic": "compiling 367 functions",
+      "soBytes": 2265056,
+      "targetExit": 0,
+      "actual": "244654 ArrayExpression:47 AssignmentExpression:1098 BinaryExpression:1194 BlockStatement:1324 BreakStatement:52 CallExpression:1735 CatchClause:3 ConditionalExpression:97 ContinueStatement:4 DoWhileStatement:3 EmptyStatement:1 ExpressionStatement:1658 ForInStatement:3 ForStatement:46 FunctionDeclaration:41 FunctionExpression:318 Identifier:10700 IfStatement:797 LabeledStatement:1 Literal:3276 LogicalExpression:648 MemberExpression:4767 NewExpression:71 ObjectExpression:70 Program:1 Property:254 ReturnStatement:566 SequenceExpression:2 SwitchCase:142 SwitchStatement:14 ThisExpression:2262 ThrowStatement:5 TryStatement:3 UnaryExpression:311 UpdateExpression:74 VariableDeclaration:549 VariableDeclarator:661 WhileStatement:33\n"
+    },
+    {
+      "name": "react-ssr",
+      "compilerSHA": "0b5f828609d462dc0fa813089380c1fcbbcb4830009ae3029a7c0ea9ef11ac9f",
+      "stage": "pass",
+      "sourceBytes": 302609,
+      "sha256": "65ccec98771a01b9f783edcd3dda34aacc97f3c254587f4672e531504f63985d",
+      "node": "5179 2944188655\n",
+      "peakKiB": 2081792,
+      "asmBytes": 10723762,
+      "compilerExit": 0,
+      "diagnostic": "compiling 372 functions",
+      "soBytes": 1978704,
+      "targetExit": 0,
+      "actual": "5179 2944188655\n"
+    }
+  ],
+  "pending": [
+    "unicode",
+    "richards",
+    "deltablue",
+    "navier-stokes",
+    "splay",
+    "crypto",
+    "semver-many",
+    "picomatch-many",
+    "cookie-many",
+    "mustache",
+    "preact",
+    "markdown",
+    "typescript"
+  ]
+}

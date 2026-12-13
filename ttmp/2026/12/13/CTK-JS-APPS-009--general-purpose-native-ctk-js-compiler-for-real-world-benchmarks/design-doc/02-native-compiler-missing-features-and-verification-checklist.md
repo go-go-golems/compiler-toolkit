@@ -22,7 +22,7 @@ Keep this list current as each program reaches a new stage. For each new blocker
 
 ## Confirmed compiler work
 
-- [ ] **Exception handling without Proxy.** Acorn and TypeScript produced `uncaught ReferenceError: Proxy is not defined` before lowering. The first driver then handed that text to the assembler. `translateFunction` in `apps/js/src/translate.ts` previously created a Proxy for functions with handlers. Commit 8049a4f wraps the operations listed in `apps/js/src/ir.ts` under `THROWING`. The rebuild succeeded. Verify the emitted catch edges with an actual throw and rerun both inputs. A general Proxy implementation is unnecessary for this use if those checks pass.
+- [x] **Exception handling without Proxy.** Acorn and TypeScript produced `uncaught ReferenceError: Proxy is not defined` before lowering. The first driver then handed that text to the assembler. `translateFunction` in `apps/js/src/translate.ts` previously created a Proxy for functions with handlers. Commit 8049a4f wraps the operations listed in `apps/js/src/ir.ts` under `THROWING`. The native catch test exercised both paths under GC stress. Acorn now matches Node and the separate TypeScript check remains below. A general Proxy implementation is unnecessary for this use if those checks pass.
 - [ ] **Compiler diagnostics and failure status.** `RunMain` in `apps/js/runtime/js.rtq` prints uncaught exceptions on stdout and can return success. Commit 8049a4f catches compiler errors, writes diagnostics on stderr and checks for empty output in the launcher. Verify malformed input through the command-line driver. Ensure the driver exits unsuccessfully before the linker, without presenting a stale target as a new build. Record any remaining direct-host limitation separately.
 - [x] **Runtime input.** a876177 provides opt-in `readStdin` with UTF-8 decoding across reads. The test caught a temporary string violating `VerifyString`. Raw scratch space and representation selection fixed it. The targeted native test passed under forced collection.
 
@@ -37,26 +37,14 @@ Both diagnostics below concern interpreter helpers bundled into the compiler. No
 
 - [ ] **Live memory by phase.** The first native process peaked near 2 GiB RSS even for a small input. It used two 1,008 MiB semispaces. Acorn and TypeScript both hit Proxy first. No out-of-memory failure has been established. If a run exhausts the heap, identify the failing stage and which earlier representations remain live before designing changes.
 - [ ] **Refusals and fallback stubs.** Record every source refusal, skipped translation and rejected body separately from each output comparison. An output match establishes the path that ran. It cannot show that an unentered function works.
-- [ ] **Same compiler across the matrix.** The rebuilt `compiler.so` is 19,016,736 bytes, SHA-256 `e81f88e9de966b79382fe1220015981b0cf8caf60f3c9d6a53241ed646ff705a`. It translated 4,859 functions and reported 4,858 compiled entries. The builder used 14,334,712 KiB peak RSS. No target has been run with this build at the pause.
+- [ ] **Same compiler across the matrix.** The rebuilt `compiler.so` is 19,016,736 bytes, SHA-256 `e81f88e9de966b79382fe1220015981b0cf8caf60f3c9d6a53241ed646ff705a`. It translated 4,859 functions and reported 4,858 compiled entries. The builder used 14,334,712 KiB peak RSS. Both runs of that version were stopped manually. See sources/03-interrupted.json.
 
-| Input | First build 3b55a0d2 | Rebuilt e81f88e9 |
-|---|---|---|
-| Unicode boundary probe | Matched Node | Pending |
-| Richards | Matched Node, `Richards 1 2322 928` | Pending |
-| Acorn parse | Proxy unavailable | Pending |
-| TypeScript transpile | Proxy unavailable | Pending |
-| DeltaBlue, Navier-Stokes, Splay, Crypto | Pending | Pending |
-| React SSR, Semver, Picomatch, Cookie | Pending | Pending |
-| Mustache, Preact SSR, Markdown-it | Pending | Pending |
+## Streaming build at 3d2384a
 
-## Resume here
+- [x] Declare every source function and emit one body at a time with a shared x64 emitter.
+- [x] Verify the generic calling convention and precise roots across a protected call. The targeted test used collection and verification at every allocation.
+- [x] Compare Acorn and React SSR with Node. Both passed with the same compiler and neither printed any refusal.
+- [ ] Complete the other eight registered programs and the four APPS-001 packages.
+- [ ] Exercise an invalid source through the shell driver. It must reject incomplete output before linking.
 
-Run from the worktree root. Set `S` to this ticket's scripts directory. The first command checks the two previously blocked programs. Use the remaining names with the second command once the build is stable. Changing the compiler invalidates earlier rows for the final single-build comparison.
-
-```sh
-S=ttmp/2026/12/13/CTK-JS-APPS-009--general-purpose-native-ctk-js-compiler-for-real-world-benchmarks/scripts
-batch node --conditions=ctk-source "$S/02-programs.mjs" acorn-parse typescript
-batch node --conditions=ctk-source "$S/02-programs.mjs" unicode richards deltablue navier-stokes splay crypto react-ssr semver-many picomatch-many cookie-many mustache preact markdown
-```
-
-The runner writes `scripts/work/<name>/result.json`. Preserve small receipts before replacing a build. Publication of the final report remains open until the implementation and comparisons are complete.
+The compiler fingerprint and results are in sources/04-streaming.json. A complete output comparison uses matching compilerSHA values and scripts/02-programs.mjs. Keep the source digests, exit statuses, diagnostics and RSS with each row. Review design-doc/01 for the change in representation and design-doc/03 for the report.

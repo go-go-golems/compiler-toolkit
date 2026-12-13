@@ -9,6 +9,7 @@ import { linkArgs } from '@go-go-golems/ctk-wasm/native';
 import { buildSync } from 'esbuild';
 
 const work = join(import.meta.dirname, 'work');
+process.env.TMPDIR = work;
 const packages = resolve(import.meta.dirname, '../../../12/CTK-JS-APPS-001--test-markdown-it-preact-ssr-mustache-and-typescript-on-ctk-js/scripts');
 const programs = JS_WORKLOADS.filter(w => w.kind === 'program');
 const names = ['unicode', ...programs.map(w => w.name), 'mustache', 'preact', 'markdown', 'typescript'];
@@ -16,13 +17,15 @@ const sha = buf => createHash('sha256').update(buf).digest('hex');
 const host = join(work, 'ctkc-wasi');
 const compiler = join(work, 'compiler.so');
 const compilerSHA = sha(readFileSync(compiler));
-function uncaught(file) {
-  // A raw WASI launch can return normally after reporting an exception.
+function complete(file, size) {
+  // Match the driver's final comment even for very large assemblies.
+  const marker = Buffer.from('# ctk-js complete\n');
+  if (size < marker.length) return false;
   const fd = openSync(file, 'r');
-  const prefix = Buffer.alloc('uncaught '.length);
+  const suffix = Buffer.alloc(marker.length);
   try {
-    readSync(fd, prefix);
-    return prefix.toString() === 'uncaught ';
+    readSync(fd, suffix, 0, suffix.length, size - suffix.length);
+    return suffix.equals(marker);
   } finally {
     closeSync(fd);
   }
@@ -67,8 +70,7 @@ for (const name of selected) {
     rec.asmBytes = statSync(asm).size;
     rec.compilerExit = child.status;
     rec.diagnostic = readFileSync(log, 'utf8').trim();
-    if (uncaught(asm)) throw new Error(readFileSync(asm, 'utf8'));
-    if (child.status !== 0 || !rec.asmBytes || rec.diagnostic.includes('compilation failed:')) throw new Error('compiler failed');
+    if (child.status !== 0 || !complete(asm, rec.asmBytes)) throw new Error('compiler failed');
     rec.stage = 'link';
     execFileSync('cc', linkArgs(asm, so, work), { cwd: dir, stdio: 'pipe' });
     rec.soBytes = statSync(so).size;

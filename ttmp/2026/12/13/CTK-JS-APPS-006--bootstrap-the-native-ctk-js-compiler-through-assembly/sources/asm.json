@@ -1,0 +1,19 @@
+{
+  "bytes": 1866696,
+  "sha256": "1c5cb44056aba37cab117c6113c3d1031e2592e0f9762cdf5c7c5abd03c2fb01",
+  "functions": 3985,
+  "refused": [
+    [
+      "ctor",
+      "new.target (at 474236)"
+    ]
+  ],
+  "skipped": [],
+  "entered": 930,
+  "outsideImage": [],
+  "buildPeakKiB": 6880040,
+  "nativePeakKiB": 22784,
+  "assemblyBytes": 2859,
+  "twice21": 42,
+  "match": true
+}

@@ -68,3 +68,17 @@ The compiler registered 2,733 functions and entered 648. No selected function wa
 - The numeric evaluator now uses one DataView. A conversion uses matching byte orders and retains NaN handling. Constant expressions needed only by 64-bit operations stay inside their uses. The rtq literal ranges belong to the checker instance, which the integer compiler never constructs.
 - Integer-only lowering uses the existing i32 tagging for its unused exception global. The whole-program runtime still uses i64. This avoids converting even the placeholder to BigInt.
 - The outer compiler failed in `step` because an unprotected call shared a block with the first protected operation. `lowerWholeBody` uses one handler per block. The first call incorrectly required a Boolean defined later. Splitting at handler range endpoints keeps protection uniform. See the reduced regression in `apps/js/test/package-native.test.ts`.
+
+## Native assembly for twice
+
+Run `batch bash "$S/00-run.sh" 01-bootstrap.mjs asm`. This moves the call to `compileMid` into the native compiler. Its 2,859 bytes of assembly are written to `scripts/work/integer.s`, passed to `cc` with the normal `linkArgs` and loaded by `ctkw-host`. The host invokes the exported function with 21 and returns `ok 2a`. The driver compares the integer with Node's answer for the original program. The values in `sources/asm.json` include both the input bundle digest and the body counts. The native execution has no callback to the Node compiler.
+
+The instruction sequence in this run begins with `lea eax, [rdi + rdi]`, which computes the result in the return register. A separate `add r11d, edi` after copying the input sets the overflow flag. `jo` selects the trap. The backend still emits a redundant addition with optimization disabled. The experiment checks the returned value.
+
+The backend changes are small but affect shared code.
+
+- Deferring the x86 SIMD constant pool and the AArch64 float-immediate lookup avoids initializing unrelated target data. The alternative of copying an integer-only selector would fork the real backend.
+- Reduction identities are 0, 1 and −1. Store them as numbers and construct a BigInt only for the i64 reduction.
+- The descriptor already writes numbers and BigInts to assembler words. Keep numeric limits and indices in their original representation and emit the all-ones sentinel as −1. Actual 64-bit values still use the BigInt path.
+- The allocator's Fifo is private. Every consumer asks for the first live item or looks up an insertion stamp. Removing its unused generator avoids a computed class member without adding generator execution to the runtime.
+- The module descriptor uses TextEncoder for names. The JS implementation wraps the existing Utf8Encode result in an unsigned byte view. No separate Unicode encoder is needed.

@@ -8,23 +8,29 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { compileSource, translate, HostRuntime, BUILTIN_OBJECTS, compileWhole } from '@go-go-golems/ctk-js';
-import { buildHost, compileToSo } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, compileToSo, linkArgs } from '@go-go-golems/ctk-wasm/native';
 import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
 
 const work = join(import.meta.dirname, 'work');
 const stage = process.argv[2] ?? 'ign';
-assert.ok(['ign', 'mid'].includes(stage));
+assert.ok(['ign', 'mid', 'asm'].includes(stage));
 const ign = `for (const fn of module.fns) {
   console.log(fn.name, fn.blocks.length);
   for (const v of fn.values()) console.log(v.id, v.kind, v.args.map(a => a.id).join(','), JSON.stringify(v.attrs));
 }
 `;
-const mid = `
+const integer = `
 import { lowerIntegers } from './lower.ts';
-import { writeMid } from '@go-go-golems/ctk-mid';
 const p = lowerIntegers(module);
 if (!p.names.includes('twice')) throw new Error('missing integer function');
+`;
+const mid = integer + `
+import { writeMid } from '@go-go-golems/ctk-mid';
 console.log(writeMid(p.shell, p.ir));
+`;
+const asm = integer + `
+import { compileMid } from '@go-go-golems/ctk-backend';
+console.log(compileMid(p.shell, p.ir, { target: 'x64', opt: false, importsThrow: false }).asm);
 `;
 const entry = `
 import { compileSource } from './front/generate.ts';
@@ -33,7 +39,7 @@ const { program, refused } = compileSource(${JSON.stringify(input)});
 const { module, skipped } = translate(program);
 if (refused.length || skipped.length) throw new Error('compiler skipped a function');
 `;
-const source = await bundle(entry + (stage === 'ign' ? ign : mid));
+const source = await bundle(entry + { ign, mid, asm }[stage]);
 writeFileSync(join(work, 'compiler.js'), source);
 const log = lines => ({log: (...a) => lines.push(format(...a) + '\n')});
 const expected = [];
@@ -73,7 +79,7 @@ class Probe extends HostRuntime {
   }
 }
 const observed = [];
-const probe = new Probe(module, Object.assign(Object.create(globalThis), { console: log(observed) }));
+const probe = new Probe(module, Object.create(globalThis, { console: {value: log(observed)}, performance: {value: undefined} }));
 probe.main();
 assert.deepEqual(observed, expected);
 record.entered = probe.calls.size;
@@ -94,10 +100,17 @@ record.nativePeakKiB = Number(readFileSync(rss, 'utf8'));
 writeFileSync(join(work, 'actual'), actual);
 if (stage === 'ign') assert.equal(actual, expected.join(''));
 else {
-  const program = readMid(actual);
-  record.midOps = program.ir.fn('twice').values().map(v => v.kind);
   const target = join(work, 'integer.so');
-  compileToSo(program, target, work, { opt: false, importsThrow: false });
+  if (stage === 'mid') {
+    const program = readMid(actual);
+    record.midOps = program.ir.fn('twice').values().map(v => v.kind);
+    compileToSo(program, target, work, { opt: false, importsThrow: false });
+  } else {
+    const path = join(work, 'integer.s');
+    writeFileSync(path, actual);
+    execFileSync('cc', linkArgs(path, target, work));
+    record.assemblyBytes = Buffer.byteLength(actual);
+  }
   const name = Buffer.from('twice').toString('hex');
   const answer = execFileSync(buildHost(work), [], { encoding: 'utf8',
     input: `instantiate 0 ${target}\ninvoke 0 ${name} ${(21).toString(16)}\n` });

@@ -19,3 +19,7 @@ Separated profile lookup and linked the Node control for the complete compiler b
 ## 2026-12-13
 
 Executed the exported integer function from a native-produced Mid module. Full JavaScript image generation remains open.
+
+## 2026-12-13
+
+Native compiler emitted 2,859 bytes of x86-64 assembly and the linked export returned 42.

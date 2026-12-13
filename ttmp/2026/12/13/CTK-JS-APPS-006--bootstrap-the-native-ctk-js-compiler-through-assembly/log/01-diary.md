@@ -332,7 +332,7 @@ The descriptor already uses the standard TextEncoder API. A separate UTF-8 imple
 
 ### What didn't work
 
-The initial `batch bash "$S/00-run.sh" 01-bootstrap.mjs asm` reached 930 functions but reported `f1255@2 LdaConstant [0]: class_builder is not compiled yet`. The failed source lookup `rg -n 'test\\(' packages/mid/test/vectorize.test.ts` reported `No such file or directory (os error 2)`. The shared test file is opt.test.ts.
+The initial `batch bash "$S/00-run.sh" 01-bootstrap.mjs asm` reached 930 functions but reported `f1255@2 LdaConstant [0]: class_builder is not compiled yet`. The failed source lookup `rg -n 'test\\(' packages/mid/test/vectorize.test.ts` reported `No such file or directory (os error 2)`. A subsequent search found no direct vectorizeLoops test in that file.
 
 ### What I learned
 
@@ -357,3 +357,51 @@ Inspect buffers.rtq and its image registration, then the typed storage case in p
 ### Technical details
 
 This is the encode surface required by descriptor. No encodeInto method was needed.
+
+## Step 8 — Run instruction selection, register allocation and emission natively
+
+TextEncoder landed in 4b63c13. With the unused allocator iterator removed, the same closed example now produces its own assembly.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Deferred target-specific lookup tables and kept 32-bit descriptor fields as numbers until printed. Used numeric reduction identities and widened only for i64. Removed the private Fifo generator after reading every worklist access. Passed the resulting assembly directly to cc.
+
+### Why
+
+Only the assembler, linker and invocation host should run after the native compiler. Reusing the existing ABI and the standard backend provides an execution check.
+
+### What worked
+
+`batch bash "$S/00-run.sh" 01-bootstrap.mjs asm` produced 2,859 bytes and returned 42. `batch npm run check -w packages/backend -w apps/js` succeeded. `batch node --conditions=ctk-source --test packages/backend/test/a64-imm.test.ts packages/backend/test/local-mid.test.ts` passed five checks.
+
+### What didn't work
+
+The previous attempt failed on f1255. The generator was unused but the containing class definition still required computed methods at initialization. No direct vectorizeLoops test was found in opt.test.ts.
+
+### What I learned
+
+The builder reached 6,880,040 KiB RSS. Executing the native compiler reached 22,784 KiB. These are different processes running different jobs.
+
+### What was tricky to build
+
+The allocator depends on stamp and first, including its treatment of reinsertions. Removing iteration preserved that behavior. The all-ones sentinel must occupy 64 bits even when spelled -1.
+
+### What warrants a second pair of eyes
+
+Review the descriptor with real i64 values as well as 32-bit inputs. Only the two focused backend files ran. No broad gates or timing jobs were submitted.
+
+### What should be done in the future
+
+Locate the whole-program boundary after integer lowering succeeds.
+
+### Code review instructions
+
+Follow actual in 01-bootstrap.mjs to integer.s, linkArgs and the hex invoke protocol. No backend function is invoked on the child result in asm mode.
+
+### Technical details
+
+The host trainer uses the same performance availability as the native image. The closed selection is 930 of 3,985 generated functions.

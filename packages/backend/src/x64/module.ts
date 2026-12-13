@@ -86,29 +86,30 @@ const TYPE_CODE: Record<string, number> = { i32: 0x7f, i64: 0x7e, f32: 0x7d, f64
 const CONST_OP: Record<string, number> = {
   'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44, 'ref.null': 0xd0, 'ref.func': 0xd2, 'global.get': 0x23,
 };
-const U64_MAX = 0xffffffffffffffffn;
+// The all-ones sentinel is emitted verbatim as an assembler word.
+const U64_MAX = -1;
 /** the op of a v128.const constant expression in the descriptor (runtime.h CTKW_C_V128) */
 const V128_CONST_OP = 0xfd;
 
 /** a constant expression as (op, value) */
-function constExpr(e: Instr[]): [number, bigint] {
+function constExpr(e: Instr[]): [number, number | bigint] {
   if (e.length !== 1) throw new Error(`constant expressions of ${e.length} instructions are not supported`);
   const i = e[0];
   const op = CONST_OP[i.op];
   if (op === undefined) throw new Error(`not a constant instruction: ${i.op}`);
   switch (i.op) {
     case 'i32.const':
-      return [op, BigInt((i.value as number) >>> 0)];
+      return [op, (i.value as number) >>> 0];
     case 'i64.const':
-      return [op, BigInt.asUintN(64, i.value as bigint)];
+      return [op, i.value as bigint];
     case 'f32.const':
-      return [op, BigInt(i.value as number)];
+      return [op, i.value as number];
     case 'f64.const':
-      return [op, BigInt(i.value as bigint)];
+      return [op, i.value as bigint];
     case 'ref.null':
-      return [op, 0n];
+      return [op, 0];
     default:
-      return [op, BigInt(i.x!)];
+      return [op, i.x!];
   }
 }
 
@@ -483,26 +484,26 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     const [nl, np] = str(im.name);
     const d = im.desc;
     let kind = 0,
-      a = 0n,
-      b = 0n,
-      c = 0n;
-    if (d.kind === 'func') a = BigInt(d.type);
+      a = 0,
+      b = 0,
+      c = 0;
+    if (d.kind === 'func') a = d.type;
     else if (d.kind === 'table') {
       kind = 1;
-      a = BigInt(TYPE_CODE[d.table.elem]);
-      b = BigInt(d.table.limits.min);
-      c = d.table.limits.max === undefined ? U64_MAX : BigInt(d.table.limits.max);
+      a = TYPE_CODE[d.table.elem];
+      b = d.table.limits.min;
+      c = d.table.limits.max === undefined ? U64_MAX : d.table.limits.max;
     } else if (d.kind === 'memory') {
       kind = 2;
-      b = BigInt(d.mem.limits.min);
-      c = d.mem.limits.max === undefined ? U64_MAX : BigInt(d.mem.limits.max);
+      b = d.mem.limits.min;
+      c = d.mem.limits.max === undefined ? U64_MAX : d.mem.limits.max;
     } else if (d.kind === 'tag') {
       kind = 4;
-      a = BigInt(d.type);
+      a = d.type;
     } else {
       kind = 3;
-      a = BigInt(TYPE_CODE[d.global.type]);
-      b = d.global.mutable ? 1n : 0n;
+      a = TYPE_CODE[d.global.type];
+      b = d.global.mutable ? 1 : 0;
     }
     importData.push(q(ml), q(mp), q(nl), q(np), q(kind), q(a), q(b), q(c));
   }
@@ -551,7 +552,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
       const [op, v] = constExpr(x);
       data.push(q(op), q(v));
     }
-    const [op, v] = e.offset ? constExpr(e.offset) : [0, 0n];
+    const [op, v] = e.offset ? constExpr(e.offset) : [0, 0];
     elemData.push(q({ active: 0, passive: 1, declarative: 2 }[e.mode]), q(e.table), q(op), q(v), q(e.init.length), q(items), q(TYPE_CODE[e.type]));
   }
   // data segments
@@ -560,7 +561,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
   for (const d of m.datas) {
     const bytes = lbl('bytes');
     data.push(...bytesData(bytes, d.bytes));
-    const [op, v] = d.offset ? constExpr(d.offset) : [0, 0n];
+    const [op, v] = d.offset ? constExpr(d.offset) : [0, 0];
     dataData.push(q(d.mode === 'active' ? 0 : 1), q(d.memory), q(op), q(v), q(d.bytes.length), q(bytes));
   }
   const mem = m.mems[0];
@@ -587,7 +588,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(tables),
     q(m.mems.length),
     q(mem ? mem.limits.min : 0),
-    q(mem && mem.limits.max !== undefined ? BigInt(mem.limits.max) : U64_MAX),
+    q(mem?.limits.max ?? U64_MAX),
     q(m.globals.length),
     q(globals),
     q(m.exports.length),
@@ -596,7 +597,7 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
     q(elems),
     q(m.datas.length),
     q(datas),
-    q(m.start === null ? -1n : BigInt(m.start)),
+    q(m.start ?? U64_MAX),
     q((opts.features.bulkMemory ? 1 : 0) | (opts.cExports ? 2 : 0) | (opts.importsThrow === false ? 4 : 0)),
     q(layout.importFunc(0)),
     q(layout.table(0)),

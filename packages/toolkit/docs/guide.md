@@ -1242,7 +1242,7 @@ b.ret(s.readVar(0, end))
 
 Adopt every new target before emitting incoming edges and call `edgesOut()` once after each terminator. Seal a block when all of its incoming edges are known. Reading earlier creates a pending parameter. Sealing completes the incoming arguments and can eliminate a redundant parameter. Use `resolve(value)` to recover the current definition of a saved value after sealing. The builder restores the insertion position after lazy initialization.
 
-For a complete graph, call `adoptExisting()` on a fresh variable builder to index and seal all blocks. Record final definitions with `writeVar`. For a block with local writes, `readIncoming(variable, block, remember)` computes its value before those writes. The callback records the provisional parameter during recursive queries. The repair pass owns the ordering of local definitions.
+For a complete graph, call `adoptExisting()` on a fresh variable builder to index and seal all blocks. Record final definitions with `writeVar`. In an unreachable cycle of single-predecessor blocks with no definition, a read uses the variable’s initial value. For a block with local writes, `readIncoming(variable, block, remember)` computes its value before those writes. The callback records the provisional parameter during recursive queries. The repair pass owns the ordering of local definitions.
 
 ### Graph algorithms
 
@@ -1280,6 +1280,19 @@ loop.body.map(b => b.name); // ['head', 'body']
 loop.exits.map(b => b.name); // ['exit']
 ```
 
+### Liveness for block arguments
+
+`tk.std.liveness(fn, options)` solves a finished function with `tk.frag.edges`. Use a fresh solution after a mutation. Terminator operands include the outgoing edge arguments. Each block defines its parameters on entry. The default analysis covers blocks reachable from entry. Set `coverage: 'all'` to include disconnected code. `uses(value)` can supply a stable alternative operand list and `tracked(value)` can omit values a consumer rematerializes.
+
+```js
+const live = tk.std.liveness(fn, { coverage: 'all' })
+const nonlocal = live.liveIn(block)
+const beforeFirst = live.before(block, 0)
+const crossing = live.across(new Set(calls))
+```
+
+`liveIn` excludes the block's parameter definitions. `before` takes an operation index that skips those definitions, so the first point can contain the parameters. `across` records the values live after each selected operation except the result of that operation. A value used only as an operand of a call need not survive it. The analyzer keeps block facts and scans for the requested points. `iterations` counts worklist visits.
+
 ### Dataflow
 
 `tk.std.dataflow(view, problem)` solves a monotone dataflow problem with a worklist, and returns `{ in(node),
@@ -1288,6 +1301,7 @@ out(node), iterations }`. The problem gives:
 | Field | Meaning |
 |---|---|
 | `dir` | `'forward'` (default) or `'backward'` |
+| `coverage` | `'reachable'` (default) starts at entry. `'all'` also schedules disconnected nodes. |
 | `bottom()`, `join(a, b)`, `equal(a, b)` | the lattice; spread one of `tk.lattice`'s |
 | `transfer(node, x)` | a node's effect: from its in-value to its out-value (forward), or out to in (backward) |
 | `boundary` | the value at the entry (forward) or at nodes without successors (backward); default `bottom()` |

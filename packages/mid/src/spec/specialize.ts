@@ -216,33 +216,8 @@ const isMarkerBlock = (b: B): V | null => {
 
 /** live-in values of each block (defined elsewhere, read here or after), sorted by id */
 function liveness(fn: F): Map<B, V[]> {
-  const blocks = fn.blocks as B[];
-  const use = new Map<B, Set<V>>(),
-    def = new Map<B, Set<V>>();
-  for (const b of blocks) {
-    const d = new Set<V>(),
-      u = new Set<V>();
-    for (const v of b.values() as V[]) {
-      for (const a of v.args as V[]) if (!d.has(a)) u.add(a);
-      d.add(v);
-    }
-    use.set(b, u);
-    def.set(b, d);
-  }
-  const live = new Map<B, Set<V>>(blocks.map(b => [b, new Set(use.get(b))]));
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const b of [...blocks].reverse()) {
-      const l = live.get(b)!;
-      for (const s of b.succs as B[])
-        for (const v of live.get(s)!)
-          if (!def.get(b)!.has(v) && !l.has(v)) {
-            l.add(v);
-            changed = true;
-          }
-    }
-  }
-  return new Map([...live].map(([b, s]) => [b, [...s].sort((x, y) => (x.id ?? 0) - (y.id ?? 0))]));
+  const live = tk.std.liveness(fn, { coverage: 'all' });
+  return new Map((fn.blocks as B[]).map(b => [b, live.liveIn(b).sort((x, y) => (x.id ?? 0) - (y.id ?? 0))]));
 }
 
 /** the frame slots that stay abstract: those whose address reaches only accesses, bulk ops, markers, call arguments,

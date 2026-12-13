@@ -74,3 +74,53 @@ Read design-doc/01 and apps/js/src/whole.ts near the literal helper and define_o
 ### Technical details
 
 The measured input is the 044 bundle with two training renders and 200 evaluation renders. Keep all large generated artifacts in ignored ticket work directories.
+
+## Step 2 — Replace the second initialization and the generic writes
+
+The same source produced three literal stores followed by three general definitions before the change. The new plan keeps the valid filler installed by AllocateJSArray. It emits each real value by calling JSStoreLiteralElement once at the original definition site.
+
+### Prompt Context
+
+See step 1. Design commits 2ef9273 and 24da35e cover all three tickets before implementation. The goal here is a local proof of the array's shape and privacy.
+
+### What I did
+
+- Added a focused test with a getter that allocates, then throws on the next call. Included an object identity check and a sparse literal. Used `gc: {interval: 1, verify: true}` to collect at every allocation.
+- Implemented `packedInitializers` over Ign blocks and keyed its plan by original values. Left element-kind selection and allocation in the shared literal helper. An all-computed plan returns immediately after that allocation.
+- Added ticket-local scripts to measure the committed frontend apart from other concurrent edits. Probed `git archive HEAD apps/js/package.json` into the ignored work directory first and verified the package name.
+
+### Why
+
+Waiting until a complete prefix is known rules out partial matches. A single proof at the Ign level works in the speculative and generic translations. Keeping a real tagged object avoids holding the backing store address across a getter.
+
+### What worked
+
+`batch bash "$A/scripts/03-focused.sh" 24da35e apps/js/test/literal-init.test.ts apps/js/src/whole.ts` passed the native differential and the TJS assertions. I then simplified the allocation code to share the existing element-kind choice. The benchmark and final check cover that revision.
+
+### What didn't work
+
+The sandbox's `batch true` probe failed with `OSError: [Errno 30] Read-only file system: '/run/user/1000/batch.start'`. The same probe succeeded through host execution. The deliberate baseline run `batch bash "$A/scripts/03-focused.sh" 24da35e apps/js/test/literal-init.test.ts` failed with `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal`. Its actual list had the three additional JSDefineOwnKeyed calls. This is the regression the test detects.
+
+### What I learned
+
+A direct literal helper is already sufficiently precise. Changes in representation, shape or prototype never have to be guessed from the profile.
+
+### What was tricky to build
+
+The same Ign operation can produce multiple TJS versions. Tracking original definitions instead of feedback vector indices preserves their identity. The optimizer emits the getter once on the ordinary path and preserves its exception handling.
+
+### What warrants a second pair of eyes
+
+Review the prefix walk at an unrelated get_named, the single return before recursive boilerplate filling and the ordinary path for holes.
+
+### What should be done in the future
+
+Measure against CTK-JS-044, then write the full project report.
+
+### Code review instructions
+
+Compare `apps/js/test/literal-init.test.ts` with `packedInitializers` and the two translation sites in whole.ts.
+
+### Technical details
+
+The count script uses the existing nativeCalls profile and source origins from stages.ts on the exact JS-044 inputs. The archived frontend is temporary. Only the compact JSON belongs in sources.

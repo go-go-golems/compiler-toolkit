@@ -484,6 +484,35 @@ export function ignLiveness(f: AnyFn): IgnLiveness {
 }
 /** a block's ops: its values but its parameters */
 const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 'arg');
+
+/** A packed literal of computed values starts with every slot already filled with undefined
+ * (AllocateJSArray). Its own definitions can use the literal store while the array is private.
+ * A named read may run JS or collect, but has no access to the array. Keep it in place. */
+function packedInitializers(f: AnyFn): { allocations: Set<V>; stores: Map<V, number> } {
+  const allocations = new Set<V>(), stores = new Map<V, number>();
+  for (const block of f.blocks as Block[]) {
+    const ops = block.values() as V[];
+    for (let i = 0; i < ops.length; i++) {
+      const array = ops[i];
+      if (array.kind !== 'array_literal') continue;
+      const elements = array.attrs.elements as LiteralValue[];
+      if (!elements.length || !elements.every(e => e.kind === 'computed')) continue;
+      const writes: V[] = [];
+      for (let j = i + 1; j < ops.length && writes.length < elements.length; j++) {
+        const v = ops[j];
+        const [receiver, key, value] = v.args as V[];
+        if (v.kind === 'smi' || (v.kind === 'get_named' && receiver !== array)) continue;
+        if (v.kind !== 'define_own_keyed' || v.attrs.set_name || receiver !== array || value === array ||
+            key.kind !== 'smi' || key.attrs.value !== writes.length) break;
+        writes.push(v);
+      }
+      if (writes.length !== elements.length) continue;
+      allocations.add(array);
+      writes.forEach((v, index) => stores.set(v, index));
+    }
+  }
+  return { allocations, stores };
+}
 /** the blocks a block reaches by edges, itself first, in reverse postorder (an OSR version's blocks, CTK-JS-022) */
 function reachedFrom(head: Block): Block[] {
   const post: Block[] = [];
@@ -512,6 +541,7 @@ function reachedFrom(head: Block): Block[] {
  * `version.name`, T1 its widened types; `version.osrOf`: the OSR versions of f's loops, which f's generic region calls
  * at their headers (§4.1). */
 function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockContextLength: number, T0: NumberTypes, T1: NumberTypes, access: Access, version: { header?: Block; name?: string; osrOf?: ReadonlyMap<Block, string> } = {}): void {
+  const packed = packedInitializers(f);
   const header = version.header ?? null;
   const refuse = (v: V, why: string): Refusal => new Refusal(`${v.loc ? `${v.loc.where} ${v.loc.text}: ` : ''}${why}`, v.loc);
   // a function with a direct entry takes its declared parameters as values, at their types' representations; the
@@ -644,6 +674,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
         const double = constants.some(e => e.kind === 'value' && typeof e.value === 'number' && !isSmiNumber(e.value));
         const kind = (tagged ? ELEMENTS_KIND.packed : double ? ELEMENTS_KIND.packedDouble : ELEMENTS_KIND.packedSmi) + holey;
         const a = call('JSAllocateArrayLiteral', i32(lv.elements.length), i32(kind));
+        if (packed.allocations.has(v)) return a;
         lv.elements.forEach((e, i) => {
           if (e.kind !== 'hole') call('JSStoreLiteralElement', a, i32(i), literal(e, v));
         });
@@ -984,7 +1015,11 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'get_keyed') set(call('JSGetKeyed', a(0), a(1)));
       else if (k === 'set_keyed') call('JSSetKeyed', a(0), a(1), a(2));
       else if (k === 'define_own') call('JSDefineOwn', a(0), str(v.attrs.key), a(1));
-      else if (k === 'define_own_keyed') call(v.attrs.set_name ? 'JSDefineOwnKeyedSetName' : 'JSDefineOwnKeyed', a(0), a(1), a(2));
+      else if (k === 'define_own_keyed') {
+        const index = packed.stores.get(v);
+        if (index !== undefined) call('JSStoreLiteralElement', a(0), i32(index), a(2));
+        else call(v.attrs.set_name ? 'JSDefineOwnKeyedSetName' : 'JSDefineOwnKeyed', a(0), a(1), a(2));
+      }
       else if (k === 'delete') set(call('JSDelete', a(0), a(1), i32(v.attrs.strict ? 1 : 0)));
       else if (k === 'has') set(call('JSHas', a(0), a(1)));
       // ---- calls

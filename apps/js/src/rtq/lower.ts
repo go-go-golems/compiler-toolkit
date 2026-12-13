@@ -23,11 +23,10 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import { where } from './ast.ts';
 import type { CallExpr, CallableDecl, Expr, IndexExpr, NewExpr, Pos, Stmt } from './ast.ts';
-import type { Callable, Checked, TypeTest } from './check.ts';
-import { ABORT } from './lib.ts';
-import { CLASS_MAPS } from './heap.ts';
-import { check } from './check.ts';
-import { EXTERN_MACROS } from './externs.ts';
+import type { Callable, TypeTest } from './check.ts';
+import { ABORT } from './globals.ts';
+import { check } from './bindings.ts';
+import type { CheckedRuntime } from './bindings.ts';
 import { tagged, writeBarrier } from './gc.ts';
 import { SsaBuilder } from '@go-go-golems/ctk-mid';
 import type { Label } from '@go-go-golems/ctk-mid';
@@ -71,8 +70,8 @@ interface Frame {
 class Lowering {
   declare rt: Rt;
   declare ssa: SsaBuilder;
-  declare c: Checked;
-  constructor(rt: Rt, c: Checked) {
+  declare c: CheckedRuntime;
+  constructor(rt: Rt, c: CheckedRuntime) {
     this.rt = rt;
     this.c = c;
     this.ssa = new SsaBuilder(rt.b, []);
@@ -351,7 +350,7 @@ class Lowering {
     } else size = rt.int32(objectSize(l));
     const at = rt.allocate(size);
     const o = rt.tagPointer(at);
-    rt.store(rt.at(o, 0), rt.module.tagged, values.get('map') ?? rt.taggedConst(CLASS_MAPS[cls.name]));
+    rt.store(rt.at(o, 0), rt.module.tagged, values.get('map') ?? rt.taggedConst(this.c.catalog.maps.get(cls.name)!));
     for (const k of [cls, ...ancestors(cls)])
       for (const fld of k.fields) if (fld.name !== 'map') rt.store(rt.at(o, l.offsets.get(fld.name)!), this.memType(fld.type), values.get(fld.name)!);
     // Tagged elements start as Smi zero. A collection can visit them before the caller overwrites the reused bytes.
@@ -540,7 +539,7 @@ class Lowering {
     }
     let v: V | null;
     if (c.kind === 'extern') {
-      v = EXTERN_MACROS[c.name](rt, args, labels) ?? null;
+      v = this.c.catalog.externs.get(c.name)!(rt, args, labels) ?? null;
       const want = this.mid(c.result);
       // (a builtin's own parameter has no type until its body is built, RuntimeModule.define: an identity binding of one,
       // such as Signed(x), is not checked)
@@ -568,7 +567,8 @@ function signature(c: Callable, m: RuntimeModule): { params: string[]; results: 
 }
 
 /** define every builtin of a checked program in a runtime module; their names, in order */
-export function lower(c: Checked, m: RuntimeModule): string[] {
+export function lower(c: CheckedRuntime, m: RuntimeModule): string[] {
+  m.classes = c.classes;
   const builtins = [...c.callables.values()].filter(x => x.kind === 'builtin');
   for (const x of builtins) {
     const s = signature(x, m);

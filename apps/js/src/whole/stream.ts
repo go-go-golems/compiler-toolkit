@@ -4,7 +4,7 @@ import type { MidIR, MidType, WasmModule } from '@go-go-golems/ctk-mid';
 import { Ign } from '../ir.ts';
 import type { Program } from '../program.ts';
 import { functionNameOf } from '../program.ts';
-import { ABORT } from '../rtq/lib.ts';
+import { ABORT } from '../rtq/globals.ts';
 import { readsArguments, translateFunction } from '../translate.ts';
 import { ROOT_STACK_OVERFLOW, keepRoots } from '../rtq/gc.ts';
 import type { GcOptions } from '../rtq/gc.ts';

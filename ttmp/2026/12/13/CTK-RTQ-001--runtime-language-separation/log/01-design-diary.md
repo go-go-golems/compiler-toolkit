@@ -35,3 +35,99 @@ I reviewed `apps/js/src/rtq/check.ts`, `apps/js/src/rtq/lib.ts`, `apps/js/src/rt
 ### Remaining work
 
 No implementation, compiler gate or commit yet. The [task list](../tasks.md) tracks the work. See the [parent diary](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md) for workspace setup and validation.
+
+## Step 2. Trace JS runtime initialization and separate storage declarations
+
+I followed a JS compilation from the call to lower through the runtime source loader, class declarations, collector and emitters. This is the initial investigation and first edit, before testing. The baseline for the code is `4bb1148`. The cross-ticket review record is `a3477fb`.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.. See also [the diary request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-7-backfill-the-cross-ticket-commit-record).
+
+### What I did
+
+I examined `apps/js/src/lower.ts`, `rtq/classes.ts`, `check.ts`, `externs.ts`, `gc.ts`, `lib.ts` and `heap.ts`. I moved page size, abort reasons and global indices to `globals.ts`. Fixed root addresses, tags and map metadata now live in `representation.ts`. I changed the imports at the consumers and started storing computed layouts on class definitions.
+
+### Why
+
+The checker pulled in the emitter registry, which pulled in the heap, whose class accessors needed the checker. Separating the checker alone would still leave the module globals and fixed map tables on cyclic paths.
+
+### What worked
+
+Source inspection identified two separate caches of parsed and checked JS source files, in `lower.ts` and `rtq/classes.ts`. Both read from the same host interface. A single checked definition can serve the two clients.
+
+### What didn't work
+
+No command failed during inspection. The edits are intermediate. The class constructor and the new layout storage have to change together before type checking.
+
+### What I learned
+
+The previous cache key joined the tagging name and the class name. It had no place for the identity of the declaration. The collector also kept a process-wide list of class shapes.
+
+### What was tricky to build
+
+A method that takes a class name must resolve it in the same program the emitter is lowering. Otherwise a correct lookup can still be for the wrong class. The host heap also has a canonical JS runtime for fixed objects.
+
+### What warrants a second pair of eyes
+
+Review JS instance numbering, field offset and tag width under both taggings. A map field cannot transition on arbitrary objects.
+
+### What should be done in the future
+
+Inject the extern and map policies, reuse the checked result in the emitter and add independent definitions of the same name. Validate against the actual runtime files and the GC fixtures.
+
+### Code review instructions
+
+Start with `git diff -- apps/js/src/rtq/types.ts apps/js/src/rtq/classes.ts`. Compare the imports of the representation and globals modules to the original dependencies of the collector.
+
+### Technical details
+
+The previous JS implementation had a single source of throwing names separate from the binding functions. Binding the effect to the implementation will let the JS composition root supply it to the checker without importing any emitter in the checker.
+
+## Step 3. Bind checking, allocation and scanning to one checked program
+
+The JS checker now receives an explicit set of externs, their throw effects, map identities and a field assignment rule. The lowering takes the same bindings from the checked result. There is one checked copy of the JS library for host class lookup and compilation.
+
+### Prompt Context
+
+See Step 2. The user also asked “where are we in the big picture? when would be a good time to say, add an ebpf backend?” I recommended a separate experiment after the execution split, beginning with a Mid integer predicate. `packages/mid/src/ir.ts` documents the current 32-bit pointer assumption. A question about timing does not authorize a new backend implementation.
+
+### What I did
+
+Added `rtq/bindings.ts` and `checkWithCatalog`. Removed the global throwing-name set, annotated the Throw binding, and used actual Map membership to exclude inherited property names. Updated the JS and workbench paths via their existing entry points. Switched GC layout walking and extern offsets to definitions installed by `lower`. Reused the roadmap import census, replacing the removed whole.ts path with whole/link.ts and dropping the old simulation.
+
+### Why
+
+The checked result can carry the concrete JS functions while the checker requires only the throw metadata. This removes the import of JS code generation from the checker. A helper without a declared effect must still propagate a transitioning call.
+
+### What worked
+
+`npm run -s gate -- test --here --base 4bb1148 --suites rtq/bindings,typecheck/apps/js,typecheck/apps/workbench` passed all three items. Both new tests passed in both modes. The JS runtime import census found 117 files and no local runtime cycles. The checker reached three files, down from 11 in the initial census.
+
+### What didn't work
+
+No failure on the focused run. The larger `rtq/collector` group is still running. Node printed an experimental warning for stripTypeScriptTypes when running the source census. It completed successfully.
+
+### What I learned
+
+A plain object lookup had allowed the inherited name constructor to pass as a binding. The new test checks both a custom Read binding and a genuinely missing one. Another test alternates two Box declarations under both taggings and compares their tagged-field offsets.
+
+### What was tricky to build
+
+The type of the supplied catalog has to survive checking so the lowerer can invoke the emitter without a second registry lookup. The generic type parameter on `checkWithCatalog` captures that type. The checks for an extern and for an implicit class map now use the same map identity as their consumers.
+
+### What warrants a second pair of eyes
+
+The host fixed-object bootstrap still uses the canonical JS class catalog. Review the two taggings before using that bootstrap for a different heap.
+
+### What should be done in the future
+
+Split the implementation of the checker across declaration, statement, narrowing, expression and call-effect modules. Retest the resulting dependency graph.
+
+### Code review instructions
+
+Start in `apps/js/src/rtq/bindings.ts`. Follow `checkWithCatalog` into `lower.ts`. Read `test/rtq-bindings.test.ts` and rerun the focused command above after linking `gate/62-rtq.ts`.
+
+### Technical details
+
+The census used a temporary copy of `ttmp/2026/12/13/CTK-ROADMAP-001--composable-compilers-and-elixir/scripts/01-imports.mjs` in the RTQ scripts directory. I moved the updates into the existing roadmap tool to avoid maintaining two copies. See `sources/imports-before-split.txt` and `sources/rtq-bound.txt`.

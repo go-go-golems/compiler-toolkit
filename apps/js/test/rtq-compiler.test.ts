@@ -356,7 +356,7 @@ describe('rtq checker: the message for each common mistake', () => {
     assert.equal(errorOf('builtin F(i: int32): int32 {\n  return i;\n  return 0;\n}'), 'mistake.rtq:3:3: unreachable: the statement before always leaves');
   });
   test('15. an extern macro without a binding', () => {
-    assert.equal(errorOf('extern macro SmiAbs(Smi): Smi;'), 'mistake.rtq:1:1: extern macro SmiAbs has no binding in externs.ts (EXTERN_MACROS)');
+    assert.equal(errorOf('extern macro SmiAbs(Smi): Smi;'), 'mistake.rtq:1:1: extern macro SmiAbs has no binding');
   });
   test('16. constructs of later phases name their phase', () => {
     assert.equal(errorOf('extern runtime Print(Object): void;'), 'mistake.rtq:1:1: extern runtime Print: extern runtime functions are module imports, which come in phase 4');

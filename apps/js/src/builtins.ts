@@ -8,7 +8,7 @@
 
 import { ACCESSOR, ATTR, Image, functionNameOfKey } from './image.ts';
 import type { Property } from './image.ts';
-import { ELEMENTS_KIND, MAP_BITS, root } from './rtq/heap.ts';
+import { ELEMENTS_KIND, MAP_BITS, root } from './rtq/representation.ts';
 import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './rtq/symbols.ts';
 import { MATH_OBJECT } from './math.ts';
 

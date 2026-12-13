@@ -16,10 +16,14 @@
 
 import { RtqError } from './ast.ts';
 import type { AssignStmt, BinaryExpr, Case, CallExpr, CallableDecl, CatchClause, ClassDecl, Expr, ExternDecl, FieldExpr, IndexExpr, LetStmt, NewExpr, NumberLit, Otherwise, Pos, SourceFile, Stmt, TryLabel, TypeDecl, TypeExpr, UnaryExpr, WhileStmt } from './ast.ts';
-import { EXTERN_MACROS, THROWING_EXTERNS } from './externs.ts';
-import { CLASS_MAPS } from './heap.ts';
 import { MACHINE_NAMES, NARROW, SMI, findField, isMachine, isSubtype, isTagged, lineage, machine, minus, narrow, show, tagged } from './types.ts';
 import type { ClassType, MachineName, TaggedType, Type } from './types.ts';
+
+export interface Catalog {
+  externs: ReadonlyMap<string, { readonly throws?: boolean }>;
+  maps: ReadonlyMap<string, number>;
+  assignmentError(cls: ClassType, field: string): string | undefined;
+}
 
 export interface LabelSig {
   name: string;
@@ -34,8 +38,7 @@ export interface Callable {
   transitioning: boolean;
   decl: CallableDecl | ExternDecl;
 }
-/** a typeswitch case's test: the tag bit ('smi', 'heap-object'), the map of a class with a fixed map (heap.ts
- * CLASS_MAPS; `smi` when a Smi can reach the test, so the tag is tested first), or none for the last case */
+/** a typeswitch case's test: the tag bit ('smi', 'heap-object'), the map of a class with a fixed map (catalog; `smi` when a Smi can reach the test, so the tag is tested first), or none for the last case */
 export type CaseTest = 'smi' | 'heap-object' | { map: number; smi: boolean } | { range: [number, number]; smi: boolean } | null;
 
 /** the test of a value of one tagged type for another (UnsafeCast under TK_CHECKS, Cast, Is): whether a Smi passes, whether
@@ -85,7 +88,7 @@ export interface Checked {
   /** each catch clause's binding type */
   catches: Map<CatchClause, Type>;
   /** the callables that may throw a JavaScript exception (the effect `throws`, design-doc/01 §5.7.2): inferred from
-   * calls of the throwing externs (THROWING_EXTERNS, and every transitioning extern) and of callables that may throw */
+   * calls of the throwing externs (including every transitioning extern) and of callables that may throw */
   throws: Set<string>;
 }
 
@@ -174,7 +177,9 @@ class Checker {
   /** every callable each callable calls (for the throws effect) */
   declare calls: Map<string, Set<string>>;
 
-  constructor(files: SourceFile[]) {
+  declare catalog: Catalog;
+  constructor(files: SourceFile[], catalog: Catalog) {
+    this.catalog = catalog;
     this.files = files;
     this.aliases = new Map();
     this.resolved = new Map();
@@ -223,7 +228,7 @@ class Checker {
           claim(d.pos, d.name);
           if (d.transient) throw new RtqError(d.pos, `transient class ${d.name}: transient types come in phase 4`);
           classDecls.push(d);
-          this.out.classes.set(d.name, { kind: 'class', name: d.name, parent: null, decl: d, fields: [], indexed: null, abstract: d.abstract, types: { own: null, first: 0, last: -1 } });
+          this.out.classes.set(d.name, { kind: 'class', layouts: new Map(), name: d.name, parent: null, decl: d, fields: [], indexed: null, abstract: d.abstract, types: { own: null, first: 0, last: -1 } });
         } else if (d.kind === 'type') {
           claim(d.pos, d.name);
           this.aliases.set(d.name, d);
@@ -317,7 +322,7 @@ class Checker {
     if (d.sig.implicit.length) throw new RtqError(d.sig.implicit[0].pos, `${what}: implicit parameters come with the context (phase 4)`);
     if (d.kind !== 'extern' && d.typeParams.length) throw new RtqError(d.typeParams[0].pos, `${what}: generic macros come in phase 4`);
     if (d.kind !== 'extern' && !d.body) throw new RtqError(d.pos, `${what} has no body`);
-    if (d.kind === 'extern' && !EXTERN_MACROS[d.name]) throw new RtqError(d.pos, `${what} has no binding in externs.ts (EXTERN_MACROS)`);
+    if (d.kind === 'extern' && !this.catalog.externs.has(d.name)) throw new RtqError(d.pos, `${what} has no binding`);
     if (d.kind === 'builtin' && d.sig.labels.length)
       throw new RtqError(d.sig.labels[0].pos, `${what}: a builtin is a function of its own and cannot jump into its caller's blocks, so it has no labels (make it a macro)`);
     const params = d.sig.params.map(p => {
@@ -364,7 +369,7 @@ class Checker {
   /** the throws effect, to a fixed point over the calls */
   effects(): void {
     const throws = this.out.throws;
-    for (const c of this.out.callables.values()) if (c.kind === 'extern' && (c.transitioning || THROWING_EXTERNS.has(c.name))) throws.add(c.name);
+    for (const c of this.out.callables.values()) if (c.kind === 'extern' && (c.transitioning || this.catalog.externs.get(c.name)?.throws)) throws.add(c.name);
     for (let changed = true; changed; ) {
       changed = false;
       for (const [caller, callees] of this.calls)
@@ -429,8 +434,10 @@ class Checker {
         } else {
           want = this.expr(target, ctx);
           // a map is set by new; only a JavaScript object's changes afterwards (a map transition, CTK-JS-004 design-doc/01 §5.2)
-          if (target.kind === 'field' && target.name === 'map' && !lineage(this.out.fields.get(target)!).some(k => k.name === 'JSReceiver'))
-            throw new RtqError(s.pos, `${this.text(target.pos)} = …: a map is set by new, not assigned (a JSReceiver's excepted: its map transitions)`);
+          if (target.kind === 'field') {
+            const why = this.catalog.assignmentError(this.out.fields.get(target)!, target.name);
+            if (why) throw new RtqError(s.pos, `${this.text(target.pos)} = …: ${why}`);
+          }
           this.out.stores.add(s);
           what = this.text(target.pos);
         }
@@ -566,11 +573,11 @@ class Checker {
     return falls;
   }
 
-  /** the map every object of class c has (heap.ts CLASS_MAPS), when no class extends c; else null */
+  /** the map every object of class c has (catalog), when no class extends c; else null */
   fixedMap(c: ClassType): number | null {
-    if (!(c.name in CLASS_MAPS)) return null;
+    if (!this.catalog.maps.has(c.name)) return null;
     for (const k of this.out.classes.values()) if (k.parent === c) return null;
-    return CLASS_MAPS[c.name];
+    return this.catalog.maps.get(c.name)!;
   }
 
   /** how a value of type `from` is tested for type `to` */
@@ -757,7 +764,7 @@ class Checker {
       const t = this.expr(init.value, ctx, want);
       if (!isSubtype(t, want)) throw new RtqError(init.value.pos, `new ${e.class}: ${init.name}: ${show(t)} is not ${show(want)}${this.hint(t, want)}`);
     }
-    if (!seen.has('map') && !(c.name in CLASS_MAPS)) throw new RtqError(e.pos, `new ${e.class}: ${e.class} has more than one map, so give it (map: …)`);
+    if (!seen.has('map') && !this.catalog.maps.has(c.name)) throw new RtqError(e.pos, `new ${e.class}: ${e.class} has more than one map, so give it (map: …)`);
     for (const k of lineage(c)) for (const f of k.fields) if (f.name !== 'map' && !seen.has(f.name)) throw new RtqError(e.pos, `new ${e.class}: the field ${f.name} is not given`);
     this.out.news.set(e, c);
     return tagged([c], c.name);
@@ -839,9 +846,9 @@ class Checker {
 }
 
 /** check rtq sources (every file's declarations are visible in every file) */
-export function check(files: SourceFile[]): Checked {
-  const c = new Checker(files);
+export function checkWithCatalog<C extends Catalog>(files: SourceFile[], catalog: C): Checked & { catalog: C } {
+  const c = new Checker(files, catalog);
   c.declarations();
   c.bodies();
-  return c.out;
+  return { ...c.out, catalog };
 }

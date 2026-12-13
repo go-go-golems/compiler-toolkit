@@ -360,6 +360,8 @@ export const Ign = tk
     if (a === HOLE) throw new ReferenceError(`Cannot access '${name}' before initialization`);
   } })
   // ---- the global object
+  .op('module_get', { attrs: { file: 'str', index: 'int' }, effect: 'read',
+    eval: (_, { file, index }, rt: Rt) => rt.moduleBindings.get(file)![index]() })
   .op('global_get', { attrs: { key: 'str', slot: 'int', inside_typeof: 'bool?' }, effect: 'read', eval: (_, { key: name, inside_typeof }, rt: Rt) => rt.globalGet(name, !!inside_typeof) })
   .op('global_set', { args: 1, attrs: { key: 'str', slot: 'int' }, effect: 'write', result: false, eval: ([v], { key: name }, rt: Rt) => rt.globalSet(name, v) })
   // ---- contexts: the objects that hold the variables closures share

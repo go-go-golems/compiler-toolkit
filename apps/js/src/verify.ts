@@ -153,6 +153,10 @@ export function verifyFunction(f: BytecodeFunction, printed?: readonly string[])
         }
       } else if (f.instrs[k - 1]?.name !== 'SuspendGenerator') report('resume without suspend');
     }
+    if (f.file && i.name === 'LdaModuleVariable') {
+      const [index, depth] = i.operands;
+      if (depth !== 0 || !Number.isInteger(index) || index < 0 || index >= (f.moduleSlots ?? 0)) report('invalid module binding');
+    }
     // ---- the constant pool
     for (const c of constantIndices(i)) if (c >= f.constants.length) report(`constant ${c} is outside the pool of ${f.constants.length}`);
     // ---- the registers

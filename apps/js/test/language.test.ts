@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compileSource, translate, HostRuntime, verifyFunction } from '../src/browser.ts';
+import { compileModules, ModuleSession, compileSource, translate, HostRuntime, verifyFunction } from '../src/browser.ts';
 
 function runtime(source: string, globals: object = globalThis) {
   const { program, refused } = compileSource(source);
@@ -87,4 +87,40 @@ test('yield* forwards sent values and a missing throw closes the iterator', () =
   assert.equal(iter.next(7).value, 8);
   assert.equal(iter.next().value, 9);
   assert.deepEqual(iter.throw(0), {value: true, done: true});
+});
+
+test('linked live cells, lazy import, aliases, re-exports and session isolation', async () => {
+  const pkg = compileModules('main.js', {
+    'state.js': 'export let n = 0; export function inc(){ n++ }',
+    'barrel.js': 'export * from "./state.js"; export * as state from "./state.js"',
+    'main.js': `import {n as count, inc, state} from './barrel.js'
+      import lib from 'lib'
+      export {count, inc, state}
+      export default async path => (await import(path)).read(count + lib)
+      export function assign() { count = 0 }`,
+    'dir/lazy.js': 'hits.push(1); export const read = x => x * 2',
+  });
+  const hits: number[] = [];
+  const make = () => new ModuleSession(structuredClone(pkg), { globals: { hits, TypeError }, libraries: { lib: {default: 3} } }).run();
+  const a = make(), b = make();
+  a.inc();
+  assert.equal(a.count, 1);
+  assert.equal(a.state.n, 1);
+  assert.equal(b.count, 0);
+  assert.throws(() => a.assign(), TypeError);
+  assert.equal(hits.length, 0);
+  assert.deepEqual(await Promise.all([a.default('./dir/lazy.js'), a.default('./dir/lazy.js')]), [8, 8]);
+  assert.equal(hits.length, 1);
+  await assert.rejects(a.default('../outside.js'), /outside/);
+  assert.equal(pkg.program.functions.get('state.js:src@root')!.file, 'state.js');
+});
+
+test('module cycles see hoisted functions and lexical holes, star conflicts fail at link', () => {
+  const a = 'import {v} from "./b"; export function f(){return 7}; export const x = v';
+  assert.equal(new ModuleSession(compileModules('a', {a, b: 'import {f} from "./a"; export const v = f()'})).run().x, 7);
+  assert.throws(() => new ModuleSession(compileModules('a', {a, b: 'import {x} from "./a"; export const v = x'})).run(), ReferenceError);
+  assert.throws(() => new ModuleSession(compileModules('a', {
+    a: 'import {x} from "./b"', b: 'export * from "./c"; export * from "./d"',
+    c: 'export let x = 1', d: 'export let x = 1',
+  })), /ambiguous/);
 });

@@ -44,7 +44,10 @@ export const PARSE_OPTIONS = { ecmaVersion: 'latest', sourceType: 'script', allo
 
 /** Compile a program's text: every function it contains. A syntax error is acorn's SyntaxError. */
 export function compileSource(text: string, opts: { script?: boolean } = {}): SourceProgram {
-  const ast = parseProgram(text, opts.script);
+  return compileTree(parseProgram(text, opts.script));
+}
+
+export function compileTree(ast: Node): SourceProgram {
   const a = analyze(ast);
   const functions = new Map<string, BytecodeFunction>();
   const refused: SourceProgram['refused'] = [];
@@ -62,6 +65,10 @@ export function compileSource(text: string, opts: { script?: boolean } = {}): So
   for (const fn of a.fnOf.values()) {
     try {
       const f = new FunctionGenerator(fn, a, ids.get(fn)!).generate();
+      if (ast.file) {
+        f.file = ast.file;
+        f.moduleSlots = ast.importSlots.size;
+      }
       functions.set(f.address, f);
       if (fn.parent === null) root = f;
     } catch (e) {
@@ -92,7 +99,7 @@ export function parseProgram(text: string, script = false): Node {
 }
 
 /** a function's address: its place in the source (the program's own is `src@root`) */
-export const addressOf = (n: Node): string => (n.type === 'Program' ? 'src@root' : `src@${n.start}`);
+export const addressOf = (n: Node): string => n.address ?? (n.type === 'Program' ? 'src@root' : `src@${n.start}`);
 
 /** `.1`, `.2`… on keys that repeat, in source order (program.ts does the same for a listing) */
 function rankKeys(fns: Iterable<BytecodeFunction>): void {
@@ -391,6 +398,8 @@ class FunctionGenerator {
     const v = this.a.refs.get(id);
     if (v === undefined) throw new Error(`${this.id}: identifier ${id.name} at ${id.start} was not resolved`);
     if (v === null) {
+      const slot = this.a.root.node.importSlots?.get(id.name);
+      if (slot !== undefined) return this.emit('LdaModuleVariable', slot, 0);
       if (id.name === 'undefined') return this.emit('LdaUndefined');
       this.asm.position(id.start);
       return this.emit(insideTypeof ? 'LdaGlobalInsideTypeof' : 'LdaGlobal', this.str(id.name), this.slot());
@@ -403,6 +412,7 @@ class FunctionGenerator {
     const v = this.a.refs.get(id);
     if (v === undefined) throw new Error(`${this.id}: identifier ${id.name} at ${id.start} was not resolved`);
     if (v === null) {
+      if (this.a.root.node.importSlots?.has(id.name)) return this.throwError('TypeError', 'Assignment to import.');
       const m = this.mark();
       const t = this.temp();
       this.emit('Star', t);
@@ -1094,6 +1104,7 @@ class FunctionGenerator {
         else this.emit('LdaUndefined');
         return this.suspend(n, n.delegate ? 'yield*' : 'yield');
       case 'AwaitExpression':
+        if (!this.fn.node.async) return this.refuse('top-level await', n);
         this.expr(n.argument);
         return this.suspend(n, 'await');
       case 'MetaProperty':
@@ -1101,7 +1112,19 @@ class FunctionGenerator {
       case 'Super':
         return this.refuse('super', n);
       case 'ImportExpression':
-        return this.refuse('import()', n);
+        if (!this.a.root.node.importSlots) return this.refuse('import() outside a module package', n);
+        {
+          const m = this.mark();
+          const callee = this.temp(), arg = this.temp();
+          this.emit('LdaModuleVariable', 0, 0);
+          this.emit('Star', callee);
+          this.expr(n.source);
+          this.emit('Star', arg);
+          this.asm.position(n.start);
+          this.emit('CallUndefinedReceiver1', callee, arg, this.slot());
+          this.reset(m);
+          return;
+        }
       default:
         return this.refuse(`an expression ${n.type}`, n);
     }

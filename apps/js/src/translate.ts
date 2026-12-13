@@ -216,6 +216,10 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   ToString: t => t.setAcc(t.b.to_string(t.acc())),
   ToObject: (t, o) => t.set(o[0], t.b.to_object(t.acc())),
   // ---- the global object
+  LdaModuleVariable: (t, o) => {
+    if (!t.f.file) return t.unsupported('a module without linkage');
+    t.setAcc(t.b.module_get({ file: t.f.file, index: o[0] }));
+  },
   LdaGlobal: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1] })),
   LdaGlobalInsideTypeof: (t, o) => t.setAcc(t.b.global_get({ key: t.name(o[0]), slot: o[1], inside_typeof: true })),
   StaGlobal: (t, o) => t.b.global_set(t.acc(), { key: t.name(o[0]), slot: o[1] }),

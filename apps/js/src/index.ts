@@ -3,6 +3,8 @@
 // integer functions translated to tjs (speculate, checks) and lowered to mid (lower). rtq/ is the runtime language's
 // library layer (step 4): mid builders for tagged values and the heap, and NumberAdd written against them.
 
+export { compileModules, ModuleSession } from './modules.ts';
+export type { ModulePackage } from './modules.ts';
 export { BYTECODES, V8_VERSION } from './bytecodes.ts';
 export type { BytecodeRow, Implicit, OperandType } from './bytecodes.ts';
 export { NODE_RELEASE, capture, captureNode, checkVersion, nodeDir, thirdParty, VersionError } from './capture.ts';

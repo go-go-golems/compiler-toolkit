@@ -10,6 +10,7 @@ import { UnsupportedError } from './translate.ts';
 import type { FeedbackRecorder, Frame, IgnIR } from './ir.ts';
 
 export interface IgnRuntime {
+  moduleBindings: Map<string, (() => unknown)[]>;
   /** read a global variable; a missing one is a ReferenceError unless the read is the operand of `typeof` */
   globalGet(name: string, insideTypeof: boolean): unknown;
   globalSet(name: string, value: unknown): void;
@@ -84,6 +85,7 @@ export interface AsyncEvent extends Activation {
 }
 
 export class HostRuntime implements IgnRuntime {
+  readonly moduleBindings = new Map<string, (() => unknown)[]>();
   private serial = 0;
   private active?: Activation;
   onAsync?: (event: AsyncEvent) => void;

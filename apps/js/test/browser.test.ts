@@ -20,4 +20,9 @@ test('browser bundle compiles and runs a function with the same bytecode keys as
   const { module, skipped } = api.translate(program);
   assert.equal(skipped.length, 0);
   assert.equal(new api.HostRuntime(module).main(), 42);
+  const pkg = api.compileModules('app', {
+    app: 'import {add} from "./math"; export const total = add(20, 22)',
+    math: 'export function add(a,b) { return a+b }',
+  });
+  assert.equal(new api.ModuleSession(pkg).run().total, 42);
 });

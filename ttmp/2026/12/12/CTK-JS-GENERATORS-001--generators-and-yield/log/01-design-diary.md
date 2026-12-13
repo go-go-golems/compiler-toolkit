@@ -99,3 +99,79 @@ Read the [design](../design-doc/01-resume-generators-through-next-throw-and-retu
 ### Technical details
 
 From this ticket directory run `node scripts/01-host.mjs`. It imports no compiler code or outside services.
+
+## Step 2. Drive synchronous generators with the existing activation
+
+A generator now owns its frame between requests. The shared step restores the outer activation even when a nested iterator throws.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+```text
+then work on all these:    CTK-JS-ASYNC-001         Critical
+  ───────────────────────  ──────────
+   CTK-JS-MODULES-001       Critical
+  ───────────────────────  ──────────
+   CTK-JS-CLASSES-001       High
+  ───────────────────────  ──────────
+   CTK-JS-GENERATORS-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-ASYNC-ITER-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-TEMPLATES-001     Medium
+
+
+---
+
+commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+```
+
+**Assistant interpretation** — Implement CTK-JS-GENERATORS-001 in the compiler worktree, record the evidence and commit a reviewable change.
+
+**Inferred user intent** — Let browser applications use ordinary JavaScript while keeping compiled code and execution inspectable.
+
+**Commit (code)** — `11f504d`
+
+### What I did
+
+- Probed native construction with a default parameter that logs a side effect. It logged param before made, with no body log on an immediate return.
+- Emitted a start site after parameter initialization and yield sites at the source expressions.
+- Used the ordinary deferred return path to leave a try block. Forwarded delegated operations through native yield* on the supplied iterable.
+- Changed the old refusal fixture to BigInt because function* now compiles.
+
+### Why
+
+The generator needs the same context, register and exception handling as an async function. Its consumer determines when a suspended frame runs again.
+
+### What worked
+
+`node --conditions=ctk-source --test test/language.test.ts test/front.test.ts` passed all 10 tests from apps/js, including the run with TK_CHECKS=1. An early return yielded cleanup and then delivered 9.
+
+### What didn't work
+
+The first scripted edit stopped with `AssertionError:     this.initLexical(s);` because block entry and function entry share that code. I included the function-body condition in the edit and reran it.
+
+### What I learned
+
+The start site also provides a way to initialize bindings before evaluating a module body.
+
+### What was tricky to build
+
+A delegate may catch an injected throw. When it finishes normally the outer yield expression receives its result instead of throwing a second time.
+
+### What warrants a second pair of eyes
+
+Examine control flow when a generator suspends again in a finally block and when a delegate lacks throw.
+
+### What should be done in the future
+
+Async iteration needs to serialize concurrent requests and await yielded values.
+
+### Code review instructions
+
+Run `git show 11f504d`. Compare the generator tests with HostRuntime.generator and the branch emitted after ResumeGenerator.
+
+### Technical details
+
+Each instance uses its own private step function. Calling next while already executing is rejected. No host iterator or frame is embedded in the bytecode.

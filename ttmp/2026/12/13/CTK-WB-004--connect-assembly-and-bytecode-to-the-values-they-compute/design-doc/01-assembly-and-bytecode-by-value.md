@@ -9,9 +9,15 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://packages/backend/src/rv32/emit.ts
+      Note: records what each line is emitted for
+    - Path: repo://packages/workbench/src/page/listing.ts
+      Note: functions, branches and columns from the text
+    - Path: repo://packages/workbench/src/page/output-view.ts
+      Note: the Output view
 ExternalSources: []
-Summary: "Each emitted line names the IR value it was emitted for, and one listing view connects every output to the followed value."
+Summary: Each emitted line names the IR value it was emitted for, and one listing view connects every output to the followed value.
 LastUpdated: 2026-12-13T14:06:59.160801582-05:00
 WhatFor: ""
 WhenToUse: ""

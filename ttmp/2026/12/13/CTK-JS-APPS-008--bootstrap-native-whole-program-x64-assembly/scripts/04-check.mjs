@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { linkArgs } from '@go-go-golems/ctk-wasm/native';
+import { buildWasiHost, runNative } from '@go-go-golems/ctk-wasm/run/native';
+
+const work = join(import.meta.dirname, 'work');
+const record = JSON.parse(readFileSync(join(work, 'build.json')));
+record.nativePeakKiB = Number(readFileSync(join(work, 'compiler.kib'), 'utf8'));
+const assembly = join(work, 'program.s');
+const so = join(work, 'program.so');
+record.assemblyBytes = statSync(assembly).size;
+execFileSync('cc', linkArgs(assembly, so, work), { stdio: 'inherit' });
+record.sharedObjectBytes = statSync(so).size;
+const run = runNative(buildWasiHost(work), so, ['twice']);
+assert.equal(run.code, 0, run.stderr);
+record.node = execFileSync(process.execPath, ['-e', record.input], { encoding: 'utf8' });
+record.native = run.stdout;
+assert.equal(record.native, record.node);
+console.log(record);
+writeFileSync(join(work, 'result.json'), JSON.stringify(record, null, 2) + '\n');

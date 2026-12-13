@@ -206,11 +206,15 @@ async function readCode(label: string, page: Page): Promise<void> {
 }
 
 async function inspectNative(label: string, page: Page): Promise<void> {
-  const inspect = async (profile: boolean) => {
+  const inspect = async (profile: boolean, variant = false) => {
     await page.eval(`(() => {
       const w = workbench;
       window.lastSummary = w.S.summary;
       w.open('settings');
+      if (${variant}) {
+        document.querySelector('[name=maxCallee]').value = '0';
+        document.querySelector('[name=eliminateLoads]').checked = false;
+      }
       document.querySelector('[name=train]').checked = ${profile};
       document.querySelector('[name=optimize]').checked = ${profile};
       document.querySelector('[data-inspect]').click();
@@ -282,6 +286,15 @@ async function inspectNative(label: string, page: Page): Promise<void> {
     })()`), `${label}: switch to ${target} with independent IR and assembly`);
   }
   await page.eval("workbench.setTarget('rv32')");
+  await inspect(true, true);
+  check(await page.eval(`(() => {
+    const w = workbench;
+    const opts = w.S.project.spec.compile.options;
+    return opts.maxCallee === 0 && opts.eliminateLoads === false && !('train' in opts) &&
+      w.S.outputs.get('rv32').trace.stages.some(s => s.name === 'reuse profile') &&
+      !w.steps('twice').some(s => s.stage === 'tjs.inline') &&
+      w.steps('twice').some(s => s.ir?.lines.some(l => l.help?.includes('double-precision')));
+  })()`), `${label}: generated controls reuse feedback, preserve cold code and display operation help`);
   await inspect(false);
   check(await page.eval(`!workbench.S.outputs.get('rv32').trace.stages.some(s => s.name === 'record profile') &&
     !workbench.steps('twice').some(s => s.group === 'mid' && s.stage !== 'lower') &&

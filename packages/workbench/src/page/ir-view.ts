@@ -216,6 +216,7 @@ export function irView(wb: Workbench): View {
     }
     host.innerHTML = `<div class="ir-path" role="group" aria-label="The followed value, by step">${chips.join('<i>→</i>')}${button('unfollow', '×', 'Stop following this value')}</div>
       <p class="ir-what">${what}</p>
+      ${line?.help ? `<p class="ir-why">${esc(line.help)}</p>` : ''}
       <p class="ir-why">${why.length ? why.map(w => `<span>${esc(w)}</span>`).join('') : same || !line || (A && B && !row) ? '' : `<span class="dim">${recorded}</span>`}</p>
       <div class="ir-linkrow">${links}</div>`;
     const on = host.querySelector<HTMLElement>('.ir-chip.on');

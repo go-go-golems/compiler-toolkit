@@ -2,7 +2,7 @@
 import type { CompileSummary, OutputResult } from '@go-go-golems/ctk-workbench';
 import type { NativeTarget } from './targets.ts';
 
-export const format = 'ctk-js-workbench/1';
+export const format = 'ctk-js-workbench/2';
 export type Listing = Omit<OutputResult, 'program' | 'binary' | 'profile'>;
 export interface Capture {
   format: typeof format;
@@ -11,6 +11,8 @@ export interface Capture {
   mode: 'body' | 'script';
   optimize: boolean;
   train: boolean;
+  maxCallee: number;
+  eliminateLoads: boolean;
   target: NativeTarget;
   summary: CompileSummary;
   bytecode: Listing;

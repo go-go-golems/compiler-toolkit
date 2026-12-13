@@ -93,3 +93,51 @@ The page exposes bytecode and Ign. I am checking whether the existing frontend, 
 I linked `gate/52-js-rv32.ts` with `npm run -s gate -- link ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts`. The first `npm run -s gate -- test --here --base 39f7e27 --suites task/js-rv32` [failed](../sources/rv32-1.txt) with `TypeError: Cannot read properties of undefined (reading 'instrs')`. The bytecode map key is not the display id. Looking up the function by its `id` fixed it. The [second run](../sources/rv32-2.txt) passed on `4f826da196b51d23`. I removed the local link with `npm run -s gate -- unlink 52-js-rv32.local.ts`.
 
 The [probe](../scripts/01-js-rv32.mjs) reads the existing Twice project, records a trusted profile, lowers the whole program, traces the direct entry via the shared workbench Tracer and calls `compileRv32Mid` with SSA verification. The resulting 756,604-byte image contains 269 emitted functions. I piped the successful job log through [the HTML formatter](../scripts/02-read-trace.py) to make the [read-only walkthrough](../sources/twice-rv32.html). Its 15 snapshots each contain a highlighted addition. The title `user` comes from the instrumented pass name. No production or compiler changes. No commit. Browser compilation would still need the runtime sources and profile support, or import of offline captures.
+
+## Step 2. Generate the settings and compare a hot call in the worker
+
+The initial multi-language workbench predated the parameter builder. With `1bbcbdd` and `3d121ea` available, it can now expose the real JS optimizer. This step also exercises the ability to change a parameter without repeating all previous compiler stages.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Added the source-mode choice and optimizer descriptors at bundle time. Added resolved line help to the shared printer and follow panel. Serialized validated settings and help in capture format 2. The adapter retains the previous program, Ign graph and summary only for the same entry, mode, text and trace selection. A profile requires an explicit request. A new TJS trace runs after binding the current settings. Added the documented hot-call example.
+
+### Why
+
+The browser should not need a copy of the compiler in the page just to render labels. TJS before each pass is also where a user can observe which call survived.
+
+### What worked
+
+The preliminary run with staged data passed 42 workbench tests per mode. Chromium subsequently exercised the generated controls, profile reuse, cold-code policy and operation help from both a file and an HTTP server.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 3d121ea --suites typecheck/apps/workbench,typecheck/packages/workbench,test/apps/workbench` first reported `no x64 host has data:wasi-libc-wasi-sdk-34, data:sqlite-3.54.1, data:doom-e257a09-freedoom-0.13.0`. Used `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data`. The first Chromium check reported `FAIL served: generated controls reuse feedback, omit the disabled pass and display operation help` and the same failure for file. Twice executes once, below HOT. Switched to a separate workload. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 3d121ea --suites test/apps/workbench,typecheck/apps/workbench,typecheck/packages/workbench,browser/js` then failed at `assert.ok(variant.some(s => s.stage === 'tjs.inline' && !s.changed))`.
+
+### What I learned
+
+Even a rejected inline can remove a temporary resume state. Inspect the actual call in the post-pass snapshot. Inlining and simplification share a pass.
+
+### What was tricky to build
+
+The graph's instrument wraps the first snapshot as optimized. The presentation names that initial snapshot speculate. The linker output can be removed from the graph before Mid changes it. Only target legalization then needs a clone.
+
+### What warrants a second pair of eyes
+
+Review the options retained by the project and the fields accepted by decodeCapture. Training is a transient opt-in. Executable bytecode and native payloads remain outside JSON.
+
+### What should be done in the future
+
+Check both real call forms and the follow-up gate after changing the expectation.
+
+### Code review instructions
+
+Open Inline a hot call in Settings. Profile, pin the inliner output in sum, then change the budget to zero and profile again. Check the call and the reuse profile stage.
+
+### Technical details
+
+See sources/wb-graph.txt, wb-graph-data.txt and wb-choices.txt. Existing workbench guidance and the catalog index link the exercise.

@@ -50,6 +50,8 @@ export function printFunction(fn: Fn<any>, ir: string, location: Location = s =>
     lines.push({ text: `  ${b.name}:`, block: k });
     for (const v of b.values()) {
       const line: IRLine = { text: `    ${String(v)}`, ref: v.ref, block: k, ...identify(v) };
+      const doc = v.op.help({ value: v, revision: fn.revision, fn: fn.name });
+      if (doc.summary) line.help = [doc.summary, doc.detail].filter(Boolean).join(' ');
       const loc = v.loc;
       if (loc) line.loc = location(loc.where);
       if (history) {

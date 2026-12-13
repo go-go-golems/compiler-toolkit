@@ -26,6 +26,12 @@ Try [Euclid’s loop](projects/js/gcd/README.md) for control flow, [Two independ
 5. **Run** uses Ign regardless of the displayed assembly. Twice returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
 6. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules link the project's source files. Markdown files stay out of compilation. **Diagnostics** is available through the dock's + menu or the workbench help in **Guide**. Refused functions appear there even if the rest of the file compiled.
 
+### Compare two JS optimization runs
+
+Open [Inline a hot call](projects/js/hot-call/README.md) and select `sum`. Check **Profile once**, then inspect and pin a TJS step. Set **Inline budget** to zero and check **Profile once** again. With the same entry, source, mode and trace selection, the worker reuses the recorded observations. Look for **reuse profile** in the stages. Compare `tjs.inline` to the pinned result, then try disabling **Eliminate redundant loads**. The disabled step disappears. Neither control affects unprofiled compilation. **Optimize Mid** is independent.
+
+The worker holds one revision. An unprofiled native request clears training. Reopen the project or cancel the worker to collect fresh observations for identical input. Training permission is never saved in the project. To reproduce an experiment in a new capture, pass `--train --max-callee 0 --no-eliminate-loads`. Format 2 records both settings and the resolved explanations. Regenerate version 1 captures from their sources.
+
 Native inspection accepts small function bodies and scripts supported by the JS whole-program compiler. Linked modules use bytecode and Ign. The browser skips object-shape feedback when it cannot distinguish a Proxy safely. For Node feedback or a lighter viewing session, import a saved trace.
 
 ### Compare passes and follow a value
@@ -73,7 +79,7 @@ npm run capture -w apps/workbench -- ../js/corpus/fib.js dist/example.json --scr
 
 Paths are relative to `apps/workbench`. Choose a new output file. Target ids are `rv32` (default), `x64` and `a64`. Omit `--script` for a function body. Repeat `--fn` to select functions. Use `:example-id` for any of the 18 single-file examples. The command traces the example's suggested function by default, or all functions for a file path. `--train` runs trusted input to collect a profile. `--no-opt` skips the Mid optimizer. The backends still perform required lowering.
 
-In **Settings → Import trace…** select the JSON file. It includes source and both listings, so share it as you would the source. The page accepts `ctk-js-workbench/1` up to 64 MiB. The trace is read-only and lives in memory. Reopen a project in the header to resume editing.
+In **Settings → Import trace…** select the JSON file. It includes source and both listings, so share it as you would the source. The page accepts `ctk-js-workbench/2` up to 64 MiB. The trace is read-only and lives in memory. Reopen a project in the header to resume editing.
 
 Use trusted examples supported by `@go-go-golems/ctk-js/browser`. A worker keeps the page responsive. It provides no security sandbox. The terminal displays the function result or serializable module exports. A module parse error can have a local offset with no filename, so the page will leave that diagnostic unlinked.
 

@@ -5,13 +5,15 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { track } from '@go-go-golems/ctk-workbench';
+import { gatherJS } from '../build/js-projects.ts';
+import { jsAdapter } from '../src/js/compiler.ts';
 import { decodeCapture } from '../src/js/decode.ts';
 
 test('capture a real direct entry, changed IR, provenance and RV32 assembly without a runnable payload', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ctk-js-capture-'));
   try {
     const dest = join(dir, 'twice.json');
-    execFileSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', 'build/capture.ts', ':twice', dest, '--train']);
+    execFileSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', 'build/capture.ts', ':twice', dest, '--train', '--max-callee', '0', '--no-eliminate-loads']);
     const json = readFileSync(dest, 'utf8');
     const raw = JSON.parse(json);
     assert.ok(!('program' in raw.bytecode) && !('binary' in raw.assembly));
@@ -19,12 +21,17 @@ test('capture a real direct entry, changed IR, provenance and RV32 assembly with
     raw.assembly.binary = 'not executable';
     const data = decodeCapture(JSON.stringify(raw));
     const steps = data.assembly.trace.functions.twice;
+    assert.equal(data.maxCallee, 0);
+    assert.equal(data.eliminateLoads, false);
+    assert.ok(!steps.some(s => s.stage === 'tjs.inline'));
+    assert.ok(!steps.some(s => s.stage === 'tjs.eliminate-loads'));
     const snapshots = steps.flatMap(s => s.ir ? [s.ir] : []);
     console.log('capture bytes', Buffer.byteLength(json), steps.filter(s => s.ir).map(s => s.stage).join(' '));
     assert.ok(!('program' in data.bytecode));
     assert.ok(!('binary' in data.assembly));
     assert.ok(data.summary.trace.functions.twice.some(s => s.ir?.ir === 'ign'));
     const typed = snapshots.find(s => s.ir === 'tjs')!;
+    assert.ok(typed.lines.some(l => l.help?.includes('double-precision')));
     assert.ok(typed.lines.some(l => l.lineage?.rows.some(r => r.ir === 'source' && r.how.startsWith('main.js:'))));
     assert.ok(snapshots.some(s => s.ir === 'mid' && s.fn === 'twice#direct'));
     assert.ok(steps.some(s => s.group === 'mid' && s.stage !== 'lower'));
@@ -83,5 +90,40 @@ test('capture a real direct entry, changed IR, provenance and RV32 assembly with
 
 test('only versioned, data-only JS traces are recognized', () => {
   assert.throws(() => decodeCapture('{"format":"ctk-stages/1"}'), /ctk-js-workbench/);
-  assert.throws(() => decodeCapture('{"format":"ctk-js-workbench/1","target":"constructor"}'), /native target/);
+  assert.throws(() => decodeCapture('{"format":"ctk-js-workbench/2","target":"constructor"}'), /native target/);
+});
+
+test('a hot call changes across budget edits while the worker reuses the same source and profile', async () => {
+  const { spec, files } = gatherJS().find(p => p.spec.id === 'hot-call')!;
+  const adapter = jsAdapter();
+  const messages: string[] = [];
+  async function inspect(settings: Record<string, unknown>) {
+    const progress = (note: string) => messages.push(note);
+    const compile = { ...spec.compile, trace: ['sum'], options: { ...spec.compile.options, train: true, ...settings } };
+    const summary = await adapter.compile(files, compile, progress);
+    assert.ok(summary.ok, JSON.stringify(summary.diagnostics));
+    const output = await adapter.output('x64', progress);
+    const steps = output.trace.functions.sum.filter(s => s.group === 'tjs');
+    return steps;
+  }
+  const base = await inspect({});
+  const afterInline = (steps: typeof base) => {
+    const i = steps.findIndex(s => s.stage === 'tjs.inline');
+    assert.ok(i > 0);
+    return steps[i].ir ?? steps[i - 1].ir!;
+  };
+  const callsTwice = (snap: ReturnType<typeof afterInline>) => snap.lines.some(l => l.text.includes('call_direct twice '));
+  assert.ok(callsTwice(base[0].ir!), base[0].ir!.lines.map(l => l.text).join('\n'));
+  assert.ok(!callsTwice(afterInline(base)));
+  assert.ok(base.some(s => s.stage === 'tjs.eliminate-loads'));
+  const variant = await inspect({ maxCallee: 0, eliminateLoads: false });
+  // Even a refused inline can drop a temporary resume state. Check the actual call.
+  assert.ok(callsTwice(afterInline(variant)));
+  assert.ok(!variant.some(s => s.stage === 'tjs.eliminate-loads'));
+  assert.equal(messages.filter(s => s === 'generating bytecode').length, 1);
+  assert.equal(messages.filter(s => s === 'record profile').length, 1);
+  assert.ok(messages.includes('reuse profile'));
+  const edited = await adapter.compile({ ...files, 'main.js': 'return 7' }, spec.compile, note => messages.push(note));
+  assert.ok(!edited.functions.some(f => f.name === 'sum'));
+  assert.equal(messages.filter(s => s === 'generating bytecode').length, 2);
 });

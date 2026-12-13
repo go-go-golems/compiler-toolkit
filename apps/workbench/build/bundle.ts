@@ -6,11 +6,19 @@
 //   runner   src/run-worker.ts: the worker that runs a compiled program (apps/wasm's WASI host)
 // The workspace's packages are bundled from their sources (the ctk-source condition).
 
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { maxCallee, eliminateLoads } from '@go-go-golems/ctk-js/pipeline';
 import { runtimeSources } from '@go-go-golems/ctk-js';
 import { build } from 'esbuild';
 import type { Plugin } from 'esbuild';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const sourceMode = tk.param('mode').choice({
+  body: { summary: 'Function body', detail: 'Return a result from the entry file.' },
+  script: { summary: 'Script', detail: 'Use script scope and disallow a top-level return.' },
+  modules: { summary: 'Modules', detail: 'Link imports against project files and show entry exports.' },
+}).default('body').doc({ summary: 'Source mode' });
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -35,7 +43,9 @@ export interface Bundle {
 
 async function bundle(entry: string, plugins: Plugin[] = [], minify = true): Promise<Bundle> {
   const r = await build({
-    define: entry === 'src/js/worker.ts' ? { CTK_RTQ_SOURCES: JSON.stringify(runtimeSources()) } : {},
+    define: entry === 'src/js/worker.ts' ? { CTK_RTQ_SOURCES: JSON.stringify(runtimeSources()) }
+      : entry === 'src/js/page.ts' ? { CTK_JS_CONTROLS: JSON.stringify([sourceMode.control(), maxCallee.control(), eliminateLoads.control()]) }
+      : {},
     entryPoints: [join(APP, entry)],
     bundle: true,
     format: 'iife',

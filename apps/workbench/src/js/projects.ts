@@ -1,12 +1,6 @@
 import { emptySpec } from '@go-go-golems/ctk-workbench';
 import type { BuiltinProject, ProjectSpec } from '@go-go-golems/ctk-workbench';
 
-export const modes = {
-  body: 'Function body · return a result from the entry file',
-  script: 'Script · use script scope and disallow a top-level return',
-  modules: 'Modules · link imports against project files and show entry exports',
-};
-
 export function blankJSProject(id: string): ProjectSpec {
   const p = emptySpec(id);
   p.compile = { target: 'bytecode', sources: ['main.js'], trace: ['*'], options: { mode: 'body' } };

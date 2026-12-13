@@ -19,6 +19,7 @@ Open the [workbench](../../README.md#javascript) and choose a title from the pro
 | [Euclid’s loop](gcd/README.md) | [`gcd`](gcd/main.js) | Follow values around a loop back edge. |
 | [Dot product](dot/README.md) | [`dot`](dot/main.js) | Inspect indexed reads and a loop-carried sum. |
 | [Recursive Fibonacci](fib/README.md) | [`fib`](fib/main.js) | Find two recursive calls that return to the same frame. |
+| [Inline a hot call](hot-call/README.md) | [`sum`](hot-call/main.js) | Compare inlining budgets using the same recorded calls. |
 | [A changing callee](dispatch/README.md) | [`dispatch`](dispatch/main.js) | Send two functions through one call site. |
 
 ## 3 · State and effects

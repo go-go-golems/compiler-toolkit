@@ -18,6 +18,7 @@ export interface ValueId {
 
 /** one line of a function's IR: the value it defines, the source position it came from, its block */
 export interface IRLine extends Partial<ValueId> {
+  help?: string;
   text: string;
   /** the value the line defines or is (`%12`), for lineage */
   ref?: string;

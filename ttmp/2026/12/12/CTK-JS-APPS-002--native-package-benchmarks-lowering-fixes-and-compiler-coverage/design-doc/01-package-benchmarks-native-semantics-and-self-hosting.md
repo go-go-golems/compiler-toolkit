@@ -30,3 +30,9 @@ Use CTK-JS-APPS-001's package versions and Node 22.23.5 oracle. This investigati
 ## Validation
 
 Use direct, focused source and native comparisons at each integration boundary. Record failures under sources. Use `batch` for builds, captures and timing submissions, one at a time. The benchmark adapter stays in this ticket so the default gated workload list remains unchanged.
+
+## Scheduler decision
+
+The standalone runtime runs a single main function. Preact selects a scheduling function eagerly and does not schedule any work for the tested synchronous tree. In the standalone zero-delay subset, `setTimeout(fn)` or `setTimeout(fn, 0, ...args)` returns an opaque handle and enqueues a job. The callback runs after main returns, in insertion order, with the handle as the receiver. `clearTimeout` marks a pending callback as cancelled. This is enough for the actual fallback used by Preact. Waiting for future deadlines and running a full event loop would broaden the host contract substantially.
+
+A circular linked list lives in slot 5 of the image's runtime state. Its tail points at the next job. The collector follows ordinary FixedArray slots, including the closure, argument array and handle. Unlink the job before invoking JavaScript so reentrant scheduling can append to an empty or nonempty queue. Synchronous programs create no timer jobs. The browser host continues to supply its own globals.

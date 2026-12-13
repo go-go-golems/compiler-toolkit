@@ -35,6 +35,9 @@ functions with instructions, constants and positions. The [translator](src/trans
   provides both checked int32 specialization and a generic path using tagged values and runtime built-ins.
 - **Whole programs.** CTK-JS-003 compiles the program, its runtime and a heap image into one WASI command
   that can run on Mid's interpreter, WebAssembly or a native target.
+  The standalone runtime provides `setTimeout(fn)` and `setTimeout(fn, 0, ...args)` for deferred work.
+  It drains callbacks in insertion order after main returns. `clearTimeout(handle)` cancels a pending callback.
+  Positive delays require a host clock scheduler and are unsupported in this runtime.
 
 ## Browser bundles
 

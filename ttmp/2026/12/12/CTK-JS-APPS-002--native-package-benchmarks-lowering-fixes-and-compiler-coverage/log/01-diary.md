@@ -119,3 +119,51 @@ Inspect scripts 01–06 and `sources/apps002-mustache-1.md`. The JSON contains t
 ### Technical details
 
 N=200 and 200 rows match the existing React study. N=2 trains on the first parse and a cached render. Three rounds follow CTK-JS-048.
+
+## Step 3 — Run Preact with a real zero-delay host queue
+
+Mustache and the initial design landed at `11a071b`. The original Preact bundle now executes natively without a prefix or changes to its dependencies.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Added zero-delay scheduling to the standalone global object and GC-visible runtime state, drained by RunMain. Added one test with forced collections. Replayed the exact Preact receipt, then timed the catalogue.
+
+### Why
+
+A dummy function would lose callbacks. Positive-delay scheduling needs a separate host capability. The supported zero-delay subset suffices for the real scheduler fallback.
+
+### What worked
+
+`batch bash "$S/07-test.sh" --test-name-pattern zero-delay` passed. `batch bash "$S/08-replay.sh" preact` matched Node on the host and native for 54 functions. `batch bash "$S/06-timing.sh" preact-ssr apps002-preact-1` passed as r4861. Node, native, PGO medians after startup adjustment were 71.1, 331 and 311 ms.
+
+### What didn't work
+
+The original `uncaught ReferenceError: setTimeout is not defined` is gone. No new failures in this step.
+
+### What I learned
+
+The Preact and Mustache drivers produced the same total length and final hash, `2105490 533085786`. Preact's PGO runtime is 4.38 times Node's.
+
+### What was tricky to build
+
+Unlinking before invoking prevents the current job from being run again when the callback schedules work. The test checks both cancellation and nested insertion.
+
+### What warrants a second pair of eyes
+
+Review the explicit scope in apps/js/README.md. This is a finite zero-delay queue, with no waiting for future deadlines.
+
+### What should be done in the future
+
+Look into the native lowering of exception operands and classes.
+
+### Code review instructions
+
+Inspect `js.rtq`, `image.ts`, `builtins.ts` and `package-native.test.ts`. CPU and startup metadata are in the raw reports.
+
+### Technical details
+
+A failed source replay retains its stage and diagnostics in `work/sources`. Successful receipts are copied into the ticket.

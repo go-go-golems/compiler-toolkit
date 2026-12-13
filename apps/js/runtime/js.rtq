@@ -199,11 +199,84 @@ builtin JSStoreLiteralElement(a: Object, i: int32, v: Object): Object {
   return UndefinedConstant();
 }
 
+// ---------------------------------------------------------------- zero-delay host callbacks
+// RuntimeState[5] holds the tail of a circular FIFO, or undefined. Each job holds
+// its successor, callback, arguments and opaque cancellation handle. Unlink it
+// before calling into JS so nested scheduling sees exactly the pending queue.
+transitioning builtin GlobalSetTimeout(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const callback: JSReceiver = CallbackArgument(GetArgument(argc, argv, 0));
+  const delay: Object = GetArgument(argc, argv, 1);
+  if (delay != UndefinedConstant() && (!IsNumber(delay) || NumberValue(delay) != 0.0)) deferred {
+    ThrowTypeError("setTimeout supports only a zero delay");
+  }
+  let n: int32 = argc - 2;
+  if (n < 0) {
+    n = 0;
+  }
+  const args: FixedArray = new FixedArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    args.objects[i] = GetArgument(argc, argv, i + 2);
+    i = i + 1;
+  }
+  const handle: JSObject = AllocateEmptyObject();
+  const job: FixedArray = new FixedArray{length: 4};
+  job.objects[1] = callback;
+  job.objects[2] = args;
+  job.objects[3] = handle;
+  const state: FixedArray = RuntimeState();
+  if (state.objects[5] == UndefinedConstant()) {
+    job.objects[0] = job;
+  } else {
+    const tail: FixedArray = UnsafeCast<FixedArray>(state.objects[5]);
+    job.objects[0] = tail.objects[0];
+    tail.objects[0] = job;
+  }
+  state.objects[5] = job;
+  return handle;
+}
+
+builtin GlobalClearTimeout(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const handle: Object = GetArgument(argc, argv, 0);
+  const last: Object = RuntimeState().objects[5];
+  if (last != UndefinedConstant()) {
+    let job: FixedArray = UnsafeCast<FixedArray>(last);
+    while (true) {
+      job = UnsafeCast<FixedArray>(job.objects[0]);
+      if (job.objects[3] == handle) {
+        job.objects[1] = UndefinedConstant();
+        break;
+      }
+      if (job == last) {
+        break;
+      }
+    }
+  }
+  return UndefinedConstant();
+}
+
+transitioning builtin DrainTimers(): void {
+  const state: FixedArray = RuntimeState();
+  while (state.objects[5] != UndefinedConstant()) {
+    const tail: FixedArray = UnsafeCast<FixedArray>(state.objects[5]);
+    const job: FixedArray = UnsafeCast<FixedArray>(tail.objects[0]);
+    if (job == tail) {
+      state.objects[5] = UndefinedConstant();
+    } else {
+      tail.objects[0] = job.objects[0];
+    }
+    if (job.objects[1] != UndefinedConstant()) {
+      CallWithArgumentArray(job.objects[1], job.objects[3], UndefinedConstant(), UnsafeCast<FixedArray>(job.objects[2]));
+    }
+  }
+}
+
 // ---------------------------------------------------------------- the program (§5.9)
 // run the program's function; an exception it does not catch is printed as the capture's driver prints it
 transitioning builtin RunMain(main: JSFunction): Object {
   try {
     Call0(main, UndefinedConstant());
+    DrainTimers();
   } catch (e: Object) {
     try {
       WriteString(1, Concat3("uncaught ", ToString(e), "\n"));

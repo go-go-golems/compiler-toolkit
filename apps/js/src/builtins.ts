@@ -138,6 +138,8 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Set', value: { object: 'SetConstructor' }, attrs: DE },
       { key: 'Math', value: { object: 'MathObject' }, attrs: DE },
       ...ERROR_NAMES.map(n => ({ key: n, value: { object: `${n}Constructor` }, attrs: DE })),
+      method('setTimeout', 'GlobalSetTimeout', 2),
+      method('clearTimeout', 'GlobalClearTimeout', 1),
       method('parseInt', 'GlobalParseInt', 2),
       method('parseFloat', 'GlobalParseFloat', 1),
       method('isNaN', 'GlobalIsNaN', 1),

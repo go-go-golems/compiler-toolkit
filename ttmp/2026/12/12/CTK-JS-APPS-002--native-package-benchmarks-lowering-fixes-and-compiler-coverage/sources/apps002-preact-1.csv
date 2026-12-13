@@ -1,0 +1,7 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/preact-ssr,node,host,ns,200,101289932,100149995,102230885,0.0205,false,true,1
+js/preact-ssr,ours-front,host,ns,200,334233757,332587848,336031395,0.0103,false,true,3.2998
+js/preact-ssr,ours-pgo,host,ns,200,313691411,312521668,314207807,0.0054,false,true,3.097
+js/startup,node,host,ns,0,30134522,29565178,30365751,0.0266,false,true,1
+js/startup,ours-front,host,ns,0,3040589,2930559,3107447,0.0582,false,true,0.1009
+js/startup,ours-pgo,host,ns,0,2550463,2522113,2837331,0.1236,true,true,0.0846

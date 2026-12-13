@@ -170,3 +170,51 @@ Compare apps/js/src/translate.ts to ir.ts THROWING, then follow apps/js/tools/na
 ### Technical details
 
 The script takes no training input and chooses no body set. The builder records peak RSS separately. File-backed stdin crosses 65,536 bytes in the Unicode case. The two large programs are 505,784 and 10,364,987 bytes.
+
+## Step 4 — Pause with a list of missing capabilities
+
+After 8049a4f the user wrote “ok hold on, keep a list of the stuff we are missing we'll need to implement, ok”. I let the active build finish and launched no additional workloads.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Created design-doc/02, linked it from the index and preserved the first four probe receipts plus the rebuild summary.
+
+### Why
+
+The first failure in a target and a refusal inside an interpreter helper have different implications for the native compiler.
+
+### What worked
+
+`batch bash $S/01-build.sh` completed with 4,858 compiled entries. Compiler SHA-256 starts e81f88e9. `docmgr doctor --ticket CTK-JS-APPS-009` passed.
+
+### What didn't work
+
+No additional failures during this step. Acorn and TypeScript remain unverified after the handler change.
+
+### What I learned
+
+The two build diagnostics persist. The benchmark evidence so far does not establish a memory failure.
+
+### What was tricky to build
+
+Preserved the first failed compiler stdout separately from the assembler diagnostic. Removed local paths from that diagnostic.
+
+### What warrants a second pair of eyes
+
+Confirm the catch path, invalid input exit and compiler fingerprint before combining results.
+
+### What should be done in the future
+
+Resume with the checklist when requested. Finish the matrix and vault report afterward.
+
+### Code review instructions
+
+Start at design-doc/02 and compare sources/01-first-probes.json with sources/02-rebuild.json.
+
+### Technical details
+
+The rebuild peaked at 14,334,712 KiB in Node. The compiler shared object is 19,016,736 bytes. No scheduled jobs remain for this ticket.

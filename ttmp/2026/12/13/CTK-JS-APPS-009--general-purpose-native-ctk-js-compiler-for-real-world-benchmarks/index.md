@@ -22,3 +22,4 @@ Build CTK's JS compiler once. Feed previously unseen JavaScript to the native pr
 
 - [Design and implementation guide](design-doc/01-compiling-unseen-javascript-with-one-native-ctk-executable.md)
 - [Diary](log/01-diary.md)
+- [Missing features and verification checklist](design-doc/02-native-compiler-missing-features-and-verification-checklist.md)

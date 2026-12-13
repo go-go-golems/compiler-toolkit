@@ -77,5 +77,7 @@ export { Assembler, Label as BytecodeLabel } from './front/assembler.ts';
 export type { Stage, StageEvent, StageFunction, StageOp, StagesFile, StagesInput, Track } from './stages.ts';
 // the number conversions' tables (runtime/conversions.rtq), registered as image objects
 import './numtables.ts';
-export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, ProfileRecorder, adversarialProfile, wrongMaps, mapPathText, withBailouts, describeMatch, describeProfile, describeSlot, feedbackOf, kindOf, matchProfile, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
-export type { BailoutCount, FunctionProfile, Kind, MapPath, Profile, ProfileMatch, Receiver, SlotFeedback, SlotKind, Target } from './profile.ts';
+export { feedbackOf, matchProfile } from './feedback.ts';
+export type { ProfileMatch } from './feedback.ts';
+export { KINDS, MAX_POLYMORPHISM, PROFILE_FORMAT, ProfileError, ProfileRecorder, adversarialProfile, wrongMaps, mapPathText, withBailouts, describeMatch, describeProfile, describeSlot, kindOf, mergeProfiles, readProfile, recordProfile, writeProfile } from './profile.ts';
+export type { BailoutCount, FunctionProfile, Kind, MapPath, Profile, Receiver, SlotFeedback, SlotKind, Target } from './profile.ts';

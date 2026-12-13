@@ -177,3 +177,53 @@ Start with the eight `sources/*.source.json` and `sources/*.import.json` receipt
 ### Technical details
 
 `batch bash "$S/00-run.sh" 02-compare.mjs typescript source` confirmed a host match and 18 functions with resumable metadata, first `mapIterator#2` (generator). It exited 1 at the eligibility check. `node --check "$S/02-compare.mjs"` and `bash -n "$S/03-probe.sh"` passed.
+
+## Step 4 — Separate initialization, class support and exception lowering
+
+**Commit (eight comparisons)** `2da49db`. Two targeted diagnostics explain why Preact and Markdown-it were close enough to consider for further work. The listing evidence also connects Markdown-it to TypeScript.
+
+### Prompt Context
+
+See Step 1. The goal is useful compatibility evidence with a small follow-up for each failure.
+
+### What I did
+
+Read `preact/src/component.js:193–196` and line 252 of the emitted Preact bundle. Added a separate `preact-sync` capture to the existing script. Its local declarations hide Promise and implement a counted timer that throws on every invocation. The capture requires the exact original HTML followed by `undefined 0`. Compared the modified source on the same two engines.
+
+For Markdown-it, I ran `speculateWhole` and `tk.std.verifySSA` over the module and inspected the exception edges in `encode2`. I isolated the conversion sequence in a standalone JS function. `04-handler.mjs` now contains that input and prints both blocks. I examined the original V8 listing constants with `rg '@ 1574 :|^ *233:' "$W/markdown.listing"` and `rg '@ 80080 :|^ *8809:' "$W/typescript.listing"`. Kept the relevant lines in `sources/class-constants.txt` without process addresses.
+
+### Why
+
+Adding a timer that quietly does nothing could hide a missing update. Throwing and printing the count makes that observable. A small exception handler separates a lowering bug from class support and library behavior.
+
+### What worked
+
+A minimal `vm.compileFunction` probe of the local declarations printed `undefined 0`. `batch bash "$S/00-run.sh" 01-capture.mjs preact-sync` and `batch bash "$S/00-run.sh" 02-compare.mjs preact-sync source` passed. CTK compiled all 55 functions and matched Node on both engines. The ordinary Preact receipt still shows the missing binding. The installed capture binary reported v22.23.5 and the workspace esbuild reported 0.28.2.
+
+### What didn't work
+
+`batch bash "$S/00-run.sh" work/check.mjs` initially found no missing operands. The toolkit SSA verifier accepted both the untyped and statically typed graphs. The scratch query looked only at the order of uses before lowering. After inspecting `catch_branch` arguments the same command exposed the conversion. `batch bash "$S/00-run.sh" work/check.mjs small.js` reproduced the order. `batch bash "$S/00-run.sh" 04-handler.mjs > "$T/sources/handler.txt"` exited 1 with `Error: reduced: int32_to_float64 has no mid value`. The reduced program had zero TJS rejections. The full module had a separate `f13@2 LdaConstant [0]: class_builder is not compiled yet` refusal.
+
+### What I learned
+
+The translation adds a numeric conversion at the end of the protected block to agree with the handler's parameter type. The native lowering needs it earlier when an operation inside that block can already throw. This explains how a valid TJS graph fails in Mid construction.
+
+### What was tricky to build
+
+The reduction needs two different representations live on different possible paths into the catch. The call can throw before `delta` changes. Coercing `x` during increment can throw after `delta = 0`. Observing `delta` after the catch keeps it live. No actual throw is needed to fail the build.
+
+### What warrants a second pair of eyes
+
+Do not interpret a synchronous rendering result as asynchronous scheduling support. Do not treat the missing class information in the V8 listing as equivalent to the source frontend's class builder.
+
+### What should be done in the future
+
+Start with the complete Mustache case for performance work. Choose Preact for independent SSR validation. For native correctness, fix handler argument availability with the reduced program first.
+
+### Code review instructions
+
+Read `sources/handler.txt` alongside `whole.ts:757–760,1159,1647–1664,1770,2147–2166`. Compare `preact-sync.node.json` with `preact.node.json` and check that the diagnostic is opt-in.
+
+### Technical details
+
+The V8 constant printed at Markdown-it index 233 (beside EntityDecoder) and TypeScript index 8809 is `<ClassBoilerplate>`. `program.ts:149` preserves the printed kind as an inexact constant and `translate.ts:199` refuses the load. These are first failures only.

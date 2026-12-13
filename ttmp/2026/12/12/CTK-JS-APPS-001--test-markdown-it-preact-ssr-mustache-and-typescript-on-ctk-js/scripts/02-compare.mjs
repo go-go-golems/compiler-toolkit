@@ -8,7 +8,7 @@ import { Writable } from 'node:stream';
 import { compileSource, compileWhole, HostRuntime, importProgram, runWhole, translate } from '@go-go-golems/ctk-js';
 
 const [name, route] = process.argv.slice(2);
-assert(['mustache', 'preact', 'markdown', 'typescript'].includes(name));
+assert(['mustache', 'preact', 'preact-sync', 'markdown', 'typescript'].includes(name));
 assert(['source', 'import'].includes(route));
 const root = import.meta.dirname;
 const source = readFileSync(join(root, 'work', name + '.js'), 'utf8');

@@ -1,0 +1,19 @@
+encode2 TJS rejections [["f13","f13@2 LdaConstant [0]: class_builder is not compiled yet"]]
+encode2 verified SSA
+b876_51 to b905 on throw with %177 %254 %249
+  %250 int32_constant encode2@882
+  %251 to_float64 encode2@886
+  %252 float64_constant encode2@886
+  %253 float64_add encode2@886
+  %254 int32_to_float64 encode2@886
+  catch_branch catch_branch encode2@886
+reduced TJS rejections []
+reduced verified SSA
+b11_1 to b24 on throw with %14
+  %10 int32_constant reduced@14
+  %11 to_float64 reduced@18
+  %12 float64_constant reduced@18
+  %13 float64_add reduced@18
+  %14 int32_to_float64 reduced@18
+  catch_branch catch_branch reduced@18
+Error: reduced: int32_to_float64 has no mid value

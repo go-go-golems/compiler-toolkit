@@ -1,0 +1,8 @@
+markdown.listing (f0)
+@ 1574 : 13 e9             LdaConstant [233]
+232:  <ScopeInfo CLASS_SCOPE>
+233:  <ClassBoilerplate>
+234:  <SharedFunctionInfo EntityDecoder>
+typescript.listing (exports)
+@ 80080 : 00 13 69 22       LdaConstant.Wide [8809]
+8809:  <ClassBoilerplate>

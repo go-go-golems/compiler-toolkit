@@ -522,3 +522,39 @@ The client sessions retain their own compiler snapshots. The gate request identi
 `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base bbaa365 --suites jvm/openjdk,jvm/jtreg,test/apps/jvm,typecheck/apps/jvm,test/packages/jvm,typecheck/packages/jvm,test/tools/gate,typecheck/tools/gate,test/apps/elixir,typecheck/apps/elixir` passed [49 of 49 items](../sources/review-final.txt) on x64. Gate units passed 279 with 5 skips. Both JVM checks, all three language workspaces in both modes, and the corresponding typechecks passed. The [live Elixir result](../../CTK-ELIXIR-002--native-elixir-compilation/sources/review-closures.txt) independently compared BEAM and Ex.
 
 The JVM changes were committed as `2b14d50`. The remaining changes in this checkpoint are the Elixir capture and dispatch corrections and the shared evidence.
+
+### Checkpoint heads and prior results
+
+The Elixir review fix landed locally as `b71f4bc`. I cherry-picked `2b14d50` and `b71f4bc` into the surviving language branch as `f8a04eb` and `e366ad4`. `git diff --exit-code b71f4bc -- ':!ttmp'` printed no differences there. `git push origin ctk-refactor/11-coverage` advanced #102. The [plan](../sources/pr102-plan.txt) includes both JVM suites with the ticket links removed. I submitted `npm run -s gate -- checkpoint --no-supersede --base 95e1bf4` as r5385 against tree 07bdb9d43c3ef4ba.
+
+| PR | Head | Checkpoint | Submitted tree |
+|---|---|---|---|
+| #92 | e4b7000305 | r5182 | 24f9ca9859b563c3 |
+| #93 | 90e3795415 | r5175 | 34af6831f9f4a0a0 |
+| #94 | 047cf46e00 | r5224 | e6c789c6e9f0071a |
+| #96 | afb2a923bc | r5287 | 8c6dd722c00cc237 |
+| #97 | 95e1bf4f71 | r5339 | 6f61bba57579236d |
+| #102 | e366ad44e0 | r5385 | 07bdb9d43c3ef4ba |
+
+All six compiler checkpoints and the GitHub workspace jobs were still running at this check. The firmware jobs passed. The earlier r5020 on 94b68f2 plus changes finished with 1,092 of 1,096 passing. Both architectures in both modes failed numbers-types.test.ts on the old snapshot. `git diff 94b68f2 ctk-refactor/02-js-compiler -- apps/js/test/numbers-types.test.ts` confirms the later mixed BigInt caller fix is present on the active head. I retained the [earlier failure receipt](../../CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/sources/js-optimizer-checkpoint.txt).
+
+I committed the coverage and correctness addenda for Elixir, Mid, Scheme, CL, JVM and eBPF in go-go-parc. `git push origin HEAD:main` and `git ls-remote origin refs/heads/main` confirmed `7a098209bda1aec20c62c0723e5cf5a4014a5c19`. The unrelated vault files remain untouched.
+
+## Step 12. Merge all six reviews on the explicit optimistic instruction
+
+> merge optimistically, since those will all run again anyway, and we want to move on.
+
+I checked each PR head against its submitted commit and changed each remaining child’s base to main after its predecessor landed. I used GitHub’s normal merge operation with the expected head SHA. The instruction above superseded waiting for the active checkpoints. I left the gate clients running. No gate or CI result is inferred from a successful merge.
+
+| Review | Commit on main |
+|---|---|
+| [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92) | `8727b664a15e2be77a857d524d69a8209d3f67f7` |
+| [#93](https://github.com/go-go-golems/compiler-toolkit/pull/93) | `29672cfb754e6ea453a2ea14032c1403bcc30c64` |
+| [#94](https://github.com/go-go-golems/compiler-toolkit/pull/94) | `6b9c87734bffbf2e60b842c59d1566bfd787c5ef` |
+| [#96](https://github.com/go-go-golems/compiler-toolkit/pull/96) | `53ad03d0379bb8e06579877e2eeae80e93f65c48` |
+| [#97](https://github.com/go-go-golems/compiler-toolkit/pull/97) | `9936680ebd96139d0a986579095c79129b398b38` |
+| [#102](https://github.com/go-go-golems/compiler-toolkit/pull/102) | `f5dfe78036c04fd1433ab014996f08fc3d7f0a87` |
+
+`git fetch origin main` returned `f5dfe78036c04fd1433ab014996f08fc3d7f0a87`. I ran `git merge-base --is-ancestor` for all six submitted heads against origin/main. All succeeded. `git rev-parse 'origin/main^{tree}' 'e366ad4^{tree}'` printed `07bdb9d43c3ef4bab780876f2e0d2bd31cdcfdba` twice. This is also the tree submitted as r5385. [The post-merge GitHub run](https://github.com/go-go-golems/compiler-toolkit/actions/runs/49178461216) was queued at verification time. The change was merged before validation finished.
+
+The local integration history reached `764ab7a` via separate commits from the review stack. `git diff --shortstat origin/main HEAD -- ':!ttmp'` showed no tracked changes outside the ticket tree. I retained the original history under `ctk-refactor/integration-history` and based the local landing notes on the merged main tree. This keeps the earlier receipts accessible without bringing the duplicate implementation commits into future changes. The untracked native Elixir files and unrelated work remain in the checkout.

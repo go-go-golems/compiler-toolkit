@@ -186,3 +186,55 @@ Review the two commits in order and consult the emission verdict in sources.
 ### Technical details
 
 The two logs are `js-front-test.txt` and `js-front-checkpoint.txt`. Their progress counts are not pass counts.
+
+## Step 5. Test what the number analysis knows about negation
+
+The distributed checkpoint finished with four failures from one test file. I checked the failing assertion against the implementation and runtime before changing the test.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Replaced the absence check for a BigInt runtime class with a source-to-Ign check for mixed calls and numeric calls, then checked the generic case in numbers.js. Expanded the focused gate to include all six number cases.
+
+### Why
+
+BigInt words entered the runtime in c64506c. The transfer rule in numbers.ts and specialization in whole/build.ts already preserve an unknown operand for negation.
+
+### What worked
+
+Both final runs passed 32 tests per mode and the JS type check. r5002 passed the ladder, benchmark programs and GC stress on both machines for the earlier snapshot.
+
+### What didn't work
+
+`npm run -s gate -- log r5002 --job j5093` lists `the rules assume no BigInt: the runtime has no BigInt class` in both modes. Checkpoint r5002 passed 1121 of 1125. `npm run -s gate -- test --here --base 5a1ba7a --suites js/emission,typecheck/apps/js` then produced `error TS2345: Argument of type '"neg"' is not assignable` and `AssertionError [ERR_ASSERTION]: neg` with `'any' !== 'number'`. The lockfile preparation failure during the next attempt is in roadmap Step 8. That attempt eventually passed, and so did the explicit repeat.
+
+### What I learned
+
+A tagged result on unknown input and a Number on known input test both directions of the decision.
+
+### What was tricky to build
+
+Filtering values by kind follows other static number checks and avoids claiming the typed accessor accepts the generated name.
+
+### What warrants a second pair of eyes
+
+The fixture proves representation choices. It does not broaden the JS language contract.
+
+### What should be done in the future
+
+Read the cross-host result on the integrated compiler before finishing the ticket.
+
+### Code review instructions
+
+Compare test/numbers-types.test.ts against the neg rule and the lowering site. See sources/js-bigint*.txt.
+
+### Technical details
+
+No production number analysis changed. The extra six cases bring the ticket suite from 26 to 32 per mode.
+
+### Cross-host and CI follow-up
+
+The worktree repair is `b3b68fe`. The [test request](../sources/js-front-test.txt) r4990 finished with 35,871 passing items, 5,892 allowed known failures and four failures in numbers-types.test.ts on the older snapshot. The previous checkpoint r5002 had the same four failures. GitHub's test jobs on #92 through #94 all identified the same two stale assertions. The isolated local correction for #92, `e4b7000`, includes the assertion changes and the Elixir review repair. Its focused run passed. A merge-tree calculation against both published downstream heads reported no conflicts. Publishing and remote validation remain separate.

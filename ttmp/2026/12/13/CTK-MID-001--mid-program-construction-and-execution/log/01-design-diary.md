@@ -196,9 +196,11 @@ Read `common/entries.ts` with both `select.ts` changes. Then follow the finish c
 
 The normal compiler and the stream each create a fresh NativeEntries. It retains numbers and signatures, never pointers to source functions. A module initializer still comes from the module description. An executable ref.func comes from the selector.
 
-### Verification before opening the shared infrastructure PR
+### Verification after the repair
 
 The isolated PR is based on `047cf46`. It includes the direct and indirect tail regression from `94542b6`. The minimum in each mode is now five in packages/run as measured in [the two-mode test](../sources/mid-tail-both.txt). The obsolete local function `edgesOf` was deleted here because its last use was replaced by shared liveness. This keeps the unused declaration out of the shared PR as well as the later eBPF tree. The integrated branch also verified 16 Scheme calls per lowering against Guile on x64 after this repair.
+
+Commit `94542b6` is the native change. The Scheme checkpoint preserved in `26ab355` reran both strategies against Guile on x64 with checks off and on. All sixteen results now agree in each strategy. The closed group also agrees in Wasm. See [the strict checkpoint](../../CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/sources/checkpoint.txt). The older distributed request r5095 excludes the repair. The integrated request recorded in [RTQ sources](../../CTK-RTQ-001--runtime-language-separation/sources/rtq-native-checkpoint.txt) includes both architecture jobs for packages/run.
 
 ## Step 5. Decode the remaining WASI test output
 

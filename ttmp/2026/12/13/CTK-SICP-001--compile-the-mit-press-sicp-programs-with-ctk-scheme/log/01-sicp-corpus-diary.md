@@ -66,3 +66,51 @@ Use sources/README.md to reproduce the files and compare the SHA-256 list.
 ### Technical details
 
 The .html suffix is part of the publisher URL. Each response contains ordinary Scheme source.
+
+## Step 2. Run a vertical selection from each chapter
+
+The source pin landed in `0fbcce7`. This selection combines textbook procedures with small observable queries.
+
+### Prompt Context
+
+Continue the SICP request recorded in step 1.
+
+### What I did
+
+Assembled 48 programs spanning 147 distinct column-one definitions. Used CTK-SCHEME-002’s established native host protocol. Each run starts with a fresh Scheme file and Guile process.
+
+### Why
+
+The same source must cross every compiler boundary. No generated host substitute can establish that the Scheme code runs.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites scheme/sicp` passed in eight seconds on x64 with the numeric work in the tree. Counts by chapter were 19, 14, 6, 4 and 5. The underlying job was a93688-j2.
+
+### What didn't work
+
+No program failed. The initial write of these notes used an unset path in my helper. I moved the entry to this ticket and verified the staged paths.
+
+### What I learned
+
+Separate selections allow three different factorial implementations to coexist. The cycle case observes identity without serializing a cyclic object.
+
+### What was tricky to build
+
+A Boolean predicate must return true in Guile. Otherwise a shared implementation error could make all four paths report false.
+
+### What warrants a second pair of eyes
+
+Some selected definitions support branches unused by these inputs. Coverage is a count of included definitions, not executed branches.
+
+### What should be done in the future
+
+Extend from selectors and state operations to complete evaluator and simulator runs.
+
+### Code review instructions
+
+Inspect scripts/programs.mjs and compare against the source ranges. Read sources/first.jsonl for all outputs.
+
+### Technical details
+
+`node scripts/programs.mjs` printed the 48 named selections. `import.meta.main` was probed in Node before using it as the entry point.

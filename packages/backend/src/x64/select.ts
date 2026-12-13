@@ -22,7 +22,6 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import {
-  Mid,
   ARG_TYPE,
   CONVERSIONS,
   F32_BIN,
@@ -218,9 +217,9 @@ function paramOf(t: V, i: number): V | null {
 }
 
 /** the selection, for one module */
-export function makeSelect(ctx: SelectContext) {
+export function makeSelect(ctx: SelectContext, source: MidIR) {
   const { meta, layout } = ctx;
-  const L = tk.lower(Mid, X64, 'select-x64') as any;
+  const L = tk.lower(source, X64, 'select-x64') as any;
   /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
   const SRC = new WeakMap<V, V>();
   const FORMS = new WeakMap<object, Forms>();

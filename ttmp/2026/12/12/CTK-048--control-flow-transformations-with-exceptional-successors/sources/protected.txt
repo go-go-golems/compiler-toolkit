@@ -1,0 +1,72 @@
+fn tag(%closure, %receiver, %a0) {
+  entry:
+    %6 = runtime_call FunctionContext %closure
+    %7 = oddball_constant "undefined"
+    %8 = oddball_constant "undefined"
+    jump b0()
+  b0:
+    %9 = named_load %a0.tag [1/4x1]
+    catch_branch b74(), b9_1()
+  b9_1:
+    %10 = string_constant "a"
+    %11 = generic_compare strict_eq %9, %10
+    catch_branch b74(), b19_2()
+  b19_2:
+    br %11, b33(), b24()
+  b24:
+    %12 = string_constant "b"
+    %13 = generic_compare strict_eq %9, %12
+    catch_branch b74(), b26_3()
+  b26_3:
+    br %13, b46(), b31()
+  b31:
+    jump b59()
+  b59:
+    %14 = named_load %a0.c [1/4x1]
+    catch_branch b74(), b62_6()
+  b62_6:
+    %15 = int32_constant 1
+    jump b97(%a0, %15, %14)
+  b46:
+    %16 = named_load %a0.b [1/4x1]
+    catch_branch b74(), b49_5()
+  b49_5:
+    %17 = int32_constant 1
+    jump b97(%a0, %17, %16)
+  b33:
+    %18 = named_load %a0.a [1/4x1]
+    catch_branch b74(), b36_4()
+  b36_4:
+    %19 = int32_constant 1
+    jump b97(%a0, %19, %18)
+  b74:
+    %20 = take_exception
+    %21 = oddball_constant "hole"
+    %22 = oddball_constant "undefined"
+    %23 = int32_constant 1
+    jump b97(%a0, %23, %20)
+  b97:
+    %3 = arg tagged
+    %4 = arg int32
+    %5 = arg tagged
+    %24 = oddball_constant "hole"
+    %25 = oddball_constant "undefined"
+    %26 = named_load %3.done [1/4x1]
+    %27 = to_float64 %26
+    %28 = float64_constant 1
+    %29 = float64_add %27, %28
+    %30 = float64_to_tagged %29
+    named_store %3, %30.done [1/4x9]
+    %31 = oddball_constant "undefined"
+    %32 = int32_to_tagged %4
+    switch %32 [0 -> b124(), 1 -> b127()], b122()
+  b122:
+    jump b130()
+  b130:
+    %33 = oddball_constant "undefined"
+    ret %33
+  b127:
+    ret %5
+  b124:
+    throw %5
+}

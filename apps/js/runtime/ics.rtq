@@ -63,6 +63,7 @@ extern macro FixedArrayObjectsOffset(): int32;
 extern macro RuntimeChecks(): bool;
 
 // ---------------------------------------------------------------- the epoch
+extern macro HasOwnPropertyMap(): Map;
 macro PrototypeEpoch(): Smi {
   return UnsafeCast<Smi>(RuntimeState().objects[2]);
 }
@@ -71,6 +72,10 @@ macro PrototypeEpoch(): Smi {
 // that depends on the epoch becomes invalid
 macro ShapeChanged(o: JSReceiver): void {
   if (MapIsPrototypeMap(o.map) || o == GlobalObject()) {
+    const info: Object = o.map.prototypeInfo;
+    if (info != UndefinedConstant()) {
+      UnsafeCast<PrototypeInfo>(info).noEnumerableNames = UndefinedConstant();
+    }
     BumpEpoch();
   }
 }
@@ -194,7 +199,11 @@ builtin UpdateLoadIC(receiver: Object, key: Name, vector: FixedArray, at: int32,
       holder = StringPrototype();
     }
     case (o: JSReceiver): {
-      if (MapIsDictionary(map)) {
+      // This marked map identifies a single function. A shadowing own
+      // property invalidates the holder's epoch even if the map stays put.
+      if (map == HasOwnPropertyMap() && DictionaryFind(o.properties, key) < 0) {
+        holder = map.prototype;
+      } else if (MapIsDictionary(map)) {
         // its own dictionary, as a holder: only for this very object
         holder = o;
         flags = HandlerHolder() | HandlerReceiverIsHolder();
@@ -640,8 +649,8 @@ macro ChainDetails(h: JSReceiver, key: Name): int32 {
   return DescriptorDetails(hm.descriptors, e);
 }
 
-// a prototype constant: the closure of `sfi` a data field of a fast-mode prototype holds, never written since it was
-// added (its mutable bit clear), the objects up to it marked; else the hole
+// A marked prototype's data property holding a closure of sfi. StoreField invalidates fast constants on
+// first write, SetOwnRawValue invalidates dictionary methods on replacement. Never invoke an accessor.
 macro PrototypeConstant(m: Map, key: Name, sfi: Object): Object {
   let p: Object = m.prototype;
   while (p != NullConstant()) {
@@ -650,26 +659,25 @@ macro PrototypeConstant(m: Map, key: Name, sfi: Object): Object {
       return TheHoleConstant();
     }
     const hm: Map = h.map;
-    if (MapIsDictionary(hm)) {
-      if (DictionaryFind(h.properties, key) >= 0) {
+    const e: int32 = LookupOwn(h, key);
+    if (e >= 0) {
+      const details: int32 = OwnDetails(h, e);
+      if (DetailsIsAccessor(details)) {
         return TheHoleConstant();
       }
-    } else {
-      const e: int32 = DescriptorLookup(hm, key);
-      if (e >= 0) {
-        const details: int32 = DescriptorDetails(hm.descriptors, e);
-        if (!DetailsIsField(details) || DetailsIsAccessor(details) || DetailsIsMutable(details)) {
+      if (MapIsDictionary(hm)) {
+        // Exclude the global object, whose stores can bypass SetOwnRawValue.
+        if (h == GlobalObject() || !MapIsPrototypeMap(hm)) {
           return TheHoleConstant();
         }
-        const v: Object = LoadField(UnsafeCast<JSObject>(h), details);
-        if (!Is<JSFunction>(v)) {
-          return TheHoleConstant();
-        }
-        if (UnsafeCast<JSFunction>(v).shared != sfi) {
-          return TheHoleConstant();
-        }
-        return v;
+      } else if (!DetailsIsField(details) || DetailsIsMutable(details)) {
+        return TheHoleConstant();
       }
+      const v: Object = OwnRawValue(h, e);
+      if (!Is<JSFunction>(v) || UnsafeCast<JSFunction>(v).shared != sfi) {
+        return TheHoleConstant();
+      }
+      return v;
     }
     p = hm.prototype;
   }

@@ -1,0 +1,7 @@
+metric	base	string-key fallback
+total Ir	688444906	686138549
+JSGetKeyed	36384	36384
+ForInEnumerate	18396	18396
+CallFunction	247432	247432
+LoadICMiss	48325	48334
+HTML length and hash	51078 891038458	51078 891038458

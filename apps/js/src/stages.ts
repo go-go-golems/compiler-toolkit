@@ -11,7 +11,7 @@
 //              trace-repl computes from V8's listing), our `id`, its name, whether it is the program's top level,
 //              whether it compiled, and its instructions
 //              (offset and text as V8 prints them: the sites a stage's ops name)
-//   stages     one per function per step that changed it, in order: `track` (ign, tjs or mid: one per IR), the step's
+//   stages     one per function per step that changed it, in order: `track` (ign, tjs, mid or optional native), the step's
 //              `name` (translate; speculate-whole; `lower`, then each of mid's passes that changed it: `inline`, `gvn`,
 //              …), the function's `key`, and its `ops`
 //   events     `refused`: a function the whole-program compiler does not compile, why, and the op it stopped at (with
@@ -29,6 +29,7 @@ import { createHash } from 'node:crypto';
 import { tk, Value } from '@go-go-golems/compiler-toolkit';
 import type { Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { nativeCalls } from './native-costs.ts';
 import { V8_VERSION } from './bytecodes.ts';
 import { printInstr } from './decode.ts';
 import type { IgnIR } from './ir.ts';
@@ -38,7 +39,7 @@ import type { Profile } from './profile.ts';
 
 export const STAGES_FORMAT = 'ctk-stages/1';
 
-export type Track = 'ign' | 'tjs' | 'mid';
+export type Track = 'ign' | 'tjs' | 'mid' | 'native';
 
 export interface StageOp {
   /** its position in the function at this stage */
@@ -109,6 +110,8 @@ export interface StagesInput {
   fns?: readonly string[];
   /** compile with this profile (CTK-JS-014): the speculated code, guards and generic regions */
   profile?: Profile;
+  /** Opt in to running this program under Callgrind. Check native stdout against this string. */
+  nativeExpected?: string;
   /** false: compile without inline caches (CTK-JS-007's --no-ics), the generic builtins' calls */
   ics?: boolean;
 }
@@ -162,6 +165,15 @@ export function recordStages(input: StagesInput): StagesFile {
     if (id !== undefined && s.changed && s.ir) add('mid', s.pass === 'input' ? 'lower' : s.pass, id, s.ir.ops);
   }
 
+  const compiled = new Set(whole.compiled);
+  if (input.nativeExpected !== undefined) {
+    const memo = new Map<Value<any>, string | null>();
+    const { calls } = nativeCalls(whole, input.nativeExpected, v => siteOfValue(v, siteOf, memo));
+    for (const f of program.functions.values()) {
+      if (wanted(f.id) && compiled.has(f.id)) add('native', 'callgrind', f.id, calls.get(f.key) ?? []);
+    }
+  }
+
   // refusals of the selected functions only, as their stages are
   const events: StageEvent[] = [];
   for (const s of input.skipped)
@@ -178,7 +190,6 @@ export function recordStages(input: StagesInput): StagesFile {
   const named = (site: string | null) => site !== null && listed.add(site.slice(0, site.lastIndexOf('@')));
   for (const st of stages) for (const o of st.ops) named(o.site);
   for (const e of events) named(e.site);
-  const compiled = new Set(whole.compiled);
   return {
     format: STAGES_FORMAT,
     v8: V8_VERSION,
@@ -216,7 +227,7 @@ function opsOf(fn: Fn<any>, siteOf: (where: string) => string | null): StageOp[]
 }
 
 /** the first loc from the value back through its origins, breadth first */
-function siteOfValue(v: Value<any>, siteOf: (where: string) => string | null, memo: Map<Value<any>, string | null>): string | null {
+export function siteOfValue(v: Value<any>, siteOf: (where: string) => string | null, memo: Map<Value<any>, string | null>): string | null {
   if (memo.has(v)) return memo.get(v)!;
   const seen = new Set<Value<any>>([v]);
   let frontier: Value<any>[] = [v];

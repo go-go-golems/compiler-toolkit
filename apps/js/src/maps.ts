@@ -51,7 +51,7 @@ const NEUTRAL = new Set([
   'int32_to_tagged', 'float64_to_tagged', 'bit_to_tagged', 'int32_to_float64', 'uint32_to_float64', 'float64_to_int32', 'int32_to_bit', 'float64_to_bit', 'bit_not', 'number_to_float64',
   'int32_add', 'int32_sub', 'int32_mul', 'int32_div', 'int32_mod', 'int32_and', 'int32_or', 'int32_xor', 'int32_shl', 'int32_sar', 'int32_shr_logical', 'int32_neg',
   'int32_eq', 'int32_lt', 'int32_le', 'int32_gt', 'int32_ge', 'float64_add', 'float64_sub', 'float64_mul', 'float64_div', 'float64_neg', 'float64_mod',
-  'float64_eq', 'float64_lt', 'float64_le', 'float64_gt', 'float64_ge', 'closure_is', 'load_context_slot', 'construct_result',
+  'float64_eq', 'float64_lt', 'float64_le', 'float64_gt', 'float64_ge', 'check_internalized_string', 'string_identity', 'closure_is', 'load_context_slot', 'construct_result',
   'checked_int32_add', 'checked_int32_sub', 'checked_int32_mul', 'checked_int32_div', 'checked_int32_mod', 'checked_int32_neg', 'checked_int32_shr_logical',
   'bailout_state', 'untag_int32', 'untag_float64', 'untag_bit', 'checked_float64_to_int32', 'empty_object', 'new_receiver', 'argument',
   'generic_is', 'cell_constant', 'create_closure', 'take_exception',
@@ -105,6 +105,30 @@ function meet(states: State[]): State {
 
 const edgesOf = (t: V | null | undefined): { block: Block; args: V[] }[] => (t?.edges ?? []) as { block: Block; args: V[] }[];
 
+// A terminal miss cannot bring new heap effects back to the optimized
+// successor. Keep lowering and load elimination on the same continuation.
+export function keyedBailout(v: V): V | undefined {
+  if (!v.attrs.bail) return;
+  const state = v.args[v.args.length - 1] as V;
+  if (state?.kind !== 'bailout_state') throw new Error(`${v.kind}: missing bailout state`);
+  return state;
+}
+
+// A late replacement may run arbitrary JavaScript and return only where
+// analysis already discarded the incoming heap facts. The caller still
+// owns evaluation order, result representation and exception behavior.
+export function allowsReturningCall(v: V): boolean {
+  return effectOf(v) === 'kill';
+}
+
+/** A cached field descriptor (including representation) cannot survive a
+ * store, transition or arbitrary JS. Truth testing and strict equality are
+ * effectful in the interpreter but cannot change a JavaScript property. */
+export function preservesFieldLayout(v: V): boolean {
+  return effectOf(v) === 'neutral' || v.kind === 'generic_to_boolean' ||
+    (v.kind === 'generic_compare' && v.attrs.operator === 'strict_eq');
+}
+
 /** the kind of change an op makes to the state */
 function effectOf(v: V): 'neutral' | 'kill' | 'store' | 'transition' | 'special' {
   const k = v.kind;
@@ -114,7 +138,8 @@ function effectOf(v: V): 'neutral' | 'kill' | 'store' | 'transition' | 'special'
   if (NEUTRAL.has(k)) return 'neutral';
   if (k === 'runtime_call' && (NEUTRAL_CALLS.has(v.attrs.builtin as string) || v.attrs.builtin === 'ConvertReceiver')) return 'neutral';
   // the slow paths that bail out in the speculative region (§4.6)
-  if ((k === 'named_load' || k === 'keyed_load' || k === 'keyed_store' || k === 'global_load' || k === 'char_code_at' || k === 'string_add') && v.attrs.bail) return 'neutral';
+  if (k === 'keyed_load' || k === 'keyed_store') return keyedBailout(v) ? 'neutral' : 'kill';
+  if ((k === 'named_load' || k === 'global_load' || k === 'char_code_at' || k === 'string_add') && v.attrs.bail) return 'neutral';
   if (k === 'known_call' && v.attrs.bail && v.attrs.work === 'f64.sqrt') return 'neutral';
   // a virtual object's addition guard may mark a prototype (CheckAddition): maps of other objects are not relied on
   if (k === 'addition_guard') return 'transition';

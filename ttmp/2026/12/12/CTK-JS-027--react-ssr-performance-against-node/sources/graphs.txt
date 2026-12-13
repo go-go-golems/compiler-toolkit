@@ -1,0 +1,31 @@
+pushStartGenericElement turbo-pushStartGenericElement-6.json.gz V8.TFEarlyOptimization
+466 LoadFieldByIndex receiver 3 Parameter[2] index 543 ChangeTaggedSignedToInt32 <- 467 LoadElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier]
+226 LoadFieldByIndex receiver 3 Parameter[2] index 548 ChangeTaggedSignedToInt32 <- 225 LoadElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier]
+pushStartGenericElement#32006b0b1007@13 CallProperty1 r3, a0, r5, [4] Call MONOMORPHIC | call_js,jump,bailout_state,untag_float64 | FrameState,Int32Add,TypedStateValues,StoreField,MaybeGrowFastElements,LoadField,CheckMaps,StoreElement,Checkpoint,ChangeTaggedSignedToInt32,ChangeInt31ToTaggedSigned,ChangeUint32ToUint64
+pushStartGenericElement#32006b0b1007@28 ForInEnumerate r3 None | runtime_call | TypedStateValues,Call,FrameState,HeapConstant
+pushStartGenericElement#32006b0b1007@30 ForInPrepare r4-r6, [6] ForIn ForIn:EnumCacheKeysAndIndices | runtime_call | Word32Equal,LoadField,Word32And,CompareMaps,CheckIf,FrameState,Int32Constant,Checkpoint,TypedStateValues
+pushStartGenericElement#32006b0b1007@35 ForInContinue r7, r6 None | generic_compare | Terminate,EffectPhi,Loop,Checkpoint,Phi,Uint32LessThan,TypedStateValues,FrameState
+pushStartGenericElement#32006b0b1007@40 ForInNext r3, r7, r4-r5, [6] ForIn ForIn:EnumCacheKeysAndIndices | runtime_call | TypeGuard,LoadField,ChangeUint32ToUint64,LoadElement,CheckIf,Word64Equal
+pushStartGenericElement#32006b0b1007@66 GetKeyedProperty a1, [11] LoadKeyed MEGAMORPHIC | bailout_state,keyed_load | Word32Equal,Word64Equal,CheckIf,LoadFieldByIndex,LoadField,LoadElement,HeapConstant,ChangeTaggedSignedToInt32
+pushStartGenericElement#32006b0b1007@75 TestEqualStrict r1, [13] CompareOp CompareOp:InternalizedString | generic_compare | Word64Equal
+pushStartGenericElement#32006b0b1007@85 TestEqualStrict r8, [13] CompareOp CompareOp:InternalizedString | generic_compare | Word64Equal
+pushStartGenericElement#32006b0b1007@123 ForInStep r7 None | generic_unary | Int32Add,TypedStateValues,FrameState,Checkpoint
+pushStartGenericElement#32006b0b1007@138 CallProperty1 r3, a0, r5, [17] Call MONOMORPHIC | call_js,jump,bailout_state,untag_float64 | StoreElement,MaybeGrowFastElements,ChangeUint32ToUint64,StoreField,LoadField,ChangeTaggedSignedToInt32,ChangeInt31ToTaggedSigned,Int32Add
+pushStartGenericElement#32006b0b1007@179 CallProperty1 r3, a0, r5, [23] Call MONOMORPHIC | call_js,jump,bailout_state,untag_float64 | StoreElement,MaybeGrowFastElements,ChangeUint32ToUint64,StoreField,LoadField,CheckMaps,TypedStateValues,Checkpoint,ChangeTaggedSignedToInt32,ChangeInt31ToTaggedSigned,FrameState,Int32Add
+exports.createElement turbo-exports.createElement-5.json.gz V8.TFEarlyOptimization
+278 LoadFieldByIndex receiver 3 Parameter[2] index 609 ChangeTaggedSignedToInt32 <- 277 LoadElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier]
+446 LoadFieldByIndex receiver 3 Parameter[2] index 605 ChangeTaggedSignedToInt32 <- 447 LoadElement[tagged base, 16, Signed32, kRepTaggedSigned|kTypeInt32, NoWriteBarrier]
+exports.createElement#2cf627f96817@36 ForInEnumerate r7 None | runtime_call | TypedStateValues,Call,FrameState,HeapConstant
+exports.createElement#2cf627f96817@38 ForInPrepare r8-r10, [0] ForIn ForIn:EnumCacheKeysAndIndices | runtime_call | Int32Constant,Word32Equal,LoadField,Word32And,CompareMaps,CheckIf,Checkpoint,FrameState,TypedStateValues
+exports.createElement#2cf627f96817@43 ForInContinue r11, r10 None | generic_compare | Terminate,EffectPhi,Loop,Checkpoint,Phi,Uint32LessThan,FrameState,TypedStateValues
+exports.createElement#2cf627f96817@48 ForInNext r7, r11, r8-r9, [0] ForIn ForIn:EnumCacheKeysAndIndices | runtime_call | TypeGuard,LoadField,ChangeUint32ToUint64,LoadElement,CheckIf,Word64Equal
+exports.createElement#2cf627f96817@77 TestEqualStrict r12, [8] CompareOp CompareOp:InternalizedString | generic_compare | Word64Equal
+exports.createElement#2cf627f96817@88 TestEqualStrict r12, [9] CompareOp CompareOp:InternalizedString | generic_compare | Word64Equal
+exports.createElement#2cf627f96817@99 TestEqualStrict r12, [10] CompareOp CompareOp:InternalizedString | generic_compare | Word64Equal
+exports.createElement#2cf627f96817@107 GetKeyedProperty a1, [11] LoadKeyed MEGAMORPHIC | runtime_call | Word32Equal,Word64Equal,CheckIf,LoadField,HeapConstant,LoadElement,LoadFieldByIndex,ChangeTaggedSignedToInt32
+exports.createElement#2cf627f96817@117 ForInStep r11 None | generic_unary | Int32Constant,Int32Add,Checkpoint,TypedStateValues,FrameState
+exports.createElement#2cf627f96817@224 ForInEnumerate r7 None | runtime_call | -
+exports.createElement#2cf627f96817@226 ForInPrepare r8-r10, [37] ForIn ForIn:None | runtime_call | -
+exports.createElement#2cf627f96817@231 ForInContinue r11, r10 None | generic_compare | -
+exports.createElement#2cf627f96817@236 ForInNext r7, r11, r8-r9, [37] ForIn ForIn:None | runtime_call | -
+exports.createElement#2cf627f96817@264 ForInStep r11 None | generic_unary | -

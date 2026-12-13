@@ -1,0 +1,20 @@
+// CTK-JS-039. RegExpBuiltinExec owns conversion, lastIndex and construction
+// of the JS result. Only the first raw match of this literal is specialized.
+builtin SSRScanHTML(data: RegExpData, subject: String, start: int32): Object {
+  if (data.flags != 0 || data.captureCount != 1 || start != 0 || !StringEqual(data.source, "[\"'&<>]")) {
+    return RegExpExecRaw(data, subject, start);
+  }
+  const s: String = Flatten(subject);
+  let i: int32 = 0;
+  while (i < s.length) {
+    const c: int32 = SeqCharAt(s, i);
+    if (c == 34 || c == 39 || c == 38 || c == 60 || c == 62) {
+      const bounds: FixedArray = new FixedArray{length: 2};
+      bounds.objects[0] = SmiTag(i);
+      bounds.objects[1] = SmiTag(i + 1);
+      return bounds;
+    }
+    i = i + 1;
+  }
+  return NullConstant();
+}

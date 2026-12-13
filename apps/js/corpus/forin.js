@@ -29,3 +29,16 @@ abc.a = 1;
 abc.b = 2;
 abc.c = 3;
 console.log(entries(derived), deleting(abc), count(abc), count(null), count(undefined), entries('hi'));
+
+// A hidden middle property shadows tail.x. The last holder still contributes
+// its enumerable index and name, even when it is itself the receiver.
+const tail = Object.create(null);
+tail.x = 1;
+tail[3] = 2;
+Object.defineProperty(tail, 'secret', {value: 3});
+tail.visible = 4;
+const middle = Object.create(tail);
+Object.defineProperty(middle, 'x', {value: 5});
+const leaf = Object.create(middle);
+leaf.own = 6;
+console.log(entries(leaf) + '| ' + entries(tail) + '|');

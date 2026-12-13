@@ -1,0 +1,157 @@
+{
+  "stdout": "51078 891038458",
+  "renders": 6,
+  "selected": {
+    "strings": 1,
+    "dispatch": 3,
+    "iteration": 34,
+    "scan": 1,
+    "output": 1
+  },
+  "instructions": 277719188,
+  "bytes": 3632168,
+  "driverPeakKiB": 4170044,
+  "binary": "748af6e93fc44d9d46ef8694d0cb5fed8236f7cdb2e02d3ee727a185ad27d3c9",
+  "costs": {
+    "AllocateJSArray": {
+      "calls": 16411,
+      "inclusiveIr": 2545283
+    },
+    "CallFunction": {
+      "calls": 191404,
+      "inclusiveIr": 394348564
+    },
+    "CollectGarbage": {
+      "calls": 3,
+      "inclusiveIr": 18763256
+    },
+    "exports.createElement#2cf627f96817@107 JSGetKeyed": {
+      "calls": 1200,
+      "inclusiveIr": 405600
+    },
+    "exports.createElement#2cf627f96817@107 SSRGetEnumerated": {
+      "calls": 10824,
+      "inclusiveIr": 1374648
+    },
+    "exports.createElement#2cf627f96817@36 SSREnumerate": {
+      "calls": 7254,
+      "inclusiveIr": 1670374
+    },
+    "exports.createElement#2cf627f96817@38 IterationLength": {
+      "calls": 7254,
+      "inclusiveIr": 130572
+    },
+    "exports.createElement#2cf627f96817@48 IterationNext": {
+      "calls": 13260,
+      "inclusiveIr": 716040
+    },
+    "exports.createElement#2cf627f96817@59 LoadICMiss": {
+      "calls": 2,
+      "inclusiveIr": 1778
+    },
+    "exports.createElement#2cf627f96817@64 CallFunction": {
+      "calls": 2400,
+      "inclusiveIr": 704400
+    },
+    "exports.createElement#2cf627f96817@64 IterationField": {
+      "calls": 10860,
+      "inclusiveIr": 716760
+    },
+    "HasOwnElement": {
+      "calls": 1242,
+      "inclusiveIr": 60858
+    },
+    "HasOwnProperty": {
+      "calls": 7202,
+      "inclusiveIr": 750170
+    },
+    "IterationField": {
+      "calls": 55992,
+      "inclusiveIr": 3695472
+    },
+    "IterationLength": {
+      "calls": 18384,
+      "inclusiveIr": 330912
+    },
+    "IterationLoadData": {
+      "calls": 17142,
+      "inclusiveIr": 1856136
+    },
+    "IterationNext": {
+      "calls": 32814,
+      "inclusiveIr": 1771956
+    },
+    "JSDefineOwn": {
+      "calls": 6,
+      "inclusiveIr": 3732
+    },
+    "JSDefineOwnKeyed": {
+      "calls": 40644,
+      "inclusiveIr": 6584328
+    },
+    "JSGetKeyed": {
+      "calls": 8406,
+      "inclusiveIr": 1865354
+    },
+    "LoadICMiss": {
+      "calls": 13122,
+      "inclusiveIr": 6934130
+    },
+    "miss on .call": {
+      "calls": 9,
+      "inclusiveIr": 8001
+    },
+    "OwnEnumerationKeys": {
+      "calls": 18396,
+      "inclusiveIr": 2030004
+    },
+    "OwnPropertyAttributes": {
+      "calls": 4,
+      "inclusiveIr": 522
+    },
+    "OwnPropertyKeys": {
+      "calls": 7,
+      "inclusiveIr": 6488
+    },
+    "OwnRawValue": {
+      "calls": 34443,
+      "inclusiveIr": 1495547
+    },
+    "pushStartGenericElement#32006b0b1007@28 SSREnumerate": {
+      "calls": 8730,
+      "inclusiveIr": 1912290
+    },
+    "pushStartGenericElement#32006b0b1007@30 IterationLength": {
+      "calls": 8730,
+      "inclusiveIr": 157140
+    },
+    "pushStartGenericElement#32006b0b1007@40 IterationNext": {
+      "calls": 13542,
+      "inclusiveIr": 731268
+    },
+    "pushStartGenericElement#32006b0b1007@51 LoadICMiss": {
+      "calls": 1,
+      "inclusiveIr": 889
+    },
+    "pushStartGenericElement#32006b0b1007@56 IterationField": {
+      "calls": 13542,
+      "inclusiveIr": 893772
+    },
+    "pushStartGenericElement#32006b0b1007@66 IterationLoadData": {
+      "calls": 13542,
+      "inclusiveIr": 1462536
+    },
+    "SetOwnRawValue": {
+      "calls": 237,
+      "inclusiveIr": 20580
+    },
+    "SSREnumerate": {
+      "calls": 18396,
+      "inclusiveIr": 4201828
+    },
+    "SSRGetEnumerated": {
+      "calls": 10824,
+      "inclusiveIr": 1374648
+    }
+  }
+}

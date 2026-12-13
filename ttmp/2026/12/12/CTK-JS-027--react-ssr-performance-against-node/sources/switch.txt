@@ -1,0 +1,99 @@
+translate getChildFormatContext#0f67a7df40d2@8 %9 = str "noscript"
+translate getChildFormatContext#0f67a7df40d2@10 %10 = strict_eq %a1, %9, slot=3
+speculate-whole getChildFormatContext#0f67a7df40d2@8 %17 = string_constant "noscript"
+speculate-whole getChildFormatContext#0f67a7df40d2@10 %18 = generic_compare strict_eq %a1, %17
+speculate-whole getChildFormatContext#0f67a7df40d2@8 %281 = string_constant "noscript"
+speculate-whole getChildFormatContext#0f67a7df40d2@10 %282 = generic_compare strict_eq %a1, %281
+lower getChildFormatContext#0f67a7df40d2@8 %194 = i64.const 273553
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2362 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2417 offset=8 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2430 offset=16 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2445 offset=24 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 %195 = call GenericStrictEqual(%2417, %194)
+lower getChildFormatContext#0f67a7df40d2@10 %2278 = i64.load %2179 offset=8 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 %2280 = i64.load %2179 offset=24 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@8 %1533 = i64.const 273553
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2413 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2419 offset=8 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2436 offset=16 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2510 offset=24 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 %1534 = call GenericStrictEqual(%2419, %1533)
+lower getChildFormatContext#0f67a7df40d2@10 %2326 = i64.load %2179 offset=8 align=8 volatile
+lower getChildFormatContext#0f67a7df40d2@10 %2328 = i64.load %2179 offset=24 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@8 %194 = i64.const 273553
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2362 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2417 offset=8 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2430 offset=16 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2445 offset=24 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 %195 = call GenericStrictEqual(%2417, %194)
+inline getChildFormatContext#0f67a7df40d2@10 %2278 = i64.load %2179 offset=8 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 %2280 = i64.load %2179 offset=24 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@8 %1533 = i64.const 273553
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2413 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2419 offset=8 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2436 offset=16 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2510 offset=24 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 %1534 = call GenericStrictEqual(%2419, %1533)
+inline getChildFormatContext#0f67a7df40d2@10 %2326 = i64.load %2179 offset=8 align=8 volatile
+inline getChildFormatContext#0f67a7df40d2@10 %2328 = i64.load %2179 offset=24 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@8 %194 = i64.const 273553
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2362 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2417 offset=8 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2430 offset=16 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2445 offset=24 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 %195 = call GenericStrictEqual(%2417, %194)
+simplify getChildFormatContext#0f67a7df40d2@10 %2278 = i64.load %2179 offset=8 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 %2280 = i64.load %2179 offset=24 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@8 %1533 = i64.const 273553
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2413 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2419 offset=8 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2436 offset=16 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2510 offset=24 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 %1534 = call GenericStrictEqual(%2419, %1533)
+simplify getChildFormatContext#0f67a7df40d2@10 %2326 = i64.load %2179 offset=8 align=8 volatile
+simplify getChildFormatContext#0f67a7df40d2@10 %2328 = i64.load %2179 offset=24 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@8 %194 = i64.const 273553
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2362 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2417 offset=8 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2430 offset=16 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2445 offset=24 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 %195 = call GenericStrictEqual(%2417, %194)
+gvn getChildFormatContext#0f67a7df40d2@10 %2278 = i64.load %2179 offset=8 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 %2280 = i64.load %2179 offset=24 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@8 %1533 = i64.const 273553
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2413 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2419 offset=8 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2436 offset=16 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 i64.store %2179, %2510 offset=24 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 %1534 = call GenericStrictEqual(%2419, %1533)
+gvn getChildFormatContext#0f67a7df40d2@10 %2326 = i64.load %2179 offset=8 align=8 volatile
+gvn getChildFormatContext#0f67a7df40d2@10 %2328 = i64.load %2179 offset=24 align=8 volatile
+V8.TFEarlyOptimization 324 CheckInternalizedString [(367, 'CheckedTaggedToTaggedPointer[FeedbackSource(INVALID)]')]
+V8.TFEarlyOptimization 104 Word64Equal [(324, 'CheckInternalizedString'), (103, 'HeapConstant[0x12f6167acb41 <String[4]: #html>]')]
+V8.TFEarlyOptimization 98 Word64Equal [(324, 'CheckInternalizedString'), (97, 'HeapConstant[0x236a8a3466d1 <String[4]: #head>]')]
+V8.TFEarlyOptimization 92 Word64Equal [(324, 'CheckInternalizedString'), (91, 'HeapConstant[0x3ab2d5b91031 <String[2]: #tr>]')]
+V8.TFEarlyOptimization 86 Word64Equal [(324, 'CheckInternalizedString'), (85, 'HeapConstant[0x3ab2d5b95779 <String[8]: #colgroup>]')]
+V8.TFEarlyOptimization 81 Word64Equal [(324, 'CheckInternalizedString'), (80, 'HeapConstant[0x3ab2d5b95761 <String[5]: #tfoot>]')]
+V8.TFEarlyOptimization 75 Word64Equal [(324, 'CheckInternalizedString'), (74, 'HeapConstant[0x3ab2d5b91079 <String[5]: #tbody>]')]
+V8.TFEarlyOptimization 69 Word64Equal [(324, 'CheckInternalizedString'), (68, 'HeapConstant[0x3ab2d5b91019 <String[5]: #thead>]')]
+V8.TFEarlyOptimization 63 Word64Equal [(324, 'CheckInternalizedString'), (62, 'HeapConstant[0x38fb4080ff01 <String[5]: #table>]')]
+V8.TFEarlyOptimization 57 Word64Equal [(324, 'CheckInternalizedString'), (56, 'HeapConstant[0x3ab2d5b95741 <String[13]: #foreignObject>]')]
+V8.TFEarlyOptimization 51 Word64Equal [(324, 'CheckInternalizedString'), (50, 'HeapConstant[0x3ab2d5b95729 <String[4]: #math>]')]
+V8.TFEarlyOptimization 45 Word64Equal [(324, 'CheckInternalizedString'), (44, 'HeapConstant[0x3ab2d5b95711 <String[7]: #picture>]')]
+V8.TFEarlyOptimization 39 Word64Equal [(324, 'CheckInternalizedString'), (38, 'HeapConstant[0x3ab2d5b92659 <String[3]: #svg>]')]
+V8.TFEarlyOptimization 33 Word64Equal [(324, 'CheckInternalizedString'), (32, 'HeapConstant[0x38fb4080eee9 <String[6]: #select>]')]
+V8.TFEarlyOptimization 25 Word64Equal [(324, 'CheckInternalizedString'), (24, 'HeapConstant[0x3ab2d5b956f9 <String[8]: #noscript>]')]
+0x13117d 0 9942
+cfn=(1160)
+calls=9942 0x329e0 0
+0x13117d 0 904722
+0x131182 0 9942
+0x131187 0 9942
+0x13118c 0 9942
+0x131199 0 9942
+cfn=(1160)
+calls=9942 0x329e0 0
+0x131199 0 904722
+0x13119e 0 9942
+0x1311a3 0 9942
+0x1311a8 0 9942

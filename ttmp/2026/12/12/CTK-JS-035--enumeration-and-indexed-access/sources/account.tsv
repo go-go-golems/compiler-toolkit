@@ -1,0 +1,127 @@
+base	{}	432447193	2896952	51078 891038458
+dispatch	{'dispatch': 3}	431377426	2896952	51078 891038458
+self	pushStartInstance#direct	3498767	2925227	-573540
+self	pushAttribute#direct	2331304	2038646	-292658
+self	getChildFormatContext#direct	3522345	3318766	-203579
+self	_dl_new_object	938	954	16
+self	0x000000000025e370	12	0	-12
+self	0x000000000025e990	0	12	12
+self	strcmp	15497	15487	-10
+self	0x000000000516d390	4	0	-4
+self	0x000000000516d9b0	0	4	4
+self	__strrchr_avx2	100	104	4
+calls	0x000000000025e370	(below main)	1	0	-1
+calls	0x000000000025e990	(below main)	0	1	1
+calls	_dl_call_fini	0x000000000516d390	1	0	-1
+calls	_dl_call_fini	0x000000000516d9b0	0	1	1
+calls	ctkw_tail_invoke	0x000000000025e370	1	0	-1
+calls	ctkw_tail_invoke	0x000000000025e990	0	1	1
+calls	(below main)	CallFunction	1	1	0
+calls	(below main)	CreateClosure	1	1	0
+calls	(below main)	__libc_start_main@@GLIBC_2.34	1	1	0
+calls	(below main)	_setjmp	1	1	0
+indexed+dispatch+output+scan	{'dispatch': 3, 'indexed': 14, 'scan': 1, 'output': 1}	377307951	2897176	51078 891038458
+self	RegExpMatchAt	17068852	610478	-16458374
+self	SetElement	10950942	1033365	-9917577
+self	SetInheritedElement	10125882	987831	-9138051
+self	SSROutputPush	0	6343189	6343189
+self	AddElement	8664404	3195878	-5468526
+self	__memset_avx2_unaligned_erms	24733672	20320372	-4413300
+self	ArrayPrototypePush	4249876	1406	-4248470
+self	FastElementStore	8236088	4955762	-3280326
+self	RegExpExecRaw	2601690	94207	-2507483
+self	AllocateWords	2754056	270314	-2483742
+calls	RegExpExecRaw	RegExpMatchAt	84651	1241	-83410
+calls	AddElement	FastElementStore	120685	42582	-78103
+calls	ArrayPrototypePush	SetElement	78122	19	-78103
+calls	SetElement	AddElement	86546	8443	-78103
+calls	SetElement	SetInheritedElement	86546	8443	-78103
+calls	CallFunction	ArrayPrototypePush	46874	0	-46874
+calls	CallFunction	SSROutputPush	0	46874	46874
+calls	CollectGarbage	EvacuateSlot	175209	129160	-46049
+calls	RegExpBuiltinExec	RegExpExecRaw	13279	0	-13279
+calls	RegExpBuiltinExec	SSRScanHTML	0	13279	13279
+indexed	{'indexed': 14}	429905960	2897032	51078 891038458
+self	GetProperty	13936816	12920614	-1016202
+self	SSRGetEnumerated	0	736032	736032
+self	PropertyValue	4245136	3790528	-454608
+self	JSGetKeyed	1377791	966479	-411312
+self	Internalize	3573568	3227200	-346368
+self	IndexOfKey	7513371	7221123	-292248
+self	OwnRawValue	2253366	1961118	-292248
+self	ToName	1970625	1700025	-270600
+self	StringHashField	8278504	8072848	-205656
+self	exports.createElement#call	11305133	11315957	10824
+calls	GetProperty	IndexOfKey	130753	119929	-10824
+calls	GetProperty	PropertyValue	97430	86606	-10824
+calls	IndexOfKey	StringHashField	278112	267288	-10824
+calls	JSGetKeyed	GetProperty	31583	20759	-10824
+calls	JSGetKeyed	ToName	31583	20759	-10824
+calls	OwnRawValue	LoadField	48003	37179	-10824
+calls	PropertyValue	OwnRawValue	97436	86612	-10824
+calls	SSRGetEnumerated	LoadField	0	10824	10824
+calls	ToName	Internalize	78825	68001	-10824
+calls	exports.createElement#call	JSGetKeyed	12024	1200	-10824
+output	{'output': 1}	406761501	2897032	51078 891038458
+self	SetElement	10950942	1033365	-9917577
+self	SetInheritedElement	10125882	987831	-9138051
+self	SSROutputPush	0	6343189	6343189
+self	AddElement	8664404	3195878	-5468526
+self	ArrayPrototypePush	4249876	1406	-4248470
+self	FastElementStore	8236088	4955762	-3280326
+self	GrowFastElements	7987560	8125488	137928
+self	EvacuateSlot	5715432	5578465	-136967
+self	__memset_avx2_unaligned_erms	24733672	24828152	94480
+self	__memcpy_avx_unaligned_erms	1278323	1244844	-33479
+calls	AddElement	FastElementStore	120685	42582	-78103
+calls	ArrayPrototypePush	SetElement	78122	19	-78103
+calls	SetElement	AddElement	86546	8443	-78103
+calls	SetElement	SetInheritedElement	86546	8443	-78103
+calls	CallFunction	ArrayPrototypePush	46874	0	-46874
+calls	CallFunction	SSROutputPush	0	46874	46874
+calls	CollectGarbage	EvacuateSlot	175209	171042	-4167
+calls	EvacuateSlot	ctkw_memory_copy	20917	20532	-385
+calls	0x0000000004843400	__memcpy_avx_unaligned_erms	42864	42481	-383
+calls	ctkw_memory_copy	0x0000000004843400	42864	42481	-383
+props	{'props': 6}	450466487	2892856	51078 891038458
+self	GenericStrictEqual	20326278	29531418	9205140
+self	FillMapCell	52173	3791929	3739756
+self	StringEqual	7212260	10624268	3412008
+self	createFormatContext#direct	11033	2166939	2155906
+self	getChildFormatContext#direct	3522345	3019808	-502537
+self	renderElement#direct	13806668	13816625	9957
+self	DefineICMiss	132994	128303	-4691
+self	EvacuateImageSlot	1178487	1174747	-3740
+self	UpdateLoadIC	5509024	5512035	3011
+self	pushStartInstance#direct	3498767	3500847	2080
+calls	getChildFormatContext#direct	GenericStrictEqual	0	139350	139350
+calls	GenericStrictEqual	StringEqual	258330	394998	136668
+calls	getChildFormatContext#direct	FillMapCell	1	9942	9941
+calls	getChildFormatContext#direct	createFormatContext#direct	24	7266	7242
+calls	CollectGarbage	EvacuateImageSlot	49740	49635	-105
+calls	GetProperty	IndexOfKey	130753	130772	19
+calls	GetProperty	PropertyValue	97430	97449	19
+calls	LoadICMiss	GetProperty	48325	48344	19
+calls	LoadICMiss	UpdateLoadIC	48325	48344	19
+calls	OwnRawValue	LoadField	48003	48022	19
+scan	{'scan': 1}	406655062	2897024	51078 891038458
+self	RegExpMatchAt	17068852	610478	-16458374
+self	__memset_avx2_unaligned_erms	24733672	20225885	-4507787
+self	RegExpExecRaw	2601690	94207	-2507483
+self	AllocateWords	2754056	270313	-2483743
+self	SSRScanHTML	0	2443135	2443135
+self	EvacuateSlot	5715432	4366122	-1349310
+self	CollectGarbage	2076260	1595933	-480327
+self	EvacuateImageSlot	1178487	942820	-235667
+self	StringEqual	7212260	7429742	217482
+self	__memcpy_avx_unaligned_erms	1278323	1129525	-148798
+calls	RegExpExecRaw	RegExpMatchAt	84651	1241	-83410
+calls	CollectGarbage	EvacuateSlot	175209	134742	-40467
+calls	RegExpBuiltinExec	RegExpExecRaw	13279	0	-13279
+calls	RegExpBuiltinExec	SSRScanHTML	0	13279	13279
+calls	SSRScanHTML	StringEqual	0	12076	12076
+calls	0x0000000004843320	__memset_avx2_unaligned_erms	88954	76896	-12058
+calls	ctkw_memory_fill	0x0000000004843320	88954	76896	-12058
+calls	AllocateWords	ctkw_memory_fill	13318	1261	-12057
+calls	RegExpExecRaw	AllocateWords	13284	1227	-12057
+calls	RegExpExecRaw	Flatten	13279	1222	-12057

@@ -1,0 +1,30 @@
+// IterationNext already read the name at this position of the saved map
+// (or produced undefined for a deleted key). OwnEnumerationKeys certified
+// that every descriptor was an enumerable string data field. A matching map
+// still has those names and locations, but Double may have become Tagged.
+builtin IterationStableField(receiver: Object, key: Object, position: Object, snapshot: Object): Object {
+  if (Is<HeapObject>(receiver) && UnsafeCast<HeapObject>(receiver).map == snapshot && key != UndefinedConstant()) {
+    const m: Map = UnsafeCast<Map>(snapshot);
+    return SmiTag(DescriptorDetails(m.descriptors, SmiUntag(UnsafeCast<Smi>(position))));
+  }
+  return IterationField(receiver, key, position);
+}
+
+// Positive evidence of an own data field at this instant. The enumeration
+// ordinal is only a hint (non-enumerables and symbols occupy descriptors).
+builtin IterationField(receiver: Object, key: Object, position: Object): Object {
+  if (Is<JSObject>(receiver) && Is<Smi>(position)) {
+    const o: JSObject = UnsafeCast<JSObject>(receiver);
+    const m: Map = o.map;
+    const i: int32 = SmiUntag(UnsafeCast<Smi>(position));
+    if (!MapIsDictionary(m) && i >= 0 && i < m.ownDescriptors) {
+      if (DescriptorKey(m.descriptors, i) == key) {
+        const details: int32 = DescriptorDetails(m.descriptors, i);
+        if (DetailsIsField(details) && !DetailsIsAccessor(details)) {
+          return SmiTag(details);
+        }
+      }
+    }
+  }
+  return TheHoleConstant();
+}

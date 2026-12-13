@@ -1,0 +1,245 @@
+ Percent |	Source code & Disassembly of react-ssr200.so for cycles:u (206 samples, percent: local period)
+--------------------------------------------------------------------------------------------------------------
+         :
+         :
+         :
+         : 3     Disassembly of section .text:
+         :
+         : 5     00000000000329e0 <GenericStrictEqual>:
+    5.32 :   329e0:  push   %rbx
+    0.49 :   329e1:  push   %rbp
+    0.00 :   329e2:  sub    $0x8,%rsp
+    0.98 :   329e6:  mov    %rdi,%rax
+    0.00 :   329e9:  and    $0x1,%rax
+    0.00 :   329ed:  test   %rax,%rax
+    0.00 :   329f0:  je     32a7a <GenericStrictEqual+0x9a>
+    0.00 :   329f6:  mov    %edi,%edx
+    3.40 :   329f8:  lea    -0x1(%rdx),%eax
+    0.00 :   329fb:  mov    (%r15,%rax,1),%rax
+    5.84 :   329ff:  cmp    $0x59,%rax
+    0.00 :   32a03:  jne    32aeb <GenericStrictEqual+0x10b>
+    0.00 :   32a09:  mov    %rsi,%rax
+    0.00 :   32a0c:  and    $0x1,%rax
+    0.00 :   32a10:  test   %rax,%rax
+    0.00 :   32a13:  je     32a4e <GenericStrictEqual+0x6e>
+    0.00 :   32a15:  mov    %esi,%ecx
+    0.00 :   32a17:  lea    -0x1(%rcx),%eax
+    0.00 :   32a1a:  mov    (%r15,%rax,1),%rax
+    0.00 :   32a1e:  cmp    $0x59,%rax
+    0.00 :   32a22:  jne    32aeb <GenericStrictEqual+0x10b>
+    0.00 :   32a28:  movsd  0x7(%r15,%rdx,1),%xmm1
+    0.00 :   32a2f:  movsd  0x7(%r15,%rcx,1),%xmm0
+    0.00 :   32a36:  ucomisd %xmm0,%xmm1
+    0.00 :   32a3a:  sete   %al
+    0.00 :   32a3d:  setnp  %r11b
+    0.00 :   32a41:  and    %r11b,%al
+    0.00 :   32a44:  movzbl %al,%eax
+    0.00 :   32a47:  add    $0x8,%rsp
+    0.00 :   32a4b:  pop    %rbp
+    0.00 :   32a4c:  pop    %rbx
+    0.00 :   32a4d:  ret
+    0.00 :   32a4e:  movsd  0x7(%r15,%rdx,1),%xmm1
+    0.00 :   32a55:  sar    $0x20,%rsi
+    0.00 :   32a59:  mov    %esi,%eax
+    0.00 :   32a5b:  xorps  %xmm0,%xmm0
+    0.00 :   32a5e:  cvtsi2sd %eax,%xmm0
+    0.00 :   32a62:  ucomisd %xmm0,%xmm1
+    0.00 :   32a66:  sete   %al
+    0.00 :   32a69:  setnp  %r11b
+    0.00 :   32a6d:  and    %r11b,%al
+    0.00 :   32a70:  movzbl %al,%eax
+    0.00 :   32a73:  add    $0x8,%rsp
+    0.00 :   32a77:  pop    %rbp
+    0.00 :   32a78:  pop    %rbx
+    0.00 :   32a79:  ret
+    0.00 :   32a7a:  mov    %rsi,%rax
+    0.00 :   32a7d:  and    $0x1,%rax
+    0.00 :   32a81:  test   %rax,%rax
+    0.00 :   32a84:  je     32adb <GenericStrictEqual+0xfb>
+    0.00 :   32a86:  mov    %esi,%ecx
+    0.00 :   32a88:  lea    -0x1(%rcx),%eax
+    0.00 :   32a8b:  mov    (%r15,%rax,1),%rax
+    0.00 :   32a8f:  cmp    $0x59,%rax
+    0.00 :   32a93:  je     32aaf <GenericStrictEqual+0xcf>
+    0.00 :   32a95:  jmp    32aeb <GenericStrictEqual+0x10b>
+    0.00 :   32a97:  ucomisd %xmm0,%xmm1
+    0.00 :   32a9b:  sete   %al
+    0.00 :   32a9e:  setnp  %r11b
+    0.00 :   32aa2:  and    %r11b,%al
+    0.00 :   32aa5:  movzbl %al,%eax
+    0.00 :   32aa8:  add    $0x8,%rsp
+    0.00 :   32aac:  pop    %rbp
+    0.00 :   32aad:  pop    %rbx
+    0.00 :   32aae:  ret
+    0.00 :   32aaf:  sar    $0x20,%rdi
+    0.00 :   32ab3:  mov    %edi,%eax
+    0.00 :   32ab5:  xorps  %xmm1,%xmm1
+    0.00 :   32ab8:  cvtsi2sd %eax,%xmm1
+    0.00 :   32abc:  movsd  0x7(%r15,%rcx,1),%xmm0
+    0.00 :   32ac3:  ucomisd %xmm0,%xmm1
+    0.00 :   32ac7:  sete   %al
+    0.00 :   32aca:  setnp  %r11b
+    0.00 :   32ace:  and    %r11b,%al
+    0.00 :   32ad1:  movzbl %al,%eax
+    0.00 :   32ad4:  add    $0x8,%rsp
+    0.00 :   32ad8:  pop    %rbp
+    0.00 :   32ad9:  pop    %rbx
+    0.00 :   32ada:  ret
+    0.00 :   32adb:  cmp    %rsi,%rdi
+    0.00 :   32ade:  sete   %al
+    0.00 :   32ae1:  movzbl %al,%eax
+    0.00 :   32ae4:  add    $0x8,%rsp
+    0.00 :   32ae8:  pop    %rbp
+    0.00 :   32ae9:  pop    %rbx
+    0.00 :   32aea:  ret
+    1.94 :   32aeb:  mov    %rdi,%rax
+    0.00 :   32aee:  and    $0x1,%rax
+    0.00 :   32af2:  test   %rax,%rax
+    0.00 :   32af5:  je     32b10 <GenericStrictEqual+0x130>
+    0.00 :   32af7:  mov    %edi,%eax
+    0.98 :   32af9:  lea    -0x1(%rax),%eax
+    2.90 :   32afc:  mov    (%r15,%rax,1),%rdx
+    0.00 :   32b00:  mov    $0x1,%ecx
+    0.00 :   32b05:  xor    %eax,%eax
+    3.90 :   32b07:  cmp    $0x59,%rdx
+    0.99 :   32b0b:  cmove  %ecx,%eax
+    1.46 :   32b0e:  jmp    32b15 <GenericStrictEqual+0x135>
+    0.00 :   32b10:  mov    $0x1,%eax
+    0.48 :   32b15:  test   %eax,%eax
+    0.00 :   32b17:  jne    32b1d <GenericStrictEqual+0x13d>
+    4.87 :   32b19:  xor    %eax,%eax
+    0.97 :   32b1b:  jmp    32b47 <GenericStrictEqual+0x167>
+    0.00 :   32b1d:  mov    %rsi,%rax
+    0.00 :   32b20:  and    $0x1,%rax
+    0.00 :   32b24:  test   %rax,%rax
+    0.00 :   32b27:  je     32b42 <GenericStrictEqual+0x162>
+    0.00 :   32b29:  mov    %esi,%eax
+    0.00 :   32b2b:  lea    -0x1(%rax),%eax
+    0.00 :   32b2e:  mov    (%r15,%rax,1),%rdx
+    0.00 :   32b32:  mov    $0x1,%ecx
+    0.00 :   32b37:  xor    %eax,%eax
+    0.00 :   32b39:  cmp    $0x59,%rdx
+    0.00 :   32b3d:  cmove  %ecx,%eax
+    0.00 :   32b40:  jmp    32b47 <GenericStrictEqual+0x167>
+    0.00 :   32b42:  mov    $0x1,%eax
+    0.00 :   32b47:  test   %eax,%eax
+    0.00 :   32b49:  jne    32bcf <GenericStrictEqual+0x1ef>
+    0.00 :   32b4f:  mov    %rdi,%rax
+    0.00 :   32b52:  and    $0x1,%rax
+    0.00 :   32b56:  test   %rax,%rax
+    0.00 :   32b59:  je     32b79 <GenericStrictEqual+0x199>
+    0.00 :   32b5b:  mov    %edi,%eax
+    0.00 :   32b5d:  lea    -0x1(%rax),%eax
+    3.38 :   32b60:  mov    (%r15,%rax,1),%rax
+    2.43 :   32b64:  mov    %eax,%eax
+    1.44 :   32b66:  mov    0x7(%r15,%rax,1),%eax
+   18.53 :   32b6b:  lea    -0x3(%rax),%eax
+    2.91 :   32b6e:  cmp    $0x5,%eax
+    3.84 :   32b71:  setbe  %al
+    3.40 :   32b74:  movzbl %al,%eax
+    4.38 :   32b77:  jmp    32b7b <GenericStrictEqual+0x19b>
+    0.00 :   32b79:  xor    %eax,%eax
+    0.00 :   32b7b:  test   %eax,%eax
+    0.00 :   32b7d:  jne    32b83 <GenericStrictEqual+0x1a3>
+    0.49 :   32b7f:  xor    %eax,%eax
+    0.00 :   32b81:  jmp    32baf <GenericStrictEqual+0x1cf>
+    4.78 :   32b83:  mov    %rsi,%rax
+    0.00 :   32b86:  and    $0x1,%rax
+    0.00 :   32b8a:  test   %rax,%rax
+    0.00 :   32b8d:  je     32bad <GenericStrictEqual+0x1cd>
+    0.00 :   32b8f:  mov    %esi,%eax
+    0.00 :   32b91:  lea    -0x1(%rax),%eax
+    0.00 :   32b94:  mov    (%r15,%rax,1),%rax
+    0.99 :   32b98:  mov    %eax,%eax
+    0.49 :   32b9a:  mov    0x7(%r15,%rax,1),%eax
+    4.85 :   32b9f:  lea    -0x3(%rax),%eax
+    0.00 :   32ba2:  cmp    $0x5,%eax
+    1.45 :   32ba5:  setbe  %al
+    0.48 :   32ba8:  movzbl %al,%eax
+    1.96 :   32bab:  jmp    32baf <GenericStrictEqual+0x1cf>
+    0.00 :   32bad:  xor    %eax,%eax
+    0.00 :   32baf:  test   %eax,%eax
+    0.00 :   32bb1:  jne    32bc3 <GenericStrictEqual+0x1e3>
+    0.00 :   32bb3:  cmp    %rsi,%rdi
+    0.00 :   32bb6:  sete   %al
+    0.00 :   32bb9:  movzbl %al,%eax
+    0.00 :   32bbc:  add    $0x8,%rsp
+    0.00 :   32bc0:  pop    %rbp
+    0.49 :   32bc1:  pop    %rbx
+    0.00 :   32bc2:  ret
+    1.95 :   32bc3:  call   776b0 <StringEqual>
+    0.48 :   32bc8:  add    $0x8,%rsp
+    4.39 :   32bcc:  pop    %rbp
+    2.35 :   32bcd:  pop    %rbx
+    0.00 :   32bce:  ret
+    0.00 :   32bcf:  mov    %rdi,%rax
+    0.00 :   32bd2:  and    $0x1,%rax
+    0.00 :   32bd6:  test   %rax,%rax
+    0.00 :   32bd9:  je     32c32 <GenericStrictEqual+0x252>
+    0.00 :   32bdb:  mov    %edi,%ecx
+    0.00 :   32bdd:  lea    -0x1(%rcx),%eax
+    0.00 :   32be0:  mov    (%r15,%rax,1),%rax
+    0.00 :   32be4:  cmp    $0x59,%rax
+    0.00 :   32be8:  je     32c29 <GenericStrictEqual+0x249>
+    0.00 :   32bea:  mov    $0x6,%eax
+    0.00 :   32bef:  mov    %eax,0x273513(%rip)        # 2a6108 <__ctkw_ctx+0x88>
+    0.00 :   32bf5:  mov    $0x23351,%ebp
+    0.00 :   32bfa:  mov    $0x2,%ebx
+    0.00 :   32bff:  mov    $0x234a1,%esi
+    0.00 :   32c04:  mov    %rbx,%rdi
+    0.00 :   32c07:  call   10b80 <WriteRaw>
+    0.00 :   32c0c:  mov    %rbx,%rdi
+    0.00 :   32c0f:  mov    %rbp,%rsi
+    0.00 :   32c12:  call   10b80 <WriteRaw>
+    0.00 :   32c17:  mov    $0x2281,%esi
+    0.00 :   32c1c:  mov    %rbx,%rdi
+    0.00 :   32c1f:  call   10b80 <WriteRaw>
+    0.00 :   32c24:  jmp    32cc7 <GenericStrictEqual+0x2e7>
+    0.00 :   32c29:  movsd  0x7(%r15,%rcx,1),%xmm1
+    0.00 :   32c30:  jmp    32c3f <GenericStrictEqual+0x25f>
+    0.00 :   32c32:  sar    $0x20,%rdi
+    0.00 :   32c36:  mov    %edi,%eax
+    0.00 :   32c38:  xorps  %xmm1,%xmm1
+    0.00 :   32c3b:  cvtsi2sd %eax,%xmm1
+    0.00 :   32c3f:  mov    %rsi,%rax
+    0.00 :   32c42:  and    $0x1,%rax
+    0.00 :   32c46:  test   %rax,%rax
+    0.00 :   32c49:  je     32cb5 <GenericStrictEqual+0x2d5>
+    0.00 :   32c4b:  mov    %esi,%ecx
+    0.00 :   32c4d:  lea    -0x1(%rcx),%eax
+    0.00 :   32c50:  mov    (%r15,%rax,1),%rax
+    0.00 :   32c54:  cmp    $0x59,%rax
+    0.00 :   32c58:  je     32c96 <GenericStrictEqual+0x2b6>
+    0.00 :   32c5a:  mov    $0x6,%eax
+    0.00 :   32c5f:  mov    %eax,0x2734a3(%rip)        # 2a6108 <__ctkw_ctx+0x88>
+    0.00 :   32c65:  mov    $0x23351,%ebp
+    0.00 :   32c6a:  mov    $0x2,%ebx
+    0.00 :   32c6f:  mov    $0x234a1,%esi
+    0.00 :   32c74:  mov    %rbx,%rdi
+    0.00 :   32c77:  call   10b80 <WriteRaw>
+    0.00 :   32c7c:  mov    %rbx,%rdi
+    0.00 :   32c7f:  mov    %rbp,%rsi
+    0.00 :   32c82:  call   10b80 <WriteRaw>
+    0.00 :   32c87:  mov    $0x2281,%esi
+    0.00 :   32c8c:  mov    %rbx,%rdi
+    0.00 :   32c8f:  call   10b80 <WriteRaw>
+    0.00 :   32c94:  jmp    32cc7 <GenericStrictEqual+0x2e7>
+    0.00 :   32c96:  movsd  0x7(%r15,%rcx,1),%xmm0
+    0.00 :   32c9d:  ucomisd %xmm0,%xmm1
+    0.00 :   32ca1:  sete   %al
+    0.00 :   32ca4:  setnp  %r11b
+    0.00 :   32ca8:  and    %r11b,%al
+    0.00 :   32cab:  movzbl %al,%eax
+    0.00 :   32cae:  add    $0x8,%rsp
+    0.00 :   32cb2:  pop    %rbp
+    0.00 :   32cb3:  pop    %rbx
+    0.00 :   32cb4:  ret
+    0.00 :   32cb5:  sar    $0x20,%rsi
+    0.00 :   32cb9:  mov    %esi,%eax
+    0.00 :   32cbb:  xorps  %xmm0,%xmm0
+    0.00 :   32cbe:  cvtsi2sd %eax,%xmm0
+    0.00 :   32cc2:  jmp    32a97 <GenericStrictEqual+0xb7>
+    0.00 :   32cc7:  and    $0xfffffffffffffff0,%rsp
+    0.00 :   32ccb:  mov    $0x1,%edi
+    0.00 :   32cd0:  call   8060 <ctkw_trap@plt>
+    0.00 :   32cd5:  ud2

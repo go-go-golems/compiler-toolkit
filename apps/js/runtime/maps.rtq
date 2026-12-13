@@ -606,18 +606,23 @@ builtin MakePrototypeMap(o: JSObject): Map {
   return r;
 }
 
+// Only a private prototype map can own information about one object.
+builtin EnsurePrototypeInfo(m: Map): PrototypeInfo {
+  let info: Object = m.prototypeInfo;
+  if (info == UndefinedConstant()) {
+    info = new PrototypeInfo{objectCreateMap: UndefinedConstant(), noEnumerableNames: UndefinedConstant()};
+    m.prototypeInfo = info;
+  }
+  return UnsafeCast<PrototypeInfo>(info);
+}
+
 // the map of the objects Object.create(proto) makes: cached in proto's PrototypeInfo
 builtin ObjectCreateMap(proto: JSObject): Map {
   const m: Map = MakePrototypeMap(proto);
   if (IsRootMap(m)) {
     return NewObjectMap(proto, 4);
   }
-  let info: Object = m.prototypeInfo;
-  if (info == UndefinedConstant()) {
-    info = new PrototypeInfo{objectCreateMap: UndefinedConstant(), validityCell: UndefinedConstant()};
-    m.prototypeInfo = info;
-  }
-  const pi: PrototypeInfo = UnsafeCast<PrototypeInfo>(info);
+  const pi: PrototypeInfo = EnsurePrototypeInfo(m);
   if (pi.objectCreateMap == UndefinedConstant()) {
     pi.objectCreateMap = NewObjectMap(proto, 4);
   }

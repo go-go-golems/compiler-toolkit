@@ -1,6 +1,6 @@
 const N = 3000;
 // a method's holder goes to dictionary mode (a property deleted, then more than 128 added) between calls of a hot loop's
-// function and in the middle of the loop: the prototype constant's claim refuses a dictionary-mode holder
+// function and in the middle of the loop. Replacing the dictionary method must invalidate its old target.
 function K(v) { this.v = v; }
 K.prototype.get = function () { return this.v; };
 K.prototype.tmp = 1;

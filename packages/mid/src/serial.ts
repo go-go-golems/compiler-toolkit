@@ -13,6 +13,7 @@
 
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { ARG_TYPE, Mid, typedParams } from './ir.ts';
+import { requireStandardMid } from './verify.ts';
 import type { MidIR, MidType } from './ir.ts';
 import type { WasmModule } from './module.ts';
 import { v128 } from './simd.ts';
@@ -92,6 +93,7 @@ function rpo(n: number, succs: (b: number) => number[]): number[] {
 /** a module in mid, with its description, as text */
 export function writeMid(module: WasmModule, ir: ModuleOf<MidIR>): string {
   const fns = ir.fns.map(fn => {
+    requireStandardMid(fn);
     const ids = new Map<Value, number>();
     fn.params.forEach((p: Value) => ids.set(p, ids.size));
     const blocks = fn.blocks as Block[];

@@ -1,0 +1,14 @@
+workspace	files	toolkit	mid	mid_type_only	backend	wasm
+apps/c	32	4	8	3	2	7
+apps/gb	30	11	0	0	0	0
+apps/js	40	20	14	3	3	3
+apps/query	24	9	0	0	0	0
+apps/tensor	14	8	0	0	0	0
+apps/typed	35	16	0	0	0	0
+apps/wasm	24	5	19	2	7	0
+apps/workbench	11	2	3	1	2	3
+packages/backend	66	49	33	4	0	0
+packages/mid	34	25	0	0	0	0
+packages/rv32	17	0	0	0	0	0
+packages/toolkit	17	0	0	0	0	0
+packages/workbench	17	0	0	0	0	0

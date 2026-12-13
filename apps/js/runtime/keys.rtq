@@ -173,6 +173,66 @@ macro ListHasKey(list: JSArray, key: Name): bool {
   return false;
 }
 
+// The caller has checked that this is the last prototype. Named changes
+// invalidate its proof in ShapeChanged. Indexed writes can bypass that hook,
+// so require empty element storage on every hit. String wrappers have virtual
+// indices and use the general enumeration below.
+transitioning builtin EmptyEnumerableParent(parent: JSObject): bool {
+  const plain: bool = FastCapacity(parent) == 0 && WrappedString(parent) == NullConstant();
+  const info: Object = parent.map.prototypeInfo;
+  if (plain && info != UndefinedConstant() && UnsafeCast<PrototypeInfo>(info).noEnumerableNames == TrueConstant()) {
+    return true;
+  }
+  const keys: JSArray = OwnPropertyKeys(parent, KeysStrings() | KeysEnumerableOnly());
+  if (ArrayLengthInt(keys) != 0) {
+    return false;
+  }
+  if (plain && MarkPrototype(parent) && MapIsPrototypeMap(parent.map)) {
+    const pi: PrototypeInfo = EnsurePrototypeInfo(parent.map);
+    pi.noEnumerableNames = TrueConstant();
+  }
+  return true;
+}
+
+// An internal snapshot. Fast-map transitions preserve the old map's
+// descriptor names, order and count. Only the field representation and
+// mutability bits can change in place. Filtered lists use the normal array.
+transitioning builtin OwnEnumerationKeys(o: JSObject): Object {
+  const m: Map = o.map;
+  if (!MapIsDictionary(m) && FastCapacity(o) == 0 && WrappedString(o) == NullConstant()) {
+    let i: int32 = 0;
+    while (i < m.ownDescriptors) {
+      const details: int32 = DescriptorDetails(m.descriptors, i);
+      if (Is<Symbol>(DescriptorKey(m.descriptors, i)) || (details & DontEnum()) != 0 ||
+          !DetailsIsField(details) || DetailsIsAccessor(details)) {
+        return OwnPropertyKeys(o, KeysStrings() | KeysEnumerableOnly());
+      }
+      i = i + 1;
+    }
+    return m;
+  }
+  return OwnPropertyKeys(o, KeysStrings() | KeysEnumerableOnly());
+}
+
+// When the prototype chain contributes no names, the receiver list already
+// has the right order. Otherwise preserve the full walk and shadowing rules.
+transitioning builtin SSREnumerate(x: Object): Object {
+  if (Is<JSObject>(x)) {
+    const o: JSObject = UnsafeCast<JSObject>(x);
+    const p: Object = PrototypeOf(o);
+    if (p == NullConstant()) {
+      return OwnEnumerationKeys(o);
+    }
+    if (Is<JSObject>(p)) {
+      const parent: JSObject = UnsafeCast<JSObject>(p);
+      if (PrototypeOf(parent) == NullConstant() && EmptyEnumerableParent(parent)) {
+        return OwnEnumerationKeys(o);
+      }
+    }
+  }
+  return ForInEnumerate(x);
+}
+
 // the keys for-in visits: o's own enumerable string keys, then each prototype's that no object before it had
 // (enumerable or not); nothing for null and undefined
 transitioning builtin ForInEnumerate(x: Object): JSArray {
@@ -186,7 +246,13 @@ transitioning builtin ForInEnumerate(x: Object): JSArray {
   let first: bool = true;
   while (holder != NullConstant()) {
     const h: JSObject = UnsafeCast<JSObject>(holder);
-    const own: JSArray = OwnPropertyKeys(h, KeysStrings());
+    // Non-enumerable keys must enter visited to shadow inherited names.
+    // Only the last holder has no further names to shadow.
+    let filter: int32 = KeysStrings();
+    if (PrototypeOf(h) == NullConstant()) {
+      filter = filter | KeysEnumerableOnly();
+    }
+    const own: JSArray = OwnPropertyKeys(h, filter);
     const n: int32 = ArrayLengthInt(own);
     let i: int32 = 0;
     while (i < n) {
@@ -212,7 +278,30 @@ builtin ForInLength(keys: Object): Object {
 
 // the key at i, when o still has it (else undefined: a key deleted during the loop is skipped)
 transitioning builtin ForInNext(o: Object, i: Object, keys: Object): Object {
-  const k: Object = GetElement(keys, SmiUntag(UnsafeCast<Smi>(i)));
+  return PresentKey(o, GetElement(keys, SmiUntag(UnsafeCast<Smi>(i))));
+}
+
+builtin IterationLength(snapshot: Object): Object {
+  if (Is<Map>(snapshot)) {
+    return SmiTag(UnsafeCast<Map>(snapshot).ownDescriptors);
+  }
+  return ForInLength(snapshot);
+}
+
+transitioning builtin IterationNext(o: Object, i: Object, snapshot: Object): Object {
+  if (!Is<Map>(snapshot)) {
+    return ForInNext(o, i, snapshot);
+  }
+  // The loop bound is from the saved map, even after a deletion or insert.
+  const m: Map = UnsafeCast<Map>(snapshot);
+  const k: Object = DescriptorKey(m.descriptors, SmiUntag(UnsafeCast<Smi>(i)));
+  if (Is<JSObject>(o) && UnsafeCast<JSObject>(o).map == m) {
+    return k;
+  }
+  return PresentKey(o, k);
+}
+
+transitioning builtin PresentKey(o: Object, k: Object): Object {
   if (HasProperty(Internalize(UnsafeCast<String>(k)), o) == TrueConstant()) {
     return k;
   }

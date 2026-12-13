@@ -1,0 +1,27 @@
+// Run from the compiler root with node --conditions=ctk-source.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { compileSource, translate, speculateWhole } from '@go-go-golems/ctk-js';
+import { selectProps } from '../../../../../../apps/js/src/ssr-props.ts';
+const source = readFileSync(new URL('./case.js', import.meta.url), 'utf8');
+const { program, refused } = compileSource(source);
+assert.deepEqual(refused, []);
+const { tjs, rejected } = speculateWhole(translate(program).module);
+assert.deepEqual([...rejected], []);
+const f = tjs.fn('build');
+const before = f.values('named_store').length;
+assert.equal(f.values('named_load').length, 1);
+const assign = String(tjs.fn('assign'));
+const changed = selectProps(tjs);
+tjs.apply(tk.std.verifySSA);
+const stores = f.values('named_store');
+assert.deepEqual(stores.map(s => s.attrs.key), ['id', 'title', 'color']);
+assert.equal(stores[0].arg(1), f.params[2]);
+assert.equal(stores[2].arg(1), f.params[2]);
+assert.equal(f.values('named_load').length, 0);
+assert.equal(f.values('empty_object').length, 1);
+assert.equal(String(tjs.fn('assign')), assign);
+for (const name of ['exposed', 'redefine']) assert.ok(tjs.fn(name).values('named_load').length);
+assert.equal(selectProps(tjs), 0);
+console.log({ changed, before, after: stores.length });

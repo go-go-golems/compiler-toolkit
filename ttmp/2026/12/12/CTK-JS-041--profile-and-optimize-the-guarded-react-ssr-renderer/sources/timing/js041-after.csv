@@ -1,0 +1,5 @@
+workload,build,engine,unit,n,median,min,max,spread,noisy,ok,ratio_to_node
+js/startup,node,host,ns,0,30020671,27335376,30306898,0.099,false,true,1
+js/startup,ssr-guarded,host,ns,0,3240672,2873995,3310591,0.1347,true,true,0.1079
+js/react-ssr,node,host,ns,200,347140015,342594621,354066457,0.033,false,true,1
+js/react-ssr,ssr-guarded,host,ns,200,982329928,981220156,983075982,0.0019,false,true,2.8298

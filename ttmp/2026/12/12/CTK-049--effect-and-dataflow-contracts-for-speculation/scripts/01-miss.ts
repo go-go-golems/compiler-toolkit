@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { compileSource, translate, compileWhole, runWhole } from '@go-go-golems/ctk-js';
+const file = fileURLToPath(new URL('miss.js', import.meta.url));
+const expected = execFileSync(process.execPath, [file], {encoding:'utf8'});
+const {program, refused} = compileSource(readFileSync(file,'utf8'));
+assert.deepEqual(refused, []);
+const p = compileWhole(translate(program).module, {ssrExperiments:['indexed','output']});
+assert.deepEqual([...p.rejected], []);
+console.log(p.ssrSelections);
+assert.ok(p.ssrSelections!.indexed && p.ssrSelections!.output);
+const result = runWhole(p,'native');
+assert.equal(result.code,0,result.stderr);
+assert.equal(result.stdout,expected);
+console.log(result.stdout.trim());

@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { Mid } from '@go-go-golems/ctk-mid';
+import { checkedRuntime } from '../../../../../../apps/js/src/rtq/classes.ts';
+import { selectOutput } from '../../../../../../apps/js/src/ssr-output.ts';
+const ir = Mid.module();
+const sig = { params: ['i64','i64','i64','i32','i32'], results: ['i64'] };
+Object.assign(ir.meta, { fnNames: ['Other','ArrayPrototypePush','SSROutputPush'], funcTypes: [sig,sig,sig] });
+const shell = { elems: [{ init: [[{ op: 'ref.func', x: 0 }], [{ op: 'ref.func', x: 1 }]] }] };
+assert.equal(selectOutput(ir, shell), 1);
+assert.deepEqual(shell.elems[0].init.map(row => row[0].x), [0,2]);
+assert.equal(selectOutput(ir, shell), 0);
+console.log('selected original push once and retained unrelated table entry');
+
+shell.elems[0].init[1][0].x = 1;
+ir.meta.funcTypes[2] = { params: sig.params, results: ['i32'] };
+assert.throws(() => selectOutput(ir, shell), /expected matching push signatures/);
+const helper = checkedRuntime().callables.get('SSROutputPush');
+const fallback = helper.decl.body.stmts.at(-1);
+assert.equal(fallback.kind, 'return');
+assert.equal(fallback.value.callee, 'ArrayPrototypePush');
+assert.deepEqual(fallback.value.args.map(x => x.name), helper.params.map(p => p.name));
+console.log('rejected signature mismatch and checked fallback arguments');

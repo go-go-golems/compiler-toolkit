@@ -1,0 +1,259 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "js041-after",
+ "started": "2026-12-12T21:59:19.530Z",
+ "finished": "2026-12-12T21:59:24.456Z",
+ "commit": "25c3b40+",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   1.05,
+   0.36,
+   0.22
+  ],
+  "loadavg_end": [
+   1.05,
+   0.37,
+   0.23
+  ]
+ },
+ "tools": {
+  "node22": "v22.23.5 (V8 12.4.254.21)"
+ },
+ "config": {
+  "rounds": 3,
+  "calls": 0,
+  "warmup": 0,
+  "baseline": "node",
+  "workloads": [
+   "js/startup",
+   "js/react-ssr"
+  ],
+  "builds": [
+   "node",
+   "ssr-guarded"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15,
+  "cpus": [
+   15
+  ]
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-12T21:59:19.563Z",
+   "seconds": 1.6,
+   "clock_mhz": 3795,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  },
+  {
+   "round": 2,
+   "started": "2026-12-12T21:59:21.203Z",
+   "seconds": 1.6,
+   "clock_mhz": 3794,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  },
+  {
+   "round": 3,
+   "started": "2026-12-12T21:59:22.828Z",
+   "seconds": 1.6,
+   "clock_mhz": 3796,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/startup",
+    "js/react-ssr"
+   ]
+  }
+ ],
+ "cells": [
+  {
+   "workload": "js/startup",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    30020671,
+    30306898,
+    27335376
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     3609289,
+     3639448,
+     3669837
+    ]
+   },
+   "median": 30020671,
+   "min": 27335376,
+   "max": 30306898,
+   "spread": 0.0989825310700084,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ssr-guarded",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    3310591,
+    2873995,
+    3240672
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1590.2,
+      "optimizeMid": 1005.5,
+      "legalize": 74.5,
+      "hoist": 32.6,
+      "vectorize": 83.2,
+      "unroll": 70.6,
+      "retdup": 12.1,
+      "branches": 32.2,
+      "select": 604.9,
+      "emit": 163.3,
+      "allocate": 612.3,
+      "cc": 147.2
+     },
+     "bytes": 501712
+    }
+   },
+   "median": 3240672,
+   "min": 2873995,
+   "max": 3310591,
+   "spread": 0.13472390911514648,
+   "noisy": true,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    354066457,
+    342594621,
+    347140015
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     320399498,
+     312363433,
+     314733845
+    ],
+    "size": "N200-R200-SEED12345"
+   },
+   "median": 347140015,
+   "min": 342594621,
+   "max": 354066457,
+   "spread": 0.033046711713715864,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/react-ssr",
+   "build": "ssr-guarded",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    983075982,
+    982329928,
+    981220156
+   ],
+   "checksum": "51078 891038458",
+   "expected": "51078 891038458",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "N2-R50-SEED54321",
+    "size": "N200-R200-SEED12345",
+    "compile": {
+     "ms": {
+      "compileWhole": 6535.9,
+      "optimizeMid": 5249.5,
+      "legalize": 628.5,
+      "hoist": 166.8,
+      "vectorize": 401.3,
+      "unroll": 393.5,
+      "retdup": 39,
+      "branches": 181.2,
+      "select": 5009.4,
+      "emit": 1045.5,
+      "allocate": 13319,
+      "cc": 1222.5
+     },
+     "bytes": 2901544
+    }
+   },
+   "median": 982329928,
+   "min": 981220156,
+   "max": 983075982,
+   "spread": 0.0018892084493225376,
+   "noisy": false,
+   "cpu": 15
+  }
+ ]
+}

@@ -42,6 +42,7 @@ const PTR: Record<number, string> = { 8: 'BYTE PTR', 16: 'WORD PTR', 32: 'DWORD 
 /** what the module emitter gives each function */
 export interface ModuleEmitContext {
   ctx: string;
+  callSites?: Map<string, AnyValue>;
   layout: Layout;
   /** a label for a float constant (bits, width), in the module's constant pool */
   fconst(bits: number | bigint, w: number): string;
@@ -486,6 +487,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       case 'cvt':
         return emitCvt(v);
       case 'call':
+        if (m.callSites) {
+          const label = `__ctkw_pc${m.callSites.size}`;
+          m.callSites.set(label, v);
+          out.push(`${label}:`);
+        }
         emit(`call ${a.sym}`);
         return reloadMemsize();
       case 'calli':

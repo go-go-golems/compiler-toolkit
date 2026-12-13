@@ -1,0 +1,143 @@
+[marking <addr> <JSFunction renderElement (sfi = <addr>)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method <addr> <JSFunction renderElement (sfi = <addr>)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+Begin compiling method renderElement using TurboFan
+Finished compiling method renderElement using TurboFan
+[completed compiling <addr> <JSFunction renderElement (sfi = <addr>)> (target TURBOFAN) - took 2.095, 179.956, 33.375 ms]
+[bailout (kind: deopt-eager, reason: Insufficient type feedback for generic named access): begin. deoptimizing <addr> <JSFunction renderElement (sfi = <addr>)>, <addr> <Code TURBOFAN>, opt id 7, bytecode offset 1386, deopt exit 19, FP to SP delta 88, caller SP <addr>, pc <addr>]
+[bailout (kind: deopt-lazy, reason: (unknown)): begin. deoptimizing <addr> <JSFunction renderElement (sfi = <addr>)>, <addr> <Code TURBOFAN>, opt id 7, bytecode offset 1200, deopt exit 52, FP to SP delta 88, caller SP <addr>, pc <addr>]
+[bailout (kind: deopt-lazy, reason: (unknown)): begin. deoptimizing <addr> <JSFunction renderElement (sfi = <addr>)>, <addr> <Code TURBOFAN>, opt id 7, bytecode offset 79, deopt exit 48, FP to SP delta 88, caller SP <addr>, pc <addr>]
+[marking <addr> <JSFunction renderElement (sfi = <addr>)> for optimization to TURBOFAN, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method <addr> <JSFunction renderElement (sfi = <addr>)> (target TURBOFAN), mode: ConcurrencyMode::kSynchronous]
+Begin compiling method renderElement using TurboFan
+Finished compiling method renderElement using TurboFan
+[completed compiling <addr> <JSFunction renderElement (sfi = <addr>)> (target TURBOFAN) - took 0.057, 170.940, 33.528 ms]
+51078 891038458
+
+ turbo-renderElement-7.json
+1386 408 Deoptimize[InsufficientTypeFeedbackForGenericNamedAccess, FeedbackSource(INVALID)]
+inline_id function parent_id
+0 endChunkForTag -1
+1 finishFunctionComponent -1
+2 renderWithHooks -1
+3 resetHooksState 2
+4 renderNodeDestructive 1
+5 pushComponentStack 4
+phase CheckInternalizedString CheckMaps LoadField Allocate first_arm first_value_inputs
+V8.TFBytecodeGraphBuilder 0 0 0 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFInlining 0 42 29 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFEarlyGraphTrimming 0 42 29 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFTyper 0 42 29 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFTypedLowering 21 42 39 2 ReferenceEqual [962, 288]
+distinct first operands 21
+V8.TFLoopPeeling 21 42 39 2 ReferenceEqual [962, 288]
+V8.TFLoadElimination 1 20 32 2 ReferenceEqual [962, 288]
+distinct first operands 1
+V8.TFEscapeAnalysis 1 20 32 2 ReferenceEqual [962, 288]
+V8.TFSimplifiedLowering 1 20 32 2 Word64Equal [962, 288]
+V8.TFGenericLowering 1 20 32 2 Word64Equal [962, 288]
+V8.TFEarlyOptimization 1 20 32 2 Word64Equal [962, 288]
+1386 final 408 Deoptimize[InsufficientTypeFeedbackForGenericNamedAccess, FeedbackSource(INVALID)] {'bytecodePosition': 1386, 'reducer': '', 'phase': 'V8.TFBytecodeGraphBuilder'}
+offset node opcode input literal
+1231 292 Word64Equal 962 HeapConstant[<addr> <String[5]: #title>]
+1241 298 Word64Equal 962 HeapConstant[<addr> <String[5]: #style>]
+1248 304 Word64Equal 962 HeapConstant[<addr> <String[6]: #script>]
+1255 309 Word64Equal 962 HeapConstant[<addr> <String[4]: #area>]
+1262 314 Word64Equal 962 HeapConstant[<addr> <String[4]: #base>]
+1269 319 Word64Equal 962 HeapConstant[<addr> <String[2]: #br>]
+1276 324 Word64Equal 962 HeapConstant[<addr> <String[3]: #col>]
+1283 329 Word64Equal 962 HeapConstant[<addr> <String[5]: #embed>]
+1290 334 Word64Equal 962 HeapConstant[<addr> <String[2]: #hr>]
+1297 339 Word64Equal 962 HeapConstant[<addr> <String[3]: #img>]
+1304 344 Word64Equal 962 HeapConstant[<addr> <String[5]: #input>]
+1311 349 Word64Equal 962 HeapConstant[<addr> <String[6]: #keygen>]
+1318 354 Word64Equal 962 HeapConstant[<addr> <String[4]: #link>]
+1325 359 Word64Equal 962 HeapConstant[<addr> <String[4]: #meta>]
+1332 364 Word64Equal 962 HeapConstant[<addr> <String[5]: #param>]
+1339 369 Word64Equal 962 HeapConstant[<addr> <String[6]: #source>]
+1346 374 Word64Equal 962 HeapConstant[<addr> <String[5]: #track>]
+1353 379 Word64Equal 962 HeapConstant[<addr> <String[3]: #wbr>]
+1360 384 Word64Equal 962 HeapConstant[<addr> <String[4]: #body>]
+1367 390 Word64Equal 962 HeapConstant[<addr> <String[4]: #html>]
+1374 396 Word64Equal 962 HeapConstant[<addr> <String[4]: #head>]
+other use 997 StringLength [962] {'scriptOffset': 102280, 'inliningId': 0}
+other use 1001 StringConcat [1079, 556, 962] {'scriptOffset': 102280, 'inliningId': 0}
+x64 code offsets
+9d6 REX.W movq rbx,[rbp+0x30]
+9da REX.W movq rax,[rbx-0x1]
+9de movzxwl rax,[rax+0xb]
+9e2 testl rax,0xffffffa0
+9e7 jnz <addr>  <+0x1150>
+9ed REX.W movq rax,<addr>    ;; object: <addr> <String[5]: #title>
+9f7 REX.W cmpq rax,rbx
+9fa jz <addr>  <+0xcf9>
+a00 REX.W movq rax,[r13+0xae8] (root (style_string))
+a07 REX.W cmpq rax,rbx
+a0a jz <addr>  <+0xcf9>
+a10 REX.W movq rax,[r13+0x12f8] (root (script_string))
+a17 REX.W cmpq rax,rbx
+a1a jz <addr>  <+0xcf9>
+
+ turbo-renderElement-18.json
+1386 408 JSLoadNamed[<addr> <String[13]: #insertionMode>, sloppy]
+inline_id function parent_id
+0 endChunkForTag -1
+1 finishFunctionComponent -1
+2 renderWithHooks -1
+3 resetHooksState 2
+4 renderNodeDestructive 1
+5 pushComponentStack 4
+phase CheckInternalizedString CheckMaps LoadField Allocate first_arm first_value_inputs
+V8.TFBytecodeGraphBuilder 0 0 0 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFInlining 0 47 32 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFEarlyGraphTrimming 0 47 32 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFTyper 0 47 32 0 JSStrictEqual[FeedbackSource(#175)] [5, 288, 10]
+V8.TFTypedLowering 21 47 42 2 ReferenceEqual [1003, 288]
+distinct first operands 21
+V8.TFLoopPeeling 21 47 42 2 ReferenceEqual [1003, 288]
+V8.TFLoadElimination 1 25 35 2 ReferenceEqual [1003, 288]
+distinct first operands 1
+V8.TFEscapeAnalysis 1 25 35 2 ReferenceEqual [1003, 288]
+V8.TFSimplifiedLowering 1 25 35 2 Word64Equal [1003, 288]
+V8.TFGenericLowering 1 25 35 2 Word64Equal [1003, 288]
+V8.TFEarlyOptimization 1 25 35 2 Word64Equal [1003, 288]
+1386 final 545 LoadField[+24] {'nodeId': 408, 'reducer': 'JSNativeContextSpecialization', 'phase': 'V8.TFInlining'}
+1386 final 544 CheckMaps[None, 0x33a9abb0, FeedbackSource(INVALID)] {'nodeId': 408, 'reducer': 'JSNativeContextSpecialization', 'phase': 'V8.TFInlining'}
+offset node opcode input literal
+1231 292 Word64Equal 1003 HeapConstant[<addr> <String[5]: #title>]
+1241 298 Word64Equal 1003 HeapConstant[<addr> <String[5]: #style>]
+1248 304 Word64Equal 1003 HeapConstant[<addr> <String[6]: #script>]
+1255 309 Word64Equal 1003 HeapConstant[<addr> <String[4]: #area>]
+1262 314 Word64Equal 1003 HeapConstant[<addr> <String[4]: #base>]
+1269 319 Word64Equal 1003 HeapConstant[<addr> <String[2]: #br>]
+1276 324 Word64Equal 1003 HeapConstant[<addr> <String[3]: #col>]
+1283 329 Word64Equal 1003 HeapConstant[<addr> <String[5]: #embed>]
+1290 334 Word64Equal 1003 HeapConstant[<addr> <String[2]: #hr>]
+1297 339 Word64Equal 1003 HeapConstant[<addr> <String[3]: #img>]
+1304 344 Word64Equal 1003 HeapConstant[<addr> <String[5]: #input>]
+1311 349 Word64Equal 1003 HeapConstant[<addr> <String[6]: #keygen>]
+1318 354 Word64Equal 1003 HeapConstant[<addr> <String[4]: #link>]
+1325 359 Word64Equal 1003 HeapConstant[<addr> <String[4]: #meta>]
+1332 364 Word64Equal 1003 HeapConstant[<addr> <String[5]: #param>]
+1339 369 Word64Equal 1003 HeapConstant[<addr> <String[6]: #source>]
+1346 374 Word64Equal 1003 HeapConstant[<addr> <String[5]: #track>]
+1353 379 Word64Equal 1003 HeapConstant[<addr> <String[3]: #wbr>]
+1360 384 Word64Equal 1003 HeapConstant[<addr> <String[4]: #body>]
+1367 390 Word64Equal 1003 HeapConstant[<addr> <String[4]: #html>]
+1374 396 Word64Equal 1003 HeapConstant[<addr> <String[4]: #head>]
+other use 1039 StringLength [1003] {'scriptOffset': 102280, 'inliningId': 0}
+other use 1043 StringConcat [1124, 597, 1003] {'scriptOffset': 102280, 'inliningId': 0}
+x64 code offsets
+9d6 REX.W movq rbx,[rbp+0x30]
+9da REX.W movq rax,[rbx-0x1]
+9de movzxwl rax,[rax+0xb]
+9e2 testl rax,0xffffffa0
+9e7 jnz <addr>  <+0x11ec>
+9ed REX.W movq rax,<addr>    ;; object: <addr> <String[5]: #title>
+9f7 REX.W cmpq rax,rbx
+9fa jz <addr>  <+0xd9d>
+a00 REX.W movq rax,[r13+0xae8] (root (style_string))
+a07 REX.W cmpq rax,rbx
+a0a jz <addr>  <+0xd9d>
+a10 REX.W movq rax,[r13+0x12f8] (root (script_string))
+a17 REX.W cmpq rax,rbx
+a1a jz <addr>  <+0xd9d>

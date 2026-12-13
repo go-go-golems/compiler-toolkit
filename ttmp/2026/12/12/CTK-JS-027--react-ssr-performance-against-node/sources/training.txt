@@ -1,0 +1,17 @@
+Row#3674dcdebd85 13 {"kind": "binary", "op": "add", "count": 100, "operands": ["smi", "string"], "results": ["string"]}
+Row#3674dcdebd85 49 {"kind": "binary", "op": "add", "count": 80, "operands": ["smi", "string"], "results": ["string"]}
+exports.createElement#2cf627f96817 3 {"kind": "binary", "op": "add", "count": 110, "operands": ["smi", "string"], "results": ["string"]}
+exports.createElement#2cf627f96817 11 {"kind": "keyed-load", "op": "get_keyed", "count": 1006, "results": ["smi", "string", "oddball", "receiver"], "megamorphic": true, "keys": ["string"]}
+exports.createElement#2cf627f96817 28 {"kind": "binary", "op": "add", "count": 708, "operands": ["smi"], "results": ["smi"]}
+exports.createElement#2cf627f96817 29 {"kind": "keyed-load", "op": "get_keyed", "count": 708, "results": ["string", "receiver"], "receivers": [{"map": "m109", "count": 708}], "keys": ["smi"]}
+pushAttribute#9097ce9823db 10 {"kind": "binary", "op": "add", "count": 100, "operands": ["string"], "results": ["string"]}
+pushAttribute#9097ce9823db 80 {"kind": "keyed-load", "op": "get_keyed", "count": 200, "results": ["string"], "receivers": [{"primitive": "string", "count": 200}], "keys": ["smi"]}
+pushAttribute#9097ce9823db 83 {"kind": "keyed-load", "op": "get_keyed", "count": 200, "results": ["string"], "receivers": [{"primitive": "string", "count": 200}], "keys": ["smi"]}
+pushStartGenericElement#32006b0b1007 11 {"kind": "keyed-load", "op": "get_keyed", "count": 1142, "results": ["smi", "string", "receiver"], "receivers": [{"map": "m190", "count": 538}, {"map": "m191", "count": 300}, {"map": "m192", "count": 300}, {"map": "m193", "count": 4}], "keys": ["string"]}
+m190 {'root': 'object:Object.prototype', 'transitions': [['children', 0]], 'elements': 'HOLEY_ELEMENTS', 'made': 'literal:0'}
+m191 {'root': 'object:Object.prototype', 'transitions': [['data-id', 0], ['className', 0], ['children', 0]], 'elements': 'HOLEY_ELEMENTS', 'made': 'literal:0'}
+m192 {'root': 'object:Object.prototype', 'transitions': [['className', 0], ['style', 0], ['children', 0]], 'elements': 'HOLEY_ELEMENTS', 'made': 'literal:0'}
+m193 {'root': 'object:Object.prototype', 'transitions': [['className', 0], ['children', 0]], 'elements': 'HOLEY_ELEMENTS', 'made': 'literal:0'}
+pushStyleAttribute#1ba199f32a28 9 {"kind": "keyed-load", "op": "get_keyed", "count": 200, "results": ["smi", "string"], "receivers": [{"map": "m187", "count": 200}], "keys": ["string"]}
+pushStyleAttribute#1ba199f32a28 53 {"kind": "binary", "op": "add", "count": 100, "operands": ["smi", "string"], "results": ["string"]}
+pushStyleAttribute#1ba199f32a28 55 {"kind": "binary", "op": "add", "count": 100, "operands": ["string"], "results": ["string"]}

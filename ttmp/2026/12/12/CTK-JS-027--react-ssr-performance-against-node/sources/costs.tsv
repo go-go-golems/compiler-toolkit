@@ -1,0 +1,90 @@
+self Ir	base	terminal	saved
+total	688444906	544265383	144179523
+GenericStrictEqual	68397840	68397840	0
+ForInEnumerate	43088184	5095656	37992528
+__memset_avx2_unaligned_erms	38677960	29884606	8793354
+StringEqual	36627860	25107296	11520564
+AddElement	29483636	13773452	15710184
+FastElementStore	24127208	13567904	10559304
+SortedDictionaryEntries	20971440	13116348	7855092
+GrowFastElements	20735986	16486516	4249470
+flushSubtree#direct	18616597	18616549	48
+RegExpMatchAt	17068852	17068852	0
+f0#osr1#direct	15847787	15847787	0
+GetElement	14785566	5734734	9050832
+DictionaryFind	14205636	8134956	6070680
+GetProperty	13936816	13936816	0
+retryNode#direct	13930843	13930843	0
+renderElement#direct	13806668	13806668	0
+StringHashField	13096258	8901970	4194288
+OwnPropertyKeys	11898882	6380082	5518800
+EvacuateSlot	11871812	6906214	4965598
+IndexOfKey	11379501	8399349	2980152
+exports.createElement#call	11158937	11158937	0
+SetElement	10950942	10950942	0
+renderNode#direct	10707495	10707495	0
+SetInheritedElement	10125882	10125882	0
+AllocateJSArray	9047416	9047406	10
+FindTransition	8899150	8108122	791028
+OwnPropertyAttributes	8610944	2429888	6181056
+Internalize	8155648	4623616	3532032
+CallFunction	7670392	7670392	0
+pushStartGenericElement#direct	6034158	6034158	0
+pushStartInstance#direct	5723632	5723632	0
+UpdateLoadIC	5509024	5509024	0
+TypeofKind	5259956	5259956	0
+renderNodeDestructive#direct	5093103	5093103	0
+escapeTextForBrowser#direct	4511258	4511261	-3
+CollectGarbage	4233039	2496478	1736561
+ForInNext	1148490	1148490	0
+JSGetKeyed	1377791	1377791	0
+StringAdd	824862	824862	0
+Flatten	1491028	1491028	0
+FillMapCell	52173	52173	0
+caller	callee	base calls	terminal calls	base inclusive Ir	terminal inclusive Ir
+ForInEnumerate	StringEqual	472824	0	11520564	0
+pushStartInstance#direct	GenericStrictEqual	364698	364698	33476802	33476802
+pushAttribute#direct	GenericStrictEqual	205212	205212	19015020	19015020
+ForInEnumerate	AddElement	176004	65628	41601904	41269126
+OwnPropertyKeys	AddElement	143199	32823	38202858	18271096
+pushStartGenericElement#direct	CallFunction	40996	40996	15691324	21581877
+exports.createElement#call	GenericStrictEqual	37308	37308	3387612	3387612
+ForInEnumerate	OwnPropertyKeys	36792	36792	87830966	42876874
+pushTreeContext#direct	CallFunction	19320	19320	888720	888720
+OwnPropertyKeys	SortedDictionaryEntries	18396	18396	21449736	13668228
+pushStartGenericElement#direct	GenericStrictEqual	18354	18354	1617834	1617834
+exports.createElement#call	CallFunction	15672	15672	4668846	4668846
+pushStartGenericElement#direct	ForInNext	13542	13542	3600252	3600252
+pushStartGenericElement#direct	JSGetKeyed	13542	13542	4507566	4507566
+exports.createElement#call	ForInNext	13260	13260	3513666	3513666
+pushAttribute#direct	CallFunction	13224	13224	26413248	26413248
+exports.createElement#call	JSGetKeyed	12024	12024	3997914	3997914
+pushStyleAttribute#direct	CallFunction	10808	10808	6575136	6575136
+pushStartGenericElement#direct	ForInEnumerate	8730	8730	105911752	53030164
+pushStartInstance#direct	CallFunction	8402	8402	3075401	3075401
+pushTextInstance#direct	CallFunction	8400	8400	13759541	7590996
+exports.createElement#call	ForInEnumerate	7254	7254	85708417	35229766
+pushStyleAttribute#direct	GenericStrictEqual	6000	6000	246000	246000
+pushAttribute#direct	JSGetKeyed	4800	4800	633600	633600
+pushTextInstance#direct	GenericStrictEqual	3600	3600	327600	327600
+pushStartInstance#direct	ForInNext	3600	3600	975600	975600
+pushStartInstance#direct	JSGetKeyed	3600	3600	1216800	1216800
+pushStyleAttribute#direct	ForInNext	2400	2400	637200	637200
+pushStyleAttribute#direct	JSGetKeyed	2400	2400	802800	802800
+pushStyleAttribute#direct	ForInEnumerate	1200	1200	13458000	5023200
+pushStartInstance#direct	ForInEnumerate	1200	1200	20813311	5877600
+pushStartSingletonElement#direct	CallFunction	36	36	18732	18732
+pushStartSingletonElement#direct	ForInEnumerate	12	12	120072	41820
+pushStartSingletonElement#direct	ForInNext	12	12	3120	3120
+pushStartSingletonElement#direct	JSGetKeyed	12	12	3924	3924
+pushStartSingletonElement#direct	GenericStrictEqual	12	12	1020	1020
+AllocateRawSlow	CollectGarbage	8	6	54058406	37280929
+pushComponentStack#direct	GenericStrictEqual	6	6	342	342
+all	ForInEnumerate	18396	18396
+all	GenericStrictEqual	1053072	1053072
+all	JSGetKeyed	36384	36384
+all	CollectGarbage	8	6
+all	StringEqual	1461786	988962
+all	AddElement	407065	186313
+all	CallFunction	247432	247432
+all	FillMapCell	87	87

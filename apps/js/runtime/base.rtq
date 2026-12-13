@@ -101,8 +101,9 @@ class JSRegExpStringIterator extends JSObject { regexp: Object; string: String; 
 class AccessorPair extends HeapObject { getter: Object; setter: Object; }
 // a native accessor (CTK-JS-004 design-doc/01 §5.2): its id says which (NativeAccessorGet)
 class AccessorInfo extends HeapObject { id: Smi; }
-// what a prototype map knows: the map of the objects Object.create makes with this prototype; validityCell: CTK-JS-007's
-class PrototypeInfo extends HeapObject { objectCreateMap: Object; validityCell: Object; }
+// A private prototype map can remember Object.create's result map and a proof
+// that it has no enumerable string names. ShapeChanged clears the proof.
+class PrototypeInfo extends HeapObject { objectCreateMap: Object; noEnumerableNames: Object; }
 
 type Object = Smi | HeapObject;
 type Boolean = Oddball;

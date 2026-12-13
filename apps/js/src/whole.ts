@@ -14,7 +14,7 @@
 // `exception` root to the caller.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Block as TkBlock, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block as TkBlock, Dominators, Fn, Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { COLD, removeDeadFunctions, typedParams } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 import './builtins.ts';
@@ -40,13 +40,18 @@ import { Layout, expectedProperties } from './layout.ts';
 import type { Place } from './layout.ts';
 import type { NumType, NumberTypes } from './numbers.ts';
 import { profileNarrowing, widenInt32 } from './narrow.ts';
+import { selectIteration } from './iteration.ts';
+import { selectOutput } from './ssr-output.ts';
+import { emitDispatch, guardLiteralChains } from './ssr-dispatch.ts';
+import { selectProps } from './ssr-props.ts';
+import { selectScan } from './ssr-scan.ts';
 import { pruneBuiltins } from './prune.ts';
 import { inlineHotCalls } from './inline.ts';
 import type { InlineStats } from './inline.ts';
 import { virtualizeAll } from './virtual.ts';
 import type { VirtualStats } from './virtual.ts';
 import { splitAccesses } from './access.ts';
-import { eliminateAllLoads } from './maps.ts';
+import { eliminateAllLoads, keyedBailout } from './maps.ts';
 import type { MapsStats } from './maps.ts';
 import type { SplitStats } from './access.ts';
 import { retypeAll } from './retype.ts';
@@ -794,6 +799,26 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     /** whether the op's slow path bails out (§4.6): in a speculative region, not at a failed site, not in an OSR
      * version (CTK-JS-022 §4.3: there the slow paths are generic arms) */
     const slowBails = (v: V): boolean => speculative() && !access.widened && !access.failed.has(siteOf(v));
+    // A switch tests the same SSA value against successive literals. Keep the proof at its
+    // first use (earlier effects must run), and never carry it across an unchecked join.
+    const checkedStrings = new Map<V, { block: Block; checked: V }[]>();
+    let stringDom: Dominators<Block> | undefined;
+    const checkedString = (x: V): V => {
+      const checks = checkedStrings.get(x) ?? [];
+      for (const c of checks) {
+        stringDom ??= tk.std.dominators(f);
+        if (stringDom.dominates(c.block, at.blk)) return c.checked;
+      }
+      const checked = b.check_internalized_string(x, bailoutState(null));
+      checks.push({ block: at.blk, checked });
+      checkedStrings.set(x, checks);
+      return checked;
+    };
+    const stringSite = (v: V): boolean => {
+      if (!slowBails(v)) return false;
+      const s = feedbackOf(access.fp, v);
+      return s?.op === 'strict_eq' && s.operands?.length === 1 && s.operands[0] === 'string';
+    };
     /** a slow path's bailout (§4.6): a state before the op, as the op's last argument, and its `bail` attribute */
     const bail = (): V[] => (slowBails(opsOf(at.blk)[at.i]!) ? [bailoutState(null)] : []);
     const bailAttr = (): { bail?: number } => (slowBails(opsOf(at.blk)[at.i]!) ? { bail: 1 } : {});
@@ -870,6 +895,10 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'add' && access.ics && stringAddSite(access, v)) set(b.string_add(a(0), a(1), ...bail(), bailAttr()));
       else if (BINARY_OPS.has(k)) set(b.generic_binary(a(0), a(1), { operator: k }));
       else if (UNARY_OPS.has(k)) set(b.generic_unary(a(0), { operator: k }));
+      else if (k === 'strict_eq' && (x.kind === 'str' || y.kind === 'str') && stringSite(v)) {
+        const literal = x.kind === 'str' ? 0 : 1;
+        condition(v, b.string_identity(checkedString(a(1 - literal)), a(literal)));
+      }
       else if (COMPARE_OPS.has(k)) condition(v, b.generic_compare(a(0), a(1), { operator: k }));
       else if (k === 'ref_eq') {
         const t = fusedTypeof(v);
@@ -1171,6 +1200,8 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
 
 // ---------------------------------------------------------------- the module
 export interface WholeProgram {
+  /** Static transformations selected before Mid optimization. */
+  ssrSelections?: Partial<Record<SsrExperiment, number>>;
   ir: ModuleOf<MidIR>;
   shell: WasmModule;
   names: string[];
@@ -1205,7 +1236,11 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
  * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
 export type ForcedBailouts = 'all' | { seed: number };
 
+export type SsrExperiment = 'iteration' | 'props' | 'strings' | 'dispatch' | 'output' | 'scan';
+
 export interface WholeOptions {
+  /** Opt-in project-local experiments. Omission keeps the ordinary compiler. */
+  ssrExperiments?: readonly SsrExperiment[];
   /** the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
   gc?: GcOptions;
   /** a training run's profile (speculateWhole) */
@@ -1272,6 +1307,11 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
+  const selections: Partial<Record<SsrExperiment, number>> = {};
+  if (opts.ssrExperiments?.includes('strings')) selections.strings = guardLiteralChains(tjs);
+  if (opts.ssrExperiments?.includes('dispatch')) selections.dispatch = 0;
+  if (opts.ssrExperiments?.includes('props')) selections.props = selectProps(tjs);
+  if (opts.ssrExperiments?.includes('iteration')) selections.iteration = selectIteration(tjs);
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -1337,7 +1377,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     if (f.meta.direct) m.declare(directName(f.name), ...sigOf(f));
   }
   for (const f of tjs.fns) {
-    const w = { sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false, cellsOf, sets };
+    const w = { selections, sfiOf, image, fns, forced, guards, counters, stateIndex, ic, icAt, ics: opts.ics !== false, cellsOf, sets };
     if (!f.meta.direct) {
       m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
       continue;
@@ -1374,18 +1414,21 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
     fn.removeBlocks((fn.blocks as Block[]).filter(x => !live.has(x)));
     fn.orderBlocks(rpo);
   }
+  if (opts.ssrExperiments?.includes('scan')) selections.scan = selectScan(tjs, ir);
   const pruned = pruneBuiltins(shell, ir, image, opts.keepBuiltins ? 'keepBuiltins' : dynamicKeys);
+  if (opts.ssrExperiments?.includes('output')) selections.output = selectOutput(ir, shell);
   keepRoots(ir, m);
   // the inline caches' miss handlers stay calls: each site's cold path calls one, and mid's inliner would copy the
   // handler (and the generic access it makes) into every site, which made React's mid six times larger (CTK-JS-007)
   for (const fn of ir.fns as AnyFn[]) if (IC_MISS_HANDLERS.has(fn.name)) (fn.meta as { noinline?: boolean }).noinline = true;
   removeDeadFunctions(shell, ir);
-  return { pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites, osr };
+  return { ssrSelections: selections, pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites, osr };
 }
 
 
 
 interface WholeLowering {
+  selections: Partial<Record<SsrExperiment, number>>;
   sfiOf: (target: string) => number;
   image: Image;
   /** the program's functions in tjs, by name (a direct call's callee: whether it has a direct entry) */
@@ -1636,6 +1679,11 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     return rt.taggedConst(w.image.number(x));
   };
   const eq = (x: V, t: V): V => rt.compareTagged('eq', x, t);
+  // Only use after ruling out a Smi. Both string encodings have canonical maps.
+  const canonical = (x: V): V => {
+    const map = rt.loadMap(x);
+    return b['i32.or'](eq(map, rt.root('InternalizedOneByteString')), eq(map, rt.root('InternalizedTwoByteString')));
+  };
   const IS: Record<string, (x: V) => V> = {
     null: x => eq(x, rt.oddball('null')),
     undefined: x => eq(x, rt.oddball('undefined')),
@@ -1668,6 +1716,7 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
     });
   }
   const fusedUntags = new Map<V, ReturnType<Rt['label']>>();
+  const dispatched = w.selections.dispatch !== undefined ? new Set<V>() : undefined;
   /** a stored value: a double boxed by the store, a value known to be a Smi (an int32 tagged: a Smi with the i64
    * tagging; a Smi constant), or a tagged value */
   const stored = (x: V): StoredValue =>
@@ -1694,6 +1743,22 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
       else if (k === 'argument') r = rt.argument(a(0), a(1), rt.int32(v.attrs.index));
       else if (k === 'generic_binary') r = builtin(BINARY_BUILTIN[v.attrs.operator], a(0), a(1));
       else if (k === 'generic_unary') r = builtin(UNARY_BUILTIN[v.attrs.operator], a(0));
+      else if (k === 'check_internalized_string') {
+        // Training sees JavaScript strings, including noncanonical strings. On a miss
+        // resume before the comparison so that GenericStrictEqual can compare content.
+        const x = a(0);
+        const state = v.args[1] as V;
+        bailIf(rt.isSmi(x), state);
+        bailIf(b['i32.eqz'](canonical(x)), state, false);
+        r = x;
+      }
+      else if (k === 'branch_internalized') {
+        const heap = b.block(`string${++conts}`);
+        b.br(rt.isSmi(a(0)), edge(v.edges[1]), heap.to());
+        b.at(heap);
+        b.br(canonical(a(0)), edge(v.edges[0]), edge(v.edges[1]));
+      }
+      else if (k === 'string_identity') r = rt.compareTagged('eq', a(0), a(1));
       else if (k === 'generic_compare') r = builtin(COMPARE_BUILTIN[v.attrs.operator], a(0), a(1));
       else if (k === 'generic_to_boolean') r = builtin('ToBoolean', a(0));
       else if (k === 'generic_is') r = IS[v.attrs.which](a(0));
@@ -1724,6 +1789,30 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         const name = v.attrs.builtin as string;
         if (m.sig(name).results[0] !== m.tagged) throw new Error(`${f.name}: runtime_call ${name} does not give a tagged value`);
         r = builtin(name, ...(v.args as V[]).map(of));
+      } else if (k === 'iteration_guard') {
+        // A slow call can return true and mutate the receiver. Keep the
+        // descriptor proof separate from the observed JavaScript result.
+        const slow = rt.label('no_field');
+        const done = rt.label('descriptor', [m.tagged]);
+        rt.markCold(slow);
+        rt.branchOut(rt.compareTagged('ne', a(0), rt.taggedConst(w.ic.functionOf('FunctionPrototypeCall'))), slow);
+        rt.branchOut(rt.compareTagged('ne', a(1), rt.taggedConst(w.ic.functionOf('ObjectPrototypeHasOwnProperty'))), slow);
+        rt.goto(done, v.args.length === 6 ? builtin('IterationStableField', a(2), a(3), a(4), a(5))
+          : builtin('IterationField', a(2), a(3), a(4)));
+        rt.bind(slow);
+        rt.goto(done, rt.root('the_hole'));
+        r = rt.bind(done)[0];
+      } else if (k === 'guarded_own_call') {
+        const slow = rt.label('ordinary_call');
+        const done = rt.label('own', [m.tagged]);
+        rt.markCold(slow);
+        rt.branchOut(eq(a(4), rt.root('the_hole')), slow);
+        rt.goto(done, rt.oddball('true'));
+        rt.bind(slow);
+        const c = rt.callJS(a(0), a(1), [a(2), a(3)]);
+        guard(threwTagged(c));
+        rt.goto(done, c);
+        r = rt.bind(done)[0];
       } else if (k === 'call_js') {
         const [callee, receiver, ...args] = (v.args as V[]).map(of);
         r = rt.callJS(callee, receiver, args);
@@ -1964,11 +2053,28 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         // in the speculative region another callee or receiver bails out (CTK-JS-018 §4.6); the built-in itself on a
         // string and an integer index (a cons string to flatten, an index out of bounds) runs no JavaScript: called
         r = v.attrs.bail ? lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => bailOut(v.args[3] as V, rt.oddball('undefined')), callBuiltin) : lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, callBuiltin);
+      } else if (k === 'iteration_load') {
+        const state = keyedBailout(v);
+        const miss = eq(a(2), rt.root('the_hole'));
+        const load = () => builtin('LoadField', a(0), rt.smiUntag(a(2)));
+        if (state) {
+          bailIf(miss, state);
+          r = load();
+        } else {
+          const slow = rt.label('keyed');
+          const done = rt.label('property', [m.tagged]);
+          rt.markCold(slow);
+          rt.branchOut(miss, slow);
+          rt.goto(done, load());
+          rt.bind(slow);
+          rt.goto(done, builtin('JSGetKeyed', a(0), a(1)));
+          r = rt.bind(done)[0];
+        }
       } else if (k === 'keyed_load' || k === 'keyed_store') {
         const int32 = (v.args[1] as V).rep === 'int32';
         const tagKey = (): V => (int32 ? rt.numberFromInt32(a(1)) : a(1));
         // R1e: a miss bails out (CTK-JS-018 §4.6)
-        const state = v.attrs.bail ? (v.args[v.args.length - 1] as V) : null;
+        const state = keyedBailout(v);
         const loadMiss = (): V => (state ? bailOut(state, rt.oddball('undefined')) : builtin('JSGetKeyed', a(0), tagKey()));
         if (k === 'keyed_load' && fusedLoads.has(v)) {
           const l = lowerKeyedLoad(rt, a(0), a(1), int32, loadMiss, 'inline', true);
@@ -2035,7 +2141,10 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         b.jump(start.get(f.block(state.attrs.to as string))!.to(...(state.args as V[]).map(of)));
       }
       else if (k === 'jump') b.jump(edge(v.edges[0]));
-      else if (k === 'br') b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
+      else if (k === 'br') {
+        if (dispatched && emitDispatch(v, rt, w.image, of, edge, dispatched)) w.selections.dispatch!++;
+        else b.br(of(v.own[0]), edge(v.edges[0]), edge(v.edges[1]));
+      }
       else if (k === 'switch') {
         // a Smi against each case (V8's SwitchOnSmiNoFeedback: finally's completion token)
         const x = of(v.own[0]);

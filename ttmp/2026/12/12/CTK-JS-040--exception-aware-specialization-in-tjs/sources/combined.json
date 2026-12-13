@@ -1,0 +1,141 @@
+{
+  "variant": "combined",
+  "selected": {
+    "dispatch": 3,
+    "indexed": 14,
+    "scan": 1,
+    "output": 1
+  },
+  "instructions": 377308463,
+  "bytes": 3621496,
+  "stdout": "51078 891038458",
+  "switchCalls": 208764,
+  "sites": [
+    [
+      "renderElement@1231",
+      "0x1efc46",
+      9942,
+      904974
+    ],
+    [
+      "renderElement@1241",
+      "0x1efc62",
+      9942,
+      904974
+    ],
+    [
+      "renderElement@1248",
+      "0x1efc7e",
+      9942,
+      904722
+    ],
+    [
+      "renderElement@1255",
+      "0x1efc9a",
+      9942,
+      921690
+    ],
+    [
+      "renderElement@1262",
+      "0x1efcb6",
+      9942,
+      921690
+    ],
+    [
+      "renderElement@1269",
+      "0x1efcd2",
+      9942,
+      1009890
+    ],
+    [
+      "renderElement@1276",
+      "0x1efcee",
+      9942,
+      904722
+    ],
+    [
+      "renderElement@1283",
+      "0x1efd0a",
+      9942,
+      904974
+    ],
+    [
+      "renderElement@1290",
+      "0x1efd26",
+      9942,
+      1009890
+    ],
+    [
+      "renderElement@1297",
+      "0x1efd42",
+      9942,
+      904722
+    ],
+    [
+      "renderElement@1304",
+      "0x1efd5e",
+      9942,
+      904974
+    ],
+    [
+      "renderElement@1311",
+      "0x1efd7a",
+      9942,
+      904722
+    ],
+    [
+      "renderElement@1318",
+      "0x1efd96",
+      9942,
+      921690
+    ],
+    [
+      "renderElement@1325",
+      "0x1efdb2",
+      9942,
+      921690
+    ],
+    [
+      "renderElement@1332",
+      "0x1efdce",
+      9942,
+      904974
+    ],
+    [
+      "renderElement@1339",
+      "0x1efdea",
+      9942,
+      904722
+    ],
+    [
+      "renderElement@1346",
+      "0x1efe06",
+      9942,
+      904974
+    ],
+    [
+      "renderElement@1353",
+      "0x1efe22",
+      9942,
+      904722
+    ],
+    [
+      "renderElement@1360",
+      "0x1efe3e",
+      9942,
+      921570
+    ],
+    [
+      "renderElement@1367",
+      "0x1efe70",
+      9936,
+      920940
+    ],
+    [
+      "renderElement@1374",
+      "0x1efe8f",
+      9930,
+      920430
+    ]
+  ]
+}

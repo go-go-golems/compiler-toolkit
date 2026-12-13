@@ -1,0 +1,26 @@
+stdout 51078 891038458
+renders 6
+selected {'strings': 1, 'dispatch': 3, 'indexed': 14, 'scan': 1, 'output': 1}
+instructions 322947891
+LoadICMiss calls, inclusive Ir 48325 27645493
+named call, calls, inclusive Ir 35216 20812656
+named call PCs 11
+pushStartGenericElement#32006b0b1007@51 13542
+exports.createElement#2cf627f96817@59 13260
+pushStartInstance#e8de278c1c12@563 3600
+isAttributeNameSafe#f44944fee6c5@3 2400
+pushStyleAttribute#1ba199f32a28@49 2400
+pushStartSingletonElement#6a2caab5ddf5@51 12
+isAttributeNameSafe#f44944fee6c5@24 2
+instructions 303107288
+LoadICMiss calls, inclusive Ir 13120 6933142
+named call, calls, inclusive Ir 11 9779
+named call PCs 11
+exports.createElement#2cf627f96817@59 2
+pushStyleAttribute#1ba199f32a28@49 2
+pushStartGenericElement#32006b0b1007@51 2
+pushStartInstance#e8de278c1c12@563 2
+isAttributeNameSafe#f44944fee6c5@3 1
+isAttributeNameSafe#f44944fee6c5@24 1
+pushStartSingletonElement#6a2caab5ddf5@51 1
+fewer instructions 19840603 6.144%

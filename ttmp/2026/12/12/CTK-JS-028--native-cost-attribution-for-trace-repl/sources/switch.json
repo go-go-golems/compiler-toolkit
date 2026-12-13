@@ -1,0 +1,75 @@
+{
+  "ok": true,
+  "value": [
+    {
+      "site": "getChildFormatContext#0f67a7df40d2@10",
+      "text": "TestEqualStrict a1, [3]",
+      "feedback": "CompareOp CompareOp:InternalizedString",
+      "turbo": [
+        "CheckInternalizedString",
+        "CheckedTaggedToTaggedPointer",
+        "Word64Equal"
+      ],
+      "tjs": [
+        "generic_compare",
+        "generic_compare"
+      ],
+      "mid": [
+        "%195 = call GenericStrictEqual(%2417, %194)",
+        "%1534 = call GenericStrictEqual(%2419, %1533)"
+      ],
+      "native": [
+        {
+          "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+          "caller": "getChildFormatContext#direct",
+          "calls": 9942,
+          "inclusiveIr": 904722,
+          "pc": "0x13117d",
+          "target": "GenericStrictEqual"
+        },
+        {
+          "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+          "caller": "getChildFormatContext#direct",
+          "calls": 0,
+          "inclusiveIr": 0,
+          "pc": "0x132a25",
+          "target": "GenericStrictEqual"
+        }
+      ]
+    },
+    {
+      "site": "getChildFormatContext#0f67a7df40d2@20",
+      "text": "TestEqualStrict r1, [3]",
+      "feedback": "CompareOp CompareOp:InternalizedString",
+      "turbo": [
+        "Word64Equal"
+      ],
+      "tjs": [
+        "generic_compare",
+        "generic_compare"
+      ],
+      "mid": [
+        "%197 = call GenericStrictEqual(%2278, %196)",
+        "%1536 = call GenericStrictEqual(%2326, %1535)"
+      ],
+      "native": [
+        {
+          "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+          "caller": "getChildFormatContext#direct",
+          "calls": 9942,
+          "inclusiveIr": 904722,
+          "pc": "0x131199",
+          "target": "GenericStrictEqual"
+        },
+        {
+          "binary": "38708e68e7dcbe0fb5d2253a4a557e90f12bab3637f3ce9288053f3df36f91e6",
+          "caller": "getChildFormatContext#direct",
+          "calls": 0,
+          "inclusiveIr": 0,
+          "pc": "0x1336dc",
+          "target": "GenericStrictEqual"
+        }
+      ]
+    }
+  ]
+}

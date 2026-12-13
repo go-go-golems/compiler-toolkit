@@ -281,6 +281,13 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   ir.op('runtime_call', { args: '*', attrs: { builtin: 'str' }, effect: 'call', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `runtime_call ${v.attrs.builtin} ${show(v)}` });
   // a call of any value: (callee, receiver, arguments…), through CallFunction and the function table
   ir.op('call_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // A field proof is tagged descriptor details on a guarded hit, the hole on a miss.
+  // (method, function, object, key, position, optional original snapshot)
+  ir.op('iteration_guard', { args: '*', effect: 'read', rep: 'tagged', eval: notEvaluable });
+  // (method, function, object, key, proof). Only object and key are JS arguments.
+  ir.op('guarded_own_call', { args: 5, effect: 'call', rep: 'tagged', eval: notEvaluable });
+  // (object, key, proof, optional bailout state). A terminal miss cannot return.
+  ir.op('iteration_load', { args: '*', attrs: { bail: 'int' }, effect: 'call', rep: 'tagged', eval: notEvaluable });
   // new: (constructor, new.target, arguments…)
   ir.op('construct_js', { args: '*', effect: 'call', rep: 'tagged', eval: notEvaluable });
   ir.op('create_closure', { args: 1, attrs: { target: 'str' }, effect: 'write', rep: 'tagged', eval: notEvaluable, format: (v: AnyValue) => `create_closure ${v.attrs.target} ${show(v)}` });
@@ -325,6 +332,11 @@ const whole = tk.fragment('tjs-whole').define(ir => {
   // validates it into one; else a bailout to the state
   // R2c (CTK-JS-018 §5.2): a loop header's state at its entry, for checks hoisted out of the loop (maps.ts erases it)
   ir.op('loop_entry', { args: 1, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `loop_entry ${show(v)}` });
+  // The checked value and a literal are both canonical, so tagged identity decides equality.
+  ir.op('check_internalized_string', { args: 2, effect: 'deopt', rep: 'tagged', eval: notEvaluable });
+  // Normal successors for canonical identity tests and the original content comparisons.
+  ir.op('branch_internalized', { args: 1, terminator: true, control: notEvaluable });
+  ir.op('string_identity', { args: 2, rep: 'bit', eval: notEvaluable });
   ir.op('check_maps', { args: 2, attrs: { paths: 'str' }, effect: 'deopt', result: false, eval: notEvaluable, format: (v: AnyValue) => `check_maps ${show(v)} {${v.attrs.paths}}` });
   // as check_maps, the edge of the group of paths that matched: groups separated by ';', one edge each, then `else`
   ir.op('map_dispatch', { args: 1, attrs: { paths: 'str' }, terminator: true, control: notEvaluable, format: (v: AnyValue) => `map_dispatch ${(v.own as AnyValue[]).map(x => x.ref).join(', ')} {${v.attrs.paths}}` });

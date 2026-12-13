@@ -54,7 +54,7 @@ const SAFE = new Set([
   'int32_to_tagged', 'float64_to_tagged', 'bit_to_tagged', 'int32_to_float64', 'uint32_to_float64', 'float64_to_int32', 'int32_to_bit', 'float64_to_bit', 'bit_not', 'number_to_float64',
   'int32_add', 'int32_sub', 'int32_mul', 'int32_and', 'int32_or', 'int32_xor', 'int32_shl', 'int32_sar', 'int32_shr_logical', 'int32_neg',
   'int32_eq', 'int32_lt', 'int32_le', 'int32_gt', 'int32_ge', 'float64_add', 'float64_sub', 'float64_mul', 'float64_div', 'float64_neg', 'float64_mod',
-  'float64_eq', 'float64_lt', 'float64_le', 'float64_gt', 'float64_ge', 'closure_is', 'load_context_slot',
+  'float64_eq', 'float64_lt', 'float64_le', 'float64_gt', 'float64_ge', 'check_internalized_string', 'string_identity', 'closure_is', 'load_context_slot',
   'checked_int32_add', 'checked_int32_sub', 'checked_int32_mul', 'checked_int32_div', 'checked_int32_mod', 'checked_int32_neg', 'checked_int32_shr_logical',
   'bailout_state', 'untag_int32', 'untag_float64', 'untag_bit', 'checked_float64_to_int32', 'addition_guard', 'empty_object', 'new_receiver', 'jump', 'br',
 ]);

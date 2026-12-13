@@ -180,3 +180,61 @@ python3 $t/scripts/07-cost.py acorn-parse reconciled self costs. python3 $t/scri
 ### What failed and how I handled it
 
 git commit -q -m 'CTK-JS-023: reconcile pinned React costs and isolate the final Acorn tree walk' -m 'Co-Authored-By: Codex (gpt-6.3-astra) <noreply@openai.com>' stalled in ssh-keygen. After confirming the parent and child I terminated that signer. Git reported “error: ssh-keygen died of signal 15” and “fatal: failed to write commit object”. I used --no-gpg-sign for c553b84 and the closing commit without changing Git configuration. git diff --check flagged trailing whitespace on the Markdown line breaks. I changed them to explicit breaks.
+
+## Step 5 — Follow the inherited load
+
+The verbatim follow-up is [sources/02](../sources/02-codex-prompt-map-checks.md), committed as e2166f1. I started there on ctk-js-023/map-checks. The question is which assumption rejects the parser, and whether we can validate it cheaply and safely.
+
+### First evidence and failures
+
+The first script listing `cat $S/{0[12569]*sh}` failed with “no matches found” in zsh. Removing braces worked. `batch true` failed with “Read-only file system: '/run/user/1000/batch.start'”. The approved outside-sandbox retry returned zero. I moved the old pinned Acorn JSON aside and started `batch bash $S/02-count.sh acorn-parse 8`. Training recorded 204 functions. Looking for dictionary writes with `rg -n 'prototype|Dictionary' apps/js/runtime/dictionary.rtq` failed with “No such file or directory”. They live in objects.rtq.
+
+### Finding to verify
+
+Profile m284 owns pos but inherits fullCharCodeAt. Acorn installs getters with Object.defineProperties before adding the methods. DefineAccessorProperty normalizes the holder. PrototypeConstant rejects a dictionary hit. Since access.ts groups all the assumptions for a path, even a check on an own field may fail for that reason. Review invalidation on replacement before accepting any such method.
+
+## Step 6 — Count dictionary rejections and provoke one real V8 mismatch
+
+Step 5's Git commands `git add $S/14-prototype.js $T/log/01-diary.md` and `git commit -m "CTK-JS-023: isolate the inherited method on a normalized prototype"` failed with “index.lock': Read-only file system”. The approved retry signed a039487.
+
+### Evidence and corrections
+
+The first `batch bash $S/16-repro.sh` printed 1 1 without a claim. Two calls fall below HOT in narrow.ts:33. At ten calls the instrumentation from 15-observe.py counted ten rejections with matching method m. The own front end attributed these to read@3 deopt. I switched the example to a receiver method and the scripts to V8 bytecode to match the benchmark. A search including apps/js/src/feedback.ts failed with “No such file or directory”, narrow.ts contained the threshold.
+
+The fresh `batch bash $S/02-count.sh acorn-parse 8` matched Node at 14,113,515,533 Ir. The first `batch bash $S/06-bail.sh acorn-parse` matched stdout but produced zero claims and an empty log. cli.ts:106–125 now defaults to compileSource, while 01 trains on imported bytecode. Adding --v8 and repeating produced 778,061 bailouts. I saved the diagnostic output as pinned/before.txt and reversed the temporary patch with git apply -R. All six guards failed on methods found in the dictionary, 768,884 rejections across all 115 affected cells. The pp.next cell includes two offsets.
+
+### V8 and review
+
+I ran 17-mismatch.sh through batch for pp.fullCharCodeAtPos and pp$9.eat sequentially. The first `bash $S/09-query.sh 39234 pp.fullCharCodeAtPos` failed with “socket: operation not permitted”. Approved loopback queries succeeded on 39234 and 39235, both servers stopped with Ctrl-C. Each capture added a ninth parse after the checksum to induce a new map. Review the one-to-two map change in mismatch.txt against the joined JSON. No probe was added to counted programs.
+
+The final reduced read returns this.m to the caller, keeping the lookup separate from call inlining. With 15 applied, `batch bash $S/16-repro.sh` printed “dictionary 5 m 0 4 1 matching”, “rejected 5 10” and “bailout read#51ab73a5a346@0 check_maps x10”. I reversed 15 again. Fresh React training recorded 73 functions, six renders matched Node at 688,435,656 Ir. `batch env TMPDIR="$(realpath $S/pinned)" node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/js/test/dictionary-method.test.ts` failed as intended at line 28, actual check_maps 11, expected 1 (only after replacement).
+
+## Step 7 — Validate the method and invalidate its cached value
+
+The red test and capture evidence are bc7c69c. I changed PrototypeConstant to use LookupOwn, OwnDetails and OwnRawValue for both storage modes. Fast fields retain their mutability test. Marked dictionary prototypes can supply a data function, excluding the global object. SetOwnRawValue bumps the existing epoch when it overwrites such a function. A search that included apps/js/runtime/functions.rtq reported “No such file or directory”. FunctionPrototypeGet and InitialMap live in objects.rtq.
+
+The step 6 test command now passes, including the value after assignment. The fixture comments were stale and have the same byte length after correction to preserve listing offsets. Review the direct dictionary writes in objects.rtq and objectlib.rtq alongside SetDictionaryDetails, which already invalidates on redefinition. Started 06 for Acorn, followed by 02 Acorn 8 and React 6, all through batch.
+
+## Step 8 — Measure 31158ed and reconcile the two reports
+
+The signed runtime commit is 31158ed. The sequential batch jobs from step 7 all returned zero and matched Node. Acorn's one-parse log totals 18,408, down from 778,061. The two Callgrind pairs are 14,113,515,533 to 7,358,690,794 for Acorn and 688,435,656 to 688,444,906 for React. I retained the original .cg files as .cg.before under pinned, and used 07's costs function on both suffixes. React pays 9,250 extra Ir, concentrated in DefineDataProperty and SetOwnRawValue.
+
+### Review
+
+All 179 before sites match the earlier census by key. The four startup counts total 46 and stay fixed. The remaining 175 scale by eight. The 6,151,072 attributed rejections are an extrapolation from measured dictionary hits, distinct from the net change in bailouts. Script 18 now extracts method constants and inlining records as well as checks. Report 01 retains its historical measurements and points to report 02 for the resolution.
+
+### Final validation
+
+`batch env TMPDIR="$(realpath $S/pinned)" node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/js/test/maps-1.test.ts apps/js/test/maps-2.test.ts` passed all 13 tests. With the focused test in step 7, 14 passed. No full suite, timing or gate requests. The last documentation commit is titled “CTK-JS-023: report the parser validation fix and measured tradeoffs”.
+
+## Step 9 — Time the fixed branch against Node
+
+After 113a75d the user asked “do you have benchmarks against node ?” and then “measure it”. The earlier 1.91× for Acorn was an estimate from instruction counts. This follow-up authorizes a timing request for the two workloads. I used CTK-JS-026's three rounds and limited the builds to Node and native PGO.
+
+A first search under `ttmp/2026/12/12/CTK-JS-026*/{log,design-doc,scripts}` returned “no matches found” for design-doc. Searching the ticket recursively found the protocol in log/01-diary.md:39. `bash -n tools/bench-js/uu.sh` passed. The scheduler accepted r4695 for HEAD 113a75d, tree 22312f441ef151f4, after copying 4,348 files.
+
+~~~sh
+batch env OUT="$(realpath "$T")/sources/timing" tools/bench-js/uu.sh js023-map-checks --workloads acorn-parse,react-ssr --builds node,ours-pgo --rounds 3
+~~~
+
+The wrapper returned PASS after 2:50, three items run. All outputs matched. The three-round process medians were 806.85 vs 419.96 ms for eight parses and 2,012.15 vs 343.79 ms for 200 renders, native PGO vs Node. I added the results to report 02, retained the four small timing files and trimmed trailing whitespace from generated text. The checkout fingerprint changed during the run because I appended this diary. The returned report identifies the submitted commit 113a75d.

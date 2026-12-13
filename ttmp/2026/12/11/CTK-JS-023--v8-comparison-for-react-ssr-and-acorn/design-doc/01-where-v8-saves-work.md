@@ -23,6 +23,8 @@ WhenToUse: ""
 
 # Where V8 saves work
 
+**Follow-up on current main.** The counts and ranking below describe 08bafb2a. CTK-JS-024 and 025 changed collection and regex allocation. [Report 02](02-why-acorns-map-checks-fail.md) gives fresh baselines and resolves candidate 2. The parser prototype was in dictionary mode. Its methods matched training, but validation rejected them.
+
 CTK-JS-018 measured profiled native React at **7.2236× Node time** (2.805 s for 200 renders) and Acorn at **6.1745×** (3.103 s for eight parses) on uu. See `CTK-JS-018--*/sources/integration/timing/js018i-after-p.csv:39,9`. Start by measuring repeated image-slot scans in the collector. For Acorn, two parser functions alone spend 1,539 M instructions validating maps. For React, enumeration and comparison are stronger targets than flattening. All instruction figures below are for the counted processes, in millions of x86-64 Callgrind Ir. They include startup and the final checksum. Node percentages are samples of elapsed execution from separate runs. Subtracting a tick percentage from an instruction percentage would not measure a speedup.
 
 ## React SSR
@@ -48,7 +50,7 @@ The distinction between a parser and its checksum changes the interpretation of 
 
 Named loads split 1,388/13/19 sites by mono/poly/mega and calls split 635/1/0. In `pp.readWord1`, all eleven trained named load slots are monomorphic (122,440 hits), as are three calls (46,476 hits). See `acorn-parse.training.tsv:21–27,425–427,469–472`. The selected 45 bytecode sites in `pp.readWord1.json:1` all join. At offset 10 both compilers load a field. Across those sites TurboFan retains two CheckMaps and four LoadField nodes versus six check_maps and eight load_field in tjs. V8 also has 13 uninitialized load slots. It would be wrong to treat every emitted fallback as a hot operation.
 
-V8 reoptimizes `pp.next` after insufficient feedback for a named access and later deoptimizes `visit` on a wrong map. See `acorn-parse8.trace.txt` original lines 51, 81, 133, 422–435. Our bailout-count run was interrupted. No Acorn exit frequency can be inferred from the presence of bailout states or from the V8 events.
+V8 reoptimizes `pp.next` after insufficient feedback for a named access and later deoptimizes `visit` on a wrong map. See `acorn-parse8.trace.txt` original lines 51, 81, 133, 422–435. The original bailout run was interrupted. The follow-up measured 778,061 exits in one parse before the fix and 18,408 afterward. It used the same V8 bytecode importer for training and execution.
 
 The counted native run totals **27,521.96 M**. Node has 993 ticks, 221 unaccounted, at the same input size. The first two rows overlap substantially.
 
@@ -67,7 +69,7 @@ See `acorn-parse.self.tsv:2–35,73,135`, `acorn-parse.edges.tsv:90–110,163–
 
 **Image scanning.** In `apps/js/runtime/gc.rtq:138–169,213–243`, each dirty 512-byte card starts with its first intersecting object. The visitor walks every tagged field, including entire indexed tails (`apps/js/src/rtq/gc.ts:345–370,460`). The same large array can be scanned on multiple cards. Live image pointers re-mark cards. Acorn makes 403,137,763 image slot visits and React 8,608,624. V8's trace shows young-generation scavenges and the pinned source exposes parallel scavenging and remembered sets (`flag-definitions.h:1788,1880–1881`). That evidence establishes a different collector, but does not count duplicate slots in either engine. Limiting visits to fields on the current card is simpler than changing collectors. At the observed self costs, each million redundant visits removed saves about **21.6 M Acorn or 21.7 M React** before range-check overhead. One average collection avoided saves **185.1 M or 22.4 M** inclusive. Do not count both savings for the same collection.
 
-**Map validation.** The cold branch in `apps/js/src/ics.ts:714–728` calls `FillMapCell`. It tests the current map and prototype epoch, validates a claim when possible and can return failure (`runtime/ics.rtq:785–820`). The 6,151,900 fills make 6,151,181 calls to DictionaryFind. The counts do not distinguish repeated failure from epoch changes. V8 builds a guard over a known map set (`compiler/property-access-builder.cc:83–107`) and can optimize again after deopt. Our hot path already checks maps. The missing opportunity is to stop paying for repeated validation. In `pp.fullCharCodeAtPos` the 1,324,832 entries are matched by 1,324,832 fills costing **931.36 M** inclusive, despite two monomorphic training loads. The same pattern costs **607.39 M** in `pp$9.eat` (`acorn-parse.edges.tsv:104–105,161–162,183,204,220`). Those two edges give a **1,538.75 M** gross target if a cheap stable outcome replaces both. More inlining alone would retain the checks.
+**Map validation.** The cold branch in `apps/js/src/ics.ts:714–728` calls `FillMapCell`. It tests the current map and prototype epoch, validates a claim when possible and can return failure (`runtime/ics.rtq:785–820`). The 6,151,900 fills make 6,151,181 calls to DictionaryFind. The edges alone cannot distinguish failure from epoch changes. The follow-up counted 768,884 dictionary rejections per parse. Neither a wrong field offset nor epoch churn explains the two leading edges. V8 builds a guard over a known map set (`compiler/property-access-builder.cc:83–107`) and can optimize again after deopt. Our hot path already checks maps. The missing opportunity is to stop paying for repeated validation. In `pp.fullCharCodeAtPos` the 1,324,832 entries are matched by 1,324,832 fills costing **931.36 M** inclusive, despite two monomorphic training loads. The same pattern costs **607.39 M** in `pp$9.eat` (`acorn-parse.edges.tsv:104–105,161–162,183,204,220`). Those two edges give a **1,538.75 M** gross target if a cheap stable outcome replaces both. More inlining alone would retain the checks.
 
 **Regex execution.** The matcher interprets a word program and allocates and fills a fresh stack of `r + 64 × (r + 2)` words per execution (`runtime/regexp.rtq:46–53,1205–1220,1429–1453`). V8 specializes guarded test calls and enables tier-up to compiled regex code (`compiler/js-call-reducer.cc:8502–8588`, `flag-definitions.h:2442–2454`). The profile confirms the fast builtin. It does not reveal V8's scratch storage policy. Our stack allocation edge costs 12,429.79 M, of which at most 11,269.04 M can be the slow allocator edge across **all** AllocateWords callers. That leaves at least **1,160.75 M** of direct setup work exposed. Reusing storage while resetting live registers is a smaller experiment than compiling regexes. The extra 1,344.17 M matcher self is the absolute ceiling for optimizing dispatch and matching alone.
 
@@ -81,8 +83,8 @@ Rank reflects likely impact on each workload and the strength of the observed me
 
 1. **Bound dirty-card visits — conjecture.** Restrict indexed field visits to the card intersection and measure duplicate slot addresses. Preserve forwarding and re-marking.<br>
    Expected gain scales with duplication, **21.6–21.7 M per million repeats removed**, up to 8,718 M Acorn and 187 M React. Zero if no visits repeat.
-2. **Stabilize parser map checks — evidenced hot path.** Record fill results and epoch changes in fullCharCodeAtPos and eat. Reuse validated results or skip repeated failed speculation while dependencies hold.<br>
-   Expected gross gain **931 M** for the first caller, **1,539 M** with both if the recurring fills disappear. The cause of churn remains open.
+2. **Stabilize parser map checks — resolved in 31158ed.** Validate inherited data functions on marked dictionary prototypes and invalidate on replacement.<br>
+   The original **1,539 M** gross budget covered just two callers. Report 02 measures the whole-program effect across 115 affected cells.
 3. **Reuse regex scratch space — evidenced allocation cost.** Reuse a rooted stack between nonoverlapping matches, reset the required registers and retain growth on overflow.<br>
    Target **1,161 M** Acorn setup instructions before reset costs. Any collections avoided also reduce ticket 1's opportunity.
 4. **Cache enumerable fields — evidenced exits.** Start with stable React props and use guarded cached keys and indices through the keyed load. Preserve generic enumeration on change.<br>
@@ -92,7 +94,7 @@ Rank reflects likely impact on each workload and the strength of the observed me
 
 ## Later
 
-- Measure duplicate image slots and failed versus successful map fills before committing to a collector redesign or wider speculation.
+- Revisit wider speculation only for residual failures after the dictionary fix.
 - Coordinate mixed string/number addition with CTK-JS-022. The 200 Row exits are observed, but their downstream cost is unresolved.
 - Defer regex compilation until the scratch-space experiment separates allocation from matching.
 
@@ -116,7 +118,7 @@ python3 "$s/10-feedback.py"
 
 For fresh captures run `bash "$s/05-join.sh" react-ssr200 Row react-ssr 39233` in the foreground. Once ready, use `bash "$s/09-query.sh" 39233 Row flushSubtree retryNode pushAttribute pushStartGenericElement renderElement` in another shell. Stop the server and repeat with `05-join.sh acorn-parse8 pp.readWord1 acorn-parse 39234` and `09-query.sh 39234 pp.readWord1 pp.readWord pp.next pp.nextToken pp.skipSpace pp.finishToken visit`. Stop that server and run `python3 "$s/12-summary.py" react-ssr acorn-parse`. Script 11 records the earlier session's query sequence.
 
-Script 08 joins name, bytecode digest and offset. It counts final tjs and mid operations and TurboFan nodes at selected instructions. Only Row and pp.readWord1 have captured TurboFan graphs. Null feedback elsewhere gives no evidence about polymorphism. The join omits unattributed and differently keyed inlined nodes. The committed extracts omit binaries, archives and raw profiler logs.
+Script 08 joins name, bytecode digest and offset. It counts final tjs and mid operations and TurboFan nodes at selected instructions. The original captures covered Row and pp.readWord1. Report 02 adds pp.fullCharCodeAtPos and pp$9.eat. Null feedback elsewhere gives no evidence about polymorphism. The join omits unattributed and differently keyed inlined nodes. The committed extracts omit binaries, archives and raw profiler logs.
 
 ## Gate
 

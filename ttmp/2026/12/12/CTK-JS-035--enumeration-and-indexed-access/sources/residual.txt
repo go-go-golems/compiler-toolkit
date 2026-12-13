@@ -1,0 +1,96 @@
+combined self total 377307951
+self renderElement#direct 13806668
+self retryNode#direct 13930843
+self renderNode#direct 10707495
+self flushSubtree#direct 18616549
+self GenericStrictEqual 20326278
+self SortedDictionaryEntries 13116348
+self GetProperty 12920614
+self CallFunction 7670392
+self LoadICMiss 2904162
+self UpdateLoadIC 5509024
+self GrowFastElements 8125486
+combined edges: caller callee calls inclusive_Ir
+all_callers GenericStrictEqual 335586
+renderElement#direct GenericStrictEqual 225924 19636536
+retryNode#direct GenericStrictEqual 33150 1409382
+pushStartGenericElement#direct GenericStrictEqual 18354 1617834
+renderNodeDestructive#direct GenericStrictEqual 13560 772920
+pushAttribute#direct GenericStrictEqual 13200 1302000
+all_callers LoadICMiss 48325
+pushStartGenericElement#direct LoadICMiss 13559 8015494
+exports.createElement#call LoadICMiss 13264 7839910
+renderElement#direct LoadICMiss 7231 3879399
+getComponentNameFromType#direct LoadICMiss 3608 1707578
+pushStartInstance#direct LoadICMiss 3607 2132532
+all_callers FillMapCell 87
+RequestInstance#direct FillMapCell 33 49063
+../ctk-js-ladder-b015f933e5f6/node_modules/react-dom/cjs/react-dom-server-legacy.node.production.js#direct FillMapCell 6 4900
+renderWithHooks#direct FillMapCell 6 2902
+../ctk-js-ladder-b015f933e5f6/node_modules/react-dom/cjs/react-dom.production.js#direct FillMapCell 4 4607
+pushStartInstance#direct FillMapCell 3 1222
+all_callers GetProperty 119929
+LoadICMiss GetProperty 48325 16896438
+exports.createElement#call GetProperty 20838 5218638
+JSGetKeyed GetProperty 20759 4966220
+retryNode#direct GetProperty 13548 3411858
+RegExpBuiltinExec GetProperty 13279 3080728
+all_callers SSREnumerate 18396
+pushStartGenericElement#direct SSREnumerate 8730 17664810
+exports.createElement#call SSREnumerate 7254 15029508
+pushStartInstance#direct SSREnumerate 1200 2732400
+pushStyleAttribute#direct SSREnumerate 1200 2522400
+pushStartSingletonElement#direct SSREnumerate 12 23124
+all_callers OwnPropertyKeys 36798
+SSREnumerate OwnPropertyKeys 36792 36500562
+ObjectGetOwnPropertyNames OwnPropertyKeys 5 4160
+ObjectAssign OwnPropertyKeys 1 1324
+all_callers SortedDictionaryEntries 18396
+OwnPropertyKeys SortedDictionaryEntries 18396 13668228
+all_callers AllocateJSArray 89993
+OwnPropertyKeys AllocateJSArray 73596 4562952
+JSAllocateArrayLiteral AllocateJSArray 13664 9138685
+ArrayConstructor AllocateJSArray 2412 149544
+ArrayFrom AllocateJSArray 200 12400
+JSNewArray AllocateJSArray 39 2418
+all_callers GrowFastElements 20981
+AddElement GrowFastElements 20887 5692263
+SSROutputPush GrowFastElements 94 17528374
+all_callers CollectGarbage 4
+AllocateRawSlow CollectGarbage 4 24237940
+all_callers SSROutputPush 46874
+CallFunction SSROutputPush 46874 23887542
+all_callers SSRScanHTML 13279
+RegExpBuiltinExec SSRScanHTML 13279 4168965
+029 slot 175 {'kind': 'compare', 'op': 'strict_eq', 'count': 17718, 'operands': ['string']}
+029 handlers 55
+029 by site: offset subject literal calls inclusive_Ir
+1231 %a3 "title" 9942 904974
+1241 %a3 "style" 9942 904974
+1248 %a3 "script" 9942 904722
+1255 %a3 "area" 9942 921690
+1262 %a3 "base" 9942 921690
+1269 %a3 "br" 9942 1009890
+1276 %a3 "col" 9942 904722
+1283 %a3 "embed" 9942 904974
+1290 %a3 "hr" 9942 1009890
+1297 %a3 "img" 9942 904722
+1304 %a3 "input" 9942 904974
+1311 %a3 "keygen" 9942 904722
+1318 %a3 "link" 9942 921690
+1325 %a3 "meta" 9942 921690
+1332 %a3 "param" 9942 904974
+1339 %a3 "source" 9942 904722
+1346 %a3 "track" 9942 904974
+1353 %a3 "wbr" 9942 904722
+1360 %a3 "body" 9942 921570
+1367 %a3 "html" 9936 920940
+1374 %a3 "head" 9930 920430
+029 switch 208764 19327656
+029 caller 225924 19636536
+023 Node trace: line and event
+29 [completed optimizing 0x354d5bcf5bc1 <JSFunction retryNode (sfi = 0x354d5bcd7989)> (target TURBOFAN)]
+52 [completed optimizing 0x354d5bcf5c41 <JSFunction renderNode (sfi = 0x354d5bcd7bf1)> (target TURBOFAN)]
+58 [completed optimizing 0x354d5bcf59b9 <JSFunction renderElement (sfi = 0x354d5bcd7881)> (target TURBOFAN)]
+88 [bailout (kind: deopt-eager, reason: Insufficient type feedback for generic named access): begin. deoptimizing 0x354d5bcf59b9 <JSFunction renderElement (sfi = 0x354d5bcd7881)>, 0x34b34be22bd9 <Code TURBOFAN>, opt id 7, bytecode offset 1386, deopt exit 19, FP to SP delta 88, caller SP 0x7ffec81d58e8, pc 0x7758d002e970]
+117 [completed optimizing 0x354d5bcf59b9 <JSFunction renderElement (sfi = 0x354d5bcd7881)> (target TURBOFAN)]

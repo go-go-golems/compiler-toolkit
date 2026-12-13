@@ -227,3 +227,51 @@ Start at `apps/js/src/rtq/check.ts`, then `declarations.ts` and `statements.ts`.
 ### Technical details
 
 The main checker is now 190 lines. Each of the two runtime source splits is grouped alphabetically by filename so the base-first loader remains unmodified. The numeric files contain formatting, power functions and parsing, and the regexp files contain pattern construction, grammar and matching.
+
+## Step 6. Move a live tuple across a call in both representations
+
+I ran the same live graph through direct Mid and an RTQ builtin. The negative control omits exactly the root annotation.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+After the source split in `2cd0b0f`, added the terms suite, RTQ body, host builder and raw results. Separated the fixture’s three allocations from the two live objects.
+
+### Why
+
+Determine whether a second language actually gains layout or tracing support from RTQ.
+
+### What worked
+
+The branch-based version passed all eight x64 cases. Both word widths distinguished all five values. Every marked result was `ok a8`.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 4bb1148 --suites rtq/terms` failed with `TypeError: b.trap_if is not a function` at line 62. Replaced the nonexistent helper with `b.br` and an explicit `b.unreachable()` block. Repeated the same command successfully.
+
+### What I learned
+
+The machine-word implementation still needs four host externs, including the one which attaches GC_ROOT. A separate RTQ package would leave the essential work in Mid.
+
+### What was tricky to build
+
+Poisoning old cells detects a stale reload. The unmarked control must trap explicitly before accessing an invalid pointer.
+
+### What warrants a second pair of eyes
+
+Check the exact two-cell mover. It uses the fixture shape and cannot collect arbitrary terms.
+
+### What should be done in the future
+
+Use direct Mid and implement forwarding for shared subgraphs in ELIXIR-002.
+
+### Code review instructions
+
+Read scripts/02-terms.mjs alongside scripts/02-terms.rtq. Link gate/62-rtq.ts through its directory and run the command above. Compare sources/terms.ndjson.
+
+### Technical details
+
+3 globals vs 13. At 32 bits the three allocations occupy 36 bytes, at 64 bits 72. On each marked run keepGcRoots reports one store and reload in an eight-byte slot. No throughput measurement.

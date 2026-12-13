@@ -76,3 +76,20 @@ Rerun the census on the selected boundary. Exercise the RTQ compiler, classes, b
 ## Review handoff
 
 A negative extraction decision is complete when it identifies the required JS assumptions and leaves one supported runtime path per language. Follow the [validation and landing rules](../../CTK-ROADMAP-001--composable-compilers-and-elixir/ROADMAP.md#validation-and-landing) for the affected paths. Record the selected alternative, evidence and next action in the [diary](../log/01-design-diary.md).
+
+## Decision after the native experiment
+
+Use direct Mid for Elixir and keep RTQ in the JS workspace. Both routes can preserve a marked term across a move. The choice follows from where the representation work happens. In [the RTQ source](../scripts/02-terms.rtq), Cons, Tuple, First and MoveNow are externs. The host [implements all four](../scripts/02-terms.mjs) with the same Mid operations needed by the direct program. An RTQ machine word has no record of which results require relocation. The allocating extern must attach `GC_ROOT`. A JS class would supply more structure but its object starts with a JS map and its tagged fields follow the selected JS tagging. A term header and the two low tag bits have a different interpretation. Adding a field changes the allocator, accessor and scanner in either implementation. RTQ can locate errors in the orchestration source, but cannot check those three operations for agreement.
+
+The experiment uses a fixed graph. A list stores the encoded integer 42 and the empty list. A tuple stores the list and an atom. One extra list becomes unreachable. The call copies exactly the live pair of cells, rewrites the inner link and root, and clears all old words. This is sufficient to falsify an omitted reload. It tests neither arbitrary traversal nor space exhaustion. A general collector must read the header to find term fields, test their low bits, and handle sharing by forwarding each object once. Payload words of a large integer must never be traced as pointers.
+
+| Route | Term bits | Bytes allocated | Globals | Assembly characters | Root stores / reloads |
+|---|---:|---:|---:|---:|---:|
+| Direct | 32 | 36 | 3 | 5,709 | 1 / 1 |
+| RTQ | 32 | 36 | 13 | 6,911 | 1 / 1 |
+| Direct | 64 | 72 | 3 | 5,921 | 1 / 1 |
+| RTQ | 64 | 72 | 13 | 7,123 | 1 / 1 |
+
+The [eight records](../sources/terms.ndjson) include the four unmarked controls. All marked cases returned hexadecimal `a8`, or `42 << 2`. Every control trapped on the missing root. The five classification probes distinguished nil, the empty list, a small integer, another atom and a pointer. One root reserves eight bytes at either width. Each of the three allocations uses a header and two words. Text length includes assembler directives. Process high-water marks of 114,052 to 123,908 KiB accumulate over the entire run and cannot compare compilers. No isolated timing was collected. The decision depends on representation ownership, not speed.
+
+The JS implementation now keeps the declaration catalog separate from its checked use. Class layouts depend on the definition and tagging. The host installs them on each module. The census no longer finds the checker cycle. Use the [gate configuration](../gate/62-rtq.ts) and [diary](../log/01-design-diary.md) to repeat this comparison before considering a separate language package.

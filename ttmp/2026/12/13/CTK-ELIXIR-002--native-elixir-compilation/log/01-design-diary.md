@@ -35,3 +35,51 @@ I reviewed `packages/mid/src/opt/gcroots.ts`, `packages/mid/src/opt/tre.ts`, `ap
 ### Remaining work
 
 No implementation, compiler gate or commit yet. The [task list](../tasks.md) tracks the work. See the [parent diary](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md) for workspace setup and validation.
+
+## Step 2. Lift anonymous functions into the existing Ex decision graph
+
+I added the frontend half of the new calling convention and checked the new outcomes with Elixir before building the machine representation.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Extended quote.exs, the normalized AST, Ex, the term model and compiler. Lifted nested functions into a queue with captures preceding explicit parameters. New rows reuse the existing pattern and guard logic. Added nested calls, guard fallthrough, nonfunction and arity errors, mutual recursion and large integer cases.
+
+### Why
+
+A closure can keep a list tail alive after other allocations. This makes lifetime and root repair observable when native lowering arrives.
+
+### What worked
+
+A minimal `elixir -e` quote probe showed that guarded arguments occupy one :when node and anonymous invocation wraps a dot form. Regenerated demo.json and reference.json with both README commands. `npm run -s gate -- test --here --base bbaa365 --suites live/elixir,test/apps/elixir,typecheck/apps/elixir` passed 7 per mode, TypeScript and all 33 comparisons under Elixir 1.15.1 OTP 26.
+
+### What didn't work
+
+No failing closure comparisons in this step. A separate GitHub finding about sibling bindings is tracked for the original frontend.
+
+### What I learned
+
+A deferred Map traversal can emit nested functions after their lexical parent. Every lifted body can use ordinary rows, including guards.
+
+### What was tricky to build
+
+Lifted calls must pass captures before user arguments. Wrong arity and non-function errors are different Elixir categories.
+
+### What warrants a second pair of eyes
+
+The initial representation captures the whole visible environment. It can retain unrelated values and over-distinguish closure equality. Trim captures during lowering.
+
+### What should be done in the future
+
+Implement native tagged terms, collection, calls and failures. Reuse the 33 cases for differential execution.
+
+### Code review instructions
+
+Read src/quote.exs and src/compiler.ts, then inspect the two rows in Demo.capture. The two invocations choose different rows with the same captured list tail.
+
+### Technical details
+
+Workspace registration was committed as 9178503. Job 7162b5-j4 printed `Elixir 1.15.1 OTP 26: 33 outcomes agree`. Gate log in sources/ex-closures.txt.

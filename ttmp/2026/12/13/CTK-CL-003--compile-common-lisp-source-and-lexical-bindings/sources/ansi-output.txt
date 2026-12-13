@@ -1,0 +1,129 @@
+b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b SBCL 2.2.9.debian total 265
+ok values values.0
+ok values values.1 1
+ok values values.2 1 2
+ok values values.3 1 2 3
+ok values values.4 1 2 3 4
+ok values values.10 1 2 3 4 5 6 7 8 9 10
+ok values values.15 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+ok values values.19 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+ok values values.a 1 3 NIL 10
+ok if if.1 1
+ok if if.2 2
+ok if if.3
+ok if if.4 NIL
+ok if if.5 A B C
+ok if if.6 B C D
+ok if if.7
+ok if if.order.1 T 1
+ok multiple-value-prog1 multiple-value-prog1.1 NIL
+ok multiple-value-prog1 multiple-value-prog1.4
+ok multiple-value-prog1 multiple-value-prog1.5 0 0
+ok multiple-value-prog1 multiple-value-prog1.9 A 1 2
+ok multiple-value-bind multiple-value-bind.5 A B C
+ok multiple-value-bind multiple-value-bind.10 :FOO
+ok multiple-value-bind multiple-value-bind.11 NIL
+ok multiple-value-bind multiple-value-bind.12 NIL
+ok multiple-value-bind multiple-value-bind.13 NIL
+ok progn progn.1 NIL
+ok progn progn.2 A
+ok progn progn.3 A
+ok progn progn.4 1 1
+ok progn progn.5
+ok progn progn.6 A B C D E
+ok prog1 prog1.1 A
+ok prog1 prog1.2 A
+ok prog1 prog1.3 A
+ok prog1 prog1.4 NIL
+ok prog1 prog1.5 0 1
+ok prog2 prog2.1 B
+ok prog2 prog2.2 B
+ok prog2 prog2.3 NIL
+ok prog2 prog2.4 B
+ok prog2 prog2.5 2 3
+ok prog2 prog2.6 8 108
+ok let let.1 0
+ok let let.2 0 1
+ok let let.4 1
+ok let let.9 NIL NIL NIL
+ok catch catch.1 NIL
+ok catch catch.2 A
+ok catch catch.3
+ok catch catch.4 1 2 3
+ok catch catch.5 B
+ok catch catch.7
+ok catch catch.8 1 2 3
+ok catch catch.11 GOOD
+ok unwind-protect unwind-protect.11 A B C
+ok block block.1 1
+ok block block.2 GOOD
+ok block block.4 GOOD
+ok block block.6
+ok block block.7 1 2 3 4
+ok block block.8 NIL
+ok block block.9 C D
+ok return return.1 NIL
+ok return return.2 :GOOD
+ok return-from return-from.1 NIL
+ok return-from return-from.2 :GOOD
+ok cond cond.1 NIL
+ok cond cond.2 A
+ok cond cond.3 NIL
+ok cond cond.4 NIL
+ok cond cond.5 B
+ok cond cond.6 A
+ok cond cond.7 B 1
+ok cond cond.8 C 2
+ok cond cond.9 A
+ok cond cond.10 A B C
+ok cond cond.11 B
+ok cond cond.12 NIL
+ok cond cond.13 A
+ok cond cond.14
+ok when when.1 NIL
+ok when when.2 NIL
+ok when when.3
+ok when when.4 A B C D
+ok when when.5 NIL
+ok when when.6 NIL
+ok when when.7 A 1
+ok unless unless.1 NIL
+ok unless unless.2 NIL
+ok unless unless.3 NIL
+ok unless unless.4 A
+ok unless unless.5
+ok unless unless.6 1 2 3 4
+ok unless unless.7 NIL
+ok unless unless.9 A 1
+ok and and.1 T
+ok and and.2 NIL
+ok and and.3 A
+ok and and.4 A B C
+ok and and.5
+ok and and.6 A
+ok and and.7 NIL
+ok and and.8 NIL 2
+ok and and.9 NIL
+ok and and.order.1 NIL 0
+ok and and.order.2 4 4 1 2 3 4
+ok or or.1 NIL
+ok or or.2 NIL
+ok or or.3 A
+ok or or.4 A B C
+ok or or.5
+ok or or.6 T
+ok or or.7 A B C
+ok or or.8 T 0
+ok or or.9 1 NIL 2
+ok letstar let*.1 0
+ok letstar let*.2 0 1
+ok letstar let*.4 1
+ok letstar let*.8 1
+ok letstar let*.9 NIL NIL NIL
+ok letstar let*.10 NIL
+ok letstar let*.12 3 2 5
+ok not-and-null null.1 T
+ok not-and-null null.2 NIL
+ok not-and-null not.1 T
+ok not-and-null not.2 NIL
+PASS 127 direct source expressions including all 24 previous translations

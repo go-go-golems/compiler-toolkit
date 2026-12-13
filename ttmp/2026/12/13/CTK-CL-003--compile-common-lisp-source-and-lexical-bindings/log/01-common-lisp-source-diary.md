@@ -118,3 +118,51 @@ Review source.test.ts and examples/bindings.lisp alongside the bind arm in lower
 ### Technical details
 
 `npm run -s gate -- plan checkpoint --base f5dfe78` first reported `error: unable to create temporary file: Read-only file system` from git in the sandbox. Rerunning with shared Git metadata access showed only the workspace and its type check.
+
+## Step 3. Check original ANSI source and native execution
+
+`git rebase origin/main` moved the design and implementation commits from `ac4bf9a` and `bd7e59d` to `39b3f84` and `556493f` on `1a6f87b`. The merged native Elixir work made the shared web executor available to both Common Lisp tests. The coverage ticket supplied a verified archive and fetch command.
+
+### Prompt Context
+
+See step 1. Also respond to the earlier question “why did you select such narrow selections?” by reporting both the overlap and the actual population inspected.
+
+### What I did
+
+Linked the coverage ticket and our gate. Read original selected expression text, including the helper for catch.11, and compared the Mid result to SBCL after it independently verified the upstream expected values. Enabled the recursive source fixture on the native spec host. Regenerated the gate plan fixtures with `npm run -s -w tools/gate plans:update` and unlinked both ticket configs.
+
+### Why
+
+The previous ABI path could exercise cleanup but hid symbol identity and lexical scope. A source expression can test those properties without re-encoding each case as TypeScript.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base f5dfe78 --suites cl/source --no-supersede` passed 127 expressions from 265 top-level DEFTEST forms in 20 files, including all prior 24 names. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 1a6f87b --suites cl/source,test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` passed all eight items on eff3801e9a4ddff7 after rebase, with 62 tests per mode, type checking and the source audit. See sources/ansi-output.txt and final-local.txt.
+
+### What didn't work
+
+The first two iterations of `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base f5dfe78 --suites cl/source --no-supersede` failed. SBCL reported `READ error during LOAD: end of file` on 02-source.lisp. Added the missing closing parenthesis. The next driver reported `AssertionError [ERR_ASSERTION]: is` when parsing the SBCL greeting as a result. Added --noinform to the invocation. Neither problem implicated compilation.
+
+### What I learned
+
+All 24 translated names reappear in the 127 source cases. The count increases by 103 unique cases. 138 forms in these files remain outside the selection.
+
+### What was tricky to build
+
+The ctk-run synchronous instance supports numeric i32 and f64 transport. For the native test the existing compileNative, buildHost and batched invocation preserve all i64 bits. This duplicates the earlier ticket’s line construction only inside the test. No new execution API is needed.
+
+### What warrants a second pair of eyes
+
+Review the source-selection allowlist and extraction on the pinned revision. Recheck that the native result vector includes final special cells.
+
+### What should be done in the future
+
+Await the distributed two-host checks. Expand beyond atom results with proper cons allocation in a separate ticket.
+
+### Code review instructions
+
+Read scripts/01-ansi.mjs and scripts/02-source.lisp together, then compare source.test.ts to examples/bindings.lisp. The README lists the exact syntax inventory.
+
+### Technical details
+
+`npm run -s gate -- test --base 1a6f87b --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` started r5533 on 1e28d339bb234730. This is a feature ticket, so the gate durations measure test cost only. The x64 local final run finished in six seconds.

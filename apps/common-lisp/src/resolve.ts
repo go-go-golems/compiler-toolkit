@@ -119,7 +119,7 @@ export function resolve(text: string, file: string, entry: string) {
       case 'DECF': {
         arity(1, 2);
         const name = variable(a);
-        return primary(b ? expr(b) : one(2n), x => ['setq', name, [op === 'INCF' ? '+' : '-', name, x]]);
+        return primary(b ? expr(b) : one(atoms.integer(1n)), x => ['setq', name, [op === 'INCF' ? '+' : '-', name, x]]);
       }
       case '+':
       case '-':
@@ -132,7 +132,7 @@ export function resolve(text: string, file: string, entry: string) {
       case '1+':
       case '1-':
         arity(1);
-        return primary(expr(a), x => one([op === '1+' ? '+' : '-', x, 2n]));
+        return primary(expr(a), x => one([op === '1+' ? '+' : '-', x, atoms.integer(1n)]));
       case 'EQL':
       case '=':
         arity(2);

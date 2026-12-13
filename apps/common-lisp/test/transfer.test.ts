@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { compile } from '../src/index.ts';
@@ -7,11 +8,7 @@ import { transfer, bases, modes } from './transfer.ts';
 
 const { program, decode } = compile(transfer);
 const mid = instantiate(program);
-const W = (globalThis as unknown as { WebAssembly: {
-  Module: new (bytes: Uint8Array) => object;
-  Instance: new (module: object) => { exports: { run: (...args: bigint[]) => unknown[] } };
-} }).WebAssembly;
-const wasm = new W.Instance(new W.Module(wasmBinary(program)));
+const wasm = instantiateWeb(wasmBinary(program)).exports.run as (...args: bigint[]) => unknown[];
 
 for (const mode of modes) {
   test('nested cleanup and pending result, mode ' + mode, () => {
@@ -27,7 +24,7 @@ for (const mode of modes) {
         specials: { '*scale*': 0n, '*inner*': inner, '*observed*': observed, '*calls*': 1n },
       };
       assert.deepEqual(decode(mid.invoke('run', [mode, base])), expected);
-      assert.deepEqual(decode(wasm.exports.run(mode, base)), expected);
+      assert.deepEqual(decode(wasm(mode, base)), expected);
     }
   });
 }

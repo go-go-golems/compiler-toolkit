@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildHost, compileNative } from '@go-go-golems/ctk-run/native';
 import test from 'node:test';
+import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { compileSource } from '../src/index.ts';
@@ -39,20 +44,36 @@ for (const [text, expected] of cases) {
   });
 }
 
-test('recursive cleanup, lexical operands and missing results on Mid and WebAssembly', () => {
+test('recursive cleanup, lexical operands and missing results on Mid, WebAssembly and native', () => {
   const text = readFileSync(new URL('../examples/bindings.lisp', import.meta.url), 'utf8');
   const { program, encode, decode } = compileSource(text);
   const instance = instantiate(program);
-  const W = (globalThis as unknown as { WebAssembly: {
-    Module: new (bytes: Uint8Array) => object;
-    Instance: new (module: object) => { exports: { run: (...args: bigint[]) => unknown[] } };
-  } }).WebAssembly;
-  const wasm = new W.Instance(new W.Module(wasmBinary(program)));
+  const wasm = instantiateWeb(wasmBinary(program)).exports.run as (...args: bigint[]) => unknown[];
   const top = instance.stackPointer!.value;
-  for (const n of [0n, 1n, 8n]) {
+  const depths = [0n, 1n, 8n];
+  // ctk-run/instance transports i32 and f64. Use the underlying spec host's
+  // batched protocol so the signed i64 result words never round through Number.
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-cl-'));
+  const replies: string[] = [];
+  try {
+    const host = buildHost(dir);
+    const so = join(dir, 'bindings.so');
+    compileNative(program, so, dir);
+    const commands = depths.map(n => 'invoke 0 x' + Buffer.from('run').toString('hex') + ' ' + encode(n)[0].toString(16));
+    const input = ['instantiate 0 ' + so, ...commands, ''].join('\n');
+    replies.push(...execFileSync(host, { input, encoding: 'utf8' }).trim().split('\n'));
+    assert.equal(replies.shift(), 'ok');
+    assert.equal(replies.length, depths.length);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  for (const n of depths) {
     const result = { values: [42n, 'NIL', 10n, 11n, n + 1n], specials: { '*CLEANUPS*': n + 1n } };
     assert.deepEqual(decode(instance.invoke('run', encode(n))), result);
-    assert.deepEqual(decode(wasm.exports.run(...encode(n))), result);
+    assert.deepEqual(decode(wasm(...encode(n))), result);
+    const [ok, ...words] = replies.shift()!.split(' ');
+    assert.equal(ok, 'ok');
+    assert.deepEqual(decode(words.map(h => BigInt.asIntN(64, BigInt('0x' + h)))), result);
     assert.equal(instance.stackPointer!.value, top);
   }
 });

@@ -13,6 +13,12 @@ RelatedFiles:
       Note: Resolved IR and static capacity
     - Path: repo://apps/common-lisp/src/lower.ts
       Note: Current Mid result and transfer paths
+    - Path: repo://apps/common-lisp/src/resolve.ts
+      Note: Source-level binding and control
+    - Path: repo://apps/common-lisp/test/source.test.ts
+      Note: Cross-engine observation
+    - Path: repo://ttmp/2026/12/13/CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/sources/ansi-output.txt
+      Note: 127 verified original expression observations
 ExternalSources: []
 Summary: Lower Common Lisp source and lexical binding through the multiple-value ABI.
 LastUpdated: 2026-12-13T18:45:14.207081602-05:00

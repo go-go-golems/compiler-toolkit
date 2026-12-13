@@ -23,7 +23,7 @@ export function lower(
   const normal = i32(0);
   const join = (name: string) => ctl.label(name, ['i32']);
   type Cell = { base: V; field: ReturnType<typeof word> };
-  const locals = new Map<string, Cell>();
+  let locals = new Map<string, Cell>();
   fn.params.forEach((name, i) => {
     if (locals.has(name)) throw Error(fn.name + ': duplicate parameter');
     if (layout.specials.has(name)) throw Error(fn.name + ': parameter is special: ' + name);
@@ -74,7 +74,8 @@ export function lower(
   // The producer has finished before any binding becomes visible. Lexical
   // scope is a compile-time map. Dynamic scope needs a runtime restoration edge.
   function bindings(names: readonly string[], values: V[], body: Form, area: V, done: Label) {
-    const outer = new Map(locals);
+    const outer = locals;
+    locals = new Map(outer);
     const saved = new Map<Cell, V>();
     if (new Set(names).size !== names.length) throw Error(fn.name + ': duplicate binding');
     names.forEach((name, i) => {
@@ -90,8 +91,7 @@ export function lower(
     });
     const leave = saved.size ? join('unbind') : done;
     emit(body, area, leave);
-    locals.clear();
-    for (const [name, cell] of outer) locals.set(name, cell);
+    locals = outer;
     if (saved.size) {
       const [token] = ctl.bind(leave);
       for (const [cell, old] of saved) store(cell, old);

@@ -12,7 +12,7 @@ The [offline tests](ansi.test.ts) execute 24 independently expressed [typed form
 
 ## Translation limits
 
-Every case asserts the entire result array. The empty array and the single integer zero are observably different. The original bodies execute under SBCL in the separate source audit. CTK gets resolved forms. No Common Lisp text is read by the app.
+Every case asserts the entire result array. The empty array and the single integer zero are observably different. The original bodies execute under SBCL in the separate source audit. CTK gets resolved forms. These earlier offline translations bypass the source reader. The direct comparison below exercises it.
 
 - Symbol payloads `A B C D E GOOD BAD` receive distinct integers −1 through −7 in that order. The cases never perform operations on those objects. The tag becomes a single matching keyword.
 - Literal truth values in `IF` become integer equality tests with the corresponding outcome. Branch selection is covered. Lisp truth and object representation are outside the test.
@@ -23,3 +23,19 @@ Every case asserts the entire result array. The empty array and the single integ
 ## Provenance and replay
 
 The selected files identify Paul Dietz as author. Neither their headers nor the pinned README gives a redistribution license for these tests. [The notice on the RT harness](https://github.com/sbcl/ansi-test/blob/b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/rt.lsp) applies to that file. The repository contains no upstream Lisp source or RT harness. The optional [ticket audit](../../../ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/design-doc/01-a-common-lisp-calling-convention-for-values-and-transfers.md#ansi-control-tests) fetches the five pinned files into the gate's third-party cache and checks SHA-256 before evaluating the selected original bodies with SBCL. The regular app tests are offline.
+
+## Direct source comparison
+
+CTK-CL-003 checks **127 original expressions** from 265 top-level `deftest` forms in 20 reviewed control files at the same pin. The 127 include every one of the 24 earlier translations. The denominator for the complete registered suite is 21,829. Read [the ticket's evidence](../../../ttmp/2026/12/13/CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/sources/ansi-output.txt) for every observed sequence. No upstream source is distributed here.
+
+The [selection](../../../ttmp/2026/12/13/CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/scripts/01-ansi.mjs) names each reviewed case. The script checks the archive digest before extraction. SBCL executes those bodies with read-time evaluation disabled and verifies their complete output against the original expected values. CTK's reader independently consumes the original text of each matching expression plus the explicitly named helper for `catch.11`. The comparison distinguishes empty results, NIL, negative numbers, keywords and symbols. Exclusions include aggregate data, macro environments, uninterned symbols, condition tests and tagbody.
+
+From the repository root, on a system with SBCL and the gate's third-party cache available, replay with
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001*/gate
+npm run -s gate -- link ttmp/2026/12/13/CTK-CL-003*/gate
+npm run -s gate -- test --here --base origin/main --suites cl/source --no-supersede
+npm run -s gate -- unlink 75-ansi-source.local.ts
+npm run -s gate -- unlink 74-inventory.local.ts
+```

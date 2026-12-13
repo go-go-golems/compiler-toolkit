@@ -145,7 +145,8 @@ export function verifyFunction(f: BytecodeFunction, printed?: readonly string[])
       if (closure !== -2 || first !== -7 || !Number.isInteger(count) || count < 0 || count > f.registerCount) return report('invalid frame registers');
       if (i.name === 'SuspendGenerator') {
         const next = f.instrs[k + 1];
-        if (index !== site++ || i.symbols[0] !== 'await') report('invalid suspension site');
+        const kinds = f.resumeKind === 'async' ? ['await'] : site === 0 ? ['start'] : ['yield', 'yield*'];
+        if (index !== site++ || !kinds.includes(i.symbols[0] ?? '')) report('invalid suspension site');
         if (next?.name !== 'ResumeGenerator' || count !== next.operands[2]) report('missing or mismatched resume');
         else for (const h of f.handlers) {
           if (h.from === next.offset || h.to === next.offset || h.handler === next.offset) report('handler splits a suspension pair');

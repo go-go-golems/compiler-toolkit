@@ -394,9 +394,9 @@ export const Ign = tk
     eval: ([f, ...slots], a) => { Object.assign(f as Frame, a, { slots, waiting: true }); },
   })
   .op('frame_resume', { args: 1, effect: 'call', eval: ([f]) => {
-    const { mode, value } = f as Frame;
+    const { mode, value, purpose } = f as Frame;
     if (mode === 'throw') throw value;
-    return value;
+    return purpose === 'await' ? value : { returning: mode === 'return', value };
   } })
   .op('caught', { effect: 'write', eval: (_, __, rt: Rt) => rt.takePending() })
   .op('raise', { args: 1, effect: 'write', result: false, eval: ([v], _, rt: Rt) => rt.raise(v) })
@@ -408,7 +408,7 @@ export interface Frame {
   offset: number;
   purpose: string;
   waiting: boolean;
-  mode: 'next' | 'throw';
+  mode: 'next' | 'throw' | 'return';
   value: unknown;
 }
 export type IgnIR = typeof Ign;

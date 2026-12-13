@@ -218,3 +218,79 @@ Compare `git diff --stat origin/main...HEAD` with the ticket's reading order. Ch
 ### Technical details
 
 The CTK branch is local. The PatchOS checkout and its submodule were only inspected.
+
+## Step 4. Compile and resume async functions
+
+The browser API now executes async functions. I exercised independent invocations of the same closure and a rejected await crossing a catch and an asynchronous finally.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+```text
+then work on all these:    CTK-JS-ASYNC-001         Critical
+  ───────────────────────  ──────────
+   CTK-JS-MODULES-001       Critical
+  ───────────────────────  ──────────
+   CTK-JS-CLASSES-001       High
+  ───────────────────────  ──────────
+   CTK-JS-GENERATORS-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-ASYNC-ITER-001    Medium
+  ───────────────────────  ──────────
+   CTK-JS-TEMPLATES-001     Medium
+
+
+---
+
+commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+```
+
+**Assistant interpretation** — Implement CTK-JS-ASYNC-001 in the compiler worktree, record the evidence and commit a reviewable change.
+
+**Inferred user intent** — Let browser applications use ordinary JavaScript while keeping compiled code and execution inspectable.
+
+**Commit (code)** — `c408744`
+
+### What I did
+
+- Installed the locked dependencies with npm ci --ignore-scripts --no-audit --no-fund and verified the source entry with a program returning 42.
+- Used the existing SuspendGenerator and ResumeGenerator layouts with an explicit function kind. Verified adjacent sites and their register ranges before translation.
+- Added a dispatcher and frame operations to ign. Kept Module.run synchronous. Added a promise driver and per-runtime activation observation.
+- Declined resumable functions in the speculative and whole-program tiers.
+
+### Why
+
+Changing the shared interpreter would affect every compiler. A hidden parameter and explicit edges keep all saved state local to this JS call.
+
+### What worked
+
+From apps/js, `node --conditions=ctk-source --test test/language.test.ts` passed 3 tests both normally and with TK_CHECKS=1. Gate r4782 passed typecheck/apps/js on x64.
+
+### What didn't work
+
+The first BYTECODES.filter probe returned [] because entries are tuples. Reading bytecodes.ts confirmed both register-list layouts.
+
+### What I learned
+
+The resume instruction can throw through the same ign exception edge as a normal call. The promise driver only has to deliver the completion.
+
+### What was tricky to build
+
+Reachability counts a logical edge from the suspend to the resume. SSA sealing consumes it once, from the dispatcher, while the actual suspend ends in a return.
+
+### What warrants a second pair of eyes
+
+Check handler data registers and the separation of mutable parameters from the original arguments array.
+
+### What should be done in the future
+
+Exercise the shared checkpoint after the remaining language changes and prepare a review summary. Consumer changes live in PatchOS.
+
+### Code review instructions
+
+Run `git show c408744`. Read front/generate.ts suspend, verify.ts, translate.ts entry construction and runtime.ts. Follow the rejection test through frame_resume.
+
+### Technical details
+
+The slots hold context, receiver, parameters and the allocated prefix of registers. A saved message is swapped around each synchronous slice. The leave event describes return or throw from the body, before promise adoption.

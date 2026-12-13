@@ -92,44 +92,103 @@ export class HostRuntime implements IgnRuntime {
     return this.active;
   }
 
-  private async invokeAsync(fn: string, args: unknown[]): Promise<unknown> {
+  /** Only synchronous slices own the runtime's current activation and message. */
+  private activation(fn: string, args: unknown[]) {
     const activation = { id: ++this.serial, parent: this.active?.id, fn };
     const frame: Frame = { site: -1, offset: 0, purpose: '', slots: [], waiting: false, mode: 'next', value: undefined };
     args.push(frame);
     let message: unknown = HOLE;
     this.onAsync?.({ ...activation, phase: 'enter' });
-    try {
-      for (;;) {
-        const previous = this.active;
-        const saved = this.swapMessage(message);
-        this.active = activation;
-        let result;
-        try {
-          if (frame.waiting) this.onAsync?.({ ...activation, phase: 'resume', offset: frame.offset, purpose: frame.purpose, outcome: frame.mode });
-          frame.waiting = false;
-          result = this.module.run(fn, args, this);
-        } finally {
-          message = this.swapMessage(saved);
-          this.active = previous;
-        }
-        if (!frame.waiting) {
-          this.onAsync?.({ ...activation, phase: 'leave', outcome: 'return' });
-          return result;
-        }
-        this.onAsync?.({ ...activation, phase: 'suspend', offset: frame.offset, purpose: frame.purpose });
-        try {
-          frame.value = await result;
-          frame.mode = 'next';
-        } catch (error) {
-          if (isInternal(error)) throw error;
-          frame.value = error;
-          frame.mode = 'throw';
-        }
+    const step = (mode: Frame['mode'] = 'next', value?: unknown): unknown => {
+      const previous = this.active;
+      const saved = this.swapMessage(message);
+      this.active = activation;
+      try {
+        if (frame.waiting) this.onAsync?.({ ...activation, phase: 'resume', offset: frame.offset, purpose: frame.purpose, outcome: mode });
+        frame.waiting = false;
+        frame.mode = mode;
+        frame.value = value;
+        const result = this.module.run(fn, args, this);
+        if (frame.waiting) this.onAsync?.({ ...activation, phase: 'suspend', offset: frame.offset, purpose: frame.purpose });
+        else this.onAsync?.({ ...activation, phase: 'leave', outcome: 'return' });
+        return result;
+      } catch (error) {
+        this.onAsync?.({ ...activation, phase: 'leave', outcome: 'throw' });
+        throw error;
+      } finally {
+        message = this.swapMessage(saved);
+        this.active = previous;
       }
-    } catch (error) {
-      this.onAsync?.({ ...activation, phase: 'leave', outcome: 'throw' });
-      throw error;
+    };
+    return { frame, step };
+  }
+
+  private async invokeAsync(fn: string, args: unknown[]): Promise<unknown> {
+    const { frame, step } = this.activation(fn, args);
+    let result = step();
+    while (frame.waiting) {
+      let value;
+      try {
+        value = await result;
+      } catch (error) {
+        if (isInternal(error)) throw error;
+        result = step('throw', error);
+        continue;
+      }
+      result = step('next', value);
     }
+    return result;
+  }
+
+  private generator(fn: string, args: unknown[]) {
+    const { frame, step } = this.activation(fn, args);
+    step(); // Initialize parameters now. The body starts on the first next().
+    let busy = false;
+    let done = false;
+    let delegate: Generator | undefined;
+    const advance = (mode: Frame['mode'], value: unknown): IteratorResult<unknown> => {
+      if (busy) throw new TypeError('Generator is already running');
+      if (done) {
+        if (mode === 'throw') throw value;
+        return { value: mode === 'return' ? value : undefined, done: true };
+      }
+      busy = true;
+      try {
+        for (;;) {
+          if (delegate) {
+            try {
+              const item = delegate[mode](value);
+              if (!item.done) return item;
+              value = item.value;
+              if (mode !== 'return') mode = 'next';
+            } catch (error) {
+              if (isInternal(error)) throw error;
+              mode = 'throw';
+              value = error;
+            }
+            delegate = undefined;
+          }
+          const result = step(mode, value);
+          done = !frame.waiting;
+          if (done || frame.purpose !== 'yield*') return { value: result, done };
+          // The host implements IteratorClose and missing throw for the delegate.
+          delegate = (function* () { return yield* (result as Iterable<unknown>); })();
+          mode = 'next';
+          value = undefined;
+        }
+      } catch (error) {
+        done = true;
+        throw error;
+      } finally {
+        busy = false;
+      }
+    };
+    return {
+      [Symbol.iterator]() { return this; },
+      next: (v?: unknown) => advance('next', v),
+      throw: (v?: unknown) => advance('throw', v),
+      return: (v?: unknown) => advance('return', v),
+    };
   }
 
   declare module: ModuleOf<IgnIR>;
@@ -285,6 +344,7 @@ export class HostRuntime implements IgnRuntime {
       if (argv) actual.push(args);
       if (f.meta.resumeKind) {
         if (new.target) throw new TypeError(fn + ' is not a constructor');
+        if (f.meta.resumeKind === 'generator') return rt.generator(fn, actual);
         return rt.invokeAsync(fn, actual);
       }
       return rt.module.run(fn, actual, rt);

@@ -195,19 +195,33 @@ class FunctionGenerator {
 
   // A resume block has only one predecessor, the entry dispatcher. The payload
   // becomes the result of the expression, or a throw in the original try range.
-  suspend(n: Node, purpose: 'await'): void {
+  suspend(n: Node, purpose: 'await' | 'start' | 'yield' | 'yield*'): void {
     this.asm.position(n.start);
     this.emit('SuspendGenerator', CLOSURE_REG, reg(0), this.next, this.site++);
     this.asm.code[this.asm.code.length - 1].symbols[0] = purpose;
     this.asm.position(n.start);
     this.emit('ResumeGenerator', CLOSURE_REG, reg(0), this.next);
+    if (purpose === 'await') return;
+    // Return from the suspension point through the enclosing finally blocks.
+    const m = this.mark();
+    const completion = this.temp();
+    const normal = new Label();
+    this.emit('Star', completion);
+    this.emit('GetNamedProperty', completion, this.str('returning'), this.slot());
+    this.emit('JumpIfToBooleanFalse', normal);
+    this.emit('GetNamedProperty', completion, this.str('value'), this.slot());
+    this.doReturn();
+    this.bind(normal);
+    this.emit('GetNamedProperty', completion, this.str('value'), this.slot());
+    this.reset(m);
   }
 
   // ---- the function
   generate(): BytecodeFunction {
     const fn = this.fn;
     const node = fn.node;
-    if (node.generator) this.refuse('a generator function', node);
+    if (node.generator && node.async) this.refuse('an async generator', node);
+    const resumeKind = node.generator ? 'generator' : node.async ? 'async' : undefined;
     if (fn.argumentsVar && !fn.strict && fn.simple && fn.assignsParam) this.refuse('mapped arguments (a sloppy function that assigns a parameter and reads arguments)', node);
     const s = fn.scope;
     if (s.hasContext) {
@@ -257,6 +271,10 @@ class FunctionGenerator {
       this.reset(m);
     });
     const body: Node[] = node.type === 'Program' ? node.body : node.body.type === 'BlockStatement' ? node.body.body : [];
+    if (node.generator) {
+      this.emit('LdaUndefined');
+      this.suspend(node, 'start');
+    }
     this.initLexical(s);
     this.hoistFunctions(body);
     if (node.type === 'ArrowFunctionExpression' && node.body.type !== 'BlockStatement') {
@@ -268,7 +286,7 @@ class FunctionGenerator {
       this.emit('Return');
     }
     const parameterCount = 1 + params.filter(p => p.type !== 'RestElement').length;
-    return this.asm.finish({ ...(node.async ? { resumeKind: 'async' } as const : {}), id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
+    return this.asm.finish({ resumeKind, id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
   }
 
   /** a scope's lexical bindings start as the hole (a new context's slots are undefined) */
@@ -1072,7 +1090,9 @@ class FunctionGenerator {
       case 'TaggedTemplateExpression':
         return this.refuse('a tagged template', n);
       case 'YieldExpression':
-        return this.refuse('yield', n);
+        if (n.argument) this.expr(n.argument);
+        else this.emit('LdaUndefined');
+        return this.suspend(n, n.delegate ? 'yield*' : 'yield');
       case 'AwaitExpression':
         this.expr(n.argument);
         return this.suspend(n, 'await');

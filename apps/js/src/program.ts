@@ -51,7 +51,7 @@ export type LiteralValue =
 
 export interface BytecodeFunction {
   /** Only source-generated functions follow the CTK suspension convention. */
-  resumeKind?: 'async';
+  resumeKind?: 'async' | 'generator';
   /** a name unique in the program: the function's own name, or `f<n>` for an anonymous one, `#2`… added on a clash */
   id: string;
   /**

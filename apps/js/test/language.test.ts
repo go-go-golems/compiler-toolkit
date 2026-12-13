@@ -55,3 +55,36 @@ test('the verifier checks paired suspension sites with source offsets', () => {
   suspend.operands[3]++;
   assert.match(verifyFunction(f).join(), /invalid suspension site/);
 });
+
+test('generator parameters run at call, body at next, returns unwind through a yielding finally', () => {
+  const log: string[] = [];
+  const f = runtime(`
+    return function* notes(x = log.push("param")) {
+      log.push("body");
+      try { yield x; yield* [2,3] }
+      catch (e) { yield e }
+      finally { yield "cleanup" }
+    }
+  `, { log }).main() as () => Generator;
+  const a = f(), b = f();
+  assert.deepEqual(log, ['param', 'param']);
+  assert.deepEqual(a.next(7), {value: 1, done: false});
+  assert.equal(a.next().value, 2);
+  assert.deepEqual(a.return(9), {value: 'cleanup', done: false});
+  assert.deepEqual(a.next(), {value: 9, done: true});
+  assert.equal(b.next().value, 2);
+  assert.equal(b.throw(5).value, 5);
+  assert.deepEqual([...b], ['cleanup']);
+  assert.throws(() => b.throw(Error('late')), /late/);
+});
+
+test('yield* forwards sent values and a missing throw closes the iterator', () => {
+  const iter = runtime(`
+    function* sub() { return 1 + (yield 4) }
+    return (function* () { yield yield* sub(); try { yield* [9] } catch (e) { return e instanceof TypeError } })()
+  `).main() as Generator;
+  assert.equal(iter.next().value, 4);
+  assert.equal(iter.next(7).value, 8);
+  assert.equal(iter.next().value, 9);
+  assert.deepEqual(iter.throw(0), {value: true, done: true});
+});

@@ -19,3 +19,7 @@ Guide and experiment committed in 49fd1b0. reMarkable confirmed upload to /ai/20
 ## 2026-12-12
 
 Renamed the async ticket to avoid the React SSR ID in PR 85. Rebased on 1769a75 after PR 86, updated the browser references and added a PatchOS JS UI readiness checklist. Earlier upload receipts retain the original name.
+
+## 2026-12-12
+
+c408744 — Compile and resume async functions

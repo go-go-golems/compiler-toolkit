@@ -383,3 +383,65 @@ Follow the value returned by `backends.compileRv32` through `src/js/pipeline.ts`
 ### Technical details
 
 `tmux new-session -d -s ctk-gate-dashboard 'npm run -s gate -- dashboard'` forwarded the read-only page to `http://127.0.0.1:8731/`. A local GET returned HTTP 200. `npm run -s gate -- test --here --base 39f7e27 --suites task/pipeline,typecheck/apps/workbench,typecheck/packages/workbench` verified assembly and capture metadata.
+
+## Step 8. Verify RV32 symbols and revisit the roadmap before expanding the library
+
+This entry backfills the discussion while the remote checks ran. The user asked:
+
+> what is the gate doing?
+
+> so can I test the new workbench? are you still working on it?
+
+> so imagine if we kept the compiler running as a server, and it would load twice or whatever, and t hen we could query it dynamically for different views, say the input / output of a specific pass, or what a pass would change if configured differently, etc... without having to rerun the full thing, or even having to run the pipeline up to that point if we can cache the previous results. What would that look like, and is our compiler structure / toolkit adapted for that? (just a question, don't implement that or so, answer concisely)
+
+> how does that mesh with all our cleanup and refactoring and consolidation tickets we worked on before? do you remember those? where would you integrate building a resumable optimizer toolkit? or can this be made at the toolkit level for any kind of IR and passes?
+
+The next requests were:
+
+> ok, can you add plenty of interesting examples to the workbench, besides just twice. from simple to complex, showcasing different things, adding documentation files to each so we can read what things are about.
+
+> commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill) . backfill diary if you haven't written to it
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Verified the annotated build from `9793710`, checked the live gate and explained the scope. Read the architecture measurements, CTK-API-001, CTK-JS-RESTRUCTURE-002, CTK-MID-001 and the actual Mid pass sequence. Added two separate example tasks.
+
+### Why
+
+The user asked about future resumability, then requested a concrete example collection. Keeping those decisions distinct avoids changing compiler architecture for an educational library.
+
+### What worked
+
+Local JS and C Chromium checks, both type checks and 22 app and 15 package tests per mode passed in `sources/symbols2.txt`. The scoped remote checkpoint r4915 passed all 24 items. Inspected the [annotated screenshot](../sources/listing.png) with the direct body at code offset 0x7751c. The saved example has 33 rows including labels, a 16-byte frame and both floating-point helpers.
+
+### What didn't work
+
+An initial `rg` search for the graph at `packages/toolkit/src/graph.ts` returned `No such file or directory`. The implementation is `packages/toolkit/src/stages.ts`. `ls apps/workbench/examples` likewise failed because C examples live under `projects/examples`.
+
+### What I learned
+
+CTK-ARCH-001 measured policy changes reusing source, Ign and profiles. A graph per session is already supported. Mid uses conditional cleanup and per-function repeats. Real resumability additionally needs the selected pass invocation, its inputs and any non-IR state. The API ticket should own that work with JS and Typed as clients.
+
+### What was tricky to build
+
+`compileModules` iterates every input as a source. Adding a README to a linked module project would parse the Markdown as JS. Keep documentation accessible in the project but out of module compilation and the entry menu.
+
+### What warrants a second pair of eyes
+
+Review the CLI and built page against the same project catalog. Preserve edited examples through the existing project overlay mechanism.
+
+### What should be done in the future
+
+Add individual source and Markdown files. Run every original example, check its documented answer, and verify navigation in the built page.
+
+### Code review instructions
+
+See `apps/js/src/modules.ts`, `apps/workbench/build/build.ts`, `packages/workbench/src/page/md.ts` and `apps/workbench/src/js/projects.ts`. The C workbench already packs project data into a blob.
+
+### Technical details
+
+Local command `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites browser/js,browser/c,test/apps/workbench,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench`. Repeated the screenshot with `task/listing` and unlinked both ticket scripts. The earlier JS and stress requests were still running when the user asked for examples.

@@ -31,3 +31,7 @@ Added the shared JS native producer, browser host and Node capture command. The 
 ## 2026-12-13
 
 Added RV32 function scope, code offsets and switchable comments to live and captured JS. Chromium passed both origins.
+
+## 2026-12-13
+
+9793710 added annotated RV32 output. Local browser and workbench tests passed, as did scoped remote checkpoint r4915. Added the request for guided examples.

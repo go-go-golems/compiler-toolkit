@@ -1,0 +1,22 @@
+removed .gate.d/53-pipeline.local.ts, .gate.d/47-browser.local.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+checkpoint main for compiler-toolkit on tree 25ac69a428acab4c (HEAD 9793710 + changes): 4 demands, 4 items before listing
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  --suites leaves out test/apps/elixir, test/apps/js, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5107 files of tree 25ac69a428acab4c in 9.4 s
+submitted r4915: checkpoint main: 24 items, expected about 3 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.3 s
+  compiler-toolkit has 1 other active checkpoint (r4903 main: 490 items to go): each runs to its own end
+[1:00] r4915: 14 of 24 items have an outcome; about 2 min more (measured times)
+PASS  checkpoint main (r4915) on tree 25ac69a428acab4c after 1:38: 24 items, 24 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/workbench,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 9038ec54dc8c; this checkout is tree 660f61e83bfa68b7)
+pass  test/packages/workbench @x64         uu        checks-on 15, checks-off 15
+pass  test/apps/workbench @x64             uu        checks-on 22, checks-off 22
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+exit=0

@@ -41,6 +41,8 @@ export interface LegalizeOptions {
   verify?: boolean;
   /** the core has Zbb: clz, ctz and popcnt are instructions (default: false, as ESP-IDF's -march for the P4) */
   zbb?: boolean;
+  /** give each rebuilt value its source value as origin, for traces (split.ts; default: false, it keeps every stage's module alive) */
+  keepOrigins?: boolean;
 }
 
 /** Legalize a translated module (a new module of the IR wasm-rv32; the original is not changed). */
@@ -49,9 +51,10 @@ export function legalize(mod: AnyModule, opts: LegalizeOptions = {}): AnyModule 
   if (upTo < 0) throw new Error(`no stage ${opts.upTo} (stages: ${STAGES.join(', ')})`);
   const at = (s: Stage) => upTo >= STAGES.indexOf(s);
   // a module without v128 goes from mid straight into the i64 pass, as before the v128 pass existed
-  const src = at('v128') && hasV128(mod) ? v128Pass(mod) : mod;
-  let m = at('i64') ? i64Pass(src) : src === mod ? copyPass(mod) : src;
-  if (at('f64')) m = f64Pass(m);
+  const keep = opts.keepOrigins;
+  const src = at('v128') && hasV128(mod) ? v128Pass(mod, keep) : mod;
+  let m = at('i64') ? i64Pass(src, keep) : src === mod ? copyPass(mod, keep) : src;
+  if (at('f64')) m = f64Pass(m, keep);
   if (at('f32')) m.apply(f32Pass);
   if (at('div')) m.apply(divPass);
   if (at('bits') && !opts.zbb) m.apply(bitsPass);

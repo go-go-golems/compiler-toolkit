@@ -43,7 +43,7 @@ import { profileNarrowing, widenInt32 } from './narrow.ts';
 import { selectIteration } from './iteration.ts';
 import { selectOutput } from './ssr-output.ts';
 import { emitDispatch, guardLiteralChains } from './ssr-dispatch.ts';
-import { selectProps } from './ssr-props.ts';
+import { selectConstruction, selectProps } from './construction.ts';
 import { selectScan } from './ssr-scan.ts';
 import { pruneBuiltins } from './prune.ts';
 import { inlineHotCalls } from './inline.ts';
@@ -243,7 +243,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
  * constant (undefined: found nowhere); an addition (a store that transitions the receiver's map, in-object) */
 /** the runtime's miss handlers (runtime/ics.rtq) and CopyDoubleBox (a tagged load's copy of a Double field's box, in a
  * cold block), never inlined */
-const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'LoadGlobalDataICMiss', 'LoadGlobalInsideTypeofDataICMiss', 'LoadICDataMiss', 'CopyDoubleBox', 'FillMapCell']);
+const IC_MISS_HANDLERS = new Set(['LoadICMiss', 'StoreICMiss', 'ConstructionStore', 'DefineICMiss', 'LoadGlobalICMiss', 'LoadGlobalInsideTypeofICMiss', 'LoadGlobalDataICMiss', 'LoadGlobalInsideTypeofDataICMiss', 'LoadICDataMiss', 'CopyDoubleBox', 'FillMapCell']);
 /** `double` (CTK-JS-015 design-doc/01 §3.4, §4.4): the site's compiled code handles numbers in Double fields' boxes
  * and double elements inline (a profile saw HeapNumbers there); otherwise a box or a double element is the miss
  * handler's, and only Smis are inline (unprofiled code stays small: React's rung, diary) */
@@ -1236,7 +1236,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
 // ---------------------------------------------------------------- the module
 export interface WholeProgram {
   /** Static transformations selected before Mid optimization. */
-  ssrSelections?: Partial<Record<SsrExperiment, number>>;
+  ssrSelections?: SsrSelections;
   ir: ModuleOf<MidIR>;
   shell: WasmModule;
   names: string[];
@@ -1271,6 +1271,7 @@ const jsName = (module: ModuleOf<IgnIR>, target: string): string => {
  * about one in three, chosen by a seed (the guard's number in the module and the seed, hashed) */
 export type ForcedBailouts = 'all' | { seed: number };
 
+type SsrSelections = Partial<Record<SsrExperiment | 'construction', number>>;
 export type SsrExperiment = 'iteration' | 'props' | 'strings' | 'dispatch' | 'output' | 'scan';
 
 export interface WholeOptions {
@@ -1342,11 +1343,14 @@ const forcedOf = (f: ForcedBailouts | undefined): ((n: number) => boolean) | nul
 /** Compile a whole program: ign to one mid module with `_start` (WASI), with WholeOptions. */
 export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): WholeProgram {
   const { tjs, rejected, rejectedAt, profile, dynamicKeys, osr } = speculateWhole(module, { profile: opts.profile, ics: opts.ics, tierUpOnEntry: opts.tierUpOnEntry, eliminateLoads: opts.eliminateLoads, osr: opts.osr });
-  const selections: Partial<Record<SsrExperiment, number>> = {};
+  const selections: SsrSelections = {};
   if (opts.ssrExperiments?.includes('strings')) selections.strings = guardLiteralChains(tjs);
   if (opts.ssrExperiments?.includes('dispatch')) selections.dispatch = 0;
   if (opts.ssrExperiments?.includes('props')) selections.props = selectProps(tjs);
-  if (opts.ssrExperiments?.includes('iteration')) selections.iteration = selectIteration(tjs);
+  if (opts.ssrExperiments?.includes('iteration')) {
+    selections.iteration = selectIteration(tjs);
+    if (opts.ics !== false) selections.construction = selectConstruction(tjs, MAX_ENTRIES, IC_KINDS.ownField | IC_KINDS.transition | IC_KINDS.double);
+  }
   const m = new RuntimeModule(TAGGING, { pages: 1, maxPages: MAX_PAGES, start: 0 });
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
@@ -1391,7 +1395,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   let icEntries = 0;
   for (const f of tjs.fns)
     for (const v of f.values() as V[])
-      if (v.kind === 'named_load' || v.kind === 'named_store' || v.kind === 'global_load') {
+      if (v.kind === 'named_load' || v.kind === 'named_store' || v.kind === 'construction_store' || v.kind === 'global_load') {
         icAt.set(v, icEntries);
         icEntries += v.kind === 'global_load' ? 1 : (v.attrs.entries as number);
       } else if (v.kind === 'addition_guard' && v.attrs.keys) {
@@ -1463,7 +1467,7 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
 
 
 interface WholeLowering {
-  selections: Partial<Record<SsrExperiment, number>>;
+  selections: SsrSelections;
   sfiOf: (target: string) => number;
   image: Image;
   /** the program's functions in tjs, by name (a direct call's callee: whether it has a direct entry) */
@@ -2088,6 +2092,8 @@ function lowerWholeBody(rt: Rt, f: AnyFn, params: V[], w: WholeLowering): void {
         // in the speculative region another callee or receiver bails out (CTK-JS-018 §4.6); the built-in itself on a
         // string and an integer index (a cons string to flatten, an index out of bounds) runs no JavaScript: called
         r = v.attrs.bail ? lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, () => bailOut(v.args[3] as V, rt.oddball('undefined')), callBuiltin) : lowerCharCodeAt(rt, w.ic, a(0), a(1), a(2), int32, callBuiltin);
+      } else if (k === 'construction_store') {
+        r = builtin('ConstructionStore', a(0), a(1), a(2), rt.taggedConst(w.ic.vector), rt.int32(w.icAt.get(v)!), rt.int32(v.attrs.entries));
       } else if (k === 'iteration_load') {
         const state = keyedBailout(v);
         const miss = eq(a(2), rt.root('the_hole'));

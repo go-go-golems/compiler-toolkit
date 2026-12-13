@@ -11,10 +11,16 @@ Owners: []
 RelatedFiles:
     - Path: repo://apps/js/runtime/ics.rtq
       Note: Prototype and field checks
+    - Path: repo://apps/js/src/construction.ts
+      Note: Private prefixes and checked dynamic copies
     - Path: repo://apps/js/src/iteration.ts
       Note: Source-side key identity
     - Path: repo://apps/js/src/virtual.ts
       Note: Existing object lifetime proof
+    - Path: repo://apps/js/src/whole.ts
+      Note: Selection and feedback vector allocation
+    - Path: repo://apps/js/test/construction.test.ts
+      Note: Focused test for copied names and effects
 ExternalSources: []
 Summary: Use a JS-local construction graph to distinguish virtual, fresh and observable objects and select checked assignments during property iteration.
 LastUpdated: 2026-12-12T20:24:57.438851459-05:00

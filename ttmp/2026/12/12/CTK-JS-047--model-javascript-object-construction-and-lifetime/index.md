@@ -8,7 +8,11 @@ Topics:
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/12/CTK-JS-047--model-javascript-object-construction-and-lifetime/design-doc/01-specialize-ordered-property-initialization-with-a-local-construction-ir.md
+      Note: Design and implementation scope
+    - Path: repo://ttmp/2026/12/12/CTK-JS-047--model-javascript-object-construction-and-lifetime/log/01-diary.md
+      Note: Implementation history and decisions
 ExternalSources: []
 Summary: Guard destination map transitions for filtered property copies and preserve JavaScript object identity.
 LastUpdated: 2026-12-12T20:24:56.716955228-05:00

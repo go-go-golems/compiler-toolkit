@@ -4,12 +4,31 @@ export const library = new Map<string, string>([
   ['equal?', '(lambda (x y) (or (eqv? x y) (and (pair? x) (pair? y) (equal? (car x) (car y)) (equal? (cdr x) (cdr y)))))'],
   ['length', '(lambda (xs) (let loop ((xs xs) (n 0)) (if (null? xs) n (loop (cdr xs) (+ n 1)))))'],
   ['reverse', "(lambda (xs) (let loop ((xs xs) (ys '())) (if (null? xs) ys (loop (cdr xs) (cons (car xs) ys)))))"],
-  ['append', '(lambda (xs ys) (if (null? xs) ys (cons (car xs) (append (cdr xs) ys))))'],
-  ['map', "(lambda (f xs) (if (null? xs) '() (cons (f (car xs)) (map f (cdr xs)))))"],
-  ['for-each', '(lambda (f xs) (if (null? xs) #f (begin (f (car xs)) (for-each f (cdr xs)))))'],
+  ['append', `(lambda lists
+    (define (join xs tail) (if (null? xs) tail (cons (car xs) (join (cdr xs) tail))))
+    (let loop ((xs lists))
+      (cond ((null? xs) '()) ((null? (cdr xs)) (car xs))
+            (else (join (car xs) (loop (cdr xs)))))))`],
+  ['list-copy', `(lambda (xs)
+    (if (pair? xs) (cons (car xs) (list-copy (cdr xs))) xs))`],
+  ['map', `(lambda (f xs . more)
+    (cond ((null? xs) '())
+          ((null? more) (cons (f (car xs)) (map f (cdr xs))))
+          (else (cons (apply f (car xs) (map car more))
+                      (apply map f (cdr xs) (map cdr more))))))`],
+  ['for-each', `(lambda (f xs . more)
+    (cond ((null? xs) #f)
+          ((null? more) (f (car xs)) (for-each f (cdr xs)))
+          (else (apply f (car xs) (map car more))
+                (apply for-each f (cdr xs) (map cdr more)))))`],
   ['list-tail', '(lambda (xs i) (if (= i 0) xs (list-tail (cdr xs) (- i 1))))'],
   ['list-ref', '(lambda (xs i) (car (list-tail xs i)))'],
-  ['list?', '(lambda (xs) (or (null? xs) (and (pair? xs) (list? (cdr xs)))))'],
+  ['list?', `(lambda (xs)
+    (let loop ((slow xs) (fast xs))
+      (cond ((null? fast) #t) ((not (pair? fast)) #f)
+            ((null? (cdr fast)) #t) ((not (pair? (cdr fast))) #f)
+            ((eq? (cdr slow) (cddr fast)) #f)
+            (else (loop (cdr slow) (cddr fast))))))`],
   ['positive?', '(lambda (x) (> x 0))'],
   ['negative?', '(lambda (x) (< x 0))'],
   ['even?', '(lambda (x) (= 0 (remainder x 2)))'],
@@ -37,7 +56,19 @@ for (let depth = 2; depth <= 4; depth++) {
 // Private definitions are selected by the expander. A primitive in operator
 // position emits directly. Its value position needs a closure of variable arity.
 library.set('#list', '(lambda args args)');
-library.set('#apply', '(lambda (f xs) (apply f xs))');
+library.set('#apply', `(lambda (f x . rest)
+  (define (splice arg xs) (if (null? xs) arg (cons arg (splice (car xs) (cdr xs)))))
+  (apply f (splice x rest)))`);
+library.set('#string-append', `(lambda xs
+  (let loop ((xs xs) (s "")) (if (null? xs) s (loop (cdr xs) (string-append s (car xs))))))`);
+library.set('number->string', `(lambda (n)
+  (define digits '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))
+  (let loop ((v n) (s ""))
+    (let ((q (quotient v 10))
+          (next (string-append (list-ref digits (abs (remainder v 10))) s)))
+      (if (zero? q)
+          (if (< n 0) (string-append "-" next) next)
+          (loop q next)))))`);
 for (const op of ['+', '*', '-', '/', 'min', 'max']) {
   const identity = op === '+' ? '0' : '1';
   const unary = op === '-' || op === '/' ? `(${op} a)` : 'a';

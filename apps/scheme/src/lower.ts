@@ -4,6 +4,7 @@ import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import type { Binding, Core, Expr } from './core.ts';
 
+import { concatenate, textImage } from './text.ts';
 import { box, numbers } from './numbers.ts';
 import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
@@ -33,11 +34,14 @@ function allocator(b: AnyBuilder, size: V) {
 }
 
 export function lower(core: Core): MidProgram {
+  const image = textImage(core.texts);
   const p = mid.program({
     exports: [{ name: 'memory', kind: 'memory', index: 0 }],
-    mems: [{ limits: { min: 1 } }],
-    globals: [{ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: WORD }] }],
+    mems: [{ limits: { min: Math.ceil(image.end / 65536) } }],
+    globals: [image.end, image.head].map(value =>
+      ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] })),
   });
+  p.datas.push({ at: 0, bytes: image.bytes });
   const width = core.procedures.reduce((n, fn) => Math.max(n, fn.params.length), 0);
   // Fixed parameters travel in block arguments. Only arguments beyond
   // the largest fixed prefix need a list when the arity is known statically.
@@ -48,6 +52,7 @@ export function lower(core: Core): MidProgram {
   p.exportFunction('main', main);
   p.define(alloc, allocator);
   const numeric = numbers(p, alloc);
+  let append: number | undefined;
 
   function build(b: AnyBuilder, incoming?: V[]) {
     const c = new MidControl(b);
@@ -63,8 +68,8 @@ export function lower(core: Core): MidProgram {
     const boolean = (test: V): V => b.select(w(TRUE), w(FALSE), test);
     const truth = (v: V): V => b['i64.ne'](v, w(FALSE));
     const tagged = (x: V, mask: bigint, tag: bigint): V => b['i64.eq'](b['i64.and'](x, w(mask)), w(tag));
-    const immediate = (x: V, first: bigint): V =>
-      b['i32.and'](b['i64.ge_s'](x, w(first)), tagged(x, 7n, first & 7n));
+    const symbol = (x: V): V =>
+      b['i32.and'](b['i64.gt_s'](x, w(EMPTY)), tagged(x, 7n, SYMBOL));
     function pair(a: V, d: V) {
       const address = reserve(2);
       b['i64.store'](address, a, word(0));
@@ -90,8 +95,26 @@ export function lower(core: Core): MidProgram {
         case 'string=?': case 'eq?': return boolean(b['i64.eq'](x, y));
         case 'null?': return boolean(b['i64.eq'](x, w(EMPTY)));
         case 'pair?': return boolean(tagged(x, 7n, PAIR));
-        case 'symbol?': return boolean(immediate(x, SYMBOL));
-        case 'string?': return boolean(immediate(x, STRING));
+        case 'symbol?': return boolean(symbol(x));
+        case 'string?': return boolean(tagged(x, 7n, STRING));
+        case 'symbol->string':
+          require(symbol(x));
+          return b['i64.add'](x, w(STRING - SYMBOL));
+        case 'string->symbol':
+          require(tagged(x, 7n, STRING));
+          return b['i64.sub'](x, w(STRING - SYMBOL));
+        case 'string-append': {
+          if (!args.length) return w(BigInt(image.addresses[0]) + STRING);
+          const addresses = args.map(arg => {
+            require(tagged(arg, 7n, STRING));
+            return b['i32.sub'](ptr(arg), i(Number(STRING)));
+          });
+          const address = addresses.reduce((a, z) => {
+            append ??= p.declare('text_append', ['i32', 'i32'], ['i32']);
+            return b.call(a, z, { func: append, ty: 'i32' });
+          });
+          return b['i64.or'](wide(address), w(STRING));
+        }
         case 'number?': return boolean(b['i32.or'](tagged(x, 3n, 0n), tagged(x, 7n, REAL)));
         case 'boolean?': return boolean(b['i32.or'](b['i64.eq'](x, w(FALSE)), b['i64.eq'](x, w(TRUE))));
         case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
@@ -119,7 +142,7 @@ export function lower(core: Core): MidProgram {
         case 'constant':
           if (e.tag === 'real') result = box(b, alloc, b['f64.const'](f64bits(e.value)));
           else if (e.tag === 'empty') result = w(EMPTY);
-          else result = w((e.tag === 'symbol' ? SYMBOL : STRING) + BigInt(e.value * WORD));
+          else result = w((e.tag === 'symbol' ? SYMBOL : STRING) + BigInt(image.addresses[e.value]));
           break;
         case 'literal':
           result = w(typeof e.value === 'boolean' ? (e.value ? TRUE : FALSE) : BigInt(e.value) << 2n);
@@ -242,7 +265,8 @@ export function lower(core: Core): MidProgram {
         emit(fn.body, env, 'return');
       }
     } else {
-      b['global.set'](i(WORD), { global: 0 });
+      b['global.set'](i(image.end), { global: 0 });
+      b['global.set'](i(image.head), { global: 1 });
       emit(core.main, new Map(), 'return');
     }
     if (trap) {
@@ -252,6 +276,7 @@ export function lower(core: Core): MidProgram {
   }
   p.define(dispatch, (b, ...args) => build(b, args));
   p.define(main, b => build(b));
+  if (append !== undefined) p.define(append, (b, x, y) => concatenate(b, alloc, x, y));
   numeric.define();
   const program = p.finish();
   program.ir.apply(tk.std.verifySSA);

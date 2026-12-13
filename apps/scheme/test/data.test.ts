@@ -59,3 +59,23 @@ test('delayed stream values cache even a false result', () => {
   assert.equal(example('12-stream'), 42);
   assert.equal(run('(let* ((n 0) (p (delay (begin (set! n (+ 1 n)) #f)))) (list (force p) (force p) n))'), '(#f #f 1)');
 });
+
+test('generated labels intern with literals and templates retain nesting', () => {
+  assert.equal(example('13-compiler'), true);
+  assert.equal(run("(let ((x 7)) `(a `(b ,x ,,x) ,x))"), '(a (quasiquote (b (unquote x) (unquote 7))) 7)');
+  assert.equal(run("(let ((xs '(1 2)) (append #f)) `(0 ,@xs 3 . ,(+ 2 2)))"), '(0 1 2 3 . 4)');
+  assert.equal(run("(list (number->string -2147483648) (number->string 0) (number->string 2147483647))"),
+    '("-2147483648" "0" "2147483647")');
+  assert.equal(run('(eq? (string->symbol (string-append "a" "λ")) (string->symbol "aλ"))'), true);
+  assert.equal(run('(string-append "x" "" "λ" "y")'), '"xλy"');
+  assert.equal(run("(list (symbol? #f) (symbol? '()) (symbol? 'x) (string? 'x))"), '(#f #f #t #f)');
+});
+
+test('variadic library calls and rest bindings preserve operand order and freshness', () => {
+  assert.equal(run("(append '(1 2) '() '(3) '(4 . 5))"), '(1 2 3 4 . 5)');
+  assert.equal(run("(map + '(1 2 3) '(4 5 6) '(7 8 9))"), '(12 15 18)');
+  assert.equal(run("(let ((x 0)) (for-each (lambda (a b) (set! x (+ x (* a b)))) '(2 3) '(4 5)) x)"), 23);
+  assert.equal(run("(let ((xs (list 1 2 3 4 5))) (apply (lambda rest (set-car! (cdddr rest) 10)) xs) xs)"),
+    '(1 2 3 4 5)');
+  assert.equal(run("(let ((x (list 1 2 3))) (set-cdr! (cddr x) x) (list? x))"), false);
+});

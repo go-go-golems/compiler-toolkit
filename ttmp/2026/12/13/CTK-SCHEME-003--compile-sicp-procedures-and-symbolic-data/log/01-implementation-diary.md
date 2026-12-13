@@ -212,3 +212,51 @@ Read examples 11 and 12, then the dispatch loop and the private definitions in l
 ### Technical details
 
 The Mid word for the remainder is separate from the i32 count. See sources/apply.txt.
+
+## Step 5. Compile generated instruction lists and intern runtime labels
+
+The argument dispatcher landed in `4e30a0f`. The Chapter 5 compiler constructs labels by converting a counter into digits, joining those digits to a name and interning the result. Generating labels now works inside the executable module.
+
+### Prompt Context
+
+Continues the goal in step 1 using the publisher’s compiler and simulator as an integration target.
+
+### What I did
+
+Added reader prefixes, nested quasiquotation and unquote-splicing. Moved strings and symbols into a common linear-memory table. Implemented string append, retagging, decimal conversion and variadic list procedures. The caller’s apply list is copied before rest mutation.
+
+### Why
+
+A literal-only symbol index cannot name strings assembled during execution. The module now preloads one text record per unique spelling and maintains a list of generated records.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/scheme,typecheck/apps/scheme` passed 46 cases in each mode and typechecking on tree f55de84f809e29f5. The parent corpus runner independently reported compiled factorial of 6 returning 720 on Mid, Wasm and native.
+
+### What didn't work
+
+No failures in this local gate. The earlier remote run r5530 remains queued on a previous tree.
+
+### What I learned
+
+A fresh symbolic name and a literal with matching bytes must compare equal using eq?. Tagging a common immutable record solves both conversion directions without imports.
+
+### What was tricky to build
+
+Boolean false and the empty list share low bits with the symbol tag. Reserve the first two aligned words, then require a symbol word to exceed the empty-list value.
+
+### What warrants a second pair of eyes
+
+Check the dynamic intern loop for byte lengths and the return of an unused candidate allocation. The linear lookup is intended for modest programs.
+
+### What should be done in the future
+
+Add a permanent native and Wasm regression, document scope, then finish the ticket report.
+
+### Code review instructions
+
+Inspect example 13 and src/text.ts in parallel. Review tests of nested unquote depth and shadowed append.
+
+### Technical details
+
+The static header holds a link and payload length in bytes, followed by UTF-8 bytes padded to a whole number of words. Generated labels use exactly the same representation.

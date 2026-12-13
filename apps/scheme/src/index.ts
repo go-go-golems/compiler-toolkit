@@ -22,7 +22,7 @@ export function compile(source: string, file = '<input>') {
     run: () => {
       const instance = instantiate(program);
       const result = instance.invoke('main', [])[0] as bigint;
-      return decode(result, instance.mem0().dv, core);
+      return decode(result, instance.mem0().dv);
     },
   };
 }

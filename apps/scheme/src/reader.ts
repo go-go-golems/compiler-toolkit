@@ -20,15 +20,17 @@ export function identifier(d: Datum): Atom {
 export function read(source: string, file = '<input>'): Datum[] {
   const root: Form = { at: file + ':1:1', items: [] };
   const stack = [root];
-  const quotes: string[] = [];
+  const quotes: { text: string; at: string }[] = [];
+  const prefixes = new Map([["'", 'quote'], ['`', 'quasiquote'], [',', 'unquote'], [',@', 'unquote-splicing']]);
   for (const [line, text] of source.split(/\r\n?|\n/).entries()) {
-    for (const match of text.matchAll(/;.*|[()']|"(?:\\.|[^"\\])*"|["]|[^\s();'"]+/g)) {
+    for (const match of text.matchAll(/;.*|,@|[()'`,]|"(?:\\.|[^"\\])*"|["]|[^\s();'`,"]+/g)) {
       const token = match[0], at = `${file}:${line + 1}:${match.index! + 1}`;
       if (token.startsWith(';')) break;
       if (token === '"') fail(at, 'unterminated string');
-      if (token === "'") { quotes.push(at); continue; }
+      const prefix = prefixes.get(token);
+      if (prefix) { quotes.push({ text: prefix, at }); continue; }
       if (token === ')') {
-        if (quotes.length) fail(quotes[0], 'missing quoted datum');
+        if (quotes.length) fail(quotes[0].at, 'missing quoted datum');
         if (stack.length === 1) fail(at, 'unexpected )');
         stack.pop();
         continue;
@@ -38,13 +40,13 @@ export function read(source: string, file = '<input>'): Datum[] {
       if ('items' in datum) stack.push(datum);
       let quoted: Datum = datum;
       while (quotes.length) {
-        const loc = quotes.pop()!;
-        quoted = { at: loc, items: [{ text: 'quote', key: 'quote', at: loc }, quoted] };
+        const { text, at } = quotes.pop()!;
+        quoted = { at, items: [{ text, key: text, at }, quoted] };
       }
       parent.items.push(quoted);
     }
   }
-  if (quotes.length) fail(quotes[0], 'missing quoted datum');
+  if (quotes.length) fail(quotes[0].at, 'missing quoted datum');
   if (stack.length !== 1) fail(stack[stack.length - 1].at, 'missing )');
   return root.items;
 }

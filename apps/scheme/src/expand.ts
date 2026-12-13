@@ -9,9 +9,9 @@ type Entry = { kind: 'keyword' | 'primitive' | 'library'; name: string }
   | { kind: 'variable'; binding: Binding }
   | { kind: 'macro'; expand: (operands: Datum[], at: string) => Datum };
 type Scope = Map<string, Entry>;
-const keywords = ['delay', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'syntax-rules'];
+const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'syntax-rules'];
 
-const minimum = new Map([['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
+const minimum = new Map([['string-append', 0], ['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
   ['min', 1], ['max', 1], ['=', 2], ['<', 2], ['<=', 2], ['>', 2], ['>=', 2]]);
 
 function arity(args: unknown[], n: number, at: string, name: string) {
@@ -258,8 +258,14 @@ export function expand(forms: Datum[]): Core {
       const min = minimum.get(entry.name);
       if (min === undefined) arity(args, primitives.get(entry.name)!, at, entry.name);
       else if (args.length < min) fail(at, entry.name + ' expects at least ' + min + ' operands');
-      if (entry.name === 'apply') return { kind: 'call', spread: true, operator: expression(args[0], env),
-        args: args.slice(1).map(d => expression(d, env)), at };
+      if (entry.name === 'apply') {
+        const actuals = args.slice(1).map(d => expression(d, env));
+        // The called procedure can mutate its rest binding. Never expose
+        // the caller's list spine as a fresh rest list.
+        const tail = actuals.pop()!;
+        actuals.push({ kind: 'call', operator: derived('list-copy', at), args: [tail], at });
+        return { kind: 'call', spread: true, operator: expression(args[0], env), args: actuals, at };
+      }
       return { kind: 'primitive', name: entry.name, args: args.map(a => expression(a, env)), at };
     }
     if (entry?.kind !== 'keyword')
@@ -269,6 +275,9 @@ export function expand(forms: Datum[]): Core {
       case 'cons-stream':
         arity(args, 2, at, 'cons-stream');
         return { kind: 'primitive', name: 'cons', args: [expression(args[0], env), delay(args[1], env)], at };
+      case 'quasiquote':
+        arity(args, 1, at, 'quasiquote');
+        return data.template(args[0], 1, d => expression(d, env), loc => derived('append', loc));
       case 'quote': arity(args, 1, at, 'quote'); return data.quote(args[0]);
       case 'and': case 'or': case 'cond': return conditional(entry.name, args, env, at);
       case 'if':
@@ -310,5 +319,5 @@ export function expand(forms: Datum[]): Core {
     inits.push({ binding, value });
   }
   const main: Expr = inits.length ? { kind: 'let', recursive: true, inits, body: result, at } : result;
-  return { main, procedures, bindings, symbols: data.symbols, strings: data.strings };
+  return { main, procedures, bindings, texts: data.texts };
 }

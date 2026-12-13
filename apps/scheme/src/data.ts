@@ -3,7 +3,7 @@ import type { Atom, Datum } from './reader.ts';
 import type { Expr } from './core.ts';
 
 export function constants() {
-  const symbols: string[] = [], strings: string[] = [];
+  const texts: string[] = [''];
   function intern(pool: string[], text: string) {
     const i = pool.indexOf(text);
     return i < 0 ? pool.push(text) - 1 : i;
@@ -21,21 +21,39 @@ export function constants() {
     if (text.startsWith('"')) {
       let s: string;
       try { s = JSON.parse(text); } catch { return fail(at, 'unsupported string escape'); }
-      return { kind: 'constant', tag: 'string', value: intern(strings, s), at };
+      return { kind: 'constant', tag: 'string', value: intern(texts, s), at };
     }
   }
 
-  function quote(d: Datum): Expr {
+  // At depth zero every item is data. An unquote at depth one re-enters
+  // expression expansion. Further nested templates preserve it as data.
+  function template(d: Datum, depth: number, expand?: (d: Datum) => Expr, append?: (at: string) => Expr): Expr {
     const { at } = d;
     if ('text' in d)
-      return literal(d) ?? { kind: 'constant', tag: 'symbol', value: intern(symbols, identifier(d).text), at };
+      return literal(d) ?? { kind: 'constant', tag: 'symbol', value: intern(texts, identifier(d).text), at };
     const xs = d.items;
+    const head = xs.length && 'text' in xs[0] ? xs[0].text : '';
+    if (depth && (head === 'unquote' || head === 'unquote-splicing' || head === 'quasiquote')) {
+      if (xs.length !== 2) fail(at, head + ' expects one operand');
+      depth += head === 'quasiquote' ? 1 : -1;
+      if (!depth) {
+        if (head === 'unquote-splicing') fail(at, 'splicing requires a list element');
+        return expand!(xs[1]);
+      }
+    }
+    const visit = (x: Datum) => template(x, depth, expand, append);
     const dot = xs.findIndex(x => 'text' in x && x.text === '.');
     if (dot >= 0 && (!dot || dot !== xs.length - 2)) fail(at, 'expected one dotted tail');
-    let result: Expr = dot >= 0 ? quote(xs[dot + 1]) : { kind: 'constant', tag: 'empty', value: 0, at };
-    for (let i = (dot >= 0 ? dot : xs.length) - 1; i >= 0; --i)
-      result = { kind: 'primitive', name: 'cons', args: [quote(xs[i]), result], at };
+    let result: Expr = dot >= 0 ? visit(xs[dot + 1]) : { kind: 'constant', tag: 'empty', value: 0, at };
+    for (let i = (dot >= 0 ? dot : xs.length) - 1; i >= 0; --i) {
+      const item = xs[i];
+      const op = 'items' in item && item.items[0];
+      if (depth === 1 && op && 'text' in op && op.text === 'unquote-splicing' && 'items' in item) {
+        if (item.items.length !== 2) fail(item.at, 'unquote-splicing expects one operand');
+        result = { kind: 'call', operator: append!(item.at), args: [expand!(item.items[1]), result], at: item.at };
+      } else result = { kind: 'primitive', name: 'cons', args: [visit(item), result], at };
+    }
     return result;
   }
-  return { symbols, strings, literal, quote };
+  return { texts, literal, quote: (d: Datum) => template(d, 0), template };
 }

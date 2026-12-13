@@ -651,6 +651,7 @@ export function installBuiltins(image: Image): void {
   };
   for (const [o, t] of pending) {
     const props: Property[] = o.props.map(p => ({ key: p.key, value: value(p.value), attrs: (p.attrs ?? 0) | ('getter' in p.value ? ACCESSOR_KIND : 0) }));
+    if (image.stdin && o.kind === 'global') props.push({ key: 'readStdin', value: fn('ReadStdin', 0, 'readStdin'), attrs: DE });
     if (o.kind === 'function') props.unshift(...fnProps(o.fn!.name, o.fn!.length));
     if (!props.length) continue;
     image.setProperties(t, o.kind === 'function' ? 'JSFunction' : o.kind === 'global' ? 'JSGlobalObject' : 'JSObject', props);

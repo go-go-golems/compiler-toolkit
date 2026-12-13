@@ -155,6 +155,7 @@ export const EXTERN_MACROS: Readonly<Record<string, ExternMacro>> = {
   // the host (design-doc/01 §5.8): WASI's fd_write when the module imports it, else an abort
   ClockTimeGet: (rt, [id, at]) => (rt.module.has('clock_time_get') ? rt.call('clock_time_get', id, rt.b['i64.const'](1000000n), at) : rt.int32(1)),
   FdWrite: (rt, args) => (rt.module.has('fd_write') ? rt.call('fd_write', ...args) : (rt.withoutImage(), rt.int32(0))),
+  FdRead: (rt, args) => rt.module.has('fd_read') ? rt.call('fd_read', ...args) : rt.int32(1),
   ByteArrayStart: (rt, [a]) => rt.b['i32.add'](rt.address(a), rt.int32(fieldOffset('ByteArray', 'bytes') - 1)),
   // exceptions (design-doc/01 §5.7): the value becomes pending; the lowering then goes to the handler or propagates
   Throw: (rt, [v]) => {

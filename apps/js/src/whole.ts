@@ -1292,6 +1292,8 @@ type SsrSelections = Partial<Record<SsrExperiment | 'construction', number>>;
 export type SsrExperiment = 'iteration' | 'props' | 'strings' | 'dispatch' | 'output' | 'scan';
 
 export interface WholeOptions {
+  /** Install readStdin() for hosts providing WASI fd_read. */
+  stdin?: boolean;
   /** Opt-in project-local experiments. Omission keeps the ordinary compiler. */
   ssrExperiments?: readonly SsrExperiment[];
   /** the collector's options (rtq/gc.ts: the stress mode's interval, the heap verifier) */
@@ -1372,8 +1374,10 @@ export function compileWhole(module: ModuleOf<IgnIR>, opts: WholeOptions = {}): 
   m.gc = { ...opts.gc };
   m.strict = !!module.meta.strict;
   m.importFunction('wasi_snapshot_preview1', 'fd_write', ['i32', 'i32', 'i32', 'i32'], ['i32']);
+  if (opts.stdin) m.importFunction('wasi_snapshot_preview1', 'fd_read', ['i32', 'i32', 'i32', 'i32'], ['i32']);
   m.importFunction('wasi_snapshot_preview1', 'clock_time_get', ['i32', 'i64', 'i32'], ['i32']);
   const image = new Image();
+  image.stdin = !!opts.stdin;
   m.image = image;
   image.tableIndex = n => m.tableIndex(n);
   const builtins = new Set(lower(checkedRuntime(), m));

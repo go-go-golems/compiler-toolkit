@@ -90,6 +90,7 @@ export function registerImageObject(name: string, make: (image: Image) => number
 for (const n of WELL_KNOWN_SYMBOLS) registerImageObject(wellKnownSymbolName(n), image => image.symbol(`Symbol.${n}`, 2));
 
 export class Image implements ImageRefs {
+  stdin = false;
   private buf = new ArrayBuffer(1 << 16);
   private dv = new DataView(this.buf);
   /** the next free address of the image space */

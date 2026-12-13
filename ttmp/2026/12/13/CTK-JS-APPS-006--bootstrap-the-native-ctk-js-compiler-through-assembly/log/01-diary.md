@@ -309,3 +309,51 @@ Inspect sources/mid.json and compare the inputs to writeMid and readMid in 01-bo
 ### Technical details
 
 Host invocation uses the existing instantiate and invoke protocol. The wrapper still supplies the argument to the export. The whole program including console.log remains a separate case.
+
+## Step 7 — Reuse the runtime UTF-8 encoder for module descriptors
+
+The native Mid result landed in f1919e8. The next stage needs to encode the names of exports in the module descriptor.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Added TextEncoder construction, its encoding getter and encode method. Reused Utf8Encode and the typed-array storage path. Factored BufferFromBytes out of NewBuffer so the fresh bytes can be returned directly.
+
+### Why
+
+The descriptor already uses the standard TextEncoder API. A separate UTF-8 implementation in the backend would duplicate the runtime, including the handling of unpaired surrogates.
+
+### What worked
+
+`node --conditions=ctk-source apps/js/src/cli.ts rtq check` passed. `batch bash "$A/07-test.sh" --test-name-pattern 'typed storage'` passed with the new non-ASCII, surrogate and empty input cases.
+
+### What didn't work
+
+The initial `batch bash "$S/00-run.sh" 01-bootstrap.mjs asm` reached 930 functions but reported `f1255@2 LdaConstant [0]: class_builder is not compiled yet`. The failed source lookup `rg -n 'test\\(' packages/mid/test/vectorize.test.ts` reported `No such file or directory (os error 2)`. The shared test file is opt.test.ts.
+
+### What I learned
+
+The remaining class contains a computed generator method in Fifo. All of the register allocator worklists use first, has, add, delete and stamps directly.
+
+### What was tricky to build
+
+The buffer must keep the allocated bytes live across construction of its view. The stress test forces a collection in that sequence.
+
+### What warrants a second pair of eyes
+
+Check the getter and method receiver checks and the length bound before creating the view.
+
+### What should be done in the future
+
+Remove the unused generator and verify that the standalone native assembly compiles.
+
+### Code review instructions
+
+Inspect buffers.rtq and its image registration, then the typed storage case in package-native.test.ts.
+
+### Technical details
+
+This is the encode surface required by descriptor. No encodeInto method was needed.

@@ -66,6 +66,9 @@ test('base class construction, method receivers and non-enumerable descriptors',
 
 test('typed storage shares subarrays, copies slices and preserves signed and unsigned words through collection', () => {
   compare(`
+    const enc = new TextEncoder();
+    const bytes = enc.encode("Aé版😀\\ud800");
+    console.log(enc.encoding, enc.encode().length, bytes instanceof Uint8Array, Array.from(bytes).join());
     const u = new Uint16Array([65537, -1, 42]);
     console.log(u.length, u.byteLength, u[0], u[1], u[3], Object.keys(u).join());
     const a = Uint8Array.from([1,2,3,4,5,6]);

@@ -134,6 +134,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Boolean', value: { object: 'BooleanConstructor' }, attrs: DE },
       { key: 'Array', value: { object: 'ArrayConstructor' }, attrs: DE },
       { key: 'RegExp', value: { object: 'RegExpConstructor' }, attrs: DE },
+      { key: 'TextEncoder', value: { object: 'TextEncoderConstructor' }, attrs: DE },
       ...BUFFER_TYPES.map(key => ({ key, value: { object: key + 'Constructor' }, attrs: DE })),
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
       { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
@@ -347,6 +348,16 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       // the same function as `values` (CTK-JS-011 design-doc/01 §4.2)
       { key: '@@iterator', value: { fn: 'ArrayPrototypeValues', length: 0, name: 'values' }, attrs: DE },
     ],
+  },
+  {
+    name: 'TextEncoderConstructor', kind: 'function', prototype: 'FunctionPrototype',
+    fn: { builtin: 'TextEncoderConstructor', length: 0, name: 'TextEncoder' },
+    props: [constant('prototype', { object: 'TextEncoderPrototype' })],
+  },
+  {
+    name: 'TextEncoderPrototype', kind: 'object', prototype: 'ObjectPrototype',
+    props: [{ key: 'constructor', value: { object: 'TextEncoderConstructor' }, attrs: DE }, toStringTag('TextEncoder'),
+      getter('encoding', 'TextEncoderEncoding'), method('encode', 'TextEncoderEncode', 0)],
   },
   ...BUFFER_TYPES.flatMap((name): BuiltinObject[] => {
     const prototype = name + 'Prototype', ctor = name + 'Constructor';
@@ -697,6 +708,7 @@ function installObjectModelMaps(image: Image): void {
   // the maps of RegExp (lastIndex its in-object field 0: writable, not enumerable, not configurable), Date and the
   // iterators
   image.name('RegExpMap', image.map('JSRegExp', image.object('RegExpPrototype'), E, { inObject: 1, descriptors: [{ key: 'lastIndex', attrs: ATTR.dontEnum | ATTR.dontDelete, field: 0 }] }));
+  image.name('TextEncoderMap', image.map('JSTextEncoder', image.object('TextEncoderPrototype'), E, {}));
   for (const name of BUFFER_TYPES) {
     const type = name === 'ArrayBuffer' ? 'JSArrayBuffer' : name === 'DataView' ? 'JSBufferView' : name === 'Int32Array' ? 'JSInt32Array' : 'JSTypedArray';
     image.name(name + 'Map', image.map(type, image.object(name + 'Prototype'), E, {}));

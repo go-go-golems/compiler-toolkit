@@ -1,5 +1,6 @@
 // Fixed, little-endian backing storage. Only views alias raw bytes. Ordinary
 // named properties stay in JSObject and the GC follows the two typed links.
+extern macro TextEncoderMap(): Map;
 extern macro ArrayBufferMap(): Map;
 extern macro DataViewMap(): Map;
 extern macro Uint8ArrayMap(): Map;
@@ -18,6 +19,10 @@ builtin NewBuffer(n: int32): JSArrayBuffer {
     data.bytes[i] = 0;
     i = i + 1;
   }
+  return BufferFromBytes(data);
+}
+
+builtin BufferFromBytes(data: ByteArray): JSArrayBuffer {
   const b: JSArrayBuffer = UnsafeCast<JSArrayBuffer>(AllocateFromMap(ArrayBufferMap()));
   b.properties = EmptyFixedArrayConstant();
   b.elements = EmptyFixedArrayConstant();
@@ -292,4 +297,36 @@ transitioning builtin TypedSlice(closure: Object, receiver: Object, newTarget: O
 }
 transitioning builtin TypedSubarray(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
   return TypedRange(RequireTyped(receiver), GetArgument(argc, argv, 0), GetArgument(argc, argv, 1), false);
+}
+
+// Utf8Encode already implements replacement of unpaired surrogates for console output.
+// Its fresh byte array can be the backing store of the result without a second copy.
+builtin TextEncoderConstructor(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireNew(newTarget);
+  const e: JSTextEncoder = UnsafeCast<JSTextEncoder>(AllocateFromMap(TextEncoderMap()));
+  e.properties = EmptyFixedArrayConstant();
+  e.elements = EmptyFixedArrayConstant();
+  return e;
+}
+macro RequireEncoder(receiver: Object): void {
+  if (!Is<JSTextEncoder>(receiver)) deferred {
+    ThrowTypeError("Expected a TextEncoder");
+  }
+}
+builtin TextEncoderEncoding(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireEncoder(receiver);
+  return "utf-8";
+}
+transitioning builtin TextEncoderEncode(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  RequireEncoder(receiver);
+  const arg: Object = GetArgument(argc, argv, 0);
+  let s: String = EmptyStringConstant();
+  if (arg != UndefinedConstant()) {
+    s = ToString(arg);
+  }
+  const data: ByteArray = Utf8Encode(s);
+  if (data.length > MaxFastElements()) deferred {
+    ThrowRangeError("Invalid buffer length");
+  }
+  return NewView(Uint8ArrayMap(), BufferFromBytes(data), 0, data.length, 1);
 }

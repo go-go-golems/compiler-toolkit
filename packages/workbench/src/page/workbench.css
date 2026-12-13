@@ -974,3 +974,20 @@ svg.cfg text[data-ref] { cursor: pointer; }
 svg.cfg .edge path { fill: none; stroke: var(--ink-2); }
 svg.cfg .edge.dash path:first-child { stroke-dasharray: 4 3; }
 .rt.stages td:first-child, .rt.stages th:first-child, .rt.steps td:first-child { padding-left: 12px; }
+.ir-links .nid.off { cursor: default; }
+.outputview .vl-row .tk-e { color: inherit; font-weight: 400; }
+.outputview .vl-row.sel { background: var(--fill-2); }
+.outputview .vl-row.mine { background: var(--sel); }
+.outputview .vl-row.mine .vl-g { color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+.outputview .vl-row.mine.sel { background: var(--sel); box-shadow: inset 0 0 0 1px var(--accent); }
+.outputview .vl-row.aside .ir-op, .outputview .vl-row.aside .ir-args { opacity: 0.72; }
+.outputview .vl-row.hl { background: none; }
+.asm-at { display: inline-block; width: 4ch; margin-right: 2ch; text-align: right; color: var(--ink-2); }
+.asm-flow { vertical-align: top; margin-right: 4px; overflow: visible; }
+.asm-flow path { fill: none; stroke: var(--ink-2); stroke-width: 1; opacity: 0.55; }
+.asm-flow path.loop { stroke: #963c76; opacity: 1; }
+:root[data-theme="dark"] .asm-flow path.loop { stroke: #f196ce; }
+.asm-flow path.on { stroke: var(--ink); stroke-width: 2; opacity: 1; }
+.asm-does { font-family: var(--font-ui); font-size: var(--fs-s); margin-left: 2ch; }
+.asm-part { font-family: var(--font-ui); font-size: var(--fs-xs); color: var(--ink-2); }
+.outputview .ir-what small { font: 400 var(--fs-xs) var(--font-ui); color: var(--ink-2); }

@@ -124,6 +124,10 @@ export interface CodeLine {
   part?: string;
   reads?: string[];
   writes?: string[];
+  /** what the instruction does, in a few words */
+  does?: string;
+  /** the listing line it can jump to, where the text does not name a label */
+  target?: number;
 }
 
 export interface OutputResult {

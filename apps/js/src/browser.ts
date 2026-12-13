@@ -4,7 +4,7 @@ export type { SourceProgram } from './front/generate.ts';
 export { compileModules, ModuleSession } from './modules.ts';
 export type { ModulePackage } from './modules.ts';
 export { BYTECODES } from './bytecodes.ts';
-export { printInstr } from './decode.ts';
+export { jumpTarget, printInstr } from './decode.ts';
 export type { Instr } from './decode.ts';
 export { functionKey } from './program.ts';
 export type { BytecodeFunction, Program } from './program.ts';

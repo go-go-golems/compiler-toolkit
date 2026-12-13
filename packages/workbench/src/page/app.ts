@@ -6,6 +6,7 @@
 
 import type { CompileSummary, CompilerAdapter, FnStep, IRSnapshot, LineageResult, OutputResult, RunProfile, TargetInfo } from '../adapter.ts';
 import { track, usersOf } from '../compare.ts';
+import { functionRange } from './listing.ts';
 import { parseLoc } from './view-utils.ts';
 import type { TrackStep } from '../compare.ts';
 import type { CompileSpec, OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project.ts';
@@ -129,6 +130,12 @@ export interface State {
   profile: { data: RunProfile; what: string; at: number; project: string } | null;
 }
 
+/** the listing lines recorded for the followed value, and the one to show first: the value itself in the last IR */
+export interface FollowedCode {
+  lines: number[];
+  main: number | undefined;
+}
+
 export class Workbench {
   declare cfg: WorkbenchConfig;
   declare S: State;
@@ -143,7 +150,8 @@ export class Workbench {
   }
   /** the stage each function was shown at, for the next compile: step numbers change, stages mostly do not */
   declare places: Map<string, string>;
-  declare paths: { fn: string; line: number; snap: IRSnapshot; last: IRSnapshot; path: TrackStep[] } | null;
+  declare paths: { fn: string; line: number; snap: IRSnapshot; last: IRSnapshot; path: TrackStep[]; at: number } | null;
+  declare owned: { path: TrackStep[]; output: OutputResult; code: FollowedCode } | null;
   declare outputWait: Map<string, Promise<OutputResult | null>>;
   declare compiling: { project: OpenProject; promise: Promise<CompileSummary | null> } | null;
   constructor(cfg: WorkbenchConfig, views: Record<string, View>, layouts: Record<string, Layout>) {
@@ -154,6 +162,7 @@ export class Workbench {
     this.outputWait = new Map();
     this.places = new Map();
     this.paths = null;
+    this.owned = null;
     this.compiling = null;
     this.S = {
       info: [],
@@ -489,11 +498,46 @@ export class Workbench {
     const id = f.snap.lines[line].id;
     if (at < 0 && id !== undefined) {
       at = changes.findIndex(c => c.snap.lines.some(l => l.id === id));
-      if (at >= 0) line = changes[at].snap.lines.findIndex(l => l.id === id);
+      // a target with fewer steps (bytecode) has only an origin of it, the nearest first
+      for (const from of at < 0 ? f.snap.lines[line].from ?? [] : [id]) {
+        at = changes.findIndex(c => c.snap.lines.some(l => l.id === from));
+        if (at < 0) continue;
+        line = changes[at].snap.lines.findIndex(l => l.id === from);
+        break;
+      }
     }
     const path = at < 0 ? null : track(changes, at, line);
-    this.paths = path && { fn: f.fn, snap: f.snap, line: f.line, last, path };
+    this.paths = path && { fn: f.fn, snap: f.snap, line: f.line, last, path, at };
     return path;
+  }
+  /**
+   * The listing lines recorded for the followed value in the current target, from the step it was picked at onward. An
+   * origin from before that step may have other descendants. null: this listing records no values.
+   */
+  code(): FollowedCode | null {
+    const f = this.S.follow;
+    const o = this.S.outputs.get(this.S.target);
+    if (!f || !o?.code || !Object.hasOwn(o.index, f.fn)) return null;
+    const path = this.path();
+    const changes = this.changes(f.fn);
+    const last = changes[changes.length - 1]?.snap;
+    if (!path || !last) return null;
+    if (this.owned?.path === path && this.owned.output === o) return this.owned.code;
+    const at = this.paths!.at;
+    const ids = new Set<number>();
+    path.forEach((p, i) => {
+      const id = i >= at && p.line !== undefined ? changes[i].snap.lines[p.line].id : undefined;
+      if (id !== undefined) ids.add(id);
+    });
+    const made = new Set(last.lines.filter(l => l.id !== undefined && (ids.has(l.id) || l.from?.some(x => ids.has(x)))).map(l => l.id!));
+    const { start, end } = functionRange(o, f.fn)!;
+    const lines: number[] = [];
+    for (let i = start; i < end; i++) if (o.code[i]?.values?.some(v => made.has(v))) lines.push(i);
+    const final = path[path.length - 1].line;
+    const id = final === undefined ? undefined : last.lines[final].id;
+    const main = lines.find(i => id !== undefined && o.code![i].values!.includes(id) && !o.code![i].part) ?? lines[0];
+    this.owned = { path, output: o, code: { lines, main } };
+    return this.owned.code;
   }
   /** Follow the value on a line of a snapshot. It need not be in the step shown. */
   follow(fn: string, snap: IRSnapshot, line: number): void {

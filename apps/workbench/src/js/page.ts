@@ -51,7 +51,7 @@ async function main() {
     build: 'ctk-js',
     about: `# JavaScript workbench
 
-Choose an example in the project menu. Open Guide for the expected answer, an inspection exercise and an edit. Start with [Twice](project:twice), follow the back edge in [Euclid's loop](project:gcd) or try [Linked modules](project:modules). Open [Output](view:output) to see instructions, hover for operand types, and click a mapped instruction to follow it to source.
+Choose an example in the project menu. Open Guide for the expected answer, an inspection exercise and an edit. Start with [Twice](project:twice), follow the back edge in [Euclid's loop](project:gcd) or try [Linked modules](project:modules). Open [Output](view:output) to read its code, and click a line to follow the value it computes.
 
 Choose RV32, x86-64 or AArch64 in the header. In [IR](view:ir) choose twice and step through Ign, TJS, Mid and machine IR with the arrows. [Passes](view:passes) lists the changes. Click a value to follow it through the passes, and choose Compare to see each step's changes side by side. Pin a step to compare with it, also after recompiling.
 

@@ -210,8 +210,9 @@ export function irView(wb: Workbench): View {
       const loc = parseLoc(line.loc ?? '');
       const o = S.outputs.get(S.target);
       const symbol = o && Object.hasOwn(o.index, fn) ? o.symbols?.[o.index[fn]]?.name ?? fn : null;
+      const code = wb.code();
       links = values('from', inputs) + values('used by', uses) +
-        `<span class="ir-links"><small>go to</small>${loc ? button('source', `${esc(loc.file.replace(/^.*\//, ''))}:${loc.line}`, 'The source line this came from (s)') : ''}${button('lineage', 'Lineage', 'Where the value came from (Enter). Escape returns here.')}${symbol ? button('output', `${esc(S.target)} ${esc(symbol)}`, 'The whole function in Output (o). The assembly has symbols and no instruction-level source map.') : ''}</span>`;
+        `<span class="ir-links"><small>go to</small>${loc ? button('source', `${esc(loc.file.replace(/^.*\//, ''))}:${loc.line}`, 'The source line this came from (s)') : ''}${button('lineage', 'Lineage', 'Where the value came from (Enter). Escape returns here.')}${symbol ? button('output', `${esc(S.target)} ${code ? `${code.lines.length} line${code.lines.length === 1 ? '' : 's'}` : esc(symbol)}`, code ? `The lines of ${symbol} recorded for this value, in Output (o)` : `The whole function in Output (o). ${S.target} does not record which value a line is for.`) : ''}</span>`;
     }
     host.innerHTML = `<div class="ir-path" role="group" aria-label="The followed value, by step">${chips.join('<i>→</i>')}${button('unfollow', '×', 'Stop following this value')}</div>
       <p class="ir-what">${what}</p>

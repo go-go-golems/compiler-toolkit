@@ -129,6 +129,7 @@ function listing(value: unknown, target: string): Listing {
       code[index(Number(key), count)] = {
         values: c.values === undefined ? undefined : array(c.values).map(x => index(x)), part: c.part === undefined ? undefined : text(c.part),
         reads: c.reads === undefined ? undefined : array(c.reads).map(text), writes: c.writes === undefined ? undefined : array(c.writes).map(text),
+        does: c.does === undefined ? undefined : text(c.does), target: c.target === undefined ? undefined : index(c.target, count),
       };
     }
   }

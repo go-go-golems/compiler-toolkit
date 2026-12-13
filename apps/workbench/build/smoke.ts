@@ -166,6 +166,45 @@ async function followValue(label: string, page: Page): Promise<void> {
   check((await state()).sel === '%6', `${label}: and is selected again a step earlier`);
 }
 
+/** the addition of twice in its assembly and back, with the keyboard alone */
+async function readCode(label: string, page: Page): Promise<void> {
+  const state = () => page.eval<{ line: string; strip: string; mine: string[]; ref: string | null; view: string | null }>(`(() => {
+    const row = document.querySelector('.outputview [aria-selected=true] .vl-t');
+    return {
+      line: row?.textContent ?? '', strip: document.querySelector('.outputview .ir-inspect').textContent.replace(/\\s+/g, ' '),
+      mine: [...document.querySelectorAll('.outputview .mine .ir-mnemonic')].map(e => e.textContent), ref: workbench.S.sel?.ref ?? null, view: workbench.dock.focused(),
+    };
+  })()`);
+  await page.eval(`(() => {
+    const w = workbench, c = w.changes('twice').find(c => c.snap.ir === 'mid');
+    w.goTo('twice', c.step);
+    w.follow('twice', c.snap, c.snap.lines.findIndex(l => l.text.includes('f64.add')));
+    w.dock.focus('ir');
+  })()`);
+  await keys(page, 'o');
+  let s = await state();
+  check(s.view === 'output' && s.line.includes('call') && s.line.includes('__adddf3') && s.mine.includes('call'), `${label}: the followed addition is marked in the assembly: ${s.strip}`);
+  await keys(page, 'Home', 'ArrowDown');
+  s = await state();
+  check(s.strip.includes('prologue') && s.strip.includes('writes'), `${label}: the frame's code belongs to no value: ${s.strip}`);
+  await keys(page, 'n');
+  check((await state()).mine.includes('call'), `${label}: n returns to the value's code`);
+  await keys(page, 'End', 'i');
+  s = await state();
+  check(s.view === 'ir', `${label}: i opens the IR`);
+  const bytecode = await page.eval<string>(`(async () => {
+    const w = workbench, c = w.changes('twice').find(c => c.snap.ir === 'mid');
+    w.goTo('twice', c.step);
+    w.follow('twice', c.snap, c.snap.lines.findIndex(l => l.text.includes('f64.add')));
+    w.setTarget('bytecode');
+    await w.output('bytecode');
+    w.open('output');
+    return document.querySelector('.outputview [aria-selected=true] .vl-t')?.textContent ?? '';
+  })()`);
+  check(/Add/.test(bytecode), `${label}: and in the bytecode it came from: ${bytecode}`);
+  await page.eval("(async () => { workbench.setTarget('rv32'); await workbench.output('rv32'); workbench.open('output'); })()");
+}
+
 async function inspectNative(label: string, page: Page): Promise<void> {
   const inspect = async (profile: boolean) => {
     await page.eval(`(() => {
@@ -212,6 +251,7 @@ async function inspectNative(label: string, page: Page): Promise<void> {
       document.querySelector('[data-jump]').value === 'twice' && steps.some(st => st.group === 'mid' && st.stage !== 'lower');
   })()`), `${label}: profiled RV32, aligned IR, opcode trail, Mid passes, CFG, historical lineage and assembly jump`);
   await followValue(label, page);
+  await readCode(label, page);
   check(await page.eval(`(() => {
     const output = workbench.S.outputs.get('rv32');
     const symbol = output.symbols[output.index.twice];

@@ -34,7 +34,7 @@ Both workbenches have this in **IR**. Try it on [Euclid's loop](projects/js/gcd/
 
 - **Listing** marks the rows a step changed. **Compare** puts the step before it on the left. `~` is changed, `+` added, `−` removed and `↕` moved. A value that only got another number is not a change. **Only changes** folds the rest. Click a fold to open it.
 - Click a value to **follow** it. The boxes under the listing are the passes that changed it, and each one takes you there. Below them are the two versions, what the compiler recorded, its inputs and uses, and links to the source line, Lineage and the function in Output. The value stays selected, and its row stays in place, while you step. **Passes** shows what each step did to it.
-- A reason is always a recorded event or origin, such as `simplify: replaced by %35`. Otherwise the view says nothing was recorded. The link to Output opens the function, because the assembly has no instruction-level source map.
+- A reason is always a recorded event or origin, such as `simplify: replaced by %35`. Otherwise the view says nothing was recorded. The link to Output counts the lines recorded for the value. x86-64, AArch64 and Wasm record none, so there it opens the function.
 - **Pin** keeps a step on one side while you move. Pin, change the source or a setting and compile again to compare two compiles. They share no identities, so their text is compared and the header says **matched by text**. Changing projects drops the pin.
 
 | Key in IR | |
@@ -46,11 +46,22 @@ Both workbenches have this in **IR**. Try it on [Euclid's loop](projects/js/gcd/
 | `c` `u` `p` | Compare, Only changes, Pin |
 | `Enter` `s` `o` | open Lineage, Source, Output. `Escape` returns to the same row |
 
-### Read RV32 assembly
+### Read the code a target makes
 
-**Function** isolates the selected entry by default. Select **Whole module** to see the surrounding runtime, startup and call wrappers. The function picker can jump directly to `main#call`, `twice#call` or `twice#direct`. The direct entry contains the arithmetic. Optimizing the caller can fold `twice(21)` to `42` while the separate function still exists.
+**Output** shows one function of any target. The arrows on the left are its branches, with loops in colour. Branches to traps and slow paths have no arrow. Click a line to read it below the listing: what it does, the registers it reads and writes, and where it goes.
 
-**Comments** shows the compiler symbol, frame size, named callees, helper signatures and trap explanations. The `code +0x…` address is an offset from the start of the assembled code after compression and relaxation. Gutter numbers always refer to lines of the complete listing. These annotations travel in the JSON capture. The generated image and its ABI are unchanged. The workbench has no instruction-level DWARF line table.
+On RV32 and Bytecode a line also names the value it was emitted for. Follow a value in IR and its lines are marked here. Click a line here and its value is followed in IR. In Euclid's loop, `f64.eq` is two moves and `call __eqdf2`. These links are recorded by the compiler, for the traced functions. Code that computes no value says what it is: prologue, epilogue, copy, slow path or trap. A value can have no line of its own, such as a constant that became part of another instruction.
+
+| Key in Output | |
+| --- | --- |
+| `↑` `↓` `Page Up` `Page Down` `Home` `End` | read a line |
+| `n` `N` | next, previous line of the followed value |
+| `Enter` | go where the branch goes |
+| `i` `l` `s` | open IR, Lineage, Source. `Escape` returns to IR |
+
+**Whole module** shows the surrounding runtime, startup and call wrappers. The function picker can open `main#call`, `twice#call` or `twice#direct`. The direct entry contains the arithmetic. Optimizing the caller can fold `twice(21)` to `42` while the separate function still exists.
+
+**Comments** (RV32) shows the compiler symbol, frame size, named callees, helper signatures and trap explanations. The `code +0x…` address is an offset from the start of the assembled code after compression and relaxation. These annotations travel in the JSON capture. The generated image and its ABI are unchanged, and it has no DWARF line table.
 
 ### Open a Node capture
 

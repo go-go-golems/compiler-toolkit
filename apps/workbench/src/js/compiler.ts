@@ -1,6 +1,6 @@
 // The worker keeps the live Ign graph for inspection. A native request adds the whole-program pipeline to this revision.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { compileModules, compileSource, FrontEndError, HostRuntime, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
+import { compileModules, compileSource, FrontEndError, HostRuntime, jumpTarget, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
 import type { ModulePackage, Program, Translation } from '@go-go-golems/ctk-js/browser';
 import { identify, lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompilerAdapter, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
@@ -58,11 +58,14 @@ function listing(artifact: Artifact, positions: Map<string, string>, module: Tra
   for (const f of program.functions.values()) {
     index[f.id] = lines.length;
     lines.push(`function ${f.id} · ${f.registerCount} registers`);
+    const at = new Map(f.instrs.map((i, k) => [i.offset, lines.length + k]));
     for (const i of f.instrs) {
       const help = `${i.name}(${i.types.join(', ')}) · ${i.implicit} · ${i.size} bytes`;
       notes[lines.length] = { help, loc: positions.get(`${f.id}@${i.offset}`) };
       const values = made.get(`${f.id}@${i.offset}`);
-      code[lines.length] = values ? { values } : {};
+      const to = jumpTarget(i);
+      const target = to === null ? undefined : at.get(to);
+      code[lines.length] = { ...(values ? { values } : {}), ...(target === undefined ? {} : { target }) };
       lines.push(`  ${i.offset}  ${printInstr(i)}`);
     }
   }

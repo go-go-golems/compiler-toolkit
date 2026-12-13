@@ -15,3 +15,9 @@ Operation: `mustache`
 Preact runs unmodified. Three timed rounds on uu matched Node for both native builds.
 
 Operation: `preact`
+
+## 2026-12-12
+
+CTK-hosted TypeScript emitted ten modules. The frontend rebuilt itself on the host and compiled Mustache.
+
+Operation: `host`

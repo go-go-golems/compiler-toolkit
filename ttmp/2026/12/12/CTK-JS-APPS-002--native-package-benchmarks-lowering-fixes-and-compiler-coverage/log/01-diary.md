@@ -263,3 +263,51 @@ See `front/classes.ts`, `runtime/classes.rtq`, `builtins.ts` and the class test.
 ### Technical details
 
 An exploratory `batch bash "$S/09-run.sh" work/probe.mjs` successfully executed the bundled source compiler inside CTK. It compiled a two-function program. The 490,991-character bundle had one refusal, `new.target (at 363049)` in an accidentally imported host class helper.
+
+## Step 6 — Rebuild the source frontend from within the host runtime
+
+The native class work landed as `051e3e5`. The compiler can now run a complete JS frontend in its own host and compile that frontend again.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Separated the boolean branch check from bytecode verification. Ran `batch bash "$S/09-run.sh" 10-emit.mjs`, then `11-self.mjs` and `12-eligibility.mjs` through the same wrapper. Recorded the first native rejection for every affected function.
+
+### Why
+
+A small program would only show the compiler could start. The second generation must compile an independent package.
+
+### What worked
+
+TypeScript emitted 205,935 bytes from 200,307 input bytes. Both frontend generations translated 671 of 671 functions. The second compiled the 47-function Mustache program, which printed Node's text. `batch node --conditions=ctk-source --test apps/js/test/verify.test.ts` passed eight cases.
+
+### What didn't work
+
+The first trial refused new.target through a verifier-only dependency. The untyped native eligibility query still finds six class builders. Inspecting the corresponding class offsets identified four subclasses and two classes with getters.
+
+### What I learned
+
+The actual frontend has zero resumable functions.
+
+### What was tricky to build
+
+TypeScript preserves import suffixes. The esbuild loader parses the checked outputs as JS even though they retain .ts names. An ES2019 probe emitted a call to BigInt for `1n`. The function-parameter probe printed 42.
+
+### What warrants a second pair of eyes
+
+This uses esbuild and a host runtime. It establishes neither a standalone native bootstrap nor type checking.
+
+### What should be done in the future
+
+Prioritize inheritance and getters for a standalone frontend. Inspect typed views after those work.
+
+### Code review instructions
+
+Trace scripts 10–12. Compare `emission.json`, `self.json`, and `native-eligibility.json`.
+
+### Technical details
+
+The initial native query identified the common refusal. A second query recorded its addresses and class declarations.

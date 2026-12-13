@@ -145,7 +145,7 @@ class FunctionGenerator {
   private ctx: { scope: Scope; saved: number }[] = [];
   private control: Control[] = [];
   private loopDepth = 0;
-  /** whether the accumulator holds a boolean (JumpIfTrue/JumpIfFalse need one: verify.ts's booleanBranchProblems) */
+  /** whether the accumulator holds a boolean (JumpIfTrue/JumpIfFalse need one: verify-ign.ts's booleanBranchProblems) */
   private accBoolean = false;
   /** the label an optional chain's `?.` jumps to when its object is undefined or null */
   private nullish: Label | null = null;

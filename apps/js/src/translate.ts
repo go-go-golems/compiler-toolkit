@@ -30,7 +30,8 @@ import type { IgnIR } from './ir.ts';
 import { ImportError } from './program.ts';
 import type { BytecodeFunction, Constant, Program } from './program.ts';
 import type { RawHandler as RawHandlerRow } from './listing.ts';
-import { booleanBranchProblems, jumpDestination, switchTable } from './verify.ts';
+import { jumpDestination, switchTable } from './verify.ts';
+import { booleanBranchProblems } from './verify-ign.ts';
 
 type V = AnyValue;
 type Block = TkBlock<any>;

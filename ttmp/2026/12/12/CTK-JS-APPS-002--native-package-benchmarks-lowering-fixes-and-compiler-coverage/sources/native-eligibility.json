@@ -1,0 +1,50 @@
+{
+  "functions": 671,
+  "rejected": 6,
+  "reasons": {
+    "class_builder is not compiled yet": [
+      {
+        "fn": "f292",
+        "address": "class@240205",
+        "why": "f292@2 LdaConstant [0]: class_builder is not compiled yet",
+        "line": 6227,
+        "definition": "var DecodeError = class extends Error {"
+      },
+      {
+        "fn": "f297",
+        "address": "class@253290",
+        "why": "f297@2 LdaConstant [0]: class_builder is not compiled yet",
+        "line": 6653,
+        "definition": "var SHA2_32B = class extends HashMD {"
+      },
+      {
+        "fn": "f298",
+        "address": "class@256022",
+        "why": "f298@2 LdaConstant [0]: class_builder is not compiled yet",
+        "line": 6740,
+        "definition": "var _SHA256 = class extends SHA2_32B {"
+      },
+      {
+        "fn": "f311",
+        "address": "class@265329",
+        "why": "f311@2 LdaConstant [0]: class_builder is not compiled yet",
+        "line": 6949,
+        "definition": "var Label = class {"
+      },
+      {
+        "fn": "f315",
+        "address": "class@266143",
+        "why": "f315@2 LdaConstant [0]: class_builder is not compiled yet",
+        "line": 6971,
+        "definition": "var Assembler = class {"
+      },
+      {
+        "fn": "f332",
+        "address": "class@291719",
+        "why": "f332@2 LdaConstant [0]: class_builder is not compiled yet",
+        "line": 7703,
+        "definition": "var FrontEndError = class extends Error {"
+      }
+    ]
+  }
+}

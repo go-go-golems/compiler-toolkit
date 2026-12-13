@@ -44,3 +44,29 @@ The source translator terminates each protected operation with a branch to the h
 The existing class normalization creates a builder, registers the source closures and obtains a constructor. The frontend now records whether the definition is a base class containing only ordinary public methods with identifier keys. It clears eligibility for references that need the extended class protocol. Richer definitions keep the host implementation. A global rewrite to assignments on the prototype would make methods enumerable and constructible.
 
 The standalone builder makes a new constructor for each class evaluation. Its context contains the optional source constructor body. The existing construction path allocates the receiver and handles object returns. The body sees the same receiver and new-target environment as the host builder. Ordinary methods have a callable map without a constructor bit or prototype property. The constructor has a read-only prototype. Class tests exercise both explicit and implicit constructors, method names, receivers, reflection and forced collection.
+
+## Can CTK compile itself?
+
+**The JS source-to-bytecode frontend can compile itself on the CTK host.** The native system cannot yet bootstrap the compiler. This claim covers the frontend from `apps/js/src/front/generate.ts` through bytecode assembly and verification. The outer driver supplies translation to ign, the host runtime, host globals, filesystem access and an entry callback.
+
+```text
+TypeScript 5.9.3 inside CTK HostRuntime
+    ↓ transpileModule on ten local TypeScript files
+205,935 bytes of emitted JavaScript, equal to Node 22.23.5
+    ↓ esbuild with Acorn and @noble/hashes, target ES2019
+363,004-byte frontend bundle B
+    ↓ Node-hosted CTK compileSource(B)
+671 functions → translate → HostRuntime → compiler F1
+    ↓ F1(B)
+671 functions → translate → HostRuntime → compiler F2
+    ↓ F2(original Mustache bundle)
+47 functions → translate → HostRuntime → exact Node output
+```
+
+1. [10-emit.mjs](../scripts/10-emit.mjs) bundles TypeScript with its filesystem adapter disabled. The compiler's 21,749 functions run on the host. Each local module is supplied as text, independently transpiled to ES2022 modules and checked against the same transpiler under Node. There were no diagnostics. The [emission record](../sources/emission.json) lists the ten files and their output hashes.
+2. [11-self.mjs](../scripts/11-self.mjs) uses esbuild's JavaScript loader for these files and verifies their hashes. It lowers remaining modern syntax, including BigInt literals. Each generation has zero refusals and zero translation skips. The ordered function keys also agreed. The functional check is the [rebuilt frontend's Mustache result](../sources/self.json).
+3. [12-eligibility.mjs](../scripts/12-eligibility.mjs) runs a separate untyped whole-program pass. [Six rejected class factories](../sources/native-eligibility.json) block native compilation. DecodeError and FrontEndError extend Error. SHA2_32B and _SHA256 extend other hash classes. Label and Assembler have getters. This bundle has no resumable functions. Its hash library uses Uint8Array, Uint32Array and DataView. These are source dependencies to investigate once the six rejections are gone.
+
+Separating `booleanBranchProblems` into `verify-ign.ts` removes an accidental dependency from bytecode verification to the entire interpreter. The original probe pulled the host class helper into the frontend bundle and refused its ordinary function's `new.target`. The new boundary preserves both verifiers and the public exports. Ignoring the refused function would leave the dependency in place.
+
+This is a hosted frontend bootstrap. Type checking, running the TypeScript CLI, rebuilding Mid or the native compiler inside CTK, and eliminating the outer JS host remain open. The TypeScript distribution itself still has 18 resumable functions in the original probe, separately from the six native blockers above.

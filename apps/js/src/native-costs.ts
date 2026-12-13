@@ -6,8 +6,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { compileToSo } from '@go-go-golems/ctk-wasm/native';
-import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
+import { compileToSo, buildWasiHost } from '@go-go-golems/ctk-run/native';
 import type { StageOp } from './stages.ts';
 import type { WholeProgram } from './whole/program.ts';
 

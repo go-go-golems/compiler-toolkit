@@ -115,7 +115,7 @@ ctk-c has no optimizer of its own. Optimization is mid's, shared with every fron
 
 ```text
 src/
-  index.ts       the API: compile, compileProgram, wasmBinary, and every stage on its own
+  index.ts       the API: compile, compileProgram, and every stage on its own
   cli.ts         the ctk-c command
   diag.ts        source positions and CError (file:line:col: error: …), used by every stage
   front/         C text to a syntax tree
@@ -147,10 +147,10 @@ src/
     builtins.ts    the builtins sema leaves to the lowering
     stmt.ts        statements and local initializers
     sjlj.ts        setjmp and longjmp
-  run/           running a compiled program (the WASI host and the interpreter's and native engines are apps/wasm's:
-                 @go-go-golems/ctk-wasm/wasi, /run/interp, /run/native, /run/profile)
+  run/           running a compiled program (the WASI host and the interpreter's and native engines are in packages/run:
+                 @go-go-golems/ctk-run/wasi, /interp, /native, /profile)
     rv32emu.ts     the RV32 engine: ctk-backend's RV32 code on packages/rv32's emulator (optionally its P4 cycle model),
-                   with apps/wasm's WASI host on the emulated memory
+                   with ctk-run's WASI host on the emulated memory
     memdir.ts      a directory loaded into the WASI host's in-memory file system and written back
     test-host.ts   a freestanding program on the interpreter, with the tests' putchar and print_* functions
     midfile.ts     a program in mid's text format, so one process compiles and others run it

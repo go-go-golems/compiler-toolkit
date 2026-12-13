@@ -15,7 +15,8 @@ import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
 import { Mid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import { emitModule, encode, isReducible, makeReducible } from '@go-go-golems/ctk-backend/wasm';
 import type { ReducibleOptions } from '@go-go-golems/ctk-backend/wasm';
-import { compile, instantiate } from '../src/runtime.ts';
+import { compile } from '../src/compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
 import { INPUTS, randomFunction, runAll, SHELL } from './random-cfg.ts';
 
 type V = AnyValue;

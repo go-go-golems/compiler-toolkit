@@ -6,30 +6,15 @@ import { Trap } from '@go-go-golems/ctk-mid';
 import { hostFunc, instantiate } from '../runtime.ts';
 import type { Extern } from '../runtime.ts';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
-import { TRAP_EXIT, WasiExit, wasiHost } from './wasi-host.ts';
+import { TRAP_EXIT, WasiExit, wasiHost, commandOutput } from './wasi-host.ts';
 import { profileFuncs, profileOf } from './profile.ts';
 import type { WasiOptions, WasiResult } from './wasi-host.ts';
 
 /** run a WASI command (a module exporting `_start`) on the interpreter */
 export function runWasi(prog: MidProgram, opts: WasiOptions = {}): WasiResult {
-  let stdout = '';
-  let stderr = '';
-  const latin1 = (b: Uint8Array) => {
-    let s = '';
-    for (const c of b) s += String.fromCharCode(c);
-    return s;
-  };
-  const host = wasiHost({
-    ...opts,
-    write:
-      opts.write ??
-      ((fd, b) => {
-        if (fd === 1) stdout += latin1(b);
-        else stderr += latin1(b);
-      }),
-  });
-  const c = { module: prog.module, ir: prog.ir, features: prog.features };
-  const inst = instantiate(c, (module: string, name: string): Extern | undefined => {
+  const output = commandOutput(opts.write);
+  const host = wasiHost({ ...opts, write: output.write });
+  const inst = instantiate(prog, (module: string, name: string): Extern | undefined => {
     const h = module === 'wasi_snapshot_preview1' ? host.funcs[name] : module === 'ctk_profile' && opts.profile ? profileFuncs[name] : undefined;
     return h ? { kind: 'func', value: hostFunc(h.type, h.f) } : undefined;
   });
@@ -42,10 +27,9 @@ export function runWasi(prog: MidProgram, opts: WasiOptions = {}): WasiResult {
     if (x instanceof WasiExit) code = x.code;
     else if (x instanceof Trap) {
       const msg = `wasm trap: ${x.message}\n`;
-      if (opts.write) opts.write(2, new TextEncoder().encode(msg));
-      else stderr += msg;
-      return { code: TRAP_EXIT, trap: x.message, stdout, stderr, ...profile() };
+      output.write(2, new TextEncoder().encode(msg));
+      return { code: TRAP_EXIT, trap: x.message, ...output.bytes(), ...profile() };
     } else throw x;
   }
-  return { code, stdout, stderr, ...profile() };
+  return { code, ...output.bytes(), ...profile() };
 }

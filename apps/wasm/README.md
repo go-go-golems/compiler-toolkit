@@ -17,7 +17,7 @@ clauses, `throw`, `throw_ref`, a nullable `exnref`), the legacy instructions (`t
 default features are `WASM3`; `WASM2` and `WASM1` keep their own rules (in 2.0 the bytes EH took were malformed). RV32
 and the round trip through mid refuse a module that uses them (`UnsupportedError`). An interpreter embedder resolves a
 tag import with `{ kind: 'tag', value: tag }` and sees an uncaught exception as a `WasmException`; a native one gets
-`CTKW_UNCAUGHT` from `ctkw_call` (`src/native/runtime.h`). How it works is below, under the native runtime.
+`CTKW_UNCAUGHT` from `ctkw_call` (`packages/run/src/native/runtime.h`). How it works is below, under the native runtime.
 
 ## Running it
 
@@ -69,9 +69,9 @@ npm run spec:native -- v1 fac --checked   # some scripts, with explicit bounds c
 ```
 
 From TypeScript: `compileWasm(bytes, opts)` (`src/compile.ts`; from mid, ctk-backend's `compileMid`) returns the text
-and uses no node APIs; `compileToSo(bytes, so, libDir, opts)` and `buildRuntime(dir)` (`src/native/build.ts`) run `cc`.
+and uses no node APIs; `compileToSo(compile(bytes), so, libDir, opts)` and `buildRuntime(dir)` (`packages/run/src/native/build.ts`) run `cc`.
 A host loads the `.so` with `dlopen`, finds `ctkw_module_desc`, and instantiates and calls it through the runtime's API
-(`src/native/runtime.h`; `src/native/host.c` is the spec host). With `cExports` and `initSymbol` the object also has
+(`packages/run/src/native/runtime.h`; `packages/run/src/native/host.c` is the spec host). With `cExports` and `initSymbol` the object also has
 SysV symbols for its exports and an `int init(void)`, which is how the benchmark driver calls `bench_run`. Native
 outputs go to `out/` (ignored). The runtime ABI (context layout, function objects, traps, calling conventions, the
 module descriptor, v128 values) is the ticket's reference document `reference/02-the-native-runtime-abi.md`. SIMD on
@@ -94,7 +94,7 @@ that compiled code reads and writes; `ctkw_call` reports an uncaught exception a
 of a start function fails the instantiation (`CTKW_EXCEPTION`). A record compiled code can keep (`catch_ref`, a legacy
 catch whose arm can rethrow) is reclaimed by a collection that scans the runtime's roots and, during a call, the native
 stack conservatively; references returned to the host stay for the process lifetime, and no collection runs while a
-raw C export or an exnref table or global handed to C could hold one (`src/native/runtime.c`, "exceptions"). A tail
+raw C export or an exnref table or global handed to C could hold one (`packages/run/src/native/runtime.c`, "exceptions"). A tail
 call returns its target to a trampoline (`ctkw_tail_invoke`), which calls it once the caller's frame is gone.
 
 **Imports that cannot throw.** The test after a call is a call into the runtime, and by default every import may throw,
@@ -111,22 +111,9 @@ interpreter do not.
 
 ## Running a program as a WASI command
 
-A program in mid (`MidProgram`: the module, its functions and features, and `-fprofile`'s counter layout when it has
-one) that exports `_start` and imports `wasi_snapshot_preview1` runs as a WASI preview 1 command on three engines with
-the same stdout, stderr and exit status (134 and `wasm trap: …` on stderr for a trap). apps/c's C programs (wasi-libc
-is their C library) and apps/js's whole programs use them; until CTK-JS-009 they were apps/c's.
-
-| export | file | what |
-|---|---|---|
-| `@go-go-golems/ctk-wasm/wasi` | `src/run/wasi-host.ts` | the host: `wasiHost(opts)` bound to any linear memory (the interpreter's, the RV32 emulator's, a `WebAssembly.Memory` through `jsImports`), argv, environment, stdin, a clock, and `memFS`, an in-memory file system preopened as `/`. Node-free and imports only types, so a browser (the workbench's workers, Doom's page) loads it |
-| `@go-go-golems/ctk-wasm/run/interp` | `src/run/interp.ts` | `runWasi(prog, opts)`: the command on the interpreter, with the host. Node-free |
-| `@go-go-golems/ctk-wasm/run/native` | `src/run/native.ts` | node: `buildWasiHost(dir)` builds the runtime and the native host `ctkc-wasi` (`src/native/wasi-host.c`: the same calls in C, files in a real directory confined with `openat2`), `compileNative(prog, so)` the program to a shared object (imports that cannot throw), `runNative(host, so, args, opts)` runs it in a child process. Builds go to `out/wasi/` unless the caller names a directory |
-| `@go-go-golems/ctk-wasm/run/profile` | `src/run/profile.ts` | `-fprofile`'s clock import (`ctk_profile.clock`) and `profileOf`, the counters from a run's memory. Node-free |
-
-```ts
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
-const r = runWasi(prog, { args: ['prog', 'x'], stdin: bytes });   // { code, stdout, stderr, trap? }
-```
+Translate a binary with `compile(bytes)`, then use [the shared execution package](../../packages/run/README.md).
+It owns instantiation, the WASI host, profiling and native linking. Use `runWebAssembly` with bytes to run directly on
+the host's WebAssembly engine. For the native WASI host alone, translate with `importsThrow: false` as described above.
 
 ## Compiling to RV32 and running on the emulator
 
@@ -153,7 +140,7 @@ From TypeScript: `compileRv32Image(bytes, opts)` (`src/rv32/compile.ts`, no node
 | `src/validate.ts` | the validator: the spec's algorithm with an operand-type stack and a control stack (`assert_invalid`) |
 | `packages/mid` | the `wasm` IR (`ir.ts`: `tk.frag.edges` and one op per computing instruction, each with `eval`), its semantics (`numeric.ts`, `simd.ts`), the instruction set (`opcodes.ts`), the module description (`module.ts`), the SSA builder (`ssa.ts`), the bounds legalization (`legalize.ts`) and the IR passes (`opt/`): `@go-go-golems/ctk-mid`, shared with the other front ends |
 | `src/translate.ts` | structured control flow to blocks with parameters; locals to SSA with mid's `SsaBuilder` (Braun et al. 2013) |
-| `src/runtime.ts` | instances: memory, tables, globals, segments, imports and exports, calls, linking; `Instance` is mid's `MidRuntime` |
+| `packages/run/src/runtime.ts` | instances: memory, tables, globals, segments, imports and exports, calls, linking; `Instance` is mid's `MidRuntime` |
 | `src/spec/` | the spec runner over the spec suite's JSON scripts (`data.ts` fetches them), and the `spectest` host module |
 | `src/compile.ts`, `src/rv32/compile.ts` | a Wasm binary through the front end into a backend: `compileWasm`, `roundTrip`, `compileRv32Image` |
 | packages/backend `src/common/` | target-independent backend parts: register allocation (iterated register coalescing over classes and constraints given as data), edges (critical-edge splitting, parallel copies), block and frame layout |
@@ -163,8 +150,8 @@ From TypeScript: `compileRv32Image(bytes, opts)` (`src/rv32/compile.ts`, no node
 | packages/backend `src/wasm/encode.ts` | the encoder: a `WasmModule` to bytes, the decoder's inverse for all of Wasm 2.0 (tested on every spec module) |
 | packages/backend `src/wasm/` | Wasm as a target of mid (CTK-015 phase 2): `pipeline.ts` (`emitFunction`, `emitModule`), irreducible control flow made reducible (`reducible.ts`: node splitting within a budget, else a dispatch), stack operands (`stackify.ts`), out of SSA with common/regalloc.ts's unlimited classes (`locals.ts`), Ramsey's "Beyond Relooper" structuring (`structure.ts`), wasm trees (`wtree.ts`, shared with ctk-c) and their emitter (`emit.ts`) |
 | packages/backend `src/rv32/` | RV32: the legalization (`legal/`), machine ops (`ir.ts`), target (`target.ts`), selection (`select.ts`), emission (`emit.ts`), images (`module.ts`), the pipeline (`compile.ts`), the ABI (`abi.ts`), the emulator runtime (`emu.ts`), the helper library (`helpers-lib.ts`, generated) |
-| `src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), the WASI host (`wasi-host.c`), `cc` invocations (`build.ts`) |
-| `src/run/` | a program as a WASI command: the host, the interpreter's and the native engine, `-fprofile`'s counters (above) |
+| `packages/run/src/native/` | the runtime library (`runtime.c`), the spec host (`host.c`), the WASI host (`wasi-host.c`), `cc` invocations (`build.ts`) |
+| `packages/run/src/run/` | a program as a WASI command: the host, the interpreter's and the native engine, `-fprofile`'s counters (above) |
 | `src/spec/native.ts` | the spec scripts on native code, one host process per script |
 | `src/cli.ts` | the command line above |
 

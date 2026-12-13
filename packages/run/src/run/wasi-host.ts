@@ -3,7 +3,7 @@
 // bound to any linear memory. No imports but types, and node-free: output goes to a callback, input comes from a byte
 // array, the clock from a callback, files from a MemFS. The interpreter (interp.ts's runWasi), apps/c's RV32 emulator
 // (src/run/rv32emu.ts), V8 (apps/c's realworld/run.ts and apps/js's engines.ts, jsImports) and the browser (CTK-019's
-// Doom, the workbench's workers) all use it. Exported as @go-go-golems/ctk-wasm/wasi (CTK-JS-009: it was apps/c's).
+// Doom, the workbench's workers) all use it. Exported as @go-go-golems/ctk-run/wasi (CTK-JS-009: it was apps/c's).
 //
 // The file system (CTK-011): when the options give a MemFS, it is preopened as fd 3 under the name "/", and the file
 // calls (path_open, fd_read/fd_write/fd_seek/fd_close on files, fd_readdir, path_filestat_get, path_unlink_file,
@@ -811,9 +811,9 @@ export interface WasiResult {
   code: number;
   /** the trap's message, when the program trapped (also written to stderr as `wasm trap: MESSAGE`) */
   trap?: string;
-  /** what the program wrote to fd 1 and fd 2, as bytes decoded as Latin-1 (one char per byte), when collected */
-  stdout: string;
-  stderr: string;
+  /** what the program wrote to fd 1 and fd 2, as bytes when collected */
+  stdout: Uint8Array;
+  stderr: Uint8Array;
   /** with WasiOptions.profile: the counters at the end of the run */
   profile?: Profile;
 }
@@ -831,4 +831,35 @@ export function jsImports(host: WasiHost): Record<string, (...args: unknown[]) =
       return r.length ? r[0] : undefined;
     };
   return out;
+}
+
+/** A write callback streams the bytes directly. Otherwise the host passes owned
+ * byte slices, one per non-empty iovec, to be joined once at command exit. */
+export function commandOutput(stream?: WasiOptions['write']) {
+  const out: Uint8Array[] = [], err: Uint8Array[] = [];
+  const write = stream ?? ((fd: number, bytes: Uint8Array) => { (fd === 1 ? out : err).push(bytes); });
+  function join(chunks: Uint8Array[]): Uint8Array {
+    const all = new Uint8Array(chunks.reduce((n, chunk) => n + chunk.length, 0));
+    let offset = 0;
+    for (const chunk of chunks) {
+      all.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return all;
+  }
+  return { write, bytes: () => ({ stdout: join(out), stderr: join(err) }) };
+}
+
+/** Decode only at the consumer. Latin-1 preserves one code point per byte,
+ * including 0x80..0x9f which a web TextDecoder would map through Windows-1252. */
+export function outputText<T extends { stdout: Uint8Array; stderr: Uint8Array }>(result: T, encoding: 'latin1' | 'utf8'):
+    Omit<T, 'stdout' | 'stderr'> & { stdout: string; stderr: string } {
+  const { stdout, stderr, ...rest } = result;
+  function decode(bytes: Uint8Array): string {
+    if (encoding === 'utf8') return new TextDecoder().decode(bytes);
+    let text = '';
+    for (const byte of bytes) text += String.fromCharCode(byte);
+    return text;
+  }
+  return { ...rest, stdout: decode(stdout), stderr: decode(stderr) };
 }

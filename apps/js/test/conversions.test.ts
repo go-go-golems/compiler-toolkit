@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
 import type { HeapView } from '../src/index.ts';
 import { imageModule, onInterpreter, onWasm, place } from './image-harness.ts';
 import type { ImageModule, Running } from './image-harness.ts';

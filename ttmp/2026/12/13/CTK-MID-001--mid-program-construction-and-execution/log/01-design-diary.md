@@ -8,12 +8,18 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://packages/mid/src/program.ts
+      Note: Shared declarations and aliases
+    - Path: repo://packages/run/README.md
+      Note: Execution entry points and optimization ownership
+    - Path: repo://packages/run/test/run.test.ts
+      Note: Command and instance semantics
 ExternalSources: []
-Summary: "Give compilers one Mid program artifact and move common execution services out of the Wasm frontend."
+Summary: Give compilers one Mid program artifact and move common execution services out of the Wasm frontend.
 LastUpdated: 2026-12-13T10:32:21.87305418-05:00
-WhatFor: "Give compilers one Mid program artifact and move common execution services out of the Wasm frontend."
-WhenToUse: "Resume the design and trace decisions to the source snapshot."
+WhatFor: Give compilers one Mid program artifact and move common execution services out of the Wasm frontend.
+WhenToUse: Resume the design and trace decisions to the source snapshot.
 ---
 
 # Design diary
@@ -87,3 +93,53 @@ Read packages/mid/README.md and the new test in opt.test.ts first. Compare apps/
 The gate files and both red and green snapshots live in this ticket. The executable probe for the SSA failure is in packages/toolkit/test/blocks.test.ts.
 
 The combined verification with the SSA repair (`328a7b1`) passed all 43 items. After interning pointer signatures by their external representation, `mid-final-declarations.txt` records 29 further passing items. Both check modes ran all 91 Mid tests. All seven typechecks passed.
+
+## Step 3. Separate translation, linking, instance state and command execution
+
+Construction landed in `32d68ef`. The next step was to remove the need to import the Wasm compiler in order to execute a JS or C artifact. The old native compiler accepted two kinds of input. The caller that owns Wasm translation now makes the exception assumption.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Created @go-go-golems/ctk-run with separate interpreter, web, WASI, profile and native entry points. Moved host sources, compiler and linker invocation and process management with it. Unified WebAssembly command execution between C and JS. Migrated QJS cache keys, Doom, the native compiler script, worker imports, C and JS tests, benchmark tooling, workspace manifests and npm lockfile. Removed the old runner exports from apps/wasm.
+
+### Why
+
+The frontend is the only layer that can choose translation assumptions for Wasm bytes. The target emitter should operate on a prepared program. The JS whole-program cache retains an optimized copy, C chooses optimization during compilation and the benchmark driver measures optimization explicitly.
+
+### What worked
+
+`npm install --offline --ignore-scripts --no-audit --no-fund` added the local workspace. The source-condition import probe returned `function` for instantiate. The eight initial workspace typechecks passed. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 32d68ef --suites test/packages/run,typecheck/packages/run,task/program-c,task/program-js,test/tools/gate` passed five items including three runner tests, 33 C and 35 JS cases per mode. The event did not initially select the gate's own tests. Regenerated the fixture with `npm run -w tools/gate plans:update` after unlinking the ticket suites, checked the input changes and ran the gate's tests in the next snapshot.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 32d68ef --suites test/tools/gate,test/apps/wasm,test/packages/run,typecheck/packages/run,typecheck/packages/backend,typecheck/apps/wasm,typecheck/apps/c,typecheck/apps/js,typecheck/apps/qjs,typecheck/apps/workbench,typecheck/tools/bench,typecheck/tools/bench-js` passed nine typechecks and the planner tests but failed the Wasm suite with `Error: no spec test data in /tmp/ctk-arch-workbench-data/wasm-spectest-wazero-1.9.0/v1: run \`npm run spec:fetch -w apps/wasm\` (or set CTK_SPEC_DIR)`. The v2 directory was missing too. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run spec:fetch -w apps/wasm` verified the pinned SHA-256 and installed 3,103 v1 and 6,052 v2 files.
+
+### What I learned
+
+The C real-world runner and JS engines had separate implementations of WASI through the host's WebAssembly API. Both use the same runner now. The output helper also serves the C RV32 host. Native builds and Wasm generation use distinct clones because both target pipelines edit their input.
+
+### What was tricky to build
+
+Node's Latin-1 conversion preserves bytes in the range 128–159. The web platform's decoder for that encoding maps through Windows-1252. A byte test covers 128 and a UTF-8 code point split across two vectors. Profile counters and instance globals test the two different lifetime rules.
+
+### What warrants a second pair of eyes
+
+Review importsThrow in apps/c/realworld/run.ts, tools/bench/kernels.ts and apps/wasm/test/imports-throw.test.ts. Review which files the gate assigns to each suite in tools/gate/test/fixtures/plans.json.
+
+### What should be done in the future
+
+Verify the final workbench smoke, repeated build footprint, and distributed native suites.
+
+### Code review instructions
+
+Read packages/run/README.md and test/run.test.ts. Then inspect apps/js/src/engines.ts, packages/backend/src/wasm/pipeline.ts and packages/run/src/run/native.ts. The C sources were relocated with their headers.
+
+### Technical details
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 32d68ef --suites test/tools/gate,test/apps/wasm,test/packages/run,typecheck/packages/run,typecheck/packages/backend,typecheck/apps/wasm,typecheck/apps/c,typecheck/apps/js,typecheck/apps/qjs,typecheck/apps/workbench,typecheck/tools/bench,typecheck/tools/bench-js,test/packages/backend,test/apps/workbench` is the expanded local verification. The browser and memory experiment is in scripts/01-hosts.mjs. The original bundle resolved 67 inputs for /web and 68 for /interp. The profiler now takes its reader from the existing Mid profile subpath.
+
+The Chromium workbench smoke passed for both served and file pages. The browser input audit (`usage-before.jsonl` and `usage-after.jsonl`) found that importing readProfile through @go-go-golems/ctk-mid/profile reduced /web's input count from 67 to 4, saving one byte of minified output. The workbench worker used four inputs and 18,201 bytes. No frontend or native execution source entered the audited graphs. The repeated Wasm, native, native and Wasm requests all printed 42. The post-GC heap went from 408,296,880 to 414,045,760 bytes, while the process high-water mark reached 902,704 KiB. This measures one source in one process and cannot establish long-term retention.

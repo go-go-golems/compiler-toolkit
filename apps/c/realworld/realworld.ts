@@ -45,7 +45,7 @@ import { judge, nativeModule, pool, referenceModule, runTask } from './run.ts';
 import type { Raw, Task } from './run.ts';
 import { report } from './report.ts';
 import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
-import { wasmBinary } from '../src/index.ts';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { readProgram } from '../src/run/midfile.ts';
 import type { ProgramResult, ProjectResult, Results } from './report.ts';
 

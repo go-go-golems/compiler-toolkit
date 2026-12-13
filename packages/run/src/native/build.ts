@@ -7,11 +7,8 @@ import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileMid } from '@go-go-golems/ctk-backend';
-import type { Compiled, NativeTarget } from '@go-go-golems/ctk-backend';
-import { compileWasm } from '../compile.ts';
-import type { WasmCompileOptions } from '../compile.ts';
-import type { MidIR, WasmModule } from '@go-go-golems/ctk-mid';
-import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { CompileOptions, Compiled, NativeTarget } from '@go-go-golems/ctk-backend';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 
 export const NATIVE_SRC = dirname(fileURLToPath(import.meta.url));
 const CC = process.env.CC || 'cc';
@@ -56,13 +53,9 @@ export function linkArgs(asm: string, so: string, libDir: string): string[] {
   return ['-shared', '-o', so, asm, `-L${libDir}`, '-lctkwasm', `-Wl,-rpath,${libDir}`, '-Wl,-z,noexecstack'];
 }
 
-/**
- * compile a Wasm binary, or a module in mid (a front end's: ctk-c), to `so` (the assembler text next to it as .s) for
- * this machine's target; synchronous. `importsThrow` applies to a binary (a module in mid was translated already).
- */
-export function compileToSo(input: Uint8Array | { module: WasmModule; ir: ModuleOf<MidIR> }, so: string, libDir: string, opts: WasmCompileOptions = {}): Compiled {
-  const o = { target: hostTarget(), ...opts };
-  const c = input instanceof Uint8Array ? compileWasm(input, o) : compileMid(input.module, input.ir, o);
+// Compile and link the caller's private IR. The backend owns this copy.
+export function compileToSo(input: Pick<MidProgram, 'module' | 'ir'>, so: string, libDir: string, opts: CompileOptions = {}): Compiled {
+  const c = compileMid(input.module, input.ir, { target: hostTarget(), ...opts });
   const asm = so.replace(/\.so$/, '') + '.s';
   writeFileSync(asm, c.asm);
   const t0 = performance.now();

@@ -3,7 +3,7 @@
 //
 //   interp   mid's interpreter (apps/wasm's runWasi), in a child process that reads the program (midfile.ts): the
 //            run's directory loaded into a MemFS and written back after the run (memdir.ts)
-//   native   ctk-backend's native backend, the program compiled to a shared object once, run by apps/wasm's native WASI host with
+//   native   ctk-backend's native backend, the program compiled to a shared object once, run by ctk-run's native WASI host with
 //            --dir (openat2 confined)
 //   rv32emu  ctk-backend's RV32 backend on packages/rv32's emulator, in a child process, with a MemFS as interp
 //   v8       ctk-c's program emitted as Wasm (wasmBinary, once per program; with --roundtrip the same module), on
@@ -31,9 +31,9 @@ import { fileURLToPath } from "node:url";
 import { WASM3, globalTypes, keepGcRoots } from "@go-go-golems/ctk-mid";
 import type { ModuleMeta } from "@go-go-golems/ctk-mid";
 import { compile as compileWasm } from "@go-go-golems/ctk-wasm";
-import { runWasi } from "@go-go-golems/ctk-wasm/run/interp";
-import { jsImports, TRAP_EXIT, WasiExit, wasiHost } from "@go-go-golems/ctk-wasm/wasi";
-import type { WasiOptions, WasiResult } from "@go-go-golems/ctk-wasm/wasi";
+import { runWasi } from "@go-go-golems/ctk-run/interp";
+import { runWebAssembly } from "@go-go-golems/ctk-run/web";
+import type { WasiOptions } from "@go-go-golems/ctk-run/wasi";
 import { readProgram } from "../src/run/midfile.ts";
 import { runRv32Emu } from "../src/run/rv32emu.ts";
 import { loadDir, saveDir } from "../src/run/memdir.ts";
@@ -42,7 +42,7 @@ import {
   compileNative,
   hostFlags,
   NATIVE_OUT,
-} from "@go-go-golems/ctk-wasm/run/native";
+} from "@go-go-golems/ctk-run/native";
 import { flags, sharedOptions } from "./build.ts";
 import { pathOf } from "./manifest.ts";
 import type { Engine, ProgramSpec, Project, RunSpec } from "./manifest.ts";
@@ -52,36 +52,6 @@ const self = fileURLToPath(import.meta.url);
 
 /** the child's exit status for mid's UBError (as CTK-008's corpus runner) */
 export const UB_EXIT = 70;
-
-/** node's WebAssembly (apps/c's type-checking lib has no WebAssembly namespace) */
-const WA = (globalThis as unknown as {
-  WebAssembly: {
-    Module: new (b: Uint8Array) => object;
-    Instance: new (m: object, imports: object) => { exports: Record<string, unknown> };
-    Memory: new (d: { initial: number }) => { buffer: ArrayBuffer };
-    RuntimeError: new () => Error;
-  };
-}).WebAssembly;
-
-/** run a WASI command (a Wasm binary exporting `_start`) on node's WebAssembly with wasi-host.ts's host */
-export function runWasiV8(bytes: Uint8Array, opts: WasiOptions): WasiResult {
-  const host = wasiHost(opts);
-  const inst = new WA.Instance(new WA.Module(bytes), { wasi_snapshot_preview1: jsImports(host) });
-  const memory = inst.exports["memory"] as { buffer: ArrayBuffer } | undefined;
-  if (!memory) throw new Error("v8: the module exports no memory");
-  host.bindBytes(() => new Uint8Array(memory.buffer));
-  try {
-    (inst.exports["_start"] as () => void)();
-  } catch (x) {
-    if (x instanceof WasiExit) return { code: x.code, stdout: "", stderr: "" };
-    if (x instanceof WA.RuntimeError) {
-      opts.write?.(2, new TextEncoder().encode(`wasm trap: ${(x as Error).message}\n`));
-      return { code: TRAP_EXIT, trap: (x as Error).message, stdout: "", stderr: "" };
-    }
-    throw x;
-  }
-  return { code: 0, stdout: "", stderr: "" };
-}
 
 // ------------------------------------------------------------------ the child process of interp, rv32emu and v8
 //   run.ts --child interp|rv32emu|v8 PROGRAM.mid|MODULE.wasm ROOT STDIN|- ENV.json ARGV0 [ARG…]
@@ -101,7 +71,7 @@ if (process.argv[2] === "--child" && resolve(process.argv[1] ?? "") === self) {
   try {
     const r =
       engine === "v8"
-        ? runWasiV8(new Uint8Array(readFileSync(file)), opts)
+        ? runWebAssembly(new Uint8Array(readFileSync(file)), opts)
         : engine === "rv32emu"
           ? runRv32Emu(readProgram(file), { ...opts, stepLimit })
           : runWasi(readProgram(file), opts);
@@ -310,7 +280,7 @@ export function nativeModule(file: string, so: string, gcRoots?: boolean | strin
         meta.stackPointer = stack.index;
         keepGcRoots(program.ir, { collectors });
         compileNative(program, so, NATIVE_OUT);
-      } else compileNative(bytes, so, NATIVE_OUT);
+      } else compileNative(compileWasm(bytes, WASM3, { importsThrow: false }), so, NATIVE_OUT);
     } else compileNative(readProgram(file), so, NATIVE_OUT);
     return null;
   } catch (e) {

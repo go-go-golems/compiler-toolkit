@@ -4,6 +4,7 @@
 // functions, on the interpreter, the RV32 emulator and the native engine; the expected output is clang's
 // (neg-index.expected).
 
+import { outputText } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -14,9 +15,9 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'programs');
 const file = join(dir, 'neg-index.c');
@@ -35,7 +36,7 @@ const build = () =>
 
 test('neg-index: interp and rv32emu', () => {
   const prog = build();
-  for (const r of [runWasi(prog), runRv32Emu(prog)]) {
+  for (const r of [outputText(runWasi(prog), 'latin1'), outputText(runRv32Emu(prog), 'latin1')]) {
     assert.equal(r.stderr, '');
     assert.equal(r.stdout, want);
     assert.equal(r.code, 0);
@@ -56,7 +57,7 @@ test('neg-index: native', { skip: process.platform !== 'linux' || process.arch !
   try {
     const so = join(work, 'neg-index.so');
     compileNative(build(), so);
-    const r = runNative(host, so, ['neg-index']);
+    const r = outputText(runNative(host, so, ['neg-index']), 'latin1');
     assert.equal(r.stdout, want);
     assert.equal(r.code, 0);
   } finally {

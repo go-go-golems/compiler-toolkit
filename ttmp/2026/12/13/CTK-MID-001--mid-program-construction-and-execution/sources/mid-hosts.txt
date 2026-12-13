@@ -1,0 +1,55 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree d2406c62c1a04fe7 (HEAD 32d68ef + changes): 12 demands, 12 items before listing
+  required    test/packages/run                   x64
+  required    test/apps/wasm                      x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/qjs                  x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  --suites leaves out qjs/corpus, test/apps/c, test/apps/js, test/apps/qjs, test/apps/workbench, test/packages/backend, and 2 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (test/packages/run, test/apps/wasm)
+submitted r1: test main: 104 items, expected about 2 min (configured times: no run of these suites measured yet)
+  listed 3 of 3 suites' items on laptop in 0.2 s
+[1:00] r1: 0 of 104 items have an outcome; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 75 of 104 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
+FAIL  test main (r1) on tree d2406c62c1a04fe7 after 2:43: 104 items, 104 run, 0 shared, 0 already proven
+  narrowed to --suites test/tools/gate,test/apps/wasm,test/packages/run,typecheck/packages/run,typecheck/packages/backend,typecheck/apps/wasm,typecheck/apps/c,typecheck/apps/js,typecheck/apps/qjs,typecheck/apps/workbench,typecheck/tools/bench,typecheck/tools/bench-js: part of test's plan
+  (judged by the expectations it was submitted with, config cc510c1f72e7; this checkout is tree b94fa3825fdf7597)
+pass  test/packages/run @x64               laptop    checks-off 3, checks-on 3
+FAIL  test/apps/wasm @x64                  laptop    checks-off 150 (136 failed) (2 skipped), checks-on 259 (27 failed) (2 skipped)
+      test/apps/wasm/checks-off on laptop: 150 passed, expected at least 250; 136 failed, 2 skipped: checks-off/test/a64.test.ts: fail: test/a64.test.ts: test failed; checks-off/test/checks.test.ts: fail: check optimization: spec v1 address on the interpreter: no spec test data in /tmp/ctk-arch-workbench-data/wasm-spectest-wazero-1.9.0/v1: run `npm run spec:fetch -w apps/wasm` (or set CTK_SPEC_DIR); checks-off/test/legalize.test.ts: fail: bounds checks: spec v1 address: no spec test data in /tmp/ctk-arch-workbench-data/wasm-spectest-wazero-1.9.0/v1: run `npm run spec:fetch -w apps/wasm` (or set CTK_SPEC_DIR); and 5 more
+      test/apps/wasm/checks-on on laptop: 27 failed (259 passed, 2 skipped): checks-on/test/a64.test.ts: fail: test/a64.test.ts: test failed; checks-on/test/checks.test.ts: fail: check optimization: spec v1 address on the interpreter: no spec test data in /tmp/ctk-arch-workbench-data/wasm-spectest-wazero-1.9.0/v1: run `npm run spec:fetch -w apps/wasm` (or set CTK_SPEC_DIR); checks-on/test/legalize.test.ts: fail: bounds checks: spec v1 address: no spec test data in /tmp/ctk-arch-workbench-data/wasm-spectest-wazero-1.9.0/v1: run `npm run spec:fetch -w apps/wasm` (or set CTK_SPEC_DIR); and 1 more
+pass  test/tools/gate @x64                 laptop    checks-off 279 (5 skipped)
+pass  typecheck/packages/run @x64          laptop    ok 1
+pass  typecheck/packages/backend @x64      laptop    ok 1
+pass  typecheck/apps/c @x64                laptop    ok 1
+pass  typecheck/apps/wasm @x64             laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/qjs @x64              laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  typecheck/tools/bench @x64           laptop    ok 1
+pass  typecheck/tools/bench-js @x64        laptop    ok 1
+ledger: 104 required items: 92 passed, 0 known failures (suites that allow them), 12 fail; 0 recommended or diagnostic
+  fail     test/apps/wasm @x64  checks-off/test/a64.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-off/test/checks.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-off/test/legalize.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-off/test/native.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-off/test/rv32-emu.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-off/test/rv32-spec.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-off/test/simd.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-off/test/spec.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-on/test/a64.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-on/test/checks.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-on/test/legalize.test.ts  [j3]
+  fail     test/apps/wasm @x64  checks-on/test/native.test.ts  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/wasm@x64
+exit=1

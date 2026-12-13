@@ -5,7 +5,7 @@
 // a file (--profile-out), which apps/c's CLI reads with readProfile; the browser (the workbench's runners) does the
 // same through WebAssembly's JS API. Node-free.
 
-import { readProfile } from '@go-go-golems/ctk-mid';
+import { readProfile } from '@go-go-golems/ctk-mid/profile';
 import type { FuncType, Profile, ProfileLayout } from '@go-go-golems/ctk-mid';
 
 export type { Profile, ProfileLayout } from '@go-go-golems/ctk-mid';

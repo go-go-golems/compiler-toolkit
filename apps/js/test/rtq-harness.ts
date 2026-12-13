@@ -20,7 +20,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import type { MidType } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
 import { GLOBAL, HEAP_NUMBER_MAP, LAYOUT, RuntimeModule, SIZE, defineInitHeap, defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions, fieldsOf, interpreterContext, isSmiNumber } from '../src/index.ts';
 import type { Rt, Tagging } from '../src/index.ts';
 import { rng } from './rng.ts';
@@ -244,7 +244,7 @@ export function wasmEngine(built: ReturnType<typeof buildProbeModule>): Engine {
 export const NO_NATIVE =
   process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch) ? `no native backend for ${process.platform} ${process.arch}` : spawnSync(process.env['CC'] || 'cc', ['--version']).status !== 0 ? 'no C compiler' : false;
 
-/** the module as a shared object, run by apps/wasm's native host: every call of a batch in one session */
+/** the module as a shared object, run by ctk-run's native host: every call of a batch in one session */
 export function nativeEngine(built: ReturnType<typeof buildProbeModule>, tag: string): Engine {
   // the checkout's own directory (src/native.ts): another worktree's runtime may have another ABI
   const dir = NATIVE_DIR;

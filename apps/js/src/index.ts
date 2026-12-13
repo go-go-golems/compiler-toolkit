@@ -73,8 +73,8 @@ export type { IgnLiveness } from './whole/liveness.ts';
 export type { WholeSpeculation } from './whole/plan.ts';
 export { HOT, profileNarrowing } from './narrow.ts';
 export type { Narrowing } from './narrow.ts';
-export { WHOLE_ENGINES, buildNative, buildWasm, runWhole } from './engines.ts';
-export type { BuildInput, BuildTimes, WholeEngine, WholeRun } from './engines.ts';
+export { WHOLE_ENGINES, prepareWhole, runWhole } from './engines.ts';
+export type { WholeEngine, WholeRun } from './engines.ts';
 export { STAGES_FORMAT, recordStages } from './stages.ts';
 // our own front end (CTK-JS-019): source to the bytecode ign reads
 export { FrontEndError, PARSE_OPTIONS, addressOf, compileSource, parseProgram } from './front/generate.ts';

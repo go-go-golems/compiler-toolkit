@@ -34,7 +34,7 @@ export const TEST_RUNNER = ['tools/gate/node-tests.ts', 'tools/gate/reporter.ts'
 export const WORKSPACE_PACKAGES = ['apps/*/package.json', 'packages/*/package.json', 'tools/*/package.json'];
 
 /** ctk-c as its runners read it: the compiler, its headers and its C library (the WASI host and the native runtime are
- * apps/wasm's since CTK-JS-009, read as a dependency) */
+ * packages/run's since CTK-MID-001, read as a dependency) */
 export const C_CORE = ['package.json', 'src/**', 'include/**', 'libc/**'];
 
 export const at = (min: number): Expectation => ({ min });

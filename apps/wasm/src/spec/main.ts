@@ -29,7 +29,7 @@
 import { SUITES, listScripts, outOfScope, runScript } from './runner.ts';
 import type { ScriptResult, SpecSuite } from './runner.ts';
 import { runScriptNative } from './native.ts';
-import { buildHost, hostTarget } from '../native/build.ts';
+import { buildHost, hostTarget } from '@go-go-golems/ctk-run/native';
 import { Items, printItems } from '../items.ts';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

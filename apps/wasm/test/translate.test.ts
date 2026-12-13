@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { compile, instantiate } from '../src/runtime.ts';
+import { compile } from '../src/compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
 import { I, wasm } from './asm.ts';
 
 test('a loop header gets parameters for the locals the loop changes, and no others', () => {

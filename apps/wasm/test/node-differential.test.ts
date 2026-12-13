@@ -5,7 +5,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, instantiate } from '../src/runtime.ts';
+import { compile } from '../src/compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
 import { Trap } from '@go-go-golems/ctk-mid';
 import { wasm, I } from './asm.ts';
 

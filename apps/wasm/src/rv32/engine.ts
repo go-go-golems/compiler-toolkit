@@ -12,12 +12,12 @@
 
 import type { Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { WASM2, sameFuncType, trap } from '@go-go-golems/ctk-mid';
-import type { MidIR, Features, FuncType } from '@go-go-golems/ctk-mid';
+import type { MidIR, Features, FuncType, MidProgram } from '@go-go-golems/ctk-mid';
 import { STAGES, afterLegalize, fromLegal, legalize, prepareRv32, toLegal } from '@go-go-golems/ctk-backend/rv32';
 import type { LegalRunner, LegalizeOptions, PrepareOptions, Split, Stage } from '@go-go-golems/ctk-backend/rv32';
-import { FuncInst, compile, invoke } from '../runtime.ts';
-import type { MidProgram } from '@go-go-golems/ctk-mid';
-import type { Instance } from '../runtime.ts';
+import { compile } from '../compile.ts';
+import { FuncInst, invoke } from '@go-go-golems/ctk-run';
+import type { Instance } from '@go-go-golems/ctk-run';
 
 /**
  * Call a function with legalized arguments; returns the legalized results. A function of the same instance runs

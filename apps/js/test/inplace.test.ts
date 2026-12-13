@@ -7,9 +7,10 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { jsImports, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
+import { jsImports, wasiHost } from '@go-go-golems/ctk-run/wasi';
 import type { AnyValue, Block } from '@go-go-golems/compiler-toolkit';
-import { buildWasm, compileSource, compileWhole, importProgram, recordProfile, runWhole, translate } from '../src/index.ts';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { prepareWhole, compileSource, compileWhole, importProgram, recordProfile, runWhole, translate } from '../src/index.ts';
 import { fixture } from './corpus.ts';
 
 const f = fixture('inplace.js');
@@ -23,7 +24,7 @@ function run(tierUpOnEntry: boolean): { stdout: string; collections: number } {
   const out: number[] = [];
   const host = wasiHost({ write: (fd: number, b: Uint8Array) => void (fd === 1 ? out.push(...b) : process.stderr.write(Buffer.from(b))) });
   const W = (globalThis as any).WebAssembly;
-  const inst = new W.Instance(new W.Module(buildWasm(p).bytes), { wasi_snapshot_preview1: jsImports(host) });
+  const inst = new W.Instance(new W.Module(wasmBinary(prepareWhole(p))), { wasi_snapshot_preview1: jsImports(host) });
   host.bindBytes(() => new Uint8Array(inst.exports.memory.buffer));
   inst.exports._start();
   return { stdout: Buffer.from(out).toString('utf8'), collections: inst.exports.gc_count.value as number };

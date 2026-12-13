@@ -2,7 +2,7 @@
 // and AArch64 (AAPCS64), a module of mid with its module description to GNU assembler text. The RV32 backend is the
 // subpath `@go-go-golems/ctk-backend/rv32` and the Wasm emitter `@go-go-golems/ctk-backend/wasm`, kept apart so that
 // importing one target loads none of the others (RV32's helper library above all). Only re-exports; no node APIs
-// (assembling and linking the text is apps/wasm's native/build.ts). Front ends give mid: apps/wasm translates Wasm
+// (assembling and linking the text is ctk-run's native/build.ts). Front ends give mid: apps/wasm translates Wasm
 // binaries (its `compileWasm` is decode, validate, translate, then `compileMid`), apps/c lowers C.
 
 export { compileMid, streamX64 } from './compile.ts';

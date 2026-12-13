@@ -1,6 +1,6 @@
 // build.ts — QuickJS built by ctk-c into a native shared object (CTK-JS-020 design-doc/01 §9.2): the pinned release,
 // downloaded, checked and patched by apps/c's fetchProject from quickjs/manifest.json; compiled by ctk-c's
-// compileProgram with wasi-libc; compiled to native code by apps/wasm's compileNative; run by apps/wasm's WASI host.
+// compileProgram with wasi-libc; compiled to native code by apps/wasm's compileNative; run by ctk-run's WASI host.
 //
 // A build takes minutes (ctk-c over QuickJS's 80,000 lines, then the native backend), so it is cached under a key: the
 // SHA-256 of everything that decides its output, the C sources it reads (QuickJS's tree, apps/qjs's C, apps/c's WASI
@@ -19,7 +19,7 @@ import { hosted } from '@go-go-golems/ctk-c/libc';
 import { loadProject, pathOf } from '@go-go-golems/ctk-c/realworld/manifest';
 import type { Project } from '@go-go-golems/ctk-c/realworld/manifest';
 import { fetchProject } from '@go-go-golems/ctk-c/realworld/fetch';
-import { buildWasiHost, compileNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost, compileNative } from '@go-go-golems/ctk-run/native';
 import type { SpecializeReport } from '@go-go-golems/ctk-mid';
 import { opcodeTable, type DumpedFunction } from './bytecode.ts';
 import { programC, unsupported } from './images.ts';
@@ -69,7 +69,7 @@ function filesUnder(dir: string, exts: string[]): string[] {
 
 /** what a build of QuickJS depends on: the files whose bytes make its key */
 function buildInputs(p: Project): string[] {
-  const compilers = ['@go-go-golems/compiler-toolkit', '@go-go-golems/ctk-mid', '@go-go-golems/ctk-backend', '@go-go-golems/ctk-wasm'].map(packageDir);
+  const compilers = ['@go-go-golems/compiler-toolkit', '@go-go-golems/ctk-mid', '@go-go-golems/ctk-backend', '@go-go-golems/ctk-run'].map(packageDir);
   return [
     ...filesUnder(p.src, ['.c', '.h']),
     ...filesUnder(join(APP, 'c'), ['.c', '.h']),

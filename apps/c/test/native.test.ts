@@ -1,8 +1,10 @@
 // The C library's test programs (test/libc/*.c) on the native engine: ctk-c's module compiled by apps/wasm's x86-64
-// backend, linked with its runtime, run by apps/wasm's native WASI host; the same expectations as on the interpreter
+// backend, linked with its runtime, run by ctk-run's native WASI host; the same expectations as on the interpreter
 // (libc.test.ts), so the two engines must agree with the clang reference and with each other. Needs x86-64 Linux and
 // `cc`.
 
+import { outputText } from '@go-go-golems/ctk-run/wasi';
+import { compile as compileWasm } from '@go-go-golems/ctk-wasm';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -10,10 +12,11 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileProgram, wasmBinary } from '../src/index.ts';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const hasCC = (() => {
@@ -40,7 +43,7 @@ test('the libc programs on the native engine', { skip }, async t => {
         const so = join(work, p.replace(/\.c$/, '.so'));
         compileNative(r.program, so);
         const root = mkdtempSync(join(work, 'root-'));
-        const res = runNative(host, so, testArgs(file), { stdin: testStdin(file), dir: root });
+        const res = outputText(runNative(host, so, testArgs(file), { stdin: testStdin(file), dir: root }), 'latin1');
         assert.equal(res.signal, null);
         assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(file.replace(/\.c$/, '.expected'), 'latin1'));
       });
@@ -48,7 +51,7 @@ test('the libc programs on the native engine', { skip }, async t => {
       const r = compileProgram([{ path: 'trap.c', text: 'int main(void) { volatile int z = 0; return 1 / z; }' }], { ...hosted([]) });
       const so = join(work, 'trap.so');
       compileNative(r.program, so);
-      const res = runNative(host, so, ['trap']);
+      const res = outputText(runNative(host, so, ['trap']), 'latin1');
       assert.deepEqual([res.code, res.stdout, res.stderr], [134, '', 'wasm trap: integer divide by zero\n']);
     });
   } finally {
@@ -69,8 +72,8 @@ test('a resumable decoder through the structurizer allocates, and prints what gc
     const file = join(dirname(fileURLToPath(import.meta.url)), 'resumable', 'resumable.c');
     const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { ...hosted([]) });
     const so = join(work, 'resumable.so');
-    compileNative(wasmBinary(r.program), so);
-    const res = runNative(host, so, ['resumable']);
+    compileNative(compileWasm(wasmBinary(r.program), undefined, { importsThrow: false }), so);
+    const res = outputText(runNative(host, so, ['resumable']), 'latin1');
     assert.deepEqual([res.code, res.stdout], [0, '3943376666\n']);
   } finally {
     rmSync(work, { recursive: true, force: true });

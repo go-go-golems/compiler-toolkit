@@ -5,6 +5,7 @@
 // directory (written by CTK-018's scripts/07-libc-expected-wasi.ts, which also lists the lines where ctk-c differs on
 // purpose). No clang and no gcc are needed here.
 
+import { outputText, memFS } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
@@ -13,8 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
-import { memFS } from '@go-go-golems/ctk-wasm/wasi';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'libc');
@@ -26,7 +26,7 @@ for (const p of programs) {
   test(p, () => {
     assert.ok(existsSync(expFile), `${p} has no .expected file`);
     const r = compileProgram([{ path: file, text: readFileSync(file, 'utf8') }], { ...hosted([]) });
-    const res = runWasi(r.program, { args: testArgs(file), stdin: testStdin(file), fs: memFS() });
+    const res = outputText(runWasi(r.program, { args: testArgs(file), stdin: testStdin(file), fs: memFS() }), 'latin1');
     assert.equal(formatRun(res.stdout, res.stderr, res.code), readFileSync(expFile, 'latin1'));
   });
 }

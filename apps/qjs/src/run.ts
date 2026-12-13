@@ -1,16 +1,18 @@
-// run.ts — running a build of QuickJS (build.ts) natively with apps/wasm's WASI host: synchronously (runNative) or as
+// run.ts — running a build of QuickJS (build.ts) natively with ctk-run's WASI host: synchronously (runNative) or as
 // a promise (the runners keep several processes going), argv[0] `qjs`, then qjs-main.c's arguments.
 
 import { spawn } from 'node:child_process';
-import { hostFlags, runNative } from '@go-go-golems/ctk-wasm/run/native';
-import type { NativeRun, RunOptions } from '@go-go-golems/ctk-wasm/run/native';
+import { hostFlags, runNative } from '@go-go-golems/ctk-run/native';
+import { outputText } from '@go-go-golems/ctk-run/wasi';
+import type { NativeRun as NativeBytes, RunOptions } from '@go-go-golems/ctk-run/native';
 import type { QuickJSBuild } from './build.ts';
 
-export type { NativeRun, RunOptions };
+export type { RunOptions };
+export type NativeRun = Omit<NativeBytes, 'stdout' | 'stderr'> & { stdout: string; stderr: string };
 
 /** run qjs-main with `args` (a script, or a mode and its files: c/qjs-main.c) */
 export function runQjs(b: QuickJSBuild, args: string[], opts: RunOptions = {}): NativeRun {
-  return runNative(b.host, b.so, ['qjs', ...args], opts);
+  return outputText(runNative(b.host, b.so, ['qjs', ...args], opts), 'latin1');
 }
 
 /** the same, as a promise; a run over its timeout is killed (signal SIGKILL) */

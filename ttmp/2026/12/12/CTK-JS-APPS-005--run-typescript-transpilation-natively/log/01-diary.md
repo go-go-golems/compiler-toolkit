@@ -361,3 +361,51 @@ Read scopes.ts allocate, generate.ts scopeConstant, translate.ts scopeSlots and 
 ### Technical details
 
 No change to the collection policy or object representation. The source constants have one additional field.
+
+## Step 8 — Compare the fixed executable with the pinned Node release
+
+The final compiler change landed in `c3f72d4`. The same source and call set produced the expected output and used considerably less memory.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Repeated `batch bash "$S/02-build.sh"`, `batch bash "$S/03-memory.sh"` and `batch bash "$S/04-heap.sh"` in sequence. Recorded the six receipts and the reproduction details in design-doc/01.
+
+### Why
+
+Determine whether the extra native memory actually came from the lost scope counts.
+
+### What worked
+
+The JS and empty diagnostic list matched Node byte for byte. The native high-water mark fell from 332,416 to 45,184 KiB. The fresh Node process used 101,756 KiB. The debugger observed 19,801 requested slots and four collections. The build process itself peaked at 10,599,068 KiB.
+
+### What didn't work
+
+No additional failures. The native compiler remains expensive to run and closed over the measured call set.
+
+### What I learned
+
+The largest individual context was still 5,144 slots. Keeping all 2,747 contexts at the size required by each scope avoided five collections. The comparison changed from 3.27 times Node RSS to 44.4 percent of Node RSS.
+
+### What was tricky to build
+
+The GDB run is separate from the resident memory experiment. The end-of-run occupied region can contain unreachable objects, so it cannot measure a precise live set.
+
+### What warrants a second pair of eyes
+
+The 10.11 GiB build peak remains a separate cost and deserves attention before scaling the approach to larger inputs.
+
+### What should be done in the future
+
+Investigate retained IR memory if work continues on the build. Use another application only with its own output reference.
+
+### Code review instructions
+
+Compare the paired JSON and TSV files, then the heap snapshots. The archive uses the same source digest in both builds.
+
+### Technical details
+
+This diary records the implementation and evidence checkpoints. Only focused tests and application runs were used. No full gate or wall-clock timing request was submitted.

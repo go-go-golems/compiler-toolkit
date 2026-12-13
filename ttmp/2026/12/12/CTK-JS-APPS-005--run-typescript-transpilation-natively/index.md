@@ -1,7 +1,7 @@
 ---
 Title: Run TypeScript transpilation natively
 Ticket: CTK-JS-APPS-005
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: Native TypeScript transpilation.
-LastUpdated: 2026-12-12T23:26:05.872655726-05:00
+LastUpdated: 2026-12-13T00:17:12.993304494-05:00
 WhatFor: Application coverage on the native JS runtime.
 WhenToUse: Replaying the native workloads.
 ---

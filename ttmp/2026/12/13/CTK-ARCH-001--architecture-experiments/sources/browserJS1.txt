@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 48-arch.local.ts -> ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/gate/48-arch.ts, 49-elixir.local.ts -> ttmp/2026/12/13/CTK-ELIXIR-001--executable-elixir-frontend/gate/49-elixir.ts, 50-campaigns.ts, 55-arch-timing.local.ts -> ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/gate/55-arch-timing.ts, 60-inputs.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree b1e9866af2858072 (HEAD 39f7e27 + changes): 1 demands, 1 items before listing
+  required    browser/js                          x64
+  --suites leaves out test/apps/elixir, test/apps/workbench, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 1 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test main (r1) on tree b1e9866af2858072 after 1:12: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites browser/js: part of test's plan
+  (judged by the expectations it was submitted with, config bae6311bee57; this checkout is tree af9f62e379e61c61)
+pass  browser/js @x64                      laptop    ok 1
+exit=0

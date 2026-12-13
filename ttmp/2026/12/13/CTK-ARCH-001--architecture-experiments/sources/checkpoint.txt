@@ -1,0 +1,38 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+checkpoint main for compiler-toolkit on tree dc4188f825260152 (HEAD 39f7e27 + changes): 11 demands, 11 items before listing
+  required    test/apps/elixir                    x64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/gate                x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5050 files of tree dc4188f825260152 in 9.0 s
+submitted r4880: checkpoint main: 58 items, expected about 4 min (measured times)
+  listed 4 of 4 suites' items on uu in 0.3 s
+[1:00] r4880: 21 of 58 items have an outcome; about 3 min more (measured times)
+FAIL  checkpoint main (r4880) on tree dc4188f825260152 after 1:29: 58 items, 58 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/workbench,test/packages/workbench,test/apps/elixir,typecheck/apps/workbench,typecheck/packages/workbench,typecheck/apps/elixir,typecheck/tools/gate,test/tools/gate,typecheck/apps/js,typecheck/apps/c,typecheck/packages/toolkit: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 0e4e4c43b1a0; this checkout is tree 55d9b8dc160f81ef)
+pass  test/apps/elixir @x64                uu        checks-on 7, checks-off 7
+pass  test/packages/workbench @x64         uu        checks-off 14, checks-on 14
+pass  test/apps/workbench @x64             uu        checks-on 20, checks-off 20
+FAIL  test/tools/gate @x64                 uu        checks-off 278 (1 failed) (5 skipped)
+      test/tools/gate/checks-off on uu: 1 failed (278 passed, 5 skipped): checks-off/test/plans.test.ts: fail: the planner's plans are the recorded ones (fixtures/plans.json): the plans differ from fixtures/plans.json in 54 places:
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+ledger: 58 required items: 57 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     test/tools/gate @x64  checks-off/test/plans.test.ts  [j4884]
+  why they failed: npm run gate -- log r4880 (a job's log: --job J)
+  log: npm run gate -- log r4880 test/tools/gate@x64
+exit=1

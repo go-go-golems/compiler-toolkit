@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "es2022", "module": "nodenext", "customConditions": ["ctk-source"],
+    "strict": true, "skipLibCheck": true, "noEmit": true, "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true, "allowJs": true, "types": ["node"]
+  },
+  "include": ["03-architecture.test.ts"]
+}

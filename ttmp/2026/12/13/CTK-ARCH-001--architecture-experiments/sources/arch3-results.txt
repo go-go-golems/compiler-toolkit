@@ -1,0 +1,25 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+r4877 task/arch @x64 (job j4878 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j4878/log, its last 22 lines:
+    | #gate node_modules copied from the host's cache (lockfile 219fe02a093bb9a5-linux-x64-node24)
+    | #gate task/arch: node --conditions=ctk-source --stack-size=4000 --test ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/scripts/03-architecture.test.ts
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j4878/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-13T15:58:05.230Z
+    | #gate enforced: 1225 of the tree's 5048 files (its declared inputs), traced
+    | origins [ 'named_load', 'frame_state', 'untag_int32', 'int32_add', 'ret' ] automatic edge transfer unavailable
+    | r0 {"project":1,"pipeline":1,"r0":1,"optimized":1,"rv32":1,"machine":1,"image":1,"listing":1}
+    | O2 {"project":1,"pipeline":1,"r0":1,"optimized":2,"rv32":2,"machine":2,"image":2,"listing":2}
+    | browser 763707 75
+    | whole ["Could not resolve \"node:util\"","Could not resolve \"node:fs\"","Could not resolve \"node:url\""]
+    | ✔ a miss before the guard is observed once and a thrown getter bypasses the resume path (6.238156ms)
+    | ✔ Typed keeps r0 through a pipeline edit (19.547031ms)
+    | [{"name":"untag_int32","signature":"untag_int32(tagged, frame) -> int32","arity":2,"source":"apps/js/src/tjs.ts#untag_int32","summary":"Resume from the frame if conversion would lose information."},{"name":"maxCallee","signature":"maxCallee(bytes)","source":"apps/js/src/inline.ts#MAX_CALLEE","summary":"Consider hot callees up to 459 bytes.","value":459}]
+    | ✔ browser reach and worker-safe static and computed help (1291.344343ms)
+    | ✔ RTQ checks an explicit mapped Cons and Pair, and requires the map (4.693937ms)
+    | ℹ tests 4
+    | ℹ suites 0
+    | ℹ pass 4
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2021.403639

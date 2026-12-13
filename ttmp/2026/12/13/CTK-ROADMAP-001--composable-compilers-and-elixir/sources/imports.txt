@@ -1,0 +1,20 @@
+TypeScript files 66
+index.ts 63 local files
+  capture.ts node:child_process node:fs node:os node:path node:url
+  native.ts node:child_process node:fs node:crypto node:os node:url node:path
+  rtq/sources.ts node:fs node:url
+  engines.ts node:fs node:os node:path
+  stages.ts node:crypto
+  profile.ts node:util
+  native-costs.ts node:child_process node:crypto node:fs node:os node:path
+browser.ts 16 local files
+whole.ts 50 local files
+  profile.ts node:util
+  rtq/sources.ts node:fs node:url
+rtq/check.ts 11 local files
+  rtq/sources.ts node:fs node:url
+cycle rtq/check.ts rtq/classes.ts rtq/externs.ts rtq/gc.ts rtq/heap.ts rtq/lib.ts
+Simulation only. Omit checker dependencies on heap and extern implementations.
+rtq/check.ts 3 local files
+cycle rtq/classes.ts rtq/heap.ts
+cycle rtq/gc.ts rtq/lib.ts

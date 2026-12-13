@@ -1,0 +1,29 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+r4864 bench/timed @x64 (job j4865 on uu): 1 item did not pass
+  timed: fail: exited 134
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j4865/log, its last 25 lines:
+    | #gate npm ci (lockfile 219fe02a093bb9a5-linux-x64-node24); cached on the host for the next run
+    | #gate command: bash ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/scripts/01-timing.sh ctkarch1 39f7e27+ /home/manuel/ctk-uu/gated/jobs/0cfb9f-j4865/work twice react-ssr acorn-parse
+    | #gate in /home/manuel/ctk-uu/gated/trees/c50080cc2fba7a4a on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-13T15:49:43.297Z
+    | before: load 0.64 0.53 0.55; cpu 15 at 3797 MHz (its group 12 13 14 15 28 29 30 31; other work on CPUs 0,1,2,3,4,5,6,7,8,9,10,11,16,17,18,19,20,21,22,23,24,25,26,27); 2026-12-13T10:49:45-05:00
+    |
+    | <--- Last few GCs --->
+    |
+    | [92335:0x7026000]   441609 ms: Mark-Compact 8150.3 (8245.5) -> 8128.2 (8251.9) MB, pooled: 9 MB, 11392.76 / 0.00 ms  (average mu = 0.150, current mu = 0.014) allocation failure; scavenge might not succeed
+    | [92335:0x7026000]   452630 ms: Mark-Compact (reduce) 8162.1 (8253.0) -> 8147.5 (8206.2) MB, pooled: 0 MB, 8357.13 / 0.00 ms  (+ 399.7 ms in 511 steps since start of marking, biggest step 37.0 ms, walltime since start of marking 9634 ms) (average mu = 0.17
+    | FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+    | ----- Native stack trace -----
+    |
+    |  1: 0x74eae8 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [node]
+    |  2: 0xc42680  [node]
+    |  3: 0xc4276f  [node]
+    |  4: 0xee5fc5  [node]
+    |  5: 0xee5ff2  [node]
+    |  6: 0xee62ea  [node]
+    |  7: 0xef6fea  [node]
+    |  8: 0xefb390  [node]
+    |  9: 0x198d931  [node]
+    | session: line 10: 92335 Aborted                 (core dumped) node --conditions=ctk-source --stack-size=4000 --max-old-space-size=8192 "$script" "$fixture" "$mode" "$commit" "$dir" >> "$log"
+    | after: load 6.39 4.08 2.26; 2026-12-13T11:00:40-05:00; 655 s; exit 134
+    | other CPUs of CPU 15's group during the run: cpu12 0.2% cpu13 0.1% cpu14 0.1% cpu28 0.1% cpu29 0.1% cpu30 0.1% cpu31 0.0%
+    | cpu 15 clock: 3797 MHz before, 3795 MHz after

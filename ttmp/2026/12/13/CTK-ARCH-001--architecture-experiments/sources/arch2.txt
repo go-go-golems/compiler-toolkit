@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 48-arch.local.ts -> ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/gate/48-arch.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 55-arch-timing.local.ts -> ttmp/2026/12/13/CTK-ARCH-001--architecture-experiments/gate/55-arch-timing.ts, 60-inputs.ts, 90-events.ts (4 .local: this worktree's own)
+test main for compiler-toolkit on tree 493cdcf025fa5cc7 (HEAD 39f7e27 + changes): 2 demands, 2 items before listing
+  required    task/arch                           x64
+  required    task/arch-types                     x64
+  --suites leaves out test/apps/elixir, test/apps/workbench, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5043 files of tree 493cdcf025fa5cc7 in 10.1 s
+submitted r4874: test main: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test main (r4874) on tree 493cdcf025fa5cc7 after 0:02: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites task/arch,task/arch-types: part of test's plan
+  (judged by the expectations it was submitted with, config 95e6dadb0487; this checkout is tree bbae6f3844572729)
+pass  task/arch @x64                       uu        checks-off 4
+FAIL  task/arch-types @x64                 uu        ok 0 (1 failed)
+      task/arch-types on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j4876/log
+      task/arch-types/ok on uu: 0 passed, expected at least 1; 1 failed
+ledger: 2 required items: 1 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     task/arch-types @x64  task/arch-types  [j4876]
+  why they failed: npm run gate -- log r4874 (a job's log: --job J)
+  log: npm run gate -- log r4874 task/arch-types@x64
+exit=1

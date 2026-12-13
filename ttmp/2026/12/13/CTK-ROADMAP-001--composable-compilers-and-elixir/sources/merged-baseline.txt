@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+checkpoint main for compiler-toolkit on tree 976eca005b7008ec (HEAD 1aa481b + changes): 4 demands, 4 items before listing
+  required    test/apps/elixir                    x64
+  required    test/tools/gate                     x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/tools/gate                x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5459 files of tree 976eca005b7008ec in 7.9 s
+submitted r4986: checkpoint main: 33 items, expected about 1 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.3 s
+PASS  checkpoint main (r4986) on tree 976eca005b7008ec after 0:58: 33 items, 32 run, 0 shared, 1 already proven
+  narrowed to --suites test/apps/elixir,typecheck/apps/elixir,test/tools/gate,typecheck/tools/gate: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 526f31b5e94e; this checkout is tree 19fe910772f939ff)
+pass  test/apps/elixir @x64                uu        checks-on 7, checks-off 7
+pass  test/tools/gate @x64                 uu        checks-off 279 (5 skipped)
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+exit=0

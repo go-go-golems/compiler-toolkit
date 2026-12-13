@@ -19,3 +19,12 @@ assert.throws(() => parse('defmodule X do\n def foo(), do: "str"\nend', 'bad.ex'
 const cli = execFileSync('node', ['--conditions=ctk-source', 'src/cli.ts', 'examples/demo.ex', 'sum',
   '["list",[["integer","2"],["atom","skip"],["integer","5"]]]', '["integer","0"]'], { encoding: 'utf8' });
 assert.deepEqual(JSON.parse(cli), ['integer', '7']);
+
+const upstream = (name: string) => example('../test/upstream/' + name);
+const examples = parse(upstream('kernel.ex'), 'kernel.ex');
+assert.deepEqual(examples, JSON.parse(upstream('kernel.json')));
+const program = compile(examples);
+const beam = execFileSync('elixir', ['-r', 'test/upstream/kernel.ex', '-e',
+  'for i <- 0..5, do: IO.puts(apply(KernelExamples, String.to_atom("example#{i}"), []))'], { encoding: 'utf8' });
+assert.deepEqual(Array.from({ length: 6 }, (_, i) => program.run('example' + i)), beam.trim().split('\n'));
+console.log('Six adapted Kernel examples agree with BEAM');

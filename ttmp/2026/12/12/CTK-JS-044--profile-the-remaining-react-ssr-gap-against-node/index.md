@@ -1,19 +1,23 @@
 ---
 Title: Profile the remaining React SSR gap against Node
 Ticket: CTK-JS-044
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/12/CTK-JS-044--profile-the-remaining-react-ssr-gap-against-node/design-doc/01-where-react-ssr-spends-time-and-which-compiler-change-to-try-next.md
+      Note: Findings and proposed CTK-JS-045 scope
+    - Path: repo://ttmp/2026/12/12/CTK-JS-044--profile-the-remaining-react-ssr-gap-against-node/log/01-diary.md
+      Note: Capture and analysis record
 ExternalSources: []
-Summary: ""
-LastUpdated: 2026-12-12T19:55:41.504230584-05:00
-WhatFor: ""
-WhenToUse: ""
+Summary: The optimized renderer took 2.099 times Node’s adjusted time. The next target is three repeated array element definitions in retryNode.
+LastUpdated: 2026-12-12T20:17:13.235617918-05:00
+WhatFor: Locate remaining React SSR costs using perf, Callgrind and trace-repl.
+WhenToUse: When planning the next JS frontend optimization.
 ---
 
 # Profile the remaining React SSR gap against Node

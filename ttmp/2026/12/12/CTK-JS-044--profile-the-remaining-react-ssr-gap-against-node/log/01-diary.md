@@ -1,7 +1,7 @@
 ---
 Title: Diary
 Ticket: CTK-JS-044
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "Reproduction, trace repair, profile analysis, offline replay and reporting."
 LastUpdated: 2026-12-12T19:55:42.043702447-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: "Record decisions, failed attempts, verification and commits."
+WhenToUse: "When reproducing the CTK-JS-044 evidence."
 ---
 
 # Diary
@@ -178,3 +178,53 @@ Start with sources/literal-replay.json and retryNode.json, then the cost records
 ### Technical details
 
 Every table remains below the repository evidence size limit. The native symbol and capture details are pinned in sources/proof.json. The loop breakdown is tied to that generated text hash.
+
+## Step 4 — Document the comparison and close the investigation
+
+**Commit (code)** 0614647 recorded the native attribution, graph joins and replay. This step completes the report and closes the ticket.
+
+### Prompt Context
+
+**User prompt** Original request in step 1 and the GitHub link request in step 2. **Assistant interpretation** Give a short status summary and leave enough evidence for the next implementation.
+
+### What I did
+
+- Wrote the report, including the optional pass map at published revision 91b6357, the three site histories, five competing explanations, a scoped design and the evidence needed to keep the next change.
+- Related the code and evidence through docmgr, checked off the third task and closed CTK-JS-044. Ran `docmgr doctor --ticket CTK-JS-044 --stale-after 30` and `git diff --check`. Checked shell syntax with `bash -n`.
+- Verified the 61 links in the index and report against the worktree or the pinned Git tree. Read back the saved program outputs and the aggregate table columns and recomputed the helper costs from the recorded counts.
+
+### Why
+
+The fastest path to a decisive implementation is the fresh literal. The collector and the flush loop each have larger inclusive costs, and their removable share is less clear. Keeping evidence of those alternatives makes the decision revisitable.
+
+### What worked
+
+All docmgr and link checks passed. Three V8 outputs plus the CTK counter and sample runs matched Node. Self Ir, sample count and summed sample periods reconciled. The replay's full helper delta is 2.599% of total Ir.
+
+### What didn't work
+
+No new failures during reporting. The fallback generator in 01-input.sh remains unexercised because the original inputs were recovered. The investigation did not measure the proposed substitution on a changed executable.
+
+### What I learned
+
+The captured Ign graph still has the proof before TJS lowering. A direct frontend change can use that information without changing Mid. At createElement@186 an ordinary assignment to a hole would have different prototype behavior, so that case stays separate.
+
+### What was tricky to build
+
+Separating the measured two sets of helper invocations from the modeled substitution and from the scheduled time was important. The saved V8 rows use the final TurboFan graph, with the later machine pipeline outside that comparison.
+
+### What warrants a second pair of eyes
+
+A future implementation should confirm the plan applies to the same object when entering a generic resume block and that the first property expression is evaluated once.
+
+### What should be done in the future
+
+Consider CTK-JS-045 for the design in report section 7. The request ends with the investigation and overview.
+
+### Code review instructions
+
+Start with report sections 1, 5.3 and 7. Check the literal replay against the two helper paths. Section 8 gives the commands for regeneration.
+
+### Technical details
+
+No compiler or runtime edit, remote timing request, test suite, push or external publication. The loopback trace-repl server has been stopped.

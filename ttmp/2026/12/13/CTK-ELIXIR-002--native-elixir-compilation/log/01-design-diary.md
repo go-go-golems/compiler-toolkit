@@ -181,3 +181,53 @@ Read apps/elixir/src/captures.ts and the fn branch in compiler.ts. Check the fun
 ### Technical details
 
 The closure stores the existing call callback. It does not duplicate the module lookup. The new tests raise the checks-on and checks-off minima from 14 to 16.
+
+## Step 5. Build a moving heap and exact integer runtime in Mid
+
+After the six merges I started `ctk-elixir/native` at `f5dfe78`. I picked up the two local layout and emission helpers and built the runtime in the existing Mid program builder. The first two probes executed generated IR through the toolkit runtime.
+
+### Prompt Context
+
+The ongoing implementation request is recorded in step 1. The updated priority is in step 4. I chose native Elixir as the next core task given the lower priority of the stretch projects.
+
+### What I did
+
+I checked the [earlier representation comparison](../../CTK-RTQ-001--runtime-language-separation/sources/terms.ndjson), the Mid direct builder, precise root pass, native tail regression and the Elixir observations. I implemented semispace collection, exact addition and subtraction, canonical equality, and root repair tests. The host-facing methods stage the input graph as words and expose heap and collector statistics.
+
+### Why
+
+The direct i32 fixture used 36 bytes compared with 72 for i64. The root stack uses eight bytes per slot in either case. Storing a 30-bit signed immediate and using base-2^30 limbs gives a precise bound for each digit sum. Two maximal digits plus one are 2^31 minus one. An arithmetic shift produces either carry 1, carry 0 or borrow minus one.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir` passed [17 tests per mode](../sources/ex-heap.txt) and typechecking, then [18 per mode](../sources/ex-integers.txt). Twelve operands cover signed zero and unit values, the two immediate limits, a full limb, and carry or borrow over three limbs. Their Cartesian product under both operations produced 288 BigInt comparisons. The first heap test observed three copies after three allocations, a shared tail, poisoned old space and a released root frame.
+
+### What didn't work
+
+There was no failing gate in these two probes. They establish behavior in the Mid evaluator. Neither probe has yet exercised the native selector or the WebAssembly emitter.
+
+### What I learned
+
+One live tail can occur in a root slot and in several fields of an already copied object. Replacing a source header with its odd destination pointer preserves identity without a side map.
+
+### What was tricky to build
+
+The collector must treat an integer digit or a closure code index as a scalar even when its low bits resemble a reference. A new allocation can move either operand of a large arithmetic operation. Keep the tagged operands live and calculate field addresses after allocating the result.
+
+### What warrants a second pair of eyes
+
+Review the entire sign and normalization path in integers.ts. The magnitude comparison puts the larger operand first. Its sign selects the result sign, even when subtraction has logically inverted the second sign. Trimming to one limb permits the asymmetric negative immediate endpoint.
+
+### What should be done in the future
+
+Lower Ex through the runtime and compare the full observation corpus. Measure actual live data and allocation behavior before interpreting the default one-page space as application capacity.
+
+### Code review instructions
+
+Inspect layout.ts and the queue in heap.ts first. Then compare test/heap.test.ts with the store and reload insertion in packages/mid/src/opt/gcroots.ts. Examine the forced movement mode before the ordinary exhaustion path.
+
+### Technical details
+
+One page is reserved for root slots. Two equally sized spaces follow it. Aligned, nonempty spaces fit up to 2^28 words including a header, whose top 28 bits store the payload length. Tags 00, 01, 10 and 11 denote a signed immediate, a reference, an atom and a special result respectively. Empty list is the zero payload in the final group. Failure categories have nonzero payloads.
+
+`git diff --cached --check` reported `apps/elixir/src/mid/layout.ts:40: new blank line at EOF.` I removed that extra line before committing.

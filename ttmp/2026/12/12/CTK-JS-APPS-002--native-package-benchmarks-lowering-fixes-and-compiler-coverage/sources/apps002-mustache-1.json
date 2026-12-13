@@ -1,0 +1,338 @@
+{
+ "schema": "ctk-bench/1",
+ "label": "apps002-mustache-1",
+ "started": "2026-12-13T04:04:34.226Z",
+ "finished": "2026-12-13T04:04:37.612Z",
+ "commit": "027b2b3+",
+ "machine": {
+  "host": "uu",
+  "arch": "x64",
+  "cpu": "AMD Ryzen 9 3950X 16-Core Processor",
+  "threads": 32,
+  "memory_gib": 63,
+  "os": "Ubuntu 22.04.4 LTS",
+  "kernel": "6.5.0-41-generic",
+  "scaling_driver": "acpi-cpufreq",
+  "scaling_governor": "schedutil",
+  "loadavg_start": [
+   1.19,
+   0.76,
+   0.75
+  ],
+  "loadavg_end": [
+   1.26,
+   0.78,
+   0.76
+  ]
+ },
+ "tools": {
+  "node22": "v22.23.5 (V8 12.4.254.21)"
+ },
+ "config": {
+  "rounds": 3,
+  "calls": 0,
+  "warmup": 0,
+  "baseline": "node",
+  "workloads": [
+   "js/mustache",
+   "js/startup"
+  ],
+  "builds": [
+   "node",
+   "ours-front",
+   "ours-pgo"
+  ],
+  "engines": [
+   "host"
+  ]
+ },
+ "timing": {
+  "timed": true,
+  "cpu": 15,
+  "cpus": [
+   15
+  ]
+ },
+ "rounds": [
+  {
+   "round": 1,
+   "started": "2026-12-13T04:04:34.259Z",
+   "seconds": 1.1,
+   "clock_mhz": 3795,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/mustache",
+    "js/startup"
+   ]
+  },
+  {
+   "round": 2,
+   "started": "2026-12-13T04:04:35.385Z",
+   "seconds": 1.1,
+   "clock_mhz": 3794,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/mustache",
+    "js/startup"
+   ]
+  },
+  {
+   "round": 3,
+   "started": "2026-12-13T04:04:36.500Z",
+   "seconds": 1.1,
+   "clock_mhz": 3792,
+   "interference": {
+    "cpu12": 0,
+    "cpu13": 0,
+    "cpu14": 0,
+    "cpu28": 0,
+    "cpu29": 0,
+    "cpu30": 0,
+    "cpu31": 0
+   },
+   "cpu": 15,
+   "workloads": [
+    "js/mustache",
+    "js/startup"
+   ]
+  }
+ ],
+ "cells": [
+  {
+   "workload": "js/mustache",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    123147515,
+    121860103,
+    123539984
+   ],
+   "checksum": "2105490 533085786",
+   "expected": "2105490 533085786",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     96652442,
+     96694823,
+     96983461
+    ]
+   },
+   "median": 123147515,
+   "min": 121860103,
+   "max": 123539984,
+   "spread": 0.013641209081644887,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/mustache",
+   "build": "ours-front",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    361686396,
+    360578809,
+    359037695
+   ],
+   "checksum": "2105490 533085786",
+   "expected": "2105490 533085786",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1616.6,
+      "optimizeMid": 1970.3,
+      "legalize": 156.1,
+      "hoist": 65,
+      "vectorize": 154.6,
+      "unroll": 150.9,
+      "retdup": 19.4,
+      "branches": 54.8,
+      "select": 1406.5,
+      "emit": 331.4,
+      "allocate": 1562.6,
+      "cc": 349.1
+     },
+     "bytes": 1020960
+    }
+   },
+   "median": 360578809,
+   "min": 359037695,
+   "max": 361686396,
+   "spread": 0.00734569235320759,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/mustache",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 200,
+   "samples": [
+    329463705,
+    328493650,
+    327504480
+   ],
+   "checksum": "2105490 533085786",
+   "expected": "2105490 533085786",
+   "ok": true,
+   "detail": {
+    "train_n": 2,
+    "train": "2",
+    "compile": {
+     "ms": {
+      "compileWhole": 2831.3,
+      "optimizeMid": 2659.9,
+      "legalize": 246.3,
+      "hoist": 104.6,
+      "vectorize": 247.8,
+      "unroll": 220.8,
+      "retdup": 30,
+      "branches": 86,
+      "select": 2420.4,
+      "emit": 517.5,
+      "allocate": 3883.1,
+      "cc": 521.1
+     },
+     "bytes": 1328568
+    }
+   },
+   "median": 328493650,
+   "min": 327504480,
+   "max": 329463705,
+   "spread": 0.00596427054221596,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "node",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    28946931,
+    32106401,
+    28709525
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "run_ns": [
+     3676601,
+     3648711,
+     3689802
+    ]
+   },
+   "median": 28946931,
+   "min": 28709525,
+   "max": 32106401,
+   "spread": 0.11734839869553011,
+   "noisy": true,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-front",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    3065090,
+    2919542,
+    2895582
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1256.5,
+      "optimizeMid": 874.1,
+      "legalize": 58.3,
+      "hoist": 31.2,
+      "vectorize": 89.4,
+      "unroll": 69.8,
+      "retdup": 11.2,
+      "branches": 24.9,
+      "select": 719,
+      "emit": 153.6,
+      "allocate": 547.2,
+      "cc": 150.2
+     },
+     "bytes": 509904
+    }
+   },
+   "median": 2919542,
+   "min": 2895582,
+   "max": 3065090,
+   "spread": 0.058059791570047634,
+   "noisy": false,
+   "cpu": 15
+  },
+  {
+   "workload": "js/startup",
+   "build": "ours-pgo",
+   "engine": "host",
+   "unit": "ns",
+   "n": 0,
+   "samples": [
+    2830043,
+    2513696,
+    2518377
+   ],
+   "checksum": "0",
+   "expected": "0",
+   "ok": true,
+   "detail": {
+    "compile": {
+     "ms": {
+      "compileWhole": 1610.7,
+      "optimizeMid": 1005.6,
+      "legalize": 68.3,
+      "hoist": 26.2,
+      "vectorize": 88.3,
+      "unroll": 65.7,
+      "retdup": 12.9,
+      "branches": 25.9,
+      "select": 638.5,
+      "emit": 165.6,
+      "allocate": 615.9,
+      "cc": 151.2
+     },
+     "bytes": 509904
+    }
+   },
+   "median": 2518377,
+   "min": 2513696,
+   "max": 2830043,
+   "spread": 0.12561542612563567,
+   "noisy": true,
+   "cpu": 15
+  }
+ ]
+}

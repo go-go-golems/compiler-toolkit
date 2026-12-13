@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { GC_ROOT, Mid, keepCollectorsCalled, keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { GC_ROOT, Mid, mid, keepCollectorsCalled, keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -487,4 +487,30 @@ test('precise: calls that cannot reach the collector keep nothing; the mode need
   assert.equal(stats.calls, 0);
   assert.equal(stats.functions, 0);
   assert.throws(() => keepGcRoots(mod as never, { mode: 'precise' }), /needs a root stack/);
+});
+
+for (const indirect of [false, true]) test(`a caller keeps roots when a callee tail-calls a collector ${indirect ? 'indirectly' : 'directly'}`, () => {
+  const p = mid.program({
+    globals: [ROOT_STACK, ROOT_LIMIT].map(value => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] })),
+    mems: [{ limits: { min: 1 } }],
+  });
+  const gc = p.declare('collect', [], []);
+  const forward = p.declare('forward', [], []);
+  const use = p.declare('caller', ['i32'], ['i32']);
+  p.define(gc, b => b.ret());
+  p.define(forward, b => {
+    if (indirect) b['tail.call_indirect'](b['i32.const'](p.tableIndex('collect')), { sig: p.typeIndex([], []), table: 0 });
+    else b['tail.call']({ func: gc });
+    b.ret();
+  });
+  p.define(use, (b, value) => {
+    root(value);
+    b.call({ func: forward, ty: '' });
+    b.ret(value);
+  });
+  const { ir } = p.finish();
+  const stats = keepGcRoots(ir, { mode: 'precise', collectors: ['collect'], rootStack: { sp: 0, limit: 1 } });
+  ir.apply(verifyMid);
+  assert.equal(stats.stores, 1);
+  assert.equal(stats.reloads, 1);
 });

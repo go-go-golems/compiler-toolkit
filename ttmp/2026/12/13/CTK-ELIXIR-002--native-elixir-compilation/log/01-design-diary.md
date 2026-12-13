@@ -231,3 +231,51 @@ Inspect layout.ts and the queue in heap.ts first. Then compare test/heap.test.ts
 One page is reserved for root slots. Two equally sized spaces follow it. Aligned, nonempty spaces fit up to 2^28 words including a header, whose top 28 bits store the payload length. Tags 00, 01, 10 and 11 denote a signed immediate, a reference, an atom and a special result respectively. Empty list is the zero payload in the final group. Failure categories have nonzero payloads.
 
 `git diff --cached --check` reported `apps/elixir/src/mid/layout.ts:40: new blank line at EOF.` I removed that extra line before committing.
+
+## Step 6. Track collector reachability through tail transfers
+
+The first heap and arithmetic work is in `5b41997`. While fitting Ex to the runtime, I found a gap in the shared root pass. The allocator is reachable through a tail call from a numeric helper or a dispatcher. An ordinary caller can still have a live root at that point.
+
+### Prompt Context
+
+This follows the native Elixir scope in step 5. The shared correction also applies to other Mid producers.
+
+### What I did
+
+Added two regression cases to packages/mid/test/gcroots-precise.test.ts. Both have an outer caller, an intermediate function and a collector. One intermediate function tail-calls directly and the other uses a table. Updated the existing reverse call graph. Removed the numeric helper names from the Elixir test so it names the actual allocator alone.
+
+### Why
+
+The earliest arithmetic test named both helpers as possible collectors. That bypassed the incomplete propagation. Teaching the shared pass about the two existing transfer operations serves numeric helpers, lifted closure dispatch and any other Mid client.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,test/packages/mid,typecheck/packages/mid` eventually passed [36 items](../sources/ex-lower.txt) with both typechecks, 93 Mid tests and 19 Elixir tests per mode. The latter includes a new direct and mutually recursive Ex lowering probe.
+
+### What didn't work
+
+Before the change `npm run -s gate -- test --here --base f5dfe78 --suites test/apps/elixir,typecheck/apps/elixir,test/packages/mid,typecheck/packages/mid` [failed in both modes](../sources/ex-tail-root-red.txt), observing zero stores where one was expected. After the change the [first rerun](../sources/ex-tail-root.txt) passed all unit tests but the Mid typecheck job 5baf52-j4 failed with `strace: ptrace(PTRACE_LISTEN,pid:1891492,sig:0): Input/output error`. I repeated the same gate without disabling enforcement.
+
+### What I learned
+
+A tail operation is an exit for the function that emits it. It remains an edge for the analysis of its ordinary callers.
+
+### What was tricky to build
+
+Counting the tail operation itself as a saving call would reintroduce a frame that should be released. Only the traversal over incoming callers changes.
+
+### What warrants a second pair of eyes
+
+Review the two changes to reaching and the unchanged CALLS set. Check the counters after the new precise tests have run in both modes.
+
+### What should be done in the future
+
+Include shared compiler suites at the distributed milestone. No final target qualification follows from this local probe.
+
+### Code review instructions
+
+Inspect packages/mid/src/opt/gcroots.ts alongside the regression in packages/mid/test/gcroots-precise.test.ts. The Ex lowering probe will land with the source bridge.
+
+### Technical details
+
+The root pass now follows direct tail edges and treats functions containing an indirect tail transfer as potentially collecting. The result still goes through the existing live-across analysis and repair pass.

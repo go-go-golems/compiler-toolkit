@@ -49,7 +49,7 @@ test('signed carry, borrow and cancellation across the immediate and limb bounda
     }));
   }
   const program = p.finish();
-  keepGcRoots(program.ir, { mode: 'precise', rootStack, collectors: ['$alloc', '$add', '$sub'] });
+  keepGcRoots(program.ir, { mode: 'precise', rootStack, collectors: ['$alloc'] });
   program.ir.apply(verifyMid);
   const instance = instantiate(program);
   for (const name of cases) assert.deepEqual(instance.invoke(name, []), [1], name);

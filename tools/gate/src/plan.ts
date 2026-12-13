@@ -27,9 +27,8 @@
 // At `pr` and `integrate` a configuration with a worktree's `.local` file is refused: a pull request's gate is the
 // tracked configuration.
 
-import { treeInfo } from '../cache.ts';
 import { readFileSync } from 'node:fs';
-import { isGit } from '../cache.ts';
+import { isGit, treeInfo } from '../cache.ts';
 import { itemsOf } from '../config.ts';
 import type { Config } from '../config.ts';
 import type { ToolVersions } from '../inputs.ts';

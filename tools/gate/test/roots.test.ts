@@ -103,7 +103,7 @@ test('.gitignore: a line that hides an untracked file a workspace reads selects 
   writeFileSync(join(repo, '.gitignore'), 'out/\n*.log\nfixture.txt\n');
   assert.deepEqual(ignoreChanges(repo, base), ['apps/typed/test/fixture.txt']);
   const tree = treeInfo(repo).hash;
-  writeFileSync(join(repo, 'package.json'), 'changed after capture');
+  writeFileSync(join(repo, 'package.json'), json({ name: 'renamed', workspaces: ['apps/*'] }));
   const { reach, extra } = rootReach(repo, base, ['.gitignore', 'package.json'], ['apps/c', 'apps/typed'], e => expandWorkspaces(repo, e), { tree, worktree: true });
   assert.deepEqual(reach.get('package.json'), { dirs: [] });
   const a = affected(readWorkspaces(repo), ['.gitignore', ...extra], reach);

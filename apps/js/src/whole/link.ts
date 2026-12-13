@@ -124,17 +124,17 @@ export function linkWhole(module: ModuleOf<IgnIR>, plan: WholeSpeculation, opts:
     }
     for (const f of tjs.fns) {
       if (!f.meta.direct) {
-        m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
+        m.builtin(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
         continue;
       }
-      m.define(directName(f.name), ...sigOf(f), (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
-      m.define(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, closure, receiver, _newTarget, argc, argv) => defineAdapter(rt, f, closure, receiver, argc, argv));
+      m.builtin(directName(f.name), ...sigOf(f), (rt, ...ps) => lowerWholeBody(rt, f, ps, w));
+      m.builtin(callName(f.name), [T, T, T, 'i32', 'i32'], [T], (rt, closure, receiver, _newTarget, argc, argv) => defineAdapter(rt, f, closure, receiver, argc, argv));
     }
   });
   // _start: the program's function, called with an undefined receiver and no arguments
   const main = module.fns[0]?.name ?? 'main';
   finishImage(m, image, sfiOf(main), counters);
-  const { ir, shell } = tk.stage('js.finish', () => m.finish());
+  const { ir, module: shell, features } = tk.stage('js.finish', () => m.finish());
   // a handler no throwing op reaches any more (a try whose ops the types made unboxed, CTK-JS-013) is not reached in
   // mid either: its block goes, so that it does not use values its missing predecessors would have defined
   const program = new Set(tjs.fns.flatMap(f => [callName(f.name), directName(f.name)]));
@@ -150,5 +150,5 @@ export function linkWhole(module: ModuleOf<IgnIR>, plan: WholeSpeculation, opts:
   // handler (and the generic access it makes) into every site, which made React's mid six times larger (CTK-JS-007)
   for (const fn of ir.fns as AnyFn[]) if (IC_MISS_HANDLERS.has(fn.name)) (fn.meta as { noinline?: boolean }).noinline = true;
   tk.stage('mid.remove-dead-functions', () => removeDeadFunctions(shell, ir), ir);
-  return { ssrSelections: selections, pruned, ir, shell, names: [...(ir.meta as ModuleMeta).fnNames], module: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, profile, guards: sites, osr };
+  return { ssrSelections: selections, pruned, ir, module: shell, features, names: [...(ir.meta as ModuleMeta).fnNames], runtime: m, image, tjs, compiled: tjs.fns.filter(f => !f.meta.osr).map(f => f.name), rejected, rejectedAt, withoutIR, feedback: profile, guards: sites, osr };
 }

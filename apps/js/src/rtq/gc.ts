@@ -119,7 +119,7 @@ export function finishGc(m: RuntimeModule): void {
   const defined = (n: string) => m.ir.fns.some(f => f.name === n);
   if (collects(m)) {
     layOut(m);
-    if (!defined(ROOT_STACK_OVERFLOW)) m.define(ROOT_STACK_OVERFLOW, [], [], rt => rt.abort(ABORT.rootStackOverflow));
+    if (!defined(ROOT_STACK_OVERFLOW)) m.builtin(ROOT_STACK_OVERFLOW, [], [], rt => rt.abort(ABORT.rootStackOverflow));
   }
   if (m.has(WRITE_BARRIER) && !defined(WRITE_BARRIER)) defineWriteBarrier(m);
   if (m.has(ALLOCATE_RAW_SLOW) && !defined(ALLOCATE_RAW_SLOW)) defineGrowingAllocator(m);
@@ -172,7 +172,7 @@ function layOut(m: RuntimeModule): void {
  * comparison otherwise). Always inlined (mid's `meta.alwaysInline`, CTK-JS-018 R4): a compare and a byte store, in
  * every caller whatever its size, the program's large functions included */
 function defineWriteBarrier(m: RuntimeModule): void {
-  m.define(WRITE_BARRIER, ['i32'], [], (rt, slot) => {
+  m.builtin(WRITE_BARRIER, ['i32'], [], (rt, slot) => {
     const g = m.memory.gc;
     const b = rt.b as unknown as B;
     if (g && g.cardCount) {
@@ -200,7 +200,7 @@ export function writeBarrier(rt: Rt, where: { addr: V; offset: number }): void {
  * grow memory by at least the shortfall and at least 1 MiB when it may grow, else abort */
 function defineGrowingAllocator(m: RuntimeModule): void {
   const grows = (m.memory.maxPages ?? m.memory.pages) > m.memory.pages;
-  m.define(ALLOCATE_RAW_SLOW, ['i32'], ['i32'], (rt, size) => {
+  m.builtin(ALLOCATE_RAW_SLOW, ['i32'], ['i32'], (rt, size) => {
     const b = rt.b as unknown as B;
     const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
     const next = b['i32.add'](top, size);

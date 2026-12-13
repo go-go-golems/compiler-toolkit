@@ -4,7 +4,8 @@
 
 import { Trap } from '@go-go-golems/ctk-mid';
 import { hostFunc, instantiate } from '../runtime.ts';
-import type { Extern, MidProgram } from '../runtime.ts';
+import type { Extern } from '../runtime.ts';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import { TRAP_EXIT, WasiExit, wasiHost } from './wasi-host.ts';
 import { profileFuncs, profileOf } from './profile.ts';
 import type { WasiOptions, WasiResult } from './wasi-host.ts';

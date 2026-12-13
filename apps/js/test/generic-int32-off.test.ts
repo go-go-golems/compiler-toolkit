@@ -34,7 +34,7 @@ test('a function with no return still returns what its policy returns: its entry
   for (const int32 of [true, false]) {
     const program = lowerProgram(module, { int32 });
     assert.ok(program.functions.has('spin'), 'spin is compiled');
-    assert.deepEqual(program.module.sig('spin').results, [program.module.tagged]);
+    assert.deepEqual(program.runtime.sig('spin').results, [program.runtime.tagged]);
     const engine = engineFor(program, 'wasm');
     const [kind, x] = engine.invoke(program.functions.get('scale')!.entry, [0, 3]);
     assert.equal(fromBoundary(kind, x), 9);

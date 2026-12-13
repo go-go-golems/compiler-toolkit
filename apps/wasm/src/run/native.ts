@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NATIVE_SRC, buildRuntime, compileToSo } from '../native/build.ts';
-import type { MidProgram } from '../runtime.ts';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Compiled } from '@go-go-golems/ctk-backend';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..', '..');

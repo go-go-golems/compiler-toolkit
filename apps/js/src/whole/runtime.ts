@@ -38,7 +38,7 @@ export function installFeedback(image: Image, icEntries: number, cells: number):
 }
 
 export function finishImage(m: RuntimeModule, image: Image, main: number, counters: number | null): void {
-  m.define('_start', [], [], rt => {
+  m.builtin('_start', [], [], rt => {
     const closure = rt.call('CreateClosure', rt.taggedConst(main), rt.imageObject('NativeContext'));
     rt.call('RunMain', closure);
     if (counters !== null) rt.call('DumpBailouts', rt.taggedConst(counters));

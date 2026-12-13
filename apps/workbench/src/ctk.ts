@@ -9,7 +9,7 @@
 
 import { CError, compileProgram } from '@go-go-golems/ctk-c';
 import type { SourceFile } from '@go-go-golems/ctk-c';
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Instrument, Module } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode, instrText } from '@go-go-golems/ctk-backend/wasm';

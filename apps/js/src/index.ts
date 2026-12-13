@@ -48,7 +48,6 @@ export type { BuiltinObject, BuiltinProperty, BuiltinValue } from './builtins.ts
 export { ATTR, DICT, Image, STATE, STRING_TABLE } from './image.ts';
 export type { Property } from './image.ts';
 export { checkedRuntime, classLayout, classOfInstanceType, fieldOffset, instanceType, oneAtATime, runtimeClass, stringHashField } from './rtq/classes.ts';
-export type { Label } from './rtq/lib.ts';
 export { defineInitHeap, defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions } from './rtq/number.ts';
 export { RtqError } from './rtq/ast.ts';
 export type { SourceFile } from './rtq/ast.ts';

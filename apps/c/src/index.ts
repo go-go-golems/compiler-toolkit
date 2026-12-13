@@ -22,7 +22,7 @@ import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadF
 import type { SpecializeReport, WasmModule } from '@go-go-golems/ctk-mid';
 import type { MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import { selectMembers } from './link/archive.ts';
 import type { Library } from './link/archive.ts';
 export type { Library, MemberIndex } from './link/archive.ts';

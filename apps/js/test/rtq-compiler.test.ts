@@ -213,7 +213,7 @@ for (const tagging of Object.values(TAGGINGS))
   test(`${tagging.name} tagging: variables, loops, labels and macros lower to verified mid that computes the right values`, () => {
     const m = new RuntimeModule(tagging);
     compileRtq([...BASE, { file: 'loops.rtq', source: LOOPS }], m);
-    const { ir, names, shell } = m.finish();
+    const { ir, names, module: shell } = m.finish();
     ir.apply(tk.std.verifySSA);
     const ctx = interpreterContext(ir, names);
     const ex = new W.Instance(new W.Module(encode(emitModule(shell, ir).module))).exports as Record<string, (...a: unknown[]) => unknown>;
@@ -405,7 +405,7 @@ describe('deferred', () => {
       assert.ok(marked.length >= 2, `${marked.length} cold blocks`);
       assert.ok(!marked.includes(cold.ir.fn('F').entry));
       const text = (r: ReturnType<typeof compile>) => {
-        const asm = compileMid(r.shell, r.ir, { target: 'x64' }).asm;
+        const asm = compileMid(r.module, r.ir, { target: 'x64' }).asm;
         return asm.split('__ctkw_text_start:')[1].split('__ctkw_text_end')[0];
       };
       const order = (t: string) => ({ lea: t.indexOf('lea eax, [rdi + 1]'), imul: t.search(/imul \w+, \w+, 3/) });

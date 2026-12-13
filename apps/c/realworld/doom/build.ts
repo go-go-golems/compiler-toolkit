@@ -22,7 +22,7 @@ import { buildCtkc } from '../build.ts';
 import { readProgram } from '../../src/run/midfile.ts';
 import { wasmBinary } from '../../src/index.ts';
 import { compileNative, NATIVE_OUT, WASI_HOST_SRC } from '@go-go-golems/ctk-wasm/run/native';
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 
 export const DEFAULT_OUT = join(REALWORLD, '..', 'out', 'doom');
 

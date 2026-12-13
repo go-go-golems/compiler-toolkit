@@ -14,7 +14,7 @@ export { validate } from './validate.ts';
 export { translate } from './translate.ts';
 export type { TranslateOptions } from './translate.ts';
 export { FuncInst, Global, Instance, LinkError, Memory, PAGE, Table, Tag, compile, hostFunc, instantiate, invoke, limits } from './runtime.ts';
-export type { Compiled, Extern, HostFn, MidProgram, Resolver } from './runtime.ts';
+export type { Extern, HostFn, Resolver } from './runtime.ts';
 export { compileWasm, roundTrip } from './compile.ts';
 export type { WasmCompileOptions } from './compile.ts';
 export { WasmException } from '@go-go-golems/ctk-mid';

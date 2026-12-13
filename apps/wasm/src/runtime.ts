@@ -8,7 +8,7 @@ import { validate } from './validate.ts';
 import { translate } from './translate.ts';
 import type { TranslateOptions } from './translate.ts';
 import { Trap, trap, WASM3, checkParamFacts, funcTypes, funcTypeText, sameFuncType, WasmException } from '@go-go-golems/ctk-mid';
-import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, ProfileLayout, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
+import type { Features, FuncType, GlobalType, Instr, Limits, MidRuntime, ParamFacts, MidProgram, RefType, ValType, WasmModule, MidIR } from '@go-go-golems/ctk-mid';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 
 export const PAGE = 65536;
@@ -214,21 +214,7 @@ export function invoke(f: FuncInst, args: unknown[]): unknown[] {
   }
 }
 
-/** A compiled module: decoded, validated, and translated to mid. */
-export interface Compiled {
-  module: WasmModule;
-  ir: ModuleOf<MidIR>;
-  features: Features;
-}
-
-/** A program in mid as the WASI runners (src/run/) take it: a module to instantiate, and where -fprofile's counters
- * are when it was compiled with them (@go-go-golems/ctk-mid's profileMid; readProfile reads them). apps/c's lowered
- * programs are ones (its `Lowered` extends this); so are apps/js's whole programs. */
-export interface MidProgram extends Compiled {
-  profile?: ProfileLayout;
-}
-
-export function compile(bytes: Uint8Array, features: Features = WASM3, opts: TranslateOptions = {}): Compiled {
+export function compile(bytes: Uint8Array, features: Features = WASM3, opts: TranslateOptions = {}): MidProgram {
   const module = decode(bytes, { features });
   validate(module, features);
   return { module, ir: translate(module, features, opts), features };
@@ -250,7 +236,7 @@ export class Instance implements MidRuntime {
   declare fuel: number;
   /** every load and store is covered by an explicit check (ir.ts accessEa): an access out of bounds is a bug */
   declare strictBounds: boolean;
-  constructor(c: Compiled) {
+  constructor(c: MidProgram) {
     this.module = c.module;
     this.ir = c.ir;
     this.features = c.features;
@@ -371,7 +357,7 @@ const limitsMatch = (actual: Limits, expected: Limits): boolean =>
  * while initializing or in the start function is thrown (the instance is lost, but what it wrote to imported tables
  * and memories stays, as the spec says).
  */
-export function instantiate(c: Compiled, resolve: Resolver = () => undefined): Instance {
+export function instantiate(c: MidProgram, resolve: Resolver = () => undefined): Instance {
   const m = c.module;
   const inst = new Instance(c);
   const fts = funcTypes(m);

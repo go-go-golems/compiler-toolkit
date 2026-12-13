@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 61-program.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/61-program.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree fb2628981487abde (HEAD 328a7b1 + changes): 8 demands, 8 items before listing
+  required    test/packages/mid                   x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  --suites leaves out test/apps/c, test/apps/js, test/apps/wasm, test/apps/workbench, test/packages/toolkit, test/tools/bench, and 1 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 29 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.1 s
+PASS  test main (r1) on tree fb2628981487abde after 0:16: 29 items, 29 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/packages/mid,typecheck/apps/js,typecheck/apps/wasm,typecheck/apps/c,typecheck/apps/workbench,typecheck/tools/bench-js,typecheck/tools/bench,test/packages/mid: part of test's plan
+  (judged by the expectations it was submitted with, config 25f5bc241c54; this checkout is tree 6a29a4c4642f2490)
+pass  test/packages/mid @x64               laptop    checks-off 91, checks-on 91
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/apps/c @x64                laptop    ok 1
+pass  typecheck/apps/wasm @x64             laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  typecheck/tools/bench @x64           laptop    ok 1
+pass  typecheck/tools/bench-js @x64        laptop    ok 1
+exit=0

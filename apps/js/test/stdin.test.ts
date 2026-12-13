@@ -14,7 +14,7 @@ test('readStdin preserves UTF-16 across reads and rejects malformed UTF-8', () =
     const p = compileWhole(translate(program).module, { stdin: true, gc: { interval: 1, verify: true } });
     const host = buildWasiHost(dir);
     const so = join(dir, 'read.so');
-    compileToSo({ module: p.shell, ir: p.ir }, so, dir, { opt: false, importsThrow: false });
+    compileToSo({ module: p.module, ir: p.ir }, so, dir, { opt: false, importsThrow: false });
     const run = (stdin: Uint8Array) => runNative(host, so, ['read'], { stdin });
     const r = run(Buffer.from('a'.repeat(65535) + '🚲λ'));
     assert.equal(r.code, 0, r.stderr);

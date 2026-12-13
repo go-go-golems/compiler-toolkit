@@ -1,0 +1,16 @@
+import { execFileSync } from 'node:child_process';
+import { mid, verifyMid } from '@go-go-golems/ctk-mid';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import assert from 'node:assert/strict';
+const reply = execFileSync('sbcl', ['--noinform','--disable-debugger','--no-sysinit','--no-userinit','--eval','(format t "~a" (multiple-value-list (values 6 7)))','--quit'], {encoding:'utf8'});
+assert.equal(reply.trim(), '(6 7)');
+const m = mid.program();
+const idx = m.declare('probe',[],['i32','i32']);
+m.exportFunction('probe',idx);
+m.define(idx,b=>b.ret(b['i32.const'](6), b['i32.const'](7)));
+const p = m.finish();
+p.ir.apply(verifyMid);
+assert.deepEqual(p.ir.run('probe',[],{}), [6,7]);
+const wasm = new WebAssembly.Instance(new WebAssembly.Module(wasmBinary(p)));
+assert.deepEqual(wasm.exports.probe(), [6,7]);
+console.log('SBCL '+reply+', Mid and Wasm agree');

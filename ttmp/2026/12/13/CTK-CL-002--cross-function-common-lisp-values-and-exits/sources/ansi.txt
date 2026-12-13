@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 49-elixir.local.ts -> ttmp/2026/12/13/CTK-ELIXIR-001--executable-elixir-frontend/gate/49-elixir.ts, 50-campaigns.ts, 54-numbers.local.ts -> ttmp/2026/12/13/CTK-ELIXIR-001--executable-elixir-frontend/gate/54-numbers.ts, 60-inputs.ts, 72-cl.local.ts -> ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/gate/72-cl.ts, 73-jvm.local.ts -> ttmp/2026/12/13/CTK-JVM-002--implement-a-java-21-class-file-frontend-and-scalar-jvm-backend/gate/73-jvm.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 6f434af2fc038b87 (HEAD 3160d50 + changes): 1 demands, 1 items before listing
+  required    cl/ansi                             x64
+  --suites leaves out test/apps/common-lisp, test/apps/elixir, test/apps/jvm, test/apps/scheme, test/packages/jvm: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+  cl/ansi: fetch ctk-cl-ansi-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b (Pinned ANSI Common Lisp control tests) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test main (r1) on tree 6f434af2fc038b87 after 0:00: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/ansi: part of test's plan
+  (judged by the expectations it was submitted with, config 73eb240f8e2a; this checkout is tree fc51147fadd18a6f)
+pass  cl/ansi @x64                         laptop    ok 1
+exit=0

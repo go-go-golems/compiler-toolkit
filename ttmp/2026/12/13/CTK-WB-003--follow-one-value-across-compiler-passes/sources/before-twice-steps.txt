@@ -1,0 +1,191 @@
+== 0 ign/translate
+fn twice(%closure, %this, %a0) {
+  entry:
+    %3 = context %closure
+    jump b0()
+  b0:
+    %4 = add %a0, %a0, slot=0   ; main.js:2:3
+    ret %4   ; main.js:2:3
+}
+== 1 tjs/speculate
+fn twice(%closure, %receiver, %a0) {
+  entry:
+    %3 = runtime_call FunctionContext %closure
+    jump b0()
+  b0:
+    %4 = int32_to_float64 %a0   ; main.js:2:3
+    %5 = float64_add %4, %4   ; main.js:2:3
+    ret %5   ; main.js:2:3
+}
+== 2 mid/lower
+fn twice#direct(%0, %1, %2) {
+  entry:
+    %3 = call FunctionContext(%0)
+    jump b0()
+  b0:
+    %4 = f64.convert_i32_s %2   ; main.js:2:3
+    %5 = f64.add %4, %4   ; main.js:2:3
+    ret %5   ; main.js:2:3
+}
+== 3 mid/inline
+fn twice#direct(%0, %1, %2) {
+  entry:
+    jump FunctionContext.entry.i3209()
+  FunctionContext.entry.i3209:
+    %7 = i32.wrap_i64 %0
+    %8 = i64.load %7 offset=31 align=8
+    jump entry.r3209(%8)
+  entry.r3209:
+    %6 = arg
+    jump b0()
+  b0:
+    %4 = f64.convert_i32_s %2   ; main.js:2:3
+    %5 = f64.add %4, %4   ; main.js:2:3
+    ret %5   ; main.js:2:3
+}
+== 4 mid/simplify
+fn twice#direct(%0, %1, %2) {
+  entry:
+    %7 = i32.wrap_i64 %0
+    %8 = i64.load %7 offset=31 align=8
+    %4 = f64.convert_i32_s %2   ; main.js:2:3
+    %5 = f64.add %4, %4   ; main.js:2:3
+    ret %5   ; main.js:2:3
+}
+== 18 rv32/bounds-checks
+fn twice#direct(%0, %1, %2) {
+  entry:
+    %7 = i32.wrap_i64 %0
+    mem.check %7, offset=31, bytes=8
+    %8 = i64.load %7 offset=31 align=8
+    %4 = f64.convert_i32_s %2   ; main.js:2:3
+    %5 = f64.add %4, %4   ; main.js:2:3
+    ret %5   ; main.js:2:3
+}
+== 24 rv32/rv32-i64
+fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %5 = pair.load %0 offset=31 align=8
+    %6 = proj %5, index=0, ty="i32"
+    %7 = proj %5, index=1, ty="i32"
+    %8 = f64.convert_i32_s %4   ; main.js:2:3
+    %9 = f64.add %8, %8   ; main.js:2:3
+    ret %9   ; main.js:2:3
+}
+== 25 rv32/rv32-f64
+fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %5 = pair.load %0 offset=31 align=8
+    %6 = proj %5, index=0, ty="i32"
+    %7 = proj %5, index=1, ty="i32"
+    %8 = helper __floatsidf(%4)   ; main.js:2:3
+    %9 = proj %8, index=0, ty="i32"   ; main.js:2:3
+    %10 = proj %8, index=1, ty="i32"   ; main.js:2:3
+    %11 = helper __adddf3(%9, %10, %9, %10)   ; main.js:2:3
+    %12 = proj %11, index=0, ty="i32"   ; main.js:2:3
+    %13 = proj %11, index=1, ty="i32"   ; main.js:2:3
+    ret %12, %13   ; main.js:2:3
+}
+== 29 rv32/dce
+fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %5 = pair.load %0 offset=31 align=8
+    %8 = helper __floatsidf(%4)   ; main.js:2:3
+    %9 = proj %8, index=0, ty="i32"   ; main.js:2:3
+    %10 = proj %8, index=1, ty="i32"   ; main.js:2:3
+    %11 = helper __adddf3(%9, %10, %9, %10)   ; main.js:2:3
+    %12 = proj %11, index=0, ty="i32"   ; main.js:2:3
+    %13 = proj %11, index=1, ty="i32"   ; main.js:2:3
+    ret %12, %13   ; main.js:2:3
+}
+== 32 rv32/select-rv32
+fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    memcheck %0, items=0,39, min=18022400
+    %5 = load %0, ty="w", off=31
+    %6 = load %0, ty="w", off=35
+    %7 = copy %4   ; main.js:2:3
+    call %7, "__floatsidf"   ; main.js:2:3
+    %8 = resreg r="a0", cls="x"   ; main.js:2:3
+    %9 = resreg r="a1", cls="x"   ; main.js:2:3
+    %10 = copy %8   ; main.js:2:3
+    %11 = copy %9   ; main.js:2:3
+    %12 = copy %10   ; main.js:2:3
+    %13 = copy %11   ; main.js:2:3
+    %14 = copy %10   ; main.js:2:3
+    %15 = copy %11   ; main.js:2:3
+    call %12, %13, %14, %15, "__adddf3"   ; main.js:2:3
+    %16 = resreg r="a0", cls="x"   ; main.js:2:3
+    %17 = resreg r="a1", cls="x"   ; main.js:2:3
+    %18 = copy %16   ; main.js:2:3
+    %19 = copy %17   ; main.js:2:3
+    ret %18, %19   ; main.js:2:3
+}
+== 33 rv32/user
+fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    %20 = inreg r="a0", cls="x"
+    %21 = inreg r="a1", cls="x"
+    %22 = inreg r="a2", cls="x"
+    %23 = inreg r="a3", cls="x"
+    %24 = inreg r="a4", cls="x"
+    %25 = copy %20
+    %26 = copy %21
+    %27 = copy %22
+    %28 = copy %23
+    %29 = copy %24
+    memcheck %25, items=0,39, min=18022400
+    %5 = load %25, ty="w", off=31
+    %6 = load %25, ty="w", off=35
+    %7 = copy %29   ; main.js:2:3
+    call %7, "__floatsidf"   ; main.js:2:3
+    %8 = resreg r="a0", cls="x"   ; main.js:2:3
+    %9 = resreg r="a1", cls="x"   ; main.js:2:3
+    %10 = copy %8   ; main.js:2:3
+    %11 = copy %9   ; main.js:2:3
+    %12 = copy %10   ; main.js:2:3
+    %13 = copy %11   ; main.js:2:3
+    %14 = copy %10   ; main.js:2:3
+    %15 = copy %11   ; main.js:2:3
+    call %12, %13, %14, %15, "__adddf3"   ; main.js:2:3
+    %16 = resreg r="a0", cls="x"   ; main.js:2:3
+    %17 = resreg r="a1", cls="x"   ; main.js:2:3
+    %18 = copy %16   ; main.js:2:3
+    %19 = copy %17   ; main.js:2:3
+    %30 = copy %18
+    %31 = copy %19
+    ret %30, %31
+}
+== 34 rv32/dce
+fn twice#direct(%0, %1, %2, %3, %4) {
+  entry:
+    %20 = inreg r="a0", cls="x"
+    %21 = inreg r="a1", cls="x"
+    %22 = inreg r="a2", cls="x"
+    %23 = inreg r="a3", cls="x"
+    %24 = inreg r="a4", cls="x"
+    %25 = copy %20
+    %29 = copy %24
+    memcheck %25, items=0,39, min=18022400
+    %7 = copy %29   ; main.js:2:3
+    call %7, "__floatsidf"   ; main.js:2:3
+    %8 = resreg r="a0", cls="x"   ; main.js:2:3
+    %9 = resreg r="a1", cls="x"   ; main.js:2:3
+    %10 = copy %8   ; main.js:2:3
+    %11 = copy %9   ; main.js:2:3
+    %12 = copy %10   ; main.js:2:3
+    %13 = copy %11   ; main.js:2:3
+    %14 = copy %10   ; main.js:2:3
+    %15 = copy %11   ; main.js:2:3
+    call %12, %13, %14, %15, "__adddf3"   ; main.js:2:3
+    %16 = resreg r="a0", cls="x"   ; main.js:2:3
+    %17 = resreg r="a1", cls="x"   ; main.js:2:3
+    %18 = copy %16   ; main.js:2:3
+    %19 = copy %17   ; main.js:2:3
+    %30 = copy %18
+    %31 = copy %19
+    ret %30, %31
+}

@@ -1,0 +1,1419 @@
+== 0 ign/translate
+fn gcd(%closure, %this, %a0, %a1) {
+  entry:
+    %4 = context %closure
+    jump b0(%a1, %a0)
+  b0:
+    %5 = arg
+    %10 = arg
+    %6 = smi 0   ; main.js:2:3
+    %7 = strict_eq %5, %6, slot=0   ; main.js:2:10
+    %8 = not %7   ; main.js:2:10
+    br %8, b10(), b33()   ; main.js:2:10
+  b10:
+    %9 = oddball "hole"   ; main.js:2:19
+    %11 = mod %10, %5, slot=1   ; main.js:3:5
+    jump b0(%11, %5)   ; main.js:5:5
+  b33:
+    ret %10   ; main.js:7:3
+}
+== 1 tjs/speculate
+fn gcd(%closure, %receiver, %a0, %a1) {
+  entry:
+    %6 = runtime_call FunctionContext %closure
+    %7 = int32_to_float64 %a1
+    %8 = int32_to_float64 %a0
+    jump b0(%7, %8)
+  b0:
+    %4 = arg float64
+    %5 = arg float64
+    %9 = int32_constant 0   ; main.js:2:3
+    %10 = int32_to_float64 %9   ; main.js:2:10
+    %11 = float64_eq %4, %10   ; main.js:2:10
+    %12 = bit_not %11   ; main.js:2:10
+    br %12, b10(), b33()   ; main.js:2:10
+  b33:
+    ret %5   ; main.js:7:3
+  b10:
+    %13 = oddball_constant "hole"   ; main.js:2:19
+    %14 = float64_mod %5, %4   ; main.js:3:5
+    jump b0(%14, %4)   ; main.js:5:5
+}
+== 2 mid/lower
+fn gcd#direct(%0, %1, %2, %3) {
+  entry:
+    %6 = call FunctionContext(%0)
+    %7 = f64.convert_i32_s %3
+    %8 = f64.convert_i32_s %2
+    jump b0(%7, %8)
+  b0:
+    %4 = arg
+    %5 = arg
+    %9 = i32.const 0   ; main.js:2:3
+    %10 = f64.convert_i32_s %9   ; main.js:2:10
+    %11 = f64.eq %4, %10   ; main.js:2:10
+    %12 = i32.eqz %11   ; main.js:2:10
+    br %12, b10(), b33()   ; main.js:2:10
+  b33:
+    ret %5   ; main.js:7:3
+  b10:
+    %13 = i64.const 2161   ; main.js:2:19
+    %15 = i32.trunc_sat_f64_s %5   ; main.js:3:5
+    %16 = i32.trunc_sat_f64_s %4   ; main.js:3:5
+    %17 = f64.convert_i32_s %15   ; main.js:3:5
+    %18 = f64.eq %17, %5   ; main.js:3:5
+    %19 = f64.convert_i32_s %16   ; main.js:3:5
+    %20 = f64.eq %19, %4   ; main.js:3:5
+    %21 = i32.and %18, %20   ; main.js:3:5
+    %22 = i32.const 0   ; main.js:3:5
+    %23 = i32.gt_s %15, %22   ; main.js:3:5
+    %24 = i32.const 0   ; main.js:3:5
+    %25 = i32.gt_s %16, %24   ; main.js:3:5
+    %26 = i32.and %23, %25   ; main.js:3:5
+    %27 = i32.and %21, %26   ; main.js:3:5
+    %28 = i32.eqz %27   ; main.js:3:5
+    br %28, fmod2(), ok3()   ; main.js:3:5
+  mod1:
+    %14 = arg
+    jump b0(%14, %4)   ; main.js:5:5
+  fmod2:
+    %31 = call Float64Mod(%5, %4)   ; main.js:3:5
+    jump mod1(%31)   ; main.js:3:5
+  ok3:
+    %29 = i32.rem_u %15, %16   ; main.js:3:5
+    %30 = f64.convert_i32_s %29   ; main.js:3:5
+    jump mod1(%30)   ; main.js:3:5
+}
+== 3 mid/inline
+fn gcd#direct(%0, %1, %2, %3) {
+  entry:
+    jump FunctionContext.entry.i3209()
+  FunctionContext.entry.i3209:
+    %33 = i32.wrap_i64 %0
+    %34 = i64.load %33 offset=31 align=8
+    jump entry.r3209(%34)
+  entry.r3209:
+    %32 = arg
+    %7 = f64.convert_i32_s %3
+    %8 = f64.convert_i32_s %2
+    jump b0(%7, %8)
+  b0:
+    %4 = arg
+    %5 = arg
+    %9 = i32.const 0   ; main.js:2:3
+    %10 = f64.convert_i32_s %9   ; main.js:2:10
+    %11 = f64.eq %4, %10   ; main.js:2:10
+    %12 = i32.eqz %11   ; main.js:2:10
+    br %12, b10(), b33()   ; main.js:2:10
+  b33:
+    ret %5   ; main.js:7:3
+  b10:
+    %13 = i64.const 2161   ; main.js:2:19
+    %15 = i32.trunc_sat_f64_s %5   ; main.js:3:5
+    %16 = i32.trunc_sat_f64_s %4   ; main.js:3:5
+    %17 = f64.convert_i32_s %15   ; main.js:3:5
+    %18 = f64.eq %17, %5   ; main.js:3:5
+    %19 = f64.convert_i32_s %16   ; main.js:3:5
+    %20 = f64.eq %19, %4   ; main.js:3:5
+    %21 = i32.and %18, %20   ; main.js:3:5
+    %22 = i32.const 0   ; main.js:3:5
+    %23 = i32.gt_s %15, %22   ; main.js:3:5
+    %24 = i32.const 0   ; main.js:3:5
+    %25 = i32.gt_s %16, %24   ; main.js:3:5
+    %26 = i32.and %23, %25   ; main.js:3:5
+    %27 = i32.and %21, %26   ; main.js:3:5
+    %28 = i32.eqz %27   ; main.js:3:5
+    br %28, fmod2(), ok3()   ; main.js:3:5
+  ok3:
+    %29 = i32.rem_u %15, %16   ; main.js:3:5
+    %30 = f64.convert_i32_s %29   ; main.js:3:5
+    jump mod1(%30)   ; main.js:3:5
+  fmod2:
+    %31 = call Float64Mod(%5, %4)   ; main.js:3:5
+    jump mod1(%31)   ; main.js:3:5
+  mod1:
+    %14 = arg
+    jump b0(%14, %4)   ; main.js:5:5
+}
+== 4 mid/simplify
+fn gcd#direct(%0, %1, %2, %3) {
+  entry:
+    %33 = i32.wrap_i64 %0
+    %34 = i64.load %33 offset=31 align=8
+    %7 = f64.convert_i32_s %3
+    %8 = f64.convert_i32_s %2
+    jump b0(%7, %8)
+  b0:
+    %4 = arg
+    %5 = arg
+    %35 = f64.const 0
+    %11 = f64.eq %4, %35   ; main.js:2:10
+    br %11, b33(), b10()
+  b10:
+    %15 = i32.trunc_sat_f64_s %5   ; main.js:3:5
+    %16 = i32.trunc_sat_f64_s %4   ; main.js:3:5
+    %17 = f64.convert_i32_s %15   ; main.js:3:5
+    %18 = f64.eq %17, %5   ; main.js:3:5
+    %19 = f64.convert_i32_s %16   ; main.js:3:5
+    %20 = f64.eq %19, %4   ; main.js:3:5
+    %21 = i32.and %18, %20   ; main.js:3:5
+    %22 = i32.const 0   ; main.js:3:5
+    %23 = i32.gt_s %15, %22   ; main.js:3:5
+    %24 = i32.const 0   ; main.js:3:5
+    %25 = i32.gt_s %16, %24   ; main.js:3:5
+    %26 = i32.and %23, %25   ; main.js:3:5
+    %27 = i32.and %21, %26   ; main.js:3:5
+    br %27, ok3(), fmod2()
+  fmod2:
+    %31 = call Float64Mod(%5, %4)   ; main.js:3:5
+    jump b0(%31, %4)   ; main.js:3:5
+  ok3:
+    %29 = i32.rem_u %15, %16   ; main.js:3:5
+    %30 = f64.convert_i32_s %29   ; main.js:3:5
+    jump b0(%30, %4)   ; main.js:3:5
+  b33:
+    ret %5   ; main.js:7:3
+}
+== 7 mid/gvn
+fn gcd#direct(%0, %1, %2, %3) {
+  entry:
+    %33 = i32.wrap_i64 %0
+    %34 = i64.load %33 offset=31 align=8
+    %7 = f64.convert_i32_s %3
+    %8 = f64.convert_i32_s %2
+    jump b0(%7, %8)
+  b0:
+    %4 = arg
+    %5 = arg
+    %35 = f64.const 0
+    %11 = f64.eq %4, %35   ; main.js:2:10
+    br %11, b33(), b10()
+  b10:
+    %15 = i32.trunc_sat_f64_s %5   ; main.js:3:5
+    %16 = i32.trunc_sat_f64_s %4   ; main.js:3:5
+    %17 = f64.convert_i32_s %15   ; main.js:3:5
+    %18 = f64.eq %17, %5   ; main.js:3:5
+    %19 = f64.convert_i32_s %16   ; main.js:3:5
+    %20 = f64.eq %19, %4   ; main.js:3:5
+    %21 = i32.and %18, %20   ; main.js:3:5
+    %22 = i32.const 0   ; main.js:3:5
+    %23 = i32.gt_s %15, %22   ; main.js:3:5
+    %25 = i32.gt_s %16, %22   ; main.js:3:5
+    %26 = i32.and %23, %25   ; main.js:3:5
+    %27 = i32.and %21, %26   ; main.js:3:5
+    br %27, ok3(), fmod2()
+  fmod2:
+    %31 = call Float64Mod(%5, %4)   ; main.js:3:5
+    jump b0(%31, %4)   ; main.js:3:5
+  ok3:
+    %29 = i32.rem_u %15, %16   ; main.js:3:5
+    %30 = f64.convert_i32_s %29   ; main.js:3:5
+    jump b0(%30, %4)   ; main.js:3:5
+  b33:
+    ret %5   ; main.js:7:3
+}
+== 18 rv32/bounds-checks
+fn gcd#direct(%0, %1, %2, %3) {
+  entry:
+    %33 = i32.wrap_i64 %0
+    mem.check %33, offset=31, bytes=8
+    %34 = i64.load %33 offset=31 align=8
+    %7 = f64.convert_i32_s %3
+    %8 = f64.convert_i32_s %2
+    jump b0(%7, %8)
+  b0:
+    %4 = arg
+    %5 = arg
+    %35 = f64.const 0
+    %11 = f64.eq %4, %35   ; main.js:2:10
+    br %11, b33(), b10()
+  b10:
+    %15 = i32.trunc_sat_f64_s %5   ; main.js:3:5
+    %16 = i32.trunc_sat_f64_s %4   ; main.js:3:5
+    %17 = f64.convert_i32_s %15   ; main.js:3:5
+    %18 = f64.eq %17, %5   ; main.js:3:5
+    %19 = f64.convert_i32_s %16   ; main.js:3:5
+    %20 = f64.eq %19, %4   ; main.js:3:5
+    %21 = i32.and %18, %20   ; main.js:3:5
+    %22 = i32.const 0   ; main.js:3:5
+    %23 = i32.gt_s %15, %22   ; main.js:3:5
+    %25 = i32.gt_s %16, %22   ; main.js:3:5
+    %26 = i32.and %23, %25   ; main.js:3:5
+    %27 = i32.and %21, %26   ; main.js:3:5
+    br %27, ok3(), fmod2()
+  fmod2:
+    %31 = call Float64Mod(%5, %4)   ; main.js:3:5
+    jump b0(%31, %4)   ; main.js:3:5
+  ok3:
+    %29 = i32.rem_u %15, %16   ; main.js:3:5
+    %30 = f64.convert_i32_s %29   ; main.js:3:5
+    jump b0(%30, %4)   ; main.js:3:5
+  b33:
+    ret %5   ; main.js:7:3
+}
+== 23 rv32/split-branches
+fn gcd#direct(%0, %1, %2, %3) {
+  entry:
+    %33 = i32.wrap_i64 %0
+    mem.check %33, offset=31, bytes=8
+    %34 = i64.load %33 offset=31 align=8
+    %7 = f64.convert_i32_s %3
+    %8 = f64.convert_i32_s %2
+    jump b0(%7, %8)
+  b0:
+    %4 = arg
+    %5 = arg
+    %35 = f64.const 0
+    %11 = f64.eq %4, %35   ; main.js:2:10
+    br %11, b33(), b10()
+  b10:
+    %15 = i32.trunc_sat_f64_s %5   ; main.js:3:5
+    %16 = i32.trunc_sat_f64_s %4   ; main.js:3:5
+    %17 = f64.convert_i32_s %15   ; main.js:3:5
+    %18 = f64.eq %17, %5   ; main.js:3:5
+    %19 = f64.convert_i32_s %16   ; main.js:3:5
+    %22 = i32.const 0   ; main.js:3:5
+    br %18, b10.and'(), fmod2()
+  b10.and':
+    %20 = f64.eq %19, %4   ; main.js:3:5
+    br %20, b10.and(), fmod2()
+  b10.and:
+    %23 = i32.gt_s %15, %22   ; main.js:3:5
+    br %23, b10.and.and(), fmod2()
+  b10.and.and:
+    %25 = i32.gt_s %16, %22   ; main.js:3:5
+    br %25, ok3(), fmod2()
+  fmod2:
+    %31 = call Float64Mod(%5, %4)   ; main.js:3:5
+    jump b0(%31, %4)   ; main.js:3:5
+  ok3:
+    %29 = i32.rem_u %15, %16   ; main.js:3:5
+    %30 = f64.convert_i32_s %29   ; main.js:3:5
+    jump b0(%30, %4)   ; main.js:3:5
+  b33:
+    ret %5   ; main.js:7:3
+}
+== 24 rv32/rv32-i64
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %8 = pair.load %0 offset=31 align=8
+    %9 = proj %8, index=0, ty="i32"
+    %10 = proj %8, index=1, ty="i32"
+    %11 = f64.convert_i32_s %5
+    %12 = f64.convert_i32_s %4
+    jump b0(%11, %12)
+  b0:
+    %6 = arg
+    %7 = arg
+    %13 = f64.const 0
+    %14 = f64.eq %6, %13   ; main.js:2:10
+    br %14, b33(), b10()
+  b10:
+    %15 = i32.trunc_sat_f64_s %7   ; main.js:3:5
+    %16 = i32.trunc_sat_f64_s %6   ; main.js:3:5
+    %17 = f64.convert_i32_s %15   ; main.js:3:5
+    %18 = f64.eq %17, %7   ; main.js:3:5
+    %19 = f64.convert_i32_s %16   ; main.js:3:5
+    %20 = i32.const 0   ; main.js:3:5
+    br %18, b10.and'(), fmod2()
+  b10.and':
+    %21 = f64.eq %19, %6   ; main.js:3:5
+    br %21, b10.and(), fmod2()
+  b10.and:
+    %22 = i32.gt_s %15, %20   ; main.js:3:5
+    br %22, b10.and.and(), fmod2()
+  b10.and.and:
+    %23 = i32.gt_s %16, %20   ; main.js:3:5
+    br %23, ok3(), fmod2()
+  fmod2:
+    %24 = call Float64Mod(%7, %6)   ; main.js:3:5
+    jump b0(%24, %6)   ; main.js:3:5
+  ok3:
+    %25 = i32.rem_u %15, %16   ; main.js:3:5
+    %26 = f64.convert_i32_s %25   ; main.js:3:5
+    jump b0(%26, %6)   ; main.js:3:5
+  b33:
+    ret %7   ; main.js:7:3
+}
+== 25 rv32/rv32-f64
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %10 = pair.load %0 offset=31 align=8
+    %11 = proj %10, index=0, ty="i32"
+    %12 = proj %10, index=1, ty="i32"
+    %13 = helper __floatsidf(%5)
+    %14 = proj %13, index=0, ty="i32"
+    %15 = proj %13, index=1, ty="i32"
+    %16 = helper __floatsidf(%4)
+    %17 = proj %16, index=0, ty="i32"
+    %18 = proj %16, index=1, ty="i32"
+    jump b0(%14, %15, %17, %18)
+  b0:
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %9 = arg
+    %19 = i32.const 0
+    %20 = i32.const 0
+    %21 = helper __eqdf2(%6, %7, %19, %20)   ; main.js:2:10
+    %22 = i32.eqz %21   ; main.js:2:10
+    br %22, b33(), b10()
+  b10:
+    %23 = helper __fixdfsi(%8, %9)   ; main.js:3:5
+    %24 = i32.const 0   ; main.js:3:5
+    %25 = i32.const -1042284544   ; main.js:3:5
+    %26 = helper __ltdf2(%8, %9, %24, %25)   ; main.js:3:5
+    %27 = i32.const 0   ; main.js:3:5
+    %28 = i32.lt_s %26, %27   ; main.js:3:5
+    %29 = i32.const 0   ; main.js:3:5
+    %30 = i32.const 1105199104   ; main.js:3:5
+    %31 = helper __gedf2(%8, %9, %29, %30)   ; main.js:3:5
+    %32 = i32.const 0   ; main.js:3:5
+    %33 = i32.ge_s %31, %32   ; main.js:3:5
+    %34 = i32.const 2147483647   ; main.js:3:5
+    %35 = i32.const -2147483648   ; main.js:3:5
+    %36 = select %35, %23, %28   ; main.js:3:5
+    %37 = select %34, %36, %33   ; main.js:3:5
+    %38 = i32.const 0   ; main.js:3:5
+    %39 = i32.const 2147483647   ; main.js:3:5
+    %40 = i32.and %9, %39   ; main.js:3:5
+    %41 = i32.const 2146435072   ; main.js:3:5
+    %42 = i32.gt_u %40, %41   ; main.js:3:5
+    %43 = i32.eq %40, %41   ; main.js:3:5
+    %44 = i32.const 0   ; main.js:3:5
+    %45 = i32.ne %8, %44   ; main.js:3:5
+    %46 = i32.and %43, %45   ; main.js:3:5
+    %47 = i32.or %42, %46   ; main.js:3:5
+    %48 = select %38, %37, %47   ; main.js:3:5
+    %49 = helper __fixdfsi(%6, %7)   ; main.js:3:5
+    %50 = i32.const 0   ; main.js:3:5
+    %51 = i32.const -1042284544   ; main.js:3:5
+    %52 = helper __ltdf2(%6, %7, %50, %51)   ; main.js:3:5
+    %53 = i32.const 0   ; main.js:3:5
+    %54 = i32.lt_s %52, %53   ; main.js:3:5
+    %55 = i32.const 0   ; main.js:3:5
+    %56 = i32.const 1105199104   ; main.js:3:5
+    %57 = helper __gedf2(%6, %7, %55, %56)   ; main.js:3:5
+    %58 = i32.const 0   ; main.js:3:5
+    %59 = i32.ge_s %57, %58   ; main.js:3:5
+    %60 = i32.const 2147483647   ; main.js:3:5
+    %61 = i32.const -2147483648   ; main.js:3:5
+    %62 = select %61, %49, %54   ; main.js:3:5
+    %63 = select %60, %62, %59   ; main.js:3:5
+    %64 = i32.const 0   ; main.js:3:5
+    %65 = i32.const 2147483647   ; main.js:3:5
+    %66 = i32.and %7, %65   ; main.js:3:5
+    %67 = i32.const 2146435072   ; main.js:3:5
+    %68 = i32.gt_u %66, %67   ; main.js:3:5
+    %69 = i32.eq %66, %67   ; main.js:3:5
+    %70 = i32.const 0   ; main.js:3:5
+    %71 = i32.ne %6, %70   ; main.js:3:5
+    %72 = i32.and %69, %71   ; main.js:3:5
+    %73 = i32.or %68, %72   ; main.js:3:5
+    %74 = select %64, %63, %73   ; main.js:3:5
+    %75 = helper __floatsidf(%48)   ; main.js:3:5
+    %76 = proj %75, index=0, ty="i32"   ; main.js:3:5
+    %77 = proj %75, index=1, ty="i32"   ; main.js:3:5
+    %78 = helper __eqdf2(%76, %77, %8, %9)   ; main.js:3:5
+    %79 = i32.eqz %78   ; main.js:3:5
+    %80 = helper __floatsidf(%74)   ; main.js:3:5
+    %81 = proj %80, index=0, ty="i32"   ; main.js:3:5
+    %82 = proj %80, index=1, ty="i32"   ; main.js:3:5
+    %83 = i32.const 0   ; main.js:3:5
+    br %79, b10.and'(), fmod2()
+  b10.and':
+    %84 = helper __eqdf2(%81, %82, %6, %7)   ; main.js:3:5
+    %85 = i32.eqz %84   ; main.js:3:5
+    br %85, b10.and(), fmod2()
+  b10.and:
+    %86 = i32.gt_s %48, %83   ; main.js:3:5
+    br %86, b10.and.and(), fmod2()
+  b10.and.and:
+    %87 = i32.gt_s %74, %83   ; main.js:3:5
+    br %87, ok3(), fmod2()
+  fmod2:
+    %88 = call Float64Mod(%8, %9, %6, %7)   ; main.js:3:5
+    %89 = proj %88, index=0, ty="i32"   ; main.js:3:5
+    %90 = proj %88, index=1, ty="i32"   ; main.js:3:5
+    jump b0(%89, %90, %6, %7)   ; main.js:3:5
+  ok3:
+    %91 = i32.rem_u %48, %74   ; main.js:3:5
+    %92 = helper __floatsidf(%91)   ; main.js:3:5
+    %93 = proj %92, index=0, ty="i32"   ; main.js:3:5
+    %94 = proj %92, index=1, ty="i32"   ; main.js:3:5
+    jump b0(%93, %94, %6, %7)   ; main.js:3:5
+  b33:
+    ret %8, %9   ; main.js:7:3
+}
+== 27 rv32/rv32-div
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %10 = pair.load %0 offset=31 align=8
+    %11 = proj %10, index=0, ty="i32"
+    %12 = proj %10, index=1, ty="i32"
+    %13 = helper __floatsidf(%5)
+    %14 = proj %13, index=0, ty="i32"
+    %15 = proj %13, index=1, ty="i32"
+    %16 = helper __floatsidf(%4)
+    %17 = proj %16, index=0, ty="i32"
+    %18 = proj %16, index=1, ty="i32"
+    jump b0(%14, %15, %17, %18)
+  b0:
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %9 = arg
+    %19 = i32.const 0
+    %20 = i32.const 0
+    %21 = helper __eqdf2(%6, %7, %19, %20)   ; main.js:2:10
+    %22 = i32.eqz %21   ; main.js:2:10
+    br %22, b33(), b10()
+  b10:
+    %23 = helper __fixdfsi(%8, %9)   ; main.js:3:5
+    %24 = i32.const 0   ; main.js:3:5
+    %25 = i32.const -1042284544   ; main.js:3:5
+    %26 = helper __ltdf2(%8, %9, %24, %25)   ; main.js:3:5
+    %27 = i32.const 0   ; main.js:3:5
+    %28 = i32.lt_s %26, %27   ; main.js:3:5
+    %29 = i32.const 0   ; main.js:3:5
+    %30 = i32.const 1105199104   ; main.js:3:5
+    %31 = helper __gedf2(%8, %9, %29, %30)   ; main.js:3:5
+    %32 = i32.const 0   ; main.js:3:5
+    %33 = i32.ge_s %31, %32   ; main.js:3:5
+    %34 = i32.const 2147483647   ; main.js:3:5
+    %35 = i32.const -2147483648   ; main.js:3:5
+    %36 = select %35, %23, %28   ; main.js:3:5
+    %37 = select %34, %36, %33   ; main.js:3:5
+    %38 = i32.const 0   ; main.js:3:5
+    %39 = i32.const 2147483647   ; main.js:3:5
+    %40 = i32.and %9, %39   ; main.js:3:5
+    %41 = i32.const 2146435072   ; main.js:3:5
+    %42 = i32.gt_u %40, %41   ; main.js:3:5
+    %43 = i32.eq %40, %41   ; main.js:3:5
+    %44 = i32.const 0   ; main.js:3:5
+    %45 = i32.ne %8, %44   ; main.js:3:5
+    %46 = i32.and %43, %45   ; main.js:3:5
+    %47 = i32.or %42, %46   ; main.js:3:5
+    %48 = select %38, %37, %47   ; main.js:3:5
+    %49 = helper __fixdfsi(%6, %7)   ; main.js:3:5
+    %50 = i32.const 0   ; main.js:3:5
+    %51 = i32.const -1042284544   ; main.js:3:5
+    %52 = helper __ltdf2(%6, %7, %50, %51)   ; main.js:3:5
+    %53 = i32.const 0   ; main.js:3:5
+    %54 = i32.lt_s %52, %53   ; main.js:3:5
+    %55 = i32.const 0   ; main.js:3:5
+    %56 = i32.const 1105199104   ; main.js:3:5
+    %57 = helper __gedf2(%6, %7, %55, %56)   ; main.js:3:5
+    %58 = i32.const 0   ; main.js:3:5
+    %59 = i32.ge_s %57, %58   ; main.js:3:5
+    %60 = i32.const 2147483647   ; main.js:3:5
+    %61 = i32.const -2147483648   ; main.js:3:5
+    %62 = select %61, %49, %54   ; main.js:3:5
+    %63 = select %60, %62, %59   ; main.js:3:5
+    %64 = i32.const 0   ; main.js:3:5
+    %65 = i32.const 2147483647   ; main.js:3:5
+    %66 = i32.and %7, %65   ; main.js:3:5
+    %67 = i32.const 2146435072   ; main.js:3:5
+    %68 = i32.gt_u %66, %67   ; main.js:3:5
+    %69 = i32.eq %66, %67   ; main.js:3:5
+    %70 = i32.const 0   ; main.js:3:5
+    %71 = i32.ne %6, %70   ; main.js:3:5
+    %72 = i32.and %69, %71   ; main.js:3:5
+    %73 = i32.or %68, %72   ; main.js:3:5
+    %74 = select %64, %63, %73   ; main.js:3:5
+    %75 = helper __floatsidf(%48)   ; main.js:3:5
+    %76 = proj %75, index=0, ty="i32"   ; main.js:3:5
+    %77 = proj %75, index=1, ty="i32"   ; main.js:3:5
+    %78 = helper __eqdf2(%76, %77, %8, %9)   ; main.js:3:5
+    %79 = i32.eqz %78   ; main.js:3:5
+    %80 = helper __floatsidf(%74)   ; main.js:3:5
+    %81 = proj %80, index=0, ty="i32"   ; main.js:3:5
+    %82 = proj %80, index=1, ty="i32"   ; main.js:3:5
+    %83 = i32.const 0   ; main.js:3:5
+    br %79, b10.and'(), fmod2()
+  b10.and':
+    %84 = helper __eqdf2(%81, %82, %6, %7)   ; main.js:3:5
+    %85 = i32.eqz %84   ; main.js:3:5
+    br %85, b10.and(), fmod2()
+  b10.and:
+    %86 = i32.gt_s %48, %83   ; main.js:3:5
+    br %86, b10.and.and(), fmod2()
+  b10.and.and:
+    %87 = i32.gt_s %74, %83   ; main.js:3:5
+    br %87, ok3(), fmod2()
+  fmod2:
+    %88 = call Float64Mod(%8, %9, %6, %7)   ; main.js:3:5
+    %89 = proj %88, index=0, ty="i32"   ; main.js:3:5
+    %90 = proj %88, index=1, ty="i32"   ; main.js:3:5
+    jump b0(%89, %90, %6, %7)   ; main.js:3:5
+  ok3:
+    %95 = i32.eqz %74   ; main.js:3:5
+    trap_if %95, "integer divide by zero"   ; main.js:3:5
+    %96 = rv.remu %48, %74   ; main.js:3:5
+    %92 = helper __floatsidf(%96)   ; main.js:3:5
+    %93 = proj %92, index=0, ty="i32"   ; main.js:3:5
+    %94 = proj %92, index=1, ty="i32"   ; main.js:3:5
+    jump b0(%93, %94, %6, %7)   ; main.js:3:5
+  b33:
+    ret %8, %9   ; main.js:7:3
+}
+== 29 rv32/dce
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    mem.check %0, offset=31, bytes=8
+    %10 = pair.load %0 offset=31 align=8
+    %13 = helper __floatsidf(%5)
+    %14 = proj %13, index=0, ty="i32"
+    %15 = proj %13, index=1, ty="i32"
+    %16 = helper __floatsidf(%4)
+    %17 = proj %16, index=0, ty="i32"
+    %18 = proj %16, index=1, ty="i32"
+    jump b0(%14, %15, %17, %18)
+  b0:
+    %6 = arg
+    %7 = arg
+    %8 = arg
+    %9 = arg
+    %19 = i32.const 0
+    %20 = i32.const 0
+    %21 = helper __eqdf2(%6, %7, %19, %20)   ; main.js:2:10
+    %22 = i32.eqz %21   ; main.js:2:10
+    br %22, b33(), b10()
+  b10:
+    %23 = helper __fixdfsi(%8, %9)   ; main.js:3:5
+    %24 = i32.const 0   ; main.js:3:5
+    %25 = i32.const -1042284544   ; main.js:3:5
+    %26 = helper __ltdf2(%8, %9, %24, %25)   ; main.js:3:5
+    %27 = i32.const 0   ; main.js:3:5
+    %28 = i32.lt_s %26, %27   ; main.js:3:5
+    %29 = i32.const 0   ; main.js:3:5
+    %30 = i32.const 1105199104   ; main.js:3:5
+    %31 = helper __gedf2(%8, %9, %29, %30)   ; main.js:3:5
+    %32 = i32.const 0   ; main.js:3:5
+    %33 = i32.ge_s %31, %32   ; main.js:3:5
+    %34 = i32.const 2147483647   ; main.js:3:5
+    %35 = i32.const -2147483648   ; main.js:3:5
+    %36 = select %35, %23, %28   ; main.js:3:5
+    %37 = select %34, %36, %33   ; main.js:3:5
+    %38 = i32.const 0   ; main.js:3:5
+    %39 = i32.const 2147483647   ; main.js:3:5
+    %40 = i32.and %9, %39   ; main.js:3:5
+    %41 = i32.const 2146435072   ; main.js:3:5
+    %42 = i32.gt_u %40, %41   ; main.js:3:5
+    %43 = i32.eq %40, %41   ; main.js:3:5
+    %44 = i32.const 0   ; main.js:3:5
+    %45 = i32.ne %8, %44   ; main.js:3:5
+    %46 = i32.and %43, %45   ; main.js:3:5
+    %47 = i32.or %42, %46   ; main.js:3:5
+    %48 = select %38, %37, %47   ; main.js:3:5
+    %49 = helper __fixdfsi(%6, %7)   ; main.js:3:5
+    %50 = i32.const 0   ; main.js:3:5
+    %51 = i32.const -1042284544   ; main.js:3:5
+    %52 = helper __ltdf2(%6, %7, %50, %51)   ; main.js:3:5
+    %53 = i32.const 0   ; main.js:3:5
+    %54 = i32.lt_s %52, %53   ; main.js:3:5
+    %55 = i32.const 0   ; main.js:3:5
+    %56 = i32.const 1105199104   ; main.js:3:5
+    %57 = helper __gedf2(%6, %7, %55, %56)   ; main.js:3:5
+    %58 = i32.const 0   ; main.js:3:5
+    %59 = i32.ge_s %57, %58   ; main.js:3:5
+    %60 = i32.const 2147483647   ; main.js:3:5
+    %61 = i32.const -2147483648   ; main.js:3:5
+    %62 = select %61, %49, %54   ; main.js:3:5
+    %63 = select %60, %62, %59   ; main.js:3:5
+    %64 = i32.const 0   ; main.js:3:5
+    %65 = i32.const 2147483647   ; main.js:3:5
+    %66 = i32.and %7, %65   ; main.js:3:5
+    %67 = i32.const 2146435072   ; main.js:3:5
+    %68 = i32.gt_u %66, %67   ; main.js:3:5
+    %69 = i32.eq %66, %67   ; main.js:3:5
+    %70 = i32.const 0   ; main.js:3:5
+    %71 = i32.ne %6, %70   ; main.js:3:5
+    %72 = i32.and %69, %71   ; main.js:3:5
+    %73 = i32.or %68, %72   ; main.js:3:5
+    %74 = select %64, %63, %73   ; main.js:3:5
+    %75 = helper __floatsidf(%48)   ; main.js:3:5
+    %76 = proj %75, index=0, ty="i32"   ; main.js:3:5
+    %77 = proj %75, index=1, ty="i32"   ; main.js:3:5
+    %78 = helper __eqdf2(%76, %77, %8, %9)   ; main.js:3:5
+    %79 = i32.eqz %78   ; main.js:3:5
+    %80 = helper __floatsidf(%74)   ; main.js:3:5
+    %81 = proj %80, index=0, ty="i32"   ; main.js:3:5
+    %82 = proj %80, index=1, ty="i32"   ; main.js:3:5
+    %83 = i32.const 0   ; main.js:3:5
+    br %79, b10.and'(), fmod2()
+  b10.and':
+    %84 = helper __eqdf2(%81, %82, %6, %7)   ; main.js:3:5
+    %85 = i32.eqz %84   ; main.js:3:5
+    br %85, b10.and(), fmod2()
+  b10.and:
+    %86 = i32.gt_s %48, %83   ; main.js:3:5
+    br %86, b10.and.and(), fmod2()
+  b10.and.and:
+    %87 = i32.gt_s %74, %83   ; main.js:3:5
+    br %87, ok3(), fmod2()
+  fmod2:
+    %88 = call Float64Mod(%8, %9, %6, %7)   ; main.js:3:5
+    %89 = proj %88, index=0, ty="i32"   ; main.js:3:5
+    %90 = proj %88, index=1, ty="i32"   ; main.js:3:5
+    jump b0(%89, %90, %6, %7)   ; main.js:3:5
+  ok3:
+    %95 = i32.eqz %74   ; main.js:3:5
+    trap_if %95, "integer divide by zero"   ; main.js:3:5
+    %96 = rv.remu %48, %74   ; main.js:3:5
+    %92 = helper __floatsidf(%96)   ; main.js:3:5
+    %93 = proj %92, index=0, ty="i32"   ; main.js:3:5
+    %94 = proj %92, index=1, ty="i32"   ; main.js:3:5
+    jump b0(%93, %94, %6, %7)   ; main.js:3:5
+  b33:
+    ret %8, %9   ; main.js:7:3
+}
+== 32 rv32/select-rv32
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    memcheck %0, items=0,39, min=18022400
+    %6 = load %0, ty="w", off=31
+    %7 = load %0, ty="w", off=35
+    %8 = copy %5
+    call %8, "__floatsidf"
+    %9 = resreg r="a0", cls="x"
+    %10 = resreg r="a1", cls="x"
+    %11 = copy %9
+    %12 = copy %10
+    %13 = copy %4
+    call %13, "__floatsidf"
+    %14 = resreg r="a0", cls="x"
+    %15 = resreg r="a1", cls="x"
+    %16 = copy %14
+    %17 = copy %15
+    jump b0(%11, %12, %16, %17)
+  b0:
+    %18 = arg
+    %19 = arg
+    %20 = arg
+    %21 = arg
+    %22 = li 0
+    %23 = li 0
+    %24 = copy %18   ; main.js:2:10
+    %25 = copy %19   ; main.js:2:10
+    %26 = copy %22   ; main.js:2:10
+    %27 = copy %23   ; main.js:2:10
+    call %24, %25, %26, %27, "__eqdf2"   ; main.js:2:10
+    %28 = resreg r="a0", cls="x"   ; main.js:2:10
+    %29 = copy %28   ; main.js:2:10
+    %30 = un %29, "seqz"   ; main.js:2:10
+    brc0 %29, "eq", b33(), b10()
+  b10:
+    %31 = copy %20   ; main.js:3:5
+    %32 = copy %21   ; main.js:3:5
+    call %31, %32, "__fixdfsi"   ; main.js:3:5
+    %33 = resreg r="a0", cls="x"   ; main.js:3:5
+    %34 = copy %33   ; main.js:3:5
+    %35 = li 0   ; main.js:3:5
+    %36 = li -1042284544   ; main.js:3:5
+    %37 = copy %20   ; main.js:3:5
+    %38 = copy %21   ; main.js:3:5
+    %39 = copy %35   ; main.js:3:5
+    %40 = copy %36   ; main.js:3:5
+    call %37, %38, %39, %40, "__ltdf2"   ; main.js:3:5
+    %41 = resreg r="a0", cls="x"   ; main.js:3:5
+    %42 = copy %41   ; main.js:3:5
+    %43 = li 0   ; main.js:3:5
+    %44 = setcci %42, cc="lt", imm=0   ; main.js:3:5
+    %45 = li 0   ; main.js:3:5
+    %46 = li 1105199104   ; main.js:3:5
+    %47 = copy %20   ; main.js:3:5
+    %48 = copy %21   ; main.js:3:5
+    %49 = copy %45   ; main.js:3:5
+    %50 = copy %46   ; main.js:3:5
+    call %47, %48, %49, %50, "__gedf2"   ; main.js:3:5
+    %51 = resreg r="a0", cls="x"   ; main.js:3:5
+    %52 = copy %51   ; main.js:3:5
+    %53 = li 0   ; main.js:3:5
+    %54 = setcci %52, cc="ge", imm=0   ; main.js:3:5
+    %55 = li 2147483647   ; main.js:3:5
+    %56 = li -2147483648   ; main.js:3:5
+    %57 = sel %34, %56, %44   ; main.js:3:5
+    %58 = sel %57, %55, %54   ; main.js:3:5
+    %59 = li 0   ; main.js:3:5
+    %60 = li 2147483647   ; main.js:3:5
+    %61 = alu %21, %60, "and"   ; main.js:3:5
+    %62 = li 2146435072   ; main.js:3:5
+    %63 = setcc %61, %62, "gtu"   ; main.js:3:5
+    %64 = setcc %61, %62, "eq"   ; main.js:3:5
+    %65 = li 0   ; main.js:3:5
+    %66 = un %20, "snez"   ; main.js:3:5
+    %67 = alu %64, %66, "and"   ; main.js:3:5
+    %68 = alu %63, %67, "or"   ; main.js:3:5
+    %69 = sel %58, %59, %68   ; main.js:3:5
+    %70 = copy %18   ; main.js:3:5
+    %71 = copy %19   ; main.js:3:5
+    call %70, %71, "__fixdfsi"   ; main.js:3:5
+    %72 = resreg r="a0", cls="x"   ; main.js:3:5
+    %73 = copy %72   ; main.js:3:5
+    %74 = li 0   ; main.js:3:5
+    %75 = li -1042284544   ; main.js:3:5
+    %76 = copy %18   ; main.js:3:5
+    %77 = copy %19   ; main.js:3:5
+    %78 = copy %74   ; main.js:3:5
+    %79 = copy %75   ; main.js:3:5
+    call %76, %77, %78, %79, "__ltdf2"   ; main.js:3:5
+    %80 = resreg r="a0", cls="x"   ; main.js:3:5
+    %81 = copy %80   ; main.js:3:5
+    %82 = li 0   ; main.js:3:5
+    %83 = setcci %81, cc="lt", imm=0   ; main.js:3:5
+    %84 = li 0   ; main.js:3:5
+    %85 = li 1105199104   ; main.js:3:5
+    %86 = copy %18   ; main.js:3:5
+    %87 = copy %19   ; main.js:3:5
+    %88 = copy %84   ; main.js:3:5
+    %89 = copy %85   ; main.js:3:5
+    call %86, %87, %88, %89, "__gedf2"   ; main.js:3:5
+    %90 = resreg r="a0", cls="x"   ; main.js:3:5
+    %91 = copy %90   ; main.js:3:5
+    %92 = li 0   ; main.js:3:5
+    %93 = setcci %91, cc="ge", imm=0   ; main.js:3:5
+    %94 = li 2147483647   ; main.js:3:5
+    %95 = li -2147483648   ; main.js:3:5
+    %96 = sel %73, %95, %83   ; main.js:3:5
+    %97 = sel %96, %94, %93   ; main.js:3:5
+    %98 = li 0   ; main.js:3:5
+    %99 = li 2147483647   ; main.js:3:5
+    %100 = alu %19, %99, "and"   ; main.js:3:5
+    %101 = li 2146435072   ; main.js:3:5
+    %102 = setcc %100, %101, "gtu"   ; main.js:3:5
+    %103 = setcc %100, %101, "eq"   ; main.js:3:5
+    %104 = li 0   ; main.js:3:5
+    %105 = un %18, "snez"   ; main.js:3:5
+    %106 = alu %103, %105, "and"   ; main.js:3:5
+    %107 = alu %102, %106, "or"   ; main.js:3:5
+    %108 = sel %97, %98, %107   ; main.js:3:5
+    %109 = copy %69   ; main.js:3:5
+    call %109, "__floatsidf"   ; main.js:3:5
+    %110 = resreg r="a0", cls="x"   ; main.js:3:5
+    %111 = resreg r="a1", cls="x"   ; main.js:3:5
+    %112 = copy %110   ; main.js:3:5
+    %113 = copy %111   ; main.js:3:5
+    %114 = copy %112   ; main.js:3:5
+    %115 = copy %113   ; main.js:3:5
+    %116 = copy %20   ; main.js:3:5
+    %117 = copy %21   ; main.js:3:5
+    call %114, %115, %116, %117, "__eqdf2"   ; main.js:3:5
+    %118 = resreg r="a0", cls="x"   ; main.js:3:5
+    %119 = copy %118   ; main.js:3:5
+    %120 = un %119, "seqz"   ; main.js:3:5
+    %121 = copy %108   ; main.js:3:5
+    call %121, "__floatsidf"   ; main.js:3:5
+    %122 = resreg r="a0", cls="x"   ; main.js:3:5
+    %123 = resreg r="a1", cls="x"   ; main.js:3:5
+    %124 = copy %122   ; main.js:3:5
+    %125 = copy %123   ; main.js:3:5
+    %126 = li 0   ; main.js:3:5
+    brc0 %119, "eq", b10.and'(), fmod2()
+  b10.and':
+    %127 = copy %124   ; main.js:3:5
+    %128 = copy %125   ; main.js:3:5
+    %129 = copy %18   ; main.js:3:5
+    %130 = copy %19   ; main.js:3:5
+    call %127, %128, %129, %130, "__eqdf2"   ; main.js:3:5
+    %131 = resreg r="a0", cls="x"   ; main.js:3:5
+    %132 = copy %131   ; main.js:3:5
+    %133 = un %132, "seqz"   ; main.js:3:5
+    brc0 %132, "eq", b10.and(), fmod2()
+  b10.and:
+    %134 = setcc %69, %126, "gt"   ; main.js:3:5
+    brc %69, %126, "gt", b10.and.and(), fmod2()
+  b10.and.and:
+    %135 = setcc %108, %126, "gt"   ; main.js:3:5
+    brc %108, %126, "gt", ok3(), fmod2()
+  fmod2:
+    %136 = copy %20   ; main.js:3:5
+    %137 = copy %21   ; main.js:3:5
+    %138 = copy %18   ; main.js:3:5
+    %139 = copy %19   ; main.js:3:5
+    call %136, %137, %138, %139, "f97"   ; main.js:3:5
+    %140 = resreg r="a0", cls="x"   ; main.js:3:5
+    %141 = resreg r="a1", cls="x"   ; main.js:3:5
+    %142 = copy %140   ; main.js:3:5
+    %143 = copy %141   ; main.js:3:5
+    jump b0(%142, %143, %18, %19)   ; main.js:3:5
+  ok3:
+    %144 = un %108, "seqz"   ; main.js:3:5
+    trapcc0 %108, cc="eq", code=2   ; main.js:3:5
+    %145 = alu %69, %108, "remu"   ; main.js:3:5
+    %146 = copy %145   ; main.js:3:5
+    call %146, "__floatsidf"   ; main.js:3:5
+    %147 = resreg r="a0", cls="x"   ; main.js:3:5
+    %148 = resreg r="a1", cls="x"   ; main.js:3:5
+    %149 = copy %147   ; main.js:3:5
+    %150 = copy %148   ; main.js:3:5
+    jump b0(%149, %150, %18, %19)   ; main.js:3:5
+  b33:
+    ret %20, %21   ; main.js:7:3
+}
+== 33 rv32/user
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    %151 = inreg r="a0", cls="x"
+    %152 = inreg r="a1", cls="x"
+    %153 = inreg r="a2", cls="x"
+    %154 = inreg r="a3", cls="x"
+    %155 = inreg r="a4", cls="x"
+    %156 = inreg r="a5", cls="x"
+    %157 = copy %151
+    %158 = copy %152
+    %159 = copy %153
+    %160 = copy %154
+    %161 = copy %155
+    %162 = copy %156
+    memcheck %157, items=0,39, min=18022400
+    %6 = load %157, ty="w", off=31
+    %7 = load %157, ty="w", off=35
+    %8 = copy %162
+    call %8, "__floatsidf"
+    %9 = resreg r="a0", cls="x"
+    %10 = resreg r="a1", cls="x"
+    %11 = copy %9
+    %12 = copy %10
+    %13 = copy %161
+    call %13, "__floatsidf"
+    %14 = resreg r="a0", cls="x"
+    %15 = resreg r="a1", cls="x"
+    %16 = copy %14
+    %17 = copy %15
+    jump b0(%11, %12, %16, %17)
+  b0:
+    %18 = arg
+    %19 = arg
+    %20 = arg
+    %21 = arg
+    %22 = li 0
+    %23 = li 0
+    %24 = copy %18   ; main.js:2:10
+    %25 = copy %19   ; main.js:2:10
+    %26 = copy %22   ; main.js:2:10
+    %27 = copy %23   ; main.js:2:10
+    call %24, %25, %26, %27, "__eqdf2"   ; main.js:2:10
+    %28 = resreg r="a0", cls="x"   ; main.js:2:10
+    %29 = copy %28   ; main.js:2:10
+    %30 = un %29, "seqz"   ; main.js:2:10
+    brc0 %29, "eq", b33(), b10()
+  b10:
+    %31 = copy %20   ; main.js:3:5
+    %32 = copy %21   ; main.js:3:5
+    call %31, %32, "__fixdfsi"   ; main.js:3:5
+    %33 = resreg r="a0", cls="x"   ; main.js:3:5
+    %34 = copy %33   ; main.js:3:5
+    %35 = li 0   ; main.js:3:5
+    %36 = li -1042284544   ; main.js:3:5
+    %37 = copy %20   ; main.js:3:5
+    %38 = copy %21   ; main.js:3:5
+    %39 = copy %35   ; main.js:3:5
+    %40 = copy %36   ; main.js:3:5
+    call %37, %38, %39, %40, "__ltdf2"   ; main.js:3:5
+    %41 = resreg r="a0", cls="x"   ; main.js:3:5
+    %42 = copy %41   ; main.js:3:5
+    %43 = li 0   ; main.js:3:5
+    %44 = setcci %42, cc="lt", imm=0   ; main.js:3:5
+    %45 = li 0   ; main.js:3:5
+    %46 = li 1105199104   ; main.js:3:5
+    %47 = copy %20   ; main.js:3:5
+    %48 = copy %21   ; main.js:3:5
+    %49 = copy %45   ; main.js:3:5
+    %50 = copy %46   ; main.js:3:5
+    call %47, %48, %49, %50, "__gedf2"   ; main.js:3:5
+    %51 = resreg r="a0", cls="x"   ; main.js:3:5
+    %52 = copy %51   ; main.js:3:5
+    %53 = li 0   ; main.js:3:5
+    %54 = setcci %52, cc="ge", imm=0   ; main.js:3:5
+    %55 = li 2147483647   ; main.js:3:5
+    %56 = li -2147483648   ; main.js:3:5
+    %57 = sel %34, %56, %44   ; main.js:3:5
+    %58 = sel %57, %55, %54   ; main.js:3:5
+    %59 = li 0   ; main.js:3:5
+    %60 = li 2147483647   ; main.js:3:5
+    %61 = alu %21, %60, "and"   ; main.js:3:5
+    %62 = li 2146435072   ; main.js:3:5
+    %63 = setcc %61, %62, "gtu"   ; main.js:3:5
+    %64 = setcc %61, %62, "eq"   ; main.js:3:5
+    %65 = li 0   ; main.js:3:5
+    %66 = un %20, "snez"   ; main.js:3:5
+    %67 = alu %64, %66, "and"   ; main.js:3:5
+    %68 = alu %63, %67, "or"   ; main.js:3:5
+    %69 = sel %58, %59, %68   ; main.js:3:5
+    %70 = copy %18   ; main.js:3:5
+    %71 = copy %19   ; main.js:3:5
+    call %70, %71, "__fixdfsi"   ; main.js:3:5
+    %72 = resreg r="a0", cls="x"   ; main.js:3:5
+    %73 = copy %72   ; main.js:3:5
+    %74 = li 0   ; main.js:3:5
+    %75 = li -1042284544   ; main.js:3:5
+    %76 = copy %18   ; main.js:3:5
+    %77 = copy %19   ; main.js:3:5
+    %78 = copy %74   ; main.js:3:5
+    %79 = copy %75   ; main.js:3:5
+    call %76, %77, %78, %79, "__ltdf2"   ; main.js:3:5
+    %80 = resreg r="a0", cls="x"   ; main.js:3:5
+    %81 = copy %80   ; main.js:3:5
+    %82 = li 0   ; main.js:3:5
+    %83 = setcci %81, cc="lt", imm=0   ; main.js:3:5
+    %84 = li 0   ; main.js:3:5
+    %85 = li 1105199104   ; main.js:3:5
+    %86 = copy %18   ; main.js:3:5
+    %87 = copy %19   ; main.js:3:5
+    %88 = copy %84   ; main.js:3:5
+    %89 = copy %85   ; main.js:3:5
+    call %86, %87, %88, %89, "__gedf2"   ; main.js:3:5
+    %90 = resreg r="a0", cls="x"   ; main.js:3:5
+    %91 = copy %90   ; main.js:3:5
+    %92 = li 0   ; main.js:3:5
+    %93 = setcci %91, cc="ge", imm=0   ; main.js:3:5
+    %94 = li 2147483647   ; main.js:3:5
+    %95 = li -2147483648   ; main.js:3:5
+    %96 = sel %73, %95, %83   ; main.js:3:5
+    %97 = sel %96, %94, %93   ; main.js:3:5
+    %98 = li 0   ; main.js:3:5
+    %99 = li 2147483647   ; main.js:3:5
+    %100 = alu %19, %99, "and"   ; main.js:3:5
+    %101 = li 2146435072   ; main.js:3:5
+    %102 = setcc %100, %101, "gtu"   ; main.js:3:5
+    %103 = setcc %100, %101, "eq"   ; main.js:3:5
+    %104 = li 0   ; main.js:3:5
+    %105 = un %18, "snez"   ; main.js:3:5
+    %106 = alu %103, %105, "and"   ; main.js:3:5
+    %107 = alu %102, %106, "or"   ; main.js:3:5
+    %108 = sel %97, %98, %107   ; main.js:3:5
+    %109 = copy %69   ; main.js:3:5
+    call %109, "__floatsidf"   ; main.js:3:5
+    %110 = resreg r="a0", cls="x"   ; main.js:3:5
+    %111 = resreg r="a1", cls="x"   ; main.js:3:5
+    %112 = copy %110   ; main.js:3:5
+    %113 = copy %111   ; main.js:3:5
+    %114 = copy %112   ; main.js:3:5
+    %115 = copy %113   ; main.js:3:5
+    %116 = copy %20   ; main.js:3:5
+    %117 = copy %21   ; main.js:3:5
+    call %114, %115, %116, %117, "__eqdf2"   ; main.js:3:5
+    %118 = resreg r="a0", cls="x"   ; main.js:3:5
+    %119 = copy %118   ; main.js:3:5
+    %120 = un %119, "seqz"   ; main.js:3:5
+    %121 = copy %108   ; main.js:3:5
+    call %121, "__floatsidf"   ; main.js:3:5
+    %122 = resreg r="a0", cls="x"   ; main.js:3:5
+    %123 = resreg r="a1", cls="x"   ; main.js:3:5
+    %124 = copy %122   ; main.js:3:5
+    %125 = copy %123   ; main.js:3:5
+    %126 = li 0   ; main.js:3:5
+    brc0 %119, "eq", b10.and'(), fmod2()
+  b10.and':
+    %127 = copy %124   ; main.js:3:5
+    %128 = copy %125   ; main.js:3:5
+    %129 = copy %18   ; main.js:3:5
+    %130 = copy %19   ; main.js:3:5
+    call %127, %128, %129, %130, "__eqdf2"   ; main.js:3:5
+    %131 = resreg r="a0", cls="x"   ; main.js:3:5
+    %132 = copy %131   ; main.js:3:5
+    %133 = un %132, "seqz"   ; main.js:3:5
+    brc0 %132, "eq", b10.and(), fmod2()
+  b10.and:
+    %134 = setcc %69, %126, "gt"   ; main.js:3:5
+    brc %69, %126, "gt", b10.and.and(), fmod2()
+  b10.and.and:
+    %135 = setcc %108, %126, "gt"   ; main.js:3:5
+    brc %108, %126, "gt", ok3(), fmod2()
+  fmod2:
+    %136 = copy %20   ; main.js:3:5
+    %137 = copy %21   ; main.js:3:5
+    %138 = copy %18   ; main.js:3:5
+    %139 = copy %19   ; main.js:3:5
+    call %136, %137, %138, %139, "f97"   ; main.js:3:5
+    %140 = resreg r="a0", cls="x"   ; main.js:3:5
+    %141 = resreg r="a1", cls="x"   ; main.js:3:5
+    %142 = copy %140   ; main.js:3:5
+    %143 = copy %141   ; main.js:3:5
+    jump b0(%142, %143, %18, %19)   ; main.js:3:5
+  ok3:
+    %144 = un %108, "seqz"   ; main.js:3:5
+    trapcc0 %108, cc="eq", code=2   ; main.js:3:5
+    %145 = alu %69, %108, "remu"   ; main.js:3:5
+    %146 = copy %145   ; main.js:3:5
+    call %146, "__floatsidf"   ; main.js:3:5
+    %147 = resreg r="a0", cls="x"   ; main.js:3:5
+    %148 = resreg r="a1", cls="x"   ; main.js:3:5
+    %149 = copy %147   ; main.js:3:5
+    %150 = copy %148   ; main.js:3:5
+    jump b0(%149, %150, %18, %19)   ; main.js:3:5
+  b33:
+    %163 = copy %20
+    %164 = copy %21
+    ret %163, %164
+}
+== 34 rv32/dce
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    %151 = inreg r="a0", cls="x"
+    %152 = inreg r="a1", cls="x"
+    %153 = inreg r="a2", cls="x"
+    %154 = inreg r="a3", cls="x"
+    %155 = inreg r="a4", cls="x"
+    %156 = inreg r="a5", cls="x"
+    %157 = copy %151
+    %161 = copy %155
+    %162 = copy %156
+    memcheck %157, items=0,39, min=18022400
+    %8 = copy %162
+    call %8, "__floatsidf"
+    %9 = resreg r="a0", cls="x"
+    %10 = resreg r="a1", cls="x"
+    %11 = copy %9
+    %12 = copy %10
+    %13 = copy %161
+    call %13, "__floatsidf"
+    %14 = resreg r="a0", cls="x"
+    %15 = resreg r="a1", cls="x"
+    %16 = copy %14
+    %17 = copy %15
+    jump b0(%11, %12, %16, %17)
+  b0:
+    %18 = arg
+    %19 = arg
+    %20 = arg
+    %21 = arg
+    %22 = li 0
+    %23 = li 0
+    %24 = copy %18   ; main.js:2:10
+    %25 = copy %19   ; main.js:2:10
+    %26 = copy %22   ; main.js:2:10
+    %27 = copy %23   ; main.js:2:10
+    call %24, %25, %26, %27, "__eqdf2"   ; main.js:2:10
+    %28 = resreg r="a0", cls="x"   ; main.js:2:10
+    %29 = copy %28   ; main.js:2:10
+    brc0 %29, "eq", b33(), b10()
+  b10:
+    %31 = copy %20   ; main.js:3:5
+    %32 = copy %21   ; main.js:3:5
+    call %31, %32, "__fixdfsi"   ; main.js:3:5
+    %33 = resreg r="a0", cls="x"   ; main.js:3:5
+    %34 = copy %33   ; main.js:3:5
+    %35 = li 0   ; main.js:3:5
+    %36 = li -1042284544   ; main.js:3:5
+    %37 = copy %20   ; main.js:3:5
+    %38 = copy %21   ; main.js:3:5
+    %39 = copy %35   ; main.js:3:5
+    %40 = copy %36   ; main.js:3:5
+    call %37, %38, %39, %40, "__ltdf2"   ; main.js:3:5
+    %41 = resreg r="a0", cls="x"   ; main.js:3:5
+    %42 = copy %41   ; main.js:3:5
+    %44 = setcci %42, cc="lt", imm=0   ; main.js:3:5
+    %45 = li 0   ; main.js:3:5
+    %46 = li 1105199104   ; main.js:3:5
+    %47 = copy %20   ; main.js:3:5
+    %48 = copy %21   ; main.js:3:5
+    %49 = copy %45   ; main.js:3:5
+    %50 = copy %46   ; main.js:3:5
+    call %47, %48, %49, %50, "__gedf2"   ; main.js:3:5
+    %51 = resreg r="a0", cls="x"   ; main.js:3:5
+    %52 = copy %51   ; main.js:3:5
+    %54 = setcci %52, cc="ge", imm=0   ; main.js:3:5
+    %55 = li 2147483647   ; main.js:3:5
+    %56 = li -2147483648   ; main.js:3:5
+    %57 = sel %34, %56, %44   ; main.js:3:5
+    %58 = sel %57, %55, %54   ; main.js:3:5
+    %59 = li 0   ; main.js:3:5
+    %60 = li 2147483647   ; main.js:3:5
+    %61 = alu %21, %60, "and"   ; main.js:3:5
+    %62 = li 2146435072   ; main.js:3:5
+    %63 = setcc %61, %62, "gtu"   ; main.js:3:5
+    %64 = setcc %61, %62, "eq"   ; main.js:3:5
+    %66 = un %20, "snez"   ; main.js:3:5
+    %67 = alu %64, %66, "and"   ; main.js:3:5
+    %68 = alu %63, %67, "or"   ; main.js:3:5
+    %69 = sel %58, %59, %68   ; main.js:3:5
+    %70 = copy %18   ; main.js:3:5
+    %71 = copy %19   ; main.js:3:5
+    call %70, %71, "__fixdfsi"   ; main.js:3:5
+    %72 = resreg r="a0", cls="x"   ; main.js:3:5
+    %73 = copy %72   ; main.js:3:5
+    %74 = li 0   ; main.js:3:5
+    %75 = li -1042284544   ; main.js:3:5
+    %76 = copy %18   ; main.js:3:5
+    %77 = copy %19   ; main.js:3:5
+    %78 = copy %74   ; main.js:3:5
+    %79 = copy %75   ; main.js:3:5
+    call %76, %77, %78, %79, "__ltdf2"   ; main.js:3:5
+    %80 = resreg r="a0", cls="x"   ; main.js:3:5
+    %81 = copy %80   ; main.js:3:5
+    %83 = setcci %81, cc="lt", imm=0   ; main.js:3:5
+    %84 = li 0   ; main.js:3:5
+    %85 = li 1105199104   ; main.js:3:5
+    %86 = copy %18   ; main.js:3:5
+    %87 = copy %19   ; main.js:3:5
+    %88 = copy %84   ; main.js:3:5
+    %89 = copy %85   ; main.js:3:5
+    call %86, %87, %88, %89, "__gedf2"   ; main.js:3:5
+    %90 = resreg r="a0", cls="x"   ; main.js:3:5
+    %91 = copy %90   ; main.js:3:5
+    %93 = setcci %91, cc="ge", imm=0   ; main.js:3:5
+    %94 = li 2147483647   ; main.js:3:5
+    %95 = li -2147483648   ; main.js:3:5
+    %96 = sel %73, %95, %83   ; main.js:3:5
+    %97 = sel %96, %94, %93   ; main.js:3:5
+    %98 = li 0   ; main.js:3:5
+    %99 = li 2147483647   ; main.js:3:5
+    %100 = alu %19, %99, "and"   ; main.js:3:5
+    %101 = li 2146435072   ; main.js:3:5
+    %102 = setcc %100, %101, "gtu"   ; main.js:3:5
+    %103 = setcc %100, %101, "eq"   ; main.js:3:5
+    %105 = un %18, "snez"   ; main.js:3:5
+    %106 = alu %103, %105, "and"   ; main.js:3:5
+    %107 = alu %102, %106, "or"   ; main.js:3:5
+    %108 = sel %97, %98, %107   ; main.js:3:5
+    %109 = copy %69   ; main.js:3:5
+    call %109, "__floatsidf"   ; main.js:3:5
+    %110 = resreg r="a0", cls="x"   ; main.js:3:5
+    %111 = resreg r="a1", cls="x"   ; main.js:3:5
+    %112 = copy %110   ; main.js:3:5
+    %113 = copy %111   ; main.js:3:5
+    %114 = copy %112   ; main.js:3:5
+    %115 = copy %113   ; main.js:3:5
+    %116 = copy %20   ; main.js:3:5
+    %117 = copy %21   ; main.js:3:5
+    call %114, %115, %116, %117, "__eqdf2"   ; main.js:3:5
+    %118 = resreg r="a0", cls="x"   ; main.js:3:5
+    %119 = copy %118   ; main.js:3:5
+    %121 = copy %108   ; main.js:3:5
+    call %121, "__floatsidf"   ; main.js:3:5
+    %122 = resreg r="a0", cls="x"   ; main.js:3:5
+    %123 = resreg r="a1", cls="x"   ; main.js:3:5
+    %124 = copy %122   ; main.js:3:5
+    %125 = copy %123   ; main.js:3:5
+    %126 = li 0   ; main.js:3:5
+    brc0 %119, "eq", b10.and'(), fmod2()
+  b10.and':
+    %127 = copy %124   ; main.js:3:5
+    %128 = copy %125   ; main.js:3:5
+    %129 = copy %18   ; main.js:3:5
+    %130 = copy %19   ; main.js:3:5
+    call %127, %128, %129, %130, "__eqdf2"   ; main.js:3:5
+    %131 = resreg r="a0", cls="x"   ; main.js:3:5
+    %132 = copy %131   ; main.js:3:5
+    brc0 %132, "eq", b10.and(), fmod2()
+  b10.and:
+    brc %69, %126, "gt", b10.and.and(), fmod2()
+  b10.and.and:
+    brc %108, %126, "gt", ok3(), fmod2()
+  fmod2:
+    %136 = copy %20   ; main.js:3:5
+    %137 = copy %21   ; main.js:3:5
+    %138 = copy %18   ; main.js:3:5
+    %139 = copy %19   ; main.js:3:5
+    call %136, %137, %138, %139, "f97"   ; main.js:3:5
+    %140 = resreg r="a0", cls="x"   ; main.js:3:5
+    %141 = resreg r="a1", cls="x"   ; main.js:3:5
+    %142 = copy %140   ; main.js:3:5
+    %143 = copy %141   ; main.js:3:5
+    jump b0(%142, %143, %18, %19)   ; main.js:3:5
+  ok3:
+    trapcc0 %108, cc="eq", code=2   ; main.js:3:5
+    %145 = alu %69, %108, "remu"   ; main.js:3:5
+    %146 = copy %145   ; main.js:3:5
+    call %146, "__floatsidf"   ; main.js:3:5
+    %147 = resreg r="a0", cls="x"   ; main.js:3:5
+    %148 = resreg r="a1", cls="x"   ; main.js:3:5
+    %149 = copy %147   ; main.js:3:5
+    %150 = copy %148   ; main.js:3:5
+    jump b0(%149, %150, %18, %19)   ; main.js:3:5
+  b33:
+    %163 = copy %20
+    %164 = copy %21
+    ret %163, %164
+}
+== 42 rv32/allocate+emit
+fn gcd#direct(%0, %1, %2, %3, %4, %5) {
+  entry:
+    %151 = inreg r="a0", cls="x"
+    %152 = inreg r="a1", cls="x"
+    %153 = inreg r="a2", cls="x"
+    %154 = inreg r="a3", cls="x"
+    %155 = inreg r="a4", cls="x"
+    %156 = inreg r="a5", cls="x"
+    %157 = copy %151
+    %161 = copy %155
+    %162 = copy %156
+    memcheck %157, items=0,39, min=18022400
+    %8 = copy %162
+    call %8, "__floatsidf"
+    %9 = resreg r="a0", cls="x"
+    %10 = resreg r="a1", cls="x"
+    %11 = copy %9
+    %12 = copy %10
+    %13 = copy %161
+    call %13, "__floatsidf"
+    %14 = resreg r="a0", cls="x"
+    %15 = resreg r="a1", cls="x"
+    %16 = copy %14
+    %17 = copy %15
+    jump b0(%11, %12, %16, %17)
+  b0:
+    %18 = arg
+    %19 = arg
+    %20 = arg
+    %21 = arg
+    %22 = li 0
+    %23 = li 0
+    %24 = copy %18   ; main.js:2:10
+    %25 = copy %19   ; main.js:2:10
+    %26 = copy %22   ; main.js:2:10
+    %27 = copy %23   ; main.js:2:10
+    call %24, %25, %26, %27, "__eqdf2"   ; main.js:2:10
+    %28 = resreg r="a0", cls="x"   ; main.js:2:10
+    %29 = copy %28   ; main.js:2:10
+    brc0 %29, "eq", b33(), b10()
+  b10:
+    %31 = copy %20   ; main.js:3:5
+    %32 = copy %21   ; main.js:3:5
+    call %31, %32, "__fixdfsi"   ; main.js:3:5
+    %33 = resreg r="a0", cls="x"   ; main.js:3:5
+    %34 = copy %33   ; main.js:3:5
+    %35 = li 0   ; main.js:3:5
+    %36 = li -1042284544   ; main.js:3:5
+    %37 = copy %20   ; main.js:3:5
+    %38 = copy %21   ; main.js:3:5
+    %39 = copy %35   ; main.js:3:5
+    %40 = copy %36   ; main.js:3:5
+    call %37, %38, %39, %40, "__ltdf2"   ; main.js:3:5
+    %41 = resreg r="a0", cls="x"   ; main.js:3:5
+    %42 = copy %41   ; main.js:3:5
+    %44 = setcci %42, cc="lt", imm=0   ; main.js:3:5
+    %45 = li 0   ; main.js:3:5
+    %46 = li 1105199104   ; main.js:3:5
+    %47 = copy %20   ; main.js:3:5
+    %48 = copy %21   ; main.js:3:5
+    %49 = copy %45   ; main.js:3:5
+    %50 = copy %46   ; main.js:3:5
+    call %47, %48, %49, %50, "__gedf2"   ; main.js:3:5
+    %51 = resreg r="a0", cls="x"   ; main.js:3:5
+    %52 = copy %51   ; main.js:3:5
+    %54 = setcci %52, cc="ge", imm=0   ; main.js:3:5
+    %55 = li 2147483647   ; main.js:3:5
+    %56 = li -2147483648   ; main.js:3:5
+    %165 = copy %34
+    %57 = sel %165, %56, %44   ; main.js:3:5
+    %166 = copy %57
+    %58 = sel %166, %55, %54   ; main.js:3:5
+    %59 = li 0   ; main.js:3:5
+    %60 = li 2147483647   ; main.js:3:5
+    %61 = alu %21, %60, "and"   ; main.js:3:5
+    %62 = li 2146435072   ; main.js:3:5
+    %63 = setcc %61, %62, "gtu"   ; main.js:3:5
+    %64 = setcc %61, %62, "eq"   ; main.js:3:5
+    %66 = un %20, "snez"   ; main.js:3:5
+    %67 = alu %64, %66, "and"   ; main.js:3:5
+    %68 = alu %63, %67, "or"   ; main.js:3:5
+    %167 = copy %58
+    %69 = sel %167, %59, %68   ; main.js:3:5
+    %70 = copy %18   ; main.js:3:5
+    %71 = copy %19   ; main.js:3:5
+    call %70, %71, "__fixdfsi"   ; main.js:3:5
+    %72 = resreg r="a0", cls="x"   ; main.js:3:5
+    %73 = copy %72   ; main.js:3:5
+    %74 = li 0   ; main.js:3:5
+    %75 = li -1042284544   ; main.js:3:5
+    %76 = copy %18   ; main.js:3:5
+    %77 = copy %19   ; main.js:3:5
+    %78 = copy %74   ; main.js:3:5
+    %79 = copy %75   ; main.js:3:5
+    call %76, %77, %78, %79, "__ltdf2"   ; main.js:3:5
+    %80 = resreg r="a0", cls="x"   ; main.js:3:5
+    %81 = copy %80   ; main.js:3:5
+    %83 = setcci %81, cc="lt", imm=0   ; main.js:3:5
+    %84 = li 0   ; main.js:3:5
+    %85 = li 1105199104   ; main.js:3:5
+    %86 = copy %18   ; main.js:3:5
+    %87 = copy %19   ; main.js:3:5
+    %88 = copy %84   ; main.js:3:5
+    %89 = copy %85   ; main.js:3:5
+    call %86, %87, %88, %89, "__gedf2"   ; main.js:3:5
+    %90 = resreg r="a0", cls="x"   ; main.js:3:5
+    %91 = copy %90   ; main.js:3:5
+    %93 = setcci %91, cc="ge", imm=0   ; main.js:3:5
+    %94 = li 2147483647   ; main.js:3:5
+    %95 = li -2147483648   ; main.js:3:5
+    %168 = copy %73
+    %96 = sel %168, %95, %83   ; main.js:3:5
+    %169 = copy %96
+    %97 = sel %169, %94, %93   ; main.js:3:5
+    %98 = li 0   ; main.js:3:5
+    %99 = li 2147483647   ; main.js:3:5
+    %100 = alu %19, %99, "and"   ; main.js:3:5
+    %101 = li 2146435072   ; main.js:3:5
+    %102 = setcc %100, %101, "gtu"   ; main.js:3:5
+    %103 = setcc %100, %101, "eq"   ; main.js:3:5
+    %105 = un %18, "snez"   ; main.js:3:5
+    %106 = alu %103, %105, "and"   ; main.js:3:5
+    %107 = alu %102, %106, "or"   ; main.js:3:5
+    %170 = copy %97
+    %108 = sel %170, %98, %107   ; main.js:3:5
+    %109 = copy %69   ; main.js:3:5
+    call %109, "__floatsidf"   ; main.js:3:5
+    %110 = resreg r="a0", cls="x"   ; main.js:3:5
+    %111 = resreg r="a1", cls="x"   ; main.js:3:5
+    %112 = copy %110   ; main.js:3:5
+    %113 = copy %111   ; main.js:3:5
+    %114 = copy %112   ; main.js:3:5
+    %115 = copy %113   ; main.js:3:5
+    %116 = copy %20   ; main.js:3:5
+    %117 = copy %21   ; main.js:3:5
+    call %114, %115, %116, %117, "__eqdf2"   ; main.js:3:5
+    %118 = resreg r="a0", cls="x"   ; main.js:3:5
+    %119 = copy %118   ; main.js:3:5
+    %121 = copy %108   ; main.js:3:5
+    call %121, "__floatsidf"   ; main.js:3:5
+    %122 = resreg r="a0", cls="x"   ; main.js:3:5
+    %123 = resreg r="a1", cls="x"   ; main.js:3:5
+    %124 = copy %122   ; main.js:3:5
+    %125 = copy %123   ; main.js:3:5
+    %126 = li 0   ; main.js:3:5
+    brc0 %119, "eq", b10.and'(), fmod2()
+  b10.and':
+    %127 = copy %124   ; main.js:3:5
+    %128 = copy %125   ; main.js:3:5
+    %129 = copy %18   ; main.js:3:5
+    %130 = copy %19   ; main.js:3:5
+    call %127, %128, %129, %130, "__eqdf2"   ; main.js:3:5
+    %131 = resreg r="a0", cls="x"   ; main.js:3:5
+    %132 = copy %131   ; main.js:3:5
+    brc0 %132, "eq", b10.and(), fmod2()
+  b10.and:
+    brc %69, %126, "gt", b10.and.and(), fmod2()
+  b10.and.and:
+    brc %108, %126, "gt", ok3(), fmod2()
+  fmod2:
+    %136 = copy %20   ; main.js:3:5
+    %137 = copy %21   ; main.js:3:5
+    %138 = copy %18   ; main.js:3:5
+    %139 = copy %19   ; main.js:3:5
+    call %136, %137, %138, %139, "f97"   ; main.js:3:5
+    %140 = resreg r="a0", cls="x"   ; main.js:3:5
+    %141 = resreg r="a1", cls="x"   ; main.js:3:5
+    %142 = copy %140   ; main.js:3:5
+    %143 = copy %141   ; main.js:3:5
+    jump b0(%142, %143, %18, %19)   ; main.js:3:5
+  ok3:
+    trapcc0 %108, cc="eq", code=2   ; main.js:3:5
+    %145 = alu %69, %108, "remu"   ; main.js:3:5
+    %146 = copy %145   ; main.js:3:5
+    call %146, "__floatsidf"   ; main.js:3:5
+    %147 = resreg r="a0", cls="x"   ; main.js:3:5
+    %148 = resreg r="a1", cls="x"   ; main.js:3:5
+    %149 = copy %147   ; main.js:3:5
+    %150 = copy %148   ; main.js:3:5
+    jump b0(%149, %150, %18, %19)   ; main.js:3:5
+  b33:
+    %163 = copy %20
+    %164 = copy %21
+    ret %163, %164
+}

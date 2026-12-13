@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-sicp.local.ts -> ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/gate/72-sicp.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-scheme/sicp for ctk-sicp on tree a9f3f6030834ecd0 (HEAD 4e30a0f + changes): 1 demands, 1 items before listing
+  required    scheme/sicp                         x64
+  --suites leaves out test/apps/scheme: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-scheme/sicp: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-scheme/sicp (r1) on tree a9f3f6030834ecd0 after 0:10: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites scheme/sicp: part of test's plan
+  (judged by the expectations it was submitted with, config 485c6283dff1; this checkout is tree 336fcfc412d35d55)
+pass  scheme/sicp @x64                     laptop    ok 1
+exit=0

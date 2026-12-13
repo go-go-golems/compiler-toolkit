@@ -114,3 +114,51 @@ Inspect scripts/programs.mjs and compare against the source ranges. Read sources
 ### Technical details
 
 `node scripts/programs.mjs` printed the 48 named selections. `import.meta.main` was probed in Node before using it as the entry point.
+
+## Step 3. Compile the evaluators and the compiler itself
+
+The first 48 comparisons landed in `04760c3` before rebasing. These new programs test the behavior of whole textbook systems.
+
+### Prompt Context
+
+Continue the request to compile SICP, recorded in step 1.
+
+### What I did
+
+Selected two stream examples, both chapter 4 evaluators, the simulator, sequence composition and the chapter 5 compiler. The combined program uses the original compiler procedures and a host operation table supplied by the driver.
+
+### Why
+
+Probing individual selectors alone cannot establish that the book’s variable lookup, code generation and instruction execution agree.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites scheme/sicp` passed 54 cases on tree fcbaa03ca0aeccee and 55 on a9f3f6030834ecd0. The latter emitted a 58,891-byte Wasm module for the combined compiler. All four executions returned 720.
+
+### What didn't work
+
+No failed comparison. The concurrent workspace gate needed a retry on some jobs, so we staggered the next local requests.
+
+### What I learned
+
+Binding host apply outside the evaluator is essential. The evaluator itself defines another procedure called apply. The code from chapter 4 also supplies the selectors used by the simulator.
+
+### What was tricky to build
+
+Avoid loading the alternative label extraction implementation and interactive driver. Initialize the primitive table before setting up the evaluator environment.
+
+### What warrants a second pair of eyes
+
+Check the boundaries 225–368, 391–424 and 441–613 against the chapter file, and review the three added guest primitives in runCompiled.
+
+### What should be done in the future
+
+Recheck the merged compiler after rebasing. Expand the uncovered sections independently.
+
+### Code review instructions
+
+Use the reproduction commands in index.md and compare sources/systems.jsonl with sources/compiler.jsonl.
+
+### Technical details
+
+Counts per chapter are 37, 40, 23, 84 and 88 distinct sites among 107, 233, 184, 268 and 125. A reused selector counts once, even if several programs include it.

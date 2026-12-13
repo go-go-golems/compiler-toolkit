@@ -18,37 +18,32 @@ WhenToUse: ""
 
 # Compile the MIT Press SICP programs with CTK Scheme
 
-## Overview
+The [published Scheme files](sources/README.md) supply 272 distinct definition sites to 55 independent programs. All passed on Guile, Mid, WebAssembly and Linux x86-64 in [the compiler run](sources/compiler.jsonl). The 645 remaining column-one definition sites have no coverage here. These counts describe source inclusion, not branch execution or exercise completion.
 
-<!-- Provide a brief overview of the ticket, its goals, and current status -->
+## Run the chapter 5 compiler
 
-## Key Links
+From the repository root with the workspace dependencies installed, extract the program and choose a view.
 
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
+```sh
+ticket=ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme
+node "$ticket/scripts/programs.mjs" compile-factorial > /tmp/sicp-compiler.scm
+npm run -s scheme -w apps/scheme -- /tmp/sicp-compiler.scm
+npm run -s scheme -w apps/scheme -- /tmp/sicp-compiler.scm mid > /tmp/sicp-compiler.mid
+npm run -s scheme -w apps/scheme -- /tmp/sicp-compiler.scm wasm > /tmp/sicp-compiler.wasm
+```
 
-## Status
+The first run prints `720`. CTK compiles the textbook's compiler and simulator together. Inside that program, the textbook compiler translates a guest factorial definition and a call into register-machine instructions. The simulator assembles those instructions, initializes the environment, executes them and returns the value of `val`. The guest uses three additional primitive bindings for equality, multiplication and subtraction. The surrounding code supplies the operator table and initial registers. The evaluator support procedures come from chapter 4.
 
-Current status: **active**
+Omit the name after `programs.mjs` to list all selections. Try `metacircular` and `analyzing` to evaluate a recursive list-copy program using two distinct evaluators. Both produce 42. The harness binds the host `apply` outside the definitions to avoid shadowing it. The stream programs use a `cons-stream` syntax definition and the standard promise operations. `gcd-machine` runs the published controller and inputs.
 
-## Topics
+## Reproduce the differential
 
-- testing
-- frontend
+Use a Linux x64 host with Guile, Node and a C compiler. In a checkout with no other local suite linked, run
 
-## Tasks
+```sh
+npm run -s gate -- link "$ticket/gate"
+npm run -s gate -- test --here --base 1a6f87b --suites scheme/sicp
+npm run -s gate -- unlink
+```
 
-See [tasks.md](./tasks.md) for the current task list.
-
-## Changelog
-
-See [changelog.md](./changelog.md) for recent changes and decisions.
-
-## Structure
-
-- design/ - Architecture and design documents
-- reference/ - Prompt packs, API contracts, context summaries
-- playbooks/ - Command sequences and test procedures
-- scripts/ - Temporary code and tooling
-- various/ - Working notes and research
-- archive/ - Deprecated or reference-only artifacts
+The [design](design-doc/01-measuring-scheme-compilation-against-the-five-sicp-chapters.md), [diary](log/01-sicp-corpus-diary.md) and [driver](scripts/compare.mjs) describe the counting rules and reference process.

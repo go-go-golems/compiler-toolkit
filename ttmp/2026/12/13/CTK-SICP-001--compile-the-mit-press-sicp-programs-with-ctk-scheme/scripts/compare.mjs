@@ -21,7 +21,7 @@ try {
   for (const { name, chapter, source, ranges, sites } of programs) {
     const count = totals[chapter - 1];
     count.programs++;
-    for (const i of sites) count.selected.add(i);
+    for (const [c, i] of sites) totals[c - 1].selected.add(i);
     const record = { chapter, name, ranges };
     try {
       const file = join(dir, name + '.scm');
@@ -43,7 +43,7 @@ try {
       record.native = show(decode(BigInt.asIntN(64, BigInt('0x' + result.split(' ').pop()))));
       assert.equal(record.native, record.guile);
       record.wasmBytes = bytes.length;
-      for (const i of sites) count.passed.add(i);
+      for (const [c, i] of sites) totals[c - 1].passed.add(i);
       count.ok++;
     } catch (error) {
       record.error = String(error.message);

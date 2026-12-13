@@ -185,3 +185,51 @@ In the vault review `git show 179f20b`. The compiler commits are `14aaef4` and `
 
  - `Projects/2026/12/13/PROJECT REPORT - CTK-ARCH-001 - What a compiler can reuse after an optimization changes.md`
  - `Projects/2026/12/13/PROJECT REPORT - CTK-ELIXIR-001 - Compiling ordered Elixir patterns into executable control flow.md`
+
+## Step 6. Open separate drafts with verified review boundaries
+
+The working branch contains overlapping changes in commit order. A separate worktree lets the review history group the timing results with the JS restructuring and the hot-call test with the workbench.
+
+### Prompt Context
+
+The user asked “can we open one (or more?) PRs?” and then “just answer here concisely”. After the proposal for three stacked drafts the user said “ok, do it”.
+
+### What I did
+
+Checked origin/main at `1aa481b`. Created three new branches. The second adds the measured timing report to `94b68f2`. The third includes the API, workbench and its hot-call assertion correction. I used a separate Git worktree and ordinary cherry-picks to leave the local main history and uncommitted liveness changes alone. Published the branches atomically, opened three drafts and fetched GitHub's changed filenames for each.
+
+### Why
+
+The Native Elixir work and the shared algorithms have independent acceptance criteria. The team can start reviewing the completed earlier boundaries now.
+
+### What worked
+
+GitHub reports open drafts [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92), [#93](https://github.com/go-go-golems/compiler-toolkit/pull/93) and [#94](https://github.com/go-go-golems/compiler-toolkit/pull/94). I checked their head and base hashes and compared all 121, 122 and 108 changed paths with Git. No missing paths or extra paths.
+
+### What didn't work
+
+The first read probe for #90 used repo_full_name. GitHub's connector returned `repository_full_name [required]: Missing required property`. The corrected probe returned the PR metadata. The list-files tool takes repo_full_name. No publication failed.
+
+### What I learned
+
+The API release checks passed in both modes. Reports for the JS changes and API reached go-go-parc at `29ec059` and `7f5f682`.
+
+### What was tricky to build
+
+A chained comparison needs the previous branch as its base. Comparing every branch to main would include the earlier changes again.
+
+### What warrants a second pair of eyes
+
+Verify subsequent retargeting before merging dependent drafts. Keep the server requests independent and leave the unrelated apps/Untitled untouched.
+
+### What should be done in the future
+
+Record final gate outcomes, and review the shared algorithms against these newly published boundaries.
+
+### Code review instructions
+
+Read #92, #93 and #94 in order. The PR descriptions link to the exercises, technical reports and scoped verification.
+
+### Technical details
+
+Heads at creation were `5a1ba7a`, `67af5d7` and `9fbd6b1`. The main branch was not pushed. The isolated worktree has the exact code of #94.

@@ -14,10 +14,14 @@ export interface EmittedFunc {
   body: Instr[];
   /** the source position of each instruction of body (null for structure the tree did not place) */
   locs: (Loc | null)[];
+  /** Direct origins by body index when keepOrigins is set. A synthetic instruction may have none. */
+  contributors?: Node[][];
 }
 
 /** what a producer adds around some nodes (ctk-c's tree scheme: unwinding after calls, the frame before returns) */
 export interface EmitHooks {
+  /** Retain the values that contributed to each instruction, including both parts of a fused local. */
+  keepOrigins?: boolean;
   /** instructions after a call (given the depth of a label), e.g. a branch to an unwinding pad */
   afterCall?(v: Node, depth: (label: number) => number): Instr[];
   /** instructions after a return's operands, before `return` */
@@ -42,10 +46,21 @@ const MEM = /^[if](32|64)\.(load|store)/;
 export function emitTree(name: string, root: Node, hooks: EmitHooks = {}): EmittedFunc {
   const body: Instr[] = [];
   const locs: (Loc | null)[] = [];
+  const contributors: Node[][] | undefined = hooks.keepOrigins ? [] : undefined;
   const labels: number[] = [];
-  const put = (ins: Instr, v: Node | null) => {
+  const put = (ins: Instr, v: Node) => {
+    // Fold adjacent set/get as we emit, so body and its metadata always share one index.
+    const i = body.length - 1;
+    const prev = body[i];
+    if (ins.op === 'local.get' && prev?.op === 'local.set' && prev.x === ins.x) {
+      body[i] = { op: 'local.tee', x: ins.x };
+      locs[i] ??= locOf(v);
+      contributors?.[i].push(...v.origin());
+      return;
+    }
     body.push(ins);
-    locs.push(v ? locOf(v) : null);
+    locs.push(locOf(v));
+    contributors?.push(v.origin());
   };
   const depth = (label: number, v: Node): number => {
     const i = labels.lastIndexOf(label);
@@ -113,20 +128,5 @@ export function emitTree(name: string, root: Node, hooks: EmitHooks = {}): Emitt
     else put({ op: k }, v);
   };
   walk(root);
-  // `local.set x` then `local.get x` is `local.tee x` (one instruction instead of two, the same stack and locals)
-  const outB: Instr[] = [];
-  const outL: (Loc | null)[] = [];
-  for (let i = 0; i < body.length; i++) {
-    const ins = body[i];
-    const next = body[i + 1];
-    if (ins.op === 'local.set' && next && next.op === 'local.get' && next.x === ins.x) {
-      outB.push({ op: 'local.tee', x: ins.x });
-      outL.push(locs[i]);
-      i++;
-    } else {
-      outB.push(ins);
-      outL.push(locs[i]);
-    }
-  }
-  return { name, body: outB, locs: outL };
+  return { name, body, locs, ...(contributors ? { contributors } : {}) };
 }

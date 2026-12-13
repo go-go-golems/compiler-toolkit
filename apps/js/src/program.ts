@@ -18,7 +18,8 @@
 // A constant that is not exact is kept as `{ kind: 'inexact' }` with its text; the translator refuses an instruction
 // that needs its value.
 
-import { createHash } from 'node:crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { decodeAll, printInstr } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { parseListing } from './listing.ts';
@@ -144,7 +145,7 @@ export function parseConstant(text: string): Constant {
 /** A function's key before ranking (BytecodeFunction.key): its name, `#`, the first 12 hex digits of the SHA-256 of its
  * bytecode bytes. Profiles (profile.ts) and trace-repl key functions by it. */
 export function functionKey(name: string, bytes: readonly number[]): string {
-  return `${name}#${createHash('sha256').update(Uint8Array.from(bytes)).digest('hex').slice(0, 12)}`;
+  return `${name}#${bytesToHex(sha256(Uint8Array.from(bytes))).slice(0, 12)}`;
 }
 
 /** One function of a listing, decoded, cross-checked with V8's text and verified (verify.ts); `id` names it. */

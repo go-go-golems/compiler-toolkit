@@ -13,6 +13,26 @@ parses, `scopes.ts` resolves and allocates, `generate.ts` generates as V8's Byte
 rest of the program still runs. The interpreter's values, objects and library are still those of the process that runs
 the toolkit.
 
+## Browser bundles
+
+The private workspace entry `@go-go-golems/ctk-js/browser` exposes the source compiler, bytecode inspection and
+the ign host runtime. Bundle it with the `ctk-source` condition. The root entry also loads Node capture and native
+tools. Both paths compute synchronous function keys from the same SHA-256 digest of the bytecode.
+
+```ts
+import { compileSource, translate, HostRuntime } from '@go-go-golems/ctk-js/browser';
+
+const { program, refused } = compileSource('function twice(x) { return x + x } return twice(21)');
+if (refused.length) throw refused[0].error;
+const { module, skipped } = translate(program);
+if (skipped.length) throw skipped[0].error;
+new HostRuntime(module).main(); // 42
+```
+
+Use trusted code. The host runtime runs with the host's JavaScript objects and is not a sandbox.
+
+## Running the CLI
+
 ```sh
 npm run js -- run      prog.js --check           # from the source by our front end, on ign; compared with node's output
 npm run js -- run      prog.js --whole --engine native   # the same, compiled whole: no node needed (--check compares)

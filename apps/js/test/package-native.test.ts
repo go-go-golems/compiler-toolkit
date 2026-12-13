@@ -106,3 +106,25 @@ test('derived classes retain the target, public accessors and super receiver', (
     try { new Broken(); } catch(e) { console.log(e.name); }
   `);
 });
+
+test('weak cache follows chains of live keys across copying collections and rehashes', () => {
+  compare(`
+    const a = {}, b = {}, first = new WeakMap(), next = new WeakMap();
+    const seen = new WeakSet([a, b]);
+    function connect(k) {
+      const other = {};
+      next.set(other, {value:42});
+      first.set(k, other);
+    }
+    connect(a);
+    const keep = [];
+    for (let i = 0; i < 12; i++) {
+      const k = {};
+      if (i % 2) keep.push(k);
+      first.set(k, {k, i});
+    }
+    console.log(next.get(first.get(a)).value, first.get(keep[3]).i);
+    console.log(seen.has(a), seen.delete(a), seen.has(a), seen.has(b), first.has(b));
+    try { seen.add(1); } catch(e) { console.log(e.name); }
+  `);
+});

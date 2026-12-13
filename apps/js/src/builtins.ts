@@ -138,6 +138,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
       { key: 'Date', value: { object: 'DateConstructor' }, attrs: DE },
       { key: 'Symbol', value: { object: 'SymbolConstructor' }, attrs: DE },
       { key: 'JSON', value: { object: 'JSONObject' }, attrs: DE },
+      ...['WeakMap', 'WeakSet'].map(key => ({ key, value: { object: key + 'Constructor' }, attrs: DE })),
       { key: 'Map', value: { object: 'MapConstructor' }, attrs: DE },
       { key: 'Set', value: { object: 'SetConstructor' }, attrs: DE },
       { key: 'Math', value: { object: 'MathObject' }, attrs: DE },
@@ -373,6 +374,18 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
   { name: 'IteratorPrototype', kind: 'object', prototype: 'ObjectPrototype', props: [method('@@iterator', 'IteratorPrototypeIterator', 0)] },
   { name: 'ArrayIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'ArrayIteratorPrototypeNext', 0), toStringTag('Array Iterator')] },
   { name: 'StringIteratorPrototype', kind: 'object', prototype: 'IteratorPrototype', props: [method('next', 'StringIteratorPrototypeNext', 0), toStringTag('String Iterator')] },
+  ...['WeakMap', 'WeakSet'].flatMap((name): BuiltinObject[] => {
+    const ctor = name + 'Constructor', prototype = name + 'Prototype';
+    return [
+      { name: ctor, kind: 'function', prototype: 'FunctionPrototype', fn: { builtin: ctor, length: 0, name },
+        props: [constant('prototype', { object: prototype })] },
+      { name: prototype, kind: 'object', prototype: 'ObjectPrototype', props: [
+        { key: 'constructor', value: { object: ctor }, attrs: DE }, toStringTag(name),
+        method('has', name + 'Has', 1), method('delete', name + 'Delete', 1),
+        ...(name === 'WeakMap' ? [method('get', 'WeakMapGet', 1), method('set', 'WeakMapSet', 2)] : [method('add', 'WeakSetAdd', 1)]),
+      ] },
+    ];
+  }),
   // CTK-JS-011's Map and Set (runtime/collections.rtq, design-doc/01 §4.3)
   {
     name: 'MapConstructor',
@@ -685,6 +698,8 @@ function installObjectModelMaps(image: Image): void {
   image.name('ArrayIteratorMap', image.map('JSArrayIterator', image.object('ArrayIteratorPrototype'), E, {}));
   image.name('StringIteratorMap', image.map('JSStringIterator', image.object('StringIteratorPrototype'), E, {}));
   image.name('RegExpStringIteratorMap', image.map('JSRegExpStringIterator', image.object('RegExpStringIteratorPrototype'), E, {}));
+  image.name('JSWeakMapMap', image.map('JSWeakMap', image.object('WeakMapPrototype'), E, {}));
+  image.name('JSWeakSetMap', image.map('JSWeakSet', image.object('WeakSetPrototype'), E, {}));
   image.name('JSMapMap', image.map('JSMap', image.object('MapPrototype'), E, {}));
   image.name('JSSetMap', image.map('JSSet', image.object('SetPrototype'), E, {}));
   image.name('MapIteratorMap', image.map('JSCollectionIterator', image.object('MapIteratorPrototype'), E, {}));

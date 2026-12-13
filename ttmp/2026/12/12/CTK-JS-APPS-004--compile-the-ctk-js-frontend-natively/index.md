@@ -1,7 +1,7 @@
 ---
 Title: Compile the CTK JS frontend natively
 Ticket: CTK-JS-APPS-004
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: Native CTK JS frontend.
-LastUpdated: 2026-12-12T23:26:03.991008233-05:00
+LastUpdated: 2026-12-12T23:44:21.638497531-05:00
 WhatFor: Application coverage on the native JS runtime.
 WhenToUse: Replaying the native workloads.
 ---

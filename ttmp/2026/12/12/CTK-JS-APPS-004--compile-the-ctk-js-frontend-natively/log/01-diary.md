@@ -117,3 +117,51 @@ Start in front/classes.ts then follow ClassBuilder, ClassConstruct, ClassInit an
 ### Technical details
 
 The internal constructor context stores body and derived flag at indices 2 and 3.
+
+## Step 3 — Keep live cache entries during copying and run the frontend
+
+The class changes are in `d970233`. The native driver now compiles the two inputs and verifies their ordered function keys.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Added WeakMap and WeakSet over shared collection storage and deferred tracing of the key/value pairs. Ran the actual APPS-002 frontend with a driver that supplies the original source texts.
+
+### Why
+
+The frontend caches AST shapes. The collector needs to copy live values without keeping an otherwise unreachable key alive through its own value.
+
+### What worked
+
+`batch bash "$A/07-test.sh" --test-name-pattern weak` passed with collection on every allocation. `batch bash "$P/00-run.sh" "../../$(basename $(dirname "$S"))/scripts/01-native.mjs" "$P" "$A"` returned 0. Native generated 47 and 671 keys in the expected order.
+
+### What didn't work
+
+`node --conditions=ctk-source apps/js/src/cli.ts rtq check` first reported `collections.rtq:38:20: expected '=', found ';'`. After initializing t it reported `collections.rtq:40:9: new EphemeronTable: EphemeronTable has more than one map, so give it (map: …)`. Adding the plain map in rtq/heap.ts fixed this. The check then passed. The first diary append hit `SyntaxError: Invalid left-hand side in assignment` in the command wrapper. Fixed its quoting.
+
+### What I learned
+
+The existing ordered table can use its forwarding slot as a GC link for weak tables because these have no iterators.
+
+### What was tricky to build
+
+A value can reach a key from another table, so keep scanning until the allocation frontier stops advancing.
+
+### What warrants a second pair of eyes
+
+Check forced collection during resize. The per-key forwarding logic assumes keys are object pointers.
+
+### What should be done in the future
+
+Apply the same class builder and weak storage to the TypeScript run.
+
+### Code review instructions
+
+Compare `sources/native.json` with APPS-002 self.json. Inspect ProcessWeakTables before changing the collection table format.
+
+### Technical details
+
+The compiler under test is the pinned JS frontend. Its output comparison covers bytecode-derived identities. Native linking still uses the external CTK compiler.

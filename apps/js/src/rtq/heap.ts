@@ -135,6 +135,7 @@ export const ROOT_MAPS: Readonly<Record<string, RootMap>> = {
   // CTK-JS-011's: symbols (one map for every symbol), Map's and Set's tables
   Symbol: plain('Symbol'),
   OrderedHashTable: plain('OrderedHashTable'),
+  EphemeronTable: plain('EphemeronTable'),
 };
 /** a root map's slot: a Map is 72 bytes with an i64 tagging */
 const MAP_SLOT = 72;

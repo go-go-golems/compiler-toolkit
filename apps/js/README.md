@@ -38,6 +38,8 @@ functions with instructions, constants and positions. The [translator](src/trans
   The standalone runtime provides `setTimeout(fn)` and `setTimeout(fn, 0, ...args)` for deferred work.
   It drains callbacks in insertion order after main returns. `clearTimeout(handle)` cancels a pending callback.
   Positive delays require a host clock scheduler and are unsupported in this runtime.
+  Source classes with ordinary public methods, identifier keys and no superclass can compile natively.
+  Fields, accessors, computed keys, private state, super references and resumable methods require the host path.
 
 ## Browser bundles
 

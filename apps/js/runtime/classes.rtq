@@ -1,0 +1,66 @@
+// The base-class subset of front/classes.ts. The factory owns the builder
+// state. Only the constructor and its methods escape to user code.
+extern macro BaseClassBuilderFunction(): JSFunction;
+extern macro BaseClassAddFunction(): JSFunction;
+extern macro BaseClassFinishFunction(): JSFunction;
+extern macro BaseClassConstructFunction(): JSFunction;
+extern macro ClassConstructorMap(): Map;
+extern macro ClassMethodMap(): Map;
+
+builtin JSBaseClassBuilder(): Object {
+  return BaseClassBuilderFunction();
+}
+
+// The regular Construct path allocates the receiver from the class prototype.
+// Slot 2 holds the source constructor, or undefined for an implicit constructor.
+transitioning builtin BaseClassConstruct(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  if (newTarget == UndefinedConstant()) deferred {
+    ThrowTypeError("Class constructor requires new");
+  }
+  const body: Object = UnsafeCast<JSFunction>(closure).context.objects[2];
+  if (body == UndefinedConstant()) {
+    return receiver;
+  }
+  const env: JSObject = AllocateEmptyObject();
+  DefineDataProperty(env, "target", newTarget, 0);
+  DefineDataProperty(env, "self", receiver, 0);
+  return CallFunction(body, env, UndefinedConstant(), argc, argv);
+}
+
+builtin BaseClassBuilder(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const name: String = UnsafeCast<String>(GetArgument(argc, argv, 2));
+  const code: int32 = BaseClassConstructFunction().code;
+  const info: SharedFunctionInfo = new SharedFunctionInfo{name: name, formalParameterCount: SmiTag(0), flags: 1, code: code, expectedProperties: 0};
+  const context: Context = AllocateContext(UndefinedConstant(), 3);
+  const ctor: JSFunction = CreateClosure(info, context);
+  ctor.map = ClassConstructorMap();
+  const state: JSObject = AllocateEmptyObject();
+  DefineDataProperty(state, "ctor", ctor, 0);
+  DefineDataProperty(state, "add", BaseClassAddFunction(), 0);
+  DefineDataProperty(state, "finish", BaseClassFinishFunction(), 0);
+  return state;
+}
+
+transitioning builtin BaseClassAdd(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  const ctor: JSFunction = UnsafeCast<JSFunction>(GetProperty(receiver, "ctor"));
+  const body: JSFunction = UnsafeCast<JSFunction>(GetArgument(argc, argv, 2));
+  if (GetArgument(argc, argv, 0) == "constructor") {
+    ctor.context.objects[2] = body;
+    ctor.shared.formalParameterCount = body.shared.formalParameterCount;
+  } else {
+    const key: String = Internalize(UnsafeCast<String>(GetArgument(argc, argv, 1)));
+    let holder: JSObject = ctor;
+    if (GetArgument(argc, argv, 3) != TrueConstant()) {
+      holder = UnsafeCast<JSObject>(FunctionPrototypeGet(ctor));
+    }
+    // The source closure is fresh and has never been exposed as a function.
+    body.map = ClassMethodMap();
+    DefineDataProperty(body, "name", key, ReadOnly() | DontEnum());
+    DefineDataProperty(holder, key, body, DontEnum());
+  }
+  return UndefinedConstant();
+}
+
+transitioning builtin BaseClassFinish(closure: Object, receiver: Object, newTarget: Object, argc: int32, argv: int32): Object {
+  return GetProperty(receiver, "ctor");
+}

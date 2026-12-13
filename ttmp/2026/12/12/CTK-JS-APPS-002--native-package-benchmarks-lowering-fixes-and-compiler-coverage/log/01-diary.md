@@ -215,3 +215,51 @@ See `whole.ts` region translation and the handler test.
 ### Technical details
 
 The partial result is preserved in `sources/markdown.handler.json`.
+
+## Step 5 — Implement native base classes
+
+The exception fix landed as `1a75159`. The compiler now accepts all 297 functions of Markdown-it and emits a native executable.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Carried the class subset through the existing class-builder constant and IR. Implemented its native builder, class maps and construction protocol. Preserved strict method receivers. Checked host class features and a GC-stressed native class.
+
+### Why
+
+Using an ordinary constructor plus enumerable prototype assignments would change reflection and allow constructing a method.
+
+### What worked
+
+`node --conditions=ctk-source apps/js/src/cli.ts rtq check` passed. `batch bash "$S/07-test.sh" --test-name-pattern "base class"` passed. `batch npm run check -w apps/js` passed. `batch node --conditions=ctk-source --test --test-name-pattern class apps/js/test/language.test.ts` passed five cases.
+
+### What didn't work
+
+`batch bash "$S/08-replay.sh" markdown` now compiles without rejection. The executable printed `uncaught ReferenceError: Uint16Array is not defined` and exited zero. The runner caught the mismatch. The source search `for f in apps/js/src/{front/*.ts,source,program,listing,bytecodes,decode,verify}.ts` used a doubled suffix and reported `zsh:1: no matches found: apps/js/src/front/*.ts.ts`. Corrected the glob to `front/*`.
+
+### What I learned
+
+The entities package prepares two typed tables before starting the actual render.
+
+### What was tricky to build
+
+The constructor wrapper must receive new.target and pass a receiver environment to the source function. Methods need a non-constructible map.
+
+### What warrants a second pair of eyes
+
+Base methods use a positive eligibility test. Complex class definitions stay with the host builder.
+
+### What should be done in the future
+
+Study the typed tables separately. Measure compiler coverage first.
+
+### Code review instructions
+
+See `front/classes.ts`, `runtime/classes.rtq`, `builtins.ts` and the class test. `sources/markdown.classes.json` records the new limit.
+
+### Technical details
+
+An exploratory `batch bash "$S/09-run.sh" work/probe.mjs` successfully executed the bundled source compiler inside CTK. It compiled a two-function program. The 490,991-character bundle had one refusal, `new.target (at 363049)` in an accidentally imported host class helper.

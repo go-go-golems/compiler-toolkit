@@ -39,6 +39,8 @@ export interface BuiltinObject {
   props: BuiltinProperty[];
 }
 
+// Internal function constants, only reachable through the class_builder operation.
+const CLASS_BUILTINS = ['BaseClassBuilder', 'BaseClassAdd', 'BaseClassFinish', 'BaseClassConstruct'];
 const DE = ATTR.dontEnum;
 const FROZEN = ATTR.readOnly | ATTR.dontEnum | ATTR.dontDelete;
 // a key `@@<name>` is the well-known symbol (image.ts), and a function under it is named `[Symbol.<name>]`
@@ -488,7 +490,7 @@ export const BUILTIN_OBJECTS: BuiltinObject[] = [
 
 /** the uniform builtins the table names: the rtq builtins a program's function table must hold */
 export function builtinFunctionNames(): string[] {
-  const names = new Set<string>();
+  const names = new Set<string>(CLASS_BUILTINS);
   for (const o of BUILTIN_OBJECTS) {
     if (o.fn) names.add(o.fn.builtin);
     for (const p of o.props) {
@@ -590,6 +592,7 @@ export function installBuiltins(image: Image): void {
   image.name('FunctionPrototypeHasInstanceFunction', fn('FunctionPrototypeHasInstance', 1, '[Symbol.hasInstance]'));
   image.name('ArrayPrototypeValuesFunction', fn('ArrayPrototypeValues', 0, 'values'));
   image.name('ArrayIteratorNextFunction', fn('ArrayIteratorPrototypeNext', 0, 'next'));
+  for (const builtin of CLASS_BUILTINS) image.name(builtin + 'Function', fn(builtin, 0, builtin));
   image.name('RegExpConstructorFunction', image.object('RegExpConstructor'));
 }
 
@@ -603,16 +606,19 @@ function installObjectModelMaps(image: Image): void {
   // (CTK-JS-007)
   image.name('SingleCharacterStrings', image.fixedArray(Array.from({ length: 256 }, (_, c) => image.string(String.fromCharCode(c)))));
   image.name('ObjectFunctionMap', image.map('JSObject', image.object('ObjectPrototype'), E, { inObject: 4 }));
-  image.name(
-    'FunctionMap',
-    image.map('JSFunction', image.object('FunctionPrototype'), MAP_BITS.callable | MAP_BITS.constructor | E, {
-      descriptors: [
-        { key: 'length', attrs: RO_DE, accessor: ACCESSOR.functionLength },
-        { key: 'name', attrs: RO_DE, accessor: ACCESSOR.functionName },
-        { key: 'prototype', attrs: ATTR.dontEnum | ATTR.dontDelete, accessor: ACCESSOR.functionPrototype },
+  const functionProps = [
+    { key: 'length', attrs: RO_DE, accessor: ACCESSOR.functionLength },
+    { key: 'name', attrs: RO_DE, accessor: ACCESSOR.functionName },
+  ];
+  const functionMap = (prototypeAttrs?: number) => image.map('JSFunction', image.object('FunctionPrototype'),
+    MAP_BITS.callable | E | (prototypeAttrs === undefined ? 0 : MAP_BITS.constructor), {
+      descriptors: prototypeAttrs === undefined ? functionProps : [
+        ...functionProps, { key: 'prototype', attrs: prototypeAttrs, accessor: ACCESSOR.functionPrototype },
       ],
-    }),
-  );
+    });
+  image.name('FunctionMap', functionMap(ATTR.dontEnum | ATTR.dontDelete));
+  image.name('ClassConstructorMap', functionMap(FROZEN));
+  image.name('ClassMethodMap', functionMap());
   const arrayMap = (kind: number) =>
     image.map('JSArray', image.object('ArrayPrototype'), E, { kind, descriptors: [{ key: 'length', attrs: ATTR.dontEnum | ATTR.dontDelete, accessor: ACCESSOR.arrayLength }] });
   // an array map per elements kind (CTK-JS-015 design-doc/01 §4.1), each with its transitions to the more general kinds

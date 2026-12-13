@@ -576,7 +576,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
     fnOut.set(igClosure, closure);
     // a sloppy function that uses `this` sees the global object for undefined and null (an OSR version's caller passes
     // it converted)
-    fnOut.set(igReceiver, !header && !strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
+    fnOut.set(igReceiver, !header && !strict && !f.meta.strict && igReceiver.uses.length ? b.runtime_call(receiver0, { builtin: 'ConvertReceiver' }) : receiver0);
     if (isDirect || header) declared.forEach((p, i) => fnOut.set(p, rest[i]));
     else declared.forEach((p, i) => fnOut.set(p, b.argument(argc, argv, { index: i })));
     // ign's argv parameter: only rest_args and arguments_object read it, from the call's argc and argv
@@ -953,6 +953,7 @@ function wholeFunction(tjs: ModuleOf<TjsIR>, f: AnyFn, strict: boolean, blockCon
       else if (k === 'ctx_new') set(call('AllocateContext', a(0), i32(v.attrs.slots < 0 ? blockContextLength : 2 + v.attrs.slots)));
       else if (k === 'ctx_get') set(b.load_context_slot(a(0), { depth: v.attrs.depth, slot: v.attrs.slot }));
       else if (k === 'ctx_set') call('StoreContextSlot', a(0), i32(v.attrs.depth), i32(v.attrs.slot), a(1));
+      else if (k === 'class_builder' && v.attrs.baseMethods) set(call('JSBaseClassBuilder'));
       else if (k === 'closure') set(b.create_closure(a(0), { target: v.attrs.target }));
       // ---- objects (CTK-JS-004 design-doc/01 §5)
       else if (k === 'new_object') set(access.ics && !v.attrs.null_proto ? speculativeObject(b.empty_object()) : call('JSNewObject', i32(v.attrs.null_proto ? 1 : 0)));

@@ -45,3 +45,21 @@ test('handler sees the old double on a failed call and the new integer on a fail
     console.log(read(null), read(f));
   `);
 });
+
+test('base class construction, method receivers and non-enumerable descriptors', () => {
+  compare(`
+    class Box {
+      constructor(value) { this.value = value; this.target = new.target; }
+      getValue() { return this.value; }
+      static make(v) { return new Box(v); }
+    }
+    const b = Box.make(42);
+    console.log(b.getValue(), b.target === Box, b instanceof Box, b.constructor === Box);
+    console.log(Box.name, Box.length, Box.make.name, b.getValue.name, 'prototype' in Box.make);
+    console.log(Object.keys(Box.prototype).length, Object.getOwnPropertyDescriptor(Box, 'prototype').writable);
+    try { Box(); } catch (e) { console.log(e.name); }
+    try { new b.getValue(); } catch (e) { console.log(e.name); }
+    class Empty {}
+    console.log(new Empty() instanceof Empty);
+  `);
+});

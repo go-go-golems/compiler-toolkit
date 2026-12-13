@@ -1,7 +1,7 @@
 // Normalize class syntax before scope allocation. Synthetic names contain NUL,
 // which cannot occur in a JavaScript identifier. Original body offsets survive.
 type Node = { type: string; start: number; end: number; [key: string]: any };
-type Scope = { state: string; stat: boolean; ctor: boolean; privateNames: Map<string, string> };
+type Scope = { builder: Node; state: string; stat: boolean; ctor: boolean; privateNames: Map<string, string> };
 const node = (at: Node, type: string, fields: object = {}): Node => ({ start: at.start, end: at.end, type, ...fields });
 const id = (at: Node, name: string) => node(at, 'Identifier', { name });
 const lit = (at: Node, value: unknown) => node(at, 'Literal', { value });
@@ -29,6 +29,7 @@ export function lowerClasses(n: Node, scope?: Scope, asCall = false): Node {
       return call(prop(id(n, owner), 'has'), [lowerClasses(n.right, scope), lit(n, n.left.name)]);
     }
     if (n.type === 'MemberExpression' && (n.object.type === 'Super' || n.property.type === 'PrivateIdentifier')) {
+      scope.builder.baseMethods = false; // requires the full reference protocol
       const hidden = n.property.type === 'PrivateIdentifier';
       const owner = hidden ? scope.privateNames.get(n.property.name)! : scope.state;
       const key = n.computed ? lowerClasses(n.property, scope) : lit(n, n.property.name);
@@ -58,14 +59,20 @@ function lowerClass(n: Node, outer?: Scope): Node {
   const members: Node[] = n.body.body;
   for (const m of members) if (m.key?.type === 'PrivateIdentifier') privateNames.set(m.key.name, state);
   const className = lit(n, name === '\0default' ? 'default' : name);
-  const build = call(node(n, 'ClassBuilder'), [id(n, base), lit(n, !!n.superClass), className]);
+  // The standalone runtime implements the existing builder protocol for ordinary base classes.
+  // Leave richer definitions on the host path, including any super references found in a body.
+  const baseMethods = !n.superClass && members.every(m =>
+    m.type === 'MethodDefinition' && !m.computed && m.key.type === 'Identifier' &&
+    (m.kind === 'method' || m.kind === 'constructor') && !m.value.async && !m.value.generator);
+  const builder = node(n, 'ClassBuilder', { baseMethods });
+  const build = call(builder, [id(n, base), lit(n, !!n.superClass), className]);
   const body = [declaration(n, 'const', state, build)];
   for (const m of members) {
     const block = m.type === 'StaticBlock';
     const kind = block ? 'block' : m.type === 'PropertyDefinition' ? 'field' : m.kind;
     const stat = block || !!m.static;
     const hidden = m.key?.type === 'PrivateIdentifier';
-    const scope = { state, stat, ctor: kind === 'constructor', privateNames };
+    const scope = { builder, state, stat, ctor: kind === 'constructor', privateNames };
     const key = m.computed ? lowerClasses(m.key, outer) : lit(m, block ? '' : m.key.name ?? m.key.value);
     let fn: Node;
     if (kind === 'field' || block) {

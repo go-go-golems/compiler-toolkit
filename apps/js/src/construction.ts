@@ -107,6 +107,11 @@ const copies = tk.pass('construction-copy').rules(
     .to(({ o, k, v }, b) => b.copy(o, k, v)),
 );
 
+// ConstructionStore masks the string hash, so the table must be a power of two.
+// For the ten driver keys, 4/8/16/32 slots distinguish 4/7/9/9 buckets (CTK-JS-047).
+// This is independent of the number of maps at an ordinary fixed-name store.
+const COPY_SLOTS = 16;
+
 /** Extract the dependency graph of assignments on one real object. The
  * graph takes a parameter per store's RHS and one per distinct key. Only
  * the private prefix above may coalesce writes or forward a field read. */
@@ -139,7 +144,7 @@ function selectAssignments(object: AnyValue, entries: number, kinds: number): nu
       throw new Error('invalid construction key projection');
     store.replaceWith(b => {
       if (store.loc) b.loc(store.loc.where, store.loc.text);
-      return b.construction_store(...store.args, { entries: entries * entries });
+      return b.construction_store(...store.args, { entries: COPY_SLOTS });
     });
   }
   let changed = selected.length;

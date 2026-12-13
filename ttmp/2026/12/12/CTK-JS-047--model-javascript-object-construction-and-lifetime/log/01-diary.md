@@ -176,3 +176,51 @@ Trace compileWhole to selectConstruction and then ConstructionStore. Read the re
 ### Technical details
 
 The benchmark uses the same iteration option, the same bundle and the same profile as the 045 and 046 snapshots.
+
+## Step 4 — Measure the projected writes and make the hash table size explicit
+
+**Commit (code)** 311a698. The 200-render instruction count fell by 201,259,098. A review of the sizing decision found that tying the mask width to named polymorphism would let a future named-cache change silently alter the dynamic site's hashing.
+
+### Prompt Context
+
+See step 1. Verify the outcome for the optimized application as well as the isolated test.
+
+### What I did
+
+Ran `batch bash "$A/scripts/01-count.sh" 311a698 "$C"` with the 045 script and 047 destination. Inspected source sites 107, 111, 144, 186 and 201. Recomputed the static low bits from `ComputeHashField` for all names in the driver. Checked in the small table and named the independent power-of-two constant COPY_SLOTS.
+
+### Why
+
+The dynamic table uses a mask. Ordinary named inline caches count receiver variants. Those two parameters have different purposes. The original square of four and the explicit sixteen reserve exactly the same number of entries.
+
+### What worked
+
+The workload matched Node. The pass selected six stores in the compiler graph. At 111 the measured assignment split into 360,800 construction calls and 40,000 general calls. For named assignments the direct StoreICMiss count reached 120,402 across the two sites. This is not necessarily the number of uncached assignments.
+
+### What didn't work
+
+The first static sample reported nine names and eight occupied slots at width sixteen. It omitted the outer page argument `items`. Including that argument gave ten and nine. The corrected design and sources/key-slots.tsv distinguish the sample from an executed hit-rate measurement. No further command failures.
+
+### What I learned
+
+The direct computed-key call accounts for only part of the instruction improvement. The named sites are important. Ordinary array work at 186 is unchanged. Do not add inline helper deltas to the total and count them again.
+
+### What was tricky to build
+
+The second named path spends most calls outside the inline first entry. The existing helper probes the remaining entries. Interpreting its name as proof of an uncached transition would be incorrect.
+
+### What warrants a second pair of eyes
+
+Review the collision test and the assumption that sixteen slots is a sensible memory cost for other iteration copies. The existing hash sample is a justification for this workload only.
+
+### What should be done in the future
+
+Study measured collision and transition frequencies before changing the replacement policy.
+
+### Code review instructions
+
+Read the two 046/047 count files side by side and the static key table. An isolated native check after the sizing clarification used `batch env TMPDIR=<absolute 045 scripts/work> node --conditions=ctk-source --test --test-concurrency=1 --test-name-pattern='copies guard|enumeration rechecks' apps/js/test/construction.test.ts apps/js/test/ssr-enumeration.test.ts`. Both tests passed.
+
+### Technical details
+
+Whole-program instructions were 8,131,401,067 before and 7,930,141,969 after. The static bucket counts for 4, 8, 16 and 32 entries are 4, 7, 9 and 9.

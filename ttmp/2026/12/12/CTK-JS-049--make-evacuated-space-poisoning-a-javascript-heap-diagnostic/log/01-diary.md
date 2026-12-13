@@ -238,3 +238,54 @@ Review the small change in `apps/js/runtime/gc.rtq` first. In `gc.test.ts` compa
 ### Technical details
 
 Each collection uses the saved source bounds. In the ordinary case the only object's header changes on evacuation. The memory check looks eight bytes past that header's address. The first and second payload values are exactly representable in binary floating point.
+
+## Step 5 — Measure the committed runtime
+
+I used the same archived-frontend build and native Callgrind harness as Step 2. The only executable runtime change is the predicate around the fill. No broad suite, gate request or scheduled timing was submitted.
+
+### Prompt Context
+
+See Step 1. **Commit (code)** `c5aeeef` — “CTK-JS-049: poison evacuated JS heap space only during verification or stress”.
+
+### What I did
+
+- Ran `batch bash "$A/scripts/01-count.sh" c5aeeef "$T"` with the Step 2 paths. The input script verified the bundle and profile hashes before building.
+- Inspected `git diff 3fc372c..c5aeeef -- apps/js/runtime/gc.rtq` to check the location of the condition and the independent capacity and allocation-limit updates.
+
+### Why
+
+The baseline and candidate start from the same branch and use the same input and host. The existing SSR harness checks the benchmark's output directly and includes the native host in the total.
+
+### What worked
+
+Valgrind 3.22.0 reported `I   refs:      7,464,570,229`. The output matched Node 22.23.5 (`51078 891038458`) and the native object remained 3,645,360 bytes. The counts for all six selections agreed with the baseline. The saved list of 43 selected operations and all 14 observed call counts agreed too.
+
+### What didn't work
+
+No count or output mismatch. This harness retains an excerpt of JS call sites and the whole-program count. It does not emit every runtime edge. The 111 fills are historical evidence from 044, not an independent recount here.
+
+### What I learned
+
+The saving is 465,571,740 Ir, or 5.870913% of the pre-change count. It exceeds the 044 inclusive edge by 555 Ir. The agreement makes the hypothesis credible without needing another profile. The residual is too small to warrant another experiment and cannot be assigned to a specific instruction with these records.
+
+### What was tricky to build
+
+The recorded JS call at `retryNode#2bd39b956f0b@112 JSAllocateArrayLiteral` fell from 212,148,156 to 124,067,016 inclusive Ir despite still running 451,600 times. This is the only saved call row whose cost changed. Descendant work charged to an allocation can change without removing the allocation. The 88,081,140 Ir difference is part of the 465,571,740 Ir total.
+
+### What warrants a second pair of eyes
+
+Keep the default-mode stale-reference trade-off visible when interpreting the result. Neither peak heap usage nor elapsed time is measured in this experiment.
+
+### What should be done in the future
+
+The coordinator can use `3fc372c` and `c5aeeef` for matched wall-clock measurements. There is no timing request from this ticket.
+
+### Code review instructions
+
+Compare `sources/before.json` and `sources/count.json` in this ticket. The same comparison can be made in a scratch directory with the guide's Section 7 commands, substituting `c5aeeef` for HEAD. Review `git diff 3fc372c c5aeeef -- apps/js` for the implementation and tests.
+
+### Technical details
+
+The bundle SHA-256 was `817d8a8a1d82d2a1f7ba88669b5ae41f3419709f04512c5b3b5d67cf1a8083f0`. The profile SHA-256 was `ba198dd43ecd7e0033401c99d674604c9ea2a81cabd337c866f38826221acb13`. The selection counts were strings 1, dispatch 3, iteration 34, construction 6, scan 1 and output 1. Both captures used the same five explicitly enabled experiments. Construction is selected by iteration.
+
+`docmgr ticket close --ticket CTK-JS-049` marked the index complete, and `docmgr doctor --ticket CTK-JS-049 --stale-after 30` passed. Verified relative links and code fences in the index, guide and diary, all task checkboxes and the JSON arithmetic. `git diff --exit-code 9630881 -- "$D"` confirmed that the delivered design remains unchanged.

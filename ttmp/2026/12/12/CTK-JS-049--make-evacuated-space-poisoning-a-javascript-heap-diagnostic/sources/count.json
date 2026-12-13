@@ -1,0 +1,478 @@
+{
+  "rev": "c5aeeefae2d1a7f182b161251f9606b75eaea65a",
+  "stdout": "51078 891038458",
+  "instructions": 7464570229,
+  "bytes": 3645360,
+  "selected": {
+    "strings": 1,
+    "dispatch": 3,
+    "iteration": 34,
+    "construction": 6,
+    "scan": 1,
+    "output": 1
+  },
+  "calls": {
+    "exports.createElement#2cf627f96817@107 LoadField": {
+      "calls": 360800,
+      "inclusiveIr": 10102400
+    },
+    "exports.createElement#2cf627f96817@111 ConstructionStore": {
+      "calls": 360800,
+      "inclusiveIr": 231452407
+    },
+    "exports.createElement#2cf627f96817@111 JSSetKeyed": {
+      "calls": 40000,
+      "inclusiveIr": 35481534
+    },
+    "exports.createElement#2cf627f96817@107 JSGetKeyed": {
+      "calls": 40000,
+      "inclusiveIr": 13520000
+    },
+    "exports.createElement#2cf627f96817@201 StoreICMiss": {
+      "calls": 80201,
+      "inclusiveIr": 11551109
+    },
+    "exports.createElement#2cf627f96817@186 JSSetKeyed": {
+      "calls": 280800,
+      "inclusiveIr": 141030000
+    },
+    "exports.createElement#2cf627f96817@144 StoreICMiss": {
+      "calls": 40201,
+      "inclusiveIr": 5192780
+    },
+    "retryNode#2bd39b956f0b@112 JSAllocateArrayLiteral": {
+      "calls": 451600,
+      "inclusiveIr": 124067016
+    },
+    "retryNode#2bd39b956f0b@125 JSStoreLiteralElement": {
+      "calls": 451600,
+      "inclusiveIr": 11290000
+    },
+    "retryNode#2bd39b956f0b@135 JSStoreLiteralElement": {
+      "calls": 451600,
+      "inclusiveIr": 11290000
+    },
+    "retryNode#2bd39b956f0b@145 JSStoreLiteralElement": {
+      "calls": 451600,
+      "inclusiveIr": 11290000
+    },
+    "retryNode#2bd39b956f0b@121 LoadICMiss": {
+      "calls": 1,
+      "inclusiveIr": 746
+    },
+    "flushSubtree#850938a186ba@273 FunctionContext": {
+      "calls": 2596200,
+      "inclusiveIr": 7788600
+    },
+    "flushSubtree#850938a186ba@262 FillMapCell": {
+      "calls": 1,
+      "inclusiveIr": 283
+    }
+  },
+  "operations": [
+    [
+      "exports.createElement#2cf627f96817@107",
+      "b105",
+      "iteration_load",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "tagged"
+      ]
+    ],
+    [
+      "exports.createElement#2cf627f96817@111",
+      "b105",
+      "construction_store",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "tagged"
+      ]
+    ],
+    [
+      "exports.createElement#2cf627f96817@111",
+      "b105",
+      "jump",
+      "",
+      []
+    ],
+    [
+      "exports.createElement#2cf627f96817@201",
+      "b199",
+      "string_constant",
+      "",
+      []
+    ],
+    [
+      "exports.createElement#2cf627f96817@201",
+      "b199",
+      "named_store",
+      "",
+      [
+        "tagged",
+        "tagged"
+      ]
+    ],
+    [
+      "exports.createElement#2cf627f96817@201",
+      "b199",
+      "jump",
+      "",
+      []
+    ],
+    [
+      "exports.createElement#2cf627f96817@186",
+      "b178",
+      "keyed_store",
+      "",
+      [
+        "tagged",
+        "int32",
+        "tagged"
+      ]
+    ],
+    [
+      "exports.createElement#2cf627f96817@144",
+      "b142",
+      "string_constant",
+      "",
+      []
+    ],
+    [
+      "exports.createElement#2cf627f96817@144",
+      "b142",
+      "named_store",
+      "",
+      [
+        "tagged",
+        "tagged"
+      ]
+    ],
+    [
+      "retryNode#2bd39b956f0b@112",
+      "b111",
+      "int32_constant",
+      "",
+      []
+    ],
+    [
+      "retryNode#2bd39b956f0b@112",
+      "b111",
+      "int32_constant",
+      "",
+      []
+    ],
+    [
+      "retryNode#2bd39b956f0b@112",
+      "b111",
+      "runtime_call",
+      "JSAllocateArrayLiteral",
+      [
+        "int32",
+        "int32"
+      ]
+    ],
+    [
+      "retryNode#2bd39b956f0b@121",
+      "b111",
+      "named_load",
+      "",
+      [
+        "tagged"
+      ]
+    ],
+    [
+      "retryNode#2bd39b956f0b@125",
+      "b111",
+      "int32_constant",
+      "",
+      []
+    ],
+    [
+      "retryNode#2bd39b956f0b@125",
+      "b111",
+      "runtime_call",
+      "JSStoreLiteralElement",
+      [
+        "tagged",
+        "int32",
+        "tagged"
+      ]
+    ],
+    [
+      "retryNode#2bd39b956f0b@135",
+      "b111",
+      "int32_constant",
+      "",
+      []
+    ],
+    [
+      "retryNode#2bd39b956f0b@135",
+      "b111",
+      "runtime_call",
+      "JSStoreLiteralElement",
+      [
+        "tagged",
+        "int32",
+        "tagged"
+      ]
+    ],
+    [
+      "retryNode#2bd39b956f0b@145",
+      "b111",
+      "int32_constant",
+      "",
+      []
+    ],
+    [
+      "retryNode#2bd39b956f0b@145",
+      "b111",
+      "runtime_call",
+      "JSStoreLiteralElement",
+      [
+        "tagged",
+        "int32",
+        "tagged"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@250",
+      "b250",
+      "bailout_state",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "float64"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@250",
+      "b250",
+      "named_load",
+      "",
+      [
+        "tagged",
+        "frame"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@250",
+      "b250",
+      "bailout_state",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "float64",
+        "tagged"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@250",
+      "b250",
+      "untag_float64",
+      "",
+      [
+        "tagged",
+        "frame"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@254",
+      "b250",
+      "int32_constant",
+      "",
+      []
+    ],
+    [
+      "flushSubtree#850938a186ba@254",
+      "b250",
+      "int32_to_float64",
+      "",
+      [
+        "int32"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@254",
+      "b250",
+      "float64_sub",
+      "",
+      [
+        "float64",
+        "float64"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@257",
+      "b250",
+      "float64_lt",
+      "",
+      [
+        "float64",
+        "float64"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@262",
+      "b262",
+      "bailout_state",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "float64"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@262",
+      "b262",
+      "check_maps",
+      "",
+      [
+        "tagged",
+        "frame"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@262",
+      "b262",
+      "load_field",
+      "",
+      [
+        "tagged"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@269",
+      "b262",
+      "bailout_state",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "float64",
+        "tagged"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@269",
+      "b262",
+      "keyed_load",
+      "",
+      [
+        "tagged",
+        "int32",
+        "frame"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@273",
+      "b262",
+      "closure_is",
+      "",
+      [
+        "tagged"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@273",
+      "b262",
+      "br",
+      "",
+      [
+        "bit"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@273",
+      "not_target'",
+      "bailout_state",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "float64",
+        "tagged",
+        "tagged"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@273",
+      "not_target'",
+      "deopt",
+      "",
+      [
+        "frame"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@273",
+      "call_target'.r41",
+      "jump",
+      "",
+      [
+        "bit"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@280",
+      "called'",
+      "bailout_state",
+      "",
+      [
+        "tagged",
+        "tagged",
+        "float64"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@280",
+      "called'",
+      "int32_constant",
+      "",
+      []
+    ],
+    [
+      "flushSubtree#850938a186ba@280",
+      "called'",
+      "checked_int32_add",
+      "",
+      [
+        "int32",
+        "int32",
+        "frame"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@283",
+      "called'",
+      "jump",
+      "",
+      [
+        "int32"
+      ]
+    ],
+    [
+      "flushSubtree#850938a186ba@280",
+      "resume22.s4",
+      "float64_constant",
+      "",
+      []
+    ],
+    [
+      "flushSubtree#850938a186ba@280",
+      "resume22.s4",
+      "float64_add",
+      "",
+      [
+        "float64",
+        "float64"
+      ]
+    ]
+  ]
+}

@@ -19,3 +19,7 @@ Added the shared JS native producer, browser host and Node capture command. The 
 ## 2026-12-13
 
 8d6f29f added read-only inspection. Exercised live compilation through RV32, x64 and AArch64 on both page origins with Chromium.
+
+## 2026-12-13
+
+48cffdb added live native controls. The IR view now aligns results and opcodes and displays recorded origins in Lineage. The browser verified the geometry for HTTP and local files.

@@ -1,0 +1,29 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 53-pipeline.local.ts -> ttmp/2026/12/13/CTK-WB-002--javascript-pipeline-inspection-through-native-assembly/gate/53-pipeline.ts, 60-inputs.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 83da1d8e4744c3c1 (HEAD 48cffdb + changes): 5 demands, 5 items before listing
+  required    test/packages/workbench             x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    browser/js                          x64
+  required    browser/c                           x64
+  --suites leaves out test/apps/elixir, test/apps/js, test/apps/workbench, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 16 items, expected about 6 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+[1:00] r1: 2 of 16 items have an outcome; about 5 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 15 of 16 items have an outcome; about 4 min more (configured times: no run of these suites measured yet)
+FAIL  test main (r1) on tree 83da1d8e4744c3c1 after 2:11: 16 items, 16 run, 0 shared, 0 already proven
+  narrowed to --suites browser/js,browser/c,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config 8833d0476a7b; this checkout is tree 863c5a3ca2c58122)
+pass  test/packages/workbench @x64         laptop    checks-off 15, checks-on 15
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+FAIL  browser/js @x64                      laptop    ok 0 (1 failed)
+      browser/js on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/bbd972-j5/log
+      browser/js/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  browser/c @x64                       laptop    ok 1
+ledger: 16 required items: 15 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     browser/js @x64  browser/js  [j5]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 browser/js@x64
+exit=1

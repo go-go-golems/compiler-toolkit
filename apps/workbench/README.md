@@ -12,9 +12,24 @@ npm run smoke -w apps/workbench -- --js
 Open `apps/workbench/dist/workbench-js.html` directly, or use `/workbench-js.html` on the local server below. The JS build needs no C libraries or project downloads.
 
 1. Compile **Twice**. Open **Output** and hover over an instruction to see operand types and implicit accumulator use. Click a mapped instruction to jump to the source.
-2. Open **IR** and select a value for Ign lineage. Pin the snapshot, edit the function and compile. Choose **diff** to compare against the pin. Unpin to compare steps within a compilation. Changing projects drops the pin.
-3. **Run** returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
-4. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules compile all files in the project. **Diagnostics** is available through the dock's + menu or About. Refused functions appear there even if the rest of the file compiled.
+2. In **Settings** enable **Profile once** for this trusted example and click **Inspect RV32**. The compiler worker executes the entry to collect feedback and opens IR and Output. Leave profiling off to compile without executing the program. **Cancel** terminates the compiler worker. The next compile starts a fresh one.
+3. In **IR** choose `twice`. Open **Passes** and select `ign/translate`. Step forward with ▶, which skips unchanged passes. Follow the addition through Ign (`add`), TJS (`float64_add`), Mid (`f64.add`), RV32 legalization (the `__adddf3` helper) and instruction selection. Click a value to see its recorded origins, uses and source in **Lineage**. **CFG** follows the current step. Each stage only shows links the compiler actually recorded.
+4. **Output** jumps to the selected function's assembly, following its direct entry where available. Switch the header to **x86-64** or **AArch64** to compare backends. Select **Bytecode** to go back to the frontend. Open **Layout → Compiler** for side-by-side views. Pin a Mid snapshot, turn off **Optimize Mid** in Settings and inspect again. Choose **diff** at another Mid step to compare with the pin. Unpin to compare neighboring snapshots. Changing projects drops the pin.
+5. **Run** uses Ign regardless of the displayed assembly. Twice returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
+6. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules compile all files in the project. **Diagnostics** is available through the dock's + menu or About. Refused functions appear there even if the rest of the file compiled.
+
+Native inspection accepts small function bodies and scripts supported by the JS whole-program compiler. Linked modules use bytecode and Ign. The browser skips object-shape feedback when it cannot distinguish a Proxy safely. For Node feedback or a lighter viewing session, import a saved trace.
+
+### Open a Node capture
+
+```sh
+npm run capture -w apps/workbench -- :twice dist/twice.json --train
+npm run capture -w apps/workbench -- ./input.js dist/example.json --script --fn main --target a64 --no-opt
+```
+
+Paths are relative to `apps/workbench`. Choose a new output file. Target ids are `rv32` (default), `x64` and `a64`. Omit `--script` for a function body. Repeat `--fn` to select functions. By default the command traces `twice` in the built-in example or the project's functions in an input file. `--train` runs trusted input to collect a profile. `--no-opt` skips the Mid optimizer. The backends still perform required lowering.
+
+In **Settings → Import trace…** select the JSON file. It includes source and both listings, so share it as you would the source. The page accepts `ctk-js-workbench/1` up to 20 MiB. The trace is read-only and lives in memory. Reopen a project in the header to resume editing.
 
 Use trusted examples supported by `@go-go-golems/ctk-js/browser`. A worker keeps the page responsive. It provides no security sandbox. The terminal displays the function result or serializable module exports. A module parse error can have a local offset with no filename, so the page will leave that diagnostic unlinked.
 

@@ -50,6 +50,14 @@ Use the JS package's own entry for whole compilation. Bundle the existing ordere
 
 Inspect Twice on disk and over HTTP. Compare two optimization settings, switch targets, inspect a changed pass and a value's source, and verify that Run is independent of the listing. Capture a Node result and load it in the page without invoking the compiler. Exercise malformed captures and returning to the original project. Check the module and C paths, Node-only profiling, and both checks modes through the gate. Record commands, failures and commit boundaries in [the diary](../log/01-implementation-diary.md).
 
+## Decisions after implementation
+
+A standalone Twice JSON file measured about 3.13 MB on RV32, 2.53 MB on x64 and 2.60 MB on AArch64. A single JSON file with plain text and structured snapshots worked with the existing virtual listings. Chunk loading would complicate navigation. Limit uploads to 20 MiB before reading, rounding up the measured 20,150,095 bytes of the already supported full C download to a whole MiB. This bounds the input alone. Prefer loading the JSON on smaller machines. The multi-target Chromium exercise peaked around 1.3 GiB per renderer, versus about 220 MiB for a session including capture import and no native compilation.
+
+Save the optimizer flag with the project. Apply profiling as a one-shot compiler override when the user explicitly clicks Inspect with Profile once checked. Persisting that choice could execute changed source later. The output cache lives until the next compile and lets a second backend reuse typed lowering and optimization. A module project only offers Bytecode.
+
+The user also pointed to QJS Bench's listings. The archive's `web-src/assemble.py` credits Form Skate for its visual language. It bundles a separate dock and two patched QuickJS Wasm engines. This work keeps the IR Workbench-derived shell. Prefer the existing virtual list, measure result and opcode columns from the current snapshot, and emphasize opcode families. A plain syntax highlighter could not align values with result-free instructions. Retain the original strings for diffing and use only toolkit-recorded origins for the operation sequence. QuickJS's pass alignment infers matches between opcode streams. There is no need for that approximation when the toolkit already supplies value provenance.
+
 ## Later
 
 - RV32 execution requires a runtime host and its own correctness gate.

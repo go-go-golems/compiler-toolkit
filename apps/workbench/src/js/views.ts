@@ -39,13 +39,15 @@ export function jsViews(wb: Workbench): Record<string, View> {
           <p class="note" data-help></p>
           <label>Trace functions (* for all)<input class="filter" name="trace" value="${esc(c.trace.join(' '))}"></label>
           <button class="btn sm" data-saverun>Save and compile</button>
-          <div data-native>
+        </div>
+        <div class="block saveform settings" data-native>
             <header><h2>Native assembly</h2></header>
             <label class="inline"><input type="checkbox" name="optimize" ${c.optimize !== false ? 'checked' : ''}> Optimize Mid</label>
             <label class="inline"><input type="checkbox" name="train"> Profile once</label>
             <p class="note">Profiling runs the entry in the compiler worker. Use trusted code only. Run always uses Ign.</p>
             <button class="btn primary sm" data-inspect>Inspect ${isNative(S.target) ? nativeNames[S.target] : 'RV32'}</button>
-          </div>
+        </div>
+        <div class="block">
           <p class="note">Pin a function in IR, change the source or mode and compile. Use diff to compare with the pinned function.</p>
           ${load}
         </div></div></div>`;

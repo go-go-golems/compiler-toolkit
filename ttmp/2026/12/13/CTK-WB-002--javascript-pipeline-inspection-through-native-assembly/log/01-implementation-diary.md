@@ -8,7 +8,15 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/workbench/build/smoke.ts
+      Note: Live and imported trace checks
+    - Path: repo://apps/workbench/src/js/decode.ts
+      Note: Data-only validation
+    - Path: repo://apps/workbench/src/js/pipeline.ts
+      Note: Native lowering and function identity
+    - Path: repo://packages/workbench/src/page/instruction.ts
+      Note: Aligned IR and value origins
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T11:57:57.709172436-05:00
@@ -213,3 +221,59 @@ Read `apps/workbench/src/js/views.ts`, `page.ts`, `Workbench.compile` and `build
 ### Technical details
 
 The worker with all three backends was 1,746,140 bytes before compression. The complete live1 HTML was 804,668 bytes. Browser tests use a fresh Chromium profile on each origin.
+
+## Step 5. Compare the downloaded QuickJS tool and refine the IR listing
+
+Live inspection landed in `48cffdb`. During verification the user asked:
+
+> can you look at ~/Downloads/qjs-bench-workspace.zip . Is that our workbench already? or does it just look similar? what do you think of it
+
+> i like the visual look of the IR listings and such, i think. whta do you think?
+
+> ok
+
+I treated this as direction for a small, separately reviewable listing refinement.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Read archive members with Python zipfile, without executing bundled Wasm or scripts. Compared the design note and dock with our page and with the original IR Workbench. Added function-specific result and mnemonic columns to our virtual list, opcode colors and a compact operation trail above the existing provenance table.
+
+### Why
+
+Aligned instructions make calls and branches easy to find. Our existing trace rows already supply an ordered chain. The page should not guess identity from text matches or SSA numbers.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites browser/js,test/apps/workbench,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench` passed before the listing change, including cancel during native generation. The app reported 22 tests in both modes. After the listing change the shared package reported 15 in both modes. C smoke passed. The new JS smoke initially caught a layout discrepancy.
+
+### What didn't work
+
+The ZIP scan initially prefixed already qualified names, producing `KeyError: "There is no item named 'qjs-bench/qjs-bench/' in the archive"`. Repeated with `z.read(n)` on full names. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites browser/js,browser/c,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench` reported `FAIL served: profiled RV32, aligned IR, opcode trail, Mid passes, CFG, historical lineage and assembly jump` and the equivalent file result. `--suites task/listing` measured 318.28125 CSS pixels with results and 318.265625 without, a 1/64 pixel difference.
+
+### What I learned
+
+The ZIP credits Form Skate. It has a second runtime for replay, an eight-byte opcode log, and a pass comparison based on longest common subsequences. Searching all its non-Wasm members for the toolkit or package names returned no matches. The shared dock here was ported from IR Workbench.
+
+### What was tricky to build
+
+Using min-width let glyph rounding change the result column. Switching to the measured width for both columns puts each opcode at a common origin. The strict equality check stays in place. The trail only shows recorded edges. After RV32 legalization a value may retain a source position without a chain to every earlier IR.
+
+### What warrants a second pair of eyes
+
+Review custom instruction formatting, HTML escaping, visibility of long operands and the source positions in [the screenshot](../sources/listing.png).
+
+### What should be done in the future
+
+Watch memory consumption when extending profiling to larger programs. Keep runtime replay out of this ticket.
+
+### Code review instructions
+
+See `packages/workbench/src/page/instruction.ts`, the IR and Lineage views, `ui.test.ts` and the Chromium geometry check. The test minima follow observed passes. Only the two workbench rows were staged in the gate configuration.
+
+### Technical details
+
+`npm run -s gate -- link` with the WB-001 browser and WB-002 pipeline scripts installs local-only suites. `task/listing` opens a built HTML page, prints measured offsets and captures the current layout through CDP. `xdg-open` returned success for the updated local JS workbench on Twice.

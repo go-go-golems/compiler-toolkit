@@ -1,6 +1,7 @@
 import type { FnStep, IRSnapshot, Stage } from '../adapter.ts';
 import { diffLines, diffStats } from '../diff.ts';
 import type { View } from './dock.ts';
+import { instructionListing, operationTrail } from './instruction.ts';
 import { highlight } from './md.ts';
 import { esc, ms } from './ui.ts';
 import { VList } from './vlist.ts';
@@ -15,7 +16,7 @@ export function traceViews(wb: Workbench): Record<string, View> {
   V.passes = {
     title: 'Passes',
     on: ['compile', 'output', 'fn', 'step'],
-    count: () => (S.summary ? S.summary.trace.stages.length : ''),
+    count: () => S.summary ? S.summary.trace.stages.length + (S.outputs.get(S.target)?.trace.stages.length ?? 0) : '',
     render(el) {
       if (!needProject(wb, el)) return;
       const sum = S.summary;
@@ -113,12 +114,13 @@ export function traceViews(wb: Workbench): Record<string, View> {
           prev.snap.lines.map(l => l.text),
           snap.lines.map(l => l.text),
         );
+        const render = instructionListing(d.map(line => line.text));
         const st = diffStats(d);
         el.innerHTML = `<div class="tabbody col">${head}${note.replace('</div>', ` · <span class="good">+${st.added}</span> <span class="bad">−${st.removed}</span></div>`)}<div class="vlhost"></div></div>`;
         const firstChange = d.findIndex(o => o.op !== '=');
         irList = new VList(el.querySelector('.vlhost')!, {
           count: d.length,
-          line: i => highlight(d[i].text, 'ir'),
+          line: i => render(d[i].text),
           gutter: i => (d[i].op === '=' ? ' ' : d[i].op === '+' ? '+' : '−'),
           cls: i => (d[i].op === '+' ? 'add' : d[i].op === '-' ? 'del' : ''),
           at: firstChange >= 0 ? firstChange : undefined,
@@ -132,13 +134,14 @@ export function traceViews(wb: Workbench): Record<string, View> {
       } else {
         el.innerHTML = `<div class="tabbody col">${head}${note}<div class="vlhost"></div></div>`;
         const lines = snap.lines;
+        const render = instructionListing(lines.map(line => line.text));
         const at0 = lines.findIndex(l => (selRef && l.ref === selRef) || (locKey !== null && locOf(l) === locKey));
         irList = new VList(el.querySelector('.vlhost')!, {
           count: lines.length,
           line: i => {
             const l = lines[i];
             const loc = l.loc ? parseLoc(l.loc) : null;
-            return highlight(l.text, 'ir') + (loc ? `<span class="loc" title="${esc(l.loc!)}">${esc(loc.file.replace(/^.*\//, ''))}:${loc.line}</span>` : '');
+            return render(l.text) + (loc ? `<span class="loc" title="${esc(l.loc!)}">${esc(loc.file.replace(/^.*\//, ''))}:${loc.line}</span>` : '');
           },
           cls: i => {
             const l = lines[i];
@@ -203,6 +206,7 @@ export function traceViews(wb: Workbench): Record<string, View> {
       const ref = (r: string) => `<button class="nid" data-ref="${esc(r)}">${esc(r)}</button>`;
       el.innerHTML = `<div class="tabbody col"><div class="scroll"><div class="doc related">
         <h4>${esc(sel.ir)} · ${esc(L.fn)} · ${esc(L.ref)}</h4><pre class="src">${highlight(L.text, 'ir')}</pre>
+        ${operationTrail(L.rows)}
         <h4>Made from <span class="dim">newest first, back to the source</span></h4><table class="rt">${L.rows.map(r => `<tr><td>${esc(r.ir)}</td><td class="mono">${r.ir === 'source' ? `<a href="#" data-src="${esc(r.how)}">${esc(r.text)}</a>` : highlight(r.text, 'ir')}</td><td class="dim">${esc(r.how)}</td></tr>`).join('')}</table>
         <h4>History</h4>${L.history.length ? `<ul>${L.history.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : '<p class="dim">nothing recorded</p>'}
         <h4>Uses <span class="dim">${L.uses.length}</span></h4><p class="refs">${L.uses.slice(0, 40).map(ref).join(' ') || '<span class="dim">none</span>'}</p>

@@ -845,7 +845,22 @@ canvas.spark { width: 100%; height: 56px; display: block; }
 .vl-row.diag { background: rgba(226, 0, 26, 0.12); }
 .vl-row.add { background: rgba(0, 140, 60, 0.12); }
 .vl-row.del { background: rgba(226, 0, 26, 0.10); text-decoration: line-through; text-decoration-color: rgba(226, 0, 26, 0.4); }
+.vl-row.blk { background-color: var(--fill); border-top: 1px solid var(--rule); }
 .vl-row.blk .vl-t { font-weight: 700; }
+.ir-result, .ir-mnemonic { display: inline-block; }
+.ir-result { text-align: right; color: var(--ink-2); }
+.ir-args .tk-e { color: var(--ink); font-weight: 400; }
+.ir-op { color: var(--ink); }
+.ir-call { color: #165fa2; }
+.ir-control { color: #963c76; }
+.ir-memory { color: #08745f; }
+.ir-constant { color: #865c14; }
+:root[data-theme="dark"] .ir-call { color: #80bfff; }
+:root[data-theme="dark"] .ir-control { color: #f196ce; }
+:root[data-theme="dark"] .ir-memory { color: #62daba; }
+:root[data-theme="dark"] .ir-constant { color: #f2bf70; }
+.ir-trail { color: var(--ink-2); font: var(--fs-s)/1.7 var(--font-code); }
+.ir-trail span { white-space: nowrap; }
 .vl-row .loc { margin-left: 2ch; color: var(--ink-2); font-size: 10.5px; cursor: pointer; }
 .vl-row .loc:hover { color: var(--accent); text-decoration: underline; }
 .ir-note { padding: 4px 12px; font-size: var(--fs-xs); border-bottom: 1px solid var(--rule); flex: none; }

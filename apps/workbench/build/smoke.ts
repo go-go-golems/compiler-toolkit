@@ -120,17 +120,21 @@ async function inspectNative(label: string, page: Page): Promise<void> {
     const i = steps.findIndex(entry => entry.ir?.ir === 'tjs');
     w.open('passes');
     document.querySelector('[data-step="' + i + '"]').click();
-    const line = steps[i].ir.lines.find(l => l.loc && l.lineage);
+    const line = steps[i].ir.lines.find(l => l.loc && l.lineage?.rows.some(r => r.ir === 'ign'));
+    w.open('lineage');
     await w.select('tjs','twice',line.ref);
+    const ops = [...document.querySelectorAll('.ir-mnemonic')];
+    const aligned = ops.length > 1 && ops.every(o => o.getBoundingClientRect().x === ops[0].getBoundingClientRect().x);
+    const trail = document.querySelector('.ir-trail')?.textContent.includes('ign');
     const source = s.lineage.rows.some(r => r.ir === 'source' && r.how.startsWith('main.js:2:'));
     w.open('cfg');
     const graph = !!document.querySelector('svg.cfg .node');
     w.open('ir');
     w.open('output');
-    return source && graph && ['ign', 'tjs', 'mid', 'rv32'].every(ir => irs.has(ir)) &&
+    return aligned && trail && source && graph && ['ign', 'tjs', 'mid', 'rv32'].every(ir => irs.has(ir)) &&
       output.trace.stages.some(st => st.name === 'record profile') && output.index.twice >= 0 &&
       document.querySelector('[data-jump]').value === 'twice' && steps.some(st => st.group === 'mid' && st.stage !== 'lower');
-  })()`), `${label}: profiled RV32, Mid passes, CFG, historical lineage and assembly jump`);
+  })()`), `${label}: profiled RV32, aligned IR, opcode trail, Mid passes, CFG, historical lineage and assembly jump`);
   await run(page);
   await page.waitFor("document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')", 60000);
   check((await termText(page)).includes('42'), `${label}: Run uses Ign with RV32 on screen`);

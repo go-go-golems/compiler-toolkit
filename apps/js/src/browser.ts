@@ -10,3 +10,4 @@ export { CONSTANT_OPERAND, verifyFunction } from './verify.ts';
 export { translate } from './translate.ts';
 export type { Translation } from './translate.ts';
 export { HostRuntime } from './runtime.ts';
+export type { Activation, AsyncEvent } from './runtime.ts';

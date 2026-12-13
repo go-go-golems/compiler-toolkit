@@ -7,7 +7,7 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { TkError } from '@go-go-golems/compiler-toolkit';
 import { HOLE, InternalError, declaredParams } from './ir.ts';
 import { UnsupportedError } from './translate.ts';
-import type { FeedbackRecorder, IgnIR } from './ir.ts';
+import type { FeedbackRecorder, Frame, IgnIR } from './ir.ts';
 
 export interface IgnRuntime {
   /** read a global variable; a missing one is a ReferenceError unless the read is the operand of `typeof` */
@@ -70,7 +70,68 @@ const FUNCTIONS = new WeakMap<object, string>();
 export const closureFunction = (closure: unknown): string | undefined => ((typeof closure === 'function' ? FUNCTIONS.get(closure) : undefined));
 type Closure = (...args: unknown[]) => unknown;
 
+export interface Activation {
+  readonly id: number;
+  readonly fn: string;
+  readonly parent?: number;
+}
+
+export interface AsyncEvent extends Activation {
+  phase: 'enter' | 'suspend' | 'resume' | 'leave';
+  offset?: number;
+  purpose?: string;
+  outcome?: 'next' | 'throw' | 'return';
+}
+
 export class HostRuntime implements IgnRuntime {
+  private serial = 0;
+  private active?: Activation;
+  onAsync?: (event: AsyncEvent) => void;
+
+  currentAsync(): Activation | undefined {
+    return this.active;
+  }
+
+  private async invokeAsync(fn: string, args: unknown[]): Promise<unknown> {
+    const activation = { id: ++this.serial, parent: this.active?.id, fn };
+    const frame: Frame = { site: -1, offset: 0, purpose: '', slots: [], waiting: false, mode: 'next', value: undefined };
+    args.push(frame);
+    let message: unknown = HOLE;
+    this.onAsync?.({ ...activation, phase: 'enter' });
+    try {
+      for (;;) {
+        const previous = this.active;
+        const saved = this.swapMessage(message);
+        this.active = activation;
+        let result;
+        try {
+          if (frame.waiting) this.onAsync?.({ ...activation, phase: 'resume', offset: frame.offset, purpose: frame.purpose, outcome: frame.mode });
+          frame.waiting = false;
+          result = this.module.run(fn, args, this);
+        } finally {
+          message = this.swapMessage(saved);
+          this.active = previous;
+        }
+        if (!frame.waiting) {
+          this.onAsync?.({ ...activation, phase: 'leave', outcome: 'return' });
+          return result;
+        }
+        this.onAsync?.({ ...activation, phase: 'suspend', offset: frame.offset, purpose: frame.purpose });
+        try {
+          frame.value = await result;
+          frame.mode = 'next';
+        } catch (error) {
+          if (isInternal(error)) throw error;
+          frame.value = error;
+          frame.mode = 'throw';
+        }
+      }
+    } catch (error) {
+      this.onAsync?.({ ...activation, phase: 'leave', outcome: 'throw' });
+      throw error;
+    }
+  }
+
   declare module: ModuleOf<IgnIR>;
   declare global: object;
   /** the context of the program's own function: V8's native context, which holds nothing a program's bytecode reads */
@@ -222,6 +283,10 @@ export class HostRuntime implements IgnRuntime {
       const actual: unknown[] = [closure, receiver];
       for (let i = 0; i < declared; i++) actual.push(args[i]);
       if (argv) actual.push(args);
+      if (f.meta.resumeKind) {
+        if (new.target) throw new TypeError(fn + ' is not a constructor');
+        return rt.invokeAsync(fn, actual);
+      }
       return rt.module.run(fn, actual, rt);
     } as Closure;
     CONTEXTS.set(closure, context as HostContext);

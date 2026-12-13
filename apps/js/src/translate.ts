@@ -108,6 +108,8 @@ const switchCases = (t: Tx): [number, number][] => switchTable(t.i, t.f.constant
  * for a switch, each case's target, then the next instruction).
  */
 function successors(t: Tx): number[] | null {
+  // A logical edge for discovery and sealing. The physical edge comes from entry.
+  if (t.f.resumeKind && t.i.name === 'SuspendGenerator') return [t.next()];
   const n = immediate(t.i.name);
   if (n === 'Return' || n === 'Throw' || n === 'ReThrow') return [];
   if (n === 'Jump' || n === 'JumpLoop') return [target(t)];
@@ -404,6 +406,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   const P = f.parameterCount;
   const readsArgv = f.instrs.some(i => READS_ARGV.has(i.name));
   const names = ['closure', 'this', ...Array.from({ length: P - 1 }, (_, i) => `a${i}`), ...(readsArgv ? ['argv'] : [])];
+  if (f.resumeKind) names.push('frame');
   const fn = module.fn(f.id, names, (b0: unknown, closure: V, ...params: V[]) => {
     const raw = b0 as B;
     /** the current instruction's handler (null outside every try range) */
@@ -432,6 +435,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
       },
     });
     let handlerFrom = 0;
+    const frame = f.resumeKind ? params.pop() : undefined;
     const argv = readsArgv ? params.pop() : undefined;
     const ssa = new RegSsa(raw as AnyBuilder, new Array(FIRST_PARAM + P + f.registerCount).fill('i32'));
     let cur = raw.current as Block;
@@ -546,8 +550,12 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     // ---- the entry: the parameters and the closure's context into their variables
     params.forEach((p, k) => ssa.writeVar(FIRST_PARAM + k, cur, p));
     ssa.writeVar(CTX, cur, raw.context(closure));
-    raw.jump(edge(0));
-    ended([0]);
+    const resumes: [number, number][] = [];
+    if (frame) f.instrs.forEach((i, k) => {
+      if (i.name === 'ResumeGenerator' && reachable.has(i.offset)) resumes.push([f.instrs[k - 1].operands[3], i.offset]);
+    });
+    if (resumes.length) tx(0).switchOn(raw.frame_site(frame), resumes, 0);
+    else tx(0).jump(0);
 
     // ---- one block at a time, in offset order
     for (const [start, block] of blocks) {
@@ -568,8 +576,18 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         handlerFrom = f.instrs[k].offset;
         const t = tx(k);
         b.loc(`${f.id}@${t.i.offset}`, printInstr(t.i));
-        const translation = TRANSLATIONS[t.i.name] ?? t.unsupported('no translation yet');
-        translation(t, t.i.operands);
+        if (frame && t.i.name === 'SuspendGenerator') {
+          const [, , count, site] = t.i.operands;
+          const slots = Array.from({ length: 1 + P + count }, (_, j) => ssa.readVar(CTX + j, cur));
+          raw.frame_save(frame, ...slots, { site, offset: t.i.offset, purpose: t.i.symbols[0] });
+          raw.ret(t.acc());
+        } else if (frame && t.i.name === 'ResumeGenerator') {
+          for (let j = 0; j < 1 + P + t.i.operands[2]; j++) ssa.writeVar(CTX + j, cur, raw.frame_get(frame, { index: j }));
+          t.setAcc(b.frame_resume(frame));
+        } else {
+          const translation = TRANSLATIONS[t.i.name] ?? t.unsupported('no translation yet');
+          translation(t, t.i.operands);
+        }
         if (exits[k] !== null) break;
         const out = blockExits(k);
         if (out) {
@@ -594,6 +612,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
   fn.meta.key = f.key;
   // its bytecode's size: what tjs's inliner measures a callee by (V8's limits are in bytecode bytes, CTK-JS-017 D4)
   fn.meta.bytecodeSize = f.instrs.reduce((n, i) => n + i.size, 0);
+  if (f.resumeKind) fn.meta.resumeKind = f.resumeKind;
   if (readsArgv) fn.meta.argv = true;
   // JumpIfTrue and JumpIfFalse branch on the accumulator as it is: V8 emits them only where it holds a boolean
   const problems = booleanBranchProblems(fn);

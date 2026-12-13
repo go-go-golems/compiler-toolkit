@@ -191,12 +191,23 @@ class FunctionGenerator {
     return k;
   }
 
+  private site = 0;
+
+  // A resume block has only one predecessor, the entry dispatcher. The payload
+  // becomes the result of the expression, or a throw in the original try range.
+  suspend(n: Node, purpose: 'await'): void {
+    this.asm.position(n.start);
+    this.emit('SuspendGenerator', CLOSURE_REG, reg(0), this.next, this.site++);
+    this.asm.code[this.asm.code.length - 1].symbols[0] = purpose;
+    this.asm.position(n.start);
+    this.emit('ResumeGenerator', CLOSURE_REG, reg(0), this.next);
+  }
+
   // ---- the function
   generate(): BytecodeFunction {
     const fn = this.fn;
     const node = fn.node;
     if (node.generator) this.refuse('a generator function', node);
-    if (node.async) this.refuse('an async function', node);
     if (fn.argumentsVar && !fn.strict && fn.simple && fn.assignsParam) this.refuse('mapped arguments (a sloppy function that assigns a parameter and reads arguments)', node);
     const s = fn.scope;
     if (s.hasContext) {
@@ -257,7 +268,7 @@ class FunctionGenerator {
       this.emit('Return');
     }
     const parameterCount = 1 + params.filter(p => p.type !== 'RestElement').length;
-    return this.asm.finish({ id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
+    return this.asm.finish({ ...(node.async ? { resumeKind: 'async' } as const : {}), id: this.id, name: fn.name, address: addressOf(node), parameterCount, registerCount: this.max });
   }
 
   /** a scope's lexical bindings start as the hole (a new context's slots are undefined) */
@@ -1063,7 +1074,8 @@ class FunctionGenerator {
       case 'YieldExpression':
         return this.refuse('yield', n);
       case 'AwaitExpression':
-        return this.refuse('await', n);
+        this.expr(n.argument);
+        return this.suspend(n, 'await');
       case 'MetaProperty':
         return this.refuse(`${n.meta.name}.${n.property.name}`, n);
       case 'Super':

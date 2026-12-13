@@ -385,10 +385,32 @@ export const Ign = tk
   // first op takes it. `raise` is a throw inside a try: the exception becomes pending, and a jump goes to the handler.
   // swap_message is V8's SetPendingMessage: the pending message (opaque here) swapped with a value.
   .op('catch_branch', { args: '*', terminator: true, control: (_, __, rt: Rt) => (rt.hasPending() ? 0 : 1) })
+  // The frame is private to a single invocation. Slot zero holds the lexical
+  // context, followed by this, arguments and the allocated prefix of locals.
+  .op('frame_site', { args: 1, effect: 'read', eval: ([f]) => (f as Frame).site })
+  .op('frame_get', { args: 1, attrs: { index: 'int' }, effect: 'read', eval: ([f], a) => (f as Frame).slots[a.index] })
+  .op('frame_save', {
+    args: '*', attrs: { site: 'int', offset: 'int', purpose: 'str' }, effect: 'write', result: false,
+    eval: ([f, ...slots], a) => { Object.assign(f as Frame, a, { slots, waiting: true }); },
+  })
+  .op('frame_resume', { args: 1, effect: 'call', eval: ([f]) => {
+    const { mode, value } = f as Frame;
+    if (mode === 'throw') throw value;
+    return value;
+  } })
   .op('caught', { effect: 'write', eval: (_, __, rt: Rt) => rt.takePending() })
   .op('raise', { args: 1, effect: 'write', result: false, eval: ([v], _, rt: Rt) => rt.raise(v) })
   .op('swap_message', { args: 1, effect: 'write', eval: ([v], _, rt: Rt) => rt.swapMessage(v) });
 
+export interface Frame {
+  slots: unknown[];
+  site: number;
+  offset: number;
+  purpose: string;
+  waiting: boolean;
+  mode: 'next' | 'throw';
+  value: unknown;
+}
 export type IgnIR = typeof Ign;
 
 /**
@@ -438,7 +460,7 @@ for (const n of FEEDBACK_OPS) {
 }
 
 // ops with an effect that cannot throw: inside a try, they need no catch_branch after them
-Ign.extend(['ctx_new', 'ctx_get', 'ctx_set', 'closure', 'new_array', 'new_object', 'object_literal', 'array_literal', 'regexp', 'rest_args', 'arguments_object', 'caught', 'raise', 'swap_message'] as any, { throws: false });
+Ign.extend(['ctx_new', 'ctx_get', 'ctx_set', 'closure', 'new_array', 'new_object', 'object_literal', 'array_literal', 'regexp', 'rest_args', 'arguments_object', 'frame_site', 'frame_get', 'frame_save', 'caught', 'raise', 'swap_message'] as any, { throws: false });
 
 /** the ops that can throw: every op with an effect but those marked `throws: false`. Each has the optional attribute
  * `eh`: inside a try, its eval catches a JavaScript exception into the runtime's pending exception (rt.pend) and gives
@@ -476,4 +498,4 @@ function unmappedArguments(): IArguments {
 
 /** the parameters of an IR function that are the declared parameters of its bytecode: after the closure and the
  * receiver, and before `argv` when it has one */
-export const declaredParams = <T>(fn: { params: readonly T[]; meta: Record<string, unknown> }): T[] => fn.params.slice(2, fn.meta.argv ? -1 : undefined);
+export const declaredParams = <T>(fn: { params: readonly T[]; meta: Record<string, unknown> }): T[] => fn.params.slice(2, fn.params.length - Number(!!fn.meta.argv) - Number(!!fn.meta.resumeKind));

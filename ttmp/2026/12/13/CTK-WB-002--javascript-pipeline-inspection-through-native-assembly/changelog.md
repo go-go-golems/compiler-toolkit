@@ -11,3 +11,7 @@ Defined the shared capture and live inspection design on the workbench prerequis
 ## 2026-12-13
 
 Added the shared JS native producer, browser host and Node capture command. The profiled Twice round trip produced 3,131,443 bytes.
+
+## 2026-12-13
+
+2e28654 added the JS pipeline. Verified read-only import in Chromium over HTTP and file, including returning to a saved edit.

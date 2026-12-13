@@ -7,7 +7,9 @@
 //   node --conditions=ctk-source build/smoke.ts [--js] [--only served|file] [--skip doom,sqlite,core]
 // With workbench-core.html built (--core), it also opens that page from file://, compiles and runs hello.
 
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser } from './cdp.ts';
@@ -36,6 +38,57 @@ async function run(page: Page): Promise<void> {
   await page.eval(`(workbench.open('run'), document.querySelector('.runview [data-run]').click(), 1)`);
 }
 const termText = (page: Page) => page.eval<string>(`document.querySelector('.runview .term-out')?.textContent ?? ''`);
+
+let fixture: string | undefined;
+
+function jsCapture(): string {
+  if (fixture) return fixture;
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-wb-smoke-'));
+  try {
+    const dest = join(dir, 'twice.json');
+    execFileSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', 'build/capture.ts', ':twice', dest, '--train']);
+    const data = JSON.parse(readFileSync(dest, 'utf8'));
+    data.source = '<img id="injected" src="x">'; // neither JS nor HTML may run
+    data.assembly.trace.functions.twice[0].stage = data.source;
+    return fixture = JSON.stringify(data);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function inspectCapture(label: string, page: Page): Promise<void> {
+  await page.eval(`(() => {
+    workbench.open('settings');
+    const input = document.querySelector('[data-import]');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([${JSON.stringify(jsCapture())}], 'capture.json'));
+    input.files = transfer.files;
+    window.connectBeforeImport = workbench.connection;
+    workbench.connection = () => { throw Error('worker request from capture'); };
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await page.waitFor('workbench.S.captured', 60000);
+  check(await page.eval(`(async () => {
+    const w = workbench;
+    const steps = w.steps('twice');
+    const i = steps.findIndex(s => s.ir?.ir === 'tjs');
+    w.S.step.set('twice', i);
+    w.emit('step');
+    const line = steps[i].ir.lines.find(l => l.lineage && l.loc);
+    await w.select('tjs', 'twice', line.ref);
+    const ok = w.S.lineage?.ref === line.ref && document.querySelector('[data-jump]')?.value === 'twice' &&
+      document.querySelector('#compileBtn').disabled && await w.compile() === null && w.targets.length === 2;
+    w.open('run');
+    w.open('source');
+    w.open('passes');
+    w.setTarget('bytecode');
+    const result = ok && !document.querySelector('#injected, [data-run]') &&
+      !('program' in await w.output('bytecode')) && w.steps('twice').every(s => s.ir?.ir !== 'tjs');
+    w.connection = window.connectBeforeImport;
+    await w.openProject('twice', { quiet: true, layout: false });
+    return result && !w.S.captured && w.S.project.read('main.js') === 'return 17' && !w.S.summary;
+  })()`), `${label}: Node capture, recorded lineage, inert source and return to live edits`);
+}
 
 async function jsSession(label: string, page: Page, url: string): Promise<void> {
   const open = async () => {
@@ -95,6 +148,7 @@ async function jsSession(label: string, page: Page, url: string): Promise<void> 
   await page.goto('about:blank'); // navigating to an unchanged hash alone can skip the reload
   await open();
   check(await page.eval("workbench.S.project.read('main.js') === 'return 17'"), `${label}: edits survive reload`);
+  await inspectCapture(label, page);
   await page.eval("workbench.cfg.projects.reset('twice')");
   const m = await compile(page, 'modules');
   check(m.ok, `${label}: Modules compile${m.err ? ' ' + m.err : ''}`);

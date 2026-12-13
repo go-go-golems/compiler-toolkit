@@ -81,6 +81,7 @@ export function executionViews(wb: Workbench): Record<string, View> {
     render(el) {
       if (!needProject(wb, el)) return;
       const p = S.project!;
+      if (S.captured) return empty(el, 'Read-only trace. Open a project to run it.');
       const runner = wb.cfg.runners[p.spec.run.kind];
       // a running program keeps its screen: the view moves it into the new body
       if (runHost && session && S.running === session && hostProject === p.id) {

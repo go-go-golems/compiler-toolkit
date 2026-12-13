@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 53-pipeline.local.ts -> ttmp/2026/12/13/CTK-WB-002--javascript-pipeline-inspection-through-native-assembly/gate/53-pipeline.ts, 60-inputs.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree e3f1394e932730e8 (HEAD 2e28654 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/workbench            x64
+  required    browser/js                          x64
+  --suites leaves out test/apps/elixir, test/apps/js, test/apps/workbench, test/packages/workbench, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 2 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test main (r1) on tree e3f1394e932730e8 after 0:18: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites browser/js,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config 8833d0476a7b; this checkout is tree fe7b0df99f1a5678)
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  browser/js @x64                      laptop    ok 1
+exit=0

@@ -88,6 +88,7 @@ export interface ConsoleEntry {
 export interface State {
   info: ProjectInfo[];
   project: OpenProject | null;
+  captured: boolean;
   summary: CompileSummary | null;
   /** the compile's inputs by revision: `rev.stale` when they changed since the summary was compiled (an edit) */
   rev: Revisions;
@@ -121,19 +122,24 @@ export class Workbench {
   declare dock: Dock;
   declare views: Record<string, View>;
   declare conn: Promise<Connection> | null;
-  declare targets: TargetInfo[];
+  declare allTargets: TargetInfo[];
+  get targets(): TargetInfo[] {
+    if (this.S.captured) return this.allTargets.filter(t => this.S.outputs.has(t.id));
+    return this.allTargets;
+  }
   declare outputWait: Map<string, Promise<OutputResult | null>>;
   declare compiling: { project: OpenProject; promise: Promise<CompileSummary | null> } | null;
   constructor(cfg: WorkbenchConfig, views: Record<string, View>, layouts: Record<string, Layout>) {
     this.cfg = cfg;
     this.views = views;
     this.conn = null;
-    this.targets = [];
+    this.allTargets = [];
     this.outputWait = new Map();
     this.compiling = null;
     this.S = {
       info: [],
       project: null,
+      captured: false,
       summary: null,
       rev: new Revisions(),
       outputs: new Map(),
@@ -159,6 +165,10 @@ export class Workbench {
   // ---------- events ----------
   /** rerender the views listening to these events, and the header */
   emit(...events: string[]): void {
+    if (events.includes('step') || events.includes('fn')) {
+      this.S.sel = this.S.lineage = this.S.lineageError = null;
+      events.push('select');
+    }
     this.dock.refresh(events);
     this.renderBar();
   }
@@ -178,7 +188,7 @@ export class Workbench {
       this.conn = this.cfg.connect(note => this.busy(note));
       this.conn.then(
         c => {
-          this.targets = c.targets;
+          this.allTargets = c.targets;
           this.renderBar(); // the target menu fills as soon as the worker says what it can show
         },
         e => {
@@ -219,6 +229,7 @@ export class Workbench {
     }
     const p = await this.cfg.projects.open(id);
     const S = this.S;
+    S.captured = false;
     S.project = p;
     S.target = store.get(this.cfg.namespace + 'wb.target') ?? p.spec.compile.target;
     S.baseline = null;
@@ -240,6 +251,26 @@ export class Workbench {
     this.emit('project', 'files', 'compile', 'output', 'select');
   }
 
+  /** Open an in-memory, read-only result. Leave stored projects and preferences untouched. */
+  inspect(project: OpenProject, summary: CompileSummary, outputs: OutputResult[]): void {
+    const S = this.S;
+    if (S.running || this.compiling || this.outputWait.size) throw Error('Stop the run or finish compiling before opening a trace.');
+    S.captured = true;
+    S.project = project;
+    S.target = project.spec.compile.target;
+    S.fn = project.spec.focus.fn ?? Object.keys(summary.trace.functions)[0] ?? null;
+    S.file = project.spec.compile.sources[0];
+    S.edit = null;
+    S.baseline = null;
+    S.diff = false;
+    S.rev.reset();
+    this.setSummary(summary);
+    for (const output of outputs) S.outputs.set(output.target, output);
+    this.emit('project', 'files', 'compile', 'output', 'select');
+    this.open('ir');
+    this.open('output');
+  }
+
   // ---------- compiling ----------
   /** Invalidate every selection and pending request tied to the old compiler graph. */
   private setSummary(summary: CompileSummary | null): void {
@@ -256,7 +287,7 @@ export class Workbench {
   /** compile the open project; the summary, or null when it was cancelled */
   compile(): Promise<CompileSummary | null> {
     const p = this.S.project;
-    if (!p) return Promise.resolve(null);
+    if (!p || this.S.captured) return Promise.resolve(null);
     if (this.compiling) {
       const current = this.compiling;
       return current.promise.then(sum => {
@@ -303,6 +334,7 @@ export class Workbench {
   async output(target: string): Promise<OutputResult | null> {
     const S = this.S;
     const project = S.project;
+    if (S.captured) return S.outputs.get(target) ?? null;
     if (this.compiling || !S.summary || S.rev.stale) {
       if (!(await this.compile())) return null;
       if (S.project !== project || S.rev.stale) return null;
@@ -323,18 +355,25 @@ export class Workbench {
           this.log('compile', `${target}: output in ${ms(o.ms)}${o.binary ? `, ${o.binary.length.toLocaleString('en')} bytes` : ''}, ${o.text.split('\n').length.toLocaleString('en')} lines`);
           this.emit('output', 'select');
           return o;
+        } catch (error) {
+          if (S.summary !== sum || this.outputWait.get(target) !== wait) return null;
+          throw error;
         } finally {
           if (this.outputWait.get(target) === wait) this.outputWait.delete(target);
           if (!this.outputWait.size && !this.compiling) this.busy(null);
         }
       })();
       this.outputWait.set(target, wait);
+      this.renderBar();
     }
     return wait;
   }
   setTarget(target: string): void {
+    if (!this.targets.some(t => t.id === target)) return;
     this.S.target = target;
-    store.set(this.cfg.namespace + 'wb.target', target);
+    this.S.step.clear();
+    this.S.sel = this.S.lineage = this.S.lineageError = null;
+    if (!this.S.captured) store.set(this.cfg.namespace + 'wb.target', target);
     this.emit('output', 'select');
   }
   /** the steps of a traced function: the compile's, then the current target's backend, if made */
@@ -359,14 +398,16 @@ export class Workbench {
     for (let i = Math.min(k, steps.length - 1); i >= 0; i--) if (steps[i].ir) return { snap: steps[i].ir!, at: i };
     return { snap: null, at: -1 };
   }
-  /** select a value: lineage asks the worker */
+  /** Prefer the recorded value at this step. Other adapters can query the live graph. */
   async select(ir: string, fn: string, ref: string): Promise<void> {
     const S = this.S;
     const selection = { ir, fn, ref };
     S.sel = selection;
-    S.lineage = null;
-    S.lineageError = null;
+    const { snap } = this.snapshotAt(fn, this.stepIndex(fn));
+    S.lineage = snap?.ir === ir ? snap.lines.find(l => l.ref === ref)?.lineage ?? null : null;
+    S.lineageError = S.captured && !S.lineage ? 'No recorded lineage for this value.' : null;
     this.emit('select');
+    if (S.lineage || S.captured) return;
     try {
       const c = await this.connection();
       const result = await c.client.lineage(ir, fn, ref);
@@ -428,8 +469,8 @@ export class Workbench {
       pill.innerHTML = `<b>${ms(sum.ms)}</b><span>${sum.functions.length} functions${S.rev.stale ? ' · edited since' : ''}</span>`;
       pill.className = 'pill' + (S.rev.stale ? ' stale' : '');
     }
-    ($('#compileBtn') as HTMLButtonElement).disabled = !p || !!this.compiling;
-    $('#cancelBtn').hidden = !this.compiling;
+    ($('#compileBtn') as HTMLButtonElement).disabled = S.captured || !p || !!this.compiling;
+    $('#cancelBtn').hidden = !this.compiling && !this.outputWait.size;
     const sel = $('#targetSel') as HTMLSelectElement;
     const opts = targetOptions([...sel.options].map(o => o.value), this.targets);
     if (opts !== null) sel.innerHTML = opts;

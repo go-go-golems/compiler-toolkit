@@ -1,0 +1,19 @@
+generating bytecode
+translating to Ign
+speculate and lower
+optimizing Mid
+selecting and allocating rv32
+Saved dist/twice-rv32.json (3131370 bytes)
+generating bytecode
+translating to Ign
+speculate and lower
+optimizing Mid
+selecting and allocating x64
+Saved dist/twice-x64.json (2533955 bytes)
+generating bytecode
+translating to Ign
+speculate and lower
+optimizing Mid
+selecting and allocating a64
+Saved dist/twice-a64.json (2596003 bytes)
+exit=0

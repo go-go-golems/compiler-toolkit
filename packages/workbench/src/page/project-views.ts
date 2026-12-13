@@ -18,7 +18,8 @@ export function projectViews(wb: Workbench): Record<string, View> {
     on: ['projects', 'project'],
     count: () => S.info.length || '',
     render(el) {
-      const cur = S.project;
+      const cur = S.captured ? null : S.project;
+      if (!cur && form === 'dup') form = null;
       const q = filter.toLowerCase();
       const list = S.info.filter(x => !q || `${x.title} ${x.about} ${x.id} ${x.group}`.toLowerCase().includes(q));
       const groups = new Map<string, typeof list>();
@@ -28,7 +29,7 @@ export function projectViews(wb: Workbench): Record<string, View> {
         groups.get(g)!.push(x);
       }
       const info = cur ? S.info.find(x => x.id === cur.id) : undefined;
-      el.innerHTML = `<div class="tabbody col"><div class="toolbar"><input class="filter" placeholder="Filter ${S.info.length} projects" value="${esc(filter)}" data-pfilter><span class="sp"></span><button class="btn sm" data-new>New</button><button class="btn sm" data-dup title="Copy the open project, with your edits, into a project of your own">Duplicate</button></div>
+      el.innerHTML = `<div class="tabbody col"><div class="toolbar"><input class="filter" placeholder="Filter ${S.info.length} projects" value="${esc(filter)}" data-pfilter><span class="sp"></span><button class="btn sm" data-new>New</button><button class="btn sm" data-dup ${cur ? '' : 'disabled'} title="Copy the open project, with your edits, into a project of your own">Duplicate</button></div>
         ${form ? `<div class="block saveform"><header><h2>${form === 'dup' ? 'Duplicate the open project' : 'New project'}</h2><span class="sub">kept in this browser</span></header><label>id <input class="filter" name="pid" placeholder="my-program" value="${esc(form === 'dup' && cur ? `${cur.id}-mine` : '')}"></label><label>title <input class="filter" name="ptitle" placeholder="My program"></label><div class="row"><button class="btn primary sm" data-make>Create</button><button class="btn sm" data-cancel>Cancel</button></div></div>` : ''}
         <div class="scroll presetlist">${[...groups].map(([g, xs]) => `<div class="grp">${esc(g)} <span class="dim">${xs.length}</span></div>` + xs.map(x => `<button class="pitem${cur?.id === x.id ? ' on' : ''}" data-project="${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(x.about)}</small>${x.mine ? '<em>yours</em>' : x.edited ? '<em>edited here</em>' : ''}</button>`).join('')).join('') || '<p class="empty padded">Nothing matches.</p>'}
         ${cur ? `<div class="block"><header><h2>${esc(cur.spec.title)}</h2><span class="sub">${esc(cur.id)}</span></header><p>${esc(cur.spec.about)}</p>${cur.spec.licence ? `<p class="note">Licences: ${esc(cur.spec.licence)}</p>` : ''}<p class="note">${cur.files.size} files · ${cur.spec.compile.sources.length} translation units · runs as <b>${esc(cur.spec.run.kind)}</b></p>${info?.mine ? '<p class="note">Your project, kept in this browser. <button class="link bad" data-reset>Delete it</button></p>' : info?.edited ? '<p class="note">A built-in project with your edits, kept in this browser. <button class="link" data-reset>Reset</button> brings the original back.</p>' : '<p class="note">A built-in project. Edits are kept in this browser; Reset brings the original back.</p>'}</div>` : ''}</div></div>`;
@@ -75,6 +76,10 @@ export function projectViews(wb: Workbench): Record<string, View> {
     render(el) {
       if (!needProject(wb, el)) return;
       const p = S.project!;
+      if (S.captured) {
+        el.innerHTML = '<div class="padded"><button class="btn" data-link="view:source">View captured source</button></div>';
+        return;
+      }
       const units = new Set(p.spec.compile.sources);
       const read = new Set(S.summary?.files ?? []);
       const lib = [...read].filter(f => !p.files.has(f)).sort();
@@ -126,6 +131,7 @@ export function projectViews(wb: Workbench): Record<string, View> {
     render(el) {
       if (!needProject(wb, el)) return;
       const p = S.project!;
+      if (S.captured) return empty(el, 'Read-only trace. Open a project to edit.');
       const path = S.edit;
       if (!path || !p.files.has(path)) return empty(el, 'Pick a file in the Files view (Edit).');
       const text = p.read(path)!;
@@ -219,7 +225,7 @@ export function projectViews(wb: Workbench): Record<string, View> {
         const selLine = S.loc && S.loc.file === path ? S.loc.line - 1 : -1;
         const diags = new Map<number, string>();
         for (const d of S.summary?.diagnostics ?? []) if (d.file === path && d.line) diags.set(d.line - 1, d.message);
-        el.innerHTML = `<div class="tabbody col"><div class="toolbar"><span class="lbl mono">${esc(path)}</span><span class="dim">${lines.length.toLocaleString('en')} lines${own === undefined ? ' · read by the compile' : ''}${mapped.size ? ` · ${mapped.size} lines in ${esc(S.fn ?? '')}'s IR (marked)` : ''}</span><span class="sp"></span>${own !== undefined ? '<button class="btn sm" data-edit>Edit</button>' : ''}</div><div class="vlhost"></div>${diags.size ? `<div class="ed-foot bad">${esc([...diags].map(([l, m]) => `line ${l + 1}: ${m}`).join(' · ').slice(0, 400))}</div>` : ''}</div>`;
+        el.innerHTML = `<div class="tabbody col"><div class="toolbar"><span class="lbl mono">${esc(path)}</span><span class="dim">${lines.length.toLocaleString('en')} lines${own === undefined ? ' · read by the compile' : ''}${mapped.size ? ` · ${mapped.size} lines in ${esc(S.fn ?? '')}'s IR (marked)` : ''}</span><span class="sp"></span>${own !== undefined && !S.captured ? '<button class="btn sm" data-edit>Edit</button>' : ''}</div><div class="vlhost"></div>${diags.size ? `<div class="ed-foot bad">${esc([...diags].map(([l, m]) => `line ${l + 1}: ${m}`).join(' · ').slice(0, 400))}</div>` : ''}</div>`;
         srcList = new VList(el.querySelector('.vlhost')!, {
           count: lines.length,
           line: i => highlight(lines[i], lang),
@@ -238,6 +244,7 @@ export function projectViews(wb: Workbench): Record<string, View> {
         });
       };
       if (own !== undefined) return show(own);
+      if (S.captured) return empty(el, 'This file is not in the capture.');
       el.innerHTML = '<div class="tabbody col"><p class="empty padded">Loading…</p></div>';
       const summary = S.summary;
       const current = () => S.project === p && S.summary === summary && S.file === path;

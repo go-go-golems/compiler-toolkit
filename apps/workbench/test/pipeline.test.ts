@@ -4,15 +4,19 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Capture } from '../src/js/capture.ts';
+import { decodeCapture } from '../src/js/decode.ts';
 
 test('capture a real direct entry, changed IR, provenance and RV32 assembly without a runnable payload', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ctk-js-capture-'));
   try {
     const dest = join(dir, 'twice.json');
     execFileSync(process.execPath, ['--conditions=ctk-source', '--stack-size=4000', 'build/capture.ts', ':twice', dest, '--train']);
-    const json = readFileSync(dest,'utf8');
-    const data = JSON.parse(json) as Capture;
+    const json = readFileSync(dest, 'utf8');
+    const raw = JSON.parse(json);
+    assert.ok(!('program' in raw.bytecode) && !('binary' in raw.assembly));
+    raw.bytecode.program = 'not executable';
+    raw.assembly.binary = 'not executable';
+    const data = decodeCapture(JSON.stringify(raw));
     const steps = data.assembly.trace.functions.twice;
     const snapshots = steps.flatMap(s => s.ir ? [s.ir] : []);
     console.log('capture bytes', Buffer.byteLength(json), steps.filter(s => s.ir).map(s => s.stage).join(' '));
@@ -25,7 +29,17 @@ test('capture a real direct entry, changed IR, provenance and RV32 assembly with
     assert.ok(steps.some(s => s.group === 'mid' && s.stage !== 'lower'));
     assert.ok(snapshots.some(s => s.ir === 'rv32' && s.blocks.length > 0));
     assert.match(data.assembly.text.split('\n')[data.assembly.index.twice], /^f\d+:$/);
+    raw.assembly.index.twice = -1;
+    assert.throws(() => decodeCapture(JSON.stringify(raw)), /nonnegative/);
+    raw.assembly.index.twice = 0;
+    raw.summary.trace.functions.twice.find((s: { ir?: unknown }) => s.ir).ir.blocks[0].succs = ['missing'];
+    assert.throws(() => decodeCapture(JSON.stringify(raw)), /successor/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('only versioned, data-only JS traces are recognized', () => {
+  assert.throws(() => decodeCapture('{"format":"ctk-stages/1"}'), /ctk-js-workbench/);
+  assert.throws(() => decodeCapture('{"format":"ctk-js-workbench/1","target":"constructor"}'), /native target/);
 });

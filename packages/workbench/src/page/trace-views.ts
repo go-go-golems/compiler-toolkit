@@ -22,7 +22,7 @@ export function traceViews(wb: Workbench): Record<string, View> {
       if (!sum) return empty(el, 'Compile (the header, or Ctrl+Enter) to see the stages and passes, with their times.');
       const out = S.outputs.get(S.target);
       const stages: Stage[] = [...sum.trace.stages, ...(out?.trace.stages ?? [])];
-      const max = Math.max(1, ...stages.map(s => s.ms));
+      const max = stages.reduce((max, s) => Math.max(max, s.ms), 1);
       const groups = new Map<string, Stage[]>();
       for (const s of stages) {
         if (!groups.has(s.group)) groups.set(s.group, []);
@@ -31,9 +31,9 @@ export function traceViews(wb: Workbench): Record<string, View> {
       const fn = S.fn;
       const steps = wb.steps(fn);
       const cur = wb.stepIndex(fn);
-      el.innerHTML = `<div class="tabbody col"><div class="scroll"><table class="rt stages"><tr><th>stage</th><th class="num">runs</th><th class="num">time</th><th></th></tr>${[...groups]
+      el.innerHTML = `<div class="tabbody col"><div class="scroll"><details ${out?.trace.stages.length ? '' : 'open'}><summary class="padded">Stage timings (${stages.length})</summary><table class="rt stages"><tr><th>stage</th><th class="num">runs</th><th class="num">time</th><th></th></tr>${[...groups]
         .map(([g, list]) => `<tr class="grprow"><td colspan="2"><b>${esc(g)}</b></td><td class="num">${ms(list.reduce((n, s) => n + s.ms, 0))}</td><td></td></tr>` + list.map(s => `<tr><td>${esc(s.name)}</td><td class="num">${s.runs}</td><td class="num">${ms(s.ms)}</td><td class="barcell"><span class="bar" style="width:${((100 * s.ms) / max).toFixed(1)}%"></span></td></tr>`).join(''))
-        .join('')}<tr class="grprow"><td><b>total</b></td><td></td><td class="num"><b>${ms(sum.ms + (out?.ms ?? 0))}</b></td><td></td></tr></table>
+        .join('')}<tr class="grprow"><td><b>total</b></td><td></td><td class="num"><b>${ms(sum.ms + (out?.ms ?? 0))}</b></td><td></td></tr></table></details>
         ${fn ? `<h4 class="padded">${esc(fn)}: ${steps.length} steps, ${steps.filter(s => s.ir).length} with new IR <span class="dim">(${out ? `with ${esc(S.target)}'s backend` : `open Output for the ${esc(S.target)} backend's`})</span></h4><table class="rt steps">${steps.map((s, i) => `<tr class="clickable${i === cur ? ' sel' : ''}${s.changed ? '' : ' dim'}" data-step="${i}"><td class="num">${i}</td><td>${esc(s.group)}</td><td>${esc(s.stage)}</td><td>${s.removed ? '<span class="bad">removed</span>' : s.changed ? `changed${s.ir ? ` · ${s.ir.lines.length} lines` : ''}` : 'no change'}</td></tr>`).join('')}</table>` : '<p class="note padded">No traced function: name some in Settings.</p>'}</div></div>`;
       el.onclick = (e: MouseEvent) => {
         const r = (e.target as Element).closest<HTMLElement>('[data-step]');
@@ -71,7 +71,7 @@ export function traceViews(wb: Workbench): Record<string, View> {
         return empty(el, `No traced function in this compile. Settings names them (${esc(S.project!.spec.compile.trace.join(' ') || 'none')}); the program has ${sum.functions.length} functions, e.g. ${sum.functions.slice(0, 8).map(f => `<code>${esc(f.name)}</code>`).join(', ')}.`);
       const k = wb.stepIndex(fn);
       const { snap, at } = wb.snapshotAt(fn, k);
-      const pinned = S.baseline?.fn === fn && S.baseline.ir === snap?.ir;
+      const pinned = !!snap && S.baseline?.fn === snap.fn && S.baseline.ir === snap.ir;
       const prev = pinned ? { snap: S.baseline, at: -1 } : at > 0 ? wb.snapshotAt(fn, at - 1) : { snap: null as IRSnapshot | null, at: -1 };
       const step = steps[k];
       const changedIdx = steps.map((s, i) => (s.ir ? i : -1)).filter(i => i >= 0);
@@ -182,7 +182,7 @@ export function traceViews(wb: Workbench): Record<string, View> {
       el.innerHTML = `<div class="tabbody col"><div class="toolbar"><b>${esc(snap.fn)}</b><span class="dim">${esc(snap.ir)} · ${snap.blocks.length} blocks · dashed: back edge</span></div><div class="scroll graphscroll">${cfgSvg(snap, S.sel?.ref ?? null)}</div></div>`;
       el.querySelector('svg')!.addEventListener('click', e => {
         const t = (e.target as Element).closest<SVGElement>('[data-ref]');
-        if (t) void wb.select(snap.ir, snap.fn, t.dataset.ref!);
+        if (t && S.fn) void wb.select(snap.ir, S.fn, t.dataset.ref!);
       });
     },
   };

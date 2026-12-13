@@ -1,5 +1,6 @@
 import { esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
 import type { Workbench, View } from '@go-go-golems/ctk-workbench/page';
+import { openTrace } from './import.ts';
 import { modes } from './projects.ts';
 
 export function jsViews(wb: Workbench): Record<string, View> {
@@ -13,6 +14,23 @@ export function jsViews(wb: Workbench): Record<string, View> {
         if (!project) return;
         const c = project.spec.compile;
         const sourceMode = c.options.mode as keyof typeof modes;
+        const load = `<button class="btn sm" data-load>Import trace…</button><input hidden type="file" accept=".json" data-import>`;
+        const wire = () => {
+          const input = el.querySelector<HTMLInputElement>('[data-import]')!;
+          el.querySelector<HTMLButtonElement>('[data-load]')!.onclick = () => input.click();
+          input.onchange = guarded(async () => {
+            const file = input.files?.[0];
+            input.value = '';
+            if (file) await openTrace(wb, file);
+          });
+        };
+        if (S.captured) {
+          el.innerHTML = `<div class="block settings"><h2>Read-only trace</h2>
+            <p>${esc(c.sources[0])} · ${esc(sourceMode)} · ${esc(c.target)}</p>
+            <p>Mid optimization ${c.optimize ? 'on' : 'off'} · ${c.options.train ? 'profiled' : 'unprofiled'}</p>
+            <p class="note">Open a project from the header to return to editing.</p>${load}</div>`;
+          return wire();
+        }
         el.innerHTML = `<div class="tabbody col"><div class="scroll"><div class="block saveform settings">
           <header><h2>JavaScript</h2></header>
           <label>Entry file<select name="entry">${project.paths().map(path => `<option ${path === c.sources[0] ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
@@ -21,7 +39,9 @@ export function jsViews(wb: Workbench): Record<string, View> {
           <label>Trace functions (* for all)<input class="filter" name="trace" value="${esc(c.trace.join(' '))}"></label>
           <button class="btn primary sm" data-saverun>Save and compile</button>
           <p class="note">Pin a function in IR, change the source or mode and compile. Use diff to compare with the pinned function.</p>
+          ${load}
         </div></div></div>`;
+        wire();
         const mode = el.querySelector<HTMLSelectElement>('[name=mode]')!;
         const help = () => { el.querySelector('[data-help]')!.textContent = modes[mode.value as keyof typeof modes]; };
         mode.onchange = help;

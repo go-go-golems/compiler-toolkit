@@ -117,3 +117,51 @@ Start in `apps/workbench/src/js/pipeline.ts`, follow `printFunction` and `assemb
 ### Technical details
 
 `npm run capture -w apps/workbench -- :twice twice.json --train` runs the trusted fixture. The artifact excludes programs, profiles and image bytes.
+
+## Step 3. Open a capture without using the compiler
+
+The producer landed in `2e28654`. The same IR, Passes, CFG, Lineage and Output views now display files loaded through Settings.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Validated the version, targets, numbers, nested steps, successors and listing indices. Projected just view data into an in-memory project and limited the target menu to the two saved listings. Disabled Compile, editing and Run during inspection.
+
+### Why
+
+Project files, remembered targets and worker graphs belong to the live session. Opening a saved result should change none of them.
+
+### What worked
+
+`npm run -s gate -- test --here --base 39f7e27 --suites task/pipeline,typecheck/apps/workbench,typecheck/packages/workbench` passed, as did `--suites browser/js,typecheck/apps/workbench` with the local browser suite. Both HTTP and file loaded a Node capture with a deliberately inert HTML-like source, disabled the worker connection and reopened the saved `return 17` edit.
+
+### What didn't work
+
+An early `node -e` probe while the producer was running reported `Error: Cannot find module './apps/workbench/dist/twice-rv32.json'`. I waited for the writer and checked all three files. No import checks failed.
+
+### What I learned
+
+Unprofiled Twice occupied 3,131,370 bytes on RV32, 2,533,955 on x64 and 2,596,003 on AArch64. The import budget rounds up the existing 20,150,095-byte full offline artifact to 20 MiB. It bounds input before text decoding. It is not a bound on heap usage.
+
+### What was tricky to build
+
+The JS picker uses `twice` while the Mid snapshot has `twice#direct`. The CFG and IR must both select using the logical name, with pin comparison using the physical name.
+
+### What warrants a second pair of eyes
+
+Review the read-only branches in project and execution views. A source position absent from a capture must not trigger a worker file lookup.
+
+### What should be done in the future
+
+Exercise the compiler worker's actual native path, its cancellation and the shared C page.
+
+### Code review instructions
+
+Read `decode.ts` and `import.ts`, then `Workbench.inspect`, `select` and the CDP smoke helper `inspectCapture`.
+
+### Technical details
+
+The measured symbol was `f268:` on RV32 and `__ctkw_f268:` on the other backends. The assembly index uses the module's current names. All three generated JSON files are ignored build products.

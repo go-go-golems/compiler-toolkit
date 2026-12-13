@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 49-elixir.local.ts -> ttmp/2026/12/13/CTK-ELIXIR-001--executable-elixir-frontend/gate/49-elixir.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-refactor/01-architecture-elixir for ctk-fix-92.6J2lbBv1 on tree 3577b1d588210d15 (HEAD 5a1ba7a + changes): 1 demands, 1 items before listing
+  required    test/apps/elixir                    x64
+  --suites leaves out test/apps/js, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-refactor/01-architecture-elixir: 4 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.3 s
+FAIL  test ctk-refactor/01-architecture-elixir (r1) on tree 3577b1d588210d15 after 0:01: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/elixir: part of test's plan
+  (judged by the expectations it was submitted with, config a3b5f9b5090e; this checkout is tree 60f6e92d0327ba09)
+FAIL  test/apps/elixir @x64                laptop    checks-off 7 (1 failed), checks-on 7 (1 failed)
+      test/apps/elixir/checks-off on laptop: 1 failed (7 passed): checks-off/test/siblings.test.ts: fail: tuple, list and call arguments see the incoming bindings, subsequent forms see their writes: Expected values to be strictly deep-equal:
+      test/apps/elixir/checks-on on laptop: 1 failed (7 passed): checks-on/test/siblings.test.ts: fail: tuple, list and call arguments see the incoming bindings, subsequent forms see their writes: Expected values to be strictly deep-equal:
+ledger: 4 required items: 2 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/apps/elixir @x64  checks-off/test/siblings.test.ts  [j2]
+  fail     test/apps/elixir @x64  checks-on/test/siblings.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/elixir@x64
+exit=1

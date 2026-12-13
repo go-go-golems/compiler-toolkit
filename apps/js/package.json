@@ -10,6 +10,7 @@
       "ctk-source": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./browser": "./src/browser.ts",
     "./package.json": "./package.json"
   },
   "engines": {
@@ -29,6 +30,7 @@
     "@go-go-golems/ctk-backend": "0.1.0",
     "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/ctk-wasm": "0.1.0",
+    "@noble/hashes": "2.4.0",
     "acorn": "8.19.0"
   },
   "devDependencies": {

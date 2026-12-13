@@ -1253,6 +1253,10 @@ request then runs to its end beside the others, on the same shared machines.
 An event command waits by itself, printing a line of progress each minute, and prints the verdict when it is in. With
 `--detach` it returns at once with the request's id, and `npm run gate -- wait ID` waits for it later.
 
+**Reading a live request.** `status ID` and the progress line distinguish items with an outcome from reports in running jobs. A report counts once for a job and item that this request still awaits. That provisional count falls as jobs finish, are stopped or retried. Never add it to the outcome count. Running and queued jobs include shared work.
+
+When an entire required or recommended demand has settled, a failure by the submitted expectations includes a reason and a log command. The wait client checks on attachment and on its regular minute tick. It prints each finding once. Ask for `status ID` to read it again while the request runs. A known failure within the allowed counts and a failing diagnostic do not trigger a warning. The final verdict still comes from `wait`. These advisories use the original rules even if you ask `wait --as-configured` to re-evaluate at the end.
+
 **How long it will take.** The server estimates when a request will end, and says so three times: on the submission
 line, on each progress line, and in `explain`. In the toy repository (with the server of §7.3), a request whose job
 takes a little over a minute:
@@ -2320,4 +2324,4 @@ the machines' owner's to read, so tell the owner if the host does not come back.
 
 Remote submission plans and uploads the same captured Git tree. Edits made while the files transfer belong to the next request. Each host sees the tree after the transfer completes. A partial input fingerprint limits reuse to the same tree and the same known inputs.
 
-With `--here` the executor reads your checkout directly. Keep it stable for the run. Its persistent job logs are under `gated/here-jobs/` in the local host root, separate from the service's `gated/jobs/` in earlier examples. Independent local schedulers never take over another run's jobs.
+With `--here` the executor reads your checkout directly. Keep it stable for the run. Its persistent job logs are under `gated/local-jobs/` in the local host root, separate from the service's `gated/jobs/` in earlier examples. Independent local schedulers never take over another run's jobs.

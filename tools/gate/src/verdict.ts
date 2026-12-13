@@ -134,6 +134,12 @@ export function judgeRequest(recs: DemandRecords[], suites: Suite[], roots: Reco
   return { ok: demands.every(x => x.ok || x.d.strength === 'diagnostic'), demands, by: bys.size > 1 ? 'mixed' : bys.has('configured') ? 'configured' : 'submitted' };
 }
 
+// The service cannot substitute today's checkout for a missing submitted rule.
+export function submittedVerdict(records: DemandRecords[]): 'pass' | 'fail' | undefined {
+  if (records.some(d => d.suite && !d.submitted)) return undefined;
+  return judgeRequest(records, []).ok ? 'pass' : 'fail';
+}
+
 /** one line per demand, as the gate prints a suite; failing verdicts' messages after it */
 export function renderVerdict(demands: DemandVerdict[]): string[] {
   const out: string[] = [];

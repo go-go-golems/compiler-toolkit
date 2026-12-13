@@ -367,7 +367,17 @@ export interface Failure {
   note?: string;
 }
 
+export interface Progress {
+  running: number;
+  queued: number;
+  observed: number;
+  findings: { demand: number; suite: string; arch: string; reason: string }[];
+  /** Families judged by count. A failed item alone says nothing about the suite. */
+  allowed: string[];
+}
+
 export interface RequestView {
+  progress?: Progress;
   id: string;
   requester: string;
   task: string;

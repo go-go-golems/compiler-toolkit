@@ -41,7 +41,8 @@ import { UseModel } from './use.ts';
 import { p90Threads } from './usage.ts';
 import type { Arch, Demand, HostSpec, ItemEnd, Job, JobEnd, Policy, RequestSpec, RequestView } from './types.ts';
 import type { HostFacts, JobFacts } from './dash.ts';
-import { demandRecords } from './evidence.ts';
+import { submittedVerdict } from './verdict.ts';
+import { demandRecords, progressOf } from './evidence.ts';
 import type { DemandRecords, EndFile } from './evidence.ts';
 
 export interface Link {
@@ -165,6 +166,7 @@ export class Remote {
     }
     this.sched.onReport = v => {
       if (v.interim) return;
+      if (v.state === 'done') this.db?.judgment(v.id, () => submittedVerdict(this.records(v.id)));
       this.done.set(v.id, v);
       for (const fn of this.waiting.get(v.id) ?? []) fn(v);
       this.waiting.delete(v.id);
@@ -653,6 +655,15 @@ export class Remote {
     this.sched.cancel(id, Date.now());
     this.emit('request', { id, what: 'cancelled' });
     this.pump();
+  }
+
+  status(id: string): RequestView {
+    const view = this.sched.view(id);
+    if (view.state === 'active') {
+      view.progress = progressOf(this.sched.requests.get(id)!.demands, this.sched.jobs,
+        (job, item) => this.lines.get(job)?.has(item) ?? false, ds => this.recordsFor(ds));
+    }
+    return view;
   }
 
   /** per demand of a request: its items' lines and its jobs' ends (what verdict.ts judges) */

@@ -112,7 +112,7 @@ export async function main(argv: string[]): Promise<number> {
         const mine = { requester: basename(config.root), worktree: config.root };
         const views = ids.length ? await Promise.all(ids.map(id => c.status(id))) : await c.requests(a.all ? undefined : mine);
         for (const v of views) {
-          const recs = (await c.records(v.id)) ?? [];
+          const recs = v.progress ? [] : (await c.records(v.id)) ?? [];
           const judged = judgeRequest(recs, suites, rootsOf(config));
           const lines = statusLines(v, judged);
           if (v.state === 'done') {
@@ -508,20 +508,26 @@ const rootsOf = (config: Pick<Config, 'hosts'>): Record<string, string> => Objec
 
 export async function waitFor(c: Client, ids: string[], config: Pick<Config, 'suites' | 'root' | 'hosts'>, o: { json?: string | undefined; asConfigured?: boolean } = {}): Promise<number> {
   const t0 = Date.now();
+  const seen = new Set<string>();
+  let finished = false;
+  async function update(id: string, initial = false): Promise<void> {
+    const v = await c.status(id).catch(() => null);
+    if (!v || v.state !== 'active' || finished) return;
+    for (const line of findingLines(v, seen)) log(line);
+    if (initial) return;
+    const eta = await c.estimate(id).catch(() => null);
+    if (!finished) log(progressLine(Date.now() - t0, v, eta));
+  }
+  // A client attaching after a failure should see it immediately.
+  for (const id of ids) void update(id, true);
   const tick = setInterval(() => {
-    void Promise.all(
-      ids.map(async id => {
-        const v = await c.status(id).catch(() => null);
-        return v && v.state === 'active' ? { v, eta: await c.estimate(id).catch(() => null) } : null;
-      }),
-    ).then(xs => {
-      for (const x of xs) if (x) log(progressLine(Date.now() - t0, x.v, x.eta));
-    });
+    for (const id of ids) void update(id);
   }, 60_000);
   let views: RequestView[];
   try {
     views = await Promise.all(ids.map(id => c.wait(id)));
   } finally {
+    finished = true;
     clearInterval(tick);
   }
   let ok = true;
@@ -706,15 +712,34 @@ export function submittedLine(id: string, r: Pick<RequestSpec, 'event' | 'task'>
 }
 
 /** `wait`'s line each minute: the items that have an outcome, and the time it is expected to take still (CTK-035) */
+function activity(v: RequestView): string {
+  const p = v.progress;
+  return p ? `${p.running} ${p.running === 1 ? 'job' : 'jobs'} running, ${p.queued} queued, ${p.observed} provisional item ${p.observed === 1 ? 'report' : 'reports'} in running jobs` : '';
+}
+
+export function findingLines(v: RequestView, seen: Set<string>): string[] {
+  const lines: string[] = [];
+  for (const f of v.progress?.findings ?? []) {
+    const key = `${v.id}:${f.demand}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push(`  ${v.id} still active. ${f.suite}@${f.arch} failed by submitted rules. ${f.reason}`,
+      `  npm run gate -- log ${v.id} ${f.suite}@${f.arch}`);
+  }
+  return lines;
+}
+
 export function progressLine(elapsedMs: number, v: RequestView, eta: ForecastResult | null): string {
-  return `[${clock(elapsedMs)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${eta ? `; ${etaText(eta, ' more')}` : ''}`;
+  return `[${clock(elapsedMs)}] ${v.id}: ${v.items.total - v.items.pending} of ${v.items.total} items have an outcome${v.progress ? `; ${activity(v)}` : ''}${eta ? `; ${etaText(eta, ' more')}` : ''}`;
 }
 
 /** `status`'s lines for one request: render's, with the word of a request that ended `done` judged by its suites, as
  * wait judges it (known failures pass by their counts; the scheduler's verdict is per item). A superseded or cancelled
  * request is neither a pass nor a fail: render's word stands, never FAIL (CTK-035) */
 export function statusLines(v: RequestView, judged: { ok: boolean; demands: DemandVerdict[] }): string[] {
-  const lines = render(v, { allowed: allowedOf(judged.demands, v.state === 'active') });
+  const allowed = v.progress ? new Map(v.progress.allowed.map(key => [key, null])) : allowedOf(judged.demands, v.state === 'active');
+  const lines = render(v, { allowed });
+  if (v.progress) lines.push(`  ${activity(v)}`, ...findingLines(v, new Set()));
   if (v.state === 'done') {
     const word = judged.ok ? 'PASS' : 'FAIL';
     if (!lines[0]!.startsWith(word)) {

@@ -2,7 +2,8 @@
 import type { Suite } from '../types.ts';
 import type { Usage } from './db.ts';
 import type { DemandState } from './scheduler.ts';
-import type { Job } from './types.ts';
+import { judgeDemand } from './verdict.ts';
+import type { Job, Progress } from './types.ts';
 
 /** a job's end as job.ts writes it */
 export interface EndFile {
@@ -78,4 +79,39 @@ export function demandRecords(
       return { id: j, ...(job?.host ? { host: job.host } : {}), dir: dirOf(j), ...endOf(j), ...(job?.neighbours ? { neighbours: job.neighbours } : {}), ...(unreported.has(j) ? { unreported: unreported.get(j)! } : {}) };
     }),
   };
+}
+
+/** Only a settled demand can be judged. Keep the first reason while that demand is alive. */
+const failures = new WeakMap<DemandState, string | null>();
+
+export function progressOf(
+  demands: DemandState[], jobs: ReadonlyMap<string, Job>,
+  reported: (job: string, item: string) => boolean,
+  records: (ds: DemandState) => DemandRecords,
+): Progress {
+  const running = new Set<string>();
+  const queued = new Set<string>();
+  const observed = new Set<string>();
+  const findings: Progress['findings'] = [];
+  const allowed: string[] = [];
+  for (const [demand, ds] of demands.entries()) {
+    const s = ds.spec;
+    if (s.run?.suite?.failuresAllowed) allowed.push(`${s.family}|${s.variant}|${s.arch}`);
+    for (const [item, job] of ds.awaiting) {
+      const state = jobs.get(job)?.state;
+      if (state === 'queued') queued.add(job);
+      if (state !== 'running') continue;
+      running.add(job);
+      if (reported(job, item)) observed.add(`${job}:${item}`);
+    }
+    if (ds.awaiting.size || s.strength === 'diagnostic' || (s.suite && !s.run?.suite)) continue;
+    let reason = failures.get(ds);
+    if (reason === undefined) {
+      const judged = judgeDemand(records(ds), []);
+      reason = judged.verdicts.find(v => !v.ok)?.message.split('\n')[0] ?? null;
+      failures.set(ds, reason);
+    }
+    if (reason) findings.push({ demand, suite: s.suite ?? s.family, arch: s.arch, reason });
+  }
+  return { running: running.size, queued: queued.size, observed: observed.size, findings, allowed };
 }

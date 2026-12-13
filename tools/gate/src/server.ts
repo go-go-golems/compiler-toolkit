@@ -78,6 +78,7 @@ interface Message {
 export interface Backend {
   sched: Scheduler;
   submit(spec: RequestSpec): { id: string } | Promise<{ id: string; notes?: string[] }>;
+  status(id: string): RequestView;
   report(id: string): Promise<RequestView>;
   cancel(id: string): void;
   close(): Promise<void>;
@@ -204,7 +205,7 @@ export class Server {
             e => say({ re, error: (e as Error).message }),
           );
         } else if (m.op === 'wait') this.local.report(m.id!).then(view => say({ re, view }), e => say({ re, error: (e as Error).message }));
-        else if (m.op === 'status') say({ re, view: sched.view(m.id!) });
+        else if (m.op === 'status') say({ re, view: this.local.status(m.id!) });
         else if (m.op === 'explain') say({ re, lines: sched.explain(m.id!, Date.now()) });
         else if (m.op === 'cancel') say({ re, ok: this.cancel(m.id!, m.by, !!m.force) });
         else if (m.op === 'ledger') say({ re, ledger: sched.ledger(m.id!) });
@@ -230,7 +231,7 @@ export class Server {
             say({ re, path: to, bytes: statSync(to).size });
           }
         }
-        else if (m.op === 'requests') say({ re, views: listRequests([...sched.requests.keys()].map(id => sched.view(id)), m.filter ?? {}) });
+        else if (m.op === 'requests') say({ re, views: listRequests([...sched.requests.keys()].map(id => this.local.status(id)), m.filter ?? {}) });
         else if (m.op === 'hosts')
           say({ re, hosts: this.local.hostsView ? this.local.hostsView() : [...sched.hosts.values()].map(h => ({ name: h.spec.name, arch: h.spec.arch, cores: h.spec.cores, state: h.state, running: h.running.length, busy: sched.utilization(h.spec.name, Date.now()).share })) });
         else say({ re, error: `unknown op ${String(m.op)}` });

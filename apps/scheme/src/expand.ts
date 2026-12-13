@@ -9,9 +9,9 @@ type Entry = { kind: 'keyword' | 'primitive' | 'library'; name: string }
   | { kind: 'variable'; binding: Binding }
   | { kind: 'macro'; expand: (operands: Datum[], at: string) => Datum };
 type Scope = Map<string, Entry>;
-const keywords = ['quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'syntax-rules'];
+const keywords = ['delay', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'syntax-rules'];
 
-const minimum = new Map([['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
+const minimum = new Map([['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
   ['min', 1], ['max', 1], ['=', 2], ['<', 2], ['<=', 2], ['>', 2], ['>=', 2]]);
 
 function arity(args: unknown[], n: number, at: string, name: string) {
@@ -23,7 +23,7 @@ export function expand(forms: Datum[]): Core {
   const base: Scope = new Map();
   for (const name of keywords) base.set(name, { kind: 'keyword', name });
   for (const name of primitives.keys()) base.set(name, { kind: 'primitive', name });
-  for (const name of library.keys()) base.set(name, { kind: 'library', name });
+  for (const name of library.keys()) if (!name.startsWith('#')) base.set(name, { kind: 'library', name });
   const data = constants();
   const requested = new Map<string, Binding>();
   const procedures: Procedure[] = [], bindings: Binding[] = [];
@@ -95,7 +95,7 @@ export function expand(forms: Datum[]): Core {
     }};
   }
 
-  function procedure(name: string, at: string, params: Atom[], env: Scope, build: (inner: Scope) => Expr): Expr {
+  function procedure(name: string, at: string, params: Atom[], env: Scope, build: (inner: Scope) => Expr, rest?: Atom): Expr {
     const fn: Procedure = {
       id: procedures.length, name, at, params: [], free: new Set(), body: { kind: 'literal', value: false, at },
     };
@@ -103,12 +103,36 @@ export function expand(forms: Datum[]): Core {
     active.push(fn);
     const inner = new Map(env);
     fn.params = params.map(id => bind(inner, id, false));
+    if (rest) fn.rest = bind(inner, rest, false);
     fn.body = build(inner);
     active.pop();
     return { kind: 'lambda', code: fn.id, at };
   }
 
+  function lambda(name: string, at: string, params: Datum, forms: Datum[], env: Scope) {
+    const build = (inner: Scope) => body(forms, inner, at);
+    if ('text' in params) return procedure(name, at, [], env, build, identifier(params));
+    const dot = params.items.findIndex(x => 'text' in x && x.text === '.');
+    if (dot < 0) return procedure(name, at, names(params.items), env, build);
+    if (dot !== params.items.length - 2) fail(at, 'expected one rest parameter');
+    const ids = names([...params.items.slice(0, dot), params.items[dot + 1]]);
+    const rest = ids.pop();
+    return procedure(name, at, ids, env, build, rest);
+  }
+
+  function derived(name: string, at: string): Expr {
+    if (!requested.has(name)) requested.set(name, bind(new Map(), { at, key: name, text: name }, true, -1));
+    return { kind: 'get', binding: use(requested.get(name)!), at };
+  }
+
+  function delay(d: Datum, env: Scope): Expr {
+    const at = d.at;
+    const thunk = procedure('delay', at, [], env, inner => expression(d, inner));
+    return { kind: 'call', operator: derived('#promise', at), args: [thunk], at };
+  }
+
   function primitiveValue(name: string, at: string): Expr {
+    if (library.has('#' + name)) return derived('#' + name, at);
     const known = primitiveCode.get(name);
     if (known !== undefined) return { kind: 'lambda', code: known, at };
     const params = Array.from({ length: primitives.get(name)! }, (_, i) => ({ text: 'arg' + i, key: 'arg' + i, at }));
@@ -151,8 +175,8 @@ export function expand(forms: Datum[]): Core {
       } else definitions.push({ id, parts: [target, ...rest], binding: bind(env, id, true) });
     }
     const inits = definitions.map(({ id, binding, parts: [target, ...rest] }) => {
-      if ('items' in target) return { binding, value: procedure(id.text, id.at, names(target.items.slice(1)), env,
-        inner => body(rest, inner, id.at)) };
+      if ('items' in target) return { binding, value: lambda(id.text, id.at,
+        { items: target.items.slice(1), at: target.at }, rest, env) };
       arity(rest, 1, id.at, 'define');
       return { binding, value: expression(rest[0], env) };
     });
@@ -221,11 +245,7 @@ export function expand(forms: Datum[]): Core {
       const literal = data.literal(d);
       if (literal) return literal;
       const entry = lookup(env, identifier(d));
-      if (entry?.kind === 'library') {
-        if (!requested.has(entry.name))
-          requested.set(entry.name, bind(new Map(), { at, key: entry.name, text: entry.name }, true, -1));
-        return { kind: 'get', binding: use(requested.get(entry.name)!), at };
-      }
+      if (entry?.kind === 'library') return derived(entry.name, at);
       if (entry?.kind === 'variable') return { kind: 'get', binding: use(entry.binding), at };
       if (entry?.kind === 'primitive') return primitiveValue(entry.name, at);
       return fail(at, (entry ? 'expected a value, found ' : 'unbound identifier ') + d.text);
@@ -238,11 +258,17 @@ export function expand(forms: Datum[]): Core {
       const min = minimum.get(entry.name);
       if (min === undefined) arity(args, primitives.get(entry.name)!, at, entry.name);
       else if (args.length < min) fail(at, entry.name + ' expects at least ' + min + ' operands');
+      if (entry.name === 'apply') return { kind: 'call', spread: true, operator: expression(args[0], env),
+        args: args.slice(1).map(d => expression(d, env)), at };
       return { kind: 'primitive', name: entry.name, args: args.map(a => expression(a, env)), at };
     }
     if (entry?.kind !== 'keyword')
       return { kind: 'call', operator: expression(operator, env), args: args.map(a => expression(a, env)), at };
     switch (entry.name) {
+      case 'delay': arity(args, 1, at, 'delay'); return delay(args[0], env);
+      case 'cons-stream':
+        arity(args, 2, at, 'cons-stream');
+        return { kind: 'primitive', name: 'cons', args: [expression(args[0], env), delay(args[1], env)], at };
       case 'quote': arity(args, 1, at, 'quote'); return data.quote(args[0]);
       case 'and': case 'or': case 'cond': return conditional(entry.name, args, env, at);
       case 'if':
@@ -252,7 +278,7 @@ export function expand(forms: Datum[]): Core {
       case 'begin': return sequence(args, env, at);
       case 'lambda':
         if (!args.length) fail(at, 'expected lambda parameters');
-        return procedure('lambda', at, names(list(args[0])), env, inner => body(args.slice(1), inner, at));
+        return lambda('lambda', at, args[0], args.slice(1), env);
       case 'let': case 'let*': case 'letrec': case 'letrec*': return letForm(entry.name, args, env, at);
       case 'set!': {
         arity(args, 2, at, 'set!');

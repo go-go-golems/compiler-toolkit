@@ -164,3 +164,51 @@ Review numbers.ts alongside test/numbers.test.ts and examples/10-newton.scm.
 ### Technical details
 
 The existing Mid f64bits utility encodes source decimals. Every exact product fits in i64 before checking the i32 result.
+
+## Step 4. Compile applications from a list and implement delayed streams
+
+The numerical helpers landed in `a1f0e7c`. Variadic procedures and promises reuse ordinary closure allocation and the existing tail dispatcher. The larger corpus now reaches the book’s evaluators and register machine.
+
+### Prompt Context
+
+See step 1. The parent task selected full evaluator and simulator cases in addition to independent component examples.
+
+### What I did
+
+Dotted formals and a single rest name produce a separate binding. The dispatcher transfers a fixed prefix, count and surplus list. A spread application consumes a dynamic list into the same argument positions. Scheme definitions supply variable-arity numeric closures and memoized thunks.
+
+### Why
+
+A uniform list for every call would allocate for ordinary fixed-arity recursion. Keeping the existing prefix allows ordinary tail calls to reach the dispatcher without constructing rest cells.
+
+### What worked
+
+`npm run -s gate -- test --here --base f5dfe78 --suites test/apps/scheme,typecheck/apps/scheme` passed all 44 tests in both modes plus type checking on tree 0bfac639138b1dad. New numbers.test.ts reported 1389 ms off and 2136 ms on. The separate corpus gate observed 54 matching cases, including the GCD machine and two evaluators.
+
+### What didn't work
+
+The above gate overlapped a second local invocation. Job 02a5a4-j2 reported `0 of 1 items reported, killed by SIGTERM`. The scheduler retried automatically and passed. Coordinated the next slot with the corpus owner.
+
+### What I learned
+
+A promise requires a separate readiness bit because false is a valid memoized result.
+
+### What was tricky to build
+
+The spread path must distinguish padded slots from actual arguments, including when the procedure accepts only a rest list.
+
+### What warrants a second pair of eyes
+
+Check rest sharing after applying a list longer than the fixed prefix. The next change will ensure even that suffix is fresh.
+
+### What should be done in the future
+
+Add quasiquotation and generated symbols for the compiler in Chapter 5.
+
+### Code review instructions
+
+Read examples 11 and 12, then the dispatch loop and the private definitions in library.ts.
+
+### Technical details
+
+The Mid word for the remainder is separate from the i32 count. See sources/apply.txt.

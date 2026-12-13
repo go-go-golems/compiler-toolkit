@@ -13,6 +13,7 @@ export interface Procedure {
   name: string;
   at: string;
   params: Binding[];
+  rest?: Binding;
   free: Set<Binding>;
   body: Expr;
 }
@@ -23,7 +24,7 @@ export const primitives = new Map([
   ['+', 2], ['-', 2], ['*', 2], ['=', 2], ['<', 2], ['>', 2], ['<=', 2], ['>=', 2],
   ['zero?', 1], ['not', 1], ['/', 2], ['quotient', 2], ['remainder', 2], ['modulo', 2],
   ['min', 2], ['max', 2], ['sqrt', 1], ['floor', 1], ['ceiling', 1], ['round', 1], ['truncate', 1],
-  ['cons', 2], ['car', 1], ['cdr', 1], ['set-car!', 2], ['set-cdr!', 2], ['list', 2],
+  ['apply', 2], ['cons', 2], ['car', 1], ['cdr', 1], ['set-car!', 2], ['set-cdr!', 2], ['list', 2],
   ['eq?', 2], ['eqv?', 2], ['string=?', 2], ['null?', 1], ['pair?', 1], ['symbol?', 1],
   ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
 ]);
@@ -37,7 +38,7 @@ export type Expr = { at: Atom['at'] } & (
   | { kind: 'begin'; items: Expr[] }
   | { kind: 'if'; test: Expr; yes: Expr; no: Expr }
   | { kind: 'lambda'; code: number }
-  | { kind: 'call'; operator: Expr; args: Expr[] }
+  | { kind: 'call'; operator: Expr; args: Expr[]; spread?: boolean }
   | { kind: 'primitive'; name: string; args: Expr[] }
 );
 

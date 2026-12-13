@@ -40,3 +40,22 @@ test('mutation preserves aliases, including cycles within the program', () => {
   assert.throws(() => run("((cons 0 1))"), /unreachable/);
   assert.throws(() => run("(car (lambda () 0))"), /unreachable/);
 });
+
+test('fixed prefix, rest arguments and apply all use the tail dispatcher', () => {
+  assert.equal(example('11-apply'), 42);
+  assert.equal(run("((lambda args args) 'a 'b 'c)"), '(a b c)');
+  assert.equal(run("((lambda (x . xs) xs) 1)"), '()');
+  assert.equal(run("(apply + 10 '(1 2 3 4 5 6))"), 31);
+  assert.equal(run("(apply (lambda (x y z) (+ x y z)) 10 '(20 12))"), 42);
+  assert.equal(run("(let ((invoke apply)) (invoke car '((42))))"), 42);
+  assert.equal(run("(apply list '(#t a 42))"), '(#t a 42)');
+  assert.equal(run("(apply < '(1 2 3 4))"), true);
+  assert.equal(run("(define (loop n) (if (= n 0) 42 (apply loop (list (- n 1))))) (loop 4096)"), 42);
+  assert.throws(() => run("(apply (lambda (x) x) '(1 2))"), /unreachable/);
+  assert.throws(() => run("(apply (lambda (x y . z) z) '(1))"), /unreachable/);
+});
+
+test('delayed stream values cache even a false result', () => {
+  assert.equal(example('12-stream'), 42);
+  assert.equal(run('(let* ((n 0) (p (delay (begin (set! n (+ 1 n)) #f)))) (list (force p) (force p) n))'), '(#f #f 1)');
+});

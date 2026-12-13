@@ -8,7 +8,7 @@ import { box, numbers } from './numbers.ts';
 import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
 type Env = Map<Binding, V>;
-const code = { offset: 0, align: 2 }, arity = { offset: 4, align: 2 };
+const code = { offset: 0, align: 2 };
 
 // This closed-program arena starts at an aligned nonzero address. Its lifetime
 // is one call of main. Grow by the number of additional Wasm pages required.
@@ -39,7 +39,9 @@ export function lower(core: Core): MidProgram {
     globals: [{ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: WORD }] }],
   });
   const width = core.procedures.reduce((n, fn) => Math.max(n, fn.params.length), 0);
-  const signature: MidType[] = ['i64', 'i32', ...Array<MidType>(width).fill('i64')];
+  // Fixed parameters travel in block arguments. Only arguments beyond
+  // the largest fixed prefix need a list when the arity is known statically.
+  const signature: MidType[] = ['i64', 'i32', 'i64', ...Array<MidType>(width).fill('i64')];
   const alloc = p.declare('alloc', ['i32'], ['i32']);
   const dispatch = p.declare('apply', signature, ['i64']);
   const main = p.declare('main', [], ['i64']);
@@ -164,7 +166,6 @@ export function lower(core: Core): MidProgram {
         case 'lambda': {
           const fn = core.procedures[e.code], ref = reserve(1 + fn.free.size);
           b['i32.store'](ref, i(fn.id), code);
-          b['i32.store'](ref, i(fn.params.length), arity);
           let field = 1;
           for (const capture of fn.free) b['i64.store'](ref, env.get(capture)!, word(field++));
           result = b['i64.or'](wide(ref), w(CLOSURE));
@@ -180,14 +181,28 @@ export function lower(core: Core): MidProgram {
           const fn = value(e.operator, env);
           const args = e.args.map(a => value(a, env));
           b.loc(e.at);
-          if (args.length > width) throw Error(e.at + ': no procedure accepts ' + args.length + ' arguments');
-          const argc = i(args.length);
-          while (args.length < width) args.push(w(0n));
+          let tail = e.spread ? args.pop()! : w(EMPTY);
+          while (args.length > width) tail = pair(args.pop()!, tail);
+          let argc = i(args.length);
+          while (args.length < width) {
+            if (!e.spread) { args.push(w(0n)); continue; }
+            // A dynamic argument list can stop before the widest procedure.
+            // Pass zero padding, but retain its actual prefix length.
+            const next = c.label('spread', ['i64', 'i64', 'i32']);
+            c.branchOut(b['i64.eq'](tail, w(EMPTY)), next, w(0n), tail, argc);
+            require(tagged(tail, 7n, PAIR));
+            const address = b['i32.sub'](ptr(tail), i(Number(PAIR)));
+            c.goto(next, b['i64.load'](address, word(0)), b['i64.load'](address, word(1)), i(args.length + 1));
+            const [arg, more, count] = c.bind(next);
+            args.push(arg);
+            tail = more;
+            argc = count;
+          }
           if (dest === 'return' && loop) {
-            c.goto(loop, fn, argc, ...args);
+            c.goto(loop, fn, argc, tail, ...args);
             return;
           }
-          result = b.call(fn, argc, ...args, { func: dispatch, ty: 'i64' });
+          result = b.call(fn, argc, tail, ...args, { func: dispatch, ty: 'i64' });
           break;
         }
       }
@@ -198,16 +213,29 @@ export function lower(core: Core): MidProgram {
 
     if (incoming && loop) {
       c.goto(loop, ...incoming);
-      const [self, argc, ...args] = c.bind(loop);
+      const [self, argc, tail, ...args] = c.bind(loop);
       require(tagged(self, 7n, CLOSURE));
       const ref = b['i32.sub'](ptr(self), i(1));
-      require(b['i32.eq'](argc, b['i32.load'](ref, arity)));
       const labels = core.procedures.map(fn => c.label('proc' + fn.id + '_'));
       b.switch(b['i32.load'](ref, code), labels.map((l, k) => [k, l.block.to()]), failure().block.to());
       for (const fn of core.procedures) {
         c.bind(labels[fn.id]);
         b.loc(fn.at);
         const env: Env = new Map();
+        if (fn.rest) {
+          require(b['i32.ge_u'](argc, i(fn.params.length)));
+          let rest = tail;
+          for (let j = args.length - 1; j >= fn.params.length; j--) {
+            const next = c.label('rest', ['i64']);
+            c.branchOut(b['i32.le_u'](argc, i(j)), next, rest);
+            c.goto(next, pair(args[j], rest));
+            rest = c.bind(next)[0];
+          }
+          install(env, fn.rest, rest);
+        } else {
+          require(b['i32.eq'](argc, i(fn.params.length)));
+          require(b['i64.eq'](tail, w(EMPTY)));
+        }
         let field = 1;
         for (const capture of fn.free) env.set(capture, b['i64.load'](ref, word(field++)));
         fn.params.forEach((binding, j) => install(env, binding, args[j]));

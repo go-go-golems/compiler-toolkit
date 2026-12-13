@@ -33,3 +33,29 @@ for (let depth = 2; depth <= 4; depth++) {
   for (const s of selectors)
     library.set('c' + s + 'r', `(lambda (x) (c${s[0]}r (c${s.slice(1)}r x)))`);
 }
+
+// Private definitions are selected by the expander. A primitive in operator
+// position emits directly. Its value position needs a closure of variable arity.
+library.set('#list', '(lambda args args)');
+library.set('#apply', '(lambda (f xs) (apply f xs))');
+for (const op of ['+', '*', '-', '/', 'min', 'max']) {
+  const identity = op === '+' ? '0' : '1';
+  const unary = op === '-' || op === '/' ? `(${op} a)` : 'a';
+  const fold = `(let loop ((acc a) (xs rest))
+    (if (null? xs) acc (loop (${op} acc (car xs)) (cdr xs))))`;
+  library.set('#' + op, op === '+' || op === '*'
+    ? `(lambda rest (let ((a ${identity})) ${fold}))`
+    : `(lambda (a . rest) (if (null? rest) ${unary} ${fold}))`);
+}
+for (const op of ['=', '<', '>', '<=', '>='])
+  library.set('#' + op, `(lambda (x y . rest)
+    (let loop ((a x) (b y) (more rest))
+      (and (${op} a b) (or (null? more) (loop b (car more) (cdr more))))))`);
+
+library.set('#promise', `(lambda (thunk)
+  (let ((ready #f) (result #f))
+    (lambda ()
+      (if ready result
+          (let ((value (thunk)))
+            (if ready result (begin (set! result value) (set! ready #t) value)))))))`);
+library.set('force', '(lambda (promise) (promise))');

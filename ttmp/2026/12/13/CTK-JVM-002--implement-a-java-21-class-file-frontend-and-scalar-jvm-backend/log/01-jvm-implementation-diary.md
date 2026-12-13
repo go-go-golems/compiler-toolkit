@@ -77,3 +77,99 @@ Start at the two package manifests and the [design](../design-doc/01-compile-jav
 ### Technical details
 
 The workspaces are `@go-go-golems/ctk-jvm` and `@go-go-golems/ctk-jvm-frontend`. Both use `ctk-source` and direct public Mid and toolkit imports.
+
+## Step 2. Implement the class model, target and scalar importer
+
+The workspace registration and ticket scaffold landed in `9178503`. I implemented the source and ordinary tests in both workspaces and handed their test requests to the coordinator.
+
+### Prompt Context
+
+See [Step 1](#step-1-select-the-first-implementation-profile) for the request. The shared ticket covers both directions of the translation.
+
+### What I did
+
+Added `classfile.ts` for big-endian access, Java modified UTF-8, static method and constant pool references, descriptors and Code attributes. Added `code.ts` for local slots, operand stack depth, conditional expansion, wide branch patching and verification frame emission. The package entry point compiles a Mid program by function index. The frontend decodes JVM instructions once, determines the reachable blocks and entry types, and builds Mid with explicit stack parameters and local-variable SSA. Six target tests and five importer tests cover the two APIs.
+
+### Why
+
+The research emitter evaluated arithmetic trees recursively. The production emitter visits operations in order, preserving shared computations and direct calls. Loading all arguments before writing edge destinations gives simultaneous assignment even in a cyclic loop transfer. Encoding `goto_w` for block transfers avoids repeating layout when branches widen.
+
+### What worked
+
+Existing `MidControl` labels accept explicit stack parameters alongside `SsaBuilder` locals. The builder already maintains its edge lists. The importer calls `edgesOut` after conditional terminators emitted directly through `b.br`. `ProgramBuilder` supplies every method index before any function body is built, so a caller can precede its callee in the file.
+
+### What didn't work
+
+The source search `rg -n 'values\\(|terminator|params|entry' packages/toolkit/src/block.ts` printed `rg: packages/toolkit/src/block.ts: IO error for operation on packages/toolkit/src/block.ts: No such file or directory (os error 2)`. Block values and parameters are in `packages/toolkit/src/function.ts`. I checked how `writeMid` enumerates parameters, values and terminators before using those interfaces.
+
+### What I learned
+
+A full frame for every branch would repeat the entire local array. Initializing all non-parameter slots in a prologue means that the first explicit frame can declare those slots once. Later frames use the same local types and either an empty stack or one integer. The cost is additional emitted instructions in the prologue.
+
+### What was tricky to build
+
+An arbitrary JVM local can be unreadable until assigned on every predecessor. The frontend intersects definite-initialization bit sets and checks loads and increments against those sets before creating variables. This prevents the Mid builder's default zero from silently repairing an invalid input.
+
+### What warrants a second pair of eyes
+
+The static integer profile reads verified inputs and checks the subset that it uses. It does not claim to verify arbitrary class files. The branch target and stack map implementation must be checked independently by OpenJDK.
+
+### What should be done in the future
+
+Review the two ordinary gate results and run the companion OpenJDK comparison. Measure method size, local counts and the number of compared values.
+
+### Code review instructions
+
+Review the class-file package, then `Code.choose` and the target's edge-copy loop. In `apps/jvm/src/decode.ts` inspect the local-intersection worklist before reading `translate` in the frontend entry point.
+
+### Technical details
+
+Requested `test/packages/jvm,typecheck/packages/jvm` and `test/apps/jvm,typecheck/apps/jvm` from the coordinator. The JVM-specific suite follows separately.
+
+## Step 3. Correct the class encoding and validate against OpenJDK
+
+The coordinator committed the working compiler sources and tests in `436efd0`. I added the separate Java 21 gate, retained the output and wrote the workspace usage guides and the implementation report.
+
+### Prompt Context
+
+See [Step 1](#step-1-select-the-first-implementation-profile). Running independent examples through both directions is essential to the original JVM request.
+
+### What I did
+
+The coordinator ran `npm run -s gate -- test --here --base bbaa365 --suites test/packages/jvm,typecheck/packages/jvm,test/apps/common-lisp,typecheck/apps/common-lisp`. After the corrections the combined run also included `test/apps/jvm,typecheck/apps/jvm,test/apps/scheme,typecheck/apps/scheme`. I added [the differential driver](../scripts/01-openjdk.mjs) and [the JVM suite](../gate/73-jvm.ts). The coordinator linked this ticket's gate and ran `npm run -s gate -- test --here --base bbaa365 --suites jvm/openjdk`.
+
+### Why
+
+Ordinary tests can exercise the entire compiler path without an installed JVM. OpenJDK gives an independent verifier, linker and execution engine. A Mid-built function exchanging arguments on a loop backedge exercises simultaneous assignment independently of javac's translation.
+
+### What worked
+
+[The second workspace run](../../CTK-ROADMAP-001--composable-compilers-and-elixir/sources/language-second.txt) passed both JVM type checks and 11 tests per toolkit mode. [The first JVM run](../sources/jdk.txt) passed on tree `ce470aefbde0b99b`. Job `c4bc59-j2` [recorded](../sources/openjdk-run.txt) OpenJDK 21.0.13.1, five imported methods and one independent method. The script checked 15 base inputs against four computations in each mode. Reimporting both emitted classes also agreed.
+
+### What didn't work
+
+[The first workspace run](../../CTK-ROADMAP-001--composable-compilers-and-elixir/sources/language-first.txt) showed four of six tests passing per mode. Job `79a56e-j3` reported `Error: truncated JVM data at 220` and `Error: truncated JVM data at 134`. Both originated in the final attributes count of `readClass`. The writer omitted the class-level zero after the methods. I added the missing `u2(0)`. Job `79a56e-j5` reported `src/code.ts(71,11): error TS2367: This comparison appears to be unintentional because the types '0' and '1' have no overlap.` The compiler retained a narrowed height across callbacks. I put the check in `expectHeight` so each comparison reads the current height.
+
+### What I learned
+
+The five method bodies grew from 65 to 286 bytes. The zero-argument constant function alone grew from three to nine. A five-byte unconditional transfer to its immediately adjacent successor plus one extra byte for `ldc_w` accounts for that difference. The [report](../design-doc/01-compile-java-21-integer-methods-through-mid-and-back.md) separates code size, local counts and stack usage.
+
+### What was tricky to build
+
+For the planted fault I first considered subtraction. That changes the decrement controlling `swap` and could cause a very long execution. Before any test submission I switched to a type-compatible XOR-to-OR mutation by applying `sed -i "s/v.kind === 'i32.sub' ? 0x60/v.kind === 'i32.xor' ? 0x80/" packages/jvm/src/index.ts` to the temporary line. The resulting misselection was `if (op) c.op(v.kind === 'i32.xor' ? 0x80 : op, -1);`. The coordinator ran `npm run -s gate -- test --here --base bbaa365 --suites test/apps/jvm,jvm/openjdk`. On [tree ce38d979935fc780](../sources/jdk-fault.txt), [the unit comparison](../sources/7970a6-j2.txt) reported `+   -1` and `-   69999`. [The JDK comparison](../sources/7970a6-j3.txt) printed `AssertionError [ERR_ASSERTION]: mix JVM -4` followed by `+ 69985` and `- 1610682722`. Both caught the intentional bug.
+
+### What warrants a second pair of eyes
+
+The emitted class requires verified input, the declared integer profile and enough class-file space for the current conservative prologue. The tests cover local x64 OpenJDK only. No execution speed measurement is claimed.
+
+### What should be done in the future
+
+Remove jumps to adjacent successors, measure the effect of stack scheduling and register a JDK fingerprint before making the JVM comparison a shared CI requirement.
+
+### Code review instructions
+
+Read the workspace READMEs and review the report's `swap` transfer against `edge` in the backend. Compare the retained successful and faulty JVM transcripts. I restored the original opcode line and ran `git diff --exit-code 436efd0 -- packages/jvm/src apps/jvm/src` with no differences. The coordinator reran `npm run -s gate -- test --here --base bbaa365 --suites test/apps/jvm,test/packages/jvm,typecheck/apps/jvm,typecheck/packages/jvm,jvm/openjdk`. [All nine gate items passed](../sources/jdk-repaired.txt) on tree `10698e10d95c5591` in eight seconds. The coordinator removed `73-jvm.local.ts`.
+
+### Technical details
+
+[Job 2f5eb3-j4](../sources/2f5eb3-j4.txt) measured `import.test.ts` at 918 and 928 ms. [Job 2f5eb3-j5](../sources/2f5eb3-j5.txt) measured `classfile.test.ts` at 381 and 289 ms and `backend.test.ts` at 829 and 684 ms with checks off and on respectively. These are local test costs. The driver creates and cleans a temporary directory. The retained logs have trailing whitespace stripped.

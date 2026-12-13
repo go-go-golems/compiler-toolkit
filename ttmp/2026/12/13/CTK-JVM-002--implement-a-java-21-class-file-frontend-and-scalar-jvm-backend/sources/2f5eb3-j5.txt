@@ -1,0 +1,57 @@
+#gate node_modules ready
+#gate test/packages/jvm: node ../../tools/gate/node-tests.ts --jobs 1
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/2f5eb3-j5/enforce/packages/jvm on CPUs 0,1,2,3; 4 items in batches of at most 1, 2 at once to start; 2026-12-13T22:32:14.372Z
+#gate enforced: 89 of the tree's 5800 files (its declared inputs), traced
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/classfile.test.ts
+✔ constant indices, signed ints, modified UTF-8 and method references (6.38895ms)
+✔ read method bounds and reject truncated attributes (12.946162ms)
+✔ static descriptors obey the JVM parameter limit (0.491346ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 381.436841
+#gate batch 2: 1 of 1 items reported, exit 0, 0.6 s
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/backend.test.ts
+✔ emit public static exports and non-exported helpers with typed operands (10.682927ms)
+✔ code generation preserves the Mid function and supports a join (5.102195ms)
+✔ unsupported trapping arithmetic is rejected (1.616729ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 829.216716
+#gate batch 1: 1 of 1 items reported, exit 0, 1.1 s
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/backend.test.ts
+✔ emit public static exports and non-exported helpers with typed operands (17.998227ms)
+✔ code generation preserves the Mid function and supports a join (4.09831ms)
+✔ unsupported trapping arithmetic is rejected (1.648742ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 684.123569
+#gate batch 3: 1 of 1 items reported, exit 0, 0.9 s
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/classfile.test.ts
+✔ constant indices, signed ints, modified UTF-8 and method references (4.062664ms)
+✔ read method bounds and reject truncated attributes (5.05661ms)
+✔ static descriptors obey the JVM parameter limit (0.345281ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 288.711824
+#gate batch 4: 1 of 1 items reported, exit 0, 0.5 s
+#gate batches: 4 runner processes, at most 2 at once

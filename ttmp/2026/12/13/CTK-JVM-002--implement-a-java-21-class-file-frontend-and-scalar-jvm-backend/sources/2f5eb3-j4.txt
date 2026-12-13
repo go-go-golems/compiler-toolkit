@@ -1,0 +1,35 @@
+#gate node_modules ready
+#gate test/apps/jvm: node ../../tools/gate/node-tests.ts --jobs 1
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/2f5eb3-j4/enforce/apps/jvm on CPUs 0,1,2,3; 2 items in batches of at most 1, 2 at once to start; 2026-12-13T22:32:12.815Z
+#gate enforced: 93 of the tree's 5800 files (its declared inputs), traced
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/import.test.ts
+✔ a nonempty operand stack joins on the selected arithmetic result (20.650603ms)
+✔ iinc and two carried locals in a loop with an empty operand stack (12.67293ms)
+✔ bytecode PC zero can be a backedge destination (1.951345ms)
+✔ independent Mid with select, shifts and negative constants survives import (6.497765ms)
+✔ reject invalid boundaries, bad local initialization, stack errors and idiv (5.69215ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 917.724444
+#gate batch 1: 1 of 1 items reported, exit 0, 1.2 s
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/import.test.ts
+✔ a nonempty operand stack joins on the selected arithmetic result (19.491455ms)
+✔ iinc and two carried locals in a loop with an empty operand stack (15.460674ms)
+✔ bytecode PC zero can be a backedge destination (2.406995ms)
+✔ independent Mid with select, shifts and negative constants survives import (6.64212ms)
+✔ reject invalid boundaries, bad local initialization, stack errors and idiv (4.239938ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 927.909603
+#gate batch 2: 1 of 1 items reported, exit 0, 1.2 s
+#gate batches: 2 runner processes, at most 2 at once

@@ -279,7 +279,9 @@ test('instruments, stages and ifChanged carry their types', () => {
 test('parameters type the body, inspection and rebinding', () => {
   const width = tk.param('width').integer().min(0).default(1);
   const debug = tk.param('debug').boolean().default(false);
-  const p = tk.pass('example').params({ width, debug }).module((_, options) => {
+  const mode = tk.param('mode').choice({ body: { summary: 'Body' }, script: { summary: 'Script' } }).default('body');
+  const p = tk.pass('example').params({ width, debug, mode }).module((_, options) => {
+    expect<Equal<typeof options.mode, 'body' | 'script'>>();
     expect<Equal<typeof options.width, number>>();
     expect<Equal<typeof options.debug, boolean>>();
   }).doc(({ params }) => ({ summary: params.width.toFixed() }));
@@ -287,6 +289,8 @@ test('parameters type the body, inspection and rebinding', () => {
   if (false) {
     // @ts-expect-error boolean controls do not have an integer range
     debug.min(0);
+    // @ts-expect-error choice keys define the accepted strings
+    p.with({ mode: 'module' });
     // @ts-expect-error inferred from width
     p.with({ width: false });
     // @ts-expect-error unknown parameter

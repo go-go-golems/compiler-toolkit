@@ -497,3 +497,17 @@ Tjs.opNamed('untag_int32').doc(({ value }) => {
     highlights: value ? value.args.flatMap(arg => arg.id === null ? [] : [arg.id]) : [],
   };
 });
+
+Tjs.opNamed('bailout_state').doc(({ value }) => ({
+  summary: 'Save the values needed to resume generic execution.',
+  detail: value ? `Site ${value.attrs.site} transfers ${value.args.length} values to ${value.attrs.to}.` : undefined,
+}));
+Tjs.opNamed('call_direct').doc(({ value }) => ({
+  summary: 'Call the typed entry of a known function.',
+  detail: value ? `${value.attrs.target} is ${value.attrs.hot ? 'hot' : 'cold'} at this site. Compare the call before and after tjs.inline.` : undefined,
+}));
+Tjs.opNamed('call_tagged').doc(({ value }) => ({
+  summary: 'Call a known function using tagged arguments.',
+  detail: value ? `Inspect ${value.attrs.target} to see the body before inlining.` : undefined,
+}));
+Tjs.opNamed('float64_add').doc({ summary: 'Add two double-precision numbers.', detail: 'Look for f64.add in Mid. On RV32 the backend can lower this operation to the __adddf3 helper.' });

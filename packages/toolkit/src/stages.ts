@@ -72,6 +72,7 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
   /** forget a node's value (and any set()): it recomputes when read */
   invalidate(name: keyof N & string): this {
     const n = this._get(name);
+    n.value = undefined;
     n.seen = null;
     n.fixed = false;
     return this;

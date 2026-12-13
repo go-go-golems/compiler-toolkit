@@ -62,7 +62,6 @@ const edgesOf = (t: V | null | undefined): { block: Block; args: V[] }[] => (t?.
  * as a call's generic fallback) */
 const reachedByEdges = (f: AnyFn): Set<Block> => new Set(tk.std.depthFirst(f).rpo as Block[]);
 
-let copies = 0;
 
 /** the bailout state after a hot call (whole/build.ts), in the call's block */
 function stateAfter(c: V): V | null {
@@ -72,8 +71,7 @@ function stateAfter(c: V): V | null {
 }
 
 /** Replace the call c in f by a copy of g (see the file's header). */
-function copyInto(f: AnyFn, c: V, g: AnyFn): void {
-  const n = ++copies;
+function copyInto(f: AnyFn, c: V, g: AnyFn, n: number): void {
   const B = c.block as Block;
   const state = stateAfter(c);
   const order = extendedOrder(g);
@@ -192,7 +190,6 @@ function calleesFirst(fns: AnyFn[], byName: Map<string, AnyFn>): { order: AnyFn[
 /** Inline the hot calls of every function (see the file's header). `entered`: how often training entered a function,
  * when calls into functions entered fewer than HOT times are to stay calls (an engine that tiers up on entry alone) */
 export function inlineHotCalls(tjs: ModuleOf<TjsIR>, opts: { maxCallee?: number; maxCumulative?: number; entered?: (fn: string) => number } = {}): InlineStats {
-  copies = 0;
   const maxCallee = opts.maxCallee ?? MAX_CALLEE;
   const maxCumulative = opts.maxCumulative ?? MAX_CUMULATIVE;
   const fns = tjs.fns as AnyFn[];
@@ -219,7 +216,7 @@ export function inlineHotCalls(tjs: ModuleOf<TjsIR>, opts: { maxCallee?: number;
         continue;
       }
       used += (g.meta.bytecodeSize as number) + (inlined.get(g) ?? 0);
-      copyInto(f, c, g);
+      copyInto(f, c, g, stats.calls + 1);
       stats.calls++;
     }
     inlined.set(f, used);

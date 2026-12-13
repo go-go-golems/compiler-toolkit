@@ -1,0 +1,43 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 90-events.ts (5 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree c850d9682fc63092 (HEAD 3d121ea + changes): 11 demands, 11 items before listing
+  required    test/packages/toolkit               x64
+  required    test/packages/workbench             x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    browser/js                          x64
+  required    js/flow                             x64
+  required    js/link                             x64
+  required    definitions/dist                    x64
+  required    definitions/quickjs                 x64
+  required    definitions/session                 x64
+  --suites leaves out test/apps/gb, test/apps/js, test/apps/query, test/apps/tensor, test/apps/typed, test/apps/workbench, and 2 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 39 items, expected about 4 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.2 s
+[1:00] r1: 3 of 39 items have an outcome; about 3 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 38 of 39 items have an outcome; about 2 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 38 of 39 items have an outcome; under a minute more (configured times: no run of these suites measured yet)
+[4:00] r1: 38 of 39 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test main (r1) on tree c850d9682fc63092 after 4:29: 39 items, 39 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/toolkit,definitions/dist,definitions/quickjs,typecheck/apps/workbench,typecheck/packages/workbench,typecheck/apps/js,test/packages/workbench,definitions/session,js/flow,js/link,browser/js: part of test's plan
+  (judged by the expectations it was submitted with, config 956b37dc5470; this checkout is tree cac51c969e204aa3)
+pass  test/packages/toolkit @x64           laptop    checks-off 65, checks-on 65
+pass  test/packages/workbench @x64         laptop    checks-off 28, checks-on 28
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+FAIL  browser/js @x64                      laptop    ok 0 (1 failed)
+      browser/js on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/d1d054-j7/log
+      browser/js/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  js/flow @x64                         laptop    checks-off 24, checks-on 24
+pass  js/link @x64                         laptop    checks-off 21, checks-on 21
+pass  definitions/dist @x64                laptop    ok 1
+pass  definitions/quickjs @x64             laptop    ok 1
+pass  definitions/session @x64             laptop    checks-off 2, checks-on 2
+ledger: 39 required items: 38 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     browser/js @x64  browser/js  [j7]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 browser/js@x64
+exit=1

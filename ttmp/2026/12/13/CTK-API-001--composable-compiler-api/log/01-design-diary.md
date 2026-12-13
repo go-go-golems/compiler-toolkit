@@ -131,3 +131,51 @@ Review `apps/js/src/whole/session.ts`, `whole/optimize.ts` and `test/session.tes
 ### Technical details
 
 The graph is lazy. Its linked node ran zero times for a TJS-only comparison. A profile edit recomputed specialization. A source change recomputed Ign.
+
+## Step 4. Type source choices and release consumed graph outputs
+
+The browser controls exercise the same public API as the profiled optimization session from `3d121ea`.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Added a typed choice to tk.param and tests that infer its literal strings. The help map is available to the renderer. Invalidating a stage now drops its own cached value immediately. Used the existing invalidation operation after consuming linked Mid. Moved the TJS inliner copy number to its invocation's statistics.
+
+### Why
+
+The editor should hold one copy of its current Mid input before each target starts. A stale value in the node retained a whole program until a later read.
+
+### What worked
+
+[The corrected client run](../sources/choice-clients2.txt) passed 38 items including dist, QuickJS, 65 toolkit, 28 shared workbench, 24 flow, 21 link and two session tests in both check modes where applicable.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-api-quickjs.ueeU113n npm run -s gate -- test --here --base 94b68f2 --suites test/packages/toolkit,definitions/dist,definitions/quickjs,typecheck/apps/workbench,typecheck/packages/workbench,typecheck/apps/js,test/packages/workbench,definitions/session,js/flow,js/link` reported `error TS17009: 'super' must be called before accessing 'this' in the constructor of a derived class.` Moved the assignment after super(). Repeating with `,browser/js` added found the cold-call assumption recorded in WB-001 Step 2.
+
+### What I learned
+
+The graph already has a suitable public operation for relinquishing a stage. Dropping the value does not discard a dependent's own cached result.
+
+### What was tricky to build
+
+The TypeScript check needs to see the keys of the choices, while capture readers receive ordinary strings to validate.
+
+### What warrants a second pair of eyes
+
+Review the behavior of the choice named constructor and the typed negative case. The first uses an inherited key to check the own-property rule.
+
+### What should be done in the future
+
+Run the final retention case under the public source and distribution checks.
+
+### Code review instructions
+
+Read docs.ts, stages.ts, the final cases in definitions.test.ts and the browser consumer in build/bundle.ts.
+
+### Technical details
+
+The test verifies immediate reference release and lazy recomputation. It does not claim that an external holder of a compiled program releases memory.

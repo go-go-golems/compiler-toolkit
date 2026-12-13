@@ -1,0 +1,2 @@
+gate: 54-emission.local.ts: suite js/emission: `timeout` is required
+exit=2

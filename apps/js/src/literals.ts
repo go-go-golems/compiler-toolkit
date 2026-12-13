@@ -47,7 +47,7 @@ export function v8Literal(n: Node | null | undefined): { value: Prim } | undefin
 }
 
 const isMaterialized = (n: Node | null): boolean => !!n && (n.type === 'ObjectExpression' || n.type === 'ArrayExpression' || (n.type === 'Literal' && !!n.regex));
-const isSmi = (x: number): boolean => Number.isInteger(x) && x >= -0x80000000 && x <= 0x7fffffff && !Object.is(x, -0);
+export const isSmi = (x: number): boolean => Number.isInteger(x) && x >= -0x80000000 && x <= 0x7fffffff && !Object.is(x, -0);
 /** a property whose key is `__proto__`, written as such (V8's PROTOTYPE property) */
 export const isProto = (p: Node): boolean => p.type === 'Property' && !p.computed && !p.method && !p.shorthand && p.kind === 'init' && ((p.key.type === 'Identifier' && p.key.name === '__proto__') || (p.key.type === 'Literal' && p.key.value === '__proto__'));
 

@@ -21,6 +21,25 @@ The compiler reports unsupported functions in `refused`. Translation reports fun
 lowered in `skipped`. Inspect both before mounting a component. The [roadmap](ROADMAP.md) links the language
 designs to their [host execution cases](test/language.test.ts).
 
+## From source to a running module
+
+The [source compiler](src/front/generate.ts) and [V8 importer](src/import-program.ts) both produce
+[Program](src/program.ts). A function has an address for links within a program, a unique local id for the
+IR, and a key derived from its name and bytecode for profiling. A repeated key gets a suffix in source
+order. Only the importer needs to reconstruct this order from source positions.
+
+The generator owns the register allocator, suspension sites and recursive dispatch. The handlers take
+typed subsets of this state. To trace a return inside a loop, start at [iteration](src/front/iteration.ts),
+follow the deferred completion through [control](src/front/control.ts), and inspect the call to
+[closeIterator](src/front/iterator.ts). Destructuring and spread reuse the iterator operations.
+[Bindings](src/front/bindings.ts) own lexical checks and context transfers. [Operators](src/front/operators.ts),
+[aggregate literals](src/front/aggregates.ts) and [assignment](src/front/assignment.ts) handle evaluation order.
+
+[compileModules](src/modules.ts) produces [portable records](src/module-package.ts). Each
+[ModuleSession](src/module-session.ts) instantiates a fresh set of cells and namespaces from those records.
+Use the same session when imports should share initialization effects. A module package can cross a worker
+boundary without carrying the host's globals or executing the source.
+
 ## Execution paths
 
 The engine accepts JavaScript source through its [Acorn frontend](src/front/generate.ts) (CTK-JS-019).

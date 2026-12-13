@@ -7,12 +7,20 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/js/src/front/generate.ts
+      Note: Function state and recursive dispatch
+    - Path: repo://apps/js/src/module-session.ts
+      Note: Per-instance bindings
+    - Path: repo://apps/js/src/program.ts
+      Note: Bytecode identity
+    - Path: repo://apps/js/test/language.test.ts
+      Note: Observable cleanup order
 ExternalSources: []
-Summary: "Split source generation, listing recovery and host execution while maintaining one bytecode program contract."
+Summary: Split source generation, listing recovery and host execution while maintaining one bytecode program contract.
 LastUpdated: 2026-12-13T10:32:10.437583272-05:00
-WhatFor: "Split source generation, listing recovery and host execution while maintaining one bytecode program contract."
-WhenToUse: "Resume the design and trace decisions to the source snapshot."
+WhatFor: Split source generation, listing recovery and host execution while maintaining one bytecode program contract.
+WhenToUse: Resume the design and trace decisions to the source snapshot.
 ---
 
 # Design diary
@@ -82,3 +90,51 @@ Review `program.ts` first, then the two rankKeys calls. The session imports the 
 ### Technical details
 
 `npm run -s gate -- test --here --base 5a1ba7a --suites typecheck/apps/js,typecheck/apps/workbench` passed both items. See [the verdict](../sources/js-front-boundary.txt).
+
+## Step 3. Extract emission handlers and compare observable cleanup
+
+The source generator is down from 1,891 lines at the merge to 639. Its recursive dispatch and register allocator remain together. Single-purpose handlers take a context exposing the capabilities needed for the operation and its callees.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path. Preceding commit `d0971e3` isolated the bytecode and module boundaries.
+
+### What I did
+
+Extracted bindings, control, iteration statements, the iterator protocol, operators, aggregate literals and assignment. Shared the signed small-integer test with literal construction. Added tests for equal bodies with equal names and for a pending return through synchronous and awaiting cleanup. Linked the ticket's emission suite temporarily.
+
+### Why
+
+Moving methods unchanged into mixins would have retained access to every field. Typed context intersections let a destructuring handler close an iterator without exposing the next register counter. Dispatch back to the generator avoids runtime import cycles.
+
+### What worked
+
+[The emission gate](../sources/js-emission4.txt) passed all 26 cases with checks off and on, plus type checking. The two synchronous cases and their two asynchronous counterparts compared values or exceptions and ordered effects with Node. Both paths recorded next, finally, close.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 5a1ba7a --suites typecheck/apps/js` first reported `src/front/generate.ts(400,7): error TS1068: Unexpected token. A constructor, method, accessor, or property was expected.` The extracted while loop lost its final three lines. After restoring the block, the same command reported `src/front/aggregates.ts(104,25): error TS2300: Duplicate identifier 'g'.` The new context name overlapped a getter register. Named the register getter and its partner setter. Adding `,js/emission` to the suites then returned `gate: 54-emission.local.ts: suite js/emission: `timeout` is required`. Applied the timeout from the local examples suite. `npm run -s gate -- plan checkpoint --base 5a1ba7a` and `npm run -s gate -- plan test --base 5a1ba7a` reported `error: unable to create temporary file: Read-only file system`. Repeated with permission for Git snapshot writes.
+
+### What I learned
+
+The static census reports 26 modules for browser, 48 for whole and no new runtime import cycle. Separating a dependency can increase the number of files loaded while eliminating an entire unrelated producer.
+
+### What was tricky to build
+
+The iterator protocol serves for-of, destructuring and spread. Moving it into the loop handler would include the complete statement and control interface in the operator for array spread.
+
+### What warrants a second pair of eyes
+
+Review the payload register during suspension and the catch paths in closeIterator. The source differential checks order as well as the final result.
+
+### What should be done in the future
+
+Wait for r4990 and the separate checkpoint. The full test request includes test262 across two architectures. Keep developing against the captured revision while the scheduler works.
+
+### Code review instructions
+
+Start at statement and expr in generate.ts. Follow jumpOut and tryFinally in control.ts and closeIterator in iterator.ts. Inspect [the census](../sources/frontend-imports.txt) for the unchanged RTQ cycle.
+
+### Technical details
+
+The successful local command was `npm run -s gate -- test --here --base 5a1ba7a --suites typecheck/apps/js,js/emission`. Unlinked 54-emission.local.ts before `npm run -s gate -- test --base 5a1ba7a --no-supersede` and `npm run -s gate -- checkpoint --base 5a1ba7a --no-supersede`.

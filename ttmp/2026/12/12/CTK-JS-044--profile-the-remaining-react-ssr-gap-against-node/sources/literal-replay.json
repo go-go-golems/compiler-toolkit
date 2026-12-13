@@ -1,0 +1,74 @@
+[
+  {
+    "site": "renderElement#2ad511063387@2631",
+    "literal": "%841 = array_literal [_, \"Suspense Fallback\", _]",
+    "strict": 0,
+    "unrelated_load_ok": 0
+  },
+  {
+    "site": "renderElement#2ad511063387@2680",
+    "literal": "%849 = array_literal [_, _, [], null]",
+    "strict": 0,
+    "unrelated_load_ok": 0
+  },
+  {
+    "site": "renderElement#2ad511063387@3888",
+    "literal": "%1182 = array_literal [_, \"Suspense Fallback\", _]",
+    "strict": 0,
+    "unrelated_load_ok": 0
+  },
+  {
+    "site": "retryNode#2bd39b956f0b@112",
+    "literal": "%38 = array_literal [_, _, _]",
+    "strict": 0,
+    "unrelated_load_ok": 3,
+    "allocations": 451600,
+    "allocation_inclusive_Ir": 211989207,
+    "generic_calls": 1354800,
+    "generic_Ir": 219477600,
+    "placeholder_calls": 1354800,
+    "placeholder_Ir": 33870000,
+    "same_helper_instead_Ir_delta": -185607600,
+    "also_skip_placeholders_Ir_delta": -219477600,
+    "ign": [
+      "112 %38 = array_literal [_, _, _]",
+      "118 %39 = smi 0",
+      "121 %43 = get_named %a1, key=\"keyPath\", slot=19",
+      "125 define_own_keyed %38, %39, %43, slot=21",
+      "129 %44 = smi 1",
+      "135 define_own_keyed %38, %44, %29, slot=21",
+      "139 %47 = smi 2",
+      "145 define_own_keyed %38, %47, %36, slot=21"
+    ],
+    "tjs": [
+      "112 %182 = int32_constant 3",
+      "112 %183 = int32_constant 2",
+      "112 %184 = runtime_call JSAllocateArrayLiteral %182, %183",
+      "112 %185 = int32_constant 0",
+      "112 %186 = oddball_constant \"undefined\"",
+      "112 %187 = runtime_call JSStoreLiteralElement %184, %185, %186",
+      "112 %188 = int32_constant 1",
+      "112 %189 = oddball_constant \"undefined\"",
+      "112 %190 = runtime_call JSStoreLiteralElement %184, %188, %189",
+      "112 %191 = int32_constant 2",
+      "112 %192 = oddball_constant \"undefined\"",
+      "112 %193 = runtime_call JSStoreLiteralElement %184, %191, %192",
+      "118 %194 = int32_constant 0",
+      "121 %195 = named_load %a1.keyPath [1/1x1]",
+      "125 %196 = int32_to_tagged %194",
+      "125 %197 = runtime_call JSDefineOwnKeyed %184, %196, %195",
+      "129 %198 = int32_constant 1",
+      "135 %199 = int32_to_tagged %198",
+      "135 %200 = runtime_call JSDefineOwnKeyed %184, %199, %175",
+      "139 %201 = int32_constant 2",
+      "145 %202 = int32_to_tagged %201",
+      "145 %203 = runtime_call JSDefineOwnKeyed %184, %202, %8"
+    ]
+  },
+  {
+    "site": "retryNode#2bd39b956f0b@1241",
+    "literal": "%417 = array_literal [_, \"Suspense Fallback\", _]",
+    "strict": 0,
+    "unrelated_load_ok": 0
+  }
+]

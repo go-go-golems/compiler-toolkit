@@ -1,0 +1,398 @@
+{
+  "fn": "retryNode",
+  "compiles": [
+    {
+      "codeSize": 2208,
+      "compile": 4,
+      "deopts": 0,
+      "feedback": true,
+      "file": "turbo/turbo-retryNode-4.json",
+      "function": "retryNode",
+      "inlined": [
+        "getComponentNameFromType"
+      ],
+      "invocations": 4591,
+      "osr": false,
+      "time": 792125,
+      "tracks": {
+        "codegen": 6,
+        "turbofan": 11,
+        "turboshaft": 7
+      }
+    }
+  ],
+  "deopts": [],
+  "lastStage": [
+    "V8.TFEarlyOptimization"
+  ],
+  "sites": [
+    {
+      "site": "retryNode#2bd39b956f0b@64",
+      "line": 4271,
+      "text": "GetNamedProperty r4, [6], [13]",
+      "feedback": "LoadProperty MEGAMORPHIC",
+      "typed": [
+        "FrameState",
+        "JSLoadNamed",
+        "StateValues",
+        "StateValues"
+      ],
+      "late": [
+        "FrameState",
+        "Call",
+        "TypedStateValues",
+        "TypedStateValues",
+        "HeapConstant",
+        "HeapConstant",
+        "TaggedIndexConstant"
+      ],
+      "tjs": [
+        "string_constant",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%1652 = call GetProperty(%1604, %1651)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "GetProperty",
+          451600,
+          113728600
+        ]
+      ]
+    },
+    {
+      "site": "retryNode#2bd39b956f0b@81",
+      "line": 4272,
+      "text": "CallUndefinedReceiver1 r20, r2, [15]",
+      "feedback": "Call MONOMORPHIC",
+      "typed": [
+        "FrameState",
+        "Checkpoint",
+        "FrameState",
+        "StateValues",
+        "StateValues",
+        "StateValues",
+        "StateValues"
+      ],
+      "late": [
+        "FrameState",
+        "Checkpoint",
+        "FrameState",
+        "TypedStateValues",
+        "TypedStateValues",
+        "TypedStateValues",
+        "TypedStateValues"
+      ],
+      "tjs": [
+        "oddball_constant",
+        "call_direct"
+      ],
+      "midCalls": [
+        "%1661 = call getComponentNameFromType#direct(%1659, %1655, %5484)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "getComponentNameFromType#direct",
+          451600,
+          123678344
+        ]
+      ]
+    },
+    {
+      "site": "retryNode#2bd39b956f0b@112",
+      "line": 4273,
+      "text": "CreateArrayLiteral [7], [18], #37",
+      "feedback": "Literal ",
+      "typed": [
+        "StoreElement",
+        "StoreElement",
+        "StoreElement",
+        "FinishRegion",
+        "Allocate",
+        "FinishRegion",
+        "StoreField",
+        "Allocate",
+        "StoreField",
+        "StoreField",
+        "StoreField",
+        "StoreField",
+        "StoreField",
+        "NumberConstant",
+        "BeginRegion",
+        "BeginRegion",
+        "NumberConstant",
+        "NumberConstant",
+        "HeapConstant",
+        "HeapConstant",
+        "HeapConstant"
+      ],
+      "late": [
+        "FinishRegion",
+        "StoreField",
+        "StoreField",
+        "StoreField",
+        "StoreField",
+        "Allocate",
+        "StoreElement",
+        "StoreElement",
+        "StoreElement",
+        "StoreField",
+        "StoreField",
+        "Allocate",
+        "FinishRegion",
+        "Int64Constant",
+        "HeapConstant",
+        "HeapConstant",
+        "Int64Constant",
+        "BeginRegion",
+        "Int64Constant",
+        "Int64Constant",
+        "HeapConstant",
+        "Int64Constant",
+        "BeginRegion"
+      ],
+      "tjs": [
+        "int32_constant",
+        "int32_constant",
+        "runtime_call",
+        "int32_constant",
+        "oddball_constant",
+        "runtime_call",
+        "int32_constant",
+        "oddball_constant",
+        "runtime_call",
+        "int32_constant",
+        "oddball_constant",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%1680 = call JSAllocateArrayLiteral(%1678, %1679)",
+        "%1683 = call JSStoreLiteralElement(%1680, %1681, %1682)",
+        "%1686 = call JSStoreLiteralElement(%1680, %1684, %1682)",
+        "%1689 = call JSStoreLiteralElement(%1680, %1679, %1682)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "JSAllocateArrayLiteral",
+          451600,
+          211989207
+        ],
+        [
+          "retryNode#direct",
+          "JSStoreLiteralElement",
+          451600,
+          11290000
+        ],
+        [
+          "retryNode#direct",
+          "JSStoreLiteralElement",
+          451600,
+          11290000
+        ],
+        [
+          "retryNode#direct",
+          "JSStoreLiteralElement",
+          451600,
+          11290000
+        ]
+      ]
+    },
+    {
+      "site": "retryNode#2bd39b956f0b@121",
+      "line": 4273,
+      "text": "GetNamedProperty a1, [8], [19]",
+      "feedback": "LoadProperty MONOMORPHIC",
+      "typed": [
+        "StateValues",
+        "FrameState",
+        "LoadField",
+        "CheckMaps",
+        "StateValues",
+        "Checkpoint"
+      ],
+      "late": [
+        "FrameState",
+        "LoadField",
+        "Checkpoint",
+        "CheckMaps",
+        "TypedStateValues",
+        "TypedStateValues"
+      ],
+      "tjs": [
+        "named_load"
+      ],
+      "midCalls": [
+        "%1735 = call CopyDoubleBox(%1725)",
+        "%1738 = call LoadICMiss(%4421, %1693, %1691, %1692, %1736, %1737)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "LoadICMiss",
+          1,
+          746
+        ]
+      ]
+    },
+    {
+      "site": "retryNode#2bd39b956f0b@125",
+      "line": null,
+      "text": "StaInArrayLiteral r20, r21, [21]",
+      "feedback": "StoreInArrayLiteral MONOMORPHIC",
+      "typed": [
+        "CheckBounds",
+        "LoadField",
+        "StoreElement",
+        "CheckMaps",
+        "LoadField",
+        "CheckMaps"
+      ],
+      "late": [
+        "CheckedUint32Bounds",
+        "StoreElement",
+        "Int32Constant",
+        "ChangeUint32ToUint64"
+      ],
+      "tjs": [
+        "int32_to_tagged",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%1744 = call JSDefineOwnKeyed(%8939, %9791, %1694)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "JSDefineOwnKeyed",
+          451600,
+          73159200
+        ]
+      ]
+    },
+    {
+      "site": "retryNode#2bd39b956f0b@135",
+      "line": 4273,
+      "text": "StaInArrayLiteral r20, r21, [21]",
+      "feedback": "StoreInArrayLiteral MONOMORPHIC",
+      "typed": [
+        "FrameState",
+        "StateValues",
+        "CheckMaps",
+        "LoadField",
+        "LoadField",
+        "StateValues",
+        "Checkpoint",
+        "StoreElement",
+        "CheckMaps",
+        "CheckBounds"
+      ],
+      "late": [
+        "FrameState",
+        "Checkpoint",
+        "CheckedUint32Bounds",
+        "StoreElement",
+        "TypedStateValues",
+        "TypedStateValues",
+        "TypedStateValues",
+        "ChangeUint32ToUint64"
+      ],
+      "tjs": [
+        "int32_to_tagged",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%1751 = call JSDefineOwnKeyed(%5540, %9793, %5539)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "JSDefineOwnKeyed",
+          451600,
+          73159200
+        ]
+      ]
+    },
+    {
+      "site": "retryNode#2bd39b956f0b@145",
+      "line": 4273,
+      "text": "StaInArrayLiteral r20, r21, [21]",
+      "feedback": "StoreInArrayLiteral MONOMORPHIC",
+      "typed": [
+        "FrameState",
+        "StateValues",
+        "CheckMaps",
+        "LoadField",
+        "LoadField",
+        "StateValues",
+        "Checkpoint",
+        "StoreElement",
+        "CheckMaps",
+        "CheckBounds"
+      ],
+      "late": [
+        "FrameState",
+        "StoreElement",
+        "Checkpoint",
+        "CheckedUint32Bounds",
+        "TypedStateValues",
+        "TypedStateValues",
+        "TypedStateValues",
+        "ChangeUint32ToUint64",
+        "Int32Constant"
+      ],
+      "tjs": [
+        "int32_to_tagged",
+        "runtime_call"
+      ],
+      "midCalls": [
+        "%1758 = call JSDefineOwnKeyed(%5600, %9795, %5595)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "JSDefineOwnKeyed",
+          451600,
+          73159200
+        ]
+      ]
+    },
+    {
+      "site": "retryNode#2bd39b956f0b@1426",
+      "line": 4410,
+      "text": "CallUndefinedReceiver r20, r21-r26, [253]",
+      "feedback": "Call MONOMORPHIC",
+      "typed": [
+        "Call",
+        "NumberConstant",
+        "LoadField",
+        "FrameState"
+      ],
+      "late": [
+        "Call",
+        "LoadField",
+        "Int32Constant",
+        "FrameState"
+      ],
+      "tjs": [
+        "oddball_constant",
+        "call_direct",
+        "jump"
+      ],
+      "midCalls": [
+        "%4312 = call renderElement#direct(%4310, %4311, %7627, %7756, %8940, %8060, %8091, %8035)"
+      ],
+      "native": [
+        [
+          "retryNode#direct",
+          "renderElement#direct",
+          451600,
+          57103554675
+        ]
+      ]
+    }
+  ]
+}

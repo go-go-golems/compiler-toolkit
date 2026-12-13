@@ -1,0 +1,7 @@
+first_pc	last_pc	work	hot_path_insns	self_Ir
+0x238fe0	0x2391be	length and comparison	30	77892000
+0x239581	0x2395b2	method load	13	33750600
+0x2395b7	0x23973c	index conversion and element load	64	166156800
+0x23973e	0x2397bc	save and check closure	25	64905000
+0x2397ea	0x239a1c	append and restore	87	225869246
+0x239c6f	0x239cd2	increment and back edge	20	51924000

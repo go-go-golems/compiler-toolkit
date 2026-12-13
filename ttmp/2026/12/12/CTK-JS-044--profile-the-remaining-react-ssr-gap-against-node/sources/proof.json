@@ -1,0 +1,23 @@
+{
+  "profiled_so": "63c837b9e190b7ace5c796fddf46f743fcc18ee71163d2d356c7d40e007c77cf",
+  "generated_text": "015362eb8f18201a5a99f12a75814fa9ad3ae22117103cf7d9652af58c146d9c",
+  "start": "0x8140",
+  "end_exclusive": "0x26126f",
+  "bytes": 2461999,
+  "selections": {
+    "strings": 1,
+    "dispatch": 3,
+    "iteration": 34,
+    "scan": 1,
+    "output": 1
+  },
+  "total_Ir": 8443798867,
+  "samples": 712,
+  "period": 2940737280,
+  "rsp_mem": 398554480,
+  "r15_mem": 1275542787,
+  "jumps": 1155678885,
+  "output": "51078 891038458",
+  "baseline_so": "9dbf477232b5021c17e520a0e243e94b9669b9243a8656b7d5f08b523e4b2630",
+  "different_bytes_before_start": 9
+}

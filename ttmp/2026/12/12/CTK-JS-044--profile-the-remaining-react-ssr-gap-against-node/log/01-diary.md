@@ -125,3 +125,56 @@ Read the .tsv files as event, count and percent scheduled. Compare 06-v8.sh with
 ### Technical details
 
 All generated outputs are in the ignored work directory. The trace archive variants are c, v-flushsubtree, v-createelement and v-retrynode.
+
+## Step 3 — Join execution counts to compiler decisions and replay a smaller lowering
+
+**Commit (code)** c3dcf0b recorded the inputs, counters and trace capture. This step analyzes those files. No new profiling run was needed.
+
+### Prompt Context
+
+**User prompt** Original CTK-JS-044 request in step 1. **Assistant interpretation** Separate a hot source location from the work a compiler change could remove.
+
+### What I did
+
+- Read `nm -n -S` symbols and checked `objdump -d --no-show-raw-insn -M intel` on the generated x86-64 object. A probe of `readelf -SW` confirmed both .text virtual addresses and sizes. Ran `python3 "$S/05-costs.py"`. Cross-checked the function addresses at sampled instruction pointers using one common load address. Aggregated the original direct calls by site, caller and target.
+- Ran `batch bash "$S/07-serve.sh" ../../trace-repl-wt/js-028` and `bash "$S/09-query.sh"`. A first successful join included an uninformative register assignment at 116. Queried the same archive at 121 instead for the intervening property access. All three responses had the requested site counts. Stopped the server with Ctrl-C (exit 130).
+- Read the generated assembly alongside the V8 joins. Checked literal handling in source.ts, translate.ts, whole.ts, js.rtq and elements.rtq. Ran `python3 "$S/10-replay.py"` to test two recognition rules against all nine recorded function histories and reconstruct the hot output path.
+- Compared the IR cost of the actual keyed definitions with the literal-store helper already used on exactly those slots. This is a substitution estimate from two observed sets of calls. The compiler and its outputs remain unchanged.
+
+### Why
+
+The hot JS frames contain inlined code, interruptible operations and calls to memory management. A recursive edge had 57 billion inclusive instructions in an 8.44 billion instruction run. Exclusive measurements and a small proof over the input IR distinguish them. JS-023's 07-cost.py requires compressed function IDs. This capture instead has uncompressed per-instruction positions. The ticket reuses the native origin join from native-costs.ts and separately accounts for instruction addresses.
+
+### What worked
+
+Exactly 8,443,798,867 self instructions reconcile to Callgrind. The recorded periods total 2,940,737,280 over 712 samples. All observed sample labels inside generated code agree with one page-aligned slide. The V8 variants each printed the expected line. At retryNode@112, one block has three computed slots and three ordered stores. Forbidding intervening loads matched nothing. Allowing an unrelated named load without moving it matched all three stores, accounting for all 1,354,800 JSDefineOwnKeyed calls.
+
+### What didn't work
+
+- `python3 "$S/05-costs.py"` first raised `KeyError: 'ctkw_memory_copy@plt'`. The linker stub has no generated function symbol. Charge it to host work. A stricter callee check then raised `AssertionError: ('(below main)', '0x25c5e0')`. Callgrind names the one entry below the host trampoline specially. Retained its target address and cross-checked every other in-image callee against nm. The chained `head` found no host.tsv until the corrected run.
+- A Python summary of the initial 09-query.sh results raised `KeyError: 'compiles'`. The client wraps results in `{ok,value}`. The script now checks the wrapper and saves value only. A source inspection using `rg ... apps/js/runtime/{*heap*,*gc*,*alloc*}.rtq` gave `zsh:1: no matches found: apps/js/runtime/*heap*.rtq`. Read gc.rtq directly. An early-stop bytecode selection through awk produced `gzip: stdout: Broken pipe` after the selected listing. A truncated edge listing also printed `grep: write error: Broken pipe`.
+- A strict contiguous initialization sequence failed because offset 121 reads task.keyPath. The fresh array does not appear in the load's operands. Kept the expression in place. Do not generalize the result to arbitrary intervening effects.
+
+### What I learned
+
+The output pass redirects an array builtin. The final flush loop calls a different function, already inlined here. Its cost spans tagged index conversion, guards and string accumulation. The three element definitions in retryNode have much simpler preconditions. A packed array starts initialized. Calling the existing literal-store helper with undefined again before the real definition repeats work.
+
+### What was tricky to build
+
+Callgrind and hardware counters count different events. In particular, the native collector clears old space and the library memset is unusually prominent under Valgrind. The native stack register is rsp, while rbp holds JS data too. Count only explicit rsp memory operands as a proxy, without labeling them all spills.
+
+### What warrants a second pair of eyes
+
+Verify that a future transformation treats mixed literals and holes separately and preserves a moving collector's roots across keyPath lookup. Verify that the property access can throw before any following store.
+
+### What should be done in the future
+
+Write a narrow proposal for literal initialization. Keep the flush loop as the competing, broader option. Check both against the budget already observed.
+
+### Code review instructions
+
+Start with sources/literal-replay.json and retryNode.json, then the cost records in sites.tsv. The unmodified native PC slice in flush.tsv supports the manual block boundaries in 10-replay.py. Check 05-costs.py's pending-call distinction against the Callgrind grammar.
+
+### Technical details
+
+Every table remains below the repository evidence size limit. The native symbol and capture details are pinned in sources/proof.json. The loop breakdown is tied to that generated text hash.

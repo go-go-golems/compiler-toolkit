@@ -1,17 +1,40 @@
 # ctk-js: a JavaScript engine on the compiler toolkit, in the shape of V8
 
-Milestone 1 of a JavaScript engine built piece by piece after V8's design: it takes the bytecode V8 generates (node
-prints it), interprets it with the toolkit, and compiles through mid every function whose values are numbers,
-booleans, undefined and null: an int32 version where every value is an int32 (speculated, checked), and a generic
-version on tagged values that speculates nothing (CTK-JS-002), whose operations call the runtime's builtins in rtq.
-**Whole programs** (CTK-JS-003) compile with no interpreter beside them: every function, the runtime in rtq (heap
-strings, number↔string, dictionary-mode objects, the built-in objects, exceptions) and a heap image in one module that
-runs as a WASI command on mid's interpreter, WebAssembly and native code. **Its own front end** (CTK-JS-019,
-`src/front/`) compiles a program's source to the same bytecode, every function of it, with no node in the loop: acorn
-parses, `scopes.ts` resolves and allocates, `generate.ts` generates as V8's BytecodeGenerator does. What ign cannot run
-(generators, async functions, classes, `with`, direct `eval`, BigInt, …) is refused by function, saying why, and the
-rest of the program still runs. The interpreter's values, objects and library are still those of the process that runs
-the toolkit.
+[Browser application roadmap](ROADMAP.md) · [Language tickets and designs](ROADMAP.md#tickets-and-designs) · [Command line](#running-the-cli)
+
+CTK JavaScript lets you compile source, inspect the instructions and execute them in a JavaScript host.
+For browser applications, start with the example below. It uses the same source compiler and interpreter as the
+PatchOS workstation. The host supplies React and other application objects. CTK compiles JavaScript after
+the host has transformed JSX.
+
+```text
+JavaScript source -> Acorn -> scopes -> bytecode
+                                           |
+                                 verify and translate
+                                           |
+                                      ign blocks
+                                           |
+                                      HostRuntime
+```
+
+The compiler reports unsupported functions in `refused`. Translation reports functions that could not be
+lowered in `skipped`. Inspect both before mounting a component. Closures and ordinary Promise calls work today.
+The [roadmap](ROADMAP.md) separates that support from the proposed async, module and class features.
+
+## Execution paths
+
+The engine accepts JavaScript source through its [Acorn frontend](src/front/generate.ts) (CTK-JS-019).
+It can also import bytecode listings printed by Node. Both paths produce a [program](src/program.ts) of
+functions with instructions, constants and positions. The [translator](src/translate.ts) turns each function into
+`ign`, a control-flow graph whose operations describe JavaScript behavior.
+
+- **Host execution.** [HostRuntime](src/runtime.ts) interprets ign with the host's objects, closures and built-ins.
+  This is the application path. The source compiler currently refuses generators, async functions, classes,
+  `with`, direct `eval` and BigInt literals, among other cases.
+- **Function compilation.** Eligible functions can lower through typed JavaScript IR and Mid. CTK-JS-002
+  provides both checked int32 specialization and a generic path using tagged values and runtime built-ins.
+- **Whole programs.** CTK-JS-003 compiles the program, its runtime and a heap image into one WASI command
+  that can run on Mid's interpreter, WebAssembly or a native target.
 
 ## Browser bundles
 

@@ -12,8 +12,8 @@ lowerings change the IR; and every change is recorded, so any output can be trac
 The rest of this repository is the toolkit in use, each part a test of how far it carries:
 
 - **Front ends** for several kinds of language: C ([`apps/c`](apps/c)), WebAssembly ([`apps/wasm`](apps/wasm)),
-  JavaScript through V8's bytecode ([`apps/js`](apps/js)), a small typed language ([`apps/typed`](apps/typed)), a SQL
-  subset ([`apps/query`](apps/query)), a tensor notation ([`apps/tensor`](apps/tensor)), and Game Boy machine code
+  JavaScript through V8's bytecode ([engine](apps/js/README.md) and [UI language roadmap](apps/js/ROADMAP.md)),
+  a small typed language ([`apps/typed`](apps/typed)), a SQL subset ([`apps/query`](apps/query)), a tensor notation ([`apps/tensor`](apps/tensor)), and Game Boy machine code
   ([`apps/gb`](apps/gb)).
 - **A shared IR**, mid ([`packages/mid`](packages/mid)), with one optimizer: C and WebAssembly lower to it today, so an
   optimization written once serves both.

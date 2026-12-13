@@ -24,6 +24,8 @@ WhenToUse: When working on CTK-JS-ASYNC-001 and its PatchOS consumer.
 
 # Async functions and await in the CTK JavaScript host runtime
 
+[JavaScript roadmap](../../../../../apps/js/ROADMAP.md) · **Critical priority**
+
 ## Overview
 
 CTK-JS-ASYNC-001 proposes async functions and await for source programs executed through ign and HostRuntime. The implementation is pending. The branch `ctk-js-async-001/async-await` is based on `1769a75`, the merge of [PR #86](https://github.com/go-go-golems/compiler-toolkit/pull/86). This ticket contains a design and a standalone host experiment.
@@ -38,4 +40,4 @@ CTK-JS-ASYNC-001 proposes async functions and await for source programs executed
 
 ## Ownership
 
-The proposed feature belongs in `apps/js`. The shared toolkit already supplies synchronous control flow. PatchOS owns React, application turns, grants, inspection and downstream integration. Its two existing browser build customizations remain separate upstream candidates.
+The proposed feature belongs in `apps/js`. The shared toolkit already supplies synchronous control flow. PatchOS owns React, application turns, grants, inspection and downstream integration. The two browser build changes landed in CTK #86. Adopting them in PatchOS is a consumer change.

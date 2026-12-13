@@ -148,3 +148,34 @@ test('setAttr changes an attribute, checked; orderBlocks reorders the blocks, th
   assert.throws(() => f.orderBlocks([c, entry, a]), /the entry entry must stay first/);
   assert.throws(() => f.orderBlocks([entry, c]), /not an order of the blocks of f/);
 });
+
+test('sealed variables preserve both edges, forward eliminated parameters and restore the cursor', () => {
+  const mod = H().module();
+  const f = mod.fn('twice', ['x'], (b, x) => {
+    const ssa = tk.std.ssaBuilder(b, {
+      parameter: (w, block) => w.params(block, 1)[0],
+      initial: w => w.const(2),
+    });
+    const join = ssa.adopt(b.block('join'));
+    ssa.writeVar(0, b.entry, x);
+    b.br(x, join.to(), join.to());
+    ssa.edgesOut();
+    b.at(join);
+    const arg = ssa.readVar(0, join);
+    const sum = b.add(arg, arg);
+    b.ret(sum);
+    assert.equal(join.params.length, 1);
+    ssa.seal(join);
+    assert.equal(ssa.resolve(arg), x);
+    assert.equal(join.params.length, 0);
+    assert.deepEqual(b.entry.terminator!.edges.map(e => e.args.length), [0, 0]);
+    b.before(sum);
+    const z = ssa.readVar(1, join);
+    const shifted = b.add(z, x);
+    assert.ok(join.values().indexOf(shifted) < join.values().indexOf(sum));
+    sum.setArg(0, shifted);
+  });
+  assert.equal(f.blocks.length, 2);
+  assert.equal(mod.run('twice', [4]), 10);
+  assert.equal(mod.run('twice', [0]), 2);
+});

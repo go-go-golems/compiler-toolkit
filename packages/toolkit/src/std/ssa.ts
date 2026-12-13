@@ -1,6 +1,7 @@
-// Variable SSA for both Ign's untyped registers and Mid's typed locals. See ssa.ts for the construction
-// algorithm and the contract on predecessors. Each IR supplies its own parameters and entry values.
-import type { AnyBuilder, AnyValue, Block as TkBlock } from '@go-go-golems/compiler-toolkit';
+// Sealed-block construction and repair for block-argument SSA (Braun et al.).
+import type { AnyBuilder, AnyValue } from '../types.ts';
+import type { ValueOfBuilder } from '../frag.ts';
+import type { Block as TkBlock } from '../ir.ts';
 
 type Value = AnyValue;
 type Block = TkBlock<any>;
@@ -10,11 +11,19 @@ interface InEdge {
   k: number;
 }
 
-export abstract class VariableSsa {
-  abstract newVarParam(blk: Block, x: number): Value;
-  abstract initialValue(x: number): Value;
+export interface VariablePolicy<B extends AnyBuilder = AnyBuilder> {
+  parameter: (b: B, block: Block, variable: number) => ValueOfBuilder<B>;
+  initial: (b: B, variable: number) => ValueOfBuilder<B>;
+}
 
-  declare b: AnyBuilder;
+export function ssaBuilder<B extends AnyBuilder>(b: B, policy: VariablePolicy<B>): VariableSsa<B> {
+  return new VariableSsa(b, policy);
+}
+
+export class VariableSsa<B extends AnyBuilder = AnyBuilder> {
+  declare policy: VariablePolicy<B>;
+
+  declare b: B;
   declare entry: Block;
   declare defs: Map<Block, Map<number, Value>>;
   declare sealed: Set<Block>;
@@ -29,7 +38,8 @@ export abstract class VariableSsa {
   declare zero: Map<number, Value>;
 
   /** Start in the current block of `b`, the function's entry. */
-  constructor(b: AnyBuilder) {
+  constructor(b: B, policy: VariablePolicy<B>) {
+    this.policy = policy;
     this.b = b;
     this.entry = b.current;
     this.defs = new Map();
@@ -43,20 +53,37 @@ export abstract class VariableSsa {
   }
 
   /** what a value stands for now: itself, or what replaced it if it was a parameter removed as trivial */
-  resolve(v: Value): Value {
+  resolve(v: Value): ValueOfBuilder<B> {
     let r = v;
     while (this.fwd.has(r)) r = this.fwd.get(r)!;
-    return r;
+    return r as ValueOfBuilder<B>;
   }
 
   // ---------------------------------------------------------------- blocks and edges
   /** a block the front end made itself: its incoming edges are recorded from now on, as for one from newBlock */
-  adopt(blk: Block): void {
+  adopt(blk: Block): Block {
     this.incoming.set(blk, []);
+    return blk;
+  }
+  /** Start repair with the complete predecessors of an already built function. */
+  adoptExisting(): this {
+    for (const block of this.b.fn.blocks) this.sealed.add(this.adopt(block));
+    for (const block of this.b.fn.blocks) {
+      const t = block.terminator;
+      if (t?.targets) this.recordEdges(t);
+    }
+    return this;
+  }
+  private newVarParam(blk: Block, x: number): Value {
+    const p = this.policy.parameter(this.b, blk, x);
+    this.varParams.set(p, x);
+    return p;
   }
   /** record the edges of the terminator that ends the current block */
   edgesOut(): void {
-    const t = this.b.current.terminator as Value;
+    this.recordEdges(this.b.current.terminator as Value);
+  }
+  private recordEdges(t: Value): void {
     t.edges.forEach((e: { block: Block }, k: number) => this.incoming.get(e.block)!.push({ t, k }));
   }
 
@@ -68,7 +95,7 @@ export abstract class VariableSsa {
     m.set(x, v);
   }
   /** the value of variable x in blk, at the point of the last write so far */
-  readVar(x: number, blk: Block): Value {
+  readVar(x: number, blk: Block): ValueOfBuilder<B> {
     const v = this.defs.get(blk)?.get(x);
     if (v) return this.resolve(v);
     // resolved: removing a trivial parameter can remove the value it was replaced with too, further up the recursion
@@ -85,16 +112,19 @@ export abstract class VariableSsa {
     } else if (blk === this.entry) {
       v = this.zeroOf(x);
     } else {
-      const preds = new Set(this.incoming.get(blk)!.map(e => e.t.block as Block));
-      if (preds.size === 1) v = this.readVar(x, [...preds][0]);
-      else {
-        v = this.newVarParam(blk, x);
-        this.writeVar(x, blk, v);
-        v = this.addOperands(x, v);
-      }
+      v = this.readIncoming(x, blk, p => this.writeVar(x, blk, p));
     }
     this.writeVar(x, blk, v);
     return v;
+  }
+  /** Value before this block's writes. Save the provisional parameter before
+   * following a back edge. Repair callers keep it separate from the final write. */
+  readIncoming(x: number, blk: Block, remember: (v: Value) => void): Value {
+    const preds = new Set(this.incoming.get(blk)!.map(e => e.t.block as Block));
+    if (preds.size === 1) return this.readVar(x, [...preds][0]);
+    const p = this.newVarParam(blk, x);
+    remember(p);
+    return this.addOperands(x, p);
   }
   /** the initial value of a variable, made in the entry block when first read */
   zeroOf(x: number): Value {
@@ -102,11 +132,16 @@ export abstract class VariableSsa {
     if (z) return z;
     const b = this.b;
     const here = b.current as Block;
+    const before = b._before;
     const term = this.entry.terminator;
     if (term) b.before(term);
     else b.at(this.entry);
-    z = this.initialValue(x);
-    b.at(here);
+    try {
+      z = this.policy.initial(b, x);
+    } finally {
+      if (before) b.before(before);
+      else b.at(here);
+    }
     this.zero.set(x, z);
     return z;
   }

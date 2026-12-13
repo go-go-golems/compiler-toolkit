@@ -6,7 +6,7 @@
 // jump becomes `br`, the others `jump`, Return `ret`.
 //
 // Registers. V8's interpreter keeps a function's state in an accumulator, the registers r0…, the parameters and the
-// current context. Here each of them is a variable of an SSA builder (mid's VariableSsa, Braun et al.): a bytecode that
+// current context. Here each of them is a variable of an SSA builder (tk.std.ssaBuilder, Braun et al.): a bytecode that
 // writes one calls writeVar, one that reads calls readVar, and the builder makes the block parameters where two values
 // meet. Ldar, Star and Mov therefore produce no IR at all. A block is sealed once all its predecessors are translated:
 // blocks are translated in offset order, so a loop header is sealed at its JumpLoop.
@@ -22,7 +22,6 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block as TkBlock, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { VariableSsa } from '@go-go-golems/ctk-mid/variable-ssa';
 import { printInstr, regAfter, regRef } from './decode.ts';
 import type { Instr } from './decode.ts';
 import { Ign, RUNTIME_FUNCTIONS, THROWING, regexpFlags } from './ir.ts';
@@ -45,23 +44,6 @@ export class UnsupportedError extends Error {
     this.name = 'UnsupportedError';
     this.fn = fn;
     this.bytecode = bytecode;
-  }
-}
-
-/** mid's SSA builder for an IR without value types: parameters are plain, and a variable read before any write is undefined */
-class RegSsa extends VariableSsa {
-  newBlock(name: string): Block {
-    const blk = this.b.block(name) as Block;
-    this.adopt(blk);
-    return blk;
-  }
-  override newVarParam(blk: Block, x: number): V {
-    const [p] = this.b.params(blk, 1) as V[];
-    this.varParams.set(p, x);
-    return p;
-  }
-  override initialValue(): V {
-    return (this.b as B).oddball('undefined') as V;
   }
 }
 
@@ -446,7 +428,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         const plain = last !== null && typeof last === 'object' && Object.getPrototypeOf(last) === Object.prototype;
         if (!plain && last !== undefined && typeof last !== 'object') throw new Error(`${p}: give its attributes as an object inside a try`);
         const v = raw[p](...(plain ? [...a.slice(0, -1), { ...(last as object), eh: true }] : [...a, { eh: true }])) as V;
-        const cont = ssa.newBlock(`b${handlerFrom}_${++splits}`);
+        const cont = newBlock(`b${handlerFrom}_${++splits}`);
         raw.branch('catch_branch', [], [blocks.get(handler.handler)!.to(), cont.to()]);
         ssa.edgesOut();
         ssa.seal(cont);
@@ -458,7 +440,11 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
     let handlerFrom = 0;
     const frame = f.resumeKind ? params.pop() : undefined;
     const argv = readsArgv ? params.pop() : undefined;
-    const ssa = new RegSsa(raw as AnyBuilder);
+    const ssa = tk.std.ssaBuilder(raw as AnyBuilder, {
+      parameter: (b, block) => b.params(block, 1)[0],
+      initial: b => (b as B).oddball('undefined'),
+    });
+    const newBlock = (name: string) => ssa.adopt(raw.block(name));
     let cur = raw.current as Block;
     const at = new Map<number, number>(f.instrs.map((i, k) => [i.offset, k]));
     const blocks = new Map<number, Block>();
@@ -572,7 +558,7 @@ export function translateFunction(module: ModuleOf<IgnIR>, f: BytecodeFunction, 
         break;
       }
     }
-    for (const o of [...reachable].sort((x, y) => x - y)) blocks.set(o, ssa.newBlock(`b${o}`));
+    for (const o of [...reachable].sort((x, y) => x - y)) blocks.set(o, newBlock(`b${o}`));
 
     // ---- the entry: the parameters and the closure's context into their variables
     params.forEach((p, k) => ssa.writeVar(FIRST_PARAM + k, cur, p));

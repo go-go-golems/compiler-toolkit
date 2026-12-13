@@ -1,7 +1,7 @@
 ---
 Title: Diary
 Ticket: CTK-JS-046
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -180,3 +180,51 @@ Compare the operation lists in 045 and 046 sources/count.json at 269, 280 and 28
 ### Technical details
 
 The post-capture change here only annotates the test. The JS compiler in the measurement is exactly 3f0f06c.
+
+## Step 4 — Verify with internal checks and publish the article
+
+The full project report now accompanies the compiler and its evidence. The article distinguishes the common integer update from recovery work at the same source position.
+
+### Prompt Context
+
+See step 1 and the request to publish each technical deep dive in go-go-parc.
+
+### What I did
+
+Validated `6c780cc`'s typed test on the combined source using `batch env TK_CHECKS=1 node --conditions=ctk-source --test --test-concurrency=1 --test-name-pattern='a checked counter|fractional or negative-zero|an inlined int32 sum' apps/js/test/induction.test.ts apps/js/test/retype.test.ts`. Wrote the article in design-doc/02, compared its rendered copy to the vault file and pushed vault commit `273e6f7`.
+
+### Why
+
+The extra graph verification targets the representation edits and the pre-existing rule for sinking overflow state. The article explains the remaining wide comparison separately.
+
+### What worked
+
+Three selected tests passed under internal checks. Only the intended report was committed in the vault.
+
+### What didn't work
+
+No new validation failures. Verified support for `cp --update=none` before copying to an absent destination.
+
+### What I learned
+
+The returning argument now carries the integer while `resume22.s4` still contains the wide calculation. An opcode count without block identities would miss that distinction.
+
+### What was tricky to build
+
+The 33-instruction normalization divides the whole-program difference by loop trips. The report identifies it as an estimate.
+
+### What warrants a second pair of eyes
+
+Confirm the cost denominator is the 045 snapshot, not the earlier baseline.
+
+### What should be done in the future
+
+Consider more general entry proofs only for additional measured loops.
+
+### Code review instructions
+
+Read design-doc/02 and inspect the two count files. The exact code and test revisions are `3f0f06c` and `6c780cc`.
+
+### Technical details
+
+The vault article is under Projects/2026/12/12. Compiler commits remain local.

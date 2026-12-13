@@ -1,7 +1,7 @@
 ---
 Title: Recover checked integer induction variables in TJS
 Ticket: CTK-JS-046
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing

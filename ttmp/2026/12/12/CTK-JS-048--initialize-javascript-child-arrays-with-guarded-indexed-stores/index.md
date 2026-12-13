@@ -1,0 +1,29 @@
+---
+Title: Initialize JavaScript child arrays with guarded indexed stores
+Ticket: CTK-JS-048
+Status: active
+Topics:
+    - tooling
+    - testing
+DocType: index
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/12/CTK-JS-048--initialize-javascript-child-arrays-with-guarded-indexed-stores/design-doc/01-filling-short-holey-arrays-without-skipping-inherited-setters.md
+      Note: Design
+    - Path: repo://ttmp/2026/12/12/CTK-JS-048--initialize-javascript-child-arrays-with-guarded-indexed-stores/log/01-diary.md
+      Note: Investigation and decisions
+ExternalSources: []
+Summary: Guarded initialization of holey arrays and matched render costs.
+LastUpdated: 2026-12-12T21:14:40.476936466-05:00
+WhatFor: Reduce work in ordinary JavaScript indexed assignment.
+WhenToUse: When assessing array stores or comparing SSR builds with Node.
+---
+
+# Initialize JavaScript child arrays with guarded indexed stores
+
+This ticket follows the React child-array assignment from the keyed-store miss to the backing store. It also establishes the next native rendering baseline after 045–049.
+
+- [Design](design-doc/01-filling-short-holey-arrays-without-skipping-inherited-setters.md)
+- [Diary](log/01-diary.md)
+- [Tasks](tasks.md) and [changelog](changelog.md)

@@ -1,7 +1,7 @@
 ---
 Title: Compile JavaScript scheduling policies to eBPF for sched_ext
 Ticket: CTK-EBPF-001
-Status: active
+Status: complete
 Topics:
     - backend
     - tooling
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-13T16:46:35.541446165-05:00
+LastUpdated: 2026-12-13T16:59:43.739096668-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

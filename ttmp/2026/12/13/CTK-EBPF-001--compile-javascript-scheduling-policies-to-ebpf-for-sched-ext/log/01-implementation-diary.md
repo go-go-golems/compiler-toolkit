@@ -171,3 +171,7 @@ Read `apps/scx/README.md`. Inspect `sources/guest-disassembly.txt` for the actua
 ### Technical details
 
 QEMU used TCG with one CPU and 512 MiB of guest RAM, the ordinary QEMU guest allocation for this experiment. The initramfs contained the static loader and the BPF object. QEMU had no network device or host data disk. Both VM runs reached power down.
+
+### Publication and closure
+
+Commit `55cd472` contains the isolated kernel test and CLI weight mode. I unlinked the local gate with `npm run -s gate -- unlink 64-scx.local.ts`. I wrote “Compiling JavaScript time slice policies to eBPF for Linux sched_ext” in the go-go-parc vault, committed only the new report and pushed it. `git ls-remote origin refs/heads/main` returned `641dc32fbcd0148152900faa55b1738474ac7f64`, the same revision as the local report commit. The first milestone ends at a working global FIFO scheduler with a programmable slice. The design lists broader scheduling features separately.

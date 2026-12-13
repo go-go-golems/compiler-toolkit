@@ -38,7 +38,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
   };
 
   // ---------- About ----------
-  V.about = {
+  V.about ??= {
     title: 'About',
     on: [],
     render(el) {

@@ -39,3 +39,7 @@ Added RV32 function scope, code offsets and switchable comments to live and capt
 ## 2026-12-13
 
 Added 20 guided JavaScript projects with README files and result checks. The local Ign run passed every lesson.
+
+## 2026-12-13
+
+d98091c added the guided programs. All 18 single-file projects passed the profiled RV32 capture check. Checkpoint r4923 passed with 42 app cases in each mode.

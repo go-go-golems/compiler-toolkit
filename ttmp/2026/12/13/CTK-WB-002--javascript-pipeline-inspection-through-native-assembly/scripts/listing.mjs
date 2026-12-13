@@ -10,6 +10,9 @@ try {
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await page.goto(pathToFileURL(resolve('apps/workbench/dist/workbench-js.html')).href + '#twice');
   await page.waitFor('window.workbench?.S.project && workbench.targets.length');
+  await page.waitFor("document.querySelector('[data-guide] h1')?.textContent === 'Twice'");
+  const guide = await page.send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(new URL('../sources/guide.png', import.meta.url), Buffer.from(guide.data, 'base64'));
   await page.eval(`(() => {
     workbench.open('settings');
     document.querySelector('[name=train]').checked = true;

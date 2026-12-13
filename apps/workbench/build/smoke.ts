@@ -187,6 +187,15 @@ async function jsSession(label: string, page: Page, url: string): Promise<void> 
     return (await workbench.compile()).ok;
   })()`);
   await open();
+  await page.waitFor("document.querySelector('[data-guide] h1')?.textContent === 'Twice'");
+  check(await page.eval("document.querySelector('[data-previous]').disabled"), `${label}: guide starts at Twice`);
+  await page.eval("document.querySelector('[data-next-example]').click()");
+  await page.waitFor("workbench.S.project.id === 'clamp' && document.querySelector('[data-guide] h1')?.textContent === 'Clamp a value'");
+  await page.eval("document.querySelector('[data-previous]').click()");
+  await page.waitFor("workbench.S.project.id === 'twice' && document.querySelector('[data-guide] h1')?.textContent === 'Twice'");
+  await page.eval(`(document.querySelector('#projBtn').click(), document.querySelector('#projMenu [data-project=gcd]').click())`);
+  await page.waitFor("workbench.S.fn === 'gcd' && document.querySelector('[data-guide] h1')?.textContent === 'Euclid’s loop'");
+  await page.eval("workbench.openProject('twice').then(() => 1)");
   check(await page.eval("workbench.S.target === 'bytecode' && !workbench.views.profile"), `${label}: JS target and views`);
   check(await page.eval(`(async () => {
     const pending = workbench.compile();
@@ -243,6 +252,18 @@ async function jsSession(label: string, page: Page, url: string): Promise<void> 
   await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')`, 60000);
   const text = await termText(page);
   check(text.includes('total') && text.includes('42'), `${label}: linked module exports total 42`);
+  const ledger = await compile(page, 'ledger');
+  check(ledger.ok && await page.eval(`(() => {
+    workbench.open('about');
+    const last = document.querySelector('[data-next-example]').disabled &&
+      document.querySelector('[data-guide] h1').textContent === 'A modular ledger';
+    document.querySelector('[data-guide] [data-link="view:settings"]').click();
+    const entries = [...document.querySelectorAll('[name=entry] option')].map(o => o.value);
+    return last && entries.length === 3 && entries.every(e => e.endsWith('.js'));
+  })()`), `${label}: last guide opens Settings with just the three sources`);
+  await run(page);
+  await page.waitFor("document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')", 60000);
+  check((await termText(page)).includes('accepted'), `${label}: ledger exports the transaction count`);
 }
 
 async function session(label: string, url: (file: string) => string): Promise<void> {

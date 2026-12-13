@@ -64,6 +64,14 @@ For JS compiled through `compileRv32Mid`, use `emitModule`'s paired function and
 
 Default to the selected function, with a whole-module switch for startup and runtime inspection. Preserve module line numbers and follow the function selector in either view. Use the backend's helper signatures and trap messages. Keep comments independently switchable. This provides useful names at function granularity. Full debugger source stepping would require line mappings carried through native emission.
 
+## Guided projects
+
+The [example library](../../../../../../apps/workbench/projects/js/README.md) covers small, trusted JS function bodies and linked module projects. Each directory ships editable source and one `README.md`. A catalog gives the reading order, entry mode, suggested function and expected value. Keeping the old inline examples in the browser would be simpler for two snippets, but it would leave the CLI and readers of the repository without the same source files. The build uses the existing blob packer and project overlay store. Only the built-in sources feed the CLI.
+
+Use the existing About slot for a JS Guide view. Opening the project brings the guide forward on the standard desktop layout. Previous and Next use the same order as the picker. A source-only README would be visible in Files but would hide the instructions behind the code that readers are trying to inspect. The Markdown renderer and dock link handlers already support opening the relevant views. Module linking and entry selection share the same Markdown exclusion.
+
+The catalog test checks the actual result in Ign and the selected snapshot, then checks that the README gives that result. The ticket's native probe generated and decoded a profiled RV32 listing for every one of the 18 single-file entries. Both module projects stay on the bytecode path.
+
 ## Later
 
 - RV32 execution requires a runtime host and its own correctness gate.

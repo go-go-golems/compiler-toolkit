@@ -11,12 +11,20 @@ npm run smoke -w apps/workbench -- --js
 
 Open `apps/workbench/dist/workbench-js.html` directly, or use `/workbench-js.html` on the local server below. The JS build needs no C libraries or project downloads.
 
+### Explore the examples
+
+The [example index](projects/js/README.md) links to each project's source and guide. The page includes all 20 projects offline. Pick one in the header, then open **Guide** beside **Run** or from **Settings**. Each guide gives the expected result, something to find in the compiler and an edit to try. **Previous** and **Next** follow the sequence. You can also open a project directly by adding its id to the URL, for example `workbench-js.html#gcd`.
+
+Try [Euclid’s loop](projects/js/gcd/README.md) for control flow, [Two independent counters](projects/js/counter/README.md) for closures, [A postfix calculator](projects/js/stack/README.md) for an interpreter inside the interpreter, or [A modular ledger](projects/js/ledger/README.md) for calls across three files. Each opens on its suggested function. The expected answers describe the original sources. Use the project's reset action to discard your edits.
+
+### Follow a value from JS to assembly
+
 1. Compile **Twice**. Open **Output** and hover over an instruction to see operand types and implicit accumulator use. Click a mapped instruction to jump to the source.
 2. In **Settings** enable **Profile once** for this trusted example and click **Inspect RV32**. The compiler worker executes the entry to collect feedback and opens IR and Output. Leave profiling off to compile without executing the program. **Cancel** terminates the compiler worker. The next compile starts a fresh one.
 3. In **IR** choose `twice`. Open **Passes** and select `ign/translate`. Step forward with ▶, which skips unchanged passes. Follow the addition through Ign (`add`), TJS (`float64_add`), Mid (`f64.add`), RV32 legalization (the `__adddf3` helper) and instruction selection. Click a value to see its recorded origins, uses and source in **Lineage**. **CFG** follows the current step. Each stage only shows links the compiler actually recorded.
 4. **Output** jumps to the selected function's assembly, following its direct entry where available. Switch the header to **x86-64** or **AArch64** to compare backends. Select **Bytecode** to go back to the frontend. Open **Layout → Compiler** for side-by-side views. Pin a Mid snapshot, turn off **Optimize Mid** in Settings and inspect again. Choose **diff** at another Mid step to compare with the pin. Unpin to compare neighboring snapshots. Changing projects drops the pin.
 5. **Run** uses Ign regardless of the displayed assembly. Twice returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
-6. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules compile all files in the project. **Diagnostics** is available through the dock's + menu or About. Refused functions appear there even if the rest of the file compiled.
+6. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules link the project's source files. Markdown files stay out of compilation. **Diagnostics** is available through the dock's + menu or the workbench help in **Guide**. Refused functions appear there even if the rest of the file compiled.
 
 Native inspection accepts small function bodies and scripts supported by the JS whole-program compiler. Linked modules use bytecode and Ign. The browser skips object-shape feedback when it cannot distinguish a Proxy safely. For Node feedback or a lighter viewing session, import a saved trace.
 
@@ -30,10 +38,11 @@ Native inspection accepts small function bodies and scripts supported by the JS 
 
 ```sh
 npm run capture -w apps/workbench -- :twice dist/twice.json --train
+npm run capture -w apps/workbench -- :shapes dist/shapes.json --train
 npm run capture -w apps/workbench -- ../js/corpus/fib.js dist/example.json --script --fn fib --fn main --target a64 --no-opt
 ```
 
-Paths are relative to `apps/workbench`. Choose a new output file. Target ids are `rv32` (default), `x64` and `a64`. Omit `--script` for a function body. Repeat `--fn` to select functions. By default the command traces `twice` in the built-in example or the project's functions in an input file. `--train` runs trusted input to collect a profile. `--no-opt` skips the Mid optimizer. The backends still perform required lowering.
+Paths are relative to `apps/workbench`. Choose a new output file. Target ids are `rv32` (default), `x64` and `a64`. Omit `--script` for a function body. Repeat `--fn` to select functions. Use `:example-id` for any of the 18 single-file examples. The command traces the example's suggested function by default, or all functions for a file path. `--train` runs trusted input to collect a profile. `--no-opt` skips the Mid optimizer. The backends still perform required lowering.
 
 In **Settings → Import trace…** select the JSON file. It includes source and both listings, so share it as you would the source. The page accepts `ctk-js-workbench/1` up to 20 MiB. The trace is read-only and lives in memory. Reopen a project in the header to resume editing.
 

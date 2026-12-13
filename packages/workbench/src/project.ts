@@ -63,8 +63,8 @@ export interface ProjectSpec {
   run: RunSpec;
   /** the dock layout it opens in (a name of the shell's layouts) */
   layout: string;
-  /** where to start reading: a file and a function */
-  focus: { file?: string; fn?: string };
+  /** Initial file, function and optional dock tab for a built-in project. */
+  focus: { file?: string; fn?: string; view?: string };
 }
 
 /** a built-in project: its spec, and its files (perhaps loaded from a compressed blob) */

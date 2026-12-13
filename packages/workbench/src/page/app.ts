@@ -250,7 +250,10 @@ export class Workbench {
     } catch {
       /* sandboxed */
     }
-    if (opts.layout !== false && store.get(this.cfg.namespace + 'ctk-wb.layout.custom') !== '1' && this.cfg.projects.builtins.get(id)) this.dock.applyLayout(p.spec.layout);
+    if (p.builtin && store.get(this.cfg.namespace + 'ctk-wb.layout.custom') !== '1') {
+      if (opts.layout !== false) this.dock.applyLayout(p.spec.layout);
+      if (p.spec.focus.view && !this.dock.narrow) this.open(p.spec.focus.view);
+    }
     if (!opts.quiet) toast(`Opened ${p.spec.title}`);
     await this.refreshProjects();
     this.emit('project', 'files', 'compile', 'output', 'select');

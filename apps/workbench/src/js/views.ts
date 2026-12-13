@@ -1,5 +1,6 @@
 import { esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
 import type { Workbench, View } from '@go-go-golems/ctk-workbench/page';
+import { guide } from './guide.ts';
 import { openTrace } from './import.ts';
 import { isNative, nativeNames } from './targets.ts';
 import { isSource, modes } from './projects.ts';
@@ -7,6 +8,7 @@ import { isSource, modes } from './projects.ts';
 export function jsViews(wb: Workbench): Record<string, View> {
   const S = wb.S;
   return {
+    about: guide(wb),
     settings: {
       title: 'Settings',
       on: ['project', 'settings', 'files', 'target'],
@@ -33,7 +35,7 @@ export function jsViews(wb: Workbench): Record<string, View> {
           return wire();
         }
         el.innerHTML = `<div class="tabbody col"><div class="scroll"><div class="block saveform settings">
-          <header><h2>JavaScript</h2></header>
+          <header><h2>JavaScript</h2><button class="btn sm" data-link="view:about">Guide</button></header>
           <label>Entry file<select name="entry">${project.paths().filter(isSource).map(path => `<option ${path === c.sources[0] ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
           <label>Source mode<select name="mode">${Object.entries(modes).map(([key, title]) => `<option value="${key}" ${key === sourceMode ? 'selected' : ''}>${esc(title.split(' · ')[0])}</option>`).join('')}</select></label>
           <p class="note" data-help></p>
@@ -73,6 +75,7 @@ export function jsViews(wb: Workbench): Record<string, View> {
           const pending = wb.compile(train ? { train } : undefined);
           if (inspect && mode.value !== 'modules') {
             if (!isNative(S.target)) wb.setTarget('rv32');
+            wb.open('lineage');
             wb.open('ir');
             wb.open('output');
           }

@@ -50,7 +50,7 @@ async function main() {
     build: 'ctk-js',
     about: `# JavaScript workbench
 
-Compile [Twice](project:twice) or [Linked modules](project:modules). Open [Output](view:output) to see instructions, hover for operand types, and click a mapped instruction to follow it to source.
+Choose an example in the project menu. Open Guide for the expected answer, an inspection exercise and an edit. Start with [Twice](project:twice), follow the back edge in [Euclid's loop](project:gcd) or try [Linked modules](project:modules). Open [Output](view:output) to see instructions, hover for operand types, and click a mapped instruction to follow it to source.
 
 Choose RV32, x86-64 or AArch64 in the header. In [IR](view:ir) choose twice and step through Ign, TJS, Mid and machine IR with the arrows. [Passes](view:passes) lists the changes. Click a value for its lineage, or Pin a snapshot and use diff after recompiling.
 

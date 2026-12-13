@@ -9,14 +9,22 @@ DocType: log
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/workbench/build/js-projects.ts
+      Note: Ordered catalog and expected results
     - Path: repo://apps/workbench/build/smoke.ts
       Note: Live and imported trace checks
+    - Path: repo://apps/workbench/projects/js/README.md
+      Note: Index of the lessons
     - Path: repo://apps/workbench/src/js/decode.ts
       Note: Data-only validation
+    - Path: repo://apps/workbench/src/js/guide.ts
+      Note: Guide navigation and Markdown
     - Path: repo://apps/workbench/src/js/pipeline.ts
       Note: Native lowering and function identity
     - Path: repo://apps/workbench/src/rv32-listing.ts
       Note: Backend symbols and comments
+    - Path: repo://apps/workbench/test/examples.test.ts
+      Note: Compiles and runs each guide
     - Path: repo://packages/workbench/src/page/instruction.ts
       Note: Aligned IR and value origins
 ExternalSources: []
@@ -493,3 +501,53 @@ Start with `apps/workbench/build/js-projects.ts`. Read one simple project such a
 ### Technical details
 
 `npm run -s gate -- test --no-supersede --base 39f7e27 --suites task/native-examples` requests one trained RV32 capture per single-file project. The suite reads the output back and checks for an entry in the symbol table. Module lessons stay on the linked Ign path.
+
+## Step 10. Open each guide beside its source
+
+The examples requested in Step 8 landed in the preceding milestone. This step connects the reading sequence to the dock and records three remote results that came back while I worked on navigation.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+**Commit** `d98091c` added the source library, guides and executable result checks.
+
+### What I did
+
+Added a Guide tab for the JS page. It renders the open project's README with the workbench Markdown renderer. Its buttons follow the same order as the project menu. The footer links open the source, IR, Run and Settings. Workbench help remains available below the lesson and on imported traces. Added an [index](../../../../../../apps/workbench/projects/js/README.md) for readers outside the page.
+
+### Why
+
+A source-only directory would require switching between the browser and a checkout. Placing the Markdown next to the code also lets a user duplicate and edit a project with its instructions. The existing About tab already has a home in every layout.
+
+### What worked
+
+The remote command from Step 9 passed as `r4921` in 2:33. All 18 single-file projects produced an RV32 capture with their selected symbol. The earlier JS test `r4897` completed after 44:10 with all 501 items. Scoped checkpoint `r4903` passed with 1,119 items including JS tests, ladder, benchmarks and GC stress on both architectures. See [host](../sources/js-host.txt), [checkpoint](../sources/checkpoint.txt) and [captures](../sources/lessons-rv32.txt).
+
+### What didn't work
+
+Code inspection caught two issues before relying on the page. The shared view factory overwrote an app-supplied About view, and opening Guide once at startup would lose it when the project menu reapplied a layout. Changed the default assignment to `??=` and moved the initial tab into the existing project focus record.
+
+### What I learned
+
+The same project opening code runs for the URL fragment, the project menu and the Projects list. A focus tab can also bring Run forward for an interactive demo. The JS app no longer needs to read shared layout preference keys.
+
+### What was tricky to build
+
+Previous and Next preserve the current layout and reopen Source and Guide. A normal selection uses the project's preferred tab on desktop. Narrow screens and manually customized layouts keep control of the active tab. The C page has no preferred tab and keeps the default About rendering.
+
+### What warrants a second pair of eyes
+
+Check the first and last navigation buttons, transitions through the menu, and the Settings link from the ledger. A Markdown file should be visible in Files but absent from the list of module entries.
+
+### What should be done in the future
+
+Complete browser and gate checks. Capture the result in the ticket and record any corrections.
+
+### Code review instructions
+
+Review `packages/workbench/src/page/{app,views}.ts` for focus and defaulting, then `apps/workbench/src/js/guide.ts` and `build/smoke.ts` for the JS-specific behavior.
+
+### Technical details
+
+Started `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites browser/js,typecheck/apps/workbench,typecheck/packages/workbench,test/apps/workbench,browser/c`. Submitted `r4923` for workbench, type checks and gate tests after raising the expected total from 22 existing cases by 20 documented projects. The project-menu focus change followed this submission.

@@ -21,7 +21,7 @@ const { values, positionals } = parseArgs({
 });
 const [input, dest] = positionals;
 if (positionals.length !== 2 || !isNative(values.target)) {
-  throw Error('Usage: capture <file.js|:twice> <output.json> [--target rv32|x64|a64] [--fn NAME] [--script] [--no-opt] [--train]');
+  throw Error('Usage: capture <file.js|:example-id> <output.json> [--target rv32|x64|a64] [--fn NAME] [--script] [--no-opt] [--train]');
 }
 const example = input.startsWith(':') ? gatherJS().find(p => p.spec.id === input.slice(1)) : undefined;
 if (input.startsWith(':') && !example) throw Error('Unknown example ' + input);

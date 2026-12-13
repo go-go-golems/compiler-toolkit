@@ -29,7 +29,7 @@ export function gatherJS() {
     const dir = new URL('../projects/js/' + id + '/', import.meta.url);
     const files = Object.fromEntries(readdirSync(dir).map(name => [name, readFileSync(new URL(name, dir), 'utf8')]));
     const spec = blankJSProject(id);
-    Object.assign(spec, { title, about, group, licence: 'MIT', focus: { file: 'main.js', fn } });
+    Object.assign(spec, { title, about, group, licence: 'MIT', focus: { file: 'main.js', fn, view: 'about' } });
     spec.compile.options.mode = mode;
     const size = { files: Object.keys(files).length, bytes: Object.values(files).reduce((n, t) => n + Buffer.byteLength(t), 0) };
     return { spec, size, files };

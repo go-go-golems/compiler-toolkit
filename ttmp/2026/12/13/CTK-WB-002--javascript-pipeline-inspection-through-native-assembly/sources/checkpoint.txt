@@ -1,0 +1,69 @@
+removed .gate.d/53-pipeline.local.ts, .gate.d/47-browser.local.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+checkpoint main for compiler-toolkit on tree 213625977b7438d1 (HEAD 2f77b30 + changes): 17 demands, 17 items before listing
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/gate                x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    bench-js                            x64
+  required    bench-js                            arm64
+  required    stress/js-gc                        x64
+  required    stress/js-gc                        arm64
+  required    bench-js-programs                   x64
+  required    bench-js-programs                   arm64
+  --suites leaves out test/apps/elixir: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied 5101 files of tree 213625977b7438d1 in 13.8 s
+uu: copied 5101 files of tree 213625977b7438d1 in 17.3 s
+submitted r4903: checkpoint main: 1119 items, expected about 1 h 45 min (measured times)
+  listed 8 of 8 suites' items on uu in 1.5 s
+[1:00] r4903: 100 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[2:00] r4903: 129 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[3:00] r4903: 139 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[4:00] r4903: 139 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[5:00] r4903: 139 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[6:00] r4903: 139 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[7:00] r4903: 292 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[8:00] r4903: 292 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[9:00] r4903: 322 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[10:00] r4903: 322 of 1119 items have an outcome; about 1 h 30 min more (measured times)
+[11:00] r4903: 629 of 1119 items have an outcome; about 15 min more (measured times)
+[12:00] r4903: 629 of 1119 items have an outcome; about 15 min more (measured times)
+[13:00] r4903: 629 of 1119 items have an outcome; about 10 min more (measured times)
+[14:00] r4903: 629 of 1119 items have an outcome; about 10 min more (measured times)
+[15:00] r4903: 728 of 1119 items have an outcome; about 5 min more (measured times)
+[16:00] r4903: 728 of 1119 items have an outcome; about 7 min more (measured times; some of its jobs have run past their estimates)
+[17:00] r4903: 728 of 1119 items have an outcome; about 6 min more (measured times; some of its jobs have run past their estimates)
+[18:00] r4903: 728 of 1119 items have an outcome; about 5 min more (measured times; some of its jobs have run past their estimates)
+[19:00] r4903: 849 of 1119 items have an outcome; about 15 min more (measured times)
+[20:00] r4903: 879 of 1119 items have an outcome; about 15 min more (measured times)
+[21:01] r4903: 879 of 1119 items have an outcome; about 15 min more (measured times)
+[22:01] r4903: 1032 of 1119 items have an outcome; about 15 min more (measured times)
+PASS  checkpoint main (r4903) on tree 213625977b7438d1 after 22:13: 1119 items, 617 run, 416 shared, 86 already proven
+  narrowed to --suites test/apps/workbench,test/packages/workbench,typecheck/apps/workbench,typecheck/packages/workbench,test/tools/gate,typecheck/tools/gate,typecheck/apps/js,test/apps/js,ladder/js,bench-js,bench-js-programs,stress/js-gc: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 9038ec54dc8c; this checkout is tree 6d02e105a8c98eab)
+pass  test/apps/js @x64                    uu        checks-off 745, checks-on 638 (14 skipped)
+pass  test/apps/js @arm64                  bling     checks-off 745, checks-on 638 (14 skipped)
+pass  test/packages/workbench @x64         uu        checks-off 15, checks-on 15
+pass  test/apps/workbench @x64             uu        checks-off 22, checks-on 22
+pass  test/tools/gate @x64                 uu        checks-off 279 (5 skipped)
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+exit=0

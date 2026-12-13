@@ -272,12 +272,12 @@ A pass is a name and one body:
 - `.module(f)`: `f(module)` once, for work across functions;
 - `.rules(...sets)`: rule sets, driven greedily until no rule fires.
 
-`.needs({ name: analysis })` names the analyses the body receives, and `.about(text)` describes the pass. A pass
+`.needs({ name: analysis })` names the analyses the body receives, and `.doc({ summary: text })` describes the pass. A pass
 applies to a module (each function), to one function, or, with `v.apply(pass)`, to an expression.
 
 ```js
 const licm = tk.pass('licm')
-  .about('move loop-invariant pure values to the preheader')
+  .doc({ summary: 'move loop-invariant pure values to the preheader' })
   .needs({ loops: tk.std.loops })
   .run((f, { loops }) => {
     for (const loop of loops.innermostFirst())
@@ -620,3 +620,7 @@ MIT; see [LICENSE](LICENSE).
 - [The guide](docs/guide.md), the toolkit's manual: each part of the toolkit by task, with runnable examples, and a
   reference of every public function and option.
 - [The design doc](docs/design.md) presents the API in fourteen examples, from simple to complex, with the reasons for each decision.
+
+## Unreleased breaking change
+
+Replace `pass.about(text)` with `pass.doc({ summary: text })`. Read `pass.help().summary` in place of `pass.text`. Parameters and derived pipelines are documented in [section 8 of the guide](docs/guide.md#8-combining-passes).

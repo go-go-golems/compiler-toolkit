@@ -9,7 +9,7 @@ import type { Block } from '../ir.ts';
 
 /** evaluate pure ops whose arguments are all constants, with the ops' own eval lambdas */
 export const fold: Pass = new Pass('fold')
-  .about("evaluate pure ops whose arguments are constants (the IR's const op), with their eval lambdas")
+  .doc({ summary: "evaluate pure ops whose arguments are constants (the IR's const op), with their eval lambdas" })
   .each(v => {
     const c = v.ir.constOp;
     if (!c || v.op === c || !v.pure || !v.spec.eval || !v.args.length || !v.args.every(a => a.op === c)) return;
@@ -24,7 +24,7 @@ export const fold: Pass = new Pass('fold')
   });
 
 /** erase pure values and phis that nothing uses, until none is left; an expression graph's root is live */
-export const dce: Pass = new Pass('dce').about('erase pure values and phis that nothing uses').run(fn => {
+export const dce: Pass = new Pass('dce').doc({ summary: 'erase pure values and phis that nothing uses' }).run(fn => {
   for (let changed = true; changed; ) {
     changed = false;
     for (const v of fn.values().reverse())
@@ -37,7 +37,7 @@ export const dce: Pass = new Pass('dce').about('erase pure values and phis that 
 
 /** throw if the function is not well formed SSA: terminators last, phis first and per predecessor, defs dominate uses */
 export const verifySSA: Pass = new Pass('verify-ssa')
-  .about('check the block structure and that every definition dominates its uses')
+  .doc({ summary: 'check the block structure and that every definition dominates its uses' })
   .run(fn => {
     if (fn.expr) return;
     const bad: string[] = [];

@@ -1,0 +1,35 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree b704bcb2d123d782 (HEAD 94b68f2 + changes): 12 demands, 12 items before listing
+  required    test/packages/toolkit               x64
+  required    test/apps/typed                     x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/query                x64
+  required    typecheck/apps/tensor               x64
+  required    typecheck/apps/typed                x64
+  required    typecheck/apps/gb                   x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    definitions/dist                    x64
+  required    definitions/quickjs                 x64
+  --suites leaves out test/apps/gb, test/apps/query, test/apps/tensor, test/packages/backend, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 29 items, expected about 2 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.2 s
+PASS  test main (r1) on tree b704bcb2d123d782 after 0:22: 29 items, 29 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/typed,typecheck/apps/gb,typecheck/apps/query,typecheck/apps/tensor,typecheck/packages/mid,typecheck/packages/backend,typecheck/apps/js,typecheck/apps/workbench,test/apps/typed,test/packages/toolkit,definitions/dist,definitions/quickjs: part of test's plan
+  (judged by the expectations it was submitted with, config f7d07640d9e7; this checkout is tree bc998b6a3fe145ef)
+pass  test/packages/toolkit @x64           laptop    checks-off 65, checks-on 65
+pass  test/apps/typed @x64                 laptop    checks-off 35
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/packages/backend @x64      laptop    ok 1
+pass  typecheck/apps/query @x64            laptop    ok 1
+pass  typecheck/apps/tensor @x64           laptop    ok 1
+pass  typecheck/apps/typed @x64            laptop    ok 1
+pass  typecheck/apps/gb @x64               laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  definitions/dist @x64                laptop    ok 1
+pass  definitions/quickjs @x64             laptop    ok 1
+exit=0

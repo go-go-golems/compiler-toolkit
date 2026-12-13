@@ -186,7 +186,7 @@ export const distinctRules = tk
  */
 export const sequence = tk
   .pass('sequence')
-  .about('order each query block in post-order from its root')
+  .doc({ summary: 'order each query block in post-order from its root' })
   .run(fn => {
     const order = postorder(root<LogicalValue>(fn));
     const ret = fn.entry.terminator!;
@@ -199,7 +199,7 @@ function rewrite(name: string, about: string, ...sets: (typeof normalizeRules)[]
   const rules = tk.pass(name).rules(...sets);
   return tk
     .pass(name)
-    .about(about)
+    .doc({ summary: about })
     .run(fn => {
       taken.delete(fn);
       rules.applyTo(fn);
@@ -219,7 +219,7 @@ export const removeDistinct = rewrite('remove-distinct', 'remove DISTINCT over a
 /** R8: every scan keeps only the columns read above it; every column below a DISTINCT is read. */
 export const pruneColumns = tk
   .pass('prune-columns')
-  .about('prune unread scan columns (R8)')
+  .doc({ summary: 'prune unread scan columns (R8)' })
   .run(fn => {
     const out = new Set(((fn.meta.output ?? []) as { id: string }[]).map(c => c.id));
     (function visit(v: LogicalValue, needed: ReadonlySet<ColumnId>): void {

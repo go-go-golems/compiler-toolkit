@@ -112,5 +112,5 @@ export function staticBases(fn: Fn<any>): number {
 
 export const staticDataBases = tk
   .pass('rv32-static-bases')
-  .about('accesses at constant addresses through s11 + their upper part, shared where no call intervenes, made before call-free loops')
+  .doc({ summary: 'accesses at constant addresses through s11 + their upper part, shared where no call intervenes, made before call-free loops' })
   .run(fn => void staticBases(fn as Fn<any>));

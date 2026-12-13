@@ -6,6 +6,7 @@
 // the same value; _ matches anything); `const 0` matches an op whose single attribute is 0; `const c` binds it to c;
 // `x@p` matches p and binds the value it matched to x (as `s@select(j@join(E, F))`).
 
+import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { IR, Value, makeBuilder } from './ir.ts';
 import type { Fn } from './ir.ts';
@@ -143,7 +144,7 @@ export function match(p: Pattern, v: Value<any>, env: Map<string, unknown> = new
 export type Bindings = { readonly [name: string]: any };
 
 /** one rule of a set */
-export interface Rule<S extends Shape = any> {
+export interface Rule<S extends Shape = any> extends Documented {
   name: string;
   text: string | null;
   pattern: Pattern | null;
@@ -168,12 +169,13 @@ function bindingsOf(rule: Rule, env: Map<string, unknown>): Bindings {
   });
 }
 
-export class RuleSet<S extends Shape = any> {
+export class RuleSet<S extends Shape = any> extends Documented {
   declare name: string;
   declare ir: IR<S>;
   declare list: Rule<S>[];
   declare _cur: Rule<S> | null;
   constructor(name: string, ir: IR<S>, list: Rule<S>[] = []) {
+    super();
     if (!(ir instanceof IR))
       throw new TypeError(`tk.rules('${name}', IR): the second argument is the IR the patterns use, got ${describe(ir)}`);
     this.name = name;
@@ -185,9 +187,14 @@ export class RuleSet<S extends Shape = any> {
   /** start a rule; .match(), .when() and .to() complete it */
   rule(name: string): this {
     if (this.list.some(r => r.name === name)) throw new TypeError(`rule set ${this.name} already has a rule '${name}'`);
-    this._cur = { name, text: null, pattern: null, vars: new Set(), when: null, to: null };
+    this._cur = Object.assign(new Documented(), { name, text: null, pattern: null, vars: new Set<string>(), when: null, to: null });
     this.list.push(this._cur);
     return this;
+  }
+  ruleNamed(name: string): Rule<S> {
+    const rule = this.list.find(r => r.name === name);
+    if (!rule) throw new TypeError(`rule set ${this.name} has no rule '${name}'${didYouMean(name, this.names)}`);
+    return rule;
   }
   match(text: string): this {
     const r = this._need('match');

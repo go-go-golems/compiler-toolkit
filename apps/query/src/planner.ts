@@ -369,7 +369,7 @@ export function rebuild(fn: LogicalFn, trees: JoinOrders): string[] {
 export const joinOrder = (options: { readonly dpLimit?: number } = {}) =>
   tk
     .pass('join-order')
-    .about('reorder the joins of each select-join block by DPccp and the cost table')
+    .doc({ summary: 'reorder the joins of each select-join block by DPccp and the cost table' })
     .run(fn => {
       const f = fn as LogicalFn;
       if (rebuild(f, planJoins(f, options)).length) tk.std.dce.applyTo(f);

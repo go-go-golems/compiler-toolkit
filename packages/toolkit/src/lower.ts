@@ -2,6 +2,7 @@
 // builder of the target IR (placed in the matching block) and the source arguments already lowered; what it builds
 // records the source value as its origin. Blocks, phis and the cfg terminators carry over when both IRs have them.
 
+import { Documented } from './docs.ts';
 import { TkError, strict, describe } from './diag.ts';
 import { ALL_ATTRS, IR, Module, Fn, Value, makeBuilder } from './ir.ts';
 import type { Block } from './ir.ts';
@@ -20,12 +21,13 @@ export type LowerCase<F extends Shape, T extends Shape, K extends PropertyKey> =
 
 const always = (): boolean => true;
 
-export class Lowering<F extends Shape = any, T extends Shape = any> {
+export class Lowering<F extends Shape = any, T extends Shape = any> extends Documented {
   declare from: IR<F>;
   declare to: IR<T>;
   declare name: string;
   declare cases: Map<string, LowerCase<F, T, any>>;
   constructor(from: IR<F>, to: IR<T>, name?: string) {
+    super();
     if (!(from instanceof IR) || !(to instanceof IR))
       throw new TypeError(`tk.lower(from, to) takes two IRs, got ${describe(from)} and ${describe(to)}`);
     this.from = from;

@@ -675,5 +675,5 @@ export function simplifyFunction(fn: AnyFn, opts: OptOptions = {}): boolean {
 export const simplifyPass = (opts: OptOptions = {}) =>
   tk
     .pass('simplify')
-    .about('fold constants, algebraic identities, rotates, address offsets, branches on constants, CFG cleanup, dce')
+    .doc({ summary: 'fold constants, algebraic identities, rotates, address offsets, branches on constants, CFG cleanup, dce' })
     .run(fn => void simplifyFunction(fn as AnyFn, opts));

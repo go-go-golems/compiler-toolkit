@@ -89,7 +89,7 @@ const baseValue = (b: AnyBuilder, base: Base): V => (base === CONST ? b['i32.con
 
 export const mergeChecks = tk
   .pass('merge-checks')
-  .about('checks of one base in a block with nothing observable between them become one mem.checks')
+  .doc({ summary: 'checks of one base in a block with nothing observable between them become one mem.checks' })
   .run(fn => {
     for (const blk of fn.blocks as AnyBlock[]) {
       let groups = new Map<Base, { first: V; members: V[]; items: Item[] }>();
@@ -123,7 +123,7 @@ export const mergeChecks = tk
 
 export const dominatedChecks = tk
   .pass('dominated-checks')
-  .about('remove checks that a dominating check implies (memory never shrinks)')
+  .doc({ summary: 'remove checks that a dominating check implies (memory never shrinks)' })
   .run(fn => {
     const dom = tk.std.dominators(fn);
     const kids = new Map<AnyBlock, AnyBlock[]>();
@@ -243,7 +243,7 @@ function versionOne(fn: Fn<any>): boolean {
 
 export const versionLoops = tk
   .pass('version-loops')
-  .about('innermost loops whose checks have invariant bases and ranged offsets run without them when a preheader test passes')
+  .doc({ summary: 'innermost loops whose checks have invariant bases and ranged offsets run without them when a preheader test passes' })
   .run(fn => {
     for (let n = 0; n < 64 && versionOne(fn as Fn<any>); n++);
   });

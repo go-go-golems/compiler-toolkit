@@ -248,9 +248,9 @@ function layoutFn(fn: MF) {
   return chains.length;
 }
 
-const dead = tk.pass('mdead').about('machine instructions whose result nothing reads go').run((fn: MF) => void deadFn(fn));
-const reuse = tk.pass('mreuse').about('a scratch register that holds a constant or a slot is not loaded again').run((fn: MF) => void reuseFn(fn));
-const thread = tk.pass('mthread').about('branches skip blocks that only jump; unreachable blocks go').run((fn: MF) => void threadFn(fn));
-const layout = tk.pass('mlayout').about('blocks in Pettis-Hansen chains over estimated frequencies').run((fn: MF) => void layoutFn(fn));
+const dead = tk.pass('mdead').doc({ summary: 'machine instructions whose result nothing reads go' }).run((fn: MF) => void deadFn(fn));
+const reuse = tk.pass('mreuse').doc({ summary: 'a scratch register that holds a constant or a slot is not loaded again' }).run((fn: MF) => void reuseFn(fn));
+const thread = tk.pass('mthread').doc({ summary: 'branches skip blocks that only jump; unreachable blocks go' }).run((fn: MF) => void threadFn(fn));
+const layout = tk.pass('mlayout').doc({ summary: 'blocks in Pettis-Hansen chains over estimated frequencies' }).run((fn: MF) => void layoutFn(fn));
 
 export { dead, reuse, thread, layout, deadFn, reuseFn, threadFn, layoutFn, inst, view, useDef, succOf };

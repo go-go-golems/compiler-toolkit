@@ -34,7 +34,7 @@ const planners: Readonly<Record<PlannerName, (fn: LogicalFn) => PhysicalChoice>>
 export const plan = (name: PlannerName) =>
   tk
     .pass(`plan-${name}`)
-    .about(`decide the physical operators (${name})`)
+    .doc({ summary: `decide the physical operators (${name})` })
     .run(fn => {
       for (const [v, op] of planners[name](fn as LogicalFn)) operator.set(v, op);
     });

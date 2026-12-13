@@ -18,7 +18,7 @@ type V = AnyValue;
 
 export const hoistConstants = tk
   .pass('hoist-v128-constants')
-  .about('v128 constants defined in a loop move to its preheader')
+  .doc({ summary: 'v128 constants defined in a loop move to its preheader' })
   .run(fn => {
     const loops = tk.std.loops(fn);
     for (const v of [...(fn.values() as V[])]) {

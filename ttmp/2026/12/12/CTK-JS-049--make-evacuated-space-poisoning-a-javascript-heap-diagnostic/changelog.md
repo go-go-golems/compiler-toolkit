@@ -31,3 +31,9 @@ Operation: `count`
 ## 2026-12-12
 
 Completed the collector change, focused validation, intern guide, reMarkable delivery and instruction comparison.
+
+## 2026-12-12
+
+Published the full GC article to go-go-parc main at 7f9d59f and verified the committed text.
+
+Operation: `publish-report`

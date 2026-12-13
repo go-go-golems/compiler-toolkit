@@ -289,3 +289,69 @@ Compare `sources/before.json` and `sources/count.json` in this ticket. The same 
 The bundle SHA-256 was `817d8a8a1d82d2a1f7ba88669b5ae41f3419709f04512c5b3b5d67cf1a8083f0`. The profile SHA-256 was `ba198dd43ecd7e0033401c99d674604c9ea2a81cabd337c866f38826221acb13`. The selection counts were strings 1, dispatch 3, iteration 34, construction 6, scan 1 and output 1. Both captures used the same five explicitly enabled experiments. Construction is selected by iteration.
 
 `docmgr ticket close --ticket CTK-JS-049` marked the index complete, and `docmgr doctor --ticket CTK-JS-049 --stale-after 30` passed. Verified relative links and code fences in the index, guide and diary, all task checkboxes and the JSON arithmetic. `git diff --exit-code 9630881 -- "$D"` confirmed that the delivered design remains unchanged.
+
+## Step 6 — Reconstruct the call costs for the vault article
+
+The follow-up requests a published project report. I used the existing 049 ticket for the full article and the existing dated Projects folder for the vault copy. The design uploaded earlier describes the intended policy. A retrospective can now teach an additional result about how inclusive costs move when an allocation triggers collection.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+> Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation** Write a standalone report in the same series as 045–047, commit the report alone in the vault and push that commit.
+
+**Inferred user intent** Preserve both the engineering decision and the evidence for it so a reader can assess future profile results independently.
+
+**Prior results commit** `5c7903f` — “CTK-JS-049: record the measured SSR reduction and close the collector investigation”.
+
+### What I did
+
+- Checked `git -C ../../go-go-parc status -sb` and the head and layout of the existing series. The vault was on main at `018707a`. The two untracked items under Research/2026/11/26 are unrelated.
+- Used `docmgr doc add` and `docmgr task add` to add the publication to this ticket. Followed the literal through `whole.ts`, `js.rtq`, `elements.rtq`, the precise mode in `packages/mid/src/opt/gcroots.ts` and the collector. Read the retained bundle at lines 4273 and 5616–5625 and the checksum comparison in `native-costs.ts`.
+- Grouped `CTK-JS-044*/sources/edges.tsv` with Python's tab-delimited DictReader. Compared the paired 049 JSON files. Verified the standard YAML reader with a minimal document and probed the installed Mermaid parser with a two-node graph.
+
+### Why
+
+The earlier 044 capture distinguishes host calls by caller. The matched 049 counts cover selected JS sites. Separating them makes it possible to show why a direct array allocation got cheaper without promoting a historical count to a measurement of the new executable.
+
+### What worked
+
+Across 19 recorded callers of `[host] ctkw_memory_fill` I counted 1,301,988 calls and 574,206,161 inclusive Ir. The 111 collector calls account for 0.00853% of the calls and 81.08% of their inclusive Ir. The 049 program difference divides exactly by 111. The savings at the array site equal 21 times that quotient. The earlier array allocator entered the slow path 21 times. These are consistency checks, with no new profiling request.
+
+### What didn't work
+
+- `ls -d ../../*/node_modules/mermaid ../*/node_modules/mermaid` under zsh reported `no matches found: ../../*/node_modules/mermaid`. Used `find` to locate the existing pnpm installations.
+- `node --input-type=module -` with `mermaid.parse('flowchart TD\n    A[Root] --> B[Object]')` in plain Node reported `TypeError: DOMPurify.addHook is not a function`. Initialized a JSDOM window and document from the installed jsdom 28.1.0 before importing Mermaid 11.15.0. The same probe then returned `diagramType: 'flowchart-v2'`.
+
+### What I learned
+
+The SSR driver hashes the last rendered string. Its stdout checks length and a 32-bit hash. The harness compares stdout exactly. This is a useful, bounded claim about application behavior.
+
+### What was tricky to build
+
+A call edge aggregates a pair of functions even when several source locations can reach one callee. The final write-up must explain the distinction before using the historical 21 calls.
+
+### What warrants a second pair of eyes
+
+Check the denominator for each percentage and the distinction between the call site and the shared allocator. Confirm that the poison changes neither root saving nor allocation initialization.
+
+### What should be done in the future
+
+Publish and check the full article against the committed vault blob, preserving other work in the vault.
+
+### Code review instructions
+
+Compare the two JSON files, then inspect `CTK-JS-044*/scripts/05-costs.py` for the edge grouping. Use the stable revisions in the article for source inspection.
+
+### Technical details
+
+The installed tools and local captures are sufficient. This is a project report about this implementation and measured workload. No external comparison or new timing run is required.
+
+Before the final editing pass I identified three points to clarify. Define poisoning on first use and linear memory at the host call. Distinguish the historical mean fill cost from individual costs. State which two revisions the arithmetic actually compares and avoid implying that an exact quotient establishes the number of collections.
+
+### Publication result
+
+The article's Python example printed `19 1301988 574206161` and `465571740 88081140 (4194340, 0)`. Both Mermaid diagrams parsed as flowchart-v2 and the shell example passed `bash -n`. All three wiki targets resolved. The new note was staged alone with `git -C ../../go-go-parc add -- "$N"`, then committed with `--only`. GNU `cp -n` warned that its behavior is non-portable. File comparisons passed before and after the push. `git -C ../../go-go-parc push origin HEAD:main` advanced the vault from `018707a` to `7f9d59f`. Compared `git show "origin/main:$N"` with the 43,027-byte publication copy. Its only difference from the full ticket article is frontmatter. The earlier reMarkable design is unchanged.

@@ -11,6 +11,8 @@ Owners: []
 RelatedFiles:
     - Path: repo://ttmp/2026/12/12/CTK-JS-049--make-evacuated-space-poisoning-a-javascript-heap-diagnostic/design-doc/01-when-a-copying-collector-can-leave-old-bytes-alone.md
       Note: Design and implementation guide
+    - Path: repo://ttmp/2026/12/12/CTK-JS-049--make-evacuated-space-poisoning-a-javascript-heap-diagnostic/design-doc/02-why-a-javascript-allocation-got-cheaper-when-the-collector-skipped-a-diagnostic-fill.md
+      Note: Full technical article published in go-go-parc at 7f9d59f
     - Path: repo://ttmp/2026/12/12/CTK-JS-049--make-evacuated-space-poisoning-a-javascript-heap-diagnostic/log/01-diary.md
       Note: Evidence and commit history
     - Path: repo://ttmp/2026/12/12/CTK-JS-049--make-evacuated-space-poisoning-a-javascript-heap-diagnostic/sources/before.json
@@ -50,3 +52,7 @@ The [starting build](sources/before.json) and [changed build](sources/count.json
 An allocation that triggers collection is charged its descendants' work. The array site illustrates how that cost can fall by 88,081,140 instructions with exactly the same call count. That saving is already included in the whole-program total. The experiment establishes neither a wall-clock speedup nor a change in memory consumption.
 
 The new ordinary-mode regression reproduced the old write before the fix. Four focused tests and the JS type check passed after the fix. Timing and broader gates remain with the coordinator. The reMarkable cloud accepted the design guide under `/ai/2026/12/12/CTK-JS-049`.
+
+## Published report
+
+[Why a JavaScript allocation got cheaper when the collector skipped a diagnostic fill](design-doc/02-why-a-javascript-allocation-got-cheaper-when-the-collector-skipped-a-diagnostic-fill.md) is the full retrospective in [go-go-parc](https://github.com/go-go-golems/go-go-parc/commit/7f9d59fe9cb7b7f1a759aafcff34f63c264193c4). It includes a worked example of inclusive call attribution, a test of two successive moves and a script that checks the benchmark arithmetic.

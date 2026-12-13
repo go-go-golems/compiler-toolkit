@@ -5,7 +5,10 @@
 // through the front end's runners. A view rerenders on the events it lists (`on`).
 
 import type { CompileSummary, CompilerAdapter, FnStep, IRSnapshot, LineageResult, OutputResult, RunProfile, TargetInfo } from '../adapter.ts';
-import type { OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project.ts';
+import { track, usersOf } from '../compare.ts';
+import { parseLoc } from './view-utils.ts';
+import type { TrackStep } from '../compare.ts';
+import type { CompileSpec, OpenProject, ProjectInfo, ProjectStore, RunSpec } from '../project.ts';
 import { Revisions } from '../revisions.ts';
 import { C, Dock, R, T } from './dock.ts';
 import type { Layout, View } from './dock.ts';
@@ -69,6 +72,8 @@ export interface WorkbenchConfig {
   examplePath: string;
   template(path: string): string;
   views(wb: Workbench): Record<string, View>;
+  /** the settings of a compile, in a few words, for the header of a comparison (default: the optimizer) */
+  settings?(spec: CompileSpec): string[];
   profiling?: boolean;
   /** Markdown for the About view (licences, how it works) */
   about: string;
@@ -101,10 +106,16 @@ export interface State {
   /** the step index (in steps(fn)) shown per function */
   step: Map<string, number>;
   diff: boolean;
-  /** Only the pinned snapshot survives recompilation. */
-  baseline: IRSnapshot | null;
-  /** the selected value */
-  sel: { ir: string; fn: string; ref: string } | null;
+  /** the step shown before this one, per the last change of step */
+  came: { fn: string; step: number } | null;
+  /** Only the pinned snapshot survives recompilation. `compile` is the one it is from. */
+  baseline: { fn: string; snap: IRSnapshot; step: number; label: string; compile: CompileSummary | null; settings: string[] } | null;
+  /** the spec of the last compile, one-shot options included */
+  compiled: CompileSpec | null;
+  /** the value the reader follows: where it was picked. It stays while the steps change. */
+  follow: { fn: string; snap: IRSnapshot; line: number } | null;
+  /** the followed value in the IR shown now: its line and ref. null: nothing is followed, or it is not in this step */
+  sel: { ir: string; fn: string; ref: string; line: number } | null;
   lineage: LineageResult | null;
   lineageError: string | null;
   /** the selected source position */
@@ -130,6 +141,9 @@ export class Workbench {
     const p = this.S.project;
     return p && this.cfg.targetsFor ? this.cfg.targetsFor(p, this.allTargets) : this.allTargets;
   }
+  /** the stage each function was shown at, for the next compile: step numbers change, stages mostly do not */
+  declare places: Map<string, string>;
+  declare paths: { fn: string; line: number; snap: IRSnapshot; last: IRSnapshot; path: TrackStep[] } | null;
   declare outputWait: Map<string, Promise<OutputResult | null>>;
   declare compiling: { project: OpenProject; promise: Promise<CompileSummary | null> } | null;
   constructor(cfg: WorkbenchConfig, views: Record<string, View>, layouts: Record<string, Layout>) {
@@ -138,6 +152,8 @@ export class Workbench {
     this.conn = null;
     this.allTargets = [];
     this.outputWait = new Map();
+    this.places = new Map();
+    this.paths = null;
     this.compiling = null;
     this.S = {
       info: [],
@@ -151,7 +167,10 @@ export class Workbench {
       fn: null,
       step: new Map(),
       diff: false,
+      came: null,
       baseline: null,
+      compiled: null,
+      follow: null,
       sel: null,
       lineage: null,
       lineageError: null,
@@ -168,8 +187,9 @@ export class Workbench {
   // ---------- events ----------
   /** rerender the views listening to these events, and the header */
   emit(...events: string[]): void {
-    if (events.includes('step') || events.includes('fn')) {
-      this.S.sel = this.S.lineage = this.S.lineageError = null;
+    if (events.includes('fn')) this.S.follow = null;
+    if (events.some(e => e === 'step' || e === 'fn' || e === 'output')) {
+      this.locate();
       events.push('select');
     }
     this.dock.refresh(events);
@@ -240,6 +260,7 @@ export class Workbench {
     S.baseline = null;
     S.diff = false;
     this.setSummary(null);
+    this.places.clear();
     S.rev.reset();
     S.fn = p.spec.focus.fn ?? null;
     S.file = p.spec.focus.file ?? p.spec.compile.sources[0] ?? p.paths()[0] ?? null;
@@ -273,6 +294,8 @@ export class Workbench {
     S.diff = false;
     S.rev.reset();
     this.setSummary(summary);
+    this.places.clear();
+    S.compiled = project.spec.compile;
     for (const output of outputs) S.outputs.set(output.target, output);
     this.emit('project', 'files', 'compile', 'output', 'select');
     this.open('ir');
@@ -283,10 +306,12 @@ export class Workbench {
   /** Invalidate every selection and pending request tied to the old compiler graph. */
   private setSummary(summary: CompileSummary | null): void {
     const S = this.S;
+    this.keepPlaces();
     S.summary = summary;
     S.outputs.clear();
     this.outputWait.clear();
-    S.step.clear();
+    S.came = null;
+    S.follow = null;
     S.sel = null;
     S.lineage = null;
     S.lineageError = null;
@@ -319,9 +344,11 @@ export class Workbench {
       const connection = this.connection();
       try {
         const c = await connection;
-        const sum = await c.client.compile(files, options ? { ...spec, options: { ...spec.options, ...options } } : spec, note => this.busy(`compiling: ${note}`));
+        const used = options ? { ...spec, options: { ...spec.options, ...options } } : spec;
+        const sum = await c.client.compile(files, used, note => this.busy(`compiling: ${note}`));
         if (this.S.project !== p || this.conn !== connection) return null;
         this.setSummary(sum);
+        S.compiled = used;
         S.rev.done(rev);
         if (!S.fn || !Object.hasOwn(sum.trace.functions, S.fn)) S.fn = Object.keys(sum.trace.functions)[0] ?? null;
         const first = sum.diagnostics.find(d => d.severity === 'error');
@@ -385,9 +412,9 @@ export class Workbench {
   }
   setTarget(target: string): void {
     if (!this.targets.some(t => t.id === target)) return;
+    this.keepPlaces();
     this.S.target = target;
-    this.S.step.clear();
-    this.S.sel = this.S.lineage = this.S.lineageError = null;
+    this.S.came = null;
     if (!this.S.captured) store.set(this.cfg.namespace + 'wb.target', target);
     this.emit('output', 'select', 'target');
   }
@@ -400,12 +427,33 @@ export class Workbench {
     const back = backend && Object.hasOwn(backend, fn) ? backend[fn] : [];
     return [...front, ...back];
   }
-  /** the step shown for a function (default: the last that changed it) */
+  /** remember the shown steps by name, before the steps change */
+  private keepPlaces(): void {
+    for (const fn of this.S.step.keys()) {
+      const name = this.stepNames(fn)[this.stepIndex(fn)];
+      if (name) this.places.set(fn, name);
+    }
+    this.S.step.clear();
+  }
+  /** the steps by name; a pass that ran again has its count */
+  private stepNames(fn: string): string[] {
+    const runs = new Map<string, number>();
+    return this.steps(fn).map(s => {
+      const name = `${s.group}/${s.stage}`;
+      const n = (runs.get(name) ?? 0) + 1;
+      runs.set(name, n);
+      return `${name}#${n}`;
+    });
+  }
+  /** the step shown for a function (default: the stage shown before a recompile, else the last that changed it) */
   stepIndex(fn: string | null): number {
     const steps = this.steps(fn);
     if (!fn || !steps.length) return -1;
     const k = this.S.step.get(fn);
     if (k !== undefined && k < steps.length) return k;
+    const place = this.places.get(fn);
+    const kept = place === undefined ? -1 : this.stepNames(fn).indexOf(place);
+    if (kept >= 0) return kept;
     for (let i = steps.length - 1; i >= 0; i--) if (steps[i].ir) return i;
     return steps.length - 1;
   }
@@ -415,26 +463,85 @@ export class Workbench {
     for (let i = Math.min(k, steps.length - 1); i >= 0; i--) if (steps[i].ir) return { snap: steps[i].ir!, at: i };
     return { snap: null, at: -1 };
   }
-  /** Prefer the recorded value at this step. Other adapters can query the live graph. */
-  async select(ir: string, fn: string, ref: string): Promise<void> {
-    const S = this.S;
-    const selection = { ir, fn, ref };
-    S.sel = selection;
-    const { snap } = this.snapshotAt(fn, this.stepIndex(fn));
-    S.lineage = snap?.ir === ir ? snap.lines.find(l => l.ref === ref)?.lineage ?? null : null;
-    S.lineageError = S.captured && !S.lineage ? 'No recorded lineage for this value.' : null;
-    this.emit('select');
-    if (S.lineage || S.captured) return;
-    try {
-      const c = await this.connection();
-      const result = await c.client.lineage(ir, fn, ref);
-      if (S.sel !== selection) return;
-      S.lineage = result;
-    } catch (e) {
-      if (S.sel !== selection) return;
-      S.lineageError = (e as Error).message.split('\n')[0];
+  /** the steps that changed a function, with their snapshots */
+  changes(fn: string | null): { step: number; snap: IRSnapshot }[] {
+    return this.steps(fn).flatMap((s, step) => (s.ir ? [{ step, snap: s.ir }] : []));
+  }
+  /** show a step, remembering the one it replaces */
+  goTo(fn: string, step: number): void {
+    const from = this.stepIndex(fn);
+    if (from !== step) this.S.came = { fn, step: from };
+    this.S.step.set(fn, step);
+    this.emit('step');
+  }
+  /** the followed value through the steps of its function */
+  path(): TrackStep[] | null {
+    const f = this.S.follow;
+    if (!f || f.fn !== this.S.fn) return null;
+    const changes = this.changes(f.fn);
+    const last = changes[changes.length - 1]?.snap;
+    if (!last) return null;
+    const p = this.paths;
+    if (p && p.fn === f.fn && p.snap === f.snap && p.line === f.line && p.last === last) return p.path;
+    // another target's output has its own copies of the snapshots, with the same identities
+    let at = changes.findIndex(c => c.snap === f.snap);
+    let line = f.line;
+    const id = f.snap.lines[line].id;
+    if (at < 0 && id !== undefined) {
+      at = changes.findIndex(c => c.snap.lines.some(l => l.id === id));
+      if (at >= 0) line = changes[at].snap.lines.findIndex(l => l.id === id);
     }
-    this.emit('select');
+    const path = at < 0 ? null : track(changes, at, line);
+    this.paths = path && { fn: f.fn, snap: f.snap, line: f.line, last, path };
+    return path;
+  }
+  /** Follow the value on a line of a snapshot. It need not be in the step shown. */
+  follow(fn: string, snap: IRSnapshot, line: number): void {
+    const S = this.S;
+    S.follow = { fn, snap, line };
+    S.step.set(fn, this.stepIndex(fn)); // output that arrives later must not move the reader
+    const loc = parseLoc(snap.lines[line].loc ?? '');
+    S.loc = loc && { file: loc.file, line: loc.line };
+    this.locate();
+    this.emit('select', 'loc');
+  }
+  /** Find the followed value in the step shown, and its lineage: the recorded one, else from the live graph. */
+  private locate(): void {
+    const S = this.S;
+    const fn = S.fn;
+    const { snap, at } = this.snapshotAt(fn, this.stepIndex(fn));
+    const line = this.path()?.find(p => p.step === at)?.line;
+    const value = line === undefined ? undefined : snap?.lines[line];
+    const same = S.sel && value && S.sel.fn === fn && S.sel.ir === snap!.ir && S.sel.ref === value.ref && S.sel.line === line;
+    if (same && (S.lineage || S.lineageError)) return;
+    S.lineage = S.lineageError = null;
+    if (!fn || !snap || !value?.ref) return void (S.sel = null);
+    const selection = (S.sel = { ir: snap.ir, fn, ref: value.ref, line: line! });
+    S.lineage = value.lineage ?? null;
+    if (S.lineage) return;
+    if (S.captured) return void (S.lineageError = 'No recorded lineage for this value.');
+    void (async () => {
+      try {
+        const c = await this.connection();
+        const result = await c.client.lineage(snap.ir, fn, value.ref!);
+        if (S.sel !== selection) return;
+        S.lineage = result;
+      } catch (e) {
+        if (S.sel !== selection) return;
+        S.lineageError = (e as Error).message.split('\n')[0];
+      }
+      this.dock.refresh(['lineage']);
+    })();
+  }
+  /** Follow a value of the step shown by its ref. `jump` and `ret` name no value: the one that uses the selection. */
+  select(ref: string): void {
+    const S = this.S;
+    const fn = S.fn;
+    const { snap } = this.snapshotAt(fn, this.stepIndex(fn));
+    if (!fn || !snap) return;
+    const users = S.sel && !ref.startsWith('%') ? usersOf(snap, S.sel.ref) : [];
+    const line = users.find(i => snap.lines[i].ref === ref) ?? snap.lines.findIndex(l => l.ref === ref);
+    if (line >= 0) this.follow(fn, snap, line);
   }
 
   // ---------- external files (the WAD) ----------
@@ -561,6 +668,8 @@ export class Workbench {
       }),
     );
     document.addEventListener('keydown', e => {
+      // back to the listing from what it opened
+      if (e.key === 'Escape' && !e.defaultPrevented && ['lineage', 'source', 'output', 'cfg'].includes(this.dock.focused() ?? '')) this.dock.focus('ir');
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         guarded(compile)();

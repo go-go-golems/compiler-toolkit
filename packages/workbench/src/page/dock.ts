@@ -87,6 +87,25 @@ export interface DockOptions {
 
 const SIDES = { left: 'Split: new tile on the left', right: 'Split: new tile on the right', top: 'Split: new tile above', bottom: 'Split: new tile below' };
 
+/** the part of a view the keys act on: its list, or what scrolls */
+function focusIn(body: HTMLElement): void {
+  const el = body.querySelector<HTMLElement>('.vl') ?? body.querySelector<HTMLElement>('.scroll') ?? body;
+  if (el.tabIndex < 0) el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+}
+
+/** A view that renders again gives the keyboard back to the control that had it (data-focus), or else to its list. */
+function keepFocus(body: HTMLElement, render: () => void): void {
+  const had = document.activeElement as HTMLElement | null;
+  const inside = !!had && body.contains(had);
+  const name = inside ? had.closest<HTMLElement>('[data-focus]')?.dataset.focus : undefined;
+  render();
+  if (!inside || body.contains(document.activeElement)) return;
+  const again = name ? body.querySelector<HTMLButtonElement>(`[data-focus="${name}"]`) : null;
+  if (again && !again.disabled) again.focus({ preventScroll: true });
+  else focusIn(body);
+}
+
 export class Dock {
   declare o: DockOptions;
   declare root: Node | null;
@@ -242,7 +261,7 @@ export class Dock {
       return;
     }
     try {
-      view.render(body);
+      keepFocus(body, () => view.render(body));
     } catch (e) {
       body.innerHTML = `<div class="fail padded"><b>This view failed.</b> ${esc((e as Error).message)}</div>`;
       console.error(e);
@@ -261,6 +280,15 @@ export class Dock {
   }
   where(view: string): Tile | null {
     return [...this.tiles.values()].find(t => t.tabs.includes(view)) ?? null;
+  }
+  /** the view the keyboard is in */
+  focused(): string | null {
+    return [...this.tiles.values()].find(t => t.el?.querySelector('.tilebody')?.contains(document.activeElement))?.active ?? null;
+  }
+  /** show a view and give it the keyboard */
+  focus(view: string): void {
+    if (!this.open(view)) return;
+    focusIn(this.where(view)!.el!.querySelector<HTMLElement>('.tilebody')!);
   }
   /** whether a view is on screen (the active tab of a tile) */
   shown(view: string): boolean {

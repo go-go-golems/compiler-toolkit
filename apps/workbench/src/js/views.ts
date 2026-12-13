@@ -50,7 +50,7 @@ export function jsViews(wb: Workbench): Record<string, View> {
             <button class="btn primary sm" data-inspect>Inspect ${isNative(S.target) ? nativeNames[S.target] : 'RV32'}</button>
         </div>
         <div class="block">
-          <p class="note">Pin a function in IR, change the source or mode and compile. Use diff to compare with the pinned function.</p>
+          <p class="note">Pin a step in IR, change the source or a setting and compile. Compare then shows the pinned step beside the new one.</p>
           ${load}
         </div></div></div>`;
         wire();

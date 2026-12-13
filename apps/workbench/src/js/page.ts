@@ -47,12 +47,13 @@ async function main() {
     examplePath: 'main.js',
     template: path => path.endsWith('.js') ? 'return 42\n' : '',
     views: jsViews,
+    settings: spec => [`optimizer ${spec.optimize === false ? 'off' : 'on'}`, spec.options.train === true ? 'profiled' : 'no profile'],
     build: 'ctk-js',
     about: `# JavaScript workbench
 
 Choose an example in the project menu. Open Guide for the expected answer, an inspection exercise and an edit. Start with [Twice](project:twice), follow the back edge in [Euclid's loop](project:gcd) or try [Linked modules](project:modules). Open [Output](view:output) to see instructions, hover for operand types, and click a mapped instruction to follow it to source.
 
-Choose RV32, x86-64 or AArch64 in the header. In [IR](view:ir) choose twice and step through Ign, TJS, Mid and machine IR with the arrows. [Passes](view:passes) lists the changes. Click a value for its lineage, or Pin a snapshot and use diff after recompiling.
+Choose RV32, x86-64 or AArch64 in the header. In [IR](view:ir) choose twice and step through Ign, TJS, Mid and machine IR with the arrows. [Passes](view:passes) lists the changes. Click a value to follow it through the passes, and choose Compare to see each step's changes side by side. Pin a step to compare with it, also after recompiling.
 
 [Settings](view:settings) can turn off Mid optimization, record a profile for one native compile or import a read-only JSON trace. Recording executes trusted code. Linked modules support bytecode and Ign only. Run always uses Ign.
 

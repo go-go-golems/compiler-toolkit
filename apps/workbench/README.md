@@ -22,11 +22,29 @@ Try [Euclid’s loop](projects/js/gcd/README.md) for control flow, [Two independ
 1. Compile **Twice**. Open **Output** and hover over an instruction to see operand types and implicit accumulator use. Click a mapped instruction to jump to the source.
 2. In **Settings** enable **Profile once** for this trusted example and click **Inspect RV32**. The compiler worker executes the entry to collect feedback and opens IR and Output. Leave profiling off to compile without executing the program. **Cancel** terminates the compiler worker. The next compile starts a fresh one.
 3. In **IR** choose `twice`. Open **Passes** and select `ign/translate`. Step forward with ▶, which skips unchanged passes. Follow the addition through Ign (`add`), TJS (`float64_add`), Mid (`f64.add`), RV32 legalization (the `__adddf3` helper) and instruction selection. Click a value to see its recorded origins, uses and source in **Lineage**. **CFG** follows the current step. Each stage only shows links the compiler actually recorded.
-4. **Output** jumps to the selected function's assembly, following its direct entry where available. Switch the header to **x86-64** or **AArch64** to compare backends. Select **Bytecode** to go back to the frontend. Open **Layout → Compiler** for side-by-side views. Pin a Mid snapshot, turn off **Optimize Mid** in Settings and inspect again. Choose **diff** at another Mid step to compare with the pin. Unpin to compare neighboring snapshots. Changing projects drops the pin.
+4. **Output** jumps to the selected function's assembly, following its direct entry where available. Switch the header to **x86-64** or **AArch64** to compare backends. Select **Bytecode** to go back to the frontend. Open **Layout → Compiler** for side-by-side views. [Compare passes](#compare-passes-and-follow-a-value) to see what a step did.
 5. **Run** uses Ign regardless of the displayed assembly. Twice returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
 6. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules link the project's source files. Markdown files stay out of compilation. **Diagnostics** is available through the dock's + menu or the workbench help in **Guide**. Refused functions appear there even if the rest of the file compiled.
 
 Native inspection accepts small function bodies and scripts supported by the JS whole-program compiler. Linked modules use bytecode and Ign. The browser skips object-shape feedback when it cannot distinguish a Proxy safely. For Node feedback or a lighter viewing session, import a saved trace.
+
+### Compare passes and follow a value
+
+Both workbenches have this in **IR**. Try it on [Euclid's loop](projects/js/gcd/README.md) with **Profile once**: choose `mid/lower`, click `f64.eq`, press `c` and then `]` twice. At `simplify` the comparison reads `%35` in place of `%10`, and the line under the listing says why.
+
+- **Listing** marks the rows a step changed. **Compare** puts the step before it on the left. `~` is changed, `+` added, `−` removed and `↕` moved. A value that only got another number is not a change. **Only changes** folds the rest. Click a fold to open it.
+- Click a value to **follow** it. The boxes under the listing are the passes that changed it, and each one takes you there. Below them are the two versions, what the compiler recorded, its inputs and uses, and links to the source line, Lineage and the function in Output. The value stays selected, and its row stays in place, while you step. **Passes** shows what each step did to it.
+- A reason is always a recorded event or origin, such as `simplify: replaced by %35`. Otherwise the view says nothing was recorded. The link to Output opens the function, because the assembly has no instruction-level source map.
+- **Pin** keeps a step on one side while you move. Pin, change the source or a setting and compile again to compare two compiles. They share no identities, so their text is compared and the header says **matched by text**. Changing projects drops the pin.
+
+| Key in IR | |
+| --- | --- |
+| `↑` `↓` `Page Up` `Page Down` `Home` `End` | select a value |
+| `n` `N` | next, previous changed row |
+| `]` `[` | next, previous step that changed the function |
+| `}` `{` | next, previous step that changed the followed value |
+| `c` `u` `p` | Compare, Only changes, Pin |
+| `Enter` `s` `o` | open Lineage, Source, Output. `Escape` returns to the same row |
 
 ### Read RV32 assembly
 
@@ -44,7 +62,7 @@ npm run capture -w apps/workbench -- ../js/corpus/fib.js dist/example.json --scr
 
 Paths are relative to `apps/workbench`. Choose a new output file. Target ids are `rv32` (default), `x64` and `a64`. Omit `--script` for a function body. Repeat `--fn` to select functions. Use `:example-id` for any of the 18 single-file examples. The command traces the example's suggested function by default, or all functions for a file path. `--train` runs trusted input to collect a profile. `--no-opt` skips the Mid optimizer. The backends still perform required lowering.
 
-In **Settings → Import trace…** select the JSON file. It includes source and both listings, so share it as you would the source. The page accepts `ctk-js-workbench/1` up to 20 MiB. The trace is read-only and lives in memory. Reopen a project in the header to resume editing.
+In **Settings → Import trace…** select the JSON file. It includes source and both listings, so share it as you would the source. The page accepts `ctk-js-workbench/1` up to 64 MiB. The trace is read-only and lives in memory. Reopen a project in the header to resume editing.
 
 Use trusted examples supported by `@go-go-golems/ctk-js/browser`. A worker keeps the page responsive. It provides no security sandbox. The terminal displays the function result or serializable module exports. A module parse error can have a local offset with no filename, so the page will leave that diagnostic unlinked.
 

@@ -843,8 +843,7 @@ canvas.spark { width: 100%; height: 56px; display: block; }
 .vl-row.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
 .vl-row.mapped .vl-g { box-shadow: inset -3px 0 0 var(--ink-2); }
 .vl-row.diag { background: rgba(226, 0, 26, 0.12); }
-.vl-row.add { background: rgba(0, 140, 60, 0.12); }
-.vl-row.del { background: rgba(226, 0, 26, 0.10); text-decoration: line-through; text-decoration-color: rgba(226, 0, 26, 0.4); }
+.vl:focus-visible { outline: 1px solid var(--ink-2); outline-offset: -1px; }
 .vl-row.blk { background-color: var(--fill); border-top: 1px solid var(--rule); }
 .vl-row.blk .vl-t { font-weight: 700; }
 .asm-comment { color: var(--ink-2); margin-left: 2ch; }
@@ -864,7 +863,73 @@ canvas.spark { width: 100%; height: 56px; display: block; }
 .ir-trail span { white-space: nowrap; }
 .vl-row .loc { margin-left: 2ch; color: var(--ink-2); font-size: 10.5px; cursor: pointer; }
 .vl-row .loc:hover { color: var(--accent); text-decoration: underline; }
-.ir-note { padding: 4px 12px; font-size: var(--fs-xs); border-bottom: 1px solid var(--rule); flex: none; }
+/* the IR view: what changed (a mark and a colour), and the followed value */
+:root { --m-add: #17693a; --m-add-bg: rgba(0, 140, 60, 0.09); --m-del: #b3001b; --m-del-bg: rgba(226, 0, 26, 0.07); --m-chg: #7a5200; --m-chg-bg: rgba(190, 130, 0, 0.16); }
+:root[data-theme="dark"] { --m-add: #6fd49a; --m-add-bg: rgba(80, 210, 130, 0.12); --m-del: #ff8f99; --m-del-bg: rgba(255, 59, 74, 0.13); --m-chg: #efc26b; --m-chg-bg: rgba(239, 194, 107, 0.2); }
+.m-added { color: var(--m-add); } .m-removed { color: var(--m-del); } .m-changed { color: var(--m-chg); } .m-moved { color: var(--ink-2); }
+.irview .toolbar select { max-width: 230px; }
+.irview .toolbar [data-fnpick] { max-width: 150px; }
+.ir-steps { display: inline-flex; align-items: center; gap: 4px; }
+.ir-note { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 28px; padding: 3px 12px; font-size: var(--fs-xs); border-bottom: 1px solid var(--rule); }
+.ir-note i, .ir-what .to { font-style: normal; color: var(--ink-2); }
+.ir-note .btn.sm { padding: 1px 6px; }
+.ir-tally { font: 700 11px var(--font-code); word-spacing: 2px; margin-left: 4px; }
+.ir-pin { border: 1px solid var(--ink); padding: 0 4px; margin-left: 5px; font-weight: 400; }
+.irview .vl-g { min-width: 2ch; width: 4ch; padding: 0 1ch 0 0; font-weight: 700; }
+.irview .vl-row .tk-e { color: inherit; font-weight: 400; }
+/* red is for what is gone: the followed row and the selected source line have marks of their own */
+.irview .vl-row.sel { background: var(--fill-2); }
+.irview .vl-row.hl { background: none; }
+.irview .vl-row.hl .loc { color: var(--accent); }
+.vl-row.d-added .vl-g, .d-added .cmp-m { color: var(--m-add); }
+.vl-row.d-removed .vl-g, .d-removed .cmp-m { color: var(--m-del); }
+.vl-row.d-changed .vl-g, .d-changed .cmp-m { color: var(--m-chg); }
+.vl-row.d-changed.side-a .vl-g { color: var(--m-del); }
+.vl-row.d-changed.side-b .vl-g { color: var(--m-add); }
+.comparing .vl-row.d-added .cmp-b, .comparing .vl-row.side-b.d-added { background: var(--m-add-bg); }
+.comparing .vl-row.d-removed .cmp-a, .comparing .vl-row.side-a.d-removed { background: var(--m-del-bg); }
+.comparing .d-removed .ir-op, .comparing .d-removed .ir-args, .ir-what s { text-decoration: line-through; text-decoration-color: var(--m-del); }
+.ir-new { background: var(--m-chg-bg); box-shadow: 0 1px 0 var(--m-chg); }
+.ir-ref { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.cmp-a, .cmp-b { display: inline-block; vertical-align: top; width: calc(50% - 2ch); height: 16px; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.cmp-a { padding-right: 1ch; }
+.cmp-m { display: inline-block; vertical-align: top; width: 4ch; text-align: center; font-weight: 700; }
+.vl-row:not(.d-changed):not(.d-removed):not(.sel) .cmp-a { opacity: 0.7; }
+.vl-row:has(.cmp-a) { padding-right: 0; }
+.vl-row:has(.cmp-a) .vl-t { display: block; }
+.vl-row.near { box-shadow: inset 3px 0 0 var(--hair); }
+.vl-row.fold { color: var(--ink-2); cursor: pointer; background: var(--fill); }
+.vl-row.fold:hover { color: var(--ink); }
+.ir-fold { font-family: var(--font-ui); font-size: var(--fs-xs); padding-left: 4ch; }
+.ir-inspect { flex: none; height: 116px; max-height: 45%; overflow: auto; border-top: 1px solid var(--hair); padding: 7px 12px; font-size: var(--fs-s); display: flex; flex-direction: column; gap: 5px; }
+.ir-inspect p { margin: 0; }
+.ir-path { position: relative; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.ir-path > i { font-style: normal; color: var(--ink-2); }
+.ir-chip { flex: none; display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 6px; border: 1px solid var(--hair); background: var(--bg); font: 400 11px var(--font-code); border-radius: 0; cursor: pointer; white-space: nowrap; }
+.ir-chip small { font: 400 var(--fs-xs) var(--font-ui); color: var(--ink-2); }
+.ir-chip:hover { border-color: var(--ink); }
+.ir-chip.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+.ir-chip.gone { border-style: dashed; color: var(--m-del); }
+.ir-path [data-unfollow] { margin-left: auto; position: sticky; right: 0; background: var(--bg); }
+.ir-what { font: 400 12px/17px var(--font-code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ir-what .dim { font-family: var(--font-ui); font-size: var(--fs-xs); margin-left: 1ch; }
+.ir-what .tk-e { color: inherit; font-weight: 400; }
+.ir-why { color: var(--ink-2); font-size: var(--fs-xs); }
+.ir-why:empty { display: none; }
+.ir-why span + span::before { content: ' · '; }
+.ir-linkrow, .ir-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ir-linkrow { gap: 4px 14px; }
+.ir-links small { color: var(--ink-2); font-size: var(--fs-xs); }
+.ir-links .btn.sm { padding: 1px 6px; }
+.ir-keys { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: var(--fs-xs); }
+.ir-keys i { width: 6px; }
+kbd { font: 400 11px var(--font-code); border: 1px solid var(--hair); padding: 0 4px; background: var(--bg); color: var(--ink); }
+.related .back { float: right; margin-top: 12px; }
+button.plain { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.rt.steps td { padding-top: 2px; padding-bottom: 2px; }
+.rt.steps td:last-child, .rt.steps th:last-child { text-align: left; padding-left: 14px; }
+.rt.steps td.num:not(:first-child) { width: 5ch; }
 .good { color: #1a8a3a; }
 .bad { color: var(--accent); }
 .pill.stale { border-style: dashed; }

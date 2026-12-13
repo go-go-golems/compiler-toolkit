@@ -250,7 +250,8 @@ export function changedTokens(a: string[], b: string[], renamed: Map<string, str
   const m = b.length;
   const len = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) len[i][j] = A[i] === b[j] ? len[i + 1][j + 1] + 1 : Math.max(len[i + 1][j], len[i][j + 1]);
-  const out = { a: a.map(t => !!t.trim()), b: b.map(t => !!t.trim()) };
+  const matters = (t: string) => /[\w%"]/.test(t); // not a space or a comma
+  const out = { a: a.map(matters), b: b.map(matters) };
   for (let i = 0, j = 0; i < n && j < m; ) {
     if (A[i] === b[j]) out.a[i++] = out.b[j++] = false;
     else if (len[i + 1][j] >= len[i][j + 1]) i++;

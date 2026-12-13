@@ -75,10 +75,12 @@ async function inspectCapture(label: string, page: Page): Promise<void> {
     w.S.step.set('twice', i);
     w.emit('step');
     const line = steps[i].ir.lines.find(l => l.lineage && l.loc);
-    await w.select('tjs', 'twice', line.ref);
+    w.select(line.ref);
     const ok = w.S.lineage?.ref === line.ref && document.querySelector('[data-jump]')?.value === 'twice' &&
       document.querySelector('[data-scope=function]')?.classList.contains('on') &&
       document.querySelector('.asm-comment')?.textContent.includes('twice#direct') &&
+      w.path().filter(p => p.line !== undefined).length > 5 && document.querySelectorAll('.ir-chip').length > 2 &&
+      !document.querySelector('.ir-note').textContent.includes('matched by text') &&
       document.querySelector('#compileBtn').disabled && await w.compile() === null && w.targets.length === 2;
     w.open('run');
     w.open('source');
@@ -90,6 +92,78 @@ async function inspectCapture(label: string, page: Page): Promise<void> {
     await w.openProject('twice', { quiet: true, layout: false });
     return result && !w.S.captured && w.S.project.read('main.js') === 'return 17' && !w.S.summary;
   })()`), `${label}: Node capture, recorded lineage, inert source and return to live edits`);
+}
+
+/** real keys, so focus and default actions count */
+async function keys(page: Page, ...names: string[]): Promise<void> {
+  for (const key of names) {
+    const text = key === 'Enter' ? { text: '\r', windowsVirtualKeyCode: 13 } : key.length === 1 ? { text: key } : {};
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key, ...text });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+  }
+}
+
+/** the addition of twice, followed through the passes with the keyboard alone (rv32, profiled) */
+async function followValue(label: string, page: Page): Promise<void> {
+  const state = () => page.eval<{ stage: string; op: string; y: number; view: string | null; listed: boolean; what: string; why: string; sel: string | null; marked: number }>(`(() => {
+    const w = workbench, list = document.querySelector('.irview .vl');
+    const row = list?.querySelector('[aria-selected=true]');
+    const line = w.S.sel && w.snapshotAt('twice', w.stepIndex('twice')).snap.lines[w.S.sel.line].text;
+    return {
+      stage: w.steps('twice')[w.stepIndex('twice')].stage, op: line?.trim().split(' ')[2] ?? '', sel: w.S.sel?.ref ?? null,
+      y: row ? Math.round(row.getBoundingClientRect().y - list.getBoundingClientRect().y) : -1,
+      view: w.dock.focused(), listed: document.activeElement === list,
+      what: document.querySelector('.ir-what')?.textContent ?? '', why: document.querySelector('.ir-why')?.textContent ?? '',
+      marked: document.querySelectorAll('.irview .vl-row.sel').length,
+    };
+  })()`);
+  await page.eval(`(() => {
+    const w = workbench;
+    w.S.fn = 'twice'; w.S.follow = null; w.S.diff = false; w.emit('fn');
+    w.open('ir');
+    w.goTo('twice', w.steps('twice').findIndex(s => s.ir?.ir === 'mid'));
+    document.querySelector('.irview .vl').scrollTop = 0;
+    w.dock.focus('ir');
+  })()`);
+  let s = await state();
+  for (let i = 0; i < 20 && s.op !== 'f64.add'; i++) {
+    await keys(page, 'ArrowDown');
+    s = await state();
+  }
+  check(s.op === 'f64.add' && s.listed && s.marked === 1, `${label}: the arrow keys reach the addition`);
+  await keys(page, 'c', ']', ']');
+  s = await state();
+  check(s.op === 'f64.add' && s.stage === 'simplify' && s.what.includes('unchanged') && s.listed, `${label}: two steps on, it is unchanged and the list has the keyboard`);
+  check(s.y >= 0, `${label}: the followed row is in view`);
+  await keys(page, '}');
+  s = await state();
+  check(s.stage === 'rv32-f64' && s.op === 'helper' && s.what.includes('f64.add') && s.what.includes('__adddf3') && s.why.includes('made from'), `${label}: the next change of the value is its helper call: ${s.why}`);
+  await keys(page, 'Enter');
+  check((await state()).view === 'lineage', `${label}: Enter opens Lineage`);
+  await keys(page, 'Escape');
+  s = await state();
+  check(s.listed && s.stage === 'rv32-f64' && s.op === 'helper', `${label}: Escape returns to the same row and step`);
+  await keys(page, '{');
+  s = await state();
+  check(s.op === 'f64.add', `${label}: and back to the addition`);
+  await keys(page, 'u');
+  check(await page.eval("!!document.querySelector('.irview .fold') && !!document.querySelector('.irview .vl-row.sel')"), `${label}: only changes folds the rest and keeps the followed row`);
+  await keys(page, 'u');
+  // a pin of the same compile, seen from both directions
+  await keys(page, 'p', ']');
+  const pinned = () => page.eval<string[]>("[...document.querySelectorAll('.ir-side')].map(e => e.textContent)");
+  const forward = await pinned();
+  await keys(page, '[', '[');
+  const back = await pinned();
+  check(forward[0]?.endsWith('pinned') && back[1]?.endsWith('pinned'), `${label}: the earlier side is on the left, wherever the pin is: ${forward.join(' → ')}; ${back.join(' → ')}`);
+  await keys(page, 'p', 'c');
+  // a value that goes away says what removed it, and comes back with its step
+  await page.eval(`(() => { const w = workbench; w.goTo('twice', w.steps('twice').findIndex(s => s.ir?.ir === 'mid' && s.stage === 'inline')); w.select('%6'); w.dock.focus('ir'); })()`);
+  await keys(page, ']');
+  s = await state();
+  check(s.sel === null && /simplify: (replaced by|erased)/.test(s.why) && s.what.startsWith('−'), `${label}: a removed value keeps its reason: ${s.why}`);
+  await keys(page, '[');
+  check((await state()).sel === '%6', `${label}: and is selected again a step earlier`);
 }
 
 async function inspectNative(label: string, page: Page): Promise<void> {
@@ -124,7 +198,7 @@ async function inspectNative(label: string, page: Page): Promise<void> {
     document.querySelector('[data-step="' + i + '"]').click();
     const line = steps[i].ir.lines.find(l => l.loc && l.lineage?.rows.some(r => r.ir === 'ign'));
     w.open('lineage');
-    await w.select('tjs','twice',line.ref);
+    w.select(line.ref);
     const ops = [...document.querySelectorAll('.ir-mnemonic')];
     const aligned = ops.length > 1 && ops.every(o => o.getBoundingClientRect().x === ops[0].getBoundingClientRect().x);
     const trail = document.querySelector('.ir-trail')?.textContent.includes('ign');
@@ -137,6 +211,7 @@ async function inspectNative(label: string, page: Page): Promise<void> {
       output.trace.stages.some(st => st.name === 'record profile') && output.index.twice >= 0 &&
       document.querySelector('[data-jump]').value === 'twice' && steps.some(st => st.group === 'mid' && st.stage !== 'lower');
   })()`), `${label}: profiled RV32, aligned IR, opcode trail, Mid passes, CFG, historical lineage and assembly jump`);
+  await followValue(label, page);
   check(await page.eval(`(() => {
     const output = workbench.S.outputs.get('rv32');
     const symbol = output.symbols[output.index.twice];
@@ -163,7 +238,7 @@ async function inspectNative(label: string, page: Page): Promise<void> {
       picker.value = '${target}';
       picker.dispatchEvent(new Event('change'));
       const o = await workbench.output('${target}');
-      return !workbench.S.sel && o.index.twice >= 0 && workbench.steps('twice').some(s => s.ir?.ir === '${target}');
+      return workbench.S.follow && o.index.twice >= 0 && workbench.steps('twice').some(s => s.ir?.ir === '${target}');
     })()`), `${label}: switch to ${target} with independent IR and assembly`);
   }
   await page.eval("workbench.setTarget('rv32')");
@@ -207,7 +282,7 @@ async function jsSession(label: string, page: Page, url: string): Promise<void> 
   check(await page.eval(`(async () => {
     const o = await workbench.output('bytecode');
     const line = workbench.S.summary.trace.functions.twice[0].ir.lines.find(l => l.ref && l.loc);
-    await workbench.select('ign', 'twice', line.ref);
+    workbench.select(line.ref);
     return o.text.includes('Add') && Object.values(o.notes).some(n => n.help.startsWith('Add(') && n.loc?.startsWith('main.js:2:')) &&
       line.loc.startsWith('main.js:2:') && workbench.S.lineage?.ref === line.ref;
   })()`), `${label}: source locations, bytecode signatures and Ign lineage`);
@@ -217,7 +292,7 @@ async function jsSession(label: string, page: Page, url: string): Promise<void> 
   await inspectNative(label, page);
   await page.eval(`(workbench.open('ir'), document.querySelector('[data-pin]').click(), 1)`);
   await edit('function twice(x) { return x - x } return twice(21)');
-  check(await page.eval(`(document.querySelector('[data-mode=diff]').click(), workbench.S.sel === null && !!document.querySelector('.ir-note .good'))`), `${label}: pin and diff survive editing, stale selection cleared`);
+  check(await page.eval(`(document.querySelector('[data-mode=diff]').click(), workbench.S.sel === null && document.querySelector('.ir-note').textContent.includes('matched by text') && !!document.querySelector('.ir-pin') && !!document.querySelector('.ir-tally .m-added'))`), `${label}: the pin survives an edit, is compared by text and says so, and the old value is dropped`);
   await page.eval(`(() => {
     workbench.open('settings');
     const mode = document.querySelector('[name=mode]');
@@ -325,6 +400,22 @@ async function cSession(label: string, page: Page, url: (file: string) => string
   check(steps > 10, `${label}: the trace has ${steps} steps`);
   const x64 = await page.eval<{ lines: number }>(`workbench.output('x64').then(o => ({ lines: o.text.split('\\n').length }))`, 120000);
   check(x64.lines > 100, `${label}: x86-64 output, ${x64.lines} lines`);
+  const c = await page.eval<{ steps: number; text: number; longest: number; keeps: boolean }>(`(() => {
+    const w = workbench, S = w.S;
+    S.fn = 'main'; w.setTarget('x64'); w.emit('fn'); w.open('ir');
+    S.diff = true; w.emit('diff');
+    const steps = w.changes('main');
+    let text = 0;
+    for (const { step } of steps) { w.goTo('main', step); if (document.querySelector('.ir-note').textContent.includes('matched by text')) text++; }
+    const mid = steps.find(s => s.snap.ir === 'mid');
+    const calls = mid.snap.lines.flatMap((l, i) => / call /.test(l.text) ? [i] : []);
+    let longest = 0;
+    for (const i of calls) { w.follow('main', mid.snap, i); longest = Math.max(longest, w.path().filter(p => p.line !== undefined).length); }
+    const keeps = !!document.querySelector('.ir-chip');
+    S.diff = false; S.follow = null; w.emit('step', 'diff');
+    return { steps: steps.length, text, longest, keeps };
+  })()`, 120000);
+  check(c.steps > 3 && c.text === 0 && c.longest === c.steps && c.keeps, `${label}: C values keep their identity to x86-64: ${JSON.stringify(c)}`);
   await page.waitFor("workbench.S.project.record.files['hello.c']?.includes('edited during compile')", 60000);
   await page.eval("workbench.setTarget('x64')");
   await run(page);

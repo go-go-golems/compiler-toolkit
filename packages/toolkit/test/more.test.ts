@@ -192,6 +192,21 @@ test("a rule's condition and replacement receive the matched value, whose attrib
   assert.deepEqual([0, 7, 30].map(x => mod.run('f', [x])), [5, 7, 10]);
 });
 
+test('b.origin(...values): block parameters made next name them too', () => {
+  const ir = tk.ir('p').use(tk.frag.edges).op('const', { attrs: { value: 'i32' } });
+  const mod = ir.module();
+  mod.fn('f', [], b => {
+    const next = b.block('next');
+    const one = b.const(1);
+    b.jump(next.to(one, one)).at(next);
+    const [x, y] = b.origin(one).params(next, 2);
+    const [z] = b.origin().params(next, 1);
+    b.ret(x);
+    for (const p of [x, y]) assert.deepEqual(p.origin(), [one]);
+    assert.deepEqual(z.origin(), []);
+  });
+});
+
 test('b.origin(...values): a rebuilt value names the values it stands for, and its trace reaches the source', () => {
   const mod = Mini.module();
   const f = mod.fn('f', ['a', 'b'], (b, a, x) => {

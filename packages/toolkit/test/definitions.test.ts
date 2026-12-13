@@ -28,6 +28,10 @@ test('completion does not inspect a live value or run the graph', () => {
 test('binding parameters and deriving a pipeline preserve the original and the pass instruments', () => {
   const ir = tk.ir('demo');
   const count = tk.param('count').integer().min(0).default(2).doc({ summary: 'Number of copies.' });
+  const mode = tk.param('mode').choice({ body: { summary: 'Body' }, script: { summary: 'Script' } }).default('body');
+  assert.equal(mode.control().value, 'body');
+  assert.equal(mode.control('script').kind, 'choice');
+  assert.throws(() => mode.read('constructor'), /expects one of body, script/);
   const enabled = tk.param('enabled').boolean().default(true);
   const log: number[] = [];
   const emit = tk.pass('emit').params({ count, enabled })
@@ -51,4 +55,15 @@ test('binding parameters and deriving a pipeline preserve the original and the p
   assert.throws(() => emit.with({ count: 0.5 }), /count expects an integer/);
   assert.throws(() => original.remove('emti'), /emit/);
   assert.throws(() => tk.ir('other').module().apply(original), /expects demo/);
+});
+
+test('invalidating a stage releases its own cached artifact and replays dependent stages lazily', () => {
+  const graph = tk.graph('inspection').node('artifact', () => ({ version: 1 })).node('view', ['artifact'], a => a.version);
+  graph.set('artifact', { version: 2 });
+  assert.equal(graph.get('view'), 2);
+  graph.invalidate('artifact');
+  assert.equal(graph._nodes.get('artifact')!.value, undefined);
+  assert.equal(graph.runs('view'), 1);
+  assert.equal(graph.get('view'), 1);
+  assert.equal(graph.runs('view'), 2);
 });

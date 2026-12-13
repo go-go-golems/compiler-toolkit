@@ -1015,7 +1015,7 @@ ir.module().apply(original)
 // log is [2, 5, 2]
 ```
 
-An integer must be a safe integer within the declared inclusive `min` and `max`, when present. A boolean takes `true` or `false`. A module body receives `(module, params)`. Function and value bodies receive `(fn, analyses, params)` and `(value, analyses, params)`. `controls(selection)` returns plain descriptors keyed by the names in `params`, including the bound values and resolved help.
+An integer must be a safe integer within the declared inclusive `min` and `max`, when present. A boolean takes `true` or `false`. A choice takes one of the keys of its help map. For example, `tk.param('mode').choice({ body: { summary: 'Function body' }, script: { summary: 'Script' } }).default('body')` accepts `'body' | 'script'`. Its control carries the same `choices` for displaying labels and per-choice details. A module body receives `(module, params)`. Function and value bodies receive `(fn, analyses, params)` and `(value, analyses, params)`. `controls(selection)` returns plain descriptors keyed by the names in `params`, including the bound values and resolved help.
 
 Pipelines use the same execution order as `tk.seq`. An optional second argument to `tk.pipeline` constrains the IR by identity. `use(...passes)` appends, `derive(name)` names a variant, and `remove(name)` and `replace(name, pass)` edit every occurrence. Each returns a new pipeline. A repeated pass still runs once per occurrence. The `steps` list exposes the order. `pipeline.applyTo(module, (pass, changed) => ...)` observes the result after each step. `tk.changes(pass, target)` runs a single pass and reports its change decision. The ordinary instruments remain active in both cases.
 
@@ -2089,7 +2089,7 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 | `node(name, deps, f)`, `node(name, f)` | defines a stage; throws for a dependency that does not exist |
 | `get(name)` | the stage's value, computed if missing or out of date; throws for an unknown name and for a cycle |
 | `set(name, value)` | gives a stage a value of its own; the stages after it are recomputed when read |
-| `invalidate(name)` | forgets a stage's value (and a set one) |
+| `invalidate(name)` | releases the stage’s own reference to its value, including a value supplied by `set`. Consumers still hold their results until invalidated or recomputed |
 | `runs(name)` | how often a stage was computed |
 | `names` | the stage names |
 

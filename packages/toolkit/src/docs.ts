@@ -42,17 +42,20 @@ export type ParamControl = {
   min?: number;
   max?: number;
   help: Help;
-} & ({ kind: 'integer'; value: number } | { kind: 'boolean'; value: boolean });
+} & ({ kind: 'integer'; value: number } | { kind: 'boolean'; value: boolean }
+  | { kind: 'choice'; value: string; choices: Readonly<Record<string, Help>> });
 
 /** The builder chooses a type before accepting a default or a bound. */
-export class Parameter<T extends number | boolean> extends Documented {
+export class Parameter<T extends number | boolean | string> extends Documented {
   declare name: string;
-  declare kind: 'integer' | 'boolean';
+  declare kind: ParamControl['kind'];
+  declare choices: Readonly<Record<string, Help>>;
   declare minimum?: number;
   declare maximum?: number;
   declare initial?: T;
-  constructor(name: string, kind: 'integer' | 'boolean') {
+  constructor(name: string, kind: ParamControl['kind'], choices: Readonly<Record<string, Help>> = {}) {
     super();
+    this.choices = choices;
     this.name = name;
     this.kind = kind;
   }
@@ -69,7 +72,10 @@ export class Parameter<T extends number | boolean> extends Documented {
     return this;
   }
   read(value: unknown = this.initial): T {
-    if (this.kind === 'boolean') {
+    if (this.kind === 'choice') {
+      if (typeof value !== 'string' || !Object.prototype.hasOwnProperty.call(this.choices, value))
+        throw new TypeError(`${this.name} expects one of ${Object.keys(this.choices).join(', ')}`);
+    } else if (this.kind === 'boolean') {
       if (typeof value !== 'boolean') throw new TypeError(`${this.name} expects a boolean`);
     } else {
       if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw new TypeError(`${this.name} expects an integer`);
@@ -80,6 +86,7 @@ export class Parameter<T extends number | boolean> extends Documented {
   }
   control(value: unknown = this.read(), selection?: Selection): ParamControl {
     const name = this.name, help = this.help(selection);
+    if (this.kind === 'choice') return { name, kind: 'choice', choices: this.choices, value: this.read(value) as string, help };
     return this.kind === 'boolean'
       ? { name, kind: 'boolean', value: this.read(value) as boolean, help }
       : { name, kind: 'integer', value: this.read(value) as number, min: this.minimum, max: this.maximum, help };
@@ -88,8 +95,9 @@ export class Parameter<T extends number | boolean> extends Documented {
 
 export const param = (name: string) => ({
   integer: () => new Parameter<number>(name, 'integer'),
+  choice: <K extends string>(choices: Record<K, Help>) => new Parameter<K>(name, 'choice', choices),
   boolean: () => new Parameter<boolean>(name, 'boolean'),
 });
 
-export type ParamMap = Record<string, Parameter<number> | Parameter<boolean>>;
+export type ParamMap = Record<string, Parameter<number> | Parameter<boolean> | Parameter<string>>;
 export type Settings<P extends ParamMap> = { [K in keyof P]: ReturnType<P[K]['read']> };

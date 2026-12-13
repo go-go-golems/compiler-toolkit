@@ -1,7 +1,7 @@
 ---
 Title: Shared compiler algorithms
 Ticket: CTK-STD-001
-Status: active
+Status: complete
 Topics:
     - tooling
     - js
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Share sealed-block SSA construction and live-value analysis while keeping language policy at call sites."
-LastUpdated: 2026-12-13T10:32:14.017921219-05:00
-WhatFor: "Share sealed-block SSA construction and live-value analysis while keeping language policy at call sites."
-WhenToUse: "Compare RegSsa in translate.ts with SsaBuilder in Mid and compare the three live-value consumers before moving code."
+Summary: Share sealed-block SSA construction and live-value analysis while keeping language policy at call sites.
+LastUpdated: 2026-12-13T16:02:05.17259145-05:00
+WhatFor: Share sealed-block SSA construction and live-value analysis while keeping language policy at call sites.
+WhenToUse: Compare RegSsa in translate.ts with SsaBuilder in Mid and compare the three live-value consumers before moving code.
 ---
 
 # Shared compiler algorithms

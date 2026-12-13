@@ -1,6 +1,6 @@
 // Liveness for block-argument SSA. A terminator's args already contain its
 // outgoing edge operands. A block's parameters are definitions at entry.
-import type { Block, Fn } from '../ir.ts';
+import type { Block, Fn } from '../function.ts';
 import type { AnyValue as V } from '../types.ts';
 import { dataflow } from './dataflow.ts';
 import { sets } from './lattice.ts';

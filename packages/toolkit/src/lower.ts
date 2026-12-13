@@ -4,8 +4,12 @@
 
 import { Documented } from './docs.ts';
 import { TkError, strict, describe } from './diag.ts';
-import { ALL_ATTRS, IR, Module, Fn, Value, makeBuilder } from './ir.ts';
-import type { Block } from './ir.ts';
+import { ALL_ATTRS } from './attributes.ts';
+import { IR } from './ir.ts';
+import { Module, Fn } from './function.ts';
+import { Value } from './value.ts';
+import { makeBuilder } from './cursor.ts';
+import type { Block } from './function.ts';
 import { withBy } from './context.ts';
 import { step } from './instrument.ts';
 import { depthFirst } from './std/graph.ts';

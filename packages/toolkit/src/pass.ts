@@ -5,7 +5,7 @@
 import { Documented } from './docs.ts';
 import type { ParamMap, Settings, Selection, ParamControl } from './docs.ts';
 import { TkError, strict, checks, didYouMean, describe } from './diag.ts';
-import { Module, Fn } from './ir.ts';
+import { Module, Fn } from './function.ts';
 import { withBy } from './context.ts';
 import { step, changedBy } from './instrument.ts';
 import { RuleSet, rewriteGreedy } from './rules.ts';

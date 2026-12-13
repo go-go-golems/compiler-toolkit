@@ -203,7 +203,7 @@ function translateAll(module: ModuleOf<IgnIR>, types: NumberTypes, profile: Prof
   const tjs = Tjs.module();
   const rejected = new Map<string, string>();
   const rejectedAt = new Map<string, Loc | null>();
-  // block and catch contexts: ign does not know their size; the most slots any function uses
+  // Only imported scopes without a size need the largest slot used by any function.
   let maxSlot = 2;
   for (const f of module.fns) for (const v of f.values() as V[]) if (v.kind === 'ctx_get' || v.kind === 'ctx_set') maxSlot = Math.max(maxSlot, v.attrs.slot as number);
   const strict = !!module.meta.strict;

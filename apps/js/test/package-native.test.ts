@@ -161,3 +161,18 @@ test('selected bodies preserve omitted declarations and stop on an unplanned cal
   assert.notEqual(r.code, 0);
   assert.match(r.stderr, /ctk-js: abort/);
 });
+
+test('source block and catch contexts use their own captured slot counts', () => {
+  const source = `
+    let a, b;
+    { const x = 1, y = 2; a = () => x + y; }
+    try { throw 4; } catch (e) { b = () => e; }
+    console.log(a(), b());
+  `;
+  const { program } = compileSource(source);
+  const { module } = translate(program);
+  const slots = module.fns.flatMap(f => f.values('ctx_new'))
+    .map(v => [v.attrs.scope, v.attrs.slots]).filter(([kind]) => kind !== 'function');
+  assert.deepEqual(slots, [['block', 2], ['catch', 1]]);
+  compare(source);
+});

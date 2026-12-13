@@ -159,6 +159,13 @@ export interface Tx {
 
 type Translation1 = (t: Tx, o: number[]) => void;
 
+// Match CreateFunctionContext's count of captured bindings. Only scopes
+// imported without size information need the whole-program upper bound.
+function scopeSlots(t: Tx, index: number): number {
+  const c = t.constant(index);
+  return c.kind === 'scope' ? c.slots ?? -1 : -1;
+}
+
 const BINARY: Record<string, string> = { Add: 'add', Sub: 'sub', Mul: 'mul', Div: 'div', Mod: 'mod', Exp: 'exp', BitwiseOr: 'bitor', BitwiseXor: 'bitxor', BitwiseAnd: 'bitand', ShiftLeft: 'shl', ShiftRight: 'sar', ShiftRightLogical: 'shr' };
 const COMPARE: Record<string, string> = { TestEqual: 'eq', TestEqualStrict: 'strict_eq', TestLessThan: 'lt', TestGreaterThan: 'gt', TestLessThanOrEqual: 'le', TestGreaterThanOrEqual: 'ge' };
 const UNARY: Record<string, string> = { Inc: 'inc', Dec: 'dec', Negate: 'neg', BitwiseNot: 'bitnot', ToNumeric: 'to_numeric' };
@@ -232,7 +239,7 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   StaGlobal: (t, o) => t.b.global_set(t.acc(), { key: t.name(o[0]), slot: o[1], strict: !!t.f.strict }),
   // ---- contexts
   CreateFunctionContext: (t, o) => t.setAcc(t.b.ctx_new(t.ctx(), { slots: o[1], scope: 'function' })),
-  CreateBlockContext: t => t.setAcc(t.b.ctx_new(t.ctx(), { slots: -1, scope: 'block' })),
+  CreateBlockContext: (t, o) => t.setAcc(t.b.ctx_new(t.ctx(), { slots: scopeSlots(t, o[0]), scope: 'block' })),
   PushContext: (t, o) => {
     t.set(o[0], t.ctx());
     t.setCtx(t.acc());
@@ -353,7 +360,7 @@ export const TRANSLATIONS: Record<string, Translation1> = {
   ReThrow: t => t.throwValue(t.acc()),
   // a catch block's context: in the current one, its slot 2 (V8's THROWN_OBJECT_INDEX) the exception
   CreateCatchContext: (t, o) => {
-    const c = t.b.ctx_new(t.ctx(), { slots: -1, scope: 'catch' });
+    const c = t.b.ctx_new(t.ctx(), { slots: scopeSlots(t, o[1]), scope: 'catch' });
     t.b.ctx_set(c, t.get(o[0]), { slot: 2, depth: 0 });
     t.setAcc(c);
   },

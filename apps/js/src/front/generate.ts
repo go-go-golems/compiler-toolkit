@@ -196,7 +196,7 @@ class FunctionGenerator {
   }
   scopeConstant(s: Scope, kind: string): number {
     let k = this.scopeConstants.get(s);
-    if (k === undefined) this.scopeConstants.set(s, (k = this.asm.constant({ kind: 'scope', scope: kind })));
+    if (k === undefined) this.scopeConstants.set(s, (k = this.asm.constant({ kind: 'scope', scope: kind, slots: s.slots - 2 })));
     return k;
   }
 

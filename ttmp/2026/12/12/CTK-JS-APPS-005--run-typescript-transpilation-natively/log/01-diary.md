@@ -313,3 +313,51 @@ See before-native.json, before-memory.tsv and before-heap.txt. Review the emitte
 ### Technical details
 
 The GDB probe found the ctkw_instance globals and write_profile symbol. The x86-64 generated AllocateContext copies rsi to rbx before using it as the length. Each heap line reports collection count, allocation top, active base and end, then other base and end.
+
+## Step 7 — Carry exact lexical environment sizes to native allocation
+
+The pre-fix evidence landed in `f44a291`. The native memory comparison exposed a compiler allocation error.
+
+### Prompt Context
+
+See Step 1.
+
+### What I did
+
+Used Scope.slots from `apps/js/src/front/scopes.ts` for source scope constants. Pass the number of bindings after the two header slots to ctx_new for block and catch contexts. Leave the existing conservative maximum for imported scopes without counts.
+
+### Why
+
+The frontend already completes slot allocation before emitting bytecode. Context size is an exact property of each source scope, so no speculative guard or new analysis is necessary.
+
+### What worked
+
+After the change `batch bash "$A/07-test.sh" --test-name-pattern contexts` passed with forced collection and `batch npm run check -w apps/js` passed.
+
+### What didn't work
+
+Before changing the compiler `batch bash "$A/07-test.sh" --test-name-pattern contexts` reported `actual: [ [ 'block', -1 ], [ 'catch', -1 ] ]` and `expected: [ [ 'block', 2 ], [ 'catch', 1 ] ]`.
+
+### What I learned
+
+The source compiler and listing importer used the same sentinel, even though only the latter lacks the sizes.
+
+### What was tricky to build
+
+Scope.slots includes two reserved slots. ctx_new takes only the payload count. The native lowering adds two back. The catch instruction uses the second operand to index its scope constant.
+
+### What warrants a second pair of eyes
+
+Ensure V8 listings retain the conservative bound when no slot count is present. This change applies to all source programs.
+
+### What should be done in the future
+
+Rebuild the same closed workload with identical function IDs. Compare GC events, slot count and fresh process high-water marks.
+
+### Code review instructions
+
+Read scopes.ts allocate, generate.ts scopeConstant, translate.ts scopeSlots and whole.ts ctx_new. The regression captures two block bindings and a catch binding through escaped closures.
+
+### Technical details
+
+No change to the collection policy or object representation. The source constants have one additional field.

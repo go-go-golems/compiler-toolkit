@@ -33,7 +33,8 @@ export type Constant =
   | { kind: 'number'; value: number }
   | { kind: 'string'; value: string }
   | { kind: 'function'; address: string; name: string }
-  | { kind: 'scope'; scope: string }
+  /** Captured bindings beyond the two header slots. V8's text listing omits this count. */
+  | { kind: 'scope'; scope: string; slots?: number }
   | { kind: 'smi'; value: number }
   /** the boilerplate of an object literal without properties in it (`{[k]: v}`: its properties are defined after) */
   | { kind: 'empty-object' }

@@ -3,16 +3,7 @@
 // from the worker's own copies (globalThis.__ctkShared: one IR registry, so the worker's mid values are the chunk's),
 // and it sets globalThis.ctkNative.
 
-import { compileMid } from '@go-go-golems/ctk-backend';
-import { compileRv32Mid } from '@go-go-golems/ctk-backend/rv32';
-import { printAs } from '@go-go-golems/rv32';
-import type { NativeBackends } from './ctk.ts';
+import { backends } from './backends.ts';
+import type { NativeBackends } from './backends.ts';
 
-const backends: NativeBackends = {
-  compileMid: (m, ir, o) => ({ asm: compileMid(m, ir, o).asm }),
-  compileRv32: (m, ir, o) => {
-    const r = compileRv32Mid(m, ir, o);
-    return { asm: printAs(r.funcs), image: r.image };
-  },
-};
 (globalThis as unknown as { ctkNative: NativeBackends }).ctkNative = backends;

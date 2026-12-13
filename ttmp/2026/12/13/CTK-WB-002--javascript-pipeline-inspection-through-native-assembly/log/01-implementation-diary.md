@@ -69,3 +69,51 @@ Read the design, then compare `git show --stat f10f5ca` with the pre-existing wo
 ### Technical details
 
 Base `39f7e27`. Package-lock, suite minima and recorded workspace inputs follow their respective workspaces.
+
+## Step 2. Capture compiler snapshots at the producer
+
+The shared workbench landed in `f10f5ca`, and `2ff81da` records the design. Both the CLI and the browser worker now use the same compiler adapter.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Added a package entry for whole compilation and a conditional host import. Split out the C adapter's backend and assembly helpers. Instrumented Mid and native compilation, attached value information to snapshots and added the capture command.
+
+### Why
+
+A completed mutable graph cannot explain values removed earlier. A body may live under a physical direct-entry name while the user follows its JS name.
+
+### What worked
+
+The esbuild resolution probe returned `function 1095830 [ 'apps/js/src/browser-host.ts' ]` with stub runtime texts. The actual build injects the ordered runtime. `npm run -s gate -- test --here --base 39f7e27 --suites task/pipeline,typecheck/apps/workbench` passed. The Node capture measured 3,131,443 bytes.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites typecheck/apps/workbench,typecheck/packages/workbench` reported `build/bundle.ts(51,16): error TS18048: 'r.outputFiles' is possibly 'undefined'.` and `src/js/pipeline.ts(75,5): error TS2322` with `Type 'unknown' is not assignable to type 'Uint8Array<ArrayBufferLike> | undefined'.` Narrowed the build output for write:false and typed the backend result.
+
+### What I learned
+
+The profiled trace includes speculate, lower, inline, simplify, bounds-checks, rv32-i64, rv32-f64, dce and select-rv32. The exact sequence can change.
+
+### What was tricky to build
+
+Node detects proxies without running traps. Browser feedback conservatively omits receiver shapes. Each backend mutates a fresh module clone.
+
+### What warrants a second pair of eyes
+
+Review `apps/js/src/profile.ts` when merging V8 work. Remote JS checks are running as r4897.
+
+### What should be done in the future
+
+Exercise both targets in the page and import saved records.
+
+### Code review instructions
+
+Start in `apps/workbench/src/js/pipeline.ts`, follow `printFunction` and `assemblyIndex`, then inspect `test/pipeline.test.ts`.
+
+### Technical details
+
+`npm run capture -w apps/workbench -- :twice twice.json --train` runs the trusted fixture. The artifact excludes programs, profiles and image bytes.

@@ -22,11 +22,9 @@ import type { BrowserLibc, LibcPack } from './libc.ts';
 import { layered, searchFiles } from './vfs.ts';
 import type { FileMap } from './vfs.ts';
 
-/** the native backends, loaded when their output is first asked for (a separate chunk in the page) */
-export interface NativeBackends {
-  compileMid(m: WasmModule, ir: any, opts: { target: 'x64' | 'a64' }): { asm: string };
-  compileRv32(m: WasmModule, ir: any, opts: {}): { asm: string; image: Uint8Array };
-}
+import { assemblyIndex } from './assembly.ts';
+import type { NativeBackends } from './backends.ts';
+export type { NativeBackends } from './backends.ts';
 
 export const TARGETS: TargetInfo[] = [
   { id: 'wasm', title: 'Wasm', about: 'WebAssembly: the structurizer and the encoder; the page runs it', runs: true },
@@ -203,18 +201,7 @@ export function ctkAdapter(opts: CtkAdapterOptions): CtkAdapter {
         );
         irs.set(`${target}-mid`, ir);
         const text = out.asm;
-        const index: Record<string, number> = {};
-        const lines = text.split('\n');
-        const sym = new Map<string, string>();
-        names.forEach((n, i) => {
-          sym.set(`__ctkw_f${i}:`, n);
-          sym.set(`f${i}:`, n);
-          sym.set(`${n}:`, n);
-        });
-        lines.forEach((l, k) => {
-          const n = sym.get(l.trim());
-          if (n && index[n] === undefined) index[n] = k;
-        });
+        const index = assemblyIndex(text, names);
         res = { target, text, ...('image' in out ? { binary: (out as { image: Uint8Array }).image } : {}), trace: tracer.result(), ms: performance.now() - t0, index };
       } else throw new Error(`no target ${target}`);
       outputs.set(target, res);

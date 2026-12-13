@@ -13,6 +13,8 @@ export interface IRLine {
   text: string;
   /** the value the line defines or is (`%12`), for lineage */
   ref?: string;
+  /** Value history frozen when this step was printed. A later pass may remove or reuse the ref. */
+  lineage?: LineageResult;
   /** the source position, `path:line:col` (paths as the compile saw them) */
   loc?: string;
   /** the index of its block in `blocks` */

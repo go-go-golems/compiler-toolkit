@@ -11,6 +11,7 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --stack-size=4000 --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
+    "capture": "node --conditions=ctk-source --stack-size=4000 build/capture.ts",
     "build": "node --conditions=ctk-source --stack-size=4000 build/build.ts",
     "smoke": "node --conditions=ctk-source build/smoke.ts"
   },

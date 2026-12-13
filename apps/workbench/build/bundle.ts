@@ -6,6 +6,7 @@
 //   runner   src/run-worker.ts: the worker that runs a compiled program (apps/wasm's WASI host)
 // The workspace's packages are bundled from their sources (the ctk-source condition).
 
+import { runtimeSources } from '@go-go-golems/ctk-js';
 import { build } from 'esbuild';
 import type { Plugin } from 'esbuild';
 import { dirname, join } from 'node:path';
@@ -34,6 +35,7 @@ export interface Bundle {
 
 async function bundle(entry: string, plugins: Plugin[] = [], minify = true): Promise<Bundle> {
   const r = await build({
+    define: entry === 'src/js/worker.ts' ? { CTK_RTQ_SOURCES: JSON.stringify(runtimeSources()) } : {},
     entryPoints: [join(APP, entry)],
     bundle: true,
     format: 'iife',
@@ -46,7 +48,7 @@ async function bundle(entry: string, plugins: Plugin[] = [], minify = true): Pro
     logLevel: 'warning',
     plugins,
   });
-  const code = r.outputFiles[0].text;
+  const code = r.outputFiles![0].text;
   return { code, bytes: Buffer.byteLength(code) };
 }
 

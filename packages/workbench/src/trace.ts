@@ -1,6 +1,6 @@
 // Toolkit provenance and instrumentation shared by compiler workers. A frontend resolves its own source positions.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { Fn, Instrument, Module, TraceInstrument } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Instrument, Module, TraceInstrument, Value } from '@go-go-golems/compiler-toolkit';
 import type { CompileTrace, FnStep, IRLine, IRSnapshot, LineageResult, Stage } from './adapter.ts';
 
 type Location = (where: string) => string | undefined;
@@ -11,7 +11,7 @@ export const TRACE_ALL_MAX = 400;
 // ------------------------------------------------------------------ printing IR
 
 /** a function of any toolkit IR as lines, with each value's ref and source position, and its blocks */
-export function printFunction(fn: Fn<any>, ir: string, location: Location = s => s): IRSnapshot {
+export function printFunction(fn: Fn<any>, ir: string, location: Location = s => s, history = false): IRSnapshot {
   const lines: IRLine[] = [{ text: `fn ${fn.name}(${fn.params.map(p => p.ref).join(', ')}) {` }];
   const blocks: IRSnapshot['blocks'] = [];
   fn.blocks.forEach((b, k) => {
@@ -21,6 +21,16 @@ export function printFunction(fn: Fn<any>, ir: string, location: Location = s =>
       const line: IRLine = { text: `    ${String(v)}`, ref: v.ref, block: k };
       const loc = v.loc;
       if (loc) line.loc = location(loc.where);
+      if (history) {
+        line.lineage = valueLineage(v, fn.name);
+        for (const row of line.lineage.rows) if (row.ir === 'source') {
+          const where = location(row.how);
+          if (where) {
+            row.how = where;
+            line.loc ??= where;
+          }
+        }
+      }
       lines.push(line);
     }
   });
@@ -41,7 +51,7 @@ export class Tracer {
   declare stages: Map<string, Stage>;
   declare trace: TraceInstrument<IRSnapshot>;
   declare group: (step: string) => string;
-  constructor(names: string[], group: (step: string) => string, irOf: (fn: Fn<any>) => string, location?: Location) {
+  constructor(names: string[], group: (step: string) => string, irOf: (fn: Fn<any>) => string, location?: Location, history = false) {
     this.stages = new Map();
     this.group = group;
     const all = names.includes('*');
@@ -55,7 +65,7 @@ export class Tracer {
       seen.add(fn.name);
       return true;
     };
-    this.trace = tk.instruments.trace({ fns: traced, print: fn => printFunction(fn, irOf(fn), location), same: (a, b) => snapshotText(a) === snapshotText(b) });
+    this.trace = tk.instruments.trace({ fns: traced, print: fn => printFunction(fn, irOf(fn), location, history), same: (a, b) => snapshotText(a) === snapshotText(b) });
   }
   /** the instruments to compile under */
   instruments(): Instrument[] {
@@ -92,8 +102,12 @@ export function lineage(mod: Module<any>, ir: string, fnName: string, ref: strin
   if (!fn) throw new Error(`${fnName} is not in the ${ir} IR`);
   const v = fn.blocks.flatMap(b => b.values()).find(x => x.ref === ref) ?? fn.params.find(x => x.ref === ref);
   if (!v) throw new Error(`${ref} is not in ${fnName}`);
+  return valueLineage(v, fnName);
+}
+
+function valueLineage(v: Value<any>, fnName: string): LineageResult {
   return {
-    ref,
+    ref: v.ref,
     fn: fnName,
     text: String(v),
     history: v.history(),

@@ -1,9 +1,12 @@
-// The worker keeps the live Ign graph for inspection. Only source records and bytecode leave it.
+// The worker keeps the live Ign graph for inspection. A native request adds the whole-program pipeline to this revision.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileModules, compileSource, FrontEndError, HostRuntime, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
 import type { ModulePackage, Program, Translation } from '@go-go-golems/ctk-js/browser';
 import { lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompilerAdapter, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
+
+import { targets, isNative } from './targets.ts';
+import { prepare } from './pipeline.ts';
 
 type Artifact = Program | ModulePackage;
 
@@ -58,19 +61,22 @@ function listing(artifact: Artifact, positions: Map<string, string>): OutputResu
 
 export function jsAdapter(): CompilerAdapter {
   let compiled: { artifact: Artifact; module: Translation['module']; positions: Map<string, string> } | null = null;
+  let pipeline: ReturnType<typeof prepare> | undefined;
+  let build: ((progress: (note: string) => void) => ReturnType<typeof prepare>) | undefined;
   let sources: Record<string, string> = {};
   return {
     name: 'ctk-js',
-    targets: [{ id: 'bytecode', title: 'Bytecode', about: 'Ignition bytecode. Hover for operands or click for source.', runs: true }],
+    targets,
     async compile(files, spec, progress) {
       compiled = null;
+      pipeline = build = undefined;
       sources = files;
       const start = performance.now();
       const diagnostics: Diagnostic[] = [];
       const entry = spec.sources[0];
       const modules = spec.options.mode === 'modules';
       let positions = new Map<string, string>();
-      const tracer = new Tracer(spec.trace, step => step === 'translate' ? 'ign' : 'front', () => 'ign', where => positions.get(where));
+      const tracer = new Tracer(spec.trace, step => step === 'translate' ? 'ign' : 'front', () => 'ign', where => positions.get(where), true);
       try {
         if (!Object.hasOwn(files, entry)) throw new Error(`Missing entry file ${entry ?? ''}`);
         progress('generating bytecode');
@@ -108,13 +114,23 @@ export function jsAdapter(): CompilerAdapter {
       const functions = compiled?.module.fns.map(f => ({ name: f.name, size: f.size })) ?? [];
       const paths = modules ? Object.keys(files) : [entry].filter(Boolean);
       const lines = paths.reduce((n, file) => n + (files[file]?.split('\n').length ?? 0), 0);
+      const trace = tracer.result();
+      if (compiled && !modules) {
+        const { module } = compiled;
+        build = report => prepare(module, Object.keys(trace.functions), positions, spec, report);
+      }
       return {
-        ok: !!compiled, diagnostics, functions, files: paths, trace: tracer.result(),
+        ok: !!compiled, diagnostics, functions, files: paths, trace,
         ms: performance.now() - start, stats: { lines, files: paths.length, functions: functions.length },
       };
     },
-    async output(target) {
+    async output(target, progress) {
       if (!compiled) throw new Error('Compile a program first');
+      if (isNative(target)) {
+        if (!build) throw new Error('Module projects use Bytecode. Choose a function body or script for native inspection.');
+        pipeline ??= build(progress);
+        return pipeline(target, progress);
+      }
       if (target !== 'bytecode') throw new Error(`Unknown target ${target}`);
       return listing(compiled.artifact, compiled.positions);
     },

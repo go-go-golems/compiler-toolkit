@@ -42,7 +42,7 @@ import { lower } from './rtq/lower.ts';
 import { keepRoots, tagged } from './rtq/gc.ts';
 import type { GcOptions } from './rtq/gc.ts';
 import { parse } from './rtq/syntax.ts';
-import { runtimeSources } from './rtq/sources.ts';
+import { runtimeSources } from '#js-host';
 
 type V = AnyValue;
 type Block = TkBlock<any>;

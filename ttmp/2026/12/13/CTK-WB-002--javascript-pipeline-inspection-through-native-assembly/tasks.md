@@ -2,7 +2,7 @@
 
 ## TODO
 - [x] Commit the shared workbench prerequisite and design the pipeline contract <!-- t:yz1w -->
-- [ ] Capture JS compiler stages and native listings with a Node command <!-- t:6wyc -->
+- [x] Capture JS compiler stages and native listings with a Node command <!-- t:6wyc -->
 - [ ] Import captured snapshots into the existing workbench views without executing input <!-- t:uowg -->
 - [ ] Compile to native assembly in the browser with optimization and profiling controls <!-- t:o46q -->
 - [ ] Verify both modes, document operation and record the final checkpoint <!-- t:jpge -->

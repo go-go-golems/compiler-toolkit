@@ -75,6 +75,8 @@ export interface TargetInfo {
   about: string;
   /** a runner kind that runs this target's output in the page, if any */
   runs: boolean;
+  /** Bring Output forward on Compile to request this target's inspection passes. */
+  inspect?: boolean;
 }
 
 export interface CompileSummary {

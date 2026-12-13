@@ -37,6 +37,9 @@ if (!summary.ok) throw Error(summary.diagnostics.map(d => d.message).join('\n'))
 if (!Object.keys(summary.trace.functions).length) throw Error('No selected function was translated to Ign');
 const bytecode = captureListing(await adapter.output('bytecode', log));
 const assembly = captureListing(await adapter.output(values.target, log));
+if (!Object.values(assembly.trace.functions).some(steps => steps.some(s => s.ir?.ir === values.target))) {
+  throw Error('No selected function reached ' + values.target + '. Check --fn and the compiler diagnostics.');
+}
 const capture: Capture = { format, file, source, mode, optimize, train, target: values.target, summary, bytecode, assembly };
 const json = JSON.stringify(capture);
 writeFileSync(dest, json, { flag: 'wx' });

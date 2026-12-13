@@ -165,3 +165,51 @@ Read `decode.ts` and `import.ts`, then `Workbench.inspect`, `select` and the CDP
 ### Technical details
 
 The measured symbol was `f268:` on RV32 and `__ctkw_f268:` on the other backends. The assembly index uses the module's current names. All three generated JSON files are ignored build products.
+
+## Step 4. Inspect native targets from the page
+
+Commit `8d6f29f` established read-only inspection. Live compilation now opens Output when the selected target needs a backend and uses separate workers for recording and Run.
+
+### Prompt Context
+
+See [Step 1](#step-1-scope-two-modes-of-inspection) for the original request.
+
+### What I did
+
+Added a native section to JS Settings, a one-shot profile option, project-aware targets, and a visible Cancel button during output generation. The inspector brings IR and Output forward. The existing optimizer switch in CompileSpec controls Mid.
+
+### Why
+
+Saving a profiling preference in a project would execute a later edit without a fresh choice. The page passes this option to just one compile. Changing the assembly target reuses the resulting Mid graph.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 39f7e27 --suites browser/js,typecheck/apps/workbench,typecheck/packages/workbench` passed. HTTP and file loaded three backends, switched profiling and optimization off, retained a jump to twice and returned 42 through Ign.
+
+### What didn't work
+
+No failures in live1. Observed cost was considerable. Chromium reported peak renderer RSS of 1,295 MiB served and 1,357 MiB from disk during the multi-target workflow, compared with 215 and 219 MiB in the import smoke. These are whole-session peaks, not the cost of one function.
+
+### What I learned
+
+Whole compilation includes the runtime. Native compilation should remain opt-in. Reading a capture is considerably lighter for demonstrations.
+
+### What was tricky to build
+
+The visible Output view can ask for results while a settings compile is still pending. Starting the compile before switching target lets the existing promise coordinate demand. Rejected bodies now leave a named step and the CLI checks that some selected function reached the backend.
+
+### What warrants a second pair of eyes
+
+Confirm Cancel interrupts an actual native request and that the AArch64 listing does not change the runner. The extended smoke checks this.
+
+### What should be done in the future
+
+Compare shared C behavior and verify test counts before the checkpoint.
+
+### Code review instructions
+
+Read `apps/workbench/src/js/views.ts`, `page.ts`, `Workbench.compile` and `build/smoke.ts` together.
+
+### Technical details
+
+The worker with all three backends was 1,746,140 bytes before compression. The complete live1 HTML was 804,668 bytes. Browser tests use a fresh Chromium profile on each origin.

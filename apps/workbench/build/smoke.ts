@@ -90,6 +90,69 @@ async function inspectCapture(label: string, page: Page): Promise<void> {
   })()`), `${label}: Node capture, recorded lineage, inert source and return to live edits`);
 }
 
+async function inspectNative(label: string, page: Page): Promise<void> {
+  const inspect = async (profile: boolean) => {
+    await page.eval(`(() => {
+      const w = workbench;
+      window.lastSummary = w.S.summary;
+      w.open('settings');
+      document.querySelector('[name=train]').checked = ${profile};
+      document.querySelector('[name=optimize]').checked = ${profile};
+      document.querySelector('[data-inspect]').click();
+    })()`);
+    await page.waitFor("workbench.S.summary !== lastSummary && !workbench.S.busy && (workbench.S.outputs.has('rv32') || document.querySelector('.bad'))", 300000);
+    const problem = await page.eval("workbench.S.outputs.has('rv32') ? null : document.querySelector('.bad')?.textContent");
+    if (problem) throw Error('RV32 inspection failed: ' + problem);
+  };
+  check(await page.eval(`(async () => {
+    const w = workbench;
+    const pending = w.output('rv32');
+    await Promise.resolve();
+    if (document.querySelector('#cancelBtn').hidden) return false;
+    await w.cancel();
+    return await pending === null && !w.S.summary && !w.S.outputs.size;
+  })()`), `${label}: Cancel stops a native request and drops its graph`);
+  await inspect(true);
+  check(await page.eval(`(async () => {
+    const w = workbench, s = w.S, output = s.outputs.get('rv32');
+    const steps = w.steps('twice');
+    const irs = new Set(steps.map(entry => entry.ir?.ir));
+    const i = steps.findIndex(entry => entry.ir?.ir === 'tjs');
+    w.open('passes');
+    document.querySelector('[data-step="' + i + '"]').click();
+    const line = steps[i].ir.lines.find(l => l.loc && l.lineage);
+    await w.select('tjs','twice',line.ref);
+    const source = s.lineage.rows.some(r => r.ir === 'source' && r.how.startsWith('main.js:2:'));
+    w.open('cfg');
+    const graph = !!document.querySelector('svg.cfg .node');
+    w.open('ir');
+    w.open('output');
+    return source && graph && ['ign', 'tjs', 'mid', 'rv32'].every(ir => irs.has(ir)) &&
+      output.trace.stages.some(st => st.name === 'record profile') && output.index.twice >= 0 &&
+      document.querySelector('[data-jump]').value === 'twice' && steps.some(st => st.group === 'mid' && st.stage !== 'lower');
+  })()`), `${label}: profiled RV32, Mid passes, CFG, historical lineage and assembly jump`);
+  await run(page);
+  await page.waitFor("document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')", 60000);
+  check((await termText(page)).includes('42'), `${label}: Run uses Ign with RV32 on screen`);
+  for (const target of ['x64', 'a64']) {
+    check(await page.eval(`(async () => {
+      const picker = document.querySelector('#targetSel');
+      picker.value = '${target}';
+      picker.dispatchEvent(new Event('change'));
+      const o = await workbench.output('${target}');
+      return !workbench.S.sel && o.index.twice >= 0 && workbench.steps('twice').some(s => s.ir?.ir === '${target}');
+    })()`), `${label}: switch to ${target} with independent IR and assembly`);
+  }
+  await page.eval("workbench.setTarget('rv32')");
+  await inspect(false);
+  check(await page.eval(`!workbench.S.outputs.get('rv32').trace.stages.some(s => s.name === 'record profile') &&
+    !workbench.steps('twice').some(s => s.group === 'mid' && s.stage !== 'lower') &&
+    !workbench.S.outputs.has('a64')`), `${label}: unprofiled, no Mid optimizer, fresh target cache`);
+  await page.eval("workbench.setTarget('bytecode')");
+  await page.waitFor("!workbench.S.busy && workbench.S.outputs.has('bytecode')");
+  await page.eval("workbench.open('projects')");
+}
+
 async function jsSession(label: string, page: Page, url: string): Promise<void> {
   const open = async () => {
     await page.goto(url);
@@ -119,6 +182,7 @@ async function jsSession(label: string, page: Page, url: string): Promise<void> 
   await run(page);
   await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')`, 60000);
   check((await termText(page)).includes('42'), `${label}: Twice returns 42`);
+  await inspectNative(label, page);
   await page.eval(`(workbench.open('ir'), document.querySelector('[data-pin]').click(), 1)`);
   await edit('function twice(x) { return x - x } return twice(21)');
   check(await page.eval(`(document.querySelector('[data-mode=diff]').click(), workbench.S.sel === null && !!document.querySelector('.ir-note .good'))`), `${label}: pin and diff survive editing, stale selection cleared`);
@@ -151,7 +215,7 @@ async function jsSession(label: string, page: Page, url: string): Promise<void> 
   await inspectCapture(label, page);
   await page.eval("workbench.cfg.projects.reset('twice')");
   const m = await compile(page, 'modules');
-  check(m.ok, `${label}: Modules compile${m.err ? ' ' + m.err : ''}`);
+  check(m.ok && await page.eval("workbench.targets.length === 1 && workbench.S.target === 'bytecode'"), `${label}: Modules compile${m.err ? ' ' + m.err : ''}`);
   await run(page);
   await page.waitFor(`document.querySelector('.runview .term-out')?.textContent.includes('[exit 0]')`, 60000);
   const text = await termText(page);

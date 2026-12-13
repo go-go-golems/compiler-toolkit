@@ -35,9 +35,10 @@ async function main() {
   const kv = await idbKV('ctk-workbench-js');
   await startWorkbench({
     title: 'ctk workbench',
-    subtitle: 'JavaScript → bytecode → Ign',
+    subtitle: 'JavaScript → Ign → TJS → Mid → native',
     projects: new ProjectStore(examples, kv, blankJSProject),
     initial: 'twice',
+    targetsFor: (p, targets) => p.spec.compile.options.mode === 'modules' ? targets.filter(t => t.id === 'bytecode') : targets,
     namespace: 'js.',
     kv,
     connect: compilerConnection(() => null, worker => worker.postMessage('compile')),
@@ -50,7 +51,9 @@ async function main() {
 
 Compile [Twice](project:twice) or [Linked modules](project:modules). Open [Output](view:output) to see instructions, hover for operand types, and click a mapped instruction to follow it to source.
 
-[IR](view:ir) shows Ign. Select a value to see its lineage. Pin a snapshot before editing and use diff after recompiling.
+Choose RV32, x86-64 or AArch64 in the header. In [IR](view:ir) choose twice and step through Ign, TJS, Mid and machine IR with the arrows. [Passes](view:passes) lists the changes. Click a value for its lineage, or Pin a snapshot and use diff after recompiling.
+
+[Settings](view:settings) can turn off Mid optimization, record a profile for one native compile or import a read-only JSON trace. Recording executes trusted code. Linked modules support bytecode and Ign only. Run always uses Ign.
 
 Open [Settings](view:settings) to choose the entry file and source mode. See [Diagnostics](view:diagnostics) for refused or skipped functions.
 

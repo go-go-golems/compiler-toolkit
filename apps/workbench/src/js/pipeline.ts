@@ -34,11 +34,18 @@ export function prepare(ign: Ign, functions: string[], positions: Map<string, st
   const front: Record<string, FnStep[]> = Object.create(null);
   for (const id of functions) {
     const typed = p.tjs.fns.find(f => f.name === id);
-    if (!typed) continue;
+    if (!typed) {
+      const reason = p.rejected.get(id) ?? 'no typed body';
+      front[id] = [{ seq: 0, group: 'tjs', stage: 'Stopped before native code · ' + reason, changed: false }];
+      continue;
+    }
     const steps = front[id] = [step(printFunction(typed, 'tjs', locate, true), 'speculate')];
     const body = names.has(directName(id)) ? directName(id) : callName(id);
     const mid = p.ir.fns.find(f => f.name === body);
-    if (!mid) continue;
+    if (!mid) {
+      steps.push({ seq: 1, group: 'mid', stage: 'No separate native body', changed: false });
+      continue;
+    }
     bodies.set(id, body);
     steps.push(step(printFunction(mid, 'mid', locate, true), 'lower'));
   }

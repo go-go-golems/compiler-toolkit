@@ -59,6 +59,8 @@ export interface WorkbenchConfig {
   /** start the compiler worker (again, after a cancelled compile) */
   connect(progress: (note: string) => void): Promise<Connection>;
   projects: ProjectStore;
+  /** Some inputs have a smaller set of outputs, e.g. dynamically linked JS modules. */
+  targetsFor?(project: OpenProject, targets: TargetInfo[]): TargetInfo[];
   /** storage for files the user gives the page (the WAD) */
   kv: KV;
   runners: Record<string, Runner>;
@@ -125,7 +127,8 @@ export class Workbench {
   declare allTargets: TargetInfo[];
   get targets(): TargetInfo[] {
     if (this.S.captured) return this.allTargets.filter(t => this.S.outputs.has(t.id));
-    return this.allTargets;
+    const p = this.S.project;
+    return p && this.cfg.targetsFor ? this.cfg.targetsFor(p, this.allTargets) : this.allTargets;
   }
   declare outputWait: Map<string, Promise<OutputResult | null>>;
   declare compiling: { project: OpenProject; promise: Promise<CompileSummary | null> } | null;
@@ -189,6 +192,7 @@ export class Workbench {
       this.conn.then(
         c => {
           this.allTargets = c.targets;
+          this.checkTarget();
           this.renderBar(); // the target menu fills as soon as the worker says what it can show
         },
         e => {
@@ -232,6 +236,7 @@ export class Workbench {
     S.captured = false;
     S.project = p;
     S.target = store.get(this.cfg.namespace + 'wb.target') ?? p.spec.compile.target;
+    this.checkTarget();
     S.baseline = null;
     S.diff = false;
     this.setSummary(null);
@@ -284,11 +289,16 @@ export class Workbench {
     S.lineageError = null;
     S.loc = null;
   }
-  /** compile the open project; the summary, or null when it was cancelled */
-  compile(): Promise<CompileSummary | null> {
+  private checkTarget(): void {
+    const targets = this.targets;
+    if (targets.length && !targets.some(t => t.id === this.S.target)) this.S.target = targets[0].id;
+  }
+  /** One-shot options are applied to this compile only, never saved with the project. */
+  compile(options?: Record<string, unknown>): Promise<CompileSummary | null> {
     const p = this.S.project;
     if (!p || this.S.captured) return Promise.resolve(null);
     if (this.compiling) {
+      if (options) throw Error('Wait for compilation to finish first.');
       const current = this.compiling;
       return current.promise.then(sum => {
         if (this.S.project !== p) return null;
@@ -299,16 +309,18 @@ export class Workbench {
     const run = async (): Promise<CompileSummary | null> => {
       const S = this.S;
       this.busy('compiling: starting the compiler');
+      this.checkTarget();
       const files = Object.fromEntries(p.files);
+      const spec = p.spec.compile;
       const rev = S.rev.start();
       const connection = this.connection();
       try {
         const c = await connection;
-        const sum = await c.client.compile(files, p.spec.compile, note => this.busy(`compiling: ${note}`));
+        const sum = await c.client.compile(files, options ? { ...spec, options: { ...spec.options, ...options } } : spec, note => this.busy(`compiling: ${note}`));
         if (this.S.project !== p || this.conn !== connection) return null;
         this.setSummary(sum);
         S.rev.done(rev);
-        if (!S.fn || !sum.trace.functions[S.fn]) S.fn = Object.keys(sum.trace.functions)[0] ?? null;
+        if (!S.fn || !Object.hasOwn(sum.trace.functions, S.fn)) S.fn = Object.keys(sum.trace.functions)[0] ?? null;
         const first = sum.diagnostics.find(d => d.severity === 'error');
         this.log(sum.ok ? 'compile' : 'error', sum.ok ? `${p.spec.title}: compiled in ${ms(sum.ms)} (${sum.stats.lines ?? 0} lines of the project, ${sum.functions.length} functions)` : `${p.spec.title}: ${first ? `${first.file ? `${first.file}:${first.line}:${first.col}: ` : ''}${first.message}` : 'failed'}`);
         if (!sum.ok && first?.file) {
@@ -374,13 +386,15 @@ export class Workbench {
     this.S.step.clear();
     this.S.sel = this.S.lineage = this.S.lineageError = null;
     if (!this.S.captured) store.set(this.cfg.namespace + 'wb.target', target);
-    this.emit('output', 'select');
+    this.emit('output', 'select', 'target');
   }
   /** the steps of a traced function: the compile's, then the current target's backend, if made */
   steps(fn: string | null): FnStep[] {
     if (!fn || !this.S.summary) return [];
-    const front = this.S.summary.trace.functions[fn] ?? [];
-    const back = this.S.outputs.get(this.S.target)?.trace.functions[fn] ?? [];
+    const functions = this.S.summary.trace.functions;
+    const backend = this.S.outputs.get(this.S.target)?.trace.functions;
+    const front = Object.hasOwn(functions, fn) ? functions[fn] : [];
+    const back = backend && Object.hasOwn(backend, fn) ? backend[fn] : [];
     return [...front, ...back];
   }
   /** the step shown for a function (default: the last that changed it) */
@@ -525,7 +539,12 @@ export class Workbench {
     document.addEventListener('click', e => {
       if (!(e.target as Element).closest('.proj')) $('#projMenu').hidden = true;
     });
-    $('#compileBtn').addEventListener('click', guarded(() => this.compile()));
+    const compile = () => {
+      const pending = this.compile();
+      if (!this.S.captured && this.targets.find(t => t.id === this.S.target)?.inspect) this.open('output');
+      return pending;
+    };
+    $('#compileBtn').addEventListener('click', guarded(compile));
     $('#cancelBtn').addEventListener('click', guarded(() => this.cancel()));
     $('#layoutBtn').addEventListener('click', e => {
       e.stopPropagation();
@@ -535,12 +554,13 @@ export class Workbench {
       'change',
       guarded(() => {
         this.setTarget(($('#targetSel') as HTMLSelectElement).value);
+        this.open('output');
       }),
     );
     document.addEventListener('keydown', e => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
-        guarded(() => this.compile())();
+        guarded(compile)();
       }
     });
     document.addEventListener('click', e => {

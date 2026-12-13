@@ -6,6 +6,6 @@ export const isNative = (id: string): id is NativeTarget => Object.hasOwn(native
 export const targets: TargetInfo[] = [
   { id: 'bytecode', title: 'Bytecode', about: 'Ignition bytecode. Hover for operands or click for source.', runs: true },
   ...Object.entries(nativeNames).map(([id, title]) => ({
-    id, title, about: 'Inspect ' + title + ' assembly and the passes that produced it. Run uses Ign.', runs: false,
+    id, title, about: 'Inspect ' + title + ' assembly and the passes that produced it. Run uses Ign.', runs: false, inspect: true,
   })),
 ];

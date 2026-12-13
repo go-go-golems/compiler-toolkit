@@ -1,6 +1,7 @@
 import { esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
 import type { Workbench, View } from '@go-go-golems/ctk-workbench/page';
 import { openTrace } from './import.ts';
+import { isNative, nativeNames } from './targets.ts';
 import { modes } from './projects.ts';
 
 export function jsViews(wb: Workbench): Record<string, View> {
@@ -8,7 +9,7 @@ export function jsViews(wb: Workbench): Record<string, View> {
   return {
     settings: {
       title: 'Settings',
-      on: ['project', 'settings', 'files'],
+      on: ['project', 'settings', 'files', 'target'],
       render(el) {
         const project = S.project;
         if (!project) return;
@@ -37,25 +38,46 @@ export function jsViews(wb: Workbench): Record<string, View> {
           <label>Source mode<select name="mode">${Object.entries(modes).map(([key, title]) => `<option value="${key}" ${key === sourceMode ? 'selected' : ''}>${esc(title.split(' · ')[0])}</option>`).join('')}</select></label>
           <p class="note" data-help></p>
           <label>Trace functions (* for all)<input class="filter" name="trace" value="${esc(c.trace.join(' '))}"></label>
-          <button class="btn primary sm" data-saverun>Save and compile</button>
+          <button class="btn sm" data-saverun>Save and compile</button>
+          <div data-native>
+            <header><h2>Native assembly</h2></header>
+            <label class="inline"><input type="checkbox" name="optimize" ${c.optimize !== false ? 'checked' : ''}> Optimize Mid</label>
+            <label class="inline"><input type="checkbox" name="train"> Profile once</label>
+            <p class="note">Profiling runs the entry in the compiler worker. Use trusted code only. Run always uses Ign.</p>
+            <button class="btn primary sm" data-inspect>Inspect ${isNative(S.target) ? nativeNames[S.target] : 'RV32'}</button>
+          </div>
           <p class="note">Pin a function in IR, change the source or mode and compile. Use diff to compare with the pinned function.</p>
           ${load}
         </div></div></div>`;
         wire();
         const mode = el.querySelector<HTMLSelectElement>('[name=mode]')!;
-        const help = () => { el.querySelector('[data-help]')!.textContent = modes[mode.value as keyof typeof modes]; };
+        const help = () => {
+          el.querySelector('[data-help]')!.textContent = modes[mode.value as keyof typeof modes];
+          el.querySelector<HTMLElement>('[data-native]')!.hidden = mode.value === 'modules';
+        };
         mode.onchange = help;
         help();
-        el.querySelector<HTMLButtonElement>('[data-saverun]')!.onclick = guarded(async () => {
+        const save = async (inspect: boolean) => {
+          if (S.busy) throw Error('Wait for compilation to finish or cancel it first.');
+          const optimize = el.querySelector<HTMLInputElement>('[name=optimize]')!.checked;
+          const train = inspect && el.querySelector<HTMLInputElement>('[name=train]')!.checked;
           const entry = el.querySelector<HTMLSelectElement>('[name=entry]')!.value;
           const trace = el.querySelector<HTMLInputElement>('[name=trace]')!.value.split(/[\s,]+/).filter(Boolean);
-          await project.update({ compile: { ...c, sources: [entry], trace, options: { mode: mode.value } } });
+          await project.update({ compile: { ...c, sources: [entry], trace, optimize, options: { mode: mode.value } } });
           if (S.project !== project) return;
           S.rev.edit();
           toast('Saved');
           wb.emit('settings');
-          await wb.compile();
-        });
+          const pending = wb.compile(train ? { train } : undefined);
+          if (inspect && mode.value !== 'modules') {
+            if (!isNative(S.target)) wb.setTarget('rv32');
+            wb.open('ir');
+            wb.open('output');
+          }
+          await pending;
+        };
+        el.querySelector<HTMLButtonElement>('[data-saverun]')!.onclick = guarded(() => save(false));
+        el.querySelector<HTMLButtonElement>('[data-inspect]')!.onclick = guarded(() => save(true));
       },
     },
     diagnostics: {

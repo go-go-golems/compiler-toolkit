@@ -13,7 +13,7 @@ import { allocate } from '../common/regalloc.ts';
 import { splitCriticalEdges } from '../common/edges.ts';
 import { coalesceSlots } from '../common/slots.ts';
 import { now, stopwatch } from '../common/stopwatch.ts';
-import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, entryFunctions, funcSymbol, nameSymbols, spillCost, tailAdapters, tailBodySymbol, tailEntries, weight } from '../x64/module.ts';
+import { CHECKS, CTX_SYMBOL, arraySymbol, checksInLoops, cloneFn, descriptor, funcSymbol, nameSymbols, spillCost, tailBodySymbol, weight } from '../x64/module.ts';
 import type { EmitOptions, FunctionStats } from '../x64/module.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
@@ -76,7 +76,7 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
 
   const nIF = importCount(m, 'func');
   const fts = funcTypes(m);
-  const tails = tailEntries(m, nIF);
+  const tails = opts.entries.tails;
   const stats: FunctionStats[] = [];
   text.push('  .text', `__ctkw_text_start:`);
   const named = nameSymbols(m, !!opts.cExports, '%function', [opts.initSymbol]);
@@ -108,9 +108,9 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
     stats.push({ name: f.name, values: n, alloc, slots, ms: { allocate: t1 - t0, emit: now() - t1 } });
   });
 
-  const exported = entryFunctions(m, nIF);
+  const exported = opts.entries.finish(m);
   for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
-  for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
+  for (const [symbol, type] of opts.entries.adapters) text.push(...arrayEntry(symbol, type));
   if (opts.cExports)
     for (const e of m.exports)
       if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
@@ -129,7 +129,7 @@ export function emitModule(m: WasmModule, mir: Module<any>, layout: Layout, opts
 
   const out = [...text];
   out.push('  .section .rodata', ...rodata);
-  out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...descriptor(m, layout, opts, nIF));
+  out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...descriptor(m, layout, opts, nIF, exported));
   out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
   out.push('  .section .note.GNU-stack,"",%progbits', '');
   const asm = out.join('\n');

@@ -7,7 +7,8 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { eraseRefinement, funcTypes, importCount } from '@go-go-golems/ctk-mid';
 import type { Features, FuncType, Instr, ValType, WasmModule } from '@go-go-golems/ctk-mid';
-import { ABI_VERSION, CTX, FUNC, tailAdapterSymbol } from '../abi.ts';
+import type { NativeEntries } from '../common/entries.ts';
+import { ABI_VERSION, CTX, FUNC } from '../abi.ts';
 import type { Layout } from '../abi.ts';
 import { allocate } from '../common/regalloc.ts';
 import type { Allocation } from '../common/regalloc.ts';
@@ -26,8 +27,6 @@ export const CTX_SYMBOL = '__ctkw_ctx';
 export const DESC_SYMBOL = 'ctkw_module_desc';
 export const funcSymbol = (i: number): string => `__ctkw_f${i}`;
 export const tailBodySymbol = (i: number): string => `__ctkw_tail_body${i}`;
-export const tailEntries = (m: WasmModule, nImportFuncs: number): Set<number> =>
-  new Set(m.codes.flatMap((f, j) => f.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect') ? [nImportFuncs + j] : []));
 export const arraySymbol = (i: number): string => `__ctkw_a${i}`;
 
 /**
@@ -56,6 +55,7 @@ export function nameSymbols(m: WasmModule, cExports: boolean, type: string, rese
 }
 
 export interface EmitOptions {
+  entries: NativeEntries;
   features: Features;
   x64CallSites?: ModuleEmitContext['callSites'];
   /** SysV symbols for exported functions whose names are C identifiers (register arguments, at most one result) */
@@ -239,7 +239,7 @@ export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, wr
 
   const nIF = importCount(m, 'func');
   const fts = funcTypes(m);
-  const tails = tailEntries(m, nIF);
+  const tails = opts.entries.tails;
   const stats: FunctionStats[] = [];
   const named = nameSymbols(m, !!opts.cExports, '@function', [opts.initSymbol]);
   text.push('  .intel_syntax noprefix', '  .text', `__ctkw_text_start:`);
@@ -275,9 +275,9 @@ export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, wr
 
   const finish = (m: WasmModule) => {
     // array entries of exported functions, and the C symbols
-    const exported = entryFunctions(m, nIF);
+    const exported = opts.entries.finish(m);
     for (const i of [...exported].sort((a, b) => a - b)) text.push(...arrayEntry(arraySymbol(i), fts[i], tails.has(i) ? tailBodySymbol(i) : funcSymbol(i)));
-    for (const [symbol, type] of tailAdapters(m, nIF, fts)) text.push(...arrayEntry(symbol, type));
+    for (const [symbol, type] of opts.entries.adapters) text.push(...arrayEntry(symbol, type));
     if (opts.cExports)
       for (const e of m.exports)
         if (e.kind === 'func' && e.index >= nIF && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name) && !e.name.startsWith('__ctkw'))
@@ -294,7 +294,7 @@ export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, wr
 
     const out = [...text];
     out.push('  .section .rodata', ...rodata);
-    out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF));
+    out.push('  .section .data.rel.ro,"aw"', '  .p2align 3', ...relro, ...descriptor(m, layout, opts, nIF, exported));
     out.push('  .bss', '  .p2align 6', `${CTX_SYMBOL}:`, `  .zero ${layout.size}`);
     out.push('  .section .note.GNU-stack,"",@progbits', '');
     const asm = out.join('\n');
@@ -302,36 +302,6 @@ export function startModule(m: WasmModule, layout: Layout, opts: EmitOptions, wr
     return { asm, stats };
   };
   return { emit, finish };
-}
-
-/** Raw array entries for host calls and potential targets of a direct or indirect tail call. */
-export function entryFunctions(m: WasmModule, nIF: number): Set<number> {
-  const s = new Set<number>();
-  for (const e of m.exports) if (e.kind === 'func' && e.index >= nIF) s.add(e.index);
-  if (m.start !== null && m.start >= nIF) s.add(m.start);
-  for (const i of tailEntries(m, nIF)) s.add(i);
-  const scan = (body: Instr[]) => {
-    for (const i of body)
-      if ((i.op === 'ref.func' || i.op === 'return_call') && i.x! >= nIF) s.add(i.x!);
-  };
-  for (const f of m.codes) scan(f.body);
-  for (const e of m.elems) e.init.forEach(scan);
-  for (const g of m.globals) scan(g.init);
-  return s;
-}
-
-/** One adapter per statically named import or indirectly selected signature used in tail position. */
-export function tailAdapters(m: WasmModule, nImportFuncs: number, funcSignatures: FuncType[]): Map<string, FuncType> {
-  const adapters = new Map<string, FuncType>();
-  for (const f of m.codes) {
-    for (const i of f.body) {
-      if (i.op === 'return_call' && i.x! < nImportFuncs)
-        adapters.set(tailAdapterSymbol('func', i.x!), funcSignatures[i.x!]);
-      if (i.op === 'return_call_indirect')
-        adapters.set(tailAdapterSymbol('type', i.x!), m.types[i.x!]);
-    }
-  }
-  return adapters;
 }
 
 /** Arguments from slots, results back into them. Without a static target, rsi supplies the function object. */
@@ -471,7 +441,7 @@ function bytesData(label: string, bytes: Uint8Array | number[]): string[] {
   return o;
 }
 
-export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: number): string[] {
+export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF: number, exported: ReadonlySet<number>): string[] {
   const o: string[] = [];
   const data: string[] = [];
   let n = 0;
@@ -531,7 +501,6 @@ export function descriptor(m: WasmModule, layout: Layout, opts: EmitOptions, nIF
   const code = lbl('code'),
     ftype = lbl('ftype'),
     arrays = lbl('arrays');
-  const exported = entryFunctions(m, nIF);
   data.push(`${code}:`, ...m.funcs.map((_, j) => q(funcSymbol(nIF + j))));
   data.push(`${ftype}:`, ...m.funcs.map(t => q(t)));
   data.push(`${arrays}:`, ...m.funcs.map((_, j) => q(exported.has(nIF + j) ? arraySymbol(nIF + j) : 0)));

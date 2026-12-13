@@ -27,35 +27,7 @@ export function ignLiveness(f: AnyFn): IgnLiveness {
     return v.args as V[];
   };
   const tracked = (x: V): boolean => !CONSTANT_KINDS.has(x.kind) && x.kind !== 'param';
-  const succs = (blk: Block): Block[] => ((blk.terminator as V | undefined)?.edges ?? []).map((e: { block: Block }) => e.block);
-  const rpo = tk.std.depthFirst(f).rpo as Block[];
-  const live = new Map<Block, Set<V>>(rpo.map(x => [x, new Set<V>()]));
-  const outOf = (blk: Block): Set<V> => {
-    const s = new Set<V>();
-    for (const t of succs(blk)) for (const x of live.get(t) ?? []) s.add(x);
-    return s;
-  };
-  const scan = (blk: Block, from: number): Set<V> => {
-    const s = outOf(blk);
-    const ops = opsOf(blk);
-    for (let j = ops.length - 1; j >= from; j--) {
-      s.delete(ops[j]);
-      for (const x of usesOf(ops[j])) if (tracked(x)) s.add(x);
-    }
-    return s;
-  };
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (let i = rpo.length - 1; i >= 0; i--) {
-      const s = scan(rpo[i], 0);
-      for (const p of rpo[i].params as V[]) s.delete(p);
-      if (s.size !== live.get(rpo[i])!.size) {
-        live.set(rpo[i], s);
-        changed = true;
-      }
-    }
-  }
-  return { liveIn: blk => [...live.get(blk)!], before: (blk, i) => [...scan(blk, i)] };
+  return tk.std.liveness(f, { uses: usesOf, tracked });
 }
 /** a block's ops: its values but its parameters */
 export const opsOf = (blk: Block): V[] => (blk.values() as V[]).filter(v => v.kind !== 'arg');

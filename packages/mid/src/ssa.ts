@@ -30,7 +30,7 @@ import type { AnyBuilder, AnyValue, Block as TkBlock, Fn } from '@go-go-golems/c
 import { typedParams } from './ir.ts';
 import type { MidType } from './ir.ts';
 import { V128_ZERO } from './simd.ts';
-import { VariableSsa } from './variable-ssa.ts';
+import { VariableSsa } from '@go-go-golems/compiler-toolkit';
 
 type Value = AnyValue;
 type Block = TkBlock<any>;
@@ -42,8 +42,12 @@ export class SsaBuilder extends VariableSsa {
 
   /** Start in the current block of `b`, the function's entry. */
   constructor(b: AnyBuilder, types: readonly MidType[]) {
-    super(b);
-    this.types = [...types];
+    const locals = [...types];
+    super(b, {
+      parameter: (builder, block, x) => typedParams(builder, block, [locals[x]])[0],
+      initial: (builder, x) => constOf(builder, locals[x]),
+    });
+    this.types = locals;
     this.nblocks = 0;
   }
 
@@ -52,16 +56,7 @@ export class SsaBuilder extends VariableSsa {
    * Its variables are added with addVar.
    */
   static updater(fn: Fn<any>): SsaBuilder {
-    const s = new SsaBuilder(fn.builder(fn.entry) as unknown as AnyBuilder, []);
-    for (const blk of fn.blocks) {
-      s.incoming.set(blk, []);
-      s.sealed.add(blk);
-    }
-    for (const blk of fn.blocks) {
-      const t = blk.terminator as Value | null;
-      if (t?.targets) t.edges.forEach((e: { block: Block }, k: number) => s.incoming.get(e.block)!.push({ t, k }));
-    }
-    return s;
+    return new SsaBuilder(fn.builder(fn.entry) as unknown as AnyBuilder, []).adoptExisting();
   }
   /** a new variable of type t: its number */
   addVar(t: MidType): number {
@@ -74,14 +69,6 @@ export class SsaBuilder extends VariableSsa {
     this.adopt(blk);
     if (params.length) typedParams(this.b, blk, params);
     return blk;
-  }
-  newVarParam(blk: Block, x: number): Value {
-    const [p] = typedParams(this.b, blk, [this.types[x]]);
-    this.varParams.set(p, x);
-    return p;
-  }
-  initialValue(x: number): Value {
-    return constOf(this.b, this.types[x]);
   }
 }
 

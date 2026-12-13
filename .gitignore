@@ -8,6 +8,7 @@ apps/wasm/bench/out/
 
 # apps/wasm: native builds of the spec suite (assembler text, shared objects, the host and runtime)
 apps/wasm/out/
+packages/run/out/
 
 # tools/bench: builds and results of the runner (keep results you want elsewhere: --out)
 tools/bench/out/

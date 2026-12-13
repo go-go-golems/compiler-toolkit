@@ -9,7 +9,7 @@
 //   --run       run the program on mid's interpreter (apps/wasm's; WASI, or with -nostdlib the test host: putchar,
 //               puts, print_*), print its output and exit with its exit code; arguments after `--` go to the program
 //   --engine E  what --run runs a WASI command on: interp (default), native (ctk-backend's native backend from mid and
-//               apps/wasm's native WASI host, built with cc into apps/wasm/out/wasi), or rv32emu (ctk-backend's RV32
+//               ctk-run's native WASI host, built with cc into packages/run/out/wasi), or rv32emu (ctk-backend's RV32
 //               backend from mid, on packages/rv32's emulator)
 //   --dir DIR   with --run: the program's file system is DIR (its "/"; nothing outside it can be named). Without it,
 //               the program gets an empty one that is gone after the run (in memory, or a temporary directory)
@@ -39,13 +39,14 @@ import { join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileResolver } from './front/resolve.ts';
 import { wasiLibc } from '../libc/library.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
-import { memFS } from '@go-go-golems/ctk-wasm/wasi';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
+import { memFS } from '@go-go-golems/ctk-run/wasi';
 import { loadDir, saveDir } from './run/memdir.ts';
-import type { WasiOptions } from '@go-go-golems/ctk-wasm/wasi';
+import type { WasiOptions } from '@go-go-golems/ctk-run/wasi';
 import { runRv32Emu } from './run/rv32emu.ts';
-import { buildWasiHost, compileNative } from '@go-go-golems/ctk-wasm/run/native';
-import { compileProgram, optimizerBisection, preprocessOnly, wasmBinary, CError } from './index.ts';
+import { buildWasiHost, compileNative } from '@go-go-golems/ctk-run/native';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compileProgram, optimizerBisection, preprocessOnly, CError } from './index.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Instrument } from '@go-go-golems/compiler-toolkit';
 import { verifyMid } from '@go-go-golems/ctk-mid';

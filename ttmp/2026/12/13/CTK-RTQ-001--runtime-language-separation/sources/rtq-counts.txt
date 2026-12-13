@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-rtq.local.ts -> ttmp/2026/12/13/CTK-RTQ-001--runtime-language-separation/gate/62-rtq.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 05b4754113f0771c (HEAD 9178503 + changes): 1 demands, 1 items before listing
+  required    rtq/sources                         x64
+  --suites leaves out test/apps/elixir, test/apps/js, test/apps/scx, test/packages/backend, test/packages/mid, test/packages/run, and 1 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 1 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 0 of 1 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 0 of 1 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test main (r1) on tree 05b4754113f0771c after 3:26: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites rtq/sources: part of test's plan
+  (judged by the expectations it was submitted with, config 4bd114571f82; this checkout is tree 590ce94180d45f66)
+pass  rtq/sources @x64                     laptop    checks-off 23, checks-on 22 (1 skipped)
+exit=0

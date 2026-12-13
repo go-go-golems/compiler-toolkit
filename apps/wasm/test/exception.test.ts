@@ -8,8 +8,9 @@ import { encode } from '@go-go-golems/ctk-backend/wasm';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { WASM3, WasmException, verifyMid } from '@go-go-golems/ctk-mid';
 import { decode } from '../src/binary.ts';
-import { buildHost, buildRuntime, compileToSo, NATIVE_SRC } from '../src/native/build.ts';
-import { compile, instantiate } from '../src/runtime.ts';
+import { buildHost, buildRuntime, compileToSo, NATIVE_SRC } from '@go-go-golems/ctk-run/native';
+import { compile } from '../src/compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
 import { runScriptNative } from '../src/spec/native.ts';
 import { runScript } from '../src/spec/runner.ts';
 import type { Command, JsonValue } from '../src/spec/runner.ts';
@@ -239,7 +240,7 @@ test('direct and indirect tail calls can reach native imports with no array entr
   try {
     buildRuntime(dir);
     const so = join(dir, 'module.so');
-    compileToSo(data, so, dir);
+    compileToSo(compile(data), so, dir);
     const source = join(dir, 'host.c');
     const host = join(dir, 'host');
     writeFileSync(source, `
@@ -309,7 +310,7 @@ test('a long call reclaims the exception references it drops, and keeps those it
   try {
     const host = buildHost(dir);
     const so = join(dir, 'module.so');
-    compileToSo(data, so, dir);
+    compileToSo(compile(data), so, dir);
     const hex = (s: string) => Buffer.from(s).toString('hex');
     const n = 100000;
     const out = execFileSync(host, {

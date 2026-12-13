@@ -1,5 +1,5 @@
 /* qjs-main.c — the main of apps/qjs's program: QuickJS (quickjs/quickjs-qjs.c) with its std and os modules, compiled by
-   ctk-c and run natively by apps/wasm's WASI host. One runtime per process, initialized the same way in every mode, so
+   ctk-c and run natively by ctk-run's WASI host. One runtime per process, initialized the same way in every mode, so
    that a program's bytecode reads back with the same atoms in the dump and in the run (CTK-JS-020 design-doc/01 §2.8):
 
      qjs FILE.js | -                 run a script (a module when FILE ends in .mjs; stdin, -, is a script)

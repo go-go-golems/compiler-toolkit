@@ -1,7 +1,7 @@
 // compile-time.ts — what apps/js's native compile takes, per stage and per pass, against the size of what it compiles
 // (CTK-JS-016 design-doc/01 §5, §7 P0; the design's scripts 01, 03 and 06 made a command). For each program it
 // captures it under node 22.23.5, translates it, runs compileWhole (with inline caches unless --no-ics), mid's optimizer
-// on a copy (as buildNative does), the native backend for this machine (compileMid) and, unless --no-cc, cc; every
+// on a copy (as compileNative does), the native backend for this machine (compileMid) and, unless --no-cc, cc; every
 // toolkit pass on every function is timed with the function's size before it (tk.instruments), and the backend's
 // allocation and emission per function come from its stats. Per program and pass, the slope of log(ms) against
 // log(values) over the functions of at least --min values (1 is linear, 2 quadratic). The synthetic program is one
@@ -25,7 +25,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { PassDone, PassEvent } from '@go-go-golems/compiler-toolkit';
 import { compileMid } from '@go-go-golems/ctk-backend';
 import { WASM3, optimizeMid } from '@go-go-golems/ctk-mid';
-import { buildRuntime, hostTarget, linkArgs } from '@go-go-golems/ctk-wasm/native';
+import { buildRuntime, hostTarget, linkArgs } from '@go-go-golems/ctk-run/native';
 import { capture, compileWhole, importProgram, translate } from '@go-go-golems/ctk-js';
 import { execFileSync } from 'node:child_process';
 import { bundle } from '../../apps/js/ladder/ladder.ts';
@@ -141,7 +141,7 @@ export function measure(name: string, file: string, opts: { ics: boolean; cc: bo
   const mid = ir.fns.reduce((n, f) => n + f.size, 0);
   prefix = '';
   const times: Record<string, number> = {};
-  const compiled = tk.instrument(perFn, () => compileMid(p.shell, ir, { target: hostTarget(), features: WASM3 }, times));
+  const compiled = tk.instrument(perFn, () => compileMid(p.module, ir, { target: hostTarget(), features: WASM3 }, times));
   lap('compileMid');
   for (const s of compiled.stats) {
     passes.push({ pass: 'allocate', fn: s.name, values: s.values, ms: s.ms.allocate });

@@ -4,15 +4,12 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import type { MidIR, WasmModule } from '@go-go-golems/ctk-mid';
+import type { MidProgram, WasmModule } from '@go-go-golems/ctk-mid';
 import { GLOBAL, HeapView, Image, runtimeImage, PAGE, RuntimeModule, compileRtq, interpreterContext, runtimeSources } from '../src/index.ts';
 
-export interface ImageModule {
+export interface ImageModule extends MidProgram {
   m: RuntimeModule;
   image: Image;
-  ir: ModuleOf<MidIR>;
-  shell: WasmModule;
   names: string[];
 }
 
@@ -28,9 +25,9 @@ export function imageModule(extra: { file: string; source: string }[] = [], defi
   const { datas, end } = image.finish();
   m.datas.push(...datas);
   m.memory.start = Math.ceil(end / 8) * 8;
-  const { ir, shell, names } = m.finish();
+  const { ir, module: shell, names, features } = m.finish();
   ir.apply(tk.std.verifySSA);
-  return { m, image, ir, shell, names };
+  return { m, image, ir, module: shell, features, names };
 }
 
 /** a module on an engine: call a function with mid values (BigInts for i64), read and write its memory */
@@ -62,7 +59,7 @@ export function onInterpreter(x: ImageModule): Running {
 
 export function onWasm(x: ImageModule): Running {
   const W = (globalThis as unknown as { WebAssembly: { Module: new (b: Uint8Array) => object; Instance: new (m: object) => { exports: Record<string, any> } } }).WebAssembly;
-  const shell = { ...x.shell, exports: [...x.shell.exports, ...Object.values(GLOBAL).filter(g => g !== GLOBAL.abort).map(g => ({ name: `g${g}`, kind: 'global' as const, index: g }))] };
+  const shell = { ...x.module, exports: [...x.module.exports, ...Object.values(GLOBAL).filter(g => g !== GLOBAL.abort).map(g => ({ name: `g${g}`, kind: 'global' as const, index: g }))] };
   const exports = new W.Instance(new W.Module(encode(emitModule(shell as WasmModule, x.ir.clone()).module))).exports;
   return {
     call: (fn, args) => exports[fn](...args),

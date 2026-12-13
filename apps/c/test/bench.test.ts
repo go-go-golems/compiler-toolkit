@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { instantiate } from '@go-go-golems/ctk-wasm';
+import { instantiate } from '@go-go-golems/ctk-run';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, '../../wasm/bench/src');

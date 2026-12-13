@@ -70,8 +70,8 @@ All of them by default; every node is v22.23.5, the one apps/js captures with, n
 | `node` | node with all of V8's tiers: Ignition, Sparkplug, TurboFan (this node is built without Maglev, so `--max-opt=2` is `--max-opt=1`) |
 | `node-sparkplug` | `node --max-opt=1`: Ignition and Sparkplug, V8's baseline compiler |
 | `node-jitless` | `node --jitless`: Ignition only |
-| `ours` | the whole program compiled by our native backend (apps/js's `buildNative`: mid's optimizer, then the backend, as `runWhole` builds it), run by apps/wasm's WASI host |
-| `ours-wasm` | the whole program as Wasm (apps/js's `buildWasm`), on node's Wasm engine (Liftoff, then TurboFan); its imports, `fd_write` and `clock_time_get`, in JavaScript |
+| `ours` | the whole program compiled by our native backend (ctk-run's `compileNative`: mid's optimizer, then the backend, as `runWhole` builds it), run by ctk-run's WASI host |
+| `ours-wasm` | the whole program as Wasm (ctk-backend's `wasmBinary`), on node's Wasm engine (Liftoff, then TurboFan); its imports, `fd_write` and `clock_time_get`, in JavaScript |
 | `ign` | apps/js's ign interpreter in node, at the kernel's smaller n |
 | `ours-pgo` | `ours`, compiled with the profile of a training run (below) |
 | `ours-pgo-wasm` | `ours-wasm`, compiled with the same profile |

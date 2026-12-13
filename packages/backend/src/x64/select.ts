@@ -45,7 +45,8 @@ import {
   analyzeSignedRanges,
 } from '@go-go-golems/ctk-mid';
 import type { MidIR, FuncType, ModuleMeta, ValType, Range } from '@go-go-golems/ctk-mid';
-import { exnPayloadOffset, CTX, tailAdapterSymbol, TRAP } from '../abi.ts';
+import type { NativeEntries } from '../common/entries.ts';
+import { exnPayloadOffset, CTX, TRAP } from '../abi.ts';
 import { chooseForms, isAccess } from './forms.ts';
 import type { Forms } from './forms.ts';
 import type { Layout } from '../abi.ts';
@@ -104,6 +105,7 @@ function result(b: B, r: V, cls: 'g' | 'x'): V {
 }
 
 export interface SelectContext {
+  entries: NativeEntries;
   meta: ModuleMeta;
   layout: Layout;
   /** the assembler symbol of function index i (defined functions only) */
@@ -605,13 +607,14 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   };
   op('tail.call', (v, b, args) => {
     const func = v.attrs.func;
-    const adapter = func < meta.imports ? b.symaddr({ sym: tailAdapterSymbol('func', func) }) : imm32(b, 0);
+    const sym = ctx.entries.direct(v.fn.meta.index as number, func);
+    const adapter = sym ? b.symaddr({ sym }) : imm32(b, 0);
     const slots = rtcall(b, 'ctkw_tail_direct', [imm32(b, func), adapter], 'g')!;
     tailArgs(b, slots, args, meta.funcTypes[func].params);
   });
   op('tail.call_indirect', (v, b, args) => {
     const { sig, table } = v.attrs;
-    const adapter = b.symaddr({ sym: tailAdapterSymbol('type', sig) });
+    const adapter = b.symaddr({ sym: ctx.entries.indirect(v.fn.meta.index as number, sig) });
     const slots = rtcall(b, 'ctkw_tail_indirect', [imm32(b, table), imm32(b, sig), args[args.length - 1], adapter], 'g')!;
     tailArgs(b, slots, args.slice(0, -1), meta.types[sig].params);
   });
@@ -627,6 +630,7 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   op('ref.is_null', (v, b, [x]) => b.settest(x, { w: 64, cc: 'e' }));
   op('ref.func', (v, b) => {
     const f = v.attrs.func;
+    ctx.entries.reference(f);
     if (f < layout.nImportFuncs) return b.gget({ off: layout.importFunc(f), ty: 'i64', ind: false });
     return b.ctxaddr({ off: layout.funcObj(f) });
   });

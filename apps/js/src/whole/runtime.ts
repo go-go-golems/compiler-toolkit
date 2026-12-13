@@ -3,8 +3,9 @@ import type { Block as TkBlock, Fn } from '@go-go-golems/compiler-toolkit';
 import { runtimeImage } from '../runtime-image.ts';
 import { Image, STATE } from '../image.ts';
 import { checkedRuntime, fieldOffset } from '../rtq/classes.ts';
-import { HEAP_OBJECT_TAG, TAGGING } from '../rtq/heap.ts';
-import { PAGE, RuntimeModule } from '../rtq/lib.ts';
+import { HEAP_OBJECT_TAG, TAGGING } from '../rtq/representation.ts';
+import { PAGE } from '../rtq/globals.ts';
+import { RuntimeModule } from '../rtq/module.ts';
 import { lower } from '../rtq/lower.ts';
 import { HEAP_BYTES, MAX_PAGES, ROOT_STACK_BYTES } from './abi.ts';
 import type { WholeOptions } from './program.ts';
@@ -38,7 +39,7 @@ export function installFeedback(image: Image, icEntries: number, cells: number):
 }
 
 export function finishImage(m: RuntimeModule, image: Image, main: number, counters: number | null): void {
-  m.define('_start', [], [], rt => {
+  m.builtin('_start', [], [], rt => {
     const closure = rt.call('CreateClosure', rt.taggedConst(main), rt.imageObject('NativeContext'));
     rt.call('RunMain', closure);
     if (counters !== null) rt.call('DumpBailouts', rt.taggedConst(counters));

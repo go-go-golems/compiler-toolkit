@@ -20,7 +20,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import type { MidType } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
 import { GLOBAL, HEAP_NUMBER_MAP, LAYOUT, RuntimeModule, SIZE, defineInitHeap, defineNumberAdd, defineNumberArithmetic, defineNumberComparisons, defineNumberConversions, fieldsOf, interpreterContext, isSmiNumber } from '../src/index.ts';
 import type { Rt, Tagging } from '../src/index.ts';
 import { rng } from './rng.ts';
@@ -179,7 +179,7 @@ export function buildProbeModule(tagging: Tagging, define: (m: RuntimeModule) =>
   define(m);
   defineInitHeap(m);
   for (const s of specs)
-    m.define(`Probe_${s.builtin}`, probeParams(s), ['i32', 'f64', 'i32'], (rt, ...ps) => {
+    m.builtin(`Probe_${s.builtin}`, probeParams(s), ['i32', 'f64', 'i32'], (rt, ...ps) => {
       const b = rt.b as Record<string, (...a: unknown[]) => V>;
       // every probe starts the allocation space again: what it allocated before is dead
       b['global.set'](rt.int32(LAYOUT.allocationStart), { global: GLOBAL.top });
@@ -192,7 +192,7 @@ export function buildProbeModule(tagging: Tagging, define: (m: RuntimeModule) =>
     });
   const out = m.finish();
   out.ir.apply(tk.std.verifySSA);
-  return { ...out, module: m };
+  return { ...out, runtime: m };
 }
 
 // ---------------------------------------------------------------- engines
@@ -218,14 +218,14 @@ const doubleOf = (bits: bigint): number => {
 };
 
 export function interpreterEngine(built: ReturnType<typeof buildProbeModule>): Engine {
-  const { ir, names, module } = built;
+  const { ir, names, runtime } = built;
   const ctx = interpreterContext(ir, names);
   ir.run('InitHeap', [], ctx);
   return {
     name: 'interpreter',
     run: calls =>
       calls.map(([probe, args]) => {
-        const types = module.sig(probe).params;
+        const types = runtime.sig(probe).params;
         const [kind, value, top] = ir.run(probe, args.map((a, k) => (types[k] === 'f64' ? bitsOf(a) : a)), ctx) as [number, bigint, number];
         return [kind, doubleOf(value), top];
       }),
@@ -235,7 +235,7 @@ export function interpreterEngine(built: ReturnType<typeof buildProbeModule>): E
 const W = (globalThis as unknown as { WebAssembly: { Module: new (b: Uint8Array) => object; Instance: new (m: object) => { exports: Record<string, unknown> } } }).WebAssembly;
 
 export function wasmEngine(built: ReturnType<typeof buildProbeModule>): Engine {
-  const exports = new W.Instance(new W.Module(encode(emitModule(built.shell, built.ir).module))).exports as Record<string, (...a: number[]) => unknown>;
+  const exports = new W.Instance(new W.Module(encode(emitModule(built.module, built.ir).module))).exports as Record<string, (...a: number[]) => unknown>;
   exports.InitHeap();
   return { name: 'WebAssembly', run: calls => calls.map(([probe, args]) => exports[probe](...args) as Outcome) };
 }
@@ -244,7 +244,7 @@ export function wasmEngine(built: ReturnType<typeof buildProbeModule>): Engine {
 export const NO_NATIVE =
   process.platform !== 'linux' || !['x64', 'arm64'].includes(process.arch) ? `no native backend for ${process.platform} ${process.arch}` : spawnSync(process.env['CC'] || 'cc', ['--version']).status !== 0 ? 'no C compiler' : false;
 
-/** the module as a shared object, run by apps/wasm's native host: every call of a batch in one session */
+/** the module as a shared object, run by ctk-run's native host: every call of a batch in one session */
 export function nativeEngine(built: ReturnType<typeof buildProbeModule>, tag: string): Engine {
   // the checkout's own directory (src/native.ts): another worktree's runtime may have another ABI
   const dir = NATIVE_DIR;
@@ -252,15 +252,15 @@ export function nativeEngine(built: ReturnType<typeof buildProbeModule>, tag: st
   buildRuntime(dir);
   const host = buildHost(dir);
   const so = join(dir, `rtq-${tag}-${process.pid}.so`);
-  compileToSo({ module: built.shell, ir: built.ir.clone() }, so, dir, { target: hostTarget() });
+  compileToSo({ module: built.module, ir: built.ir.clone() }, so, dir, { target: hostTarget() });
   const name = (n: string) => `x${Buffer.from(n).toString('hex')}`;
-  const { module } = built;
+  const { runtime } = built;
   return {
     name: `native ${process.arch}`,
     run: calls => {
       const lines = [`instantiate 0 ${so}`, `invoke 0 ${name('InitHeap')}`];
       for (const [probe, args] of calls) {
-        const types = module.sig(probe).params;
+        const types = runtime.sig(probe).params;
         lines.push(`invoke 0 ${name(probe)} ${args.map((a, k) => (types[k] === 'f64' ? bitsOf(a) : BigInt.asUintN(64, BigInt(a))).toString(16)).join(' ')}`);
       }
       const out = spawnSync(host, [], { input: lines.join('\n') + '\n', encoding: 'utf8', maxBuffer: 1 << 26 }).stdout.trim().split('\n');

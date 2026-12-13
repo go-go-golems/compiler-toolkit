@@ -13,10 +13,11 @@
 // `finish` writes the string table last, when every string is known.
 
 import { classLayout, fieldOffset, instanceType, runtimeClass, stringHashField } from './rtq/classes.ts';
-import { ELEMENTS_KIND, HEAP_OBJECT_TAG, LAYOUT, MAP_BITS, ROOT_ADDRESS, ROOT_MAPS, TAGGING, bitField2, fixedObjects, isSmiNumber, root } from './rtq/heap.ts';
+import { ELEMENTS_KIND, HEAP_OBJECT_TAG, LAYOUT, MAP_BITS, ROOT_ADDRESS, ROOT_MAPS, TAGGING, bitField2, root } from './rtq/representation.ts';
+import { fixedObjects, isSmiNumber } from './rtq/heap.ts';
 import { WELL_KNOWN_SYMBOLS, wellKnownSymbolName } from './rtq/symbols.ts';
 import { lineage } from './rtq/types.ts';
-import type { ImageRefs } from './rtq/lib.ts';
+import type { ImageRefs } from './rtq/module.ts';
 
 /** a dictionary property's attributes (design-doc/01 §5.5): 1 read-only, 2 not enumerable, 4 not configurable */
 export const ATTR = { readOnly: 1, dontEnum: 2, dontDelete: 4 } as const;

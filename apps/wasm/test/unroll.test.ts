@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { compile } from '../src/runtime.ts';
+import { compile } from '../src/compile.ts';
 import { unrollLoops } from '@go-go-golems/ctk-mid';
 import { I, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';

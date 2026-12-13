@@ -34,13 +34,15 @@
 // to HeapNumber by then; `b.value` is a load at the field's offset.
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import type { Label, Rt, RuntimeModule } from './lib.ts';
+import type { Label } from '@go-go-golems/ctk-mid';
+import type { Rt } from './lib.ts';
+import type { RuntimeModule } from './module.ts';
 
 type V = AnyValue;
 
 export function defineNumberAdd(m: RuntimeModule): void {
   const T = m.tagged;
-  m.define('NumberAdd', [T, T], [T], (rt, a, b) => {
+  m.builtin('NumberAdd', [T, T], [T], (rt, a, b) => {
     const float64s = rt.label('Float64s', ['f64', 'f64']);
 
     // typeswitch (a)
@@ -91,7 +93,7 @@ export function defineNumberAdd(m: RuntimeModule): void {
  */
 function defineNumberBinary(m: RuntimeModule, name: string, smi: (rt: Rt, a: V, b: V, toFloat64s: () => Label) => V, float: (rt: Rt, x: V, y: V) => V): void {
   const T = m.tagged;
-  m.define(name, [T, T], [T], (rt, a, b) => {
+  m.builtin(name, [T, T], [T], (rt, a, b) => {
     const float64s = rt.label('Float64s', ['f64', 'f64']);
     let smisToFloat64s: Label | null = null;
     const aSmi = rt.label('a_Smi');
@@ -134,7 +136,7 @@ export function defineNumberArithmetic(m: RuntimeModule): void {
   // the remainder of two Smis (the remainder of doubles needs fmod, which belongs to phase 4's Number runtime): NaN for
   // a zero divisor, -0 for a zero remainder of a negative dividend, a Smi otherwise
   const T = m.tagged;
-  m.define('SmiModulus', [T, T], [T], (rt, a, b) => {
+  m.builtin('SmiModulus', [T, T], [T], (rt, a, b) => {
     const zero = rt.label('DivisionByZero');
     const minusZero = rt.label('MinusZero');
     rt.ret(rt.smiMod(a, b, { zero, minusZero }));
@@ -162,13 +164,13 @@ export function defineNumberComparisons(m: RuntimeModule): void {
 /** conversions between Numbers and machine values: ToInt32 of a Number, a double as a Number */
 export function defineNumberConversions(m: RuntimeModule): void {
   const T = m.tagged;
-  m.define('NumberToInt32', [T], ['i32'], (rt, a) => rt.ret(rt.numberToInt32(a)));
-  m.define('Float64ToNumber', ['f64'], [T], (rt, x) => rt.ret(rt.float64ToNumber(x)));
+  m.builtin('NumberToInt32', [T], ['i32'], (rt, a) => rt.ret(rt.numberToInt32(a)));
+  m.builtin('Float64ToNumber', ['f64'], [T], (rt, x) => rt.ret(rt.float64ToNumber(x)));
 }
 
 /** InitHeap: writes the objects at fixed addresses, before anything else runs */
 export function defineInitHeap(m: RuntimeModule): void {
-  m.define('InitHeap', [], [], rt => {
+  m.builtin('InitHeap', [], [], rt => {
     rt.initHeap();
     rt.ret();
   });

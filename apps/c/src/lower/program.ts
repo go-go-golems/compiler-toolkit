@@ -5,8 +5,8 @@
 // FuncLower (function.ts). The whole-program analysis of which functions may unwind a longjmp is in sjlj.ts.
 
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { Mid, WASM2 } from '@go-go-golems/ctk-mid';
-import type { FuncType, MidIR, MidType, ModuleMeta, ValType, WasmModule } from '@go-go-golems/ctk-mid';
+import { Mid, WASM2, FunctionTypes, describeModule } from '@go-go-golems/ctk-mid';
+import type { MidIR, MidType, ValType, WasmModule } from '@go-go-golems/ctk-mid';
 import { fail } from '../diag.ts';
 import type { Pos } from '../diag.ts';
 import { constValue } from '../sema/const.ts';
@@ -32,12 +32,10 @@ type Methods<T> = { [K in keyof T]: OmitThisParameter<T[K]> };
  */
 const LINKER_SYMS = new Set(['__heap_base', '__heap_end', '__data_end', '__global_base', '__stack_low', '__stack_high']);
 
-export class ProgramLower {
+export class ProgramLower extends FunctionTypes {
   declare unit: Program;
   declare canon: (s: Sym) => Sym;
   declare opts: LowerOptions;
-  declare types: FuncType[];
-  declare typeKeys: Map<string, number>;
   declare funcIndex: SymMap<number>;
   declare tableSlot: SymMap<number>;
   declare table: number[];
@@ -71,11 +69,10 @@ export class ProgramLower {
   /** the IR function name of each function index */
   declare fnNames: string[];
   constructor(prog: Program, opts: LowerOptions) {
+    super();
     this.unit = prog;
     const c = (this.canon = prog.canon);
     this.opts = opts;
-    this.types = [];
-    this.typeKeys = new Map();
     this.funcIndex = new SymMap(c);
     this.tableSlot = new SymMap(c);
     this.table = [];
@@ -157,17 +154,6 @@ export class ProgramLower {
         if (init) walk(init, visitNode);
       }
     }
-  }
-
-  typeIndex(params: ValType[], results: ValType[]): number {
-    const key = `${params.join(',')}>${results.join(',')}`;
-    let i = this.typeKeys.get(key);
-    if (i === undefined) {
-      i = this.types.length;
-      this.types.push({ params, results });
-      this.typeKeys.set(key, i);
-    }
-    return i;
   }
 
   /** a C function type's signature in the wasm32 ABI: a struct result is a pointer first, varargs a buffer pointer last */
@@ -279,13 +265,11 @@ export class ProgramLower {
     for (const g of vars) if (g.init) for (const it of g.init) this.writeInit(bytes, this.addr.get(g)! - DATA_BASE, it);
     this.unwindAnalysis(order);
 
-    const fts: FuncType[] = imports.map(i => this.types[i.type]);
     const funcs: number[] = [];
     for (const f of order) {
       const s = this.sig(f.sym.type as CType & { k: 'func' });
       const type = this.typeIndex(s.params, s.results);
       funcs.push(type);
-      fts.push(this.types[type]);
     }
     const globals = [
       { type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const' as const, value: stackTop }] },
@@ -293,19 +277,7 @@ export class ProgramLower {
       // setjmp/longjmp's state, only in a module that uses them: G_JTOK and the four after it
       ...(this.sjlj ? Array.from({ length: SJLJ_GLOBALS }, () => ({ type: { type: 'i32' as const, mutable: true }, init: [{ op: 'i32.const' as const, value: 0 }] })) : []),
     ];
-    const meta: ModuleMeta = {
-      fnNames: this.fnNames,
-      funcTypes: fts,
-      types: this.types,
-      imports: imports.length,
-      globals: globals.map(g => g.type),
-      tables: [],
-      stackPointer: G_SP,
-    };
-    Object.assign(this.ir.meta, meta);
     for (const f of order) new FuncLower(this, f).run();
-    const tables = this.table.length || this.indirect ? [{ elem: 'funcref' as const, limits: { min: this.table.length + 1, max: this.table.length + 1 } }] : [];
-    meta.tables.push(...tables);
 
     const exports: WasmModule['exports'] = [
       { name: 'memory', kind: 'memory', index: 0 },
@@ -315,25 +287,13 @@ export class ProgramLower {
       const n = this.exportName(f.sym);
       if (n) exports.push({ name: n, kind: 'func', index: this.funcIndex.get(f.sym)! });
     }
-    const module: WasmModule = {
-      tags: [],
-      types: this.types,
-      imports: imports.map(i => ({ module: i.module, name: i.name, desc: { kind: 'func' as const, type: i.type } })),
-      funcs,
-      tables,
+    const module = describeModule(this.ir, {
+      names: this.fnNames, debugNames: names, types: this.types, imports, funcs, globals, exports,
       mems: [{ limits: { min: memPages } }],
-      globals,
-      exports,
-      start: null,
-      elems: this.table.length
-        ? [{ type: 'funcref', mode: 'active', table: 0, offset: [{ op: 'i32.const', value: 1 }], init: this.table.map(fi => [{ op: 'ref.func', x: fi }]) }]
-        : [],
-      dataCount: null,
-      codes: [],
-      datas: segments(bytes, DATA_BASE).map(d => ({ mode: 'active' as const, memory: 0, offset: [{ op: 'i32.const' as const, value: d.offset }], bytes: d.bytes })),
-      names: new Map(names.map((n, i) => [i, n] as const)),
-      customs: [],
-    };
+      table: this.table, tableBase: this.table.length || this.indirect ? 1 : 0,
+      datas: segments(bytes, DATA_BASE).map(d => ({ at: d.offset, bytes: d.bytes })),
+    });
+    this.ir.meta.stackPointer = G_SP;
     return { module, ir: this.ir, features: WASM2, addresses: this.addr, addressedInData: this.addressedInData, tableFunctions: [...this.table], stackTop, dataEnd };
   }
 

@@ -1,4 +1,4 @@
-// conversions.test.ts — runtime/conversions.rtq (CTK-JS-003 design-doc/01 §5.4) against the host: NumberToString
+// conversions.test.ts — runtime/conversions-*.rtq (CTK-JS-003 design-doc/01 §5.4) against the host: NumberToString
 // against String(x); StringToNumber against Number(s), ParseFloat against parseFloat, ParseInt against parseInt;
 // Float64Pow against node 22.23.5's Math.pow, recorded in pow-node22.ts (the host may be newer). Grids of hand cases, then seeded random doubles (random bit patterns, integers, short decimals),
 // on mid's interpreter (a sample), WebAssembly (more) and native code (a sample, through probes that return a hash of
@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
 import type { HeapView } from '../src/index.ts';
 import { imageModule, onInterpreter, onWasm, place } from './image-harness.ts';
 import type { ImageModule, Running } from './image-harness.ts';
@@ -77,7 +77,7 @@ function nativeCalls(x: ImageModule, calls: [fn: string, args: ('f64' | 'i32')[]
   buildRuntime(dir);
   const host = buildHost(dir);
   const so = join(dir, `conversions-${process.pid}.so`);
-  compileToSo({ module: x.shell, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
+  compileToSo({ module: x.module, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
   const name = (n: string) => `x${Buffer.from(n).toString('hex')}`;
   const lines = [`instantiate 0 ${so}`];
   for (const [fn, types, values] of calls) lines.push(`invoke 0 ${name(fn)} ${values.map((v, k) => (types[k] === 'f64' ? bitsOf(v) : BigInt.asUintN(64, BigInt(v))).toString(16)).join(' ')}`);

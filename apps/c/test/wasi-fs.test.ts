@@ -5,6 +5,7 @@
 // every engine must refuse them (ENOTCAPABLE, 76, where the host decides the errno) and leave what is outside alone.
 // The C library's use of the calls is tested by test/libc/files.c and posix.c on every engine.
 
+import { outputText, memFS } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -15,10 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
-import { memFS } from '@go-go-golems/ctk-wasm/wasi';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 import { loadDir, saveDir } from '../src/run/memdir.ts';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'fs', 'escape.c');
@@ -72,7 +72,7 @@ int main(void) {
   return remove("d/e/b.bin") || rename("a.txt", "z.txt");
 }`;
   const prog = compileProgram([{ path: '/m.c', text: src }], { ...hosted([]) }).program;
-  const r = runWasi(prog, { fs });
+  const r = outputText(runWasi(prog, { fs }), 'latin1');
   assert.equal(r.code, 0);
   assert.deepEqual(Object.fromEntries([...fs.files()].map(([k, v]) => [k, new TextDecoder().decode(v)])), { 'd/out.txt': 'alpha!', 'z.txt': 'alpha' });
   // a host directory through a MemFS and back (memdir.ts)
@@ -160,7 +160,7 @@ test('the native host refuses paths that leave its directory, symbolic links inc
     const host = buildWasiHost();
     const so = join(work, 'escape.so');
     compileNative(prog, so);
-    const r = runNative(host, so, ['escape', 'link'], { dir: root });
+    const r = outputText(runNative(host, so, ['escape', 'link'], { dir: root }), 'latin1');
     assert.equal(r.stderr, '');
     assert.equal(r.stdout, expected(true));
     untouched(work, root);

@@ -1,4 +1,4 @@
-// regexp-harness.ts — the regular-expression engine (runtime/regexp.rtq, CTK-JS-006 design-doc/01 §5.1) against node's
+// regexp-harness.ts — the regular-expression engine (runtime/regexp-pattern.rtq, CTK-JS-006 design-doc/01 §5.1) against node's
 // own RegExp. A case is a pattern, its flags, and subjects each with the start positions to try. The cases go into a
 // program's image; a test driver in rtq (DRIVER below) compiles each pattern with RegExpCompile and runs
 // RegExpExecRaw from every start, printing one line per subject through WASI; the module runs on mid's interpreter,
@@ -201,7 +201,7 @@ export function regexpProgram(cases: Case[], gc: GcOptions = {}): WholeProgram {
   const list = image.fixedArray(
     cases.map(c => image.fixedArray([image.string(c.pattern), image.string(c.flags), ...c.subjects.flatMap(s => [image.string(s.s), image.fixedArray(s.starts.map(p => image.number(p)))])])),
   );
-  m.define('_start', [], [], rt => {
+  m.builtin('_start', [], [], rt => {
     rt.call('RegExpTestDriver', rt.taggedConst(list));
     rt.ret();
   });
@@ -213,11 +213,11 @@ export function regexpProgram(cases: Case[], gc: GcOptions = {}): WholeProgram {
   m.memory.rootStack = { base, size: ROOT_STACK_BYTES };
   m.memory.start = base + ROOT_STACK_BYTES;
   m.memory.pages = Math.ceil((m.memory.start + (16 << 20)) / 65536);
-  const { ir, shell, names } = m.finish();
+  const { ir, module: shell, names, features } = m.finish();
   keepRoots(ir, m);
   ir.apply(tk.std.verifySSA);
   removeDeadFunctions(shell, ir);
-  return { ir, shell, names, module: m, image } as unknown as WholeProgram;
+  return { ir, module: shell, features, names, runtime: m, image } as unknown as WholeProgram;
 }
 
 /** the cases on an engine: the mismatches against node, each described */

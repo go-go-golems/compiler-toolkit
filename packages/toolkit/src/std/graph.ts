@@ -6,7 +6,8 @@
 // are its blocks).
 
 import { TkError, describe } from '../diag.ts';
-import type { Block, Fn, GraphView, Value } from '../ir.ts';
+import type { Block, Fn, GraphView } from '../function.ts';
+import type { Value } from '../value.ts';
 import type { AnyValue, Val } from '../types.ts';
 
 /** a function, or a view; a view's entry defaults to its first node */

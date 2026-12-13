@@ -42,7 +42,7 @@
 //   stmt.ts      statements and local initializers
 //   sjlj.ts      setjmp and longjmp: which functions may unwind, the pads, the setjmp sites
 
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Sym, TUnit } from '../sema/tast.ts';
 import { single } from '../link/link.ts';
 import type { Program } from '../link/link.ts';

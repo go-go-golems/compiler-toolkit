@@ -8,8 +8,10 @@
 
 import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
-import { IR, Value, makeBuilder } from './ir.ts';
-import type { Fn } from './ir.ts';
+import { IR } from './ir.ts';
+import { Value } from './value.ts';
+import { makeBuilder } from './cursor.ts';
+import type { Fn } from './function.ts';
 import { withBy } from './context.ts';
 import type { BuilderOf, Shape, Val } from './types.ts';
 

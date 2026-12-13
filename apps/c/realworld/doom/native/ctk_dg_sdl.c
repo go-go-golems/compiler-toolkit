@@ -1,5 +1,5 @@
-// ctk_dg_sdl.c — the import module `ctk_dg` (doomgeneric_ctk.c's contract) on SDL2, for apps/wasm's native WASI host:
-// linked with apps/wasm/src/native/wasi-host.c it makes `ctkc-doom`, which plays ctk-c's Doom compiled to x86-64 in a window.
+// ctk_dg_sdl.c — the import module `ctk_dg` (doomgeneric_ctk.c's contract) on SDL2, for ctk-run's native WASI host:
+// linked with packages/run/src/native/wasi-host.c it makes `ctkc-doom`, which plays ctk-c's Doom compiled to x86-64 in a window.
 // Only this host links SDL; the module is the same one the browser and the PicoCalc run.
 //
 //   ctkc-doom --dir DIR doom.so doom [-iwad freedoom1.wad] [-warp 1 1] [-skill 3] [-timedemo demo1] …

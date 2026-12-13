@@ -1,7 +1,8 @@
 import type { AnyValue, Block as TkBlock, Fn } from '@go-go-golems/compiler-toolkit';
 import { Image } from '../image.ts';
 import type { LiteralValue } from '../program.ts';
-import { ELEMENTS_KIND, isSmiNumber, root } from '../rtq/heap.ts';
+import { ELEMENTS_KIND, root } from '../rtq/representation.ts';
+import { isSmiNumber } from '../rtq/heap.ts';
 
 type V = AnyValue;
 type Block = TkBlock<any>;

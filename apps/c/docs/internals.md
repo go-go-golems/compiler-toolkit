@@ -194,7 +194,7 @@ transformation (`optimizerBisection`, read by the CLI, the real-world harness an
 step that made each value: `created by lower`, `inline: moved to …`, `gvn: replaced by …`. The targets each begin with `legalizeMid`: `ptr` becomes `i32`, symbols become constants, and
 frames are laid out on the shadow stack. Then:
 
-- **Wasm** (`wasmBinary` in `src/index.ts`; ctk-backend's `wasm/pipeline.ts`): irreducible regions are made
+- **Wasm** (`wasmBinary` in `@go-go-golems/ctk-backend/wasm`; ctk-backend's `wasm/pipeline.ts`): irreducible regions are made
   reducible, values stackified, locals assigned by the register allocator and control flow structured (Ramsey's
   "Beyond Relooper"); the trees are emitted and the module encoded, with a `name` section of the C names.
 - **Native code** ([`packages/backend`](../../../packages/backend)): `compileMid` for x86-64 and AArch64 and

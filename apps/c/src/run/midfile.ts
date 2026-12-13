@@ -6,8 +6,8 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { WASM2, readMid, writeMid } from '@go-go-golems/ctk-mid';
-import { decode, translate, validate } from '@go-go-golems/ctk-wasm';
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
+import { compile } from '@go-go-golems/ctk-wasm';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 
 /** write a program to `path` */
 export function writeProgram(path: string, p: MidProgram): void {
@@ -16,11 +16,7 @@ export function writeProgram(path: string, p: MidProgram): void {
 
 /** read a program written by writeProgram, or a Wasm binary (a path ending in .wasm) */
 export function readProgram(path: string): MidProgram {
-  if (path.endsWith('.wasm')) {
-    const module = decode(new Uint8Array(readFileSync(path)), { features: WASM2 });
-    validate(module, WASM2);
-    return { module, ir: translate(module, WASM2), features: WASM2 };
-  }
+  if (path.endsWith('.wasm')) return compile(new Uint8Array(readFileSync(path)), WASM2);
   const { module, ir } = readMid(readFileSync(path, 'utf8'));
   return { module, ir, features: WASM2 };
 }

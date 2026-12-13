@@ -7,11 +7,10 @@
 import { EmuRuntime, P4_LAYOUT, Trap32, compileRv32Mid, stubF64Helpers } from '@go-go-golems/ctk-backend/rv32';
 import type { CompileRv32Options, EmuLayout, Instance32 } from '@go-go-golems/ctk-backend/rv32';
 import { CycleModel, P4_V1 } from '@go-go-golems/rv32';
-import type { FuncType } from '@go-go-golems/ctk-mid';
-import { TRAP_EXIT, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
-import { profileFuncs, profileOf } from '@go-go-golems/ctk-wasm/run/profile';
-import type { MidProgram } from '@go-go-golems/ctk-wasm';
-import type { WasiOptions, WasiResult } from '@go-go-golems/ctk-wasm/wasi';
+import type { FuncType, MidProgram } from '@go-go-golems/ctk-mid';
+import { TRAP_EXIT, WasiExit, wasiHost, commandOutput } from '@go-go-golems/ctk-run/wasi';
+import { profileFuncs, profileOf } from '@go-go-golems/ctk-run/profile';
+import type { WasiOptions, WasiResult } from '@go-go-golems/ctk-run/wasi';
 
 /** the board's map as CTK-007's model scripts have it: code in PSRAM (the firmware's code arena), memories in PSRAM */
 export const BOARD_LAYOUT: EmuLayout = { ...P4_LAYOUT, code: [0x4b000000, 0x4c000000], mems: [0x48000000, 0x4b000000] };
@@ -41,22 +40,8 @@ export interface Rv32EmuResult extends WasiResult {
 export function runRv32Emu(prog: MidProgram, opts: Rv32EmuOptions = {}): Rv32EmuResult {
   // the backend optimizes and legalizes the module in place: it gets a copy, the program stays as it is
   const out = compileRv32Mid(prog.module, prog.ir.clone(), opts.compile);
-  let stdout = '';
-  let stderr = '';
-  const latin1 = (b: Uint8Array) => {
-    let s = '';
-    for (const c of b) s += String.fromCharCode(c);
-    return s;
-  };
-  const host = wasiHost({
-    ...opts,
-    write:
-      opts.write ??
-      ((fd, b) => {
-        if (fd === 1) stdout += latin1(b);
-        else stderr += latin1(b);
-      }),
-  });
+  const output = commandOutput(opts.write);
+  const host = wasiHost({ ...opts, write: output.write });
   const rt = new EmuRuntime({ checks: opts.checks ?? !opts.model, layout: opts.model ? BOARD_LAYOUT : undefined });
   if (opts.stepLimit) rt.stepLimit = opts.stepLimit;
   let cm: CycleModel | null = null;
@@ -97,10 +82,9 @@ export function runRv32Emu(prog: MidProgram, opts: Rv32EmuOptions = {}): Rv32Emu
     if (x instanceof WasiExit) code = x.code;
     else if (x instanceof Trap32) {
       const msg = `wasm trap: ${x.message}\n`;
-      if (opts.write) opts.write(2, new TextEncoder().encode(msg));
-      else stderr += msg;
-      return { code: TRAP_EXIT, trap: x.message, stdout, stderr, codeBytes, ...counts(), ...profile() };
+      output.write(2, new TextEncoder().encode(msg));
+      return { code: TRAP_EXIT, trap: x.message, ...output.bytes(), codeBytes, ...counts(), ...profile() };
     } else throw x;
   }
-  return { code, stdout, stderr, codeBytes, ...counts(), ...profile() };
+  return { code, ...output.bytes(), codeBytes, ...counts(), ...profile() };
 }

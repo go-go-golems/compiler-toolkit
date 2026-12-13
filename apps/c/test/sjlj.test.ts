@@ -6,6 +6,7 @@
 // lost.c and unset.c end with the host's trap line, CTK-018). Then what ctk-c refuses,
 // and what the may-unwind analysis does to a module.
 
+import { outputText } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -17,9 +18,9 @@ import { CError, compileProgram } from '../src/index.ts';
 import { hosted as withLibc } from '../libc/library.ts';
 import type { CompileOptions, Lowered } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 import { formatRun, testArgs, testStdin } from './libc-format.ts';
 import { G_JTOK } from '../src/lower/layout.ts';
 
@@ -42,11 +43,11 @@ const compiled = (p: string) => {
 for (const p of programs) {
   const file = join(dir, p);
   test(`interp: ${p}`, () => {
-    const res = runWasi(compiled(p), { args: testArgs(file), stdin: testStdin(file) });
+    const res = outputText(runWasi(compiled(p), { args: testArgs(file), stdin: testStdin(file) }), 'latin1');
     assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
   });
   test(`rv32emu: ${p}`, () => {
-    const res = runRv32Emu(compiled(p), { args: testArgs(file), stdin: testStdin(file) });
+    const res = outputText(runRv32Emu(compiled(p), { args: testArgs(file), stdin: testStdin(file) }), 'latin1');
     assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
   });
 }
@@ -70,7 +71,7 @@ test('native: the setjmp programs', { skip: nativeSkip }, async t => {
         const file = join(dir, p);
         const so = join(work, p.replace(/\.c$/, '.so'));
         compileNative(compiled(p), so);
-        const res = runNative(host, so, testArgs(file), { stdin: testStdin(file) });
+        const res = outputText(runNative(host, so, testArgs(file), { stdin: testStdin(file) }), 'latin1');
         assert.equal(res.signal, null);
         assert.equal(formatRun(res.stdout, res.stderr, res.code), expected(file));
       });

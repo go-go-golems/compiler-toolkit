@@ -3,7 +3,8 @@
 // one; and the trace has what the views show (every optimizer pass, the IR after the steps that changed a function)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compileProgram, wasmBinary } from '@go-go-golems/ctk-c';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compileProgram } from '@go-go-golems/ctk-c';
 import { compileMid } from '@go-go-golems/ctk-backend';
 import { compileRv32Mid } from '@go-go-golems/ctk-backend/rv32';
 import { OPT_PASSES } from '@go-go-golems/ctk-mid';

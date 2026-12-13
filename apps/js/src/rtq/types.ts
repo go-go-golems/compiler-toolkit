@@ -7,7 +7,7 @@
 
 import type { MidType } from '@go-go-golems/ctk-mid';
 import type { ClassDecl } from './ast.ts';
-import type { Tagging } from './heap.ts';
+import type { Tagging } from './representation.ts';
 
 export const MACHINE_NAMES = ['int32', 'uint32', 'int64', 'uint64', 'float64', 'bool', 'intptr', 'RawPtr', 'uint8', 'uint16', 'void', 'never'] as const;
 /** the machine types that only a field can have (a character of a string, a byte): loading one gives an int32, storing
@@ -20,6 +20,7 @@ export interface MachineType {
   name: MachineName;
 }
 export interface ClassType {
+  readonly layouts: Map<Tagging, ClassLayout>;
   kind: 'class';
   name: string;
   parent: ClassType | null;
@@ -150,9 +151,21 @@ export interface IndexedLayout {
   type: Type;
 }
 
+export interface ClassLayout {
+  offsets: Map<string, number>;
+  size: number;
+  indexed: IndexedLayout | null;
+}
+
 /** each field's offset in an object of class c, the inherited ones first, each aligned to its size; and the size (for
  * a class with an indexed field, the size of the header: an object is `size + length × elementSize`, rounded up to 8) */
-export function layout(c: ClassType, tagging: Tagging): { offsets: Map<string, number>; size: number; indexed: IndexedLayout | null } {
+export function layout(c: ClassType, tagging: Tagging): ClassLayout {
+  let result = c.layouts.get(tagging);
+  if (!result) c.layouts.set(tagging, result = computeLayout(c, tagging));
+  return result;
+}
+
+function computeLayout(c: ClassType, tagging: Tagging): ClassLayout {
   const offsets = new Map<string, number>();
   let at = 0;
   let indexed: { name: string; length: string; type: Type } | null = null;
@@ -175,3 +188,10 @@ export function layout(c: ClassType, tagging: Tagging): { offsets: Map<string, n
 /** the bytes an object of a class with `length` elements takes: 8-aligned */
 export const objectSize = (l: { size: number; indexed: IndexedLayout | null }, length = 0): number =>
   Math.ceil((l.size + (l.indexed ? length * l.indexed.elementSize : 0)) / 8) * 8;
+
+export function offsetOf(cls: ClassType, field: string, tagging: Tagging): number {
+  const l = layout(cls, tagging);
+  const at = l.offsets.get(field) ?? (l.indexed?.name === field ? l.indexed.offset : undefined);
+  if (at === undefined) throw new Error(`class ${cls.name} has no field ${field}`);
+  return at;
+}

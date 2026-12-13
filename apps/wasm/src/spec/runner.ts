@@ -20,9 +20,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { join } from 'node:path';
 import { CompileError, UnsupportedError, WASM1, WASM2, WASM3, Trap, WasmException, isNaN32, isNaN64, fromLanes, isV128, lanes, LEGALIZATIONS, Mid, verifyMid } from '@go-go-golems/ctk-mid';
-import type { Features, Lane, Shape, V128 } from '@go-go-golems/ctk-mid';
-import { ExternRef, Global, LinkError, Memory, Table, compile, hostFunc, instantiate } from '../runtime.ts';
-import type { Compiled, Extern, Instance } from '../runtime.ts';
+import type { Features, Lane, Shape, V128, MidProgram } from '@go-go-golems/ctk-mid';
+import { compile } from '../compile.ts';
+import { ExternRef, Global, LinkError, Memory, Table, hostFunc, instantiate } from '@go-go-golems/ctk-run';
+import type { Extern, Instance } from '@go-go-golems/ctk-run';
 import { specDir as v12Dir } from './data.ts';
 import { EH_DATA, ehDir } from './ehdata.ts';
 import { readModule } from './modules.ts';
@@ -230,7 +231,7 @@ export interface RunOptions {
   /** legalizations (mid's legalize.ts) to apply to every module before it runs, so the interpreter checks them */
   legalize?: readonly string[];
   /** how a module is compiled: runtime.ts's compile (the IR interpreter) unless an engine gives its own */
-  compile?: (bytes: Uint8Array, features: Features) => Compiled;
+  compile?: (bytes: Uint8Array, features: Features) => MidProgram;
   /** the directory of the script and its modules (default: the suite's, specDir) */
   dir?: string;
   /** run every valid module after Wasm → mid → Wasm (the structurizer's round trip, spec/modules.ts) */

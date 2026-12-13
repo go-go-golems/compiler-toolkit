@@ -10,8 +10,7 @@
 // the caller-saved registers), and the back edge passing all 24 to the loop header.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compile } from '../src/runtime.ts';
-import { compileWasm } from '../src/compile.ts';
+import { compile, compileWasm } from '../src/compile.ts';
 import { I, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';
 import { compileRv32Image } from '../src/rv32/compile.ts';

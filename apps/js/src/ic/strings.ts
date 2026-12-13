@@ -1,5 +1,5 @@
 import { fieldOffset } from '../rtq/classes.ts';
-import { root } from '../rtq/heap.ts';
+import { root } from '../rtq/representation.ts';
 import type { Rt } from '../rtq/lib.ts';
 import type { B, IcContext, V } from './context.ts';
 import { range } from './context.ts';

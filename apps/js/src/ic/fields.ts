@@ -1,6 +1,6 @@
 import { fieldOffset } from '../rtq/classes.ts';
 import { tagged, writeBarrier } from '../rtq/gc.ts';
-import { HEAP_NUMBER_MAP } from '../rtq/heap.ts';
+import { HEAP_NUMBER_MAP } from '../rtq/representation.ts';
 import type { Rt } from '../rtq/lib.ts';
 import type { B, IcContext, StoredValue, V } from './context.ts';
 import { epochNow, objects, smiOf } from './context.ts';

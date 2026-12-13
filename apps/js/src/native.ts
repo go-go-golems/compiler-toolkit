@@ -1,5 +1,5 @@
 // native.ts — compiled functions as native code of this machine: mid through ctk-backend to assembler text, the system C
-// compiler to a shared object (apps/wasm's native/build.ts), loaded and called by apps/wasm's spec host over its line
+// compiler to a shared object (ctk-run's native/build.ts), loaded and called by apps/wasm's spec host over its line
 // protocol (`instantiate <id> <path>`, `invoke <id> <hex name> <hex bits>…`, `get <id> <hex name>`). Needs a C compiler;
 // x86-64 or AArch64.
 //
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { MidIR, MidType, WasmModule } from '@go-go-golems/ctk-mid';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
 
 /** a native trap: the host's message, and the reason compiled code recorded in its global `abort` (0: none) */
 export class NativeTrap extends Error {
@@ -58,13 +58,13 @@ export const NATIVE_DIR = join(tmpdir(), `ctk-js-native-${createHash('sha256').u
 
 /** Build a module as a shared object (the runtime and the host are built in `dir` once) and instantiate it in a host
  * process. */
-export function nativeInstance(mod: { shell: WasmModule; ir: ModuleOf<MidIR> }, dir: string = NATIVE_DIR): NativeInstance {
+export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> }, dir: string = NATIVE_DIR): NativeInstance {
   mkdirSync(dir, { recursive: true });
   buildRuntime(dir);
   const host = buildHost(dir);
   const work = mkdtempSync(join(tmpdir(), 'ctk-js-host-'));
   const so = join(work, 'program.so');
-  compileToSo({ module: mod.shell, ir: mod.ir.clone() }, so, dir, { target: hostTarget() });
+  compileToSo({ module: mod.module, ir: mod.ir.clone() }, so, dir, { target: hostTarget() });
   const req = join(work, 'req');
   const resp = join(work, 'resp');
   const made = spawnSync('mkfifo', [req, resp], { encoding: 'utf8' });

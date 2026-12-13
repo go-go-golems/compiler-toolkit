@@ -21,7 +21,8 @@ import { report } from '../realworld/report.ts';
 import { classifyCompileError } from '../realworld/classify.ts';
 import { judge, runTask } from '../realworld/run.ts';
 import type { Project } from '../realworld/manifest.ts';
-import { compileProgram, wasmBinary } from '../src/index.ts';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compileProgram } from '../src/index.ts';
 import { writeProgram } from '../src/run/midfile.ts';
 import { hosted } from '../libc/library.ts';
 

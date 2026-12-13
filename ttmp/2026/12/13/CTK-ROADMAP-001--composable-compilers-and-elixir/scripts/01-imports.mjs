@@ -34,13 +34,9 @@ function cycles() {
 }
 
 console.log('TypeScript files', graph.size)
-for (const entry of ['index.ts', 'browser.ts', 'whole.ts', 'rtq/check.ts']) {
+for (const entry of ['index.ts', 'browser.ts', 'whole/link.ts', 'rtq/check.ts']) {
   const set = reach(entry)
   console.log(entry, set.size, 'local files')
   for (const file of set) if (hosts.get(file).length) console.log(' ', file, ...hosts.get(file))
 }
-cycles()
-console.log('Simulation only. Omit checker dependencies on heap and extern implementations.')
-for (const dep of ['rtq/heap.ts', 'rtq/externs.ts']) graph.get('rtq/check.ts').delete(dep)
-console.log('rtq/check.ts', reach('rtq/check.ts').size, 'local files')
 cycles()

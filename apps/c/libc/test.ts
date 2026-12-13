@@ -10,12 +10,13 @@
 // on an engine, `<engine>/<test>` keyed by the engine; GATED_ITEMS runs only those (each test compiled once for every
 // engine that wants it), GATED_RESULTS gets a line per run as it ends; --list-items prints the items.
 //
-// Engines: native (x86-64, apps/wasm's native WASI host) by default; interp (mid's interpreter) and rv32emu only when asked.
+// Engines: native (x86-64, ctk-run's native WASI host) by default; interp (mid's interpreter) and rv32emu only when asked.
 // How each test runs: its arguments, its environment, an empty directory as its "/" when it uses files. Its link
 // options: `-l` libraries are in ctk-c's default set already; `-Wl,--export=F` with an entry point other than _start
 // (`invoke`) is a start unit that calls F; `--stack-first` and `--initial-memory` have no ctk-c equivalent (ctk-c's
 // memory starts with the data, then the stack: noted in the result).
 
+import { outputText, memFS } from '@go-go-golems/ctk-run/wasi';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,9 +24,8 @@ import { Items, printItems } from '@go-go-golems/ctk-wasm/items';
 import { compileProgram, CError } from '../src/index.ts';
 import type { SourceFile } from '../src/index.ts';
 import { fileResolver } from '../src/front/resolve.ts';
-import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-wasm/run/native';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
-import { memFS } from '@go-go-golems/ctk-wasm/wasi';
+import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
 import { LIBC_TEST, sourceDir, WASI_LIBC } from './fetch.ts';
 import { LIBC_BUILD_DIR } from './members.ts';
@@ -136,11 +136,11 @@ function main(argv: string[]): number {
           const so = join(work, t.name.replace(/\.wasm$/, '.so'));
           compileNative(prog, so);
           const dir = t.fs ? mkdtempSync(join(work, 'fs-')) : undefined;
-          const r = runNative(host!, so, args, { dir, env: t.env, timeout: 20000 });
+          const r = outputText(runNative(host!, so, args, { dir, env: t.env, timeout: 20000 }), 'latin1');
           (code = r.code), (out = r.stdout + r.stderr), (signal = r.signal);
         } else {
           const opts = { args, env: t.env ?? [], fs: t.fs ? memFS() : undefined, write: undefined };
-          const r = engine === 'rv32emu' ? runRv32Emu(prog, opts) : runWasi(prog, opts);
+          const r = engine === 'rv32emu' ? outputText(runRv32Emu(prog, opts), 'latin1') : outputText(runWasi(prog, opts), 'latin1');
           (code = r.code), (out = r.stdout + r.stderr);
         }
         const pass = code === 0 && !signal && (!t.pass || new RegExp(t.pass).test(out));

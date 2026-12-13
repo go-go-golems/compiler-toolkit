@@ -62,3 +62,5 @@ export * from './opt/gcroots.ts';
 export * from './instrument/profile.ts';
 export * from './spec/specialize.ts';
 export * from './spec/check.ts';
+export * from './program.ts';
+export * from './control.ts';

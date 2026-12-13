@@ -1,0 +1,22 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 61-program.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/61-program.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree e3b8d7566f4629dd (HEAD 32d68ef + changes): 4 demands, 4 items before listing
+  required    test/packages/run                   x64
+  required    typecheck/packages/run              x64
+  required    task/program-c                      x64
+  required    task/program-js                     x64
+  --suites leaves out qjs/corpus, test/apps/c, test/apps/js, test/apps/qjs, test/apps/wasm, test/apps/workbench, and 3 more: the tests of what you changed; add them, or use --also
+  test/tools/gate: named in --suites, but test does not take it for this change (the event table)
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/packages/run)
+submitted r1: test main: 5 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.1 s
+[1:00] r1: 4 of 5 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test main (r1) on tree e3b8d7566f4629dd after 1:17: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run,typecheck/packages/run,task/program-c,task/program-js,test/tools/gate: part of test's plan
+  (judged by the expectations it was submitted with, config 288683ad0191; this checkout is tree 5cfeeebe26b9878d)
+pass  test/packages/run @x64               laptop    checks-off 3, checks-on 3
+pass  typecheck/packages/run @x64          laptop    ok 1
+pass  task/program-c @x64                  laptop    checks-off 33, checks-on 33
+pass  task/program-js @x64                 laptop    checks-off 35, checks-on 35
+exit=0

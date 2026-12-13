@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
-import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-wasm/native';
+import { buildHost, buildRuntime, compileToSo, hostTarget } from '@go-go-golems/ctk-run/native';
 import { compileWhole, importProgram, runWhole, translate } from '../src/index.ts';
 import type { WholeEngine } from '../src/index.ts';
 import { ATTR } from '../src/image.ts';
@@ -130,7 +130,7 @@ function nativeCalls(x: ImageModule, calls: [fn: string, args: number[]][]): big
   buildRuntime(dir);
   const host = buildHost(dir);
   const so = join(dir, `math-${process.pid}.so`);
-  compileToSo({ module: x.shell, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
+  compileToSo({ module: x.module, ir: x.ir.clone() }, so, dir, { target: hostTarget() });
   const name = (n: string) => `x${Buffer.from(n).toString('hex')}`;
   const lines = [`instantiate 0 ${so}`];
   for (const [fn, args] of calls) {

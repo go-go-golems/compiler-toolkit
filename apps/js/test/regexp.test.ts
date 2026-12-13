@@ -1,4 +1,4 @@
-// regexp.test.ts — the regular-expression engine of runtime/regexp.rtq (CTK-JS-006 design-doc/01 §5.1, §7.1–7.3)
+// regexp.test.ts — the regular-expression engine of runtime/regexp-pattern.rtq (CTK-JS-006 design-doc/01 §5.1, §7.1–7.3)
 // differentially against node's RegExp, at the level of RegExpCompile and RegExpExecRaw: whether a pattern compiles
 // (else V8's message, or the refusal of §5.1.5), and for each subject and start position whether it matches and where
 // every capture starts and ends. The oracle is the pinned node 22.23.5 when it is installed (regexp-harness.ts ORACLE).

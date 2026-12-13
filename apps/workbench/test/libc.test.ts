@@ -2,9 +2,10 @@
 // the examples run on V8 with the same output from either; the pack holds every file a member reads
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compileProgram, wasmBinary } from '@go-go-golems/ctk-c';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compileProgram } from '@go-go-golems/ctk-c';
 import { hosted } from '@go-go-golems/ctk-c/libc';
-import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
+import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-run/wasi';
 import { buildLibcPack } from '../build/libc-pack.ts';
 import { gatherExamples } from '../build/projects.ts';
 import { ctkAdapter } from '../src/ctk.ts';

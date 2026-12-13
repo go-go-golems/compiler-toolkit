@@ -176,44 +176,7 @@ function collecting(ir: ModuleOf<MidIR>, collectors: string[]): (c: V) => boolea
 
 /** the values live after each call in `calls` (block-parameter SSA liveness, to a fixpoint over the blocks) */
 function liveAcross(fn: AnyFn, calls: Set<V>): Map<V, V[]> {
-  const blocks = fn.blocks as AnyBlock[];
-  const liveIn = new Map<AnyBlock, Set<V>>(blocks.map(b => [b, new Set<V>()]));
-  const scan = (b: AnyBlock, record: Map<V, V[]> | null): Set<V> => {
-    const live = new Set<V>();
-    for (const s of b.succs as AnyBlock[]) {
-      const params = new Set(s.params as V[]);
-      for (const x of liveIn.get(s)!) if (!params.has(x)) live.add(x);
-    }
-    const vs = b.values() as V[];
-    for (let i = vs.length - 1; i >= 0; i--) {
-      const v = vs[i];
-      if (v.kind === 'arg') break;
-      if (record && calls.has(v)) record.set(v, [...live].filter(x => x !== v));
-      live.delete(v);
-      for (const a of v.args as V[]) live.add(a);
-    }
-    return live;
-  };
-  // a worklist of blocks, last first; a block whose live-in grew queues its predecessors again (M4: not every block
-  // per round until nothing changes)
-  const work = [...blocks].reverse();
-  const queued = new Set(work);
-  for (let i = 0; i < work.length; i++) {
-    const b = work[i];
-    queued.delete(b);
-    const now = scan(b, null);
-    const old = liveIn.get(b)!;
-    if (now.size === old.size && [...now].every(x => old.has(x))) continue;
-    liveIn.set(b, now);
-    for (const p of b.preds as AnyBlock[])
-      if (!queued.has(p)) {
-        queued.add(p);
-        work.push(p);
-      }
-  }
-  const out = new Map<V, V[]>();
-  for (const b of blocks) scan(b, out);
-  return out;
+  return tk.std.liveness(fn, { coverage: 'all' }).across(calls);
 }
 
 /**
@@ -607,21 +570,7 @@ function repairUses(fn: AnyFn, reloads: Map<V, V[]>): void {
       if (!defs.has(blk)) return s.readVar(k, blk);
       let v = entryValues.get(blk);
       if (v) return s.resolve(v);
-      const edges = s.incoming.get(blk)!;
-      const preds = new Set(edges.map(e => e.t.block as AnyBlock));
-      if (preds.size === 1) v = s.readVar(k, [...preds][0]);
-      else {
-        const p = s.newVarParam(blk, k);
-        entryValues.set(blk, p);
-        s.incompleteSet.add(p);
-        for (const e of edges) {
-          const a = s.readVar(k, e.t.block as AnyBlock);
-          const edge = e.t.edges[e.k];
-          e.t.setEdge(e.k, blk.to(...edge.args, a));
-        }
-        s.incompleteSet.delete(p);
-        v = s.tryRemoveTrivial(p);
-      }
+      v = s.readIncoming(k, blk, p => entryValues.set(blk, p));
       entryValues.set(blk, v);
       return v;
     };

@@ -7,8 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compile } from '../src/runtime.ts';
-import { compileWasm } from '../src/compile.ts';
+import { compile, compileWasm } from '../src/compile.ts';
 import { compileRv32Image } from '../src/rv32/compile.ts';
 import { EmuRuntime } from '@go-go-golems/ctk-backend/rv32';
 import { I, wasm } from './asm.ts';

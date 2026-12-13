@@ -301,3 +301,25 @@ test('parameters type the body, inspection and rebinding', () => {
     tk.graph('example').node('source', () => '').stageNamed('sorce');
   }
 });
+
+test('variable numbering and entry policy', () => {
+  const ir = tk.ir('locals').use(tk.frag.edges);
+  ir.module().fn('id', ['x'], (b, x) => {
+    const s = tk.std.ssaBuilder(b, { parameter: (w, block) => w.params(block, 1)[0], initial: () => x });
+    const v = s.readVar(0, b.entry);
+    expect<Equal<typeof v, ValueOf<typeof ir>>>();
+    if (false) {
+      const live = tk.std.liveness(b.fn, { coverage: 'all' });
+      expect<Equal<ReturnType<typeof live.liveIn>, AnyValue[]>>();
+      // @ts-expect-error the selected points are values
+      live.across(new Set([b.entry]));
+    }
+    if (false) {
+      // @ts-expect-error variables are numbered
+      s.writeVar('x', b.entry, x);
+      // @ts-expect-error initial value must be an IR value
+      tk.std.ssaBuilder(b, { parameter: () => x, initial: () => 0 });
+    }
+    b.ret(v);
+  });
+});

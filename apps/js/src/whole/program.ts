@@ -1,7 +1,7 @@
 import type { Loc, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import type { MidIR, WasmModule } from '@go-go-golems/ctk-mid';
+import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Image } from '../image.ts';
-import type { RuntimeModule } from '../rtq/lib.ts';
+import type { RuntimeModule } from '../rtq/module.ts';
 import type { GcOptions } from '../rtq/gc.ts';
 import type { ProfileMatch } from '../feedback.ts';
 import type { Profile } from '../profile.ts';
@@ -9,13 +9,11 @@ import type { PruneResult } from '../prune.ts';
 import type { TjsIR } from '../tjs.ts';
 
 // ---------------------------------------------------------------- the module
-export interface WholeProgram {
+export interface WholeProgram extends MidProgram {
   /** Static transformations selected before Mid optimization. */
   ssrSelections?: SsrSelections;
-  ir: ModuleOf<MidIR>;
-  shell: WasmModule;
   names: string[];
-  module: RuntimeModule;
+  runtime: RuntimeModule;
   image: Image;
   tjs: ModuleOf<TjsIR>;
   /** the program's functions: compiled, refused (and why), and named by closures without IR */
@@ -24,7 +22,7 @@ export interface WholeProgram {
   rejectedAt: Map<string, Loc | null>;
   withoutIR: string[];
   /** the profile compiled with, matched with the program's functions (null: none) */
-  profile: ProfileMatch | null;
+  feedback: ProfileMatch | null;
   /** the guards of speculated code, by their number in countBailouts's output */
   guards: GuardSite[];
   /** the OSR versions made, per function (CTK-JS-022; null without a profile, or with them off) */

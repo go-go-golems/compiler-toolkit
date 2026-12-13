@@ -6,8 +6,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { compileToSo } from '@go-go-golems/ctk-wasm/native';
-import { buildWasiHost } from '@go-go-golems/ctk-wasm/run/native';
+import { compileToSo, buildWasiHost } from '@go-go-golems/ctk-run/native';
 import type { StageOp } from './stages.ts';
 import type { WholeProgram } from './whole/program.ts';
 
@@ -50,7 +49,7 @@ export function nativeCalls(p: WholeProgram, expected: string, siteOf: (v: AnyVa
     const host = buildWasiHost(dir);
     const so = join(dir, 'program.so'), cg = join(dir, 'calls.cg');
     const sites = new Map<string, AnyValue>();
-    compileToSo({ module: p.shell, ir: p.ir.clone() }, so, dir, { x64CallSites: sites });
+    compileToSo({ module: p.module, ir: p.ir.clone() }, so, dir, { x64CallSites: sites });
     const code = readFileSync(so);
     const binary = createHash('sha256').update(code).digest('hex');
     const stdout = execFileSync('valgrind', ['--tool=callgrind', '--dump-instr=yes', '--dump-line=no', '--compress-pos=no',

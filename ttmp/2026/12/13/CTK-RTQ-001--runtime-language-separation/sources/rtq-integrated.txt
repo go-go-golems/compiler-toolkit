@@ -1,0 +1,35 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-rtq.local.ts -> ttmp/2026/12/13/CTK-RTQ-001--runtime-language-separation/gate/62-rtq.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 35f4e9c43d1d0f2c (HEAD 94542b6 + changes): 6 demands, 6 items before listing
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    rtq/terms                           x64
+  required    rtq/bindings                        x64
+  required    rtq/sources                         x64
+  required    rtq/collector                       x64
+  --suites leaves out test/apps/js, test/apps/scx, test/packages/backend, test/packages/mid, test/packages/run, test/tools/gate: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 6 items, expected about 2 min (configured times: no run of these suites measured yet)
+[1:00] r1: 4 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 4 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 4 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 4 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 5 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[6:00] r1: 5 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[7:00] r1: 5 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[8:00] r1: 5 of 6 items have an outcome; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test main (r1) on tree 35f4e9c43d1d0f2c after 8:29: 6 items, 6 run, 0 shared, 0 already proven
+  narrowed to --suites rtq/sources,rtq/collector,rtq/bindings,rtq/terms,typecheck/apps/js,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config 67568593c9b4; this checkout is tree bd397eb96f1d2272)
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  rtq/terms @x64                       laptop    ok 1
+pass  rtq/bindings @x64                    laptop    checks-off 2, checks-on 2
+FAIL  rtq/sources @x64                     laptop    checks-off 23, checks-on 22 (1 skipped)
+      rtq/sources/checks-on on laptop: 22 passed, expected at least 23, 1 skipped
+pass  rtq/collector @x64                   laptop    checks-off 68, checks-on 68
+ledger: 6 required items: 5 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     rtq/sources @x64  rtq/sources  [j6]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 rtq/sources@x64
+exit=1

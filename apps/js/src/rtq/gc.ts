@@ -25,11 +25,11 @@ import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { GC_ROOT, keepCollectorsCalled, keepGcRoots } from '@go-go-golems/ctk-mid';
 import type { GcRootsStats, MidIR } from '@go-go-golems/ctk-mid';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { checkedRuntime, classLayout, fieldOffset } from './classes.ts';
-import { LAYOUT, ROOT_ADDRESS } from './heap.ts';
-import { ABORT, GLOBAL, PAGE } from './lib.ts';
-import type { MemoryPlan, Rt, RuntimeModule } from './lib.ts';
-import { lineage } from './types.ts';
+import { LAYOUT, ROOT_ADDRESS } from './representation.ts';
+import { ABORT, GLOBAL, PAGE } from './globals.ts';
+import type { Rt } from './lib.ts';
+import type { MemoryPlan, RuntimeModule } from './module.ts';
+import { layout, lineage, offsetOf } from './types.ts';
 import type { ClassType } from './types.ts';
 
 type V = AnyValue;
@@ -119,7 +119,7 @@ export function finishGc(m: RuntimeModule): void {
   const defined = (n: string) => m.ir.fns.some(f => f.name === n);
   if (collects(m)) {
     layOut(m);
-    if (!defined(ROOT_STACK_OVERFLOW)) m.define(ROOT_STACK_OVERFLOW, [], [], rt => rt.abort(ABORT.rootStackOverflow));
+    if (!defined(ROOT_STACK_OVERFLOW)) m.builtin(ROOT_STACK_OVERFLOW, [], [], rt => rt.abort(ABORT.rootStackOverflow));
   }
   if (m.has(WRITE_BARRIER) && !defined(WRITE_BARRIER)) defineWriteBarrier(m);
   if (m.has(ALLOCATE_RAW_SLOW) && !defined(ALLOCATE_RAW_SLOW)) defineGrowingAllocator(m);
@@ -172,7 +172,7 @@ function layOut(m: RuntimeModule): void {
  * comparison otherwise). Always inlined (mid's `meta.alwaysInline`, CTK-JS-018 R4): a compare and a byte store, in
  * every caller whatever its size, the program's large functions included */
 function defineWriteBarrier(m: RuntimeModule): void {
-  m.define(WRITE_BARRIER, ['i32'], [], (rt, slot) => {
+  m.builtin(WRITE_BARRIER, ['i32'], [], (rt, slot) => {
     const g = m.memory.gc;
     const b = rt.b as unknown as B;
     if (g && g.cardCount) {
@@ -200,7 +200,7 @@ export function writeBarrier(rt: Rt, where: { addr: V; offset: number }): void {
  * grow memory by at least the shortfall and at least 1 MiB when it may grow, else abort */
 function defineGrowingAllocator(m: RuntimeModule): void {
   const grows = (m.memory.maxPages ?? m.memory.pages) > m.memory.pages;
-  m.define(ALLOCATE_RAW_SLOW, ['i32'], ['i32'], (rt, size) => {
+  m.builtin(ALLOCATE_RAW_SLOW, ['i32'], ['i32'], (rt, size) => {
     const b = rt.b as unknown as B;
     const top = b['global.get']({ global: GLOBAL.top, ty: 'i32' });
     const next = b['i32.add'](top, size);
@@ -257,14 +257,12 @@ interface ClassShape {
   object: boolean;
 }
 
-let shapes: ClassShape[] | null = null;
 /** every concrete class's shape, from the runtime's class declarations (runtime/*.rtq) */
-export function classShapes(): ClassShape[] {
-  if (shapes) return shapes;
+export function classShapes({ classes, tagging }: { classes: ReadonlyMap<string, ClassType>; tagging: RuntimeModule['tagging'] }): ClassShape[] {
   const out: ClassShape[] = [];
-  for (const c of checkedRuntime().classes.values()) {
+  for (const c of classes.values()) {
     if (c.types.own === null) continue;
-    const l = classLayout(c.name);
+    const l = layout(c, tagging);
     const taggedFields: number[] = [];
     for (const k of lineage(c)) for (const f of k.fields) if (f.type.kind === 'tagged') taggedFields.push(l.offsets.get(f.name)!);
     const ix = l.indexed;
@@ -273,14 +271,13 @@ export function classShapes(): ClassShape[] {
       type: c.types.own,
       tagged: taggedFields.sort((a, b) => a - b),
       size: l.size,
-      indexed: ix ? { offset: ix.offset, elementSize: ix.elementSize, length: fieldOffset(c.name, ix.length), tagged: ix.type.kind === 'tagged' } : null,
+      indexed: ix ? { offset: ix.offset, elementSize: ix.elementSize, length: offsetOf(c, ix.length, tagging), tagged: ix.type.kind === 'tagged' } : null,
       object: lineage(c).some((k: ClassType) => k.name === 'JSObject'),
     });
   }
-  return (shapes = out);
+  return out;
 }
 
-const mapField = (field: string) => fieldOffset('Map', field);
 
 /** the address (i32) of the map of the object at address a */
 function mapOf(rt: Rt, a: V): V {
@@ -293,7 +290,7 @@ function mapOf(rt: Rt, a: V): V {
 export function heapObjectSize(rt: Rt, a: V): V {
   const b = rt.b as unknown as B;
   const map = mapOf(rt, a);
-  const size = b['i32.load'](map, { offset: mapField('instanceSize'), align: 2 });
+  const size = b['i32.load'](map, { offset: rt.module.fieldOffset('Map', 'instanceSize'), align: 2 });
   const done = rt.label('size', ['i32']);
   const variable = rt.label('variable_size');
   const fixed = rt.label('fixed_size');
@@ -301,8 +298,8 @@ export function heapObjectSize(rt: Rt, a: V): V {
   rt.bind(fixed);
   rt.goto(done, size);
   rt.bind(variable);
-  const type = b['i32.load'](map, { offset: mapField('instanceType'), align: 2 });
-  for (const s of classShapes()) {
+  const type = b['i32.load'](map, { offset: rt.module.fieldOffset('Map', 'instanceType'), align: 2 });
+  for (const s of rt.module.shapes) {
     if (!s.indexed) continue;
     const no = rt.label(`not_${s.name}`);
     const yes = rt.label(s.name);
@@ -348,9 +345,9 @@ function forRange(rt: Rt, from: V, to: V, step: number, body: (at: V) => void): 
 export function visitTaggedFields(rt: Rt, a: V, visit: (slot: V) => void): void {
   const b = rt.b as unknown as B;
   const map = mapOf(rt, a);
-  const type = b['i32.load'](map, { offset: mapField('instanceType'), align: 2 });
+  const type = b['i32.load'](map, { offset: rt.module.fieldOffset('Map', 'instanceType'), align: 2 });
   const groups = new Map<string, ClassShape[]>();
-  for (const s of classShapes()) {
+  for (const s of rt.module.shapes) {
     const key = JSON.stringify([s.tagged, s.indexed?.tagged ? s.indexed : null, s.object ? s.size : null]);
     groups.set(key, [...(groups.get(key) ?? []), s]);
   }
@@ -369,7 +366,7 @@ export function visitTaggedFields(rt: Rt, a: V, visit: (slot: V) => void): void 
       forRange(rt, first, b['i32.add'](first, b['i32.shl'](n, rt.int32(3))), 8, visit);
     }
     if (s.object) {
-      const end = b['i32.add'](a, b['i32.load'](mapOf(rt, a), { offset: mapField('instanceSize'), align: 2 }));
+      const end = b['i32.add'](a, b['i32.load'](mapOf(rt, a), { offset: rt.module.fieldOffset('Map', 'instanceSize'), align: 2 }));
       forRange(rt, b['i32.add'](a, rt.int32(s.size)), end, 8, visit);
     }
     rt.goto(done);
@@ -414,7 +411,7 @@ export const GC_EXTERNS: Readonly<Record<string, Extern>> = {
   AddressToWord: (rt, [a]) => (rt.b as unknown as B)['i64.extend_i32_u'](a),
   ObjectAt: (rt, [a]) => rt.tagPointer(a),
   AddressOf: (rt, [o]) => (rt.b as unknown as B)['i32.sub'](rt.address(o), rt.int32(1)),
-  StringCharsAddress: (rt, [s]) => (rt.b as unknown as B)['i32.add'](rt.address(s), rt.int32(fieldOffset('SeqOneByteString', 'chars') - 1)),
+  StringCharsAddress: (rt, [s]) => (rt.b as unknown as B)['i32.add'](rt.address(s), rt.int32(rt.module.fieldOffset('SeqOneByteString', 'chars') - 1)),
   // the heap's globals
   HeapTop: g32('top'),
   SetHeapTop: s32('top'),

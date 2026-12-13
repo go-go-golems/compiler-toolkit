@@ -2,18 +2,19 @@
 // each class's instance type and layout, and the hash that strings carry. heap.ts's roots, the image (image.ts) and
 // HeapView read objects through it, so that no field offset is written by hand twice.
 
-import { check } from './check.ts';
-import type { Checked } from './check.ts';
+import { check } from './bindings.ts';
+import type { CheckedRuntime } from './bindings.ts';
 import { parse } from './syntax.ts';
 import { runtimeSources } from '#js-host';
-import { layout } from './types.ts';
-import type { ClassType, IndexedLayout } from './types.ts';
-import type { ClassInfo, Tagging } from './heap.ts';
-import { TAGGING } from './heap.ts';
+import { layout, offsetOf } from './types.ts';
+import type { ClassType } from './types.ts';
+import type { ClassInfo } from './heap.ts';
+import type { Tagging } from './representation.ts';
+import { TAGGING } from './representation.ts';
 
-let runtime: Checked | null = null;
+let runtime: CheckedRuntime | null = null;
 /** the runtime's rtq sources (runtime/*.rtq), parsed and checked once */
-export const checkedRuntime = (): Checked => (runtime ??= check(runtimeSources().map(f => parse(f.file, f.source))));
+export const checkedRuntime = (): CheckedRuntime => (runtime ??= check(runtimeSources().map(f => parse(f.file, f.source))));
 
 /** a class of the runtime by name */
 export function runtimeClass(name: string): ClassType {
@@ -22,21 +23,12 @@ export function runtimeClass(name: string): ClassType {
   return c;
 }
 
-const layouts = new Map<string, { offsets: Map<string, number>; size: number; indexed: IndexedLayout | null }>();
-/** a class's layout under the runtime's tagging */
-export function classLayout(name: string, tagging: Tagging = TAGGING): { offsets: Map<string, number>; size: number; indexed: IndexedLayout | null } {
-  const key = `${tagging.name}:${name}`;
-  let l = layouts.get(key);
-  if (!l) layouts.set(key, (l = layout(runtimeClass(name), tagging)));
-  return l;
+export function classLayout(name: string, tagging: Tagging = TAGGING) {
+  return layout(runtimeClass(name), tagging);
 }
 
-/** a field's offset in a class */
 export function fieldOffset(cls: string, field: string, tagging: Tagging = TAGGING): number {
-  const l = classLayout(cls, tagging);
-  const at = l.offsets.get(field) ?? (l.indexed?.name === field ? l.indexed.offset : undefined);
-  if (at === undefined) throw new Error(`class ${cls} has no field ${field}`);
-  return at;
+  return offsetOf(runtimeClass(cls), field, tagging);
 }
 
 /** a concrete class's instance type */

@@ -4,7 +4,7 @@
 
 import { strict, checks, TkError } from './diag.ts';
 import { IR, Fragment } from './ir.ts';
-import type { Fn, GraphView } from './ir.ts';
+import type { Fn, GraphView } from './function.ts';
 import { cfg, ssa, edges, machine, REGS } from './frag.ts';
 import { RuleSet } from './rules.ts';
 import { Pass, Analysis, Pipeline, changes, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
@@ -17,6 +17,8 @@ import { asGraph, depthFirst, dominators, loops, scc } from './std/graph.ts';
 import { dataflow } from './std/dataflow.ts';
 import { sets, constants, TOP } from './std/lattice.ts';
 import { fold, dce, verifySSA } from './std/passes.ts';
+import { liveness } from './std/liveness.ts';
+import { ssaBuilder } from './std/ssa.ts';
 import { asm } from './std/asm.ts';
 import type { AnyValue, FragShape, Shape } from './types.ts';
 
@@ -56,7 +58,7 @@ const tkObject = {
   /** a compilation as a graph of stages */
   graph: (name: string): StageGraph => new StageGraph(name),
   view: named('tk.view', { graph: <N>(spec: GraphView<N>) => asGraph(spec) }),
-  std: named('tk.std', { fold, dce, verifySSA, dataflow, dominators, loops, scc, depthFirst, asm }),
+  std: named('tk.std', { fold, dce, verifySSA, ssaBuilder, liveness, dataflow, dominators, loops, scc, depthFirst, asm }),
   lattice: named('tk.lattice', { sets, constants, TOP }),
   regs: REGS,
   checks,
@@ -66,8 +68,13 @@ const tkObject = {
 export const tk: typeof tkObject = named('tk', tkObject);
 
 export { TkError };
-export { IR, Fragment, Value, Block, Fn, Module, Builder } from './ir.ts';
-export type { GraphView, Loc, LogEvent, SideTable, Diff } from './ir.ts';
+export { IR, Fragment } from './ir.ts';
+export { Value } from './value.ts';
+export { Block, Fn, Module } from './function.ts';
+export { Builder } from './builder.ts';
+export type { GraphView, LogEvent, Diff } from './function.ts';
+export type { Loc } from './cursor.ts';
+export type { SideTable } from './attributes.ts';
 export type { Documentation, Help, Selection, Parameter, ParamControl, ParamMap, Settings, Documented } from './docs.ts';
 export type { Pass, Analysis, Pipeline, Combinator, ObserveStep } from './pass.ts';
 export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
@@ -75,7 +82,10 @@ export type { Lowering, LowerCase } from './lower.ts';
 export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';
 export type { StageGraph } from './stages.ts';
 export type { Dominators, Loop, Loops, DepthFirst } from './std/graph.ts';
+export type { Liveness, LivenessOptions } from './std/liveness.ts';
 export type { Problem, Solution } from './std/dataflow.ts';
+export { VariableSsa } from './std/ssa.ts';
+export type { VariablePolicy } from './std/ssa.ts';
 export type { Asm, AsmLine } from './std/asm.ts';
 export type { CfgShape, SsaShape, EdgesShape, MachineShape, ValueOfBuilder } from './frag.ts';
 export type * from './types.ts';

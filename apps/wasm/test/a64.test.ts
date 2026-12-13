@@ -9,15 +9,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileWasm } from '../src/compile.ts';
+import { compileWasm, compile } from '../src/compile.ts';
 import { UnsupportedError } from '@go-go-golems/ctk-mid';
-import { compile } from '../src/runtime.ts';
 import { I, simd, wasm } from './asm.ts';
 import { outcomes, scriptAgrees } from './differential.ts';
 import type { Calls } from './differential.ts';
 import { FEATURES, runScript, specDir } from '../src/spec/runner.ts';
 import { runScriptNative } from '../src/spec/native.ts';
-import { buildHost } from '../src/native/build.ts';
+import { buildHost } from '@go-go-golems/ctk-run/native';
 import { testOut } from './out.ts';
 
 /** the assembler for AArch64 text on this machine, or null */

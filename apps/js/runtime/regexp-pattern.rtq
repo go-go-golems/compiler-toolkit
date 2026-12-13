@@ -1,0 +1,707 @@
+// regexp-pattern.rtq — the regular-expression engine (CTK-JS-006 design-doc/01 §5.1): a parser and compiler from a pattern
+// (ECMA-262 §22.2.1 with Annex B, no `u`) to a program of words, and a backtracking matcher with an explicit stack.
+// Entry points: RegExpParseFlags, RegExpCompile (throws SyntaxError with V8's message), RegExpExecRaw (the captures of
+// the first match at or after a position, or null). The case table is regexp-case.rtq, generated from node 22.23.5.
+//
+// A program, a matcher's registers and its backtrack stack are FixedArrays of Smis ("words"). Jumps are relative to the
+// instruction that holds them, so that the compiler can insert a quantifier's or a disjunction's instruction before an
+// operand it has already emitted.
+
+// ---------------------------------------------------------------- objects (§5.1.1)
+class RegExpData extends HeapObject {
+  source: String;
+  program: FixedArray;
+  flags: int32;
+  captureCount: int32;
+  registerCount: int32;
+}
+
+// the parser's state: the flat pattern, the program being emitted and the range list of the class being parsed
+class RegExpCompiler extends HeapObject {
+  pattern: String;
+  flagText: String;
+  code: FixedArray;
+  ranges: FixedArray;
+  length: int32;
+  pos: int32;
+  emitted: int32;
+  rangeCount: int32;
+  flags: int32;
+  captureTotal: int32;
+  captureNext: int32;
+  registers: int32;
+  depth: int32;
+  quantMin: int32;
+  quantMax: int32;
+}
+
+// ---------------------------------------------------------------- words
+macro ReWord(a: FixedArray, i: int32): int32 {
+  return SmiUntag(UnsafeCast<Smi>(a.objects[i]));
+}
+macro ReSetWord(a: FixedArray, i: int32, v: int32): void {
+  a.objects[i] = SmiTag(v);
+}
+// a FixedArray of n words, each `fill`
+builtin AllocateWords(n: int32, fill: int32): FixedArray {
+  const a: FixedArray = new FixedArray{length: n};
+  let i: int32 = 0;
+  while (i < n) {
+    a.objects[i] = SmiTag(fill);
+    i = i + 1;
+  }
+  return a;
+}
+
+// ---------------------------------------------------------------- flags: V8's bits (JSRegExp::Flag)
+macro FlagGlobal(): int32 {
+  return 1;
+}
+macro FlagIgnoreCase(): int32 {
+  return 2;
+}
+macro FlagMultiline(): int32 {
+  return 4;
+}
+macro FlagSticky(): int32 {
+  return 8;
+}
+macro FlagUnicode(): int32 {
+  return 16;
+}
+macro FlagDotAll(): int32 {
+  return 32;
+}
+macro FlagHasIndices(): int32 {
+  return 128;
+}
+macro FlagUnicodeSets(): int32 {
+  return 256;
+}
+
+// the flag bits of a flags string, or -1 when a letter is not a flag or comes twice, or u and v come together
+builtin RegExpParseFlags(flags: String): int32 {
+  const f: String = Flatten(flags);
+  let bits: int32 = 0;
+  let i: int32 = 0;
+  while (i < f.length) {
+    const c: int32 = SeqCharAt(f, i);
+    let b: int32 = 0;
+    if (c == 100) {
+      b = FlagHasIndices();
+    } else if (c == 103) {
+      b = FlagGlobal();
+    } else if (c == 105) {
+      b = FlagIgnoreCase();
+    } else if (c == 109) {
+      b = FlagMultiline();
+    } else if (c == 115) {
+      b = FlagDotAll();
+    } else if (c == 117) {
+      b = FlagUnicode();
+    } else if (c == 118) {
+      b = FlagUnicodeSets();
+    } else if (c == 121) {
+      b = FlagSticky();
+    }
+    if (b == 0 || (bits & b) != 0) {
+      return -1;
+    }
+    bits = bits | b;
+    i = i + 1;
+  }
+  if ((bits & FlagUnicode()) != 0 && (bits & FlagUnicodeSets()) != 0) {
+    return -1;
+  }
+  return bits;
+}
+
+// ---------------------------------------------------------------- the program's instructions (§5.1.3)
+macro OpMatch(): int32 {
+  return 0;
+}
+macro OpChar(): int32 {
+  return 1;
+}
+macro OpCharI(): int32 {
+  return 2;
+}
+macro OpAny(): int32 {
+  return 3;
+}
+macro OpAnyAll(): int32 {
+  return 4;
+}
+macro OpClass(): int32 {
+  return 5;
+}
+macro OpNotClass(): int32 {
+  return 6;
+}
+macro OpClassI(): int32 {
+  return 7;
+}
+macro OpNotClassI(): int32 {
+  return 8;
+}
+macro OpLineStart(): int32 {
+  return 9;
+}
+macro OpLineStartM(): int32 {
+  return 10;
+}
+macro OpLineEnd(): int32 {
+  return 11;
+}
+macro OpLineEndM(): int32 {
+  return 12;
+}
+macro OpWordBoundary(): int32 {
+  return 13;
+}
+macro OpNotWordBoundary(): int32 {
+  return 14;
+}
+macro OpSave(): int32 {
+  return 15;
+}
+macro OpReset(): int32 {
+  return 16;
+}
+macro OpSplitGreedy(): int32 {
+  return 17;
+}
+macro OpSplitLazy(): int32 {
+  return 18;
+}
+macro OpJump(): int32 {
+  return 19;
+}
+macro OpSetCounter(): int32 {
+  return 20;
+}
+macro OpLoop(): int32 {
+  return 21;
+}
+macro OpLoopBack(): int32 {
+  return 22;
+}
+macro OpSavePosition(): int32 {
+  return 23;
+}
+macro OpCheckProgress(): int32 {
+  return 24;
+}
+macro OpLookahead(): int32 {
+  return 25;
+}
+macro OpNegativeLookahead(): int32 {
+  return 26;
+}
+macro OpLookaheadEnd(): int32 {
+  return 27;
+}
+macro OpBackref(): int32 {
+  return 28;
+}
+macro OpBackrefI(): int32 {
+  return 29;
+}
+
+// a count no string can reach: quantifier numbers are clamped to it, and it stands for "no maximum"
+macro RegExpInfinity(): int32 {
+  return 1073741823;
+}
+
+// ---------------------------------------------------------------- characters
+macro ReIsLineTerminator(u: int32): bool {
+  return u == 10 || u == 13 || u == 8232 || u == 8233;
+}
+macro ReIsWordUnit(u: int32): bool {
+  return (u >= 97 && u <= 122) || (u >= 65 && u <= 90) || (u >= 48 && u <= 57) || u == 95;
+}
+macro ReIsDecimalDigit(u: int32): bool {
+  return u >= 48 && u <= 57;
+}
+macro ReIsOctalDigit(u: int32): bool {
+  return u >= 48 && u <= 55;
+}
+macro ReHexValue(u: int32): int32 {
+  if (u >= 48 && u <= 57) {
+    return u - 48;
+  }
+  if (u >= 97 && u <= 102) {
+    return u - 87;
+  }
+  if (u >= 65 && u <= 70) {
+    return u - 55;
+  }
+  return -1;
+}
+
+// Canonicalize (ECMA-262 §22.2.2.7.3) without u: toUpperCase when that is one code unit (case.rtq's upper table, the
+// one table strmethods.rtq reads), except that a non-ASCII unit never maps to an ASCII one (ſ, ı stay)
+macro Canonicalize(u: int32): int32 {
+  if (u < 128) {
+    if (u >= 97 && u <= 122) {
+      return u - 32;
+    }
+    return u;
+  }
+  const v: int32 = ToUpperUnit(u);
+  if (v < 128) {
+    return u;
+  }
+  return v;
+}
+
+// ---------------------------------------------------------------- errors (§5.1.2, §5.1.5)
+builtin RegExpSyntaxError(c: RegExpCompiler, reason: String): never {
+  const m: String = Concat5("Invalid regular expression: /", c.pattern, "/", c.flagText, ": ");
+  Throw(NewError(SyntaxErrorMap(), StringAdd(m, reason)));
+}
+macro RegExpRefuse(c: RegExpCompiler, feature: String): never {
+  RegExpSyntaxError(c, StringAdd(feature, " is not supported by this engine"));
+}
+
+// ---------------------------------------------------------------- emitting
+builtin GrowCode(c: RegExpCompiler, need: int32): void {
+  const old: FixedArray = c.code;
+  let n: int32 = old.length * 2;
+  while (n < need) {
+    n = n * 2;
+  }
+  const a: FixedArray = AllocateWords(n, 0);
+  let i: int32 = 0;
+  while (i < c.emitted) {
+    a.objects[i] = old.objects[i];
+    i = i + 1;
+  }
+  c.code = a;
+}
+macro ReEmit(c: RegExpCompiler, w: int32): void {
+  if (c.emitted >= c.code.length) {
+    GrowCode(c, c.emitted + 1);
+  }
+  ReSetWord(c.code, c.emitted, w);
+  c.emitted = c.emitted + 1;
+}
+macro ReEmit2(c: RegExpCompiler, a: int32, b: int32): void {
+  ReEmit(c, a);
+  ReEmit(c, b);
+}
+macro SetCodeWord(c: RegExpCompiler, at: int32, w: int32): void {
+  ReSetWord(c.code, at, w);
+}
+// make room for n words at `at`: the code from `at` on moves up by n (its jumps are relative, so it moves unchanged)
+builtin InsertWords(c: RegExpCompiler, at: int32, n: int32): void {
+  if (c.emitted + n > c.code.length) {
+    GrowCode(c, c.emitted + n);
+  }
+  const code: FixedArray = c.code;
+  let i: int32 = c.emitted - 1;
+  while (i >= at) {
+    code.objects[i + n] = code.objects[i];
+    i = i - 1;
+  }
+  c.emitted = c.emitted + n;
+}
+macro EmitChar(c: RegExpCompiler, u: int32): void {
+  if ((c.flags & FlagIgnoreCase()) != 0) {
+    ReEmit2(c, OpCharI(), Canonicalize(u));
+  } else {
+    ReEmit2(c, OpChar(), u);
+  }
+}
+macro NewRegister(c: RegExpCompiler): int32 {
+  const r: int32 = c.registers;
+  c.registers = r + 1;
+  return r;
+}
+
+// ---------------------------------------------------------------- the pattern
+macro RePeek(c: RegExpCompiler): int32 {
+  if (c.pos < c.length) {
+    return SeqCharAt(c.pattern, c.pos);
+  }
+  return -1;
+}
+macro RePeekAt(c: RegExpCompiler, k: int32): int32 {
+  const i: int32 = c.pos + k;
+  if (i < c.length) {
+    return SeqCharAt(c.pattern, i);
+  }
+  return -1;
+}
+macro ReAdvance(c: RegExpCompiler, k: int32): void {
+  c.pos = c.pos + k;
+}
+
+// the first pass: the number of capturing groups (a backreference \n needs it before the group is reached)
+builtin RegExpScan(c: RegExpCompiler): void {
+  let i: int32 = 0;
+  let inClass: bool = false;
+  let n: int32 = 0;
+  const len: int32 = c.length;
+  const p: String = c.pattern;
+  while (i < len) {
+    const u: int32 = SeqCharAt(p, i);
+    if (u == 92) {
+      i = i + 2;
+      continue;
+    }
+    if (inClass) {
+      if (u == 93) {
+        inClass = false;
+      }
+    } else if (u == 91) {
+      inClass = true;
+    } else if (u == 40) {
+      if (i + 1 >= len || SeqCharAt(p, i + 1) != 63) {
+        n = n + 1;
+      } else if (i + 3 < len && SeqCharAt(p, i + 2) == 60 && SeqCharAt(p, i + 3) != 61 && SeqCharAt(p, i + 3) != 33) {
+        // a named group, which is refused when the parser reaches it; it is counted as V8 counts it
+        n = n + 1;
+      }
+    }
+    i = i + 1;
+  }
+  c.captureTotal = n;
+}
+
+// ---------------------------------------------------------------- character classes
+macro AddRange(c: RegExpCompiler, from: int32, to: int32): void {
+  if (c.rangeCount * 2 + 2 > c.ranges.length) {
+    GrowRanges(c);
+  }
+  ReSetWord(c.ranges, c.rangeCount * 2, from);
+  ReSetWord(c.ranges, c.rangeCount * 2 + 1, to);
+  c.rangeCount = c.rangeCount + 1;
+}
+builtin GrowRanges(c: RegExpCompiler): void {
+  const old: FixedArray = c.ranges;
+  const a: FixedArray = AllocateWords(old.length * 2, 0);
+  let i: int32 = 0;
+  while (i < old.length) {
+    a.objects[i] = old.objects[i];
+    i = i + 1;
+  }
+  c.ranges = a;
+}
+
+// the predefined classes: \d, \s, \w, and their complements \D, \S, \W
+builtin AddDigitRanges(c: RegExpCompiler, negate: bool): void {
+  if (negate) {
+    AddRange(c, 0, 47);
+    AddRange(c, 58, 65535);
+  } else {
+    AddRange(c, 48, 57);
+  }
+}
+builtin AddWordRanges(c: RegExpCompiler, negate: bool): void {
+  if (negate) {
+    AddRange(c, 0, 47);
+    AddRange(c, 58, 64);
+    AddRange(c, 91, 94);
+    AddRange(c, 96, 96);
+    AddRange(c, 123, 65535);
+  } else {
+    AddRange(c, 48, 57);
+    AddRange(c, 65, 90);
+    AddRange(c, 95, 95);
+    AddRange(c, 97, 122);
+  }
+}
+// White Space and Line Terminator: U+0009–000D, U+0020, U+00A0, U+1680, U+2000–200A, U+2028, U+2029, U+202F, U+205F,
+// U+3000, U+FEFF
+builtin AddSpaceRanges(c: RegExpCompiler, negate: bool): void {
+  if (negate) {
+    AddRange(c, 0, 8);
+    AddRange(c, 14, 31);
+    AddRange(c, 33, 159);
+    AddRange(c, 161, 5759);
+    AddRange(c, 5761, 8191);
+    AddRange(c, 8203, 8231);
+    AddRange(c, 8234, 8238);
+    AddRange(c, 8240, 8286);
+    AddRange(c, 8288, 12287);
+    AddRange(c, 12289, 65278);
+    AddRange(c, 65280, 65535);
+  } else {
+    AddRange(c, 9, 13);
+    AddRange(c, 32, 32);
+    AddRange(c, 160, 160);
+    AddRange(c, 5760, 5760);
+    AddRange(c, 8192, 8202);
+    AddRange(c, 8232, 8233);
+    AddRange(c, 8239, 8239);
+    AddRange(c, 8287, 8287);
+    AddRange(c, 12288, 12288);
+    AddRange(c, 65279, 65279);
+  }
+}
+// the class escape u (d D s S w W): its ranges added; false when u is not one
+macro AddClassEscape(c: RegExpCompiler, u: int32): bool {
+  if (u == 100 || u == 68) {
+    AddDigitRanges(c, u == 68);
+    return true;
+  }
+  if (u == 115 || u == 83) {
+    AddSpaceRanges(c, u == 83);
+    return true;
+  }
+  if (u == 119 || u == 87) {
+    AddWordRanges(c, u == 87);
+    return true;
+  }
+  return false;
+}
+
+// sort the range list by its starts (insertion sort: classes are usually written in order) and merge ranges that
+// overlap or touch
+builtin SortRanges(c: RegExpCompiler): void {
+  const r: FixedArray = c.ranges;
+  const n: int32 = c.rangeCount;
+  let i: int32 = 1;
+  while (i < n) {
+    const from: int32 = ReWord(r, 2 * i);
+    const to: int32 = ReWord(r, 2 * i + 1);
+    let j: int32 = i - 1;
+    while (j >= 0 && ReWord(r, 2 * j) > from) {
+      r.objects[2 * j + 2] = r.objects[2 * j];
+      r.objects[2 * j + 3] = r.objects[2 * j + 1];
+      j = j - 1;
+    }
+    ReSetWord(r, 2 * j + 2, from);
+    ReSetWord(r, 2 * j + 3, to);
+    i = i + 1;
+  }
+  let k: int32 = 0;
+  i = 0;
+  while (i < n) {
+    const from: int32 = ReWord(r, 2 * i);
+    const to: int32 = ReWord(r, 2 * i + 1);
+    if (k > 0 && from <= ReWord(r, 2 * k - 1) + 1) {
+      if (to > ReWord(r, 2 * k - 1)) {
+        ReSetWord(r, 2 * k - 1, to);
+      }
+    } else {
+      ReSetWord(r, 2 * k, from);
+      ReSetWord(r, 2 * k + 1, to);
+      k = k + 1;
+    }
+    i = i + 1;
+  }
+  c.rangeCount = k;
+}
+
+// whether u is in the first n ranges of a sorted, merged list (words from `at` of `a`)
+macro ReInRanges(a: FixedArray, at: int32, n: int32, u: int32): bool {
+  let lo: int32 = 0;
+  let hi: int32 = n - 1;
+  while (lo <= hi) {
+    const mid: int32 = (lo + hi) >> 1;
+    if (u < ReWord(a, at + 2 * mid)) {
+      hi = mid - 1;
+    } else if (u > ReWord(a, at + 2 * mid + 1)) {
+      lo = mid + 1;
+    } else {
+      return true;
+    }
+  }
+  return false;
+}
+
+// with i: add the canonical form of every member whose canonical form differs (the units case.rtq's upper table moves,
+// but for a non-ASCII unit to an ASCII one), so that "Canonicalize(u) is in the list" is "some member has u's
+// canonical form" (Canonicalize is idempotent)
+builtin CloseRangesUnderCase(c: RegExpCompiler): void {
+  const n: int32 = c.rangeCount;
+  const t: String = CaseUpperTable();
+  let k: int32 = 0;
+  while (k < CaseUpperTableCount()) {
+    const from: int32 = SeqCharAt(t, 4 * k);
+    const to: int32 = SeqCharAt(t, 4 * k + 1);
+    const delta: int32 = SeqCharAt(t, 4 * k + 2);
+    const stride: int32 = SeqCharAt(t, 4 * k + 3);
+    let u: int32 = from;
+    while (u <= to) {
+      const v: int32 = (u + delta) & 65535;
+      if ((v >= 128 || u < 128) && ReInRanges(c.ranges, 0, n, u)) {
+        AddRange(c, v, v);
+      }
+      u = u + stride;
+    }
+    k = k + 1;
+  }
+  SortRanges(c);
+}
+
+// emit the class whose ranges are in the list: CLASS or NOT_CLASS (the _I forms with i) n, then the n ranges
+builtin EmitClass(c: RegExpCompiler, negate: bool): void {
+  SortRanges(c);
+  let op: int32 = OpClass();
+  if ((c.flags & FlagIgnoreCase()) != 0) {
+    CloseRangesUnderCase(c);
+    op = OpClassI();
+  }
+  if (negate) {
+    op = op + 1;
+  }
+  const n: int32 = c.rangeCount;
+  ReEmit2(c, op, n);
+  let i: int32 = 0;
+  while (i < 2 * n) {
+    ReEmit(c, ReWord(c.ranges, i));
+    i = i + 1;
+  }
+}
+
+// ---------------------------------------------------------------- escapes
+// up to three octal digits with a value below 256 (Annex B LegacyOctalEscapeSequence; V8's ParseOctalLiteral), from
+// the position, which is at an octal digit
+macro ReParseOctal(c: RegExpCompiler): int32 {
+  let v: int32 = RePeek(c) - 48;
+  ReAdvance(c, 1);
+  if (ReIsOctalDigit(RePeek(c))) {
+    v = v * 8 + RePeek(c) - 48;
+    ReAdvance(c, 1);
+    if (v < 32 && ReIsOctalDigit(RePeek(c))) {
+      v = v * 8 + RePeek(c) - 48;
+      ReAdvance(c, 1);
+    }
+  }
+  return v;
+}
+
+// n hexadecimal digits at the position: their value, the position after them; else -1, the position unchanged
+macro ReParseHex(c: RegExpCompiler, n: int32): int32 {
+  let v: int32 = 0;
+  let i: int32 = 0;
+  while (i < n) {
+    const h: int32 = ReHexValue(RePeekAt(c, i));
+    if (h < 0) {
+      return -1;
+    }
+    v = v * 16 + h;
+    i = i + 1;
+  }
+  ReAdvance(c, n);
+  return v;
+}
+
+// a CharacterEscape (Annex B), the position at the backslash: the code unit, the position after the escape. In a
+// class, \c also takes a digit or _ (ClassControlLetter). A \c without a control letter is the backslash itself, the
+// position after it (the c is parsed next, V8's rule).
+builtin ParseCharacterEscape(c: RegExpCompiler, inClass: bool): int32 {
+  const u: int32 = RePeekAt(c, 1);
+  if (u == 102) {
+    ReAdvance(c, 2);
+    return 12;
+  }
+  if (u == 110) {
+    ReAdvance(c, 2);
+    return 10;
+  }
+  if (u == 114) {
+    ReAdvance(c, 2);
+    return 13;
+  }
+  if (u == 116) {
+    ReAdvance(c, 2);
+    return 9;
+  }
+  if (u == 118) {
+    ReAdvance(c, 2);
+    return 11;
+  }
+  if (u == 99) {
+    const l: int32 = RePeekAt(c, 2);
+    const letter: int32 = l & -33;
+    if (letter >= 65 && letter <= 90) {
+      ReAdvance(c, 3);
+      return l & 31;
+    }
+    if (inClass && (ReIsDecimalDigit(l) || l == 95)) {
+      ReAdvance(c, 3);
+      return l & 31;
+    }
+    ReAdvance(c, 1);
+    return 92;
+  }
+  if (u == 48 && !ReIsDecimalDigit(RePeekAt(c, 2))) {
+    ReAdvance(c, 2);
+    return 0;
+  }
+  if (ReIsOctalDigit(u)) {
+    ReAdvance(c, 1);
+    return ReParseOctal(c);
+  }
+  if (u == 120) {
+    ReAdvance(c, 2);
+    const v: int32 = ReParseHex(c, 2);
+    if (v >= 0) {
+      return v;
+    }
+    return 120;
+  }
+  if (u == 117) {
+    ReAdvance(c, 2);
+    const v: int32 = ReParseHex(c, 4);
+    if (v >= 0) {
+      return v;
+    }
+    return 117;
+  }
+  // an identity escape: the unit itself
+  ReAdvance(c, 2);
+  return u;
+}
+
+// a decimal number of at least one digit at the position, clamped to RegExpInfinity; the position after it
+macro ReParseDecimal(c: RegExpCompiler): int32 {
+  let v: int32 = 0;
+  while (ReIsDecimalDigit(RePeek(c))) {
+    const d: int32 = RePeek(c) - 48;
+    if (v > (RegExpInfinity() - d) / 10) {
+      v = RegExpInfinity();
+    } else {
+      v = v * 10 + d;
+    }
+    ReAdvance(c, 1);
+  }
+  return v;
+}
+
+// a braced quantifier {n}, {n,} or {n,m} at the position: true, the numbers in quantMin and quantMax and the position
+// after it; else false, the position unchanged
+builtin ParseInterval(c: RegExpCompiler): bool {
+  const start: int32 = c.pos;
+  ReAdvance(c, 1);
+  if (!ReIsDecimalDigit(RePeek(c))) {
+    c.pos = start;
+    return false;
+  }
+  const min: int32 = ReParseDecimal(c);
+  let max: int32 = min;
+  if (RePeek(c) == 44) {
+    ReAdvance(c, 1);
+    if (RePeek(c) == 125) {
+      max = RegExpInfinity();
+    } else {
+      if (!ReIsDecimalDigit(RePeek(c))) {
+        c.pos = start;
+        return false;
+      }
+      max = ReParseDecimal(c);
+    }
+  }
+  if (RePeek(c) != 125) {
+    c.pos = start;
+    return false;
+  }
+  ReAdvance(c, 1);
+  c.quantMin = min;
+  c.quantMax = max;
+  return true;
+}

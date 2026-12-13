@@ -3,6 +3,7 @@
 // classification builtins, `__need_*` in stddef.h, a braced string initializer, and a stray quote in a skipped group.
 // Freestanding programs on mid's interpreter (the test host), the expected values worked out by hand or by gcc.
 
+import { outputText } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { compile, compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
 import { fileResolver } from '../src/front/resolve.ts';
 import { run } from '../src/run/test-host.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 
 const c = (src: string) => compile(src, 't.c', { resolve: fileResolver([]), check: true });
 const code = (src: string) => run(c(src).program).code;
@@ -205,7 +206,7 @@ test("the typed overflow builtins (the library's __ctk_overflow)", () => {
     { ...hosted([]) },
   );
   // gcc's output
-  assert.equal(runWasi(r.program).stdout, '1 0 0 15 1 -9223372036854775808 0 -12\n');
+  assert.equal(outputText(runWasi(r.program), 'latin1').stdout, '1 0 0 15 1 -9223372036854775808 0 -12\n');
 });
 
 test("headers: stddef.h's __need_* protocol, a braced string initializer, a stray quote in a skipped group", () => {

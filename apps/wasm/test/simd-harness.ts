@@ -13,8 +13,9 @@
 import * as S from '@go-go-golems/ctk-mid';
 import { FD_OPS, SIGS, SIMD, WASM2, Trap, f32bits, f64bits } from '@go-go-golems/ctk-mid';
 import type { Shape, V128 } from '@go-go-golems/ctk-mid';
-import { compile, instantiate } from '../src/runtime.ts';
-import type { Instance } from '../src/runtime.ts';
+import { compile } from '../src/compile.ts';
+import { instantiate } from '@go-go-golems/ctk-run';
+import type { Instance } from '@go-go-golems/ctk-run';
 import { compileRv32 } from '../src/rv32/engine.ts';
 import { compileRv32Image } from '../src/rv32/compile.ts';
 import { EmuRuntime, Trap32 } from '@go-go-golems/ctk-backend/rv32';

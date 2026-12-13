@@ -3,6 +3,7 @@
 // WebAssembly's JS API, as a browser runs it) and on the RV32 emulator; its counts are exact (known calls and loop trips); the timed mode's
 // times are there and consistent (self <= inclusive). The interpreter and the native engine read the same counts.
 
+import { outputText, jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-run/wasi';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -12,13 +13,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readProfile } from '@go-go-golems/ctk-mid';
 import type { Profile, ProfileMode } from '@go-go-golems/ctk-mid';
-import { compileProgram, wasmBinary } from '../src/index.ts';
+import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
+import { compileProgram } from '../src/index.ts';
 import { hosted } from '../libc/library.ts';
-import { runWasi } from '@go-go-golems/ctk-wasm/run/interp';
+import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { runRv32Emu } from '../src/run/rv32emu.ts';
-import { jsImports, memFS, WasiExit, wasiHost } from '@go-go-golems/ctk-wasm/wasi';
-import { profileClockNs, profileOf } from '@go-go-golems/ctk-wasm/run/profile';
-import { buildWasiHost, compileNative } from '@go-go-golems/ctk-wasm/run/native';
+import { profileClockNs, profileOf } from '@go-go-golems/ctk-run/profile';
+import { buildWasiHost, compileNative } from '@go-go-golems/ctk-run/native';
 
 const hasCC = (() => {
   try {
@@ -71,7 +72,7 @@ for (const mode of ['calls', 'blocks', 'time'] as ProfileMode[])
   test(`-fprofile=${mode}: the same output, exact counts, on the interpreter and V8`, async () => {
     const prog = compile(mode);
     assert.ok(prog.profile && prog.profile.mode === mode);
-    const r = runWasi(prog, { args: ['p'], profile: prog.profile });
+    const r = outputText(runWasi(prog, { args: ['p'], profile: prog.profile }), 'latin1');
     assert.deepEqual([r.code, r.stdout], [3, PLAIN]);
     const c = calls(r.profile!);
     assert.equal(c.leaf, 1000);
@@ -81,7 +82,7 @@ for (const mode of ['calls', 'blocks', 'time'] as ProfileMode[])
     assert.deepEqual([v8.code, v8.out], [3, PLAIN]);
     assert.deepEqual(calls(v8.profile!), c);
     // and RV32 (the emulator: the same code the P4 runs)
-    const rv = runRv32Emu(prog, { args: ['p'], profile: prog.profile });
+    const rv = outputText(runRv32Emu(prog, { args: ['p'], profile: prog.profile }), 'latin1');
     assert.deepEqual([rv.code, rv.stdout], [3, PLAIN]);
     assert.deepEqual(calls(rv.profile!), c);
     if (mode !== 'calls') {
@@ -114,7 +115,7 @@ test('-fprofile natively: the host writes the counters, the same counts as the i
     for (const mode of ['calls', 'blocks', 'time'] as ProfileMode[]) {
       const prog = compile(mode);
       const layout = prog.profile!;
-      const ref = runWasi(prog, { args: ['p'], profile: layout }).profile!;
+      const ref = outputText(runWasi(prog, { args: ['p'], profile: layout }), 'latin1').profile!;
       const so = join(work, `p-${mode}.so`);
       compileNative(prog, so);
       const bin = join(work, `p-${mode}.bin`);

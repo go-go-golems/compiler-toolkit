@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildHost } from '../src/native/build.ts';
+import { buildHost } from '@go-go-golems/ctk-run/native';
 import { runScriptNative } from '../src/spec/native.ts';
 import { wasm, I } from './asm.ts';
 import { testOut } from './out.ts';

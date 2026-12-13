@@ -13,10 +13,11 @@
 
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
 import type { MidType } from '@go-go-golems/ctk-mid';
-import { HEAP_NUMBER_MAP, ODDBALL_MAP, OddballKind, fieldsOf } from './rtq/heap.ts';
-import type { OddballName } from './rtq/heap.ts';
-import { ABORT, GLOBAL } from './rtq/lib.ts';
-import type { Rt, RuntimeModule } from './rtq/lib.ts';
+import { HEAP_NUMBER_MAP, ODDBALL_MAP, OddballKind, fieldsOf } from './rtq/representation.ts';
+import type { OddballName } from './rtq/representation.ts';
+import { ABORT, GLOBAL } from './rtq/globals.ts';
+import type { Rt } from './rtq/lib.ts';
+import type { RuntimeModule } from './rtq/module.ts';
 import { resetHeap, tagged } from './rtq/gc.ts';
 
 type V = AnyValue;
@@ -104,7 +105,7 @@ function returnPair(rt: Rt, t: V): void {
  * calls it after a trap. Not in a boundary entry: its own reservation comes first. */
 export const RESET_ROOTS = '#reset-roots';
 export function defineResetRoots(m: RuntimeModule): void {
-  m.define(RESET_ROOTS, [], [], rt => {
+  m.builtin(RESET_ROOTS, [], [], rt => {
     (rt.b as Record<string, (...a: unknown[]) => V>)['global.set'](rt.int32(m.memory.rootStack?.base ?? 0), { global: GLOBAL.root_sp });
     rt.ret();
   });
@@ -113,7 +114,7 @@ export function defineResetRoots(m: RuntimeModule): void {
 /** define `entry`, the boundary entry of the function whose direct entry is `direct`, with `arity` declared parameters */
 export function defineEntry(m: RuntimeModule, entry: string, direct: string, arity: number): void {
   const params: MidType[] = Array.from({ length: arity }, () => ['i32', 'f64'] as MidType[]).flat();
-  m.define(entry, params, ['i32', 'f64'], (rt, ...ps) => {
+  m.builtin(entry, params, ['i32', 'f64'], (rt, ...ps) => {
     const b = rt.b as Record<string, (...a: unknown[]) => V>;
     resetHeap(rt);
     b['global.set'](rt.int32(0), { global: GLOBAL.abort });

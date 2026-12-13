@@ -42,7 +42,7 @@ for (const optimize of [false, true])
       low.ir.apply(tk.std.verifySSA);
       low.ir.apply(verifyMid);
       const ctx: { call(f: number, args: unknown[]): unknown[] } = { call: (f, args) => low.ir.run(low.names[f], args, ctx) as unknown[] };
-      const wasm = (await V8.instantiate(encode(emitModule(low.shell, low.ir.clone()).module))).instance.exports;
+      const wasm = (await V8.instantiate(encode(emitModule(low.module, low.ir.clone()).module))).instance.exports;
       // the reference: the same function on the ign interpreter, called as JavaScript calls it
       const runtime = new HostRuntime(module);
       const reference = (runtime.newClosure(name, findContext(runtime, module, name)) as (...a: number[]) => unknown);
@@ -118,7 +118,7 @@ test('x86-64 branches on an overflow check with jo; with overflowBranches off, t
   const low = lowerIntegers(translate(importProgram(fixture('overflow.js').listing)).module);
   optimizeMid(low.ir);
   const jumps = (overflowBranches: boolean) =>
-    compileMid(low.shell, low.ir.clone(), { target: 'x64', overflowBranches })
+    compileMid(low.module, low.ir.clone(), { target: 'x64', overflowBranches })
       .asm.split('\n')
       .filter(l => /^\s+jn?o\s/.test(l)).length;
   // one per function: each has one checked add, sub or mul

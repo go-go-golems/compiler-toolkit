@@ -1,0 +1,33 @@
+{
+  "source": "APPS-007 scripts/work/program.mid",
+  "functions": 314,
+  "i64Constants": 5530,
+  "nonzero": 5227,
+  "wide": 39,
+  "twice": [
+    [
+      [
+        "call",
+        null
+      ],
+      [
+        "jump",
+        null
+      ]
+    ],
+    [
+      [
+        "f64.convert_i32_s",
+        null
+      ],
+      [
+        "f64.add",
+        null
+      ],
+      [
+        "ret",
+        null
+      ]
+    ]
+  ]
+}

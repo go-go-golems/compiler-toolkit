@@ -22,7 +22,8 @@ export default (g: GateConfig) => {
       name: suite, what: 'RTQ ' + name, cwd: 'apps/js', argv: ['bash', '-ec', run + ' && TK_CHECKS=1 ' + run],
       report: 'node-test', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
       workspaces: ['apps/js'], inputs: { tools: NATIVE_TOOLS },
-      expect: { 'checks-off': at(count), 'checks-on': at(count) }, tiers: ALL,
+      // regexp.test.ts deliberately runs its Mid comparison only with checks off.
+      expect: { 'checks-off': at(count), 'checks-on': at(name === 'sources' ? count - 1 : count) }, tiers: ALL,
     });
     g.join('test', { suites: [suite], when: 'reached', strength: 'required', why: 'Exercise RTQ runtime declarations and layouts' });
   }

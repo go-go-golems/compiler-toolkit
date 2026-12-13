@@ -275,3 +275,51 @@ Read scripts/02-terms.mjs alongside scripts/02-terms.rtq. Link gate/62-rtq.ts th
 ### Technical details
 
 3 globals vs 13. At 32 bits the three allocations occupy 36 bytes, at 64 bits 72. On each marked run keepGcRoots reports one store and reload in an eight-byte slot. No throughput measurement.
+
+## Step 7. Count the deliberately skipped regular-expression comparison
+
+I separated a suite expectation problem from a compiler failure. The source test had always run its expensive Mid comparison only once.
+
+### Prompt Context
+
+See [the implementation request](../../CTK-ROADMAP-001--composable-compilers-and-elixir/log/01-roadmap-diary.md#step-4-restart-the-implementation-on-the-merged-compiler). The aim here is to make artifact ownership explicit while preserving every supported input path.
+
+### What I did
+
+Reviewed `apps/js/test/regexp.test.ts` and the logs from the integrated run. Adjusted the ticket expectation for this one suite in the checks-on mode. Retained the original minima everywhere else.
+
+### Why
+
+The source split must preserve native and Wasm behavior. The original suite already covers the same module on Mid with checks disabled.
+
+### What worked
+
+Both collector groups passed 68 tests and both bindings groups passed two. Term movement and both type checks passed. `npm run -s gate -- test --here --base 4bb1148 --suites rtq/sources` then passed 23 and 22 with the single documented skip.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 4bb1148 --suites rtq/sources,rtq/collector,rtq/bindings,rtq/terms,typecheck/apps/js,typecheck/apps/workbench` reported `rtq/sources/checks-on on laptop: 22 passed, expected at least 23, 1 skipped`. The runner had no failing cases. Job 553938-j6 identifies the existing Mid skip.
+
+### What I learned
+
+One shared count for both modes was incorrect. The branch in the test predates this change.
+
+### What was tricky to build
+
+Both test processes ran to completion once the local requests were serialized. Keep the signatures of each mode explicit.
+
+### What warrants a second pair of eyes
+
+Review the unchanged native, Wasm and interpreter coverage. The checks-on skip is specific to the Mid regexp case.
+
+### What should be done in the future
+
+Read r5162 when its remote jobs finish before closing the stress task.
+
+### Code review instructions
+
+Compare the source suite definition against MID_SKIP and the receipts in sources/rtq-integrated.txt and sources/rtq-counts.txt.
+
+### Technical details
+
+The representation comparison landed in 82d5fd8. Remote checkpoint r5162 selected the run, backend, JS and Wasm workspaces, type checks and stress/js-gc. Its tree predates the new language frontend implementations.

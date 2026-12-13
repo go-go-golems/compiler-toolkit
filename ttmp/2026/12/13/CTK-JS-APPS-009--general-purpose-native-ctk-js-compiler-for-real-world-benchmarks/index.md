@@ -1,0 +1,24 @@
+---
+Title: General purpose native CTK JS compiler for real world benchmarks
+Ticket: CTK-JS-APPS-009
+Status: active
+Topics:
+    - testing
+    - tooling
+DocType: index
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-13T10:15:16.599187818-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# General purpose native CTK JS compiler for real world benchmarks
+
+Build CTK's JS compiler once. Feed previously unseen JavaScript to the native process, link its assembly and compare output with Node.
+
+- [Design and implementation guide](design-doc/01-compiling-unseen-javascript-with-one-native-ctk-executable.md)
+- [Diary](log/01-diary.md)

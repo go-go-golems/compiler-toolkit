@@ -1,7 +1,7 @@
 ---
 Title: Bootstrap native whole-program x64 assembly
 Ticket: CTK-JS-APPS-008
-Status: active
+Status: complete
 Topics:
     - testing
     - tooling
@@ -10,8 +10,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Native CTK emitted whole-program x64 assembly. The ELF matched Node. A separate host experiment reduced file size by 18.6%."
-LastUpdated: 2026-12-13T09:52:48.502589986-05:00
+Summary: Native CTK emitted whole-program x64 assembly. The ELF matched Node. A separate host experiment reduced file size by 18.6%.
+LastUpdated: 2026-12-13T10:12:29.825866247-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

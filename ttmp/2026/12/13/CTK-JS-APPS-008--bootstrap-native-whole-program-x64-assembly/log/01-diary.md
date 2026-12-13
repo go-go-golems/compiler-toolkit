@@ -230,3 +230,51 @@ The report is in design-doc/02. Start at section 7 and compare sources/size.json
 ### Technical details
 
 GNU readelf reported 22 bytes for __ctkw_f313, 43 for the uniform stub, 544 for the top-level script and 32 for the command entry. The separate GDB diagnostic checked actual values. The acceptance run does not depend on GDB.
+
+## Step 5 — Publish the complete project report
+
+The report and evidence were committed in 97ef240. I copied the full report body to a new dated project note, checked the copy, committed just the article and pushed go-go-parc.
+
+### Prompt Context
+
+See Step 1 and the follow-ups in Step 4.
+
+### What I did
+
+Applied the vault's project-report metadata and kept all sections, tables, diagrams and assembly excerpts. Checked the copy with `cmp`. Used `git commit --only` for the new file and `git push origin main` in go-go-parc.
+
+### Why
+
+The vault should stand alone for a reader who cannot access the local worktree.
+
+### What worked
+
+The vault commit c7e8e8d added one article. The push reported `632e736..c7e8e8d  main -> main`. The uploaded design is distinct from the later article.
+
+### What didn't work
+
+`docmgr doctor --ticket CTK-JS-APPS-008` reported `frontmatter delimiters '---' not found` for scripts/work/size.md. This was an ignored partial draft already included in the report. I renamed the draft size-section.txt and reran doctor successfully. The copy command reported a portability warning for cp -n. The destination was new and cmp succeeded.
+
+### What I learned
+
+Docmgr inspects Markdown even in ignored generated directories.
+
+### What was tricky to build
+
+The article distinguishes measured host variants from the unchanged production compiler.
+
+### What warrants a second pair of eyes
+
+The measured size reduction applies to this one script. A later change to production needs separate correctness evidence.
+
+### What should be done in the future
+
+Compare branch simplification before reachability in ordinary and verification builds.
+
+### Code review instructions
+
+Open the dated vault project report and section 7 for the size study. Review scripts/04-check.mjs and 07-size.mjs separately.
+
+### Technical details
+
+The article is `Projects/2026/12/13/PROJECT REPORT - CTK-JS-APPS-008 - How a native JavaScript compiler generated the code for its own runtime.md`. No compiler branch was pushed. The vault's two pre-existing untracked paths were left untouched.

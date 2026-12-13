@@ -15,3 +15,7 @@ Delivered design 5500a9d to reMarkable. Connected compileWhole to compileMid and
 ## 2026-12-13
 
 Recorded ELF sizes, dynamic call evidence and the isolated Mid simplification experiment in the full project report.
+
+## 2026-12-13
+
+Completed native x64 generation, ELF attribution and the size experiment. Published the full report to go-go-parc main in c7e8e8d.

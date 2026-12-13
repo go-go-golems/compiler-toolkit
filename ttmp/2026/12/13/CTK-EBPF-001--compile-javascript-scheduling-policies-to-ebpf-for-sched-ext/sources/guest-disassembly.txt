@@ -1,0 +1,85 @@
+#gate node_modules ready
+kernel.deb: OK
+ready/vmlinux: OK
+#gate scx/guest: bash ttmp/2026/12/13/CTK-EBPF-001--compile-javascript-scheduling-policies-to-ebpf-for-sched-ext/scripts/guest.sh /tmp/ctk-scx.81FLUEJq/scx-linux-6.17.0-42
+#gate in /home/manuel/.cache/ctk-gate/gated/jobs/33644d-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-13T21:56:40.876Z
+#gate enforced: 105 of the tree's 5619 files (its declared inputs), traced
+/tmp/ctk-scx.81FLUEJq/scx-linux-6.17.0-42/vmlinuz: OK
+/tmp/ctk-scx.81FLUEJq/scx-linux-6.17.0-42/vmlinux: OK
+{"format":"ctk-mid/1","module":{"types":[{"params":["i32"],"results":["i32"]}],"imports":[],"funcs":[0],"tables":[],"tags":[],"mems":[],"globals":[],"exports":[{"name":"sliceNs","kind":"func","index":0}],"start":null,"elems":[],"datas":[],"codes":[{"type":0,"locals":[],"body":[]}],"dataCount":null,"names":{"$map":[[0,"sliceNs"]]},"customs":[]},"meta":{"fnNames":["sliceNs"],"imports":0,"types":[{"params":["i32"],"results":["i32"]}],"funcTypes":[{"params":["i32"],"results":["i32"]}],"globals":[],"tables":[]},"fns":[{"name":"sliceNs","meta":{"index":0,"params":["i32"],"results":["i32"],"locals":[]},"params":1,"blocks":[{"name":"entry","params":[],"values":[["i32.const",{"value":100},[]],["i32.lt_u",{},[0,1]],["i32.const",{"value":1000000},[]],["i32.eq",{},[0,1]],["i32.const",{"value":2000000},[]],["i32.const",{"value":4000000},[]],["select",{},[5,6,4]],["select",{},[3,7,2]],["ret",{},[8]]]}]}]}
+weight=33 slice_ns=1000000
+weight=100 slice_ns=2000000
+weight=305 slice_ns=4000000
+
+/home/manuel/.cache/ctk-gate/gated/jobs/33644d-j4/tmp/tmp.wPmYdY6FSl/root/policy.bpf.o:	file format elf64-bpf
+
+Sections:
+Idx Name                       Size     VMA              Type
+  0                            00000000 0000000000000000
+  1 .strtab                    0000015a 0000000000000000
+  2 .text                      00000000 0000000000000000 TEXT
+  3 struct_ops/ctk_enqueue     000000a8 0000000000000000 TEXT
+  4 .relstruct_ops/ctk_enqueue 00000020 0000000000000000
+  5 license                    00000004 0000000000000000 DATA
+  6 .struct_ops.link           000001b8 0000000000000000 DATA
+  7 .rel.struct_ops.link       00000010 0000000000000000
+  8 .bss                       00000008 0000000000000000 BSS
+  9 .debug_loclists            0000003c 0000000000000000 DEBUG
+ 10 .debug_abbrev              00000502 0000000000000000 DEBUG
+ 11 .debug_info                0004d2c4 0000000000000000 DEBUG
+ 12 .rel.debug_info            00000060 0000000000000000
+ 13 .debug_rnglists            00000018 0000000000000000 DEBUG
+ 14 .debug_str_offsets         000108e0 0000000000000000 DEBUG
+ 15 .rel.debug_str_offsets     00042360 0000000000000000
+ 16 .debug_str                 000387ff 0000000000000000 DEBUG
+ 17 .debug_addr                00000038 0000000000000000 DEBUG
+ 18 .rel.debug_addr            00000060 0000000000000000
+ 19 .BTF                       00008a5f 0000000000000000
+ 20 .rel.BTF                   00000040 0000000000000000
+ 21 .BTF.ext                   0000010c 0000000000000000
+ 22 .rel.BTF.ext               000000d0 0000000000000000
+ 23 .debug_frame               00000028 0000000000000000 DEBUG
+ 24 .rel.debug_frame           00000020 0000000000000000
+ 25 .debug_line                000000b8 0000000000000000 DEBUG
+ 26 .rel.debug_line            00000060 0000000000000000
+ 27 .debug_line_str            00000093 0000000000000000 DEBUG
+ 28 .llvm_addrsig              00000004 0000000000000000
+ 29 .symtab                    000001c8 0000000000000000
+
+Disassembly of section struct_ops/ctk_enqueue:
+
+0000000000000000 <ctk_enqueue>:
+       0:	bf 12 00 00 00 00 00 00	r2 = r1
+       1:	79 21 00 00 00 00 00 00	r1 = *(u64 *)(r2 + 0x0)
+       2:	61 14 ec 02 00 00 00 00	r4 = *(u32 *)(r1 + 0x2ec)
+		0000000000000010:  CO-RE <byte_off> [5] struct task_struct::scx.weight (0:23:6)
+       3:	b7 05 00 00 80 84 1e 00	r5 = 0x1e8480
+       4:	15 04 01 00 64 00 00 00	if r4 == 0x64 goto +0x1 <LBB0_2>
+       5:	b7 05 00 00 00 09 3d 00	r5 = 0x3d0900
+
+0000000000000030 <LBB0_2>:
+       6:	b7 03 00 00 40 42 0f 00	r3 = 0xf4240
+       7:	b7 00 00 00 64 00 00 00	r0 = 0x64
+       8:	2d 40 01 00 00 00 00 00	if r0 > r4 goto +0x1 <LBB0_4>
+       9:	bf 53 00 00 00 00 00 00	r3 = r5
+
+0000000000000050 <LBB0_4>:
+      10:	67 04 00 00 20 00 00 00	r4 <<= 0x20
+      11:	bf 35 00 00 00 00 00 00	r5 = r3
+      12:	4f 45 00 00 00 00 00 00	r5 |= r4
+      13:	79 24 08 00 00 00 00 00	r4 = *(u64 *)(r2 + 0x8)
+      14:	18 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00	r2 = 0x0 ll
+		0000000000000070:  R_BPF_64_64	last_decision
+      16:	7b 52 00 00 00 00 00 00	*(u64 *)(r2 + 0x0) = r5
+      17:	18 02 00 00 01 00 00 00 00 00 00 00 00 00 00 80	r2 = -0x7fffffffffffffff ll
+      19:	85 10 00 00 ff ff ff ff	call -0x1
+		0000000000000098:  R_BPF_64_32	scx_bpf_dsq_insert
+      20:	95 00 00 00 00 00 00 00	exit
+5989 blocks
+SCX_LOADED
+SCX_ATTACHED ctk_slice
+nice=0 weight=100 slice_ns=2000000
+nice=5 weight=33 slice_ns=1000000
+nice=-5 weight=305 slice_ns=4000000
+SCX_PASS detached
+[    4.704190] reboot: Power down

@@ -1,0 +1,8 @@
+SCX_LOADED
+SCX_MINIMAL detached
+SCX_RELOAD attached=664 attempts=2048
+SCX_ATTACHED ctk_slice
+nice=0 weight=100 slice_ns=2000000
+nice=5 weight=33 slice_ns=1000000
+nice=-5 weight=305 slice_ns=4000000
+SCX_PASS detached

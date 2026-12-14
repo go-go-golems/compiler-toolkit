@@ -4,7 +4,7 @@
 
 Each directory is a private npm workspace. Run `npm ci` once at the repository root with Node.js 22.18 or newer. The commands below run from that root. With `npm run … -w apps/name -- file`, the program resolves `file` inside its workspace.
 
-## Four experiments you can run immediately
+## Seven experiments you can run immediately
 
 Each one prints the intermediate decisions. Open the source next to the output to see which parts of the compiler the example builds.
 
@@ -14,8 +14,11 @@ Each one prints the intermediate decisions. Open the source next to the output t
 | `npm run -s demo -w apps/egraph` | Compare `strengthFirst` and `cleanupFirst`. Shifting twice costs more in this model than shifting the sum once. | [Cost experiment](egraph/examples/cost.ts) |
 | `npm run -s example -w apps/halide` | Inline, root and strip schedules produce the same nine pixels. Compare producer evaluations and scratch space. | [Image schedules](halide/src/example.ts) |
 | `npm run -s example -w apps/minikanren` | Compare the checked and specialized query plans. A known ground argument can save a check during unification. | [Relational queries](minikanren/examples/queries.ts) |
+| `npm run -s example -w apps/hm` | Follow calls to a polymorphic function through unification, specialization and execution. | [Function instances](hm/src/example.ts) |
+| `npm run -s example -w apps/datalog` | Close a cycle in a graph and remove it. The number of reachable pairs goes from six to sixteen and back. | [Path maintenance](datalog/examples/paths.ts) |
+| `npm run -s example -w apps/match` | Compare the number of discriminant tests under two column choices on every Boolean input. | [Clause selection](match/src/example.ts) |
 
-For an interactive version, [build the Workbench](workbench/README.md). Its language laboratory includes Halide and miniKanren alongside Scheme, Common Lisp and Elixir. The JavaScript, Typed and C pages have their own examples.
+For an interactive version of the image and relational experiments, [build the Workbench](workbench/README.md). Its language laboratory includes Halide and miniKanren alongside Scheme, Common Lisp and Elixir. The JavaScript, Typed and C pages have their own examples.
 
 ## Languages and runtimes
 
@@ -23,6 +26,9 @@ For an interactive version, [build the Workbench](workbench/README.md). Its lang
 | --- | --- | --- |
 | [C](c/README.md) | C11 and GNU extensions through Mid to several targets | [Frontend, linking and lowering](c/src/) |
 | [Common Lisp](common-lisp/README.md) | A Lisp subset with multiple values, dynamic bindings and a Mid runtime | [Binding examples](common-lisp/examples/bindings.lisp) |
+| [Datalog](datalog/README.md) | Positive rules with recursive joins and incremental materialization | [Allocation, store and load analysis](datalog/test/analysis.test.ts) |
+| [Hindley–Milner](hm/README.md) | Rank-one polymorphism, specialization and lexical closures | [Runtime tests](hm/test/runtime.test.ts) |
+| [Pattern matching](match/README.md) | Ordered, guarded clauses over products and recursive variants | [Recursive patterns](match/test/recursive.test.ts) |
 | [Elixir](elixir/README.md) | Sequential modules through pattern decisions, Ex IR and Mid | [Source](elixir/examples/demo.ex) or [saved parser output](elixir/examples/demo.json) without an Elixir install |
 | [JavaScript](js/README.md) | JavaScript source and bytecode, with an interpreter and optimizing compiler | [Guided programs](workbench/projects/js/README.md) · [Language coverage and roadmap](js/ROADMAP.md) |
 | [QuickJS](qjs/README.md) | The QuickJS C interpreter and versions specialized for individual functions | [Specialization code](qjs/src/) |

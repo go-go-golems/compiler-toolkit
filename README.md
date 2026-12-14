@@ -60,6 +60,9 @@ Open `apps/workbench/dist/workbench-languages.html` directly. Choose **Halide ·
 | Experiment with competing optimizations | [Equality saturation](apps/egraph/README.md) | Compare rewrite orders and extract a low-cost expression |
 | Reuse machine targets | [C](apps/c/README.md) or [WebAssembly](apps/wasm/README.md) | Frontend → [Mid](packages/mid/README.md) → [backend](packages/backend/README.md) → [runtime](packages/run/README.md) |
 | Build a specialized target | [Yul and the EVM](apps/evm/README.md) | Yul → a 256-bit IR → stack instructions → bytecode |
+| Specialize polymorphic code | [Hindley–Milner](apps/hm/README.md) | Inference → checked Core → instances → closure bytecode |
+| Maintain recursive queries | [Datalog](apps/datalog/README.md) | Dependency components → indexed joins → incremental updates |
+| Compile ordered patterns | [Pattern matching](apps/match/README.md) | Checked matrix → coverage witnesses and decision graphs |
 | Measure which passes do useful work | [Optimization studies](packages/toolkit/docs/optimization-studies.md) | Run a baseline, edit one pass occurrence and compare the results |
 
 Mid is one IR built with the toolkit. A compiler can use it for shared targets, keep a domain-specific IR throughout, or expose both routes in a [stage graph](packages/toolkit/docs/guide.md#15-the-stage-graph).

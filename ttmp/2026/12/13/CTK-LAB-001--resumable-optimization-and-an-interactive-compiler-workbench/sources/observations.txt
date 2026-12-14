@@ -1,0 +1,8 @@
+#gate node_modules ready
+#gate lab/replay: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/scripts/01-replay.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d8d5eb-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-14T04:14:54.841Z
+#gate enforced: 267 of the tree's 6259 files (its declared inputs), traced
+baseline cfg fold simplify constprop fold simplify dce cfg states 9
+{"drop":4,"reused":4,"ran":["simplify","dce","cfg"],"clean":7,"comparison":{"cases":40,"agree":40,"inconclusive":0,"failures":[]}}
+{"drop":0,"reused":0,"ran":["fold","simplify","constprop","fold","simplify","dce","cfg"],"clean":7,"comparison":{"cases":40,"agree":40,"inconclusive":0,"failures":[]}}
+different value objects, same attribute payload: true

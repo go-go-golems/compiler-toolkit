@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 78-replay.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/78-replay.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/replay for ctk-lab on tree 24093d3ad348aca3 (HEAD 30aa102 + changes): 1 demands, 1 items before listing
+  required    lab/replay                          x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-lab/replay: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-lab/replay (r1) on tree 24093d3ad348aca3 after 0:00: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites lab/replay: part of test's plan
+  (judged by the expectations it was submitted with, config 0fd232fa57f8; this checkout is tree e5393cc0e3821f15)
+pass  lab/replay @x64                      laptop    ok 1
+exit=0

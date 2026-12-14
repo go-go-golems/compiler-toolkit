@@ -166,3 +166,51 @@ Read apps/scheme/test/chibi/README.md, compare the generated table and inspect t
 ### Technical details
 
 Unlinked the ticket configuration. `npm run -s gate -- plan checkpoint --base origin/main` reaches only test/apps/scheme on both hosts and typecheck/apps/scheme on x64.
+
+## Step 4. Push the existing branch and submit the cross-host checkpoint
+
+Commit `c4ea02b` contains the final compiler survey and the offline regression checks. PR [#108](https://github.com/go-go-golems/compiler-toolkit/pull/108) continues merged PR #107 on the same branch.
+
+### Prompt Context
+
+“yes, do chibi suite. push to same PR”
+
+### What I did
+
+Ran `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede` in tmux session ctk-chibi-checkpoint and `git push origin HEAD:ctk-scheme/sicp`. Opened a ready follow-up after confirming #107 had merged.
+
+### Why
+
+GitHub binds a merged pull request to its merge. Pushing further commits to the same branch requires a new comparison.
+
+### What worked
+
+The remote branch advanced from 0ad25ef to c4ea02b without force. The initial thread check returned zero open findings. The prior SICP run r5551 also finished with all 51 items passing.
+
+### What didn't work
+
+The new 21-item checkpoint r5559 was queued, initially estimated at about 2 h 15 min. This estimate is not a verdict.
+
+### What I learned
+
+The full survey fits into the existing Scheme application test suite. Local x64 passed in both modes without changing the gate minimum.
+
+### What was tricky to build
+
+The gate counts 47 test functions per mode. Eighteen of those aggregate 1,240 upstream observations. The two counts describe different units.
+
+### What warrants a second pair of eyes
+
+Check the remote result on arm64 before claiming cross-host confirmation.
+
+### What should be done in the future
+
+Record the asynchronous checkpoint outcome in the integration diary when available.
+
+### Code review instructions
+
+Use `npm run gate -- wait r5559`. For the local combined verdict see sources/final.txt.
+
+### Technical details
+
+Tree `578cf5d653998537`. This follow-up changes ticket documentation only.

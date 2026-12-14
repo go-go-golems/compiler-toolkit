@@ -10,7 +10,7 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "Full Chibi baseline on Mid, 263 matches in 1240 reference assertions"
 LastUpdated: 2026-12-13T19:09:12.14627049-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -24,8 +24,8 @@ Measure the pinned Chibi R7RS-small tests by section. Use the [design](design-do
 
 ## Key Links
 
-- **Related Files**: See frontmatter RelatedFiles field
-- **External Sources**: See frontmatter ExternalSources field
+- [Section dashboard and reproduction guide](../../../../../apps/scheme/test/chibi/README.md)
+- [Follow-up PR #108](https://github.com/go-go-golems/compiler-toolkit/pull/108)
 
 ## Status
 

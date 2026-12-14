@@ -1,0 +1,16 @@
+x	1	x
+0	1	0
+-2147483648	1	-2147483648
+(add x 0)	1	x
+(twice x)	2	(twice x)
+(shift (twice x))	3	(shift (twice x))
+(add (twice x) (twice y))	4	(twice (add x y))
+(add (twice x) (twice x))	4	(twice (add x x))
+(add (twice x) (shift y))	5	(add (twice x) (shift y))
+(add (twice (twice x)) (twice (twice y)))	5	(twice (twice (add x y)))
+(add (twice x) (twice 0))	2	(twice x)
+(add (twice x) (add (twice y) 0))	4	(twice (add x y))
+(add (add (twice x) (twice y)) (twice x))	6	(twice (add (add x y) x))
+(add (twice (add x 0)) (twice (add (twice y) 0)))	5	(twice (add x (twice y)))
+(add (twice 2147483647) (twice -2147483648))	4	(twice (add 2147483647 -2147483648))
+(add (twice (add x 0)) (twice (add y 0)))	4	(twice (add x y))

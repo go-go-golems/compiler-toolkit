@@ -1,3 +1,4 @@
+import { declaredParams } from '../src/ir.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -46,4 +47,33 @@ test('browser bundle compiles and runs a function with the same bytecode keys as
   });
   const session = new api.ModuleSession(structuredClone(app));
   assert.equal(await session.run().collect(), 'row 41, row 42');
+});
+
+test('prepared module plans start in the supplied dispatcher and isolate live imports', async () => {
+  const { compileModules, prepareModules, ModuleSession, translate, HostRuntime } = await import('../src/browser.ts');
+  const pkg = compileModules('main', {
+    main: 'import {n,inc} from "./state"; export function next(){ inc(); return n }',
+    state: 'export let n=0; export function inc(){ n++ }',
+  });
+  const plan = prepareModules(pkg);
+  const { module } = translate(pkg.program);
+  function open() {
+    const calls: string[] = [];
+    const runtime = new HostRuntime({
+      meta: { strict: true },
+      lookup(name: string) {
+        const f = module.fn(name);
+        return { declared: declaredParams(f).length, meta: f.meta };
+      },
+      run(name: string, args: unknown[], rt: object) {
+        calls.push(name);
+        return module.run(name, args, rt);
+      },
+    });
+    const session = new ModuleSession({ plan, runtime });
+    for (const root of plan.roots.values()) assert.ok(calls.includes(root));
+    return session.run();
+  }
+  const a = open(), b = open();
+  assert.deepEqual([a.next(), a.next(), b.next()], [1, 2, 1]);
 });

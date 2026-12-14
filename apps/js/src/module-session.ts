@@ -1,5 +1,5 @@
 // A session owns all mutable bindings, namespaces and evaluation state.
-import { HostRuntime } from './runtime.ts';
+import { HostRuntime, type HostModule } from './runtime.ts';
 import { translate } from './translate.ts';
 import { verifyFunction } from './verify.ts';
 
@@ -18,39 +18,55 @@ interface Instance {
   error?: unknown;
 }
 
+/** Verify bytecode and linkage once. Keep the plan private to the trusted host.
+ * Its file records contain declarations only, never cells or evaluation state. */
+export function prepareModules({ files, program, entry }: ModulePackage) {
+  if (!files.has(entry) || !program.strict) throw Error('Invalid module entry');
+  const ids = new Set<string>();
+  for (const [address, fn] of program.functions) {
+    if (!fn.file || !files.has(fn.file) || canonical(fn.file) !== fn.file || address !== fn.address ||
+        !address.startsWith(fn.file + ':') || !fn.id.startsWith(fn.file + ':') ||
+        fn.moduleSlots !== files.get(fn.file)!.imports.size + 1) throw Error('Invalid module identity ' + address);
+    if (ids.has(fn.id)) throw Error('Duplicate module function ' + fn.id);
+    ids.add(fn.id);
+    const problems = verifyFunction(fn);
+    if (problems.length) throw Error(problems[0]);
+    for (const c of fn.constants) if (c.kind === 'function' && program.functions.get(c.address)?.file !== fn.file) throw Error('Invalid function reference ' + c.address);
+  }
+  const roots = new Map<string, string>();
+  for (const file of files.keys()) {
+    const root = program.functions.get(file + ':src@root');
+    if (!root || root.file !== file || root.resumeKind !== 'generator') throw Error('Missing module root ' + file);
+    roots.set(file, root.id);
+  }
+  return { files, entry, roots };
+}
+
+type Prepared = { plan: ReturnType<typeof prepareModules>; runtime: HostRuntime<HostModule> };
+
 /** Link once per window. Opening the same package twice produces independent contexts. */
 export class ModuleSession {
-  declare readonly runtime: HostRuntime;
+  declare readonly runtime: HostRuntime<HostModule>;
   private instances = new Map<string, Instance>();
   private libraries = new Map<string, Instance>();
   private declare entry: string;
 
-  constructor(pkg: ModulePackage, options: { globals?: object; libraries?: Record<string, Namespace> } = {}) {
-    const { files, program, entry } = pkg;
+  constructor(pkg: ModulePackage | Prepared, options: { globals?: object; libraries?: Record<string, Namespace> } = {}) {
+    const { files, entry, roots } = 'program' in pkg ? prepareModules(pkg) : pkg.plan;
     this.entry = entry;
-    if (!files.has(entry) || !program.strict) throw Error('Invalid module entry');
-    const ids = new Set<string>();
-    for (const [address, fn] of program.functions) {
-      if (!fn.file || !files.has(fn.file) || canonical(fn.file) !== fn.file || address !== fn.address ||
-          !address.startsWith(fn.file + ':') || !fn.id.startsWith(fn.file + ':') ||
-          fn.moduleSlots !== files.get(fn.file)!.imports.size + 1) throw Error('Invalid module identity ' + address);
-      if (ids.has(fn.id)) throw Error('Duplicate module function ' + fn.id);
-      ids.add(fn.id);
-      const problems = verifyFunction(fn);
-      if (problems.length) throw Error(problems[0]);
-      for (const c of fn.constants) if (c.kind === 'function' && program.functions.get(c.address)?.file !== fn.file) throw Error('Invalid function reference ' + c.address);
+    if ('program' in pkg) {
+      const { module, skipped } = translate(pkg.program);
+      if (skipped.length) throw skipped[0].error;
+      this.runtime = new HostRuntime(module, options.globals);
+    } else {
+      this.runtime = pkg.runtime;
     }
-    const { module, skipped } = translate(program);
-    if (skipped.length) throw skipped[0].error;
-    this.runtime = new HostRuntime(module, options.globals);
     for (const [key, ns] of Object.entries(options.libraries ?? {})) {
       this.libraries.set(key, { namespace: ns, cells: new Map(Object.keys(ns).map(k => [k, () => ns[k]])), own: () => ns, dependencies: [], state: 'done' });
     }
     for (const [file, record] of files) {
       const ns = Object.create(null);
-      const root = program.functions.get(file + ':src@root');
-      if (!root || root.file !== file || root.resumeKind !== 'generator') throw Error('Missing module root ' + file);
-      const init = this.runtime.newClosure(root.id, this.runtime.top) as () => Generator;
+      const init = this.runtime.newClosure(roots.get(file)!, this.runtime.top) as () => Generator;
       const body = init();
       const getters = body.next().value as Cell[];
       const cells = new Map(record.locals.map((local, i) => [local, getters[i]]));

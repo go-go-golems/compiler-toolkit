@@ -9,7 +9,7 @@ import { O2_PASSES } from './basic.ts';
 import { SPEED_PASSES } from './speed.ts';
 import { NAMED_PASSES } from './named.ts';
 
-export type TypedPipeline = string | readonly string[] | { name: string; disabled: readonly string[] };
+export type TypedPipeline = Pipeline | string | readonly string[] | { name: string; disabled: readonly string[] };
 
 export interface PassStep<E = undefined> {
   pass: string;
@@ -33,8 +33,8 @@ function passes(...names: string[]): TypedPass[] {
 }
 
 const r0 = tk.pipeline('r0', Typed);
-const O1 = r0.derive('O1').use(...passes('cfg', 'fold', 'simplify', 'constprop', 'fold', 'simplify', 'dce', 'cfg'));
-const O2 = O1.derive('O2').use(...passes('licm', 'lvn', 'strength', 'bce', 'subst', 'subst', 'dce', 'cfg'));
+export const O1 = r0.derive('O1').use(...passes('cfg', 'fold', 'simplify', 'constprop', 'fold', 'simplify', 'dce', 'cfg'));
+export const O2 = O1.derive('O2').use(...passes('licm', 'lvn', 'strength', 'bce', 'subst', 'subst', 'dce', 'cfg'));
 export const PIPELINES: Readonly<Record<string, Pipeline>> = {
   r0, O0: r0.derive('O0'), O1, O2,
   'O2+': O2.derive('O2+').use(PASSES.subst),
@@ -49,28 +49,22 @@ export const PIPELINES: Readonly<Record<string, Pipeline>> = {
   broken: r0.derive('broken').use(PASSES['div-to-shift']),
 };
 
-export function resolvePlan(input: TypedPipeline) {
+for (const plan of Object.values(PIPELINES)) plan.seal();
+
+export function resolvePlan(input: TypedPipeline): Pipeline {
   const named = (name: string) => {
     if (!Object.hasOwn(PIPELINES, name)) throw new Error(`no pipeline "${name}"; pipelines: ${Object.keys(PIPELINES).join(', ')}`);
     return PIPELINES[name];
   };
-  let plan: Pipeline;
-  let disabled = new Set<string>();
-  if (typeof input === 'string') plan = named(input);
-  else if ('disabled' in input) {
-    plan = named(input.name);
-    disabled = new Set(input.disabled);
-  } else plan = r0.derive('custom').use(...passes(...input));
-  // Assign slots before any filtering. O1 runs fold twice.
-  const occurrences = plan.steps.map(({ name }, i) => {
-    const id = `${i}:${name}`;
-    return { id, pass: PASSES[name], disabled: disabled.has(id) };
-  });
-  const active = occurrences.filter(o => !o.disabled);
-  return {
-    occurrences, slots: active.map(o => o.id),
-    plan: disabled.size ? r0.derive(plan.name).use(...active.map(o => o.pass)) : plan,
-  };
+  if (typeof input === 'string') return named(input);
+  if ('steps' in input) return input;
+  if ('disabled' in input) {
+    const plan = named(input.name).derive(input.name);
+    const steps = plan.steps();
+    for (const id of input.disabled) steps.get(id).disable();
+    return plan;
+  }
+  return r0.derive('custom').use(...passes(...input));
 }
 
 export interface OptimizeOptions<E> {
@@ -93,8 +87,9 @@ export function optimizer<E>(mod: TypedModule, opts: OptimizeOptions<E>) {
     },
   });
   return (pipeline: TypedPipeline) => {
-    const { plan, slots, occurrences } = resolvePlan(pipeline);
-    const { module, steps, reused, executed } = owner.run(plan, { slots, keep: opts.keep ?? 'all' });
+    const plan = resolvePlan(pipeline);
+    const occurrences = plan.steps();
+    const { module, steps, reused, executed } = owner.run(plan, { keep: opts.keep ?? 'all' });
     return {
       module, reused, executed, occurrences,
       steps: steps.map(({ slot, name, changed, evidence }): PassStep<E> => ({ slot, pass: name, changed, ...evidence })),

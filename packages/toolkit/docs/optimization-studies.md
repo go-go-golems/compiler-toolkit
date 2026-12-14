@@ -56,8 +56,9 @@ function input(constant) {
   return m
 }
 
-const original = tk.pipeline('standard', ints).use(tk.std.fold, tk.std.dce)
-const variant = original.derive('omit fold').remove('fold')
+const original = tk.pipeline('standard', ints).step('early', tk.std.fold).step('cleanup', tk.std.dce).seal()
+const omitFold = plan => plan.steps().get('early').disable()
+const variant = original.derive('omit fold').use(omitFold)
 
 function study(label, source) {
   const run = plan => measure(label, () => source.clone().apply(plan))
@@ -85,20 +86,16 @@ callbacks and avoid charging instrumentation overhead to the release build.
 
 ## Repeat a pass and reuse a prefix
 
-`pipeline.remove(name)` edits every occurrence. For a controlled comparison of
-a single visit, identify it separately. A pipeline uses decimal positions for
-instrumentation by default. Those positions change after a deletion. Name the
-occurrences explicitly in a replay owner when comparing edited plans.
+For a controlled comparison of one visit, give it its own ID when declaring
+the plan. Here the second fold has the ID `late`. Removing it from the active
+sequence leaves the first two identities intact.
 
 ```js
-const twice = original.use(tk.std.fold)
+const twice = original.derive('twice').step('late', tk.std.fold)
 const owner = tk.replay(input(true))
-const full = measure('literal', () => owner.run(twice, {
-  slots: ['early', 'cleanup', 'late'], keep: 'all',
-}))
-const shorter = measure('literal', () => owner.run(original, {
-  slots: ['early', 'cleanup'], keep: 'all',
-}))
+const full = measure('literal', () => owner.run(twice, { keep: 'all' }))
+twice.steps().get('late').disable()
+const shorter = measure('literal', () => owner.run(twice, { keep: 'all' }))
 // shorter.result.reused === 2
 // shorter.rows is empty because neither retained step executed again.
 ```
@@ -164,7 +161,7 @@ function compile(unit, source) {
   return source.clone().apply(plan)
 }
 // A possible edit, after qualification on the intended workload.
-policy.set('argument', plan => plan.derive('argument').remove('fold'))
+policy.set('argument', plan => plan.derive('argument').use(omitFold))
 const result = compile('argument', input(false))
 ```
 

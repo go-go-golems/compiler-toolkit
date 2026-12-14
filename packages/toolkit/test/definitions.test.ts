@@ -41,7 +41,9 @@ test('binding parameters and deriving a pipeline preserve the original and the p
   const finish = tk.pass('finish').module(() => { log.push(-1); });
   const original = tk.pipeline('default', ir).use(emit, finish);
   const changed = emit.with({ count: 5 });
-  const variant = original.derive('experiment').replace('emit', changed).remove('finish');
+  const variant = original.derive('experiment');
+  variant.steps().get('0:emit').replace(changed);
+  variant.steps().get('1:finish').disable();
   const run = (pipeline: typeof original) => ir.module().apply(pipeline);
   run(original);
   run(variant);
@@ -54,7 +56,7 @@ test('binding parameters and deriving a pipeline preserve the original and the p
   assert.equal(changed.controls()[0].help.summary, 'Number of copies.');
   assert.throws(() => emit.with({ count: -1 }), /count must be at least 0/);
   assert.throws(() => emit.with({ count: 0.5 }), /count expects an integer/);
-  assert.throws(() => original.remove('emti'), /emit/);
+  assert.throws(() => original.steps().get('0:emti'), /emit/);
   assert.throws(() => tk.ir('other').module().apply(original), /expects demo/);
 });
 

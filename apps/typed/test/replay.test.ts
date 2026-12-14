@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { readProject } from '../src/read-project.ts';
-import { compiler, observeDecisions, type TypedModule } from '../src/browser.ts';
+import { O1, compiler, observeDecisions, type TypedModule } from '../src/browser.ts';
 import { checkTrees } from '../src/passes/pass.ts';
 import { programAgrees, imageAgrees } from '../src/check.ts';
 
@@ -41,7 +41,9 @@ test('editing the second fold reuses the first, its evidence and r0', () => {
   assert.ok(first.steps.some(s => s.evidence.includes('folded 9')));
   const r0 = graph.get('r0');
   const text = String(r0);
-  const edit = { name: 'O1', disabled: ['4:fold'] };
+  const edit = O1.derive('without late fold').use(p => p.steps().get('4:fold').disable());
+  assert.ok(O1.steps().get('4:fold').enabled);
+  assert.ok(edit.steps().get('1:fold').enabled);
   seen.length = 0;
   const replayed = graph.set('pipeline', edit).get('optimized');
   assert.equal(replayed.reused, 4);
@@ -52,7 +54,7 @@ test('editing the second fold reuses the first, its evidence and r0', () => {
   assert.equal(String(r0), text);
   assert.deepEqual(checkTrees(replayed.module), []);
   agrees(r0, replayed.module);
-  agrees(compiler(input, edit).get('optimized').module, replayed.module);
+  agrees(compiler(input, { name: 'O1', disabled: ['4:fold'] }).get('optimized').module, replayed.module);
   for (const name of ['rv32', 'machine', 'image', 'listing'] as const) assert.equal(graph.stages().get(name).runs, 0);
   assert.equal(graph.runs('optimizer'), 1);
   const image = graph.get('image');

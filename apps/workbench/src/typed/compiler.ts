@@ -43,10 +43,11 @@ function inspect(graph: TypedGraph, name: string, disabled: string[], names: str
   const seen = new Map(steps.map((s, i) => [s.slot, { step: s, i }]));
   const experiment: Experiment = {
     controls: [pipeline.control(name)],
-    passes: occurrences.map(({ id, pass }) => {
+    passes: occurrences.map(step => {
+      const { id, pass } = step;
       const item = seen.get(id);
       return {
-        id, name: pass.name, help: pass.help(),
+        id, name: pass.name, help: step.help(),
         status: !item ? 'disabled' : item.i < reused ? 'reused' : 'executed',
         changed: item?.step.changed,
         ms: item && item.i >= reused ? item.step.evidence.trace.stages[0].ms : undefined,

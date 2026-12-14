@@ -119,3 +119,53 @@ Read collection.ts, stages.ts and definitions.test.ts together, then compare the
 ### Technical details
 
 Tests cover membership, repeated rules, repeated inputs, live output labels, get/set/invalidate, and typed lookup after filtering. The registry view is live. Filtered membership is a snapshot.
+
+## Step 3 — Give steps their own identity and editor
+
+The view implementation landed in 9aa4155 and 613788b. The second commit migrated the consumers and integrated the view with the manual. The two commits form one change.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+Pipelines now carry occurrence IDs into both direct execution and replay. Typed and JS no longer construct separate identity arrays.
+
+### What I did
+
+Added Plan, Step and BoundStep. Kept sequential execution in Pipeline. Migrated Typed, JS, backend inspection, Mid's replay boundaries, examples and Workbench. See scripts/02-migrate-schedules.py and its Pipeline source template.
+
+### Why
+
+Prefix reuse compares ID and pass identity. Replacing the second fold must leave the first available as evidence. A reused nested pipeline could hide an edit in its body, so replay stops before the nested occurrence.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites test/packages/toolkit,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/apps/typed,test/apps/typed,typecheck/apps/workbench,typecheck/packages/backend,typecheck/apps/js,definitions/dist,definitions/quickjs,definitions/session` passed 32 items (sources/plans.txt). After adding nested-plan, context and guard tests, the Step 2 toolkit command passed 19 items again, 85 checks per mode (sources/plans2.txt). Typed verified four reused and three executed steps after disabling 4:fold.
+
+### What didn't work
+
+The Step 2 commit command used `git commit ... -- $(git diff --name-only -- apps packages) ...` after staging. At that point the diff of unstaged edits was empty, so only new files and ticket material were included. `git commit -m 'refactor(toolkit)!: migrate compiler clients to ordered views and typed stage access' -- apps packages` completed the change. Neither plan test request failed.
+
+### What I learned
+
+An ID pairs a position in the author's original definition with an implementation independent of its current position. Explicit IDs also allow comparisons across separately authored definitions.
+
+### What was tricky to build
+
+Snapshotting only the order misses mutations of the selected handles. Bind all pass references, switches and guards before evaluating the first guard. The test that disables the next pass inside a guard demonstrates the difference.
+
+### What warrants a second pair of eyes
+
+Look at the difference between a sealed preset and a shared leaf pass. Lambdas, settings and leaf implementations have stable semantics for the lifetime of a replay owner.
+
+### What should be done in the future
+
+Compare the same editing operations with Mid's legal placement rules and verify that the replay boundary still splits at function processing.
+
+### Code review instructions
+
+Start at plan.ts. Follow Pipeline.active into Replay.run, then the two Typed folds in apps/typed/test/replay.test.ts. Compare the stored evidence with the Workbench projection.
+
+### Technical details
+
+Pipeline.use accepts passes and build-time callbacks. Plan.bind resolves runtime guards. A context can narrow the active set. Adjacent insertions leave the anchor ID intact. A captured result records only active entries.

@@ -49,7 +49,7 @@ function main(argv: string[]): number {
     else path = a;
   }
   if (opts.pipelines) {
-    for (const [k, v] of Object.entries(PIPELINES)) console.log(`${k.padEnd(10)} ${v.steps.map(p => p.name).join(' ') || '(no passes)'}`);
+    for (const [k, v] of Object.entries(PIPELINES)) console.log(`${k.padEnd(10)} ${v.steps().map(p => p.name).join(' ') || '(no passes)'}`);
     return 0;
   }
   if (opts.passes) {

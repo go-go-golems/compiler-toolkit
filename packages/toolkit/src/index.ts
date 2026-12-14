@@ -7,7 +7,7 @@ import { IR, Fragment } from './ir.ts';
 import type { Fn, GraphView } from './function.ts';
 import { cfg, ssa, edges, machine, REGS } from './frag.ts';
 import { RuleSet } from './rules.ts';
-import { Pass, Analysis, Pipeline, changes, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
+import { Pass, Analysis, pipeline, changes, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
 import { instrument, stage, trace, time, verify, skip, only, fuel } from './instrument.ts';
 import { Lowering } from './lower.ts';
 import { attr } from './data.ts';
@@ -41,7 +41,7 @@ const tkObject = {
   changes,
   replay,
   param,
-  pipeline: (name: string, ir?: IR<any>): Pipeline => new Pipeline(name, ir),
+  pipeline,
   seq,
   fixpoint,
   when,
@@ -96,3 +96,5 @@ export type { Asm, AsmLine } from './std/asm.ts';
 export type { CfgShape, SsaShape, EdgesShape, MachineShape, ValueOfBuilder } from './frag.ts';
 export type * from './types.ts';
 export type { FragShape, Shape };
+export { Plan } from './plan.ts';
+export type { Step, BoundStep } from './plan.ts';

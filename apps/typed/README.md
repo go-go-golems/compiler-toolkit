@@ -270,7 +270,10 @@ import { compiler, projectFrom } from '@go-go-golems/ctk-typed/browser';
 const project = projectFrom('example', { 'main.typed': 'function add(x: i32): i32 { return x + 3 * 4; }' });
 const graph = compiler(project, 'O1', { inspect: true });
 const original = graph.get('optimized');
-const edit = graph.set('pipeline', { name: 'O1', disabled: ['4:fold'] }).get('optimized');
+// O1 is exported by src/browser.ts. Each preset is sealed.
+const variant = O1.derive('without the second fold');
+variant.steps().get('4:fold').disable();
+const edit = graph.set('pipeline', variant).get('optimized');
 // original.executed === 8, edit.reused === 4, edit.executed === 3
 const listing = graph.get('listing');
 ```

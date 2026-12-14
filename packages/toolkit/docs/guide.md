@@ -1007,8 +1007,9 @@ const emit = tk.pass('emit').params({ count, enabled })
   .doc(({ params }) => ({ summary: `Emit ${params.count}` }))
 
 const ir = tk.ir('demo')
-const original = tk.pipeline('default', ir).use(emit)
-const changed = original.derive('experiment').replace('emit', emit.with({ count: 5 }))
+const original = tk.pipeline('default', ir).step('output', emit).seal()
+const changed = original.derive('experiment')
+changed.steps().get('output').replace(emit.with({ count: 5 }))
 ir.module().apply(original)
 ir.module().apply(changed)
 ir.module().apply(original)
@@ -1017,7 +1018,19 @@ ir.module().apply(original)
 
 An integer must be a safe integer within the declared inclusive `min` and `max`, when present. A boolean takes `true` or `false`. A choice takes one of the keys of its help map. For example, `tk.param('mode').choice({ body: { summary: 'Function body' }, script: { summary: 'Script' } }).default('body')` accepts `'body' | 'script'`. Its control carries the same `choices` for displaying labels and per-choice details. A module body receives `(module, params)`. Function and value bodies receive `(fn, analyses, params)` and `(value, analyses, params)`. `controls(selection)` returns plain descriptors keyed by the names in `params`, including the bound values and resolved help.
 
-Pipelines use the same execution order as `tk.seq`. An optional second argument to `tk.pipeline` constrains the IR by identity. `use(...passes)` appends, `derive(name)` names a variant, and `remove(name)` and `replace(name, pass)` edit every occurrence. Each returns a new pipeline. A repeated pass still runs once per occurrence. The `steps` list exposes the order. `pipeline.applyTo(module, (pass, changed) => ...)` observes the result after each step. `tk.changes(pass, target)` runs a single pass and reports its change decision. The ordinary instruments remain active in both cases.
+Pipelines use the same execution order as `tk.seq`. An optional second argument to `tk.pipeline` constrains the IR by identity. `use(...passesOrFragments)` appends passes and applies fragments to this builder. `step(id, pass)` gives a visit an explicit unique ID. An appended pass defaults to its original zero-based append number followed by a colon and its name. Insertion never changes an existing ID. `seal()` freezes a preset's structure. `derive(name)` makes an editable copy including nested pipelines. Treat leaf implementations and captured settings as shared immutable definitions.
+
+`plan.steps()` returns an ordered view with fixed membership and live handles. A handle exposes `id`, `name`, `pass`, `region`, `enabled`, `guard` and any `whenChanged` dependency. Its `describe()` result omits callbacks. `doc(spec)` attaches occurrence-specific help, otherwise `help(selection)` uses the implementation. Use `disable()`, `enable()`, `replace(pass)`, `before(pass)` or `after(pass)` on the selected handle. An insertion defaults to the pass name or takes an explicit `(id, pass)`. It returns the anchor. Query the plan again for the new order.
+
+```ts
+const plan = tk.pipeline('policy', ir, { hot: false }).step('output', emit)
+plan.use(p => p.steps().get('output').when(ctx => ctx.hot))
+plan.run(ir.module(), { hot: true })
+```
+
+`when(predicate)` sets a runtime guard. `active(context)` snapshots the order and evaluates each enabled guard once. `run(target, context)` executes that selection, defaulting to the context supplied at construction. `applyTo` uses the default. Custom schedulers can extend `Plan<P, C, R, Settings>`, using `add` for declarations, `copyTo` for derivation and `bind(context)` for enabled and skipped entries. They implement `check` for edits and `passHelp` for fallback documentation. Override `insertionIndex` for domain-specific placement. The Mid implementation in `packages/mid/src/opt/pipeline.ts` shows conditional continuations.
+
+`pipeline.applyTo(module, (pass, changed) => ...)` observes the result after each step. `tk.changes(pass, target)` runs a single pass and reports its change decision. The ordinary instruments remain active in both cases.
 
 ```js
 ir.op('read', { args: 1, attrs: { index: 'i32' }, rep: 'i32' })
@@ -1056,7 +1069,7 @@ The result has `module`, `reused`, `executed` and ordered `steps` with `slot`, `
 
 `stop` counts enabled occurrences and defaults to the full pipeline. `keep` selects one boundary from zero through stop, defaulting to stop. Zero retains only the borrowed input. `'all'` retains every executed boundary to support arbitrary edits, at the cost of a module copy per step. Only a matching checkpoint at or before the requested boundary can be used. A new run replaces the old suffix. `session.clear()` discards the retained plan. Origins of clones still point to their sources, so release old result modules when done with them.
 
-The prefix comparison uses pass object identity and the ordered `slots` array of distinct strings (defaults to decimal positions). Reuse the same configured pass objects and give repeated occurrences stable slots across deletions. A new `.with(...)` object invalidates its suffix. Treat definitions, inputs, options captured by lambdas and pass semantics as fixed for the owner's lifetime. Use a new owner or clear it before changing ambient inputs, including instrument policies that skip work. A composite pass is one occurrence. `copy(input)` defaults to `input.clone()`. Provide a copier that also isolates mutable side data when needed. Attribute payloads and nested operation attributes can be shared by a plain clone.
+The prefix comparison uses the active step IDs and pass object identities. `session.run(plan, { context })` evaluates the same guards as a direct run. Reuse stops at a nested pipeline because its inner steps may have changed. Reuse the same configured leaf pass objects and assign IDs before making edits. A new `.with(...)` object invalidates its suffix. Treat definitions, inputs, options captured by lambdas and pass semantics as fixed for the owner's lifetime. Use a new owner or clear it before changing ambient inputs, including instrument policies that skip work. A composite pass is one occurrence. `copy(input)` defaults to `input.clone()`. Provide a copier that also isolates mutable side data when needed. Attribute payloads and nested operation attributes can be shared by a plain clone.
 
 ## 9. Analyses and the revision cache
 
@@ -1648,7 +1661,7 @@ fn k(%a) {
 ```
 
 **Occurrences.** An instrument's `before` and `after` events and a trace's steps expose an optional
-`slot`. Pipelines assign decimal positions, and replay uses the caller's stable slots or decimal positions.
+`slot`. Direct execution and replay use the step's ID. An enclosing step supplies the slot for nested pipelines.
 For hand-written schedules `tk.changes(pass, target, slot)` supplies an explicit occurrence and returns
 the usual change decision. Nested calls inherit their enclosing slot unless they supply an explicit one.
 An ordinary pass outside a schedule has no slot. A skipped pass has no completion event.

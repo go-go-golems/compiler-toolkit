@@ -357,8 +357,8 @@ export function midOptimizer(input: IR, facts: MidFacts = {}, copy?: (ir: IR) =>
       if (!plan.order.length) return owner.run(pipeline);
       if (!previous || !prefix || !samePrefix(previous, plan)) prefix = inlineRegion(plan, context, record);
       previous = plan;
-      const run = pipeline.use(prefix, functionRegion(plan, context, record));
-      return owner.run(run, { slots: ['inline+cleanup', 'function'], keep: 1 });
+      const run = pipeline.step('inline+cleanup', prefix).step('function', functionRegion(plan, context, record));
+      return owner.run(run, { keep: 1 });
     },
   };
 }

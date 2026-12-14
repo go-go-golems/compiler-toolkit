@@ -39,7 +39,7 @@ test('native preparation preserves legalization and checked memory for either ta
     for (const target of ['x64', 'a64', 'a64', 'x64'] as const) {
       const privateIR = source.clone();
       const opts = { target, opt: strategy !== 'baseline', checked: true, verify: true };
-      const phases = nativePreparation(opts).steps.map(p => p.name);
+      const phases = nativePreparation(opts).steps().map(p => p.name);
       if (!opts.opt) assert.deepEqual(phases, ['legalize', 'bounds']);
       else {
         assert.equal(phases.includes('retdup'), target === 'x64');
@@ -53,7 +53,7 @@ test('native preparation preserves legalization and checked memory for either ta
     }
   }
   const split = nativePreparation({ opt: false, splitBranches: true });
-  assert.deepEqual(split.steps.map(p => p.name), ['legalize', 'branches']);
+  assert.deepEqual(split.steps().map(p => p.name), ['legalize', 'branches']);
   assert.equal(ir.fn('read').values('ptr.fromint').length, 1);
   assert.equal(ir.fn('read').values('mem.check').length, 0);
 });

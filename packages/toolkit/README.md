@@ -625,4 +625,4 @@ MIT; see [LICENSE](LICENSE).
 
 ## Unreleased breaking change
 
-Replace `pass.about(text)` with `pass.doc({ summary: text })`. Read `pass.help().summary` in place of `pass.text`. Parameters and derived pipelines are documented in [section 8 of the guide](docs/guide.md#8-combining-passes).
+Replace `pass.about(text)` with `pass.doc({ summary: text })`. Read `pass.help().summary` in place of `pass.text`. Pipeline builders mutate. Derive before editing a preset, select an occurrence with `plan.steps().get(id)` and edit that handle. Assign IDs with `step(id, pass)`. Replay reads the plan's IDs directly. Parameters and derived pipelines are documented in [section 8 of the guide](docs/guide.md#8-combining-passes).

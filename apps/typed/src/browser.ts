@@ -4,7 +4,7 @@ export type { Project } from './project.ts';
 export { compiler } from './compiler.ts';
 export { evaluate, casesFrom } from './eval.ts';
 export type { TypedPipeline } from './passes/pipelines.ts';
-export { PIPELINES, resolvePlan } from './passes/pipelines.ts';
+export { O1, O2, PIPELINES, resolvePlan } from './passes/pipelines.ts';
 export type { TypedModule, TypedValue } from './ir.ts';
 export { observeDecisions } from './passes/basic.ts';
 export { allocationRows, listing } from './backend/index.ts';

@@ -79,7 +79,8 @@ const census = tk.pass('census')
   }))
 
 const measured = tk.pipeline('measured', ints).use(census, tk.std.dce)
-const quiet = measured.derive('quiet').replace('census', census.with({ enabled: false }))
+const quiet = measured.derive('quiet')
+quiet.steps().get('0:census').replace(census.with({ enabled: false }))
 build().apply(quiet)
 build().apply(measured)
 ```
@@ -87,7 +88,10 @@ build().apply(measured)
 `with` binds a separate configuration. The function callback runs per invocation. The analysis
 is computed when requested and cached per function revision. For an ordered list of passes use
 the existing pipeline. Use a named occurrence when the author must edit only one of two calls
-to the same pass. A pass name alone cannot distinguish them.
+to the same pass. A pass name alone cannot distinguish them. Give the local edit to the
+selected handle. Keep whole-plan operations such as `derive`, `seal` and `use` on the owner.
+Apply the same fragment to multiple IRs when it needs only the shared step interface.
+A scheduler owns its legality checks and the execution of its regions.
 
 Record effects deliberately. A pass that appends to `samples` has an external effect which a
 reused replay prefix will not repeat. For reproducible comparisons, capture evidence with the

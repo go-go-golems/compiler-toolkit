@@ -7,3 +7,7 @@
 ## 2026-12-14
 
 Introduced ordered views and typed stage handles. Focused Gate passed including dist and QuickJS.
+
+## 2026-12-14
+
+Moved occurrence edits, guards and IDs into the shared plan. Migrated sequential execution and replay consumers.

@@ -62,9 +62,13 @@ function definitions(plan: WholeSpeculation, publish: (stats: Partial<Stats>) =>
       budget = next;
     }
     const all = [bound, ...rest];
-    const enabled = all.filter(p => !(optional.includes(p.name) && opts.disabled?.includes(p.name))
-      && (p.name !== 'tjs.eliminate-loads' || eliminateLoads.read(opts.eliminateLoads)));
-    return { all, pipeline: tk.pipeline('profiled', Tjs).use(...enabled) };
+    const pipeline = tk.pipeline('profiled', Tjs);
+    for (const pass of all) pipeline.step(pass.name, pass);
+    for (const step of pipeline.steps()) {
+      if ((optional.includes(step.name) && opts.disabled?.includes(step.name))
+          || (step.name === 'tjs.eliminate-loads' && !eliminateLoads.read(opts.eliminateLoads))) step.disable();
+    }
+    return { all, pipeline };
   };
 }
 
@@ -91,7 +95,7 @@ export function optimizerSession<E>(plan: WholeSpeculation, inspect: OptimizerIn
   return (opts: OptimizerOptions) => {
     const { all, pipeline } = select(opts);
     const active = plan.specialized ? pipeline : tk.pipeline('unspecialized', Tjs);
-    const replay = owner.run(active, { slots: active.steps.map(p => p.name), keep: 'all' });
+    const replay = owner.run(active, { keep: 'all' });
     const result = { ...plan, tjs: replay.module };
     for (const { evidence: { stats: s } } of replay.steps) {
       if (s.inlined) result.inlined = { ...s.inlined, refused: new Map(s.inlined.refused) };

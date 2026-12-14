@@ -367,3 +367,21 @@ test('replay infers the module and observation types', () => {
   expect<Equal<typeof output.module, typeof input>>();
   expect<Equal<typeof output.steps[number]['evidence'], { name: string; index: number; changed: boolean }>>();
 });
+
+test('an occurrence carries the guard context across edits and replay', () => {
+  const ir = tk.ir('guards'), mod = ir.module();
+  const plan = tk.pipeline('work', ir, { hot: false }).use(tk.std.dce).derive('variant');
+  plan.steps().get('0:dce').when(context => {
+    expect<Equal<typeof context.hot, boolean>>();
+    return context.hot;
+  });
+  tk.replay(mod).run(plan, { context: { hot: true } });
+  if (false) {
+    // @ts-expect-error the guard needs a boolean
+    plan.run(mod, { hot: 'yes' });
+    // @ts-expect-error a parameter is not a pass
+    plan.steps().get('0:dce').before(tk.param('missing').integer());
+    // @ts-expect-error the replay context must match the pipeline
+    tk.replay(mod).run(plan, { context: { hot: 1 } });
+  }
+});

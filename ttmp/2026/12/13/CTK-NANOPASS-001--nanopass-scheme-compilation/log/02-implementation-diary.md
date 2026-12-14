@@ -8,7 +8,19 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/scheme/src/nanopass/languages.ts
+      Note: Core grammar and scope verification
+    - Path: repo://apps/scheme/src/nanopass/passes.ts
+      Note: Sequence normalization and ordered reads
+    - Path: repo://apps/scheme/src/nanopass/pipeline.ts
+      Note: Named graph from expansion through L3
+    - Path: repo://apps/scheme/test/chibi/whole.ts
+      Note: Shared oracle
+    - Path: repo://apps/scheme/test/nanopass.test.ts
+      Note: Invariant failures and full corpus comparison
+    - Path: repo://ttmp/2026/12/13/CTK-NANOPASS-001--nanopass-scheme-compilation/scripts/03-measure.mjs
+      Note: Paired compiler and observer timings
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T21:01:45.830172196-05:00
@@ -177,3 +189,77 @@ Inspect `test/nanopass.test.ts` beside `test/chibi/whole.ts`, then inspect the g
 ### Technical details
 
 The timing experiment measures caller-visible compile time and separately the invocation including reference observation. Fixture generation, instance creation and structural accounting are outside those intervals.
+
+## Step 4 — Observe the checked languages on the full program
+
+Commit `bd4c984`, “Scheme: compare both compiler routes with Chibi and measure each checked language”, captures the compiler, tests and benchmark commands. The first complete dual-mode job is j5599 on bling. It passed all 80 workspace checks in each mode and retained the same per-stage counts as the local x64 observations.
+
+### Prompt Context
+
+See Step 1. Measure the cost of the added representation separately from runtime output and scheduling delays.
+
+### What I did
+
+- Submitted `npm run -s gate -- test --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme` on the corrected tree `6ed9ad87ba8c37f1` as r5597. The same tree was committed as `bd4c984`.
+- Collected the arm64 job using `npm run -s gate -- log r5597 test/apps/scheme@arm64 --tail 2000`. Saved the observations in `sources/chibi-results.txt` using `scripts/04-evidence.sh`.
+- Confirmed the ticket family with `npm run -s gate -- link "$T/gate"`, `npm run -s gate -- timing --dry-run --label scheme-np-bd4c984` and `npm run -s gate -- unlink`, where T is the ticket directory.
+- Linked the family again and submitted the independent timing request r5653 with `OUT="$T/sources" tools/bench/uu.sh scheme-np-bd4c984`. The timing client unlinks the family after collecting results.
+
+### Why
+
+Structural counts require no assumptions about CPU frequency or warmup. Test batch elapsed time includes competing work, tool startup and the observer. The separate reservation isolates both compilation and invocation under the official protocol.
+
+### What worked
+
+- Both routes reached 1,240 observations, 4,927 procedures and 173,798 Mid values. The instance’s linear memory occupied 8,388,608 bytes at the end. These are measured counts. No test requires a fixed number of Mid values or bytes.
+- The arm64 node test processes reported the new test file in 20.3 s with toolkit checks off and 69.9 s with them on, including the six cases. The full-file Nanopass test itself took 12.45 s and 41.56 s respectively in those ordinary Gate runs.
+- All new tests passed with checks off and on in local Gate job f7bfdc-j2. The full local workspace verdict and the dual-host verdict were still pending at this point.
+
+### What didn't work
+
+The original estimates varied widely. `npm run -s gate -- explain r5597` reported `waiting for memory on uu: 6.3 GiB predicted, 47.4 GiB of 50.2 GiB planned` and `waiting for 2.67 cores on bling`. The initial estimate of about two hours changed to ten minutes once jobs started. The first ad hoc count on the indented Gate output used the wrong columns and produced `node 0`. Summing the actual pass field by mode gave 80 each.
+
+### What I learned
+
+L0 and L1 each visit 50,996 expressions and retain 16,796 bindings, so this particular expanded program has no removable sequence overhead. L2 names 43 predicates. L3 adds 20,884 bound reads and 8,937 let groups. The total increase is 29,907 expression occurrences, about 58.65 percent. Direct helper references make the extra structure unnecessary in Mid.
+
+### What was tricky to build
+
+The two orderings of fresh, standalone processes balance which compiler runs first without relying on the other compiler's warmed JIT state. Each observation still decodes a live memory view. That work belongs to the invocation interval for both paths.
+
+### What warrants a second pair of eyes
+
+The added structure can affect compile latency and host allocation even when Mid value counts match. Compare timings only after examining their calibration file.
+
+### What should be done in the future
+
+Record remaining Gate results, calibrated timings and any limitations. The parent coordinates the integrated checkpoint.
+
+### Code review instructions
+
+Compare the two whole-file result lines in each mode in `sources/chibi-results.txt`. Follow `verifyWholeFile` for the event counter and `passes.ts` for how each extra let group arises.
+
+### Technical details
+
+The normalized route used all of the declared fixture. Neither the observation loop nor individual semantic cases dispatch back to direct compilation. Timing is a distinct measurement under the task `timing/scheme-np-bd4c984`.
+
+## Step 5 — Confirm the independent x64 observation
+
+Local Gate request r1 passed on tree `bf91b83362450172` after 13:50. This is the corrected test and compiler source before the later README and diary additions. The x64 and arm64 whole-file observations both agree with the pinned reference in both toolkit check modes.
+
+### Prompt Context
+
+See Step 1. The comparison is a record of behavior across architectures and modes.
+
+### Evidence and commits
+
+- `npm run -s gate -- test --here --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme` passed 13 of 13 items, including 80 tests per mode and typechecking. Local job f7bfdc-j2 ran the new test file in batches of 89.0 s and 356.3 s. These durations reflect laptop contention and include independent reference checks. They are not benchmark timings.
+- `bash "$T"/scripts/04-evidence.sh < /home/manuel/.cache/ctk-gate/gated/local-jobs/f7bfdc-j2/log` extracted the whole-file observations beside the arm64 output in `sources/chibi-results.txt`. Both modes printed the same expression and binding counts.
+
+### Noteworthy decisions or failures
+
+The largest local batch was the existing checks-on Chibi suite at 703.8 s, including its individual section runs. Its duration cannot be compared directly with the Nanopass test, which runs the whole file once alongside focused cases.
+
+### Remaining requirements and next action
+
+Shared r5597 is waiting for its x64 Scheme test job and r5653 is awaiting the calibrated timing slot. The parent will run the shared checkpoint.

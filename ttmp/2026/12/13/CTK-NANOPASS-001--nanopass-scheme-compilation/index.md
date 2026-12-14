@@ -20,7 +20,37 @@ WhenToUse: "Before implementing or reviewing this study."
 
 Can the production Scheme front end support small, separately checkable transformations?
 
-Start with [Building a Scheme compiler in small passes](./design-doc/01-building-a-scheme-compiler-in-small-passes.md). The research design is ready for implementation. The sample expanded to 58 procedures. Procedure 0 captured x directly and %wide-+ through a cell.
+Start with [Building a Scheme compiler in small passes](./design-doc/01-building-a-scheme-compiler-in-small-passes.md). The optional compiler route is implemented in `apps/scheme` at `4c567b6`. The new Gate tests and timing family are in `bd4c984`. See the [implementation diary](log/02-implementation-diary.md) for validation outcomes and the distinction between the tested corpus and broader Scheme conformance.
+
+## Reproduction
+
+Use `compileNanopass(source,file?,modules?)` as described in the [Scheme README](../../../../../apps/scheme/README.md). The production `compile` entry point remains the control. For the worktree that started at the common research base, run
+
+```sh
+npm run -s gate -- test --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme
+```
+
+Three grammatical restrictions are applied in order. Removing nested sequences did not change the full Chibi expression count. Naming 43 predicates introduced 43 groups and 43 reads. Naming operators and operands introduced 8,937 groups and 20,884 reads. These changes imply an increase of 29,907 expression occurrences. The unchanged count of Mid values is an observation about this program. It is not a requirement for future versions.
+
+| Stage | Expressions | Bindings |
+|---|---:|---:|
+| L0 | 50,996 | 16,796 |
+| L1 | 50,996 | 16,796 |
+| L2 | 51,082 | 16,839 |
+| L3 | 80,903 | 37,723 |
+
+## Repeating the measurement on uu
+
+The [timing family](gate/55-nanopass.ts) selects the same pinned input and oracle for both implementations. Use a new label for each run. Once linked, this configuration changes the timing command in this worktree. Unlink it before running other benchmark families.
+
+```sh
+ticket=ttmp/2026/12/13/CTK-NANOPASS-001--nanopass-scheme-compilation
+npm run -s gate -- link "$ticket/gate"
+OUT="$ticket/sources" tools/bench/uu.sh scheme-np-bd4c984
+npm run -s gate -- unlink
+```
+
+The [launcher](scripts/02-measure.sh) alternates which implementation runs first in a pair. The [observer](scripts/03-measure.mjs) records the source-to-Mid interval and the separate invocation including reference comparisons. Two pairs balance the order, but they cannot estimate a stable distribution or resolve small differences. Report every sample and inspect the calibration state file.
 
 ## Parent research program
 
@@ -30,5 +60,6 @@ Start with [Building a Scheme compiler in small passes](./design-doc/01-building
 
 - [Reading notes](sources/01-reading.md) and [probe output](sources/probe.txt)
 - [Reproducible experiment](scripts/01-probe.mjs)
+- [Captured whole-program observations](sources/chibi-results.txt)
 - [Research diary](log/01-research-diary.md)
 - [Tasks](tasks.md) and [change history](changelog.md)

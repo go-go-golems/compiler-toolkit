@@ -1,19 +1,14 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
-import { mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
+import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import type { Binding, Core, Expr } from './core.ts';
+import { concatenate, textImage } from './text.ts';
+import { box, numbers } from './numbers.ts';
+import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
 type Env = Map<Binding, V>;
-const FALSE = 2n, TRUE = 6n, WORD = 8;
-const word = (index: number) => ({ offset: index * WORD, align: 3 });
-const code = { offset: 0, align: 2 }, arity = { offset: 4, align: 2 };
-
-export function decode(value: bigint): number | boolean {
-  if (value === FALSE || value === TRUE) return value === TRUE;
-  if ((value & 3n) === 0n) return Number(value >> 2n);
-  throw Error('expected an integer or Boolean result');
-}
+const code = { offset: 0, align: 2 };
 
 // This closed-program arena starts at an aligned nonzero address. Its lifetime
 // is one call of main. Grow by the number of additional Wasm pages required.
@@ -38,17 +33,25 @@ function allocator(b: AnyBuilder, size: V) {
 }
 
 export function lower(core: Core): MidProgram {
+  const image = textImage(core.texts);
   const p = mid.program({
-    mems: [{ limits: { min: 1 } }],
-    globals: [{ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: WORD }] }],
+    exports: [{ name: 'memory', kind: 'memory', index: 0 }],
+    mems: [{ limits: { min: Math.ceil(image.end / 65536) } }],
+    globals: [image.end, image.head].map(value =>
+      ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] })),
   });
+  p.datas.push({ at: 0, bytes: image.bytes });
   const width = core.procedures.reduce((n, fn) => Math.max(n, fn.params.length), 0);
-  const signature: MidType[] = ['i64', 'i32', ...Array<MidType>(width).fill('i64')];
+  // Fixed parameters travel in block arguments. Only arguments beyond
+  // the largest fixed prefix need a list when the arity is known statically.
+  const signature: MidType[] = ['i64', 'i32', 'i64', ...Array<MidType>(width).fill('i64')];
   const alloc = p.declare('alloc', ['i32'], ['i32']);
   const dispatch = p.declare('apply', signature, ['i64']);
   const main = p.declare('main', [], ['i64']);
   p.exportFunction('main', main);
   p.define(alloc, allocator);
+  const numeric = numbers(p, alloc);
+  let append: number | undefined;
 
   function build(b: AnyBuilder, incoming?: V[]) {
     const c = new MidControl(b);
@@ -63,21 +66,60 @@ export function lower(core: Core): MidProgram {
     const require = (test: V) => c.branchOut(b['i32.eqz'](test), failure());
     const boolean = (test: V): V => b.select(w(TRUE), w(FALSE), test);
     const truth = (v: V): V => b['i64.ne'](v, w(FALSE));
-    const tag = (v: V): V => b['i64.and'](v, w(3n));
-
+    const tagged = (x: V, mask: bigint, tag: bigint): V => b['i64.eq'](b['i64.and'](x, w(mask)), w(tag));
+    const symbol = (x: V): V =>
+      b['i32.and'](b['i64.gt_s'](x, w(EMPTY)), tagged(x, 7n, SYMBOL));
+    function pair(a: V, d: V) {
+      const address = reserve(2);
+      b['i64.store'](address, a, word(0));
+      b['i64.store'](address, d, word(1));
+      return b['i64.or'](wide(address), w(PAIR));
+    }
     function primitive(name: string, args: V[]) {
-      if (name === 'not') return boolean(b['i64.eq'](args[0], w(FALSE)));
-      const [a, z] = args.map(v => {
-        require(b['i64.eqz'](tag(v)));
-        return b['i64.shr_s'](v, w(2n));
-      });
-      if (name === 'zero?') return boolean(b['i64.eqz'](a));
-      const op = new Map([['=', 'eq'], ['<', 'lt_s'], ['<=', 'le_s'], ['>', 'gt_s'], ['>=', 'ge_s']]).get(name);
-      if (op) return boolean(b['i64.' + op](a, z));
-      // A product of signed i32 operands is exact in i64. Narrow only after checking.
-      const result = b[name === '+' ? 'i64.add' : name === '-' ? 'i64.sub' : 'i64.mul'](a, z);
-      require(b['i64.eq'](result, b['i64.extend_i32_s'](ptr(result))));
-      return b['i64.shl'](result, w(2n));
+      const [x, y] = args;
+      switch (name) {
+        case 'not': return boolean(b['i64.eq'](x, w(FALSE)));
+        case 'list': return args.reduceRight((rest, item) => pair(item, rest), w(EMPTY));
+        case 'cons': return pair(x, y);
+        case 'car': case 'cdr': case 'set-car!': case 'set-cdr!': {
+          require(tagged(x, 7n, PAIR));
+          const address = b['i32.sub'](ptr(x), i(Number(PAIR)));
+          const field = word(name.includes('cdr') ? 1 : 0);
+          if (name.startsWith('set-')) {
+            b['i64.store'](address, y, field);
+            return w(FALSE);
+          }
+          return b['i64.load'](address, field);
+        }
+        case 'string=?': case 'eq?': return boolean(b['i64.eq'](x, y));
+        case 'null?': return boolean(b['i64.eq'](x, w(EMPTY)));
+        case 'pair?': return boolean(tagged(x, 7n, PAIR));
+        case 'symbol?': return boolean(symbol(x));
+        case 'string?': return boolean(tagged(x, 7n, STRING));
+        case 'symbol->string':
+          require(symbol(x));
+          return b['i64.add'](x, w(STRING - SYMBOL));
+        case 'string->symbol':
+          require(tagged(x, 7n, STRING));
+          return b['i64.sub'](x, w(STRING - SYMBOL));
+        case 'string-append': {
+          if (!args.length) return w(BigInt(image.addresses[0]) + STRING);
+          const addresses = args.map(arg => {
+            require(tagged(arg, 7n, STRING));
+            return b['i32.sub'](ptr(arg), i(Number(STRING)));
+          });
+          const address = addresses.reduce((a, z) => {
+            append ??= p.declare('text_append', ['i32', 'i32'], ['i32']);
+            return b.call(a, z, { func: append, ty: 'i32' });
+          });
+          return b['i64.or'](wide(address), w(STRING));
+        }
+        case 'number?': return boolean(b['i32.or'](tagged(x, 3n, 0n), tagged(x, 7n, REAL)));
+        case 'boolean?': return boolean(b['i32.or'](b['i64.eq'](x, w(FALSE)), b['i64.eq'](x, w(TRUE))));
+        case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
+        case 'error': require(i(0)); return w(FALSE);
+      }
+      return numeric.primitive(b, name, args);
     }
 
     function install(env: Env, binding: Binding, value: V) {
@@ -96,6 +138,11 @@ export function lower(core: Core): MidProgram {
       b.loc(e.at);
       let result: V;
       switch (e.kind) {
+        case 'constant':
+          if (e.tag === 'real') result = box(b, alloc, b['f64.const'](f64bits(e.value)));
+          else if (e.tag === 'empty') result = w(EMPTY);
+          else result = w((e.tag === 'symbol' ? SYMBOL : STRING) + BigInt(image.addresses[e.value]));
+          break;
         case 'literal':
           result = w(typeof e.value === 'boolean' ? (e.value ? TRUE : FALSE) : BigInt(e.value) << 2n);
           break;
@@ -141,10 +188,9 @@ export function lower(core: Core): MidProgram {
         case 'lambda': {
           const fn = core.procedures[e.code], ref = reserve(1 + fn.free.size);
           b['i32.store'](ref, i(fn.id), code);
-          b['i32.store'](ref, i(fn.params.length), arity);
           let field = 1;
           for (const capture of fn.free) b['i64.store'](ref, env.get(capture)!, word(field++));
-          result = b['i64.or'](wide(ref), w(1n));
+          result = b['i64.or'](wide(ref), w(CLOSURE));
           break;
         }
         case 'primitive': {
@@ -157,14 +203,28 @@ export function lower(core: Core): MidProgram {
           const fn = value(e.operator, env);
           const args = e.args.map(a => value(a, env));
           b.loc(e.at);
-          if (args.length > width) throw Error(e.at + ': no procedure accepts ' + args.length + ' arguments');
-          const argc = i(args.length);
-          while (args.length < width) args.push(w(0n));
+          let tail = e.spread ? args.pop()! : w(EMPTY);
+          while (args.length > width) tail = pair(args.pop()!, tail);
+          let argc = i(args.length);
+          while (args.length < width) {
+            if (!e.spread) { args.push(w(0n)); continue; }
+            // A dynamic argument list can stop before the widest procedure.
+            // Pass zero padding, but retain its actual prefix length.
+            const next = c.label('spread', ['i64', 'i64', 'i32']);
+            c.branchOut(b['i64.eq'](tail, w(EMPTY)), next, w(0n), tail, argc);
+            require(tagged(tail, 7n, PAIR));
+            const address = b['i32.sub'](ptr(tail), i(Number(PAIR)));
+            c.goto(next, b['i64.load'](address, word(0)), b['i64.load'](address, word(1)), i(args.length + 1));
+            const [arg, more, count] = c.bind(next);
+            args.push(arg);
+            tail = more;
+            argc = count;
+          }
           if (dest === 'return' && loop) {
-            c.goto(loop, fn, argc, ...args);
+            c.goto(loop, fn, argc, tail, ...args);
             return;
           }
-          result = b.call(fn, argc, ...args, { func: dispatch, ty: 'i64' });
+          result = b.call(fn, argc, tail, ...args, { func: dispatch, ty: 'i64' });
           break;
         }
       }
@@ -175,23 +235,37 @@ export function lower(core: Core): MidProgram {
 
     if (incoming && loop) {
       c.goto(loop, ...incoming);
-      const [self, argc, ...args] = c.bind(loop);
-      require(b['i64.eq'](tag(self), w(1n)));
+      const [self, argc, tail, ...args] = c.bind(loop);
+      require(tagged(self, 7n, CLOSURE));
       const ref = b['i32.sub'](ptr(self), i(1));
-      require(b['i32.eq'](argc, b['i32.load'](ref, arity)));
       const labels = core.procedures.map(fn => c.label('proc' + fn.id + '_'));
       b.switch(b['i32.load'](ref, code), labels.map((l, k) => [k, l.block.to()]), failure().block.to());
       for (const fn of core.procedures) {
         c.bind(labels[fn.id]);
         b.loc(fn.at);
         const env: Env = new Map();
+        if (fn.rest) {
+          require(b['i32.ge_u'](argc, i(fn.params.length)));
+          let rest = tail;
+          for (let j = args.length - 1; j >= fn.params.length; j--) {
+            const next = c.label('rest', ['i64']);
+            c.branchOut(b['i32.le_u'](argc, i(j)), next, rest);
+            c.goto(next, pair(args[j], rest));
+            rest = c.bind(next)[0];
+          }
+          install(env, fn.rest, rest);
+        } else {
+          require(b['i32.eq'](argc, i(fn.params.length)));
+          require(b['i64.eq'](tail, w(EMPTY)));
+        }
         let field = 1;
         for (const capture of fn.free) env.set(capture, b['i64.load'](ref, word(field++)));
         fn.params.forEach((binding, j) => install(env, binding, args[j]));
         emit(fn.body, env, 'return');
       }
     } else {
-      b['global.set'](i(WORD), { global: 0 });
+      b['global.set'](i(image.end), { global: 0 });
+      b['global.set'](i(image.head), { global: 1 });
       emit(core.main, new Map(), 'return');
     }
     if (trap) {
@@ -201,6 +275,8 @@ export function lower(core: Core): MidProgram {
   }
   p.define(dispatch, (b, ...args) => build(b, args));
   p.define(main, b => build(b));
+  if (append !== undefined) p.define(append, (b, x, y) => concatenate(b, alloc, x, y));
+  numeric.define();
   const program = p.finish();
   program.ir.apply(tk.std.verifySSA);
   program.ir.apply(verifyMid);

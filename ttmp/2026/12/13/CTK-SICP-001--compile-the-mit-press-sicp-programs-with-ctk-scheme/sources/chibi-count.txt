@@ -1,0 +1,12 @@
+{ name: '4.1', sites: 27, selected: 10, excluded: 17 }
+{ name: '4.2', sites: 73, selected: 5, excluded: 68 }
+{ name: '5', sites: 15, selected: 2, excluded: 13 }
+{ name: '6.2', sites: 214, selected: 5, excluded: 209 }
+{ name: '6.3', sites: 18, selected: 5, excluded: 13 }
+{
+  total: 986,
+  reviewed: 347,
+  selected: 27,
+  excluded: 320,
+  outside: 639
+}

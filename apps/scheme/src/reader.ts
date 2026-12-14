@@ -18,22 +18,35 @@ export function identifier(d: Datum): Atom {
 }
 
 export function read(source: string, file = '<input>'): Datum[] {
-  const stack: Form[] = [{ at: file + ':1:1', items: [] }];
+  const root: Form = { at: file + ':1:1', items: [] };
+  const stack = [root];
+  const quotes: { text: string; at: string }[] = [];
+  const prefixes = new Map([["'", 'quote'], ['`', 'quasiquote'], [',', 'unquote'], [',@', 'unquote-splicing']]);
   for (const [line, text] of source.split(/\r\n?|\n/).entries()) {
-    for (const match of text.matchAll(/;.*|[()]|[^\s();]+/g)) {
+    for (const match of text.matchAll(/;.*|,@|[()'`,]|"(?:\\.|[^"\\])*"|["]|[^\s();'`,"]+/g)) {
       const token = match[0], at = `${file}:${line + 1}:${match.index! + 1}`;
-      const parent = stack[stack.length - 1];
       if (token.startsWith(';')) break;
-      if (token === '(') {
-        const form: Form = { at, items: [] };
-        parent.items.push(form);
-        stack.push(form);
-      } else if (token === ')') {
+      if (token === '"') fail(at, 'unterminated string');
+      const prefix = prefixes.get(token);
+      if (prefix) { quotes.push({ text: prefix, at }); continue; }
+      if (token === ')') {
+        if (quotes.length) fail(quotes[0].at, 'missing quoted datum');
         if (stack.length === 1) fail(at, 'unexpected )');
         stack.pop();
-      } else parent.items.push({ text: token, key: token, at });
+        continue;
+      }
+      const parent = stack[stack.length - 1];
+      const datum: Datum = token === '(' ? { at, items: [] } : { text: token, key: token, at };
+      if ('items' in datum) stack.push(datum);
+      let quoted: Datum = datum;
+      while (quotes.length) {
+        const { text, at } = quotes.pop()!;
+        quoted = { at, items: [{ text, key: text, at }, quoted] };
+      }
+      parent.items.push(quoted);
     }
   }
+  if (quotes.length) fail(quotes[0].at, 'missing quoted datum');
   if (stack.length !== 1) fail(stack[stack.length - 1].at, 'missing )');
-  return stack[0].items;
+  return root.items;
 }

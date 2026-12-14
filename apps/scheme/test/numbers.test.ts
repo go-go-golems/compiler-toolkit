@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { compile } from '../src/index.ts';
+
+const run = (source: string) => compile(source).run();
+
+test('left folds, identities and adjacent comparisons evaluate each operand once', () => {
+  assert.equal(run('(list (+) (*) (- 7) (- 12 3 4) (* 2 3 7) (+ 1 2 3) (min 7 8 6) (max 1 2 3))'), '(0 1 -7 5 42 6 6 3)');
+  assert.equal(run('(let ((i 0)) (list (< 1 (begin (set! i (+ i 1)) 2) 3) i))'), '(#t 1)');
+  assert.equal(run('(list (<= 1 2 1) (> 9 4 -2) (= 3 3 3 4) (>= 5 5 3))'), '(#f #t #f #t)');
+  assert.equal(run('(let ((f +)) (f 19 23))'), 42);
+});
+
+test('division follows the signed quotient, remainder and modulo conventions', () => {
+  for (const x of [-13, -12, 12, 13]) for (const y of [-4, 4]) {
+    const q = Math.trunc(x / y);
+    assert.equal(run(`(list (quotient ${x} ${y}) (remainder ${x} ${y}) (modulo ${x} ${y}))`),
+      `(${q} ${x - q * y} ${x - Math.floor(x / y) * y})`);
+  }
+  assert.equal(run('(list (/ 18 3 2) (/ 4) (/ 7 2) (gcd 206 40) (expt 2 10) (abs -7))'), '(3 0.25 3.5 2 1024 7)');
+  assert.throws(() => run('(* 65536 65536)'), /unreachable/);
+  assert.throws(() => run('(quotient -2147483648 -1)'), /unreachable/);
+});
+
+test('mixed numbers and boxed values retain their types under calls', () => {
+  const source = readFileSync(new URL('../examples/10-newton.scm', import.meta.url), 'utf8');
+  assert.equal(run(source), true);
+  assert.equal(run('(list (integer? 1.5) (integer? 2.0) (number? 2.0) (number? #t) (eqv? 1.5 1.5))'), '(#f #t #t #f #t)');
+  assert.equal(run('(list (truncate -1.7) (round 1.5) (floor -1.1) (ceiling .25) (sqrt 16) (zero? 0.0))'), '(-1 2 -2 1 4 #t)');
+  assert.equal(run('(map (lambda (x) (* x x)) (list 0.5 2 3.5))'), '(0.25 4 12.25)');
+  assert.equal(run('(sqrt (+ 9 16))'), 5);
+});

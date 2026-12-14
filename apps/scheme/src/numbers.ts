@@ -137,7 +137,10 @@ export function numbers(p: ProgramBuilder, alloc: number) {
       else {
         const a = integer(x), d = integer(y);
         if (name === '/') {
-          c.branchOut(b['i64.ne'](b['i64.rem_s'](a, d), w(0n)), mixed);
+          const integral = c.label('integral');
+          c.branchOut(b['i64.eqz'](b['i64.rem_s'](a, d)), integral);
+          c.ret(w(FALSE));
+          c.bind(integral);
           checked(b['i64.div_s'](a, d));
         } else checked(b['i64.' + binary.get(name)](a, d));
       }

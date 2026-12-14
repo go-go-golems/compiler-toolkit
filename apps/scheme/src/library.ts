@@ -1,12 +1,14 @@
 // Derived procedures are compiled as Scheme and resolved in the base scope.
 // Expansion requests only definitions reachable from the source.
+import { fractions } from './fractions.ts';
 import { limbs, wide } from './integers.ts';
 import { stringLibrary } from './strings.ts';
 export const library = new Map<string, string>([
   ...limbs,
+  ...fractions,
   ...stringLibrary,
-  ['atan', '(case-lambda ((x) (%atan x)) ((y x) (%atan2 y x)))'],
-  ['log', '(case-lambda ((x) (%log x)) ((x b) (/ (%log x) (%log b))))'],
+  ['atan', '(case-lambda ((x) (%atan (inexact x))) ((y x) (%atan2 (inexact y) (inexact x))))'],
+  ['log', '(case-lambda ((x) (%log (inexact x))) ((x b) (/ (%log (inexact x)) (%log (inexact b)))))'],
   ['equal?', `(lambda (x y)
     (or (eqv? x y)
         (and (string? x) (string? y) (%string=? x y))
@@ -100,7 +102,7 @@ export const library = new Map<string, string>([
 ]);
 
 for (const name of ['exp', 'cos', 'sin', 'tan', 'acos', 'asin'])
-  library.set(name, `(lambda (x) (%${name} x))`);
+  library.set(name, `(lambda (x) (%${name} (inexact x)))`);
 
 for (const [name, code] of wide) library.set('%wide-' + name, code);
 
@@ -191,6 +193,11 @@ library.set('force', `(lambda (p)
              (loop state)))
           (else (loop (cdr state))))))`);
 
+// Character codes and indexes in the 32-bit arena use machine operations.
+// Calls through parameters still use their own lexical environments.
+export const indexArithmetic = new Set([...stringLibrary.keys(), 'length', 'list-ref', 'list-tail', 'list-set!', 'make-list']);
+const beforeContainers = new Set(library.keys());
+
 // Both indexable containers use the same Scheme operations over distinct
 // layouts. A list snapshot before writes handles either direction of overlap.
 for (const type of ['vector', 'bytevector']) {
@@ -235,3 +242,5 @@ for (const fold of [false, true]) {
              (or (null? more) (loop b (car more) (cdr more))))))`);
   }
 }
+
+for (const name of library.keys()) if (!beforeContainers.has(name)) indexArithmetic.add(name);

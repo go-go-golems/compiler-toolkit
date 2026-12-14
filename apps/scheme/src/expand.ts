@@ -3,7 +3,7 @@ import { rewrite } from './derived.ts';
 import { rules } from './syntax.ts';
 import { fail, identifier, list, read } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
-import { library } from './library.ts';
+import { library, indexArithmetic } from './library.ts';
 import { constants } from './data.ts';
 import { primitives } from './core.ts';
 import type { Binding, Core, Expr, Initializer, Procedure } from './core.ts';
@@ -270,7 +270,9 @@ export function expand(forms: Datum[]): Core {
         if (operands.length === 1 && (entry.name === '-' || entry.name === '/'))
           operands.unshift({ kind: 'literal', value: entry.name === '-' ? 0 : 1, at });
         const proc = operands.length === primitives.get(entry.name) ? '%wide-' + entry.name : '#' + entry.name;
-        return { kind: 'call', operator: derived(proc, at), args: operands, at };
+        const small = operands.length === 2 && ['+', '-', '*', '/', '=', '<', '<=', '>', '>='].includes(entry.name)
+          ? entry.name : undefined;
+        return { kind: 'call', operator: derived(proc, at), args: operands, small, at };
       }
       if (entry.name === 'apply') {
         const actuals = args.slice(1).map(d => expression(d, env));
@@ -358,7 +360,7 @@ export function expand(forms: Datum[]): Core {
   const machine = new Map(internal);
   for (const name of wide.keys()) machine.set(name, { kind: 'machine', name });
   for (const [name, binding] of requested) {
-    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], limbs.has(name) ? machine : internal);
+    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], limbs.has(name) || indexArithmetic.has(name) ? machine : internal);
     if (value.kind === 'lambda') procedures[value.code].name = name;
     inits.push({ binding, value });
   }

@@ -57,7 +57,7 @@ export type Expr = { at: Atom['at'] } & (
   | { kind: 'begin'; items: Expr[] }
   | { kind: 'if'; test: Expr; yes: Expr; no: Expr }
   | { kind: 'lambda'; code: number }
-  | { kind: 'call'; operator: Expr; args: Expr[]; spread?: boolean }
+  | { kind: 'call'; operator: Expr; args: Expr[]; spread?: boolean; small?: string }
   | { kind: 'primitive'; name: string; args: Expr[] }
 );
 

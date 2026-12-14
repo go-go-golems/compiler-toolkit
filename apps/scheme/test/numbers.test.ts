@@ -18,7 +18,7 @@ test('division follows the signed quotient, remainder and modulo conventions', (
     assert.equal(run(`(list (quotient ${x} ${y}) (remainder ${x} ${y}) (modulo ${x} ${y}))`),
       `(${q} ${x - q * y} ${x - Math.floor(x / y) * y})`);
   }
-  assert.equal(run('(list (/ 18 3 2) (/ 4) (/ 7 2) (gcd 206 40) (expt 2 10) (abs -7))'), '(3 0.25 3.5 2 1024 7)');
+  assert.equal(run('(list (/ 18 3 2) (/ 4) (/ 7 2) (gcd 206 40) (expt 2 10) (abs -7))'), '(3 1/4 7/2 2 1024 7)');
   assert.equal(run('(* 65536 65536)'), 4294967296);
   assert.equal(run('(quotient -2147483648 -1)'), 2147483648);
 });
@@ -52,4 +52,13 @@ test('large signed operations normalize back to immediates and agree with BigInt
   }
   assert.equal(run('(vector-ref #(41 42) (+ #x10000000000000001 -18446744073709551616))'), 42);
   assert.equal(run('(eqv? (expt 2 80) 1208925819614629174706176)'), true);
+});
+
+test('reduced fractions participate in arithmetic and ties round to even', () => {
+  assert.equal(run(`(list (/ 4 -6) (+ 1/6 1/3) (* 21/2 2/3) (- 1 9/5) (eqv? 2/4 1/2)
+    (= 3/4 0.75) (denominator (/ 3 15)) (numerator -27/36) (round -5/2) (round 7/2))`),
+    '(-2/3 1/2 7 -4/5 #t #t 5 -3 -2 4)');
+  assert.equal(run('(exact 0.1)'), '3602879701896397/36028797018963968');
+  assert.equal(run('(rationalize (exact -0.3) 1/10)'), '-1/3');
+  assert.equal(run('(let ((n 0)) (list (/ (begin (set! n (+ n 1)) n) 3) n))'), '(1/3 1)');
 });

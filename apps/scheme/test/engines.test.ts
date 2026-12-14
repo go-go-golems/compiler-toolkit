@@ -60,3 +60,12 @@ test('transcendental imports preserve signed zero and optional arguments on Mid 
   const vm = instantiateWeb(app.wasm(), { math: Math });
   assert.equal(decode((vm.exports.main as () => bigint)()), true);
 });
+
+test('rational division and large powers are freestanding on Wasm', () => {
+  const app = compile('(list (/ 2 6) (expt 2 -70) (+ 1 3/2))');
+  const vm = instantiateWeb(app.wasm());
+  const result = (vm.exports.main as () => bigint)();
+  const actual = decode(result, new DataView((vm.exports.memory as { buffer: ArrayBuffer }).buffer));
+  assert.equal(actual, '(1/3 1/1180591620717411303424 5/2)');
+  assert.equal(app.run(), actual);
+});

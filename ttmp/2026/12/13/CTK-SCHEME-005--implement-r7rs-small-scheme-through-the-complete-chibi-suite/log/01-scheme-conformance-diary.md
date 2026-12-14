@@ -552,3 +552,51 @@ Check src/integers.ts and the ordinary machine scope in expand.ts. Trace long di
 ### Technical details
 
 f9f1ef-j2 counted 740/6/491/3. The workspace was 1730bf-j2 and j3. Large exact results beyond Number safe range are decimal text at the JS API.
+
+## Step 12. Reduce exact fractions and preserve mixed operands
+
+bc133dc established integer promotion. With reduced rational results all seven original executable discrepancies have now been repaired.
+
+### Prompt Context
+
+Continue exact arithmetic and cover the changes on a second backend.
+
+### What I did
+
+Added fractions.ts, exact conversion, rationalize, integral rounding with ties to even, reduced literal and quotient handling, and a direct Mid branch for binary machine operands. Index and scalar-code loops keep machine bindings. Added a Wasm test and single-evaluation controls.
+
+### Why
+
+An exact quotient must survive argument passing and arithmetic. The denominator stays positive, common factors cancel, and denominator one collapses to the integer representation.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` reported 772 matches. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed the ten test items (63 in each mode) and failed its typecheck. `npm run -s gate -- test --here --base 3963806 --suites typecheck/apps/scheme` passed after the test-only type correction.
+
+### What didn't work
+
+ce2394-j2 reported `Error: scheme/base/rationalize:1:1: missing )`. Closed the local definition. 3182ef-j3 reported `test/engines.test.ts(68,68): error TS2503: Cannot find namespace 'WebAssembly'.` Used the buffer interface in the type assertion.
+
+### What I learned
+
+The harmonic mean now returns 1800/497. L1033 is the one executable mismatch still open, requiring a complex square root.
+
+### What was tricky to build
+
+The slow branch reuses arguments already evaluated for the machine operation. A side effect in the numerator must run once.
+
+### What warrants a second pair of eyes
+
+The interpreter still spends considerable time compiling each isolated event. Keep ordinary freestanding programs free of host dependencies.
+
+### What should be done in the future
+
+Add rectangular and polar values. Share the numeric grammar between source reading and conversion.
+
+### Code review instructions
+
+Review integer and ratio dispatch in integers.ts, checked Mid division in numbers.ts and the new Wasm assertion. The failed combined verdict and successful type rerun are both retained.
+
+### Technical details
+
+3b50ec-j2 counted 772/1/464/3. 3182ef-j2 passed. See sources/rationals-types.txt for the corrected typecheck.

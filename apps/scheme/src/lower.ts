@@ -262,6 +262,25 @@ export function lower(core: Core): MidProgram {
           const fn = value(e.operator, env);
           const args = e.args.map(a => value(a, env));
           b.loc(e.at);
+          // Avoid dispatching to the numeric library for two machine
+          // numbers. Reuse the evaluated operands if promotion is needed.
+          if (e.small) {
+            const slow = c.label('promote'), done = c.label('numeric', ['i64']);
+            for (const arg of args) {
+              const small = b['i32.or'](tagged(arg, 3n, 0n), tagged(arg, 7n, REAL));
+              c.branchOut(b['i32.eqz'](small), slow);
+            }
+            const fast = numeric.primitive(b, e.small, args);
+            if (['+', '-', '*', '/'].includes(e.small))
+              c.branchOut(b['i64.eq'](fast, w(FALSE)), slow);
+            c.goto(done, fast);
+            c.bind(slow);
+            const padded = [...args];
+            while (padded.length < width) padded.push(w(0n));
+            c.goto(done, b.call(fn, i(args.length), w(EMPTY), ...padded, { func: dispatch, ty: 'i64' }));
+            result = c.bind(done)[0];
+            break;
+          }
           let tail = e.spread ? args.pop()! : w(EMPTY);
           while (args.length > width) tail = pair(args.pop()!, tail);
           let argc = i(args.length);

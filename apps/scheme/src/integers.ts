@@ -1,3 +1,5 @@
+import { fractionOp } from './fractions.ts';
+
 // Compile limb operations in the machine arithmetic scope. Magnitudes are
 // little-endian lists with no leading zeroes. 2^15 is the largest power of
 // two whose digit product plus carry fits a signed 32-bit immediate.
@@ -87,14 +89,22 @@ export const limbs = new Map<string, string>([
 // Private machine operations reject non-numeric tags. Checked operations
 // return #f on signed overflow so the caller can recompute with limbs.
 export const wide = new Map<string, string>([
-  ['number?', '(lambda (x) (or (%small-number? x) (%big? x)))'],
-  ['exact?', '(lambda (x) (or (%small-exact? x) (%big? x)))'],
+  ['number?', '(lambda (x) (or (%small-number? x) (%big? x) (%ratio? x)))'],
+  ['exact?', '(lambda (x) (or (%small-exact? x) (%big? x) (%ratio? x)))'],
   ['integer?', '(lambda (x) (or (%small-integer? x) (%big? x)))'],
-  ['inexact', '(lambda (x) (if (%big? x) (%big-real x) (%small-inexact x)))'],
+  ['inexact', '(lambda (x) (cond ((%big? x) (%big-real x)) ((%ratio? x) (%small-/ (inexact (%num x)) (inexact (%den x)))) (else (%small-inexact x))))'],
   ['zero?', '(lambda (x) (= x 0))'],
   ['eqv?', `(lambda (x y)
-    (if (and (%big? x) (%big? y)) (%small-= (%compare x y) 0) (%small-eqv? x y)))`],
+    (cond ((and (%big? x) (%big? y)) (%small-= (%compare x y) 0))
+          ((and (%ratio? x) (%ratio? y)) (and (eqv? (%num x) (%num y)) (eqv? (%den x) (%den y))))
+          (else (%small-eqv? x y))))`],
 ]);
+for (const [op, ratio] of [
+  ['floor', '(floor-quotient (%num x) (%den x))'],
+  ['ceiling', '(- (floor-quotient (- (%num x)) (%den x)))'],
+  ['truncate', '(quotient (%num x) (%den x))'], ['round', '(%round-ratio x)'],
+]) wide.set(op, `(lambda (x) (cond ((%big? x) x) ((%ratio? x) ${ratio}) (else (%small-${op} x))))`);
+wide.set('sqrt', '(lambda (x) (%small-sqrt (inexact x)))');
 for (const op of ['+', '-', '*', 'quotient', 'remainder', 'modulo', '/', '<', '<=', '=', '>=', '>', 'min', 'max']) {
   const small = `(%small-${op} x y)`;
   const checked = ['+', '-', '*', 'quotient', '/'].includes(op);
@@ -103,7 +113,7 @@ for (const op of ['+', '-', '*', 'quotient', 'remainder', 'modulo', '/', '<', '<
     op === 'quotient' || op === 'remainder' ? `(%divmod x y ${op === 'quotient' ? '#t' : '#f'})` :
     op === 'modulo' ? `(let ((r (remainder x y)))
       (if (or (= r 0) (eq? (%negative r) (%negative y))) r (+ r y)))` :
-    op === '/' ? '(if (= (remainder x y) 0) (quotient x y) (%small-/ (inexact x) (inexact y)))' :
+    op === '/' ? '(%fraction x y)' :
     op === 'min' || op === 'max' ? `(if (${op === 'min' ? '<' : '>'} x y) x y)` :
     `(%small-${op} (%compare x y) 0)`;
   const mixed = ['<', '<=', '=', '>=', '>'].includes(op)
@@ -114,5 +124,6 @@ for (const op of ['+', '-', '*', 'quotient', 'remainder', 'modulo', '/', '<', '<
   wide.set(op, `(lambda (x y)
     (cond ((and (%small-number? x) (%small-number? y)) ${checked ? `(or ${small} ${slow})` : small})
           ((or (inexact? x) (inexact? y)) ${mixed})
+          ((or (%ratio? x) (%ratio? y)) ${fractionOp(op)})
           (else ${slow})))`);
 }

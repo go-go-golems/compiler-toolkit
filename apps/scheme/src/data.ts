@@ -21,6 +21,9 @@ export function constants(derived: (name: string, at: string) => Expr) {
     }
     if (/^[+-](inf|nan)\.0$/i.test(text))
       return { kind: 'constant', tag: 'real', value: /nan/i.test(text) ? NaN : text[0] === '-' ? -Infinity : Infinity, at };
+    const ratio = /^([+-]?\d+)\/(\d+)$/.exec(text);
+    if (ratio) return { kind: 'call', operator: derived('%fraction', at), at,
+      args: ratio.slice(1).map(text => literal({ text, at, key: text })!) };
     const radix = /^#([boxd])([+-]?)([0-9a-f]+)$/i.exec(text);
     if (radix) {
       const base = ({ b: 2, o: 8, x: 16, d: 10 } as Record<string, number>)[radix[1].toLowerCase()];

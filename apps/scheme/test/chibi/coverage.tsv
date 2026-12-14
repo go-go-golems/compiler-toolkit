@@ -47,7 +47,7 @@ id	section	status	detail
 166.1	4.2	pass	-
 199.1	4.2	pass	-
 199.2	4.2	pass	-
-199.3	4.2	fail	expected 1800/497, got inexact 3.6217303822937628
+199.3	4.2	pass	-
 204.1	4.2	pass	-
 207.1	4.2	pass	-
 211.1	4.2	pass	-
@@ -178,17 +178,17 @@ id	section	status	detail
 772.1	6.2	pass	-
 773.1	6.2	pass	-
 774.1	6.2	pass	-
-775.1	6.2	unsupported	expected an identifier
-776.1	6.2	unsupported	expected an identifier
+775.1	6.2	pass	-
+776.1	6.2	pass	-
 777.1	6.2	unsupported	expected an identifier
 778.1	6.2	pass	-
-779.1	6.2	unsupported	expected an identifier
+779.1	6.2	pass	-
 781.1	6.2	pass	-
 782.1	6.2	unsupported	expected an identifier
 783.1	6.2	pass	-
 785.1	6.2	pass	-
 786.1	6.2	pass	-
-787.1	6.2	unsupported	expected an identifier
+787.1	6.2	pass	-
 789.1	6.2	pass	-
 790.1	6.2	pass	-
 791.1	6.2	unsupported	expected an identifier
@@ -222,7 +222,7 @@ id	section	status	detail
 822.1	6.2	pass	-
 823.1	6.2	pass	-
 834.1	6.2	pass	-
-853.1	6.2	unsupported	unbound identifier exact
+853.1	6.2	pass	-
 859.1	6.2	pass	-
 860.1	6.2	pass	-
 861.1	6.2	unsupported	expected an identifier
@@ -271,20 +271,20 @@ id	section	status	detail
 911.1	6.2	pass	-
 912.1	6.2	pass	-
 913.1	6.2	pass	-
-914.1	6.2	unsupported	expected an identifier
+914.1	6.2	pass	-
 915.1	6.2	unsupported	expected an identifier
-916.1	6.2	fail	expected 3/20, got inexact 0.15
-917.1	6.2	fail	expected 1/3, got inexact 0.3333333333333333
+916.1	6.2	pass	-
+917.1	6.2	pass	-
 919.1	6.2	pass	-
 920.1	6.2	pass	-
 921.1	6.2	pass	-
 922.1	6.2	pass	-
 923.1	6.2	pass	-
 924.1	6.2	pass	-
-926.1	6.2	unsupported	unbound identifier exact
-927.1	6.2	unsupported	unbound identifier denominator
-928.1	6.2	unsupported	unbound identifier exact
-929.1	6.2	unsupported	unbound identifier denominator
+926.1	6.2	pass	-
+927.1	6.2	pass	-
+928.1	6.2	pass	-
+929.1	6.2	pass	-
 931.1	6.2	pass	-
 932.1	6.2	pass	-
 934.1	6.2	pass	-
@@ -310,13 +310,13 @@ id	section	status	detail
 960.1	6.2	pass	-
 961.1	6.2	pass	-
 962.1	6.2	pass	-
-964.1	6.2	unsupported	unbound identifier numerator
-965.1	6.2	unsupported	unbound identifier denominator
-966.1	6.2	unsupported	unbound identifier denominator
-967.1	6.2	unsupported	unbound identifier numerator
-968.1	6.2	unsupported	unbound identifier denominator
-969.1	6.2	unsupported	unbound identifier numerator
-970.1	6.2	unsupported	unbound identifier denominator
+964.1	6.2	pass	-
+965.1	6.2	pass	-
+966.1	6.2	pass	-
+967.1	6.2	pass	-
+968.1	6.2	pass	-
+969.1	6.2	pass	-
+970.1	6.2	pass	-
 972.1	6.2	pass	-
 973.1	6.2	pass	-
 974.1	6.2	pass	-
@@ -325,14 +325,14 @@ id	section	status	detail
 978.1	6.2	pass	-
 979.1	6.2	pass	-
 980.1	6.2	pass	-
-982.1	6.2	unsupported	expected an identifier
+982.1	6.2	pass	-
 983.1	6.2	pass	-
-984.1	6.2	unsupported	expected an identifier
-985.1	6.2	unsupported	expected an identifier
+984.1	6.2	pass	-
+985.1	6.2	pass	-
 986.1	6.2	pass	-
-987.1	6.2	unsupported	expected an identifier
-989.1	6.2	unsupported	unbound identifier rationalize
-990.1	6.2	unsupported	unbound identifier rationalize
+987.1	6.2	pass	-
+989.1	6.2	pass	-
+990.1	6.2	pass	-
 992.1	6.2	pass	-
 993.1	6.2	pass	-
 995.1	6.2	pass	-
@@ -373,8 +373,8 @@ id	section	status	detail
 1041.1	6.2	pass	-
 1042.1	6.2	pass	-
 1043.1	6.2	pass	-
-1044.1	6.2	fail	expected 1/1024, got inexact 0.0009765625
-1045.1	6.2	fail	expected 1/1180591620717411303424, got inexact 8.470329472543003e-22
+1044.1	6.2	pass	-
+1045.1	6.2	pass	-
 1047.1	6.2	unsupported	unbound identifier make-rectangular
 1049.1	6.2	unsupported	unbound identifier make-polar
 1051.1	6.2	unsupported	unbound identifier real-part
@@ -383,8 +383,8 @@ id	section	status	detail
 1057.1	6.2	unsupported	unbound identifier angle
 1059.1	6.2	pass	-
 1060.1	6.2	pass	-
-1061.1	6.2	unsupported	unbound identifier exact
-1062.1	6.2	unsupported	unbound identifier exact
+1061.1	6.2	pass	-
+1062.1	6.2	pass	-
 1064.1	6.2	unsupported	unbound identifier string->number
 1065.1	6.2	unsupported	unbound identifier string->number
 1066.1	6.2	unsupported	unbound identifier string->number
@@ -446,7 +446,7 @@ id	section	status	detail
 1151.1	6.4	pass	-
 1153.1	6.4	pass	-
 1155.1	6.4	pass	-
-1156.1	6.4	unsupported	unbound identifier exact
+1156.1	6.4	pass	-
 1159.1	6.4	pass	-
 1164.1	6.4	pass	-
 1165.1	6.4	pass	-
@@ -706,7 +706,7 @@ id	section	status	detail
 1510.1	6.8	pass	-
 1512.1	6.8	pass	-
 1514.1	6.8	pass	-
-1515.1	6.8	unsupported	unbound identifier exact
+1515.1	6.8	pass	-
 1521.1	6.8	pass	-
 1525.1	6.8	pass	-
 1526.1	6.8	pass	-

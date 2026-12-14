@@ -1,0 +1,44 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+r6441 test/tools/gate @x64 (job j6391 on uu): 1 item did not pass
+  checks-off/test/plans.test.ts: fail: the planner's plans are the recorded ones (fixtures/plans.json): the plans differ from fixtures/plans.json in 2 places: / family test/apps/workbench inputs: /   - {"workspaces":["apps/c","apps/js","apps/typed","apps/wasm","apps/workbench","packages/backend","packages/mid","packages/run","packages/rv32","packages/toolkit","packages/workbench"],"own":["apps/workbench"],"globs":["package.json","packa
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j6391/log, its last 40 lines:
+    | ℹ suites 0
+    | ℹ pass 4
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 324.920998
+    | #gate batch 27: 1 of 1 items reported, exit 0, 0.5 s
+    | node-tests: checks-off: node --test --test-concurrency=1 test/refs.test.ts
+    | ✔ comments are blanked, strings and lines kept (1.409203ms)
+    | ✔ a planted reference fails the check; a comment or a document does not (4.992626ms)
+    | ✔ a line declared in NAMES passes; a declaration that matches nothing is stale (3.541713ms)
+    | ℹ tests 3
+    | ℹ suites 0
+    | ℹ pass 3
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 276.935646
+    | #gate batch 28: 1 of 1 items reported, exit 0, 0.5 s
+    | node-tests: checks-off: node --test --test-concurrency=1 test/verdict.test.ts
+    | ✔ item records: summed per key, counts from the outcome or the line, a cut last line left out (6.2409ms)
+    | ✔ verdicts: expected counts reached, skips reported, a higher count passes with a hint (0.910636ms)
+    | ✔ verdicts: a missing record, a count below expectation and a failure each fail (0.560127ms)
+    | ✔ verdicts: a dead runner never passes, whatever its exit status (0.410578ms)
+    | ✔ verdicts: minimums by architecture; a type-check reports through its exit status (0.324708ms)
+    | ✔ reporter: counts as node counts (suites are not tests; skip, todo and cancel apart); the checks mode (2.345059ms)
+    | ✔ verdicts: an expected key with no record names the key and the keys the records have (CTK-033 C6) (0.302349ms)
+    | ✔ a demand run whole whose runner wrote no records did not report: the first error line of its job, never `suite 0 (1 failed)` (CTK-035 item 1) (7.024496ms)
+    | ℹ tests 8
+    | ℹ suites 0
+    | ℹ pass 8
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 334.868299
+    | #gate batch 29: 1 of 1 items reported, exit 0, 0.5 s
+    | #gate batches: 29 runner processes, at most 2 at once

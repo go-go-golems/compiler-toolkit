@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:06] r6441: 169 of 4932 items have an outcome; 9 jobs running, 78 queued, 29 provisional item reports in running jobs; about 40 min more (measured times)
+[2:03] r6441: 169 of 4932 items have an outcome; 9 jobs running, 78 queued, 38 provisional item reports in running jobs; about 40 min more (measured times)
+[3:00] r6441: 169 of 4932 items have an outcome; 9 jobs running, 78 queued, 44 provisional item reports in running jobs; about 40 min more (measured times)
+[4:00] r6441: 209 of 4932 items have an outcome; 12 jobs running, 74 queued, 31 provisional item reports in running jobs; about 35 min more (measured times)
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r6441: 591 of 4932 items have an outcome; 11 jobs running, 73 queued, 101 provisional item reports in running jobs; about 30 min more (measured times)
+[2:00] r6441: 634 of 4932 items have an outcome; 11 jobs running, 72 queued, 230 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[3:03] r6441: 963 of 4932 items have an outcome; 11 jobs running, 69 queued, 138 provisional item reports in running jobs; about 30 min more (measured times; some of its jobs have run past their estimates)
+[4:03] r6441: 1133 of 4932 items have an outcome; 11 jobs running, 62 queued, 25 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+  r6441 still active. test/tools/gate@x64 failed by submitted rules. test/tools/gate/checks-off on uu: 1 failed (284 passed, 5 skipped): checks-off/test/plans.test.ts: fail: the planner's plans are the recorded ones (fixtures/plans.json): the plans differ from fixtures/plans.json in 2 places:
+  npm run gate -- log r6441 test/tools/gate@x64
+[5:01] r6441: 1247 of 4932 items have an outcome; 11 jobs running, 38 queued, 169 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+[6:02] r6441: 1575 of 4932 items have an outcome; 8 jobs running, 25 queued, 36 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+[7:00] r6441: 1637 of 4932 items have an outcome; 8 jobs running, 17 queued, 163 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+SUPERSEDED by r6452  checkpoint ctk-arch/integration (r6441) on tree 63475a52c0f282eb after 12:55: 4932 items, 237 run, 1231 shared, 169 already proven, 3295 not run
+  its verdict is r6452's: npm run gate -- wait r6452
+  before it ended:
+ledger: 1637 required items: 1635 passed, 1 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     test/tools/gate @x64  checks-off/test/plans.test.ts  [j6391]
+  why they failed: npm run gate -- log r6441 (a job's log: --job J)

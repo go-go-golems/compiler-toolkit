@@ -15,3 +15,7 @@ Validated the guide and uploaded its individual PDF to /ai/2026/12/14/CTK-ARCH-0
 ## 2026-12-14
 
 Pinned 207a9bd and revised the repository API guide and stage inspection contract.
+
+## 2026-12-14
+
+Integrated the six workstreams. Added a cross-IR instrumentation contract and reported the C, Wasm and Typed pass studies, fresh builds, replay and browser observations in the project manual.

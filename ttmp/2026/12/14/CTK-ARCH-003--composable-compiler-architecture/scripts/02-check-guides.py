@@ -16,7 +16,7 @@ for key in tickets:
     directory, = parent.parent.glob(key+'--*')
     design, = (directory/'design-doc').glob('01-*.md')
     log, = (directory/'log').glob('01-*.md')
-    for file in [directory/'index.md',design,log]:
+    for file in [directory/'index.md', design, log, *(directory/'reference').glob('*.md')]:
         doc=file.read_text()
         _, front, body = doc.split('---\n', 2)
         meta = yaml.safe_load(front)

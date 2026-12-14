@@ -202,3 +202,51 @@ Read [the methodology](../../../../../../packages/toolkit/docs/optimization-stud
 ### Technical details
 
 The local API guide suite is `task/api-guides` in `gate/79-api-guides.ts`. [The corpus script](../scripts/04-typed-corpus.mjs) uses a fresh graph per variant with retention disabled. The timing setup runs through `tools/bench/uu.sh` on uu. The timer callback is synchronous, as is the existing toolkit instrumentation context.
+
+## Step 5 — Integrate all six consumers and compare both fold occurrences
+
+The worktrees now share one integration branch. I recorded the decisions as a [practical manual](../reference/01-compiler-construction-and-optimization-studies-on-the-integrated-toolkit.md) and used the shared instrument to test all four combinations of two visits to the same Typed pass.
+
+### Prompt Context
+
+Continuing the implementation request in Step 3 and the generic pass-study request in Step 4.
+
+### What I did
+
+Merged the compiler, languages and Mid work through `f8d336f`, `f21df23` and `e9da5d3`. The integration merges were `4b5f538`, `8c189b1` and `1788ca4`. Captured the browser checks in `2232b55`. I used the study in `21f12fa` to collect 200 independent module builds and instrumented observations, then timed four rotations of the variant order in Gate r6449. I also requested Halide assembly targets in both orders and checked a serial and a native sum.
+
+### Why
+
+Comparing a single deletion with one baseline misses interactions. The two independent edits yield four variants, small enough to cover exhaustively.
+
+### What worked
+
+The [typed timing job](../sources/typed-timing.log) passed in 7m29s, including queuing. The command took 32 seconds on uu. The late fold changed one project with the early fold present and 17 without it. Eight projects retained code size under either individual omission and grew under joint omission. Both [target orders](../sources/target-order.txt) compiled Mid once and agreed on 45.
+
+### What didn't work
+
+`npm run -s gate -- wait r6441` reported `the plans differ from fixtures/plans.json in 2 places:`. The new Workbench page legitimately reads five other workspaces. `npm run -w tools/gate plans:update` printed `19 cases, 162 families`. The only 60 added lines were those dependencies and their input patterns in the Workbench test and typecheck families. Committed the fixture as `3cc2f0b`. The first wait client stopped reporting after four minutes. I resumed the existing request in tmux. Gate r6452 then superseded the old snapshot. [Diagnostic](../sources/plans-failure.log).
+
+### What I learned
+
+All four variants had zero observed disagreements. Each had 3,316 agreements and four inconclusive evaluations in `my-analysis`. The late fold's 91.390 ms on unchanged modules came from a single instrumented run. Whole-corpus medians varied with spread of 13.2% to 51.0%. An apparent reduction in elapsed time cannot be used as evidence of a stable speedup.
+
+### What was tricky to build
+
+The Typed module pass also invokes a rule pass per function. A key containing only the slot would merge them. I split events by slot and name, counted only the outer changes, and summed self time including nested rules for cost.
+
+### What warrants a second pair of eyes
+
+Check the grammar of supported plans and verify that conditions for skipping one fold include the rest of the plan. A change to the earlier occurrence affects the later one. Code size is the encoded image length. The experiment measures no target execution time.
+
+### What should be done in the future
+
+Use independent workloads and more stable timing to evaluate a policy before adoption. Keep the default intact while the speed evidence remains inconclusive.
+
+### Code review instructions
+
+Inspect [the summarizer](../scripts/07-review-typed.py), [reported values](../sources/typed-study.txt) and [the raw records](../sources/ctk-arch-typed-fold-v1.jsonl). Verify the observed changed counts by aggregating events with `pass === 'fold'`. Read the [Halide script](../scripts/06-output-order.mjs) with [its receipt](../sources/order-01.log).
+
+### Technical details
+
+`OUT=ttmp/2026/12/14/CTK-ARCH-003--composable-compiler-architecture/sources tools/bench/uu.sh ctk-arch-typed-fold-v1` ran with the ticket's Gate timing override. `npm run -s gate -- explain r6449` reported `waiting for uu to quiet: 14 cores of other work running, at most 12 beside a timed run`. The job started with eleven other cores active. Local links were removed before submitting `npm run -s gate -- checkpoint --base 207a9bd` on the revised tree.

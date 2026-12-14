@@ -28,7 +28,7 @@ Coordinate the six migrations and evaluate whether a compiler can share infrastr
 
 ## Handoff
 
-Coordinates the other six tickets. Start with the audit. The guide describes the design at `6e5cf36`. Implementation is open. Check the live branch and record decisions that replace a proposed interface.
+Read the [integrated manual and results](reference/01-compiler-construction-and-optimization-studies-on-the-integrated-toolkit.md) for the implementation on `ctk-arch/integration`. The individual guides distinguish initial observations at `6e5cf36` from the design decisions made during implementation. Start with CORE for legality, COMPILER for graph declarations or the [pass methodology](../../../../../packages/toolkit/docs/optimization-studies.md) for experiments.
 
 | Ticket | Implementation area |
 |---|---|
@@ -47,6 +47,6 @@ Coordinates the other six tickets. Start with the audit. The guide describes the
 
 ## Reading and delivery
 
-The numbered guides are separate PDFs under `/ai/2026/12/14/CTK-ARCH-003` in the reMarkable cloud. [Upload receipts](sources/delivery.txt) · [Document audit](scripts/02-check-guides.py) · [Review notes](sources/guide-review.txt)
+The original numbered design guides are separate PDFs under `/ai/2026/12/14/CTK-ARCH-003` in the reMarkable cloud. [Upload receipts](sources/delivery.txt) · [Document audit](scripts/02-check-guides.py) · [Review notes](sources/guide-review.txt)
 
-The 31 implementation tasks stay open. The observed behavior comes from the reference revision and the ticket probes. Proposed API shapes can change as the first consumers are migrated.
+The repository contains the implementation updates, diaries and experiments. [Executable API examples](scripts/03-run-api-guides.mjs) · [Typed study](scripts/04-typed-corpus.mjs) · [Target order probe](scripts/06-output-order.mjs) · [Gate receipts](sources)

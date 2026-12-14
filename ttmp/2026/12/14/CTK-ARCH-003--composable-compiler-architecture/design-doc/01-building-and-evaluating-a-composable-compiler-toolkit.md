@@ -32,6 +32,8 @@ WhenToUse: Before changing the implementation and when reviewing the resulting m
 
 **CTK-ARCH-003 · Architecture program · Design baseline 6e5cf36**
 
+**Implementation update.** The [integrated manual and experiments](../reference/01-compiler-construction-and-optimization-studies-on-the-integrated-toolkit.md) describe the delivered API, cross-language results, limitations and reproduction commands. This design records the original decisions. For a concrete pass study start with [the toolkit workflow](../../../../../../packages/toolkit/docs/optimization-studies.md). For a new frontend start with the [stage tutorial](../../CTK-COMPILER-001--declarative-compiler-construction/reference/01-building-and-editing-compilers-with-live-stages.md).
+
 ## 1. What a compiler author should be able to do
 
 Imagine adding image processing to the toolkit. You want to run a filter directly on a small array while debugging it, inspect a loop representation, then emit assembly for two processors. The three requests describe one computation. Duplicating the parser or scheduler for each target creates three places to fix a scheduling bug. Forcing the array evaluator to construct machine code makes the cheapest request unnecessarily expensive.

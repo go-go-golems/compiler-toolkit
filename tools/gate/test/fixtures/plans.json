@@ -21199,13 +21199,14 @@
      "apps/jvm/conformance/**"
     ],
     "data": [
+     "temurin-21.0.13.1-2-linux-x64",
      "ctk-jtreg-f563cf09856563245a02ed11a56265597d214b24"
     ],
     "tools": [
      "node"
     ],
     "npm": true,
-    "definition": "d235d256097c43ae"
+    "definition": "bef5a5531dd11bab"
    }
   },
   "jvm/openjdk": {
@@ -21255,12 +21256,14 @@
      "apps/jvm/**",
      "apps/jvm/conformance/**"
     ],
-    "data": [],
+    "data": [
+     "temurin-21.0.13.1-2-linux-x64"
+    ],
     "tools": [
      "node"
     ],
     "npm": true,
-    "definition": "8dd736a24f4bfe6c"
+    "definition": "b5f3cfc3b343b478"
    }
   },
   "csmith#engine=native": {

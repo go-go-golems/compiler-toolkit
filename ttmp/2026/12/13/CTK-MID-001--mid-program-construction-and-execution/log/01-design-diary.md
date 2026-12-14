@@ -199,3 +199,51 @@ The normal compiler and the stream each create a fresh NativeEntries. It retains
 ### Verification before opening the shared infrastructure PR
 
 The isolated PR is based on `047cf46`. It includes the direct and indirect tail regression from `94542b6`. The minimum in each mode is now five in packages/run as measured in [the two-mode test](../sources/mid-tail-both.txt). The obsolete local function `edgesOf` was deleted here because its last use was replaced by shared liveness. This keeps the unused declaration out of the shared PR as well as the later eBPF tree. The integrated branch also verified 16 Scheme calls per lowering against Guile on x64 after this repair.
+
+## Step 5. Decode the remaining WASI test output
+
+The comparison in the loop covering two execution clients still used the earlier text contract. Both now return bytes.
+
+### Prompt Context
+
+Continue post-merge validation of the runtime cutover.
+
+### What I did
+
+Used outputText with the same latin1 policy as the neighboring tests. Extended the ticket’s C group by the five tests in wasi-fs.test.ts.
+
+### Why
+
+The reference describes printed text. A strict equality comparison between a Uint8Array and a string cannot validate that output.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 1a6f87b --suites task/program-c,test/tools/gate,typecheck/tools/gate` passed all 31 items. The C subset passed 38 per checks mode.
+
+### What didn't work
+
+`npm run -s gate -- log r5385 test/apps/c@x64` showed `the in-memory file system refuses paths that leave it (interpreter and RV32 emulator): Expected values to be strictly equal:` for both modes. r5095 also flagged it.
+
+### What I learned
+
+One loop called multiple execution engines via a local variable, which made the missed conversion less apparent.
+
+### What was tricky to build
+
+Preserve the error expectations and directory assertions while decoding only at the observation site.
+
+### What warrants a second pair of eyes
+
+The change concerns the test consumer. Runtime checks are unchanged.
+
+### What should be done in the future
+
+Check the broader result in r5544 for any other stale callers.
+
+### Code review instructions
+
+Compare apps/c/test/wasi-fs.test.ts with the adjacent native assertion. The local receipt is sources/mid-wasi-repair.txt.
+
+### Technical details
+
+This validation repair shares a PR with the JVM worker fix in `2214ba4`.

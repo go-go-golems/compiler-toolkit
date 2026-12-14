@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 61-program.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/61-program.ts, 62-hosts.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/62-hosts.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-jvm/gate-jdk for compiler-toolkit on tree f78e23e1077108fa (HEAD 1a6f87b + changes): 3 demands, 3 items before listing
+  required    test/tools/gate                     x64
+  required    typecheck/tools/gate                x64
+  required    task/program-c                      x64
+  --suites leaves out test/apps/c, test/apps/jvm: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-jvm/gate-jdk: 31 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+[1:00] r1: 2 of 31 items have an outcome; 1 job running, 0 queued, 26 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-jvm/gate-jdk (r1) on tree f78e23e1077108fa after 1:39: 31 items, 31 run, 0 shared, 0 already proven
+  narrowed to --suites task/program-c,test/tools/gate,typecheck/tools/gate: part of test's plan
+  (judged by the expectations it was submitted with, config 95fbe1060a26; this checkout is tree 93fb7a99c5eb192a)
+pass  test/tools/gate @x64                 laptop    checks-off 285 (5 skipped)
+pass  typecheck/tools/gate @x64            laptop    ok 1
+pass  task/program-c @x64                  laptop    checks-off 38, checks-on 38
+exit=0

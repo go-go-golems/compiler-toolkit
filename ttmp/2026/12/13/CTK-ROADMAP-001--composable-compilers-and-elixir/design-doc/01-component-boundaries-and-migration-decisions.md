@@ -9,8 +9,8 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - Path: repo://apps/js/src/whole.ts
-      Note: Responsibilities to separate
+    - Path: repo://apps/js/src/whole/link.ts
+      Note: Whole-program entry and linking after the split
     - Path: repo://packages/mid/src/opt/gcroots.ts
       Note: Root placement and repair
     - Path: repo://packages/toolkit/docs/design.md

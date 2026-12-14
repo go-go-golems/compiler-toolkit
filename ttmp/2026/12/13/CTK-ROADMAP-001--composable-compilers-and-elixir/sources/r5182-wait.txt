@@ -1,0 +1,152 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[2:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[3:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[4:01] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[5:02] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 1 provisional item report in running jobs; about 1 h 15 min more (measured times)
+[6:01] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 1 provisional item report in running jobs; about 1 h 15 min more (measured times)
+[7:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 2 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[8:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 2 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[9:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 2 provisional item reports in running jobs; about 1 h more (measured times)
+[10:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 2 provisional item reports in running jobs; about 1 h more (measured times)
+[11:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 4 provisional item reports in running jobs; about 1 h more (measured times)
+[12:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 5 provisional item reports in running jobs; about 1 h more (measured times)
+[13:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 5 provisional item reports in running jobs; about 1 h more (measured times)
+[14:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 7 provisional item reports in running jobs; about 1 h more (measured times)
+[15:03] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 7 provisional item reports in running jobs; about 1 h more (measured times)
+[16:07] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 9 provisional item reports in running jobs; about 1 h more (measured times)
+[17:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 9 provisional item reports in running jobs; about 1 h more (measured times)
+[18:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 10 provisional item reports in running jobs; about 1 h more (measured times)
+[19:03] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 10 provisional item reports in running jobs; about 55 min more (measured times)
+[20:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 12 provisional item reports in running jobs; about 55 min more (measured times)
+[21:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 12 provisional item reports in running jobs; about 55 min more (measured times)
+[22:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 13 provisional item reports in running jobs; about 55 min more (measured times)
+[23:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 14 provisional item reports in running jobs; about 55 min more (measured times)
+[24:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 15 provisional item reports in running jobs; about 50 min more (measured times)
+[25:02] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 16 provisional item reports in running jobs; about 50 min more (measured times)
+[26:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 16 provisional item reports in running jobs; about 50 min more (measured times)
+[27:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 16 provisional item reports in running jobs; about 50 min more (measured times)
+[28:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 18 provisional item reports in running jobs; about 55 min more (measured times)
+[29:09] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 20 provisional item reports in running jobs; about 45 min more (measured times)
+[30:08] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 21 provisional item reports in running jobs; about 45 min more (measured times)
+[31:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 23 provisional item reports in running jobs; about 45 min more (measured times)
+[32:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 23 provisional item reports in running jobs; about 45 min more (measured times)
+[33:13] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 25 provisional item reports in running jobs; about 45 min more (measured times)
+[34:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 26 provisional item reports in running jobs; about 50 min more (measured times)
+[35:02] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 27 provisional item reports in running jobs; about 50 min more (measured times)
+[36:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 29 provisional item reports in running jobs; about 50 min more (measured times)
+[37:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 31 provisional item reports in running jobs; about 40 min more (measured times)
+[38:02] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 32 provisional item reports in running jobs; about 45 min more (measured times)
+[39:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 33 provisional item reports in running jobs; about 45 min more (measured times)
+[40:07] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 36 provisional item reports in running jobs; about 45 min more (measured times)
+[41:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 36 provisional item reports in running jobs; about 45 min more (measured times)
+[42:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 39 provisional item reports in running jobs; about 40 min more (measured times)
+[43:10] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 41 provisional item reports in running jobs; about 45 min more (measured times)
+[44:08] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 42 provisional item reports in running jobs; about 40 min more (measured times)
+[45:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 44 provisional item reports in running jobs; about 40 min more (measured times)
+[46:07] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 45 provisional item reports in running jobs; about 40 min more (measured times)
+[47:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 48 provisional item reports in running jobs; about 35 min more (measured times)
+[48:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 50 provisional item reports in running jobs; about 35 min more (measured times)
+[49:02] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 51 provisional item reports in running jobs; about 40 min more (measured times)
+[50:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 54 provisional item reports in running jobs; about 40 min more (measured times)
+[51:11] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 56 provisional item reports in running jobs; about 35 min more (measured times)
+[52:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 57 provisional item reports in running jobs; about 35 min more (measured times)
+[53:09] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 59 provisional item reports in running jobs; about 35 min more (measured times)
+[54:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 61 provisional item reports in running jobs; about 40 min more (measured times)
+[55:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 63 provisional item reports in running jobs; about 40 min more (measured times)
+[56:04] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 64 provisional item reports in running jobs; about 35 min more (measured times)
+[57:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 67 provisional item reports in running jobs; about 35 min more (measured times)
+[58:07] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 69 provisional item reports in running jobs; about 35 min more (measured times)
+[59:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 71 provisional item reports in running jobs; about 45 min more (measured times)
+[60:06] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 74 provisional item reports in running jobs; about 45 min more (measured times)
+[61:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 78 provisional item reports in running jobs; about 40 min more (measured times)
+[62:11] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 79 provisional item reports in running jobs; about 40 min more (measured times)
+[63:05] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 83 provisional item reports in running jobs; about 40 min more (measured times)
+[64:08] r5182: 424 of 914 items have an outcome; 1 job running, 2 queued, 83 provisional item reports in running jobs; about 40 min more (measured times)
+[65:11] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 87 provisional item reports in running jobs; about 25 min more (measured times)
+[66:11] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 87 provisional item reports in running jobs; about 25 min more (measured times)
+[67:07] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 95 provisional item reports in running jobs; about 20 min more (measured times)
+[68:09] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 97 provisional item reports in running jobs; about 20 min more (measured times)
+[69:09] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 100 provisional item reports in running jobs; about 20 min more (measured times)
+[70:08] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 104 provisional item reports in running jobs; about 20 min more (measured times)
+[71:07] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 108 provisional item reports in running jobs; about 20 min more (measured times)
+[72:05] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 113 provisional item reports in running jobs; about 15 min more (measured times)
+[73:04] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 118 provisional item reports in running jobs; about 15 min more (measured times)
+[74:05] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 125 provisional item reports in running jobs; about 15 min more (measured times)
+[75:04] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 132 provisional item reports in running jobs; about 15 min more (measured times)
+[76:11] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 138 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[77:08] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 149 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[78:06] r5182: 424 of 914 items have an outcome; 2 jobs running, 1 queued, 159 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+  r5182 still active. test/apps/js@x64 failed by submitted rules. test/apps/js/checks-off on uu: 574 passed, expected at least 588
+  npm run gate -- log r5182 test/apps/js@x64
+[79:06] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 20 provisional item reports in running jobs; about 9 min more (measured times)
+[80:06] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 23 provisional item reports in running jobs; about 8 min more (measured times)
+[81:09] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 27 provisional item reports in running jobs; about 7 min more (measured times)
+[82:07] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 31 provisional item reports in running jobs; about 6 min more (measured times)
+[83:05] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 34 provisional item reports in running jobs; about 5 min more (measured times)
+[84:05] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 40 provisional item reports in running jobs; about 6 min more (measured times)
+[85:05] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 44 provisional item reports in running jobs; about 3 min more (measured times)
+[86:06] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 51 provisional item reports in running jobs; about 2 min more (measured times)
+[87:06] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 57 provisional item reports in running jobs; about 1 min more (measured times)
+[88:11] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 64 provisional item reports in running jobs; about 1 min more (measured times)
+[89:05] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 70 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[90:08] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 77 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[91:09] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 83 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[92:11] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 88 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[93:07] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 94 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[94:08] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 102 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[95:09] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 113 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[96:06] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 126 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[97:09] r5182: 634 of 914 items have an outcome; 1 job running, 1 queued, 146 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[98:08] r5182: 850 of 914 items have an outcome; 1 job running, 0 queued, 7 provisional item reports in running jobs; under a minute more (measured times)
+FAIL  checkpoint ctk-refactor/01-architecture-elixir (r5182) on tree 24f9ca9859b563c3 after 167:23: 914 items, 913 run, 0 shared, 1 already proven
+  (judged by the expectations it was submitted with, config 3b841680a804; this checkout is tree 4bbfa32ade4bd34b)
+pass  test/packages/toolkit @x64           uu        checks-on 62, checks-off 62
+pass  test/packages/mid @x64               uu        checks-on 90, checks-off 90
+pass  test/packages/rv32 @x64              uu        checks-off 43
+pass  test/packages/backend @x64           uu        checks-on 29, checks-off 29
+pass  test/apps/c @x64                     uu        checks-on 227 (1 skipped), checks-off 227 (1 skipped)
+pass  test/apps/query @x64                 uu        checks-off 36, checks-on 4
+pass  test/apps/elixir @x64                uu        checks-off 8, checks-on 8
+pass  test/apps/tensor @x64                uu        checks-on 31
+pass  test/apps/typed @x64                 uu        checks-off 35
+pass  test/apps/gb @x64                    uu        checks-on 13, checks-off 13
+pass  test/apps/wasm @x64                  uu        checks-on 288 (2 skipped), checks-off 288 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-on 290, checks-off 290
+FAIL  test/apps/js @x64                    uu        checks-on 504 (1 skipped), checks-off 574
+      test/apps/js/checks-off on uu: 574 passed, expected at least 588
+      test/apps/js @x64 on uu: 63 of 216 items not run
+pass  test/apps/js @arm64                  bling     checks-on 652 (16 skipped), checks-off 759 (2 skipped)
+pass  test/apps/qjs @x64                   uu        checks-off 7
+pass  test/packages/workbench @x64         uu        checks-off 28, checks-on 28
+pass  test/apps/workbench @x64             uu        checks-on 42, checks-off 42
+pass  test/tools/bench @x64                uu        checks-off 6
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 279 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/packages/rv32 @x64         uu        ok 1
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/query @x64            uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/tensor @x64           uu        ok 1
+pass  typecheck/apps/typed @x64            uu        ok 1
+pass  typecheck/apps/gb @x64               uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+ledger: 914 required items: 851 passed, 0 known failures (suites that allow them), 63 timeout; 0 recommended or diagnostic
+  timeout  test/apps/js @x64  63 items (checks-off/test/guarded-strings.test.ts, checks-off/test/dictionary-method.test.ts, checks-off/test/holey-init.test.ts, …)  [j5463]  (timed out after 80.0 min on uu, attempt 2)
+  why they failed: npm run gate -- log r5182 (a job's log: --job J)
+  log: npm run gate -- log r5182 test/apps/js@x64
+exit=1

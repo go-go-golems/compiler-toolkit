@@ -610,3 +610,53 @@ See the final local Scheme [receipt](../../CTK-SICP-001--compile-the-mit-press-s
 ### Technical details
 
 `npm run -s gate -- checkpoint --base 5adf90f --suites test/apps/scheme,typecheck/apps/scheme,test/tools/gate,typecheck/tools/gate --no-supersede` submitted 51 items in r5551. The branch changes only the Scheme workspace, gate configuration and ticket evidence.
+
+## Step 14. Audit the merged clients and separate missing evidence from failed assertions
+
+Merged 5490a1b into the isolated integration worktree at 66c4e31. Commit f7db2f0 records the Lisp and Scheme handoffs.
+
+### Prompt Context
+
+“ok, how we are doing big picture?” and “ok, what do you suggest next?”
+
+### What I did
+
+Compared the current code with all ten roadmap rows. Followed JS from source and listings through Ign and TJS. Reviewed Typed graph and pipeline ownership, both browser adapters, the Mid program builder and the native Elixir session. Reviewed the runtime owner’s term experiment, native differential and allocation evidence. Wrote sources/integration-review.md.
+
+### Why
+
+The original design describes intent. The active source and client tests show which interfaces actually survived.
+
+### What worked
+
+`git diff --name-status origin/main..HEAD -- apps packages tools .gate.d` was empty. The cross-host receipts for r5541 and r5551 passed. Verified the publications on go-go-parc origin/main including 17d17d2, e4bf727, 23fc036 and 8517868.
+
+### What didn't work
+
+`npm run -s gate -- wait r5175` and `npm run -s gate -- wait r5182` ended with `timed out after 80.0 min on uu, attempt 2`. The outstanding x64 counts were 77 and 63. `npm run -s gate -- link --help` returned `gate: --help: no such file or directory`. Used the link example in the gate manual. `ls /tmp/_third_party/qjs-run` returned `No such file or directory`. Used the previously populated ticket data directory for the public API checks.
+
+### What I learned
+
+The JS suite on arm64 completed in both older checkpoints. The JS compiler run also passed the benchmark programs, GC stress and ladder on both hosts. The two timeouts cannot be reported as green.
+
+### What was tricky to build
+
+The older compiler and architecture PRs have distinct source trees. The new request tests the merged sources and cannot retroactively pass an old verdict.
+
+### What warrants a second pair of eyes
+
+Check the results of r5572 and r5568. The old integrated tree r5466 contains the JVM failure which led to #106. Keep the verification of that change separate.
+
+### What should be done in the future
+
+Collect the remaining distributed results. Prioritize direct-call analysis only after a measurement and a separate implementation decision.
+
+### Code review instructions
+
+Review the source paths in sources/integration-review.md. Cross-check the numeric cases in the local emission suite and the count in the final receipts.
+
+### Technical details
+
+Ran `npm run -s gate -- test --here --base 1aa481b --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench` and `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 1aa481b --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate` in tmux. These requests are independent of the 220-item x64 run. `npm run -s gate -- checkpoint --base 1aa481b --suites test/apps/js --arch x64 --no-supersede --detach` submitted r5572. A ticket-only override projects the observed throughput of 139 completed items over 120 minutes onto the current suite. The scheduler accepted it and the link was removed. The wait client runs in tmux ctk-r5572.
+
+The first `docmgr doctor --ticket CTK-ROADMAP-001` reported `missing_related_file — related file not found: repo://apps/js/src/whole.ts`. Updated seven document relations across five designs to the actual linking, specialization, inline cache and runtime files. Preserved the historical descriptions. `git diff --cached --check` flagged `sources/integration-review.md:45: new blank line at EOF.` Trimmed it and repeated the check. The remote JS request was listed with 220 items on tree 18d8309cdfd4de0f.

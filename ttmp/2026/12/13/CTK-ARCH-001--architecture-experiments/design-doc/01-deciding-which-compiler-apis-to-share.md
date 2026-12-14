@@ -9,7 +9,7 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - Path: repo://apps/js/src/whole.ts
+    - Path: repo://apps/js/src/whole/link.ts
       Note: Lowering and module ownership
     - Path: repo://apps/typed/src/compiler.ts
       Note: Existing stage graph

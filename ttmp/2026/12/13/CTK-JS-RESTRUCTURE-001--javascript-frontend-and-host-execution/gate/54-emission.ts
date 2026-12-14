@@ -1,7 +1,7 @@
 import type { GateConfig } from '@go-go-golems/ctk-gate';
 import { ALL, at, NODE } from '#gate/lib.ts';
 
-// Six original front cases, seventeen language cases, the browser bundle the two cutover regressions and six static number cases.
+// Six original front cases, seventeen language cases, the browser bundle, the two cutover regressions and six static number cases.
 export default (g: GateConfig) => {
   const run = [...NODE, '--test', 'test/front.test.ts', 'test/language.test.ts', 'test/browser.test.ts', 'test/numbers-types.test.ts'].join(' ');
   g.suite({

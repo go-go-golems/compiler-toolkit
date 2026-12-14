@@ -71,3 +71,54 @@ Read `src/parse.ts` then `src/resolve.ts`. Follow a repeated identifier from its
 ### Technical details
 
 Use zero-based, end-exclusive UTF-16 offsets in diagnostics. The runtime accepts trusted compiler outputs. The CLI reads HM source as text.
+
+## Step 2 — Solve constraints and elaborate the typed tree
+
+After the parser and resolver commit `8721a42` I implemented rank-one inference, explicit evidence and a solver-independent Core check. The assembled inference path passed nine cases in each mode and type checking on the local Gate host.
+
+### Prompt Context
+
+See Step 1. The question here is which types may vary across references to the same binding.
+
+### What I did
+
+- Added immutable type constructors, a solver with normalized substitution links, an occurs check and deterministic scheme rendering in `types.ts`.
+- Added `infer.ts`, which maintains scope during inference, resolves type equations and saves instantiation arguments. Its recursive placeholder is visible while inferring one definition.
+- Added `core.ts` to express quantifier and witness tables over the resolved tree. The verifier checks the type equations without consulting the solver.
+- Added parser, scope, inference and corrupted-evidence regressions in `test/inference.test.ts`.
+
+### Why
+
+A substitution chain can make a nominally fresh result depend on the outer environment. Excluding normalized free environment variables prevents accidental generalization. Recursive references inside a definition have its own monotype. Outside the initializer they can instantiate independently.
+
+### What worked
+
+`npm run -s gate -- test --here --base 037f749 --suites test/apps/hm,typecheck/apps/hm` at working tree `ad5a1d78eb63a6e6` passed checks-off 9, checks-on 9 and typecheck. See `sources/inference.log`.
+
+### What didn't work
+
+No failures. This run did not cover arm64 or execution.
+
+### What I learned
+
+The verifier can reject the deliberate replacement of a Boolean witness with Int even when all syntax nodes are unchanged.
+
+### What was tricky to build
+
+Recursion elaborates a use before the definition's quantifiers exist. Track the use while the binder is recursive, then reintroduce the final type parameters in its own body.
+
+### What warrants a second pair of eyes
+
+Confirm that inner let generalization excludes all captured types after constraint propagation. Inference can build large types by repeated pairing.
+
+### What should be done in the future
+
+Specialize by demand and lower captures to runtime environments.
+
+### Code review instructions
+
+Follow the nested use of `f` in the captured-variable test. Compare `infer` with `verify` on the deliberate witness corruption.
+
+### Technical details
+
+`schemes.result` and `schemes.bindings` distinguish the whole typed result and individual binder schemes. `work.visits` counts solver normalization calls, not wall time.

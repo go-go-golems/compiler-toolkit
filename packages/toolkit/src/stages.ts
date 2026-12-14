@@ -6,16 +6,53 @@ import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { stageStep } from './instrument.ts';
 
-interface Node {
-  info: Documented;
-  name: string;
-  deps: string[];
-  f: (...a: any[]) => unknown;
-  value: unknown;
-  version: number;
-  seen: number[] | null;
-  fixed: boolean;
-  runs: number;
+/** The public handle for a declaration. Reading it never demands the stage. */
+export class Stage<K extends string = string> extends Documented {
+  #node: Node;
+  #label?: string;
+  constructor(node: Node) {
+    super();
+    this.#node = node;
+  }
+  get name(): K {
+    return this.#node.name as K;
+  }
+  get dependencies(): readonly K[] {
+    return this.#node.deps.slice() as K[];
+  }
+  get assigned(): boolean {
+    return this.#node.fixed;
+  }
+  get runs(): number {
+    return this.#node.runs;
+  }
+  /** Mark this stage as an independently selectable compiler output. */
+  output(label: string): this {
+    this.#label = label;
+    return this;
+  }
+  get label(): string | undefined {
+    return this.#label;
+  }
+}
+
+class Node {
+  declare info: Stage;
+  declare name: string;
+  declare deps: string[];
+  declare f: (...a: any[]) => unknown;
+  declare value: unknown;
+  version = 0;
+  seen: number[] | null = null;
+  fixed = false;
+  runs = 0;
+
+  constructor(name: string, deps: string[], f: (...a: any[]) => unknown) {
+    this.name = name;
+    this.deps = deps.slice();
+    this.f = f;
+    this.info = new Stage(this);
+  }
 }
 
 type DepValues<N, D extends readonly unknown[]> = { -readonly [I in keyof D]: D[I] extends keyof N ? N[D[I]] : never };
@@ -40,21 +77,15 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
     if (typeof deps === 'function') [f, deps] = [deps, []];
     if (typeof f !== 'function') throw new TypeError(`node('${name}', …) needs a function, got ${describe(f)}`);
     for (const d of deps as string[]) this._get(d, name);
-    this._nodes.set(name, {
-      name,
-      info: new Documented(),
-      deps: deps as string[],
-      f: f as (...a: any[]) => unknown,
-      value: undefined,
-      version: 0,
-      seen: null,
-      fixed: false,
-      runs: 0,
-    });
+    this._nodes.set(name, new Node(name, deps as string[], f as (...a: any[]) => unknown));
     return this;
   }
-  stageNamed(name: keyof N & string): Documented {
-    return this._get(name).info;
+  /** Live handles in declaration order, without invoking computations or documentation callbacks. */
+  stages(): readonly Stage<keyof N & string>[] {
+    return [...this._nodes.values()].map(n => n.info as Stage<keyof N & string>);
+  }
+  stageNamed(name: keyof N & string): Stage<keyof N & string> {
+    return this._get(name).info as Stage<keyof N & string>;
   }
   get<K extends keyof N & string>(name: K): N[K] {
     const n = this._get(name);

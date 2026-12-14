@@ -1720,6 +1720,33 @@ build.get('rv').run('sum', [10]); // 45
 build.names; // ['step', 'mini', 'opt', 'rv', 'asm']
 ```
 
+### Declare and inspect compiler outputs
+
+Give the graph and each stage its own help. Mark the stages that a client may want to request independently.
+A compiler can expose its own executable representation and a backend output without computing either one during discovery.
+
+```js
+build.doc({ summary: 'Build a Mini program for RV32.' });
+build.stageNamed('opt').output('Optimized program').doc({ summary: 'Run the O2 passes on a private copy.' });
+build.stageNamed('asm').output('Assembly').doc(({ revision }) => ({
+  summary: 'Print the RV32 assembly.', detail: 'Source revision ' + revision,
+}));
+const choices = build.stages().filter(s => s.label !== undefined);
+choices.map(s => s.name); // ['opt', 'asm']
+choices[0].dependencies; // ['mini']
+choices[1].help({ revision: 2 }).detail; // 'Source revision 2'
+```
+
+`stages()` lists the same live handles as `stageNamed(name)`, in node declaration order. The type `Stage<K>`
+carries the union of stage names. The list and each dependency array are detached. Inspecting them never calls a
+producer or a documentation callback. Ask for help explicitly when needed. `assigned` is true from `set` until
+`invalidate`, independently of whether a callback has run. `runs` counts completed producer calls. To save a
+snapshot for another process, project the fields you need into plain data before the next edit.
+
+Use `get` on the endpoint selected by the caller. A node depending on every target would demand all of them.
+Unmarked nodes remain readable by the compiler. When a target mutates IR, make its own copy first. A stage graph
+tracks assignments, not edits inside cached objects.
+
 A dependency must exist when a stage names it, and a name read must exist:
 
 ```js
@@ -2152,6 +2179,13 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 | `invalidate(name)` | releases the stage’s own reference to its value, including a value supplied by `set`. Consumers still hold their results until invalidated or recomputed |
 | `runs(name)` | how often a stage was computed |
 | `names` | the stage names |
+| `stages()` | the stage handles in declaration order |
+| `stageNamed(name)` | the handle for an existing stage |
+| `stage.name`, `stage.dependencies` | the stage's own name and a copy of its ordered input names |
+| `stage.assigned`, `stage.runs` | current explicit assignment flag and completed computation count |
+| `stage.output(label)` | mark a stage as a public output and return the stage. A later label replaces the earlier one |
+| `stage.label` | the selected label, or `undefined` for an internal stage |
+| `stage.doc(spec)`, `stage.help(selection?)` | attach static or contextual documentation and request it |
 
 ### Instruments (`tk.instrument(inst, f)`, `tk.instruments`)
 

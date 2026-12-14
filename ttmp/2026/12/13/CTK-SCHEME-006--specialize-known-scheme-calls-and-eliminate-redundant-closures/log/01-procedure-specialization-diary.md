@@ -267,3 +267,51 @@ Read packages/run/src/native/runtime.c around prepare_tail and ctkw_tail_invoke 
 ### Technical details
 
 `bash ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/scripts/prepare-comparison.sh` followed by `OUT=ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources tools/bench/uu.sh scm-paired` on the disposable Scheme worktree. The three rounds rotate order, use one common batch size per input and check every answer.
+
+## Step 6. Compare all three variants on the same native lane and publish the results
+
+The interleaved timing r5694 confirmed that fewer Scheme allocations did not imply lower end-to-end native cost. The companion runtime investigation is CTK-RUN-001.
+
+### Prompt Context
+
+Complete the measurement, report publication and diary after the optimistic merge.
+
+### What I did
+
+Preserved raw timing data, checked every answer against Guile and computed medians normalized by the common batch length per program. Wrote the textbook report and the shared runtime investigation.
+
+### Why
+
+The earlier independent samples had different host occupancy. Rotating the execution order in one job is a stronger comparison.
+
+### What worked
+
+Timing r5694 passed. Original versus specialized medians in microseconds were 12.24 and 11.64, 21.16 and 35.69, 21.59 and 43.77, and 189.46 and 487.06. The project report in go-go-parc was pushed and verified as 89f8f1f.
+
+### What didn't work
+
+Three examples took longer. The ordinary-call control reduced the compiler example to 126.59 microseconds while losing the stack guarantee. It stays outside production.
+
+### What I learned
+
+The transfer cost includes the entry wrapper, slot shuffling, request management, dispatch and return. The counters cannot identify one as the sole cause.
+
+### What was tricky to build
+
+The generated comparison files existed only in the disposable snapshot. Commit the reproducible preparation script, not a second lowering implementation.
+
+### What warrants a second pair of eyes
+
+The first four-program run preceded the variadic fix. The paired comparison uses the corrected compiler, and the earlier diagnostic showed no difference in the 55 measured allocation and module sizes.
+
+### What should be done in the future
+
+Use CTK-RUN-001 for the shared runtime experiment. The implementation remains an independent work item.
+
+### Code review instructions
+
+Read the table in index.md, then compare the individual ms arrays and n in sources/scm-paired.jsonl. The three medians rotate order across the timed batches.
+
+### Technical details
+
+Commits 210442f and 05f5e6a carry the final implementation evidence and merge. Commit b0a3494 records the profiling and timing scripts. The remote checkpoint of the preceding 81-case version passed 25/25 as r5655. The corrected tree is r5672.

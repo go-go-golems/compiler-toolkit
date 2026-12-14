@@ -1,0 +1,12 @@
+{"commit":"210442f+","name":"fib","variant":"specialized","expected":"55","n":32768,"launch":3.296766999999818,"ms":[380.95082600000023,381.2509659999996,392.977617999999]}
+{"commit":"210442f+","name":"fib","variant":"original","expected":"55","n":32768,"launch":3.271466999999575,"ms":[401.19698400000016,400.9794160000001,425.59816500000125]}
+{"commit":"210442f+","name":"fib","variant":"ordinary","expected":"55","n":32768,"launch":3.1233680000004824,"ms":[376.532905,377.3868710000006,375.7147700000005]}
+{"commit":"210442f+","name":"prime-stream","variant":"specialized","expected":"31","n":32768,"launch":3.3942650000008143,"ms":[1228.3542240000006,1145.5877370000017,1169.4926019999984]}
+{"commit":"210442f+","name":"prime-stream","variant":"original","expected":"31","n":32768,"launch":4.447261000001163,"ms":[693.3263450000013,664.207153000003,711.5597330000019]}
+{"commit":"210442f+","name":"prime-stream","variant":"ordinary","expected":"31","n":32768,"launch":3.4215560000011465,"ms":[553.3242870000031,551.6287030000021,582.2213699999993]}
+{"commit":"210442f+","name":"metacircular","variant":"specialized","expected":"42","n":32768,"launch":3.3692560000017693,"ms":[1443.677975999999,1434.2254410000023,1429.7759129999977]}
+{"commit":"210442f+","name":"metacircular","variant":"original","expected":"42","n":32768,"launch":3.4915169999985665,"ms":[716.5568610000009,703.5620550000021,707.3747430000003]}
+{"commit":"210442f+","name":"metacircular","variant":"ordinary","expected":"42","n":32768,"launch":3.5017560000014782,"ms":[491.19922999999835,490.93968999999925,499.63510600000154]}
+{"commit":"210442f+","name":"compile-factorial","variant":"specialized","expected":"720","n":4096,"launch":3.7091939999954775,"ms":[1986.8760049999983,1994.978704000001,2727.229127999999]}
+{"commit":"210442f+","name":"compile-factorial","variant":"original","expected":"720","n":4096,"launch":3.5919360000043525,"ms":[775.9504260000031,776.0446260000026,1009.2115400000039]}
+{"commit":"210442f+","name":"compile-factorial","variant":"ordinary","expected":"720","n":4096,"launch":3.6975359999996726,"ms":[515.4765909999987,523.8505789999981,518.5027209999971]}

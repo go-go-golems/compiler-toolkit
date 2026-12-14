@@ -166,3 +166,16 @@ The handoff to COMPILER specifies how to fork a reusable input. MID receives the
 - Whole-program proof certificates need a defined consumer and proof language. Local evidence and differential checks cover this audit.
 - General tail-call rewriting needs a stack and continuation argument beyond the conservative legality decision.
 - Automatic deep copying of arbitrary host graphs has no defined semantics for the current payloads.
+
+## Implementation audit
+
+| Invariant | Owner and action | Regression or diagnostic |
+|---|---|---|
+| Reverse uses count operand slots | `Value.setArg` and `replaceUses` maintain the indexed reverse lists. Direct writes bypass this API. | `test/linear.test.ts` checks duplicate operands and slot positions. |
+| Cached facts depend on the right revision | `Fn._log` and the edge fragment advance revisions. A branch operand can change without a new successor. | `test/blocks.test.ts` counts both analysis callbacks around a predicate change and a redirected edge. |
+| A branch owns its changes | `Module.clone` copies arrays and plain metadata. Side tables remap keys and retain payload references. Set a replacement on the branch. | `scripts/01-alias.mjs` demonstrates the hazard. `test/replay.test.ts` edits a returned result and reuses the sealed checkpoint. |
+| Selection is a typed lowering | `Lowering.op` checks every operation name using the source IR. A64 and x64 generate names dynamically, so only that argument needs an assertion. RV32 needs none. | `test/types.test.ts` rejects the source builder in the destination callback. Backend tests exercise the actual selectors. |
+| A normal caller must resume | `inlineCalls` examines the exact snapshot it would copy. A direct or indirect tail transfer rejects the copy even with a forced request. | Gate r6165 returned 4 where the outer continuation should produce 104. The guarded version passed both native hosts in r6175. The regression invokes the optimized binary via WebAssembly. |
+| A caller keeps its live roots across a tail transfer | `keepGcRoots` already accounts for both tail instructions in reachability. `packages/run/test/tail.test.ts` lets a collector advance the live address by one word. | r6193 ran ten cases per mode on each host. The second invocation proves the reservation is reusable. |
+
+The inliner deliberately retains calls whose bodies contain a tail transfer. Converting the transfer into a call and a continuation would also require an argument, result and exception policy. No client needs that extra transformation to protect program meaning.

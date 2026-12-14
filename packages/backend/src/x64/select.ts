@@ -20,7 +20,7 @@
 // the entry block) and the returns (a precolored copy of the result, or stores through the hidden result pointer).
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf, OpNames, ShapeOf } from '@go-go-golems/compiler-toolkit';
 import {
   ARG_TYPE,
   CONVERSIONS,
@@ -222,7 +222,7 @@ function paramOf(t: V, i: number): V | null {
 /** the selection, for one module */
 export function makeSelect(ctx: SelectContext, source: MidIR) {
   const { meta, layout } = ctx;
-  const L = tk.lower(source, X64, 'select-x64') as any;
+  const L = tk.lower(source, X64, 'select-x64');
   /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
   const SRC = new WeakMap<V, V>();
   const FORMS = new WeakMap<object, Forms>();
@@ -240,7 +240,8 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   const zext = (b: B, x: V, w: V): V => (w.fn && formsOf(w.fn).needsZext(w) ? b.ext(x, { o: 'u32' }) : x);
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
     for (const n of typeof names === 'string' ? [names] : names)
-      L.op(n, (v: V, b: B, args: V[], bmap: BMap) => {
+      // Generated instruction families supply strings. Lowering.op checks the key against source.opNamed.
+      L.op(n as OpNames<ShapeOf<MidIR>>, (v: V, b: B, args: V[], bmap: BMap) => {
         // operands held sign-extended: a zero-extended copy for every reader of all 64 bits (x64/forms.ts)
         if (v.fn && formsOf(v.fn).sx.size) {
           const F = formsOf(v.fn);

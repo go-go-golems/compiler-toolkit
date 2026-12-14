@@ -60,3 +60,31 @@ test('a graph replaces the owner on source changes and an explicit anchor bounds
   assert.equal(changed.module.meta.n, 12);
   assert.equal(g.runs('owner'), 2);
 });
+
+test('a branch replaces side data on remapped keys and edits its own plain metadata', () => {
+  const ir = tk.ir('branch').use(tk.frag.cfg);
+  const input = ir.module();
+  const source = input.fn('f', ['x'], (b, x) => b.ret(x)).params[0]!;
+  input.meta.info = { labels: ['input'] };
+  const labels = tk.attr<readonly string[]>('labels');
+  labels.set(source, Object.freeze(['input']));
+  const mark = tk.pass('mark').module(m => {
+    const x = m.fn('f').params[0]!;
+    labels.set(x, Object.freeze([...labels.get(x)!, 'branch']));
+    m.meta.info.labels.push('branch');
+    return true;
+  });
+  const owner = tk.replay(input), plan = tk.pipeline('mark', ir).use(mark);
+  const first = owner.run(plan, { keep: 'all' }).module;
+  const result = first.fn('f').params[0]!;
+  assert.notEqual(result, source);
+  assert.deepEqual(labels.get(result), ['input', 'branch']);
+  labels.set(result, ['outside']);
+  first.meta.info.labels.push('outside');
+  const next = owner.run(plan, { keep: 'all' });
+  assert.equal(next.executed, 0);
+  assert.deepEqual(labels.get(next.module.fn('f').params[0]!), ['input', 'branch']);
+  assert.deepEqual(next.module.meta.info.labels, ['input', 'branch']);
+  assert.deepEqual(labels.get(source), ['input']);
+  assert.deepEqual(input.meta.info.labels, ['input']);
+});

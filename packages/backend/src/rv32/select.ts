@@ -105,7 +105,7 @@ export interface SelectContext {
 /** the selection, for one module */
 export function makeSelect(ctx: SelectContext) {
   const { meta, layout } = ctx;
-  const L = tk.lower(WasmRv32, RV32, 'select-rv32') as any;
+  const L = tk.lower(WasmRv32, RV32, 'select-rv32');
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
     for (const n of typeof names === 'string' ? [names] : names) L.op(n, f);
   };

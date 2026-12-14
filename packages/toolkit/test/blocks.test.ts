@@ -293,3 +293,30 @@ test('reading from the loop latch first finds the header definition on the back 
   assert.equal(ssa.readVar(0, body) === f.params[0], true);
   assert.equal(head.params.length, 0);
 });
+
+test('operand edits invalidate value analyses and edge redirection also invalidates reachability', () => {
+  const m = H().module();
+  const f = m.fn('f', ['x'], (b, x) => {
+    const yes = b.block('yes'), no = b.block('no');
+    const one = b.const(1);
+    b.br(x, yes.to(), no.to());
+    b.at(yes).ret(one);
+    b.at(no).ret(b.const(0));
+  });
+  let all = 0, cfg = 0;
+  const operand = tk.analysis('operand', fn => { all++; return fn.entry.terminator!.arg(0).kind; });
+  const reachable = tk.analysis('reachable', fn => { cfg++; return tk.std.depthFirst(fn).rpo.length; }, { on: 'cfg' });
+  const term = f.entry.terminator!, one = f.values('const')[0]!;
+  assert.equal(f.get(operand), "param");
+  assert.equal(f.get(reachable), 3);
+  term.setArg(0, one);
+  assert.equal(f.get(operand), "const");
+  assert.equal(f.get(reachable), 3);
+  assert.deepEqual([all, cfg], [2, 1]);
+  assert.equal(m.run('f', [0]), 1);
+  term.setEdge(0, f.block('no').to());
+  assert.equal(f.get(operand), "const");
+  assert.equal(f.get(reachable), 2);
+  assert.deepEqual([all, cfg], [3, 2]);
+  assert.equal(m.run('f', [0]), 0);
+});

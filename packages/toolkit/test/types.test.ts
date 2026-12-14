@@ -203,6 +203,12 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
     .lower(Mini, RV)
     .op('const', (v, b) => b.li(v.value)) // v is a const of mini, b a builder of rv
     .op('add', (v, b, [x, y]) => b.add(x, y));
+  tk.lower(Mini, RV).op('add', (v, b, [x, y]) => {
+    expect<Equal<typeof b, BuilderOfIR<typeof RV>>>();
+    // @ts-expect-error the source constant builder cannot emit an RV instruction
+    if (false) b.const(1);
+    return b.add(x, y);
+  });
   // @ts-expect-error mini has no op 'mul'
   assert.throws(() => tk.lower(Mini, RV).op('mul', () => undefined), /mini has no op 'mul'/);
   const rv = lower.run(mod);

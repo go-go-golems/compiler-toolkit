@@ -1397,6 +1397,12 @@ every side table's entries to the copied values and blocks. A lowering (`tk.lowe
 each block to the block it makes for it, and not those of values, since it makes values of another IR: mid marks
 rarely run blocks this way (`mid.cold`), and the mark reaches the machine IR's blocks the backends lay out.
 
+A clone remaps side-table **keys**. The payload reference is shared, including across replay checkpoints.
+Use immutable payloads. To edit a branch, set a new payload on the cloned key. Mutating a list obtained
+from `get` in place can also change the original and invalidate the evidence for a replayed prefix.
+Plain records and arrays in module metadata are recursively copied. An external table write does not
+advance a function's revision. Keep data read by a cached analysis stable for that revision.
+
 ```js
 const home = tk.attr('home', { follows: 'replace' });
 const note = tk.attr('note');

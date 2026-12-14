@@ -146,3 +146,51 @@ Start in `packages/run/test/tail.test.ts` and follow the `candidate` test in `pa
 ### Technical details
 
 Initial test snapshot `43e4618542871881`. Guarded test snapshot `6e9f694b998945c3`.
+
+## Step 4 — Check analysis invalidation, side data and selector types
+
+The shared lowering remains typed across its callback and return value. I documented which data a replayed module owns and how revision-based analyses respond to edits.
+
+### Prompt Context
+
+Continuing Step 3.
+
+### What I did
+
+Removed three whole-lowering casts. Constrained the two generated instruction keys at the point where `Lowering.op` validates them. Added cache and replay tests, a negative type case and a responsibility matrix.
+
+### Why
+
+A caller that generates an instruction name still needs type-checking of the destination and callback.
+
+### What worked
+
+Gate r6193 passed all three typechecks and the backend and run tests, including the new relocation test.
+
+### What didn't work
+
+`npm run -s gate -- wait r6193` failed under checks with `h value %x (param) has no '0'`. Analysis results are guarded by a proxy in checks mode. Comparing the resulting object by identity was wrong. I changed the test to observe the operand kind. `git merge --no-edit b465ccd` reported `Your local changes to the following files would be overwritten by merge` for guide.md and types.test.ts. I committed the scoped work before merging.
+
+### What I learned
+
+An analysis that returns an object can give its caller a guard with different identity. Cache dependency can be checked directly via callback counts.
+
+### What was tricky to build
+
+An edge redirect must invalidate ordinary analyses as well as CFG analyses. The test independently checks both counts and actual run results.
+
+### What warrants a second pair of eyes
+
+Review the two dynamic name assertions. Generated names still go through source.opNamed.
+
+### What should be done in the future
+
+Recheck the combined tree in both modes and against package declarations.
+
+### Code review instructions
+
+Read the audit table in the design guide, then follow the new tests in blocks, replay and types.
+
+### Technical details
+
+Step 3 commit `bec7bdb`. The API guide landed in `ab3f08b`. The Documented export conflict was resolved by keeping the compiler branch ordering, `bc9efba`.

@@ -250,3 +250,51 @@ Inspect [the summarizer](../scripts/07-review-typed.py), [reported values](../so
 ### Technical details
 
 `OUT=ttmp/2026/12/14/CTK-ARCH-003--composable-compiler-architecture/sources tools/bench/uu.sh ctk-arch-typed-fold-v1` ran with the ticket's Gate timing override. `npm run -s gate -- explain r6449` reported `waiting for uu to quiet: 14 cores of other work running, at most 12 beside a timed run`. The job started with eleven other cores active. Local links were removed before submitting `npm run -s gate -- checkpoint --base 207a9bd` on the revised tree.
+
+## Step 6 — Record the combined checkpoint on uu and bling
+
+The final milestone request completed with all scheduled results accounted for. I added the outcome, scope and known C corpus allowances to the implementation report.
+
+### Prompt Context
+
+> how are things going, what did we refactor / implement?
+
+### What I did
+
+Committed the integrated manual and experimental evidence in `b727014`. During the checkpoint I checked the queue with `npm run -s gate -- explain r6452`. The last jobs were JS on uu and bling. I verified the fixture change through Gate's own suite and checked that no compiler or fixture code changed after `3cc2f0b`.
+
+### Why
+
+The compiler code reaches many clients. The narrow checks isolate problems and validate the examples. The combined event covers effects outside those examples and tests how the changes compose.
+
+### What worked
+
+[r6452](../sources/combined.log) passed after 37m27s on `7d7dea61057d24a4`. Of the 4,933 items, 1,948 ran, 1,635 were shared and 1,350 were already proven. Gate tests passed 285 with five skipped. The native spec and checked spec results agree on the two architectures. All four reached real-world suites passed.
+
+### What didn't work
+
+The previous checkpoint exposed the stale fixture documented in Step 5. The corrected request reported no failing suite. The configured corpus outcomes include one known failure in c-testsuite and 126 in torture. `git diff --cached --check` initially returned `ttmp/2026/12/14/CTK-ARCH-003--composable-compiler-architecture/reference/01-compiler-construction-and-optimization-studies-on-the-integrated-toolkit.md:276: new blank line at EOF.` I removed the trailing blank line and reran the check.
+
+### What I learned
+
+The 4,933 items are scheduling units. Some contain many test cases and some inherit previous evidence. The count should not be quoted as a count of newly executed cases.
+
+### What was tricky to build
+
+The previously submitted jobs had long queue times. The planner reused unaffected work across submissions. The timing measurement ran separately from the correctness request.
+
+### What warrants a second pair of eyes
+
+Review the independent `my-analysis` inconclusive cases and check the reported timings against the raw JSON Lines before using the results to select a pipeline.
+
+### What should be done in the future
+
+A pull request would require its own final-tree event. No pull request, main branch merge, publication or automatic optimization policy is part of this milestone.
+
+### Code review instructions
+
+Read [the results](../reference/01-compiler-construction-and-optimization-studies-on-the-integrated-toolkit.md), [the full receipt](../sources/combined.log) and [the seven ticket checks](../sources/doctor.txt). Diff against `207a9bd` to isolate the implementation from the original ticket handoff.
+
+### Technical details
+
+The command was `npm run -s gate -- checkpoint --base 207a9bd` with the ticket-specific links removed. All seven checklists were reviewed against the implemented changes and records.

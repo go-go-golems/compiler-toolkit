@@ -267,6 +267,14 @@ In Chromium the ten declared language routes produced their expected results, in
 6. Retain occurrence identity for repeated passes, and separate reuse, skip, execution and evidence.
 7. Compare the complete candidate strategy against representative and held-out inputs before enabling it.
 
+## 7. Integrated verification
+
+[Gate checkpoint r6452](../sources/combined.log) passed on tree `7d7dea61057d24a4` with all 4,933 scheduled items accounted for. It ran 1,948 items, shared 1,635 and reused 1,350 previously proven results. The request took 37 minutes 27 seconds. The requested event was `npm run -s gate -- checkpoint --base 207a9bd`. The last code or fixture change was `3cc2f0b`. Later commits record documentation and experiment evidence.
+
+The Workbench app passed 56 checks per mode. Gate's own tests passed 285 with five skips after the fixture update. The native and checked native spec suites ran on uu and bling. The reached real-world suites included Doom, Lua, SQLite and zstd. The configured C corpus allowances remain visible in the receipt, with one known failure in c-testsuite and 126 in torture. The checkpoint also contains suite-specific skips. This result describes the repository's milestone policy. A future pull request needs its own final verdict.
+
+The ticket's [local API and order checks](../sources/order-01.log), [Typed qualification](../sources/typed-qualify-01.log) and [browser checks](../../CTK-LAB-002--universal-compiler-workbench/sources/final-lab-02.log) exercise additional cases outside this checkpoint. Each ticket retains its own scripts and diary.
+
 ### Later
 
 - A production per-module selector needs held-out inputs, repeatable costs and a specific target objective.

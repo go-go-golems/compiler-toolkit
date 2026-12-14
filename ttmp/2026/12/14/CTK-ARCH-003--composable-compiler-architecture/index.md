@@ -45,6 +45,10 @@ Read the [integrated manual and results](reference/01-compiler-construction-and-
 
 [Implementation tasks](tasks.md) · [Diary](log/01-design-and-implementation-diary.md) · [Changelog](changelog.md)
 
+## Verification
+
+[Combined checkpoint r6452](sources/combined.log) passed on both hosts with 4,933 scheduled items. The receipt distinguishes shared and previously proven results, allowed C corpus failures and skipped cases. [Typed study summary](sources/typed-study.txt) · [All seven ticket checks](sources/doctor.txt)
+
 ## Reading and delivery
 
 The original numbered design guides are separate PDFs under `/ai/2026/12/14/CTK-ARCH-003` in the reMarkable cloud. [Upload receipts](sources/delivery.txt) · [Document audit](scripts/02-check-guides.py) · [Review notes](sources/guide-review.txt)

@@ -122,3 +122,55 @@ Inspect src/regex.ts and table.ts, then compare the suffix trace to the guide.
 ### Technical details
 
 Base commit `532e962`. CTK-AUTOMATA-001 on `ctk-repro/automata`.
+
+## Step 3 — Verify labels, epsilon closure and equivalence
+
+Added application documentation, fixture comparisons and minimum-state checks to the workspace tests.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Automata and deterministic execution and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Ran `npm run -s gate -- test --base 532e962 --suites test/apps/automata,typecheck/apps/automata` and its `--here` form while the x64 queue waited for memory.
+
+### Why
+
+A finite set of words alone cannot demonstrate minimization correctness.
+
+### What worked
+
+Local Gate r1 on 9bd5b6f32148fe5f passed five tests in each mode and typechecking. Remote r5580 listed five items.
+
+### What didn’t work
+
+`npm run -s gate -- plan test --base 532e962` initially reported `error: unable to create temporary file: Read-only file system` while preparing the Git tree. The authorized retry succeeded.
+
+### What I learned
+
+New workspace registration selects unrelated typechecks. The parent handles the wider run.
+
+### What was tricky to build
+
+A swapped column and a changed alphabet order test distinct properties.
+
+### What warrants a second pair of eyes
+
+Review the deliberately swapped transition labels.
+
+### What should be done in the future
+
+Include the integrated checkpoint in the parent comparison.
+
+### Code review instructions
+
+See apps/automata/test/automata.test.ts and commit 8754772.
+
+### Technical details
+
+Base commit `532e962`. CTK-AUTOMATA-001 on `ctk-repro/automata`.

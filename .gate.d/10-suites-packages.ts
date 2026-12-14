@@ -48,6 +48,7 @@ const TESTS: TestSpec[] = [
   // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
   { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/automata', expect: { 'checks-off': at(5), 'checks-on': at(5) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
   { ws: 'apps/common-lisp', expect: { 'checks-off': at(62), 'checks-on': at(62) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/scheme', expect: { 'checks-off': at(47), 'checks-on': at(47) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },

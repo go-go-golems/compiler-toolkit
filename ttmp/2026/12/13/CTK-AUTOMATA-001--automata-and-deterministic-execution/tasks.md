@@ -9,7 +9,7 @@
 
 ## Implementation and evaluation
 
-- [ ] Build the expression constructors and epsilon fragments.
-- [ ] Intern reachable subsets and emit the table interpreter.
-- [ ] Refine partitions and return shortest distinguishing words.
-- [ ] Pin Racket fixtures and compare all transformations under Gate.
+- [x] Build the expression constructors and epsilon fragments.
+- [x] Intern reachable subsets and emit the table interpreter.
+- [x] Refine partitions and return shortest distinguishing words.
+- [x] Pin Racket fixtures and compare all transformations under Gate.

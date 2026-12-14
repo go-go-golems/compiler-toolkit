@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-test262.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/76-test262.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-refactor/landing-notes for ctk-landing-notes on tree a8f0defbe9b65f9c (HEAD 0c16328 + changes): 1 demands, 1 items before listing
+  required    js/inventory                        x64
+  --suites leaves out qjs/corpus, test/apps/c, test/apps/common-lisp, test/apps/elixir, test/apps/gb, test/apps/js, and 18 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-refactor/landing-notes: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-refactor/landing-notes (r1) on tree a8f0defbe9b65f9c after 0:19: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites js/inventory: part of test's plan
+  (judged by the expectations it was submitted with, config 74ac5c977143; this checkout is tree 0ca6d88ecfcda62c)
+pass  js/inventory @x64                    laptop    ok 1
+exit=0

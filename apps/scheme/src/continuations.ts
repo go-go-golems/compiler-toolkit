@@ -3,7 +3,7 @@ import type { Binding, Core, Expr, Procedure } from './core.ts';
 // Reify the return path only for programs which can capture it. A converted
 // procedure takes the return closure before its ordinary operands. Generated
 // return closures take one result word, including a multiple-value packet.
-// Every transfer uses the existing Mid tail dispatcher.
+// Call planning handles these transfers after conversion.
 export function continuations(core: Core): Core {
   if (!core.usedPrimitives.has('%capture')) return core;
   const procedures = core.procedures.slice();

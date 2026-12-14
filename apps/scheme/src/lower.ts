@@ -2,7 +2,8 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
-import type { Binding, Core, Expr } from './core.ts';
+import { planCalls } from './calls.ts';
+import type { Binding, Core, Expr, Procedure } from './core.ts';
 import { concatenate, textImage } from './text.ts';
 import { characterImage, characterPrimitive } from './characters.ts';
 import { vectorPrimitive } from './vectors.ts';
@@ -43,12 +44,14 @@ function allocator(b: AnyBuilder, size: V) {
 }
 
 export function lower(core: Core): MidProgram {
+  const { targets, boxed, free, omitted } = planCalls(core);
   const image = textImage(core.texts);
   const unicode = characterImage(core.usedPrimitives, image.end);
   const roots = new Map<Binding, number>();
   let start = unicode.end;
   if (core.usedPrimitives.has('%capture') && core.main.kind === 'let' && core.main.recursive) {
     for (const { binding } of core.main.inits) {
+      if (omitted.has(binding)) continue;
       roots.set(binding, start);
       start += WORD;
     }
@@ -61,8 +64,8 @@ export function lower(core: Core): MidProgram {
   });
   p.datas.push({ at: 0, bytes: image.bytes });
   if (unicode.bytes.length) p.datas.push({ at: image.end, bytes: unicode.bytes });
-  const width = core.procedures.reduce((n, fn) => Math.max(n, fn.params.length), 0);
-  // Fixed parameters travel in block arguments. Only arguments beyond
+  const width = [...boxed].reduce((n, fn) => Math.max(n, fn.params.length), 0);
+  // Boxed functions share a table signature. Only arguments beyond
   // the largest fixed prefix need a list when the arity is known statically.
   const signature: MidType[] = ['i64', 'i32', 'i64', ...Array<MidType>(width).fill('i64')];
   for (const [name, op] of math)
@@ -72,7 +75,15 @@ export function lower(core: Core): MidProgram {
     if (core.usedPrimitives.has(name))
       imports.set(name, p.importFunction('scheme', name, Array(op.length - 1).fill('i64'), ['i64']));
   const alloc = p.declare('alloc', ['i32'], ['i32']);
-  const dispatch = p.declare('apply', signature, ['i64']);
+  const sig = p.typeIndex(signature, ['i64']);
+  const entries = core.procedures.map(fn => {
+    const name = 'proc' + fn.id;
+    const captures = [...free.get(fn)!];
+    const params = boxed.has(fn) ? signature : Array<MidType>(captures.length + fn.params.length).fill('i64');
+    const func = p.declare(name, params, ['i64']);
+    const slot = boxed.has(fn) ? p.tableIndex(name) : undefined;
+    return { func, params, captures, slot };
+  });
   const main = p.declare('main', [], ['i64']);
   p.exportFunction('main', main);
   p.define(alloc, allocator);
@@ -88,9 +99,9 @@ export function lower(core: Core): MidProgram {
       b.call(x, b['i32.const'](image.addresses[0]), { func: append!, ty: 'i32' })));
   }
 
-  function build(b: AnyBuilder, incoming?: V[]) {
+  function build(b: AnyBuilder, caller?: Procedure, incoming: V[] = []) {
     const c = new MidControl(b);
-    const loop = incoming && c.label('dispatch', signature);
+    const loop = caller && c.label('entry', entries[caller.id].params);
     const i = (n: number): V => b['i32.const'](n);
     const w = (n: bigint): V => b['i64.const'](n);
     const ptr = (v: V): V => b['i32.wrap_i64'](v);
@@ -254,8 +265,9 @@ export function lower(core: Core): MidProgram {
         case 'let': {
           const inner = new Map(env);
           if (e.recursive)
-            for (const init of e.inits) install(inner, init.binding, w(FALSE));
+            for (const init of e.inits) if (!omitted.has(init.binding)) install(inner, init.binding, w(FALSE));
           for (const { binding, value: rhs } of e.inits) {
+            if (omitted.has(binding)) continue;
             const initial = value(rhs, inner);
             b.loc(binding.at);
             if (e.recursive) b['i64.store'](ptr(inner.get(binding)!), initial, word(0));
@@ -279,10 +291,11 @@ export function lower(core: Core): MidProgram {
           return dest || join === 'return' ? undefined : c.bind(join)[0];
         }
         case 'lambda': {
-          const fn = core.procedures[e.code], ref = reserve(1 + fn.free.size);
-          b['i32.store'](ref, i(fn.id), code);
+          const { captures, slot } = entries[e.code];
+          const ref = reserve(1 + captures.length);
+          b['i32.store'](ref, i(slot!), code);
           let field = 1;
-          for (const capture of fn.free) b['i64.store'](ref, env.get(capture)!, word(field++));
+          for (const capture of captures) b['i64.store'](ref, env.get(capture)!, word(field++));
           result = b['i64.or'](wide(ref), w(CLOSURE));
           break;
         }
@@ -293,9 +306,40 @@ export function lower(core: Core): MidProgram {
           break;
         }
         case 'call': {
-          const fn = value(e.operator, env);
+          const target = targets.get(e);
+          const entry = target && entries[target.id];
+          const lifted = entry && entry.slot === undefined;
+          const spread = !!e.spread;
+          const fn = lifted ? undefined : value(e.operator, env);
           const args = e.args.map(a => value(a, env));
           b.loc(e.at);
+          function invoke(tailPosition: boolean): V | undefined {
+            let actual: V[];
+            if (entry && lifted) actual = [...entry.captures.map(x => env.get(x)!), ...args];
+            else {
+              if (!target) require(tagged(fn!, 7n, CLOSURE));
+              actual = pack(fn!, args, spread);
+            }
+            if (entry) {
+              if (!tailPosition) return b.call(...actual, { func: entry.func, ty: 'i64' });
+              if (target === caller) {
+                c.goto(loop!, ...actual);
+                return;
+              }
+              b['tail.call'](...actual, { func: entry.func });
+            } else {
+              // A closed program with no procedure values can only trap here.
+              if (!p.table.length) {
+                require(i(0));
+                return w(FALSE);
+              }
+              const index = b['i32.load'](b['i32.sub'](ptr(fn!), i(1)), code);
+              if (!tailPosition) return b['call_indirect'](...actual, index, { sig, table: 0, ty: 'i64' });
+              b['tail.call_indirect'](...actual, index, { sig, table: 0 });
+            }
+            c.ret(w(0n)); // Mid tail transfers require a separate block terminator.
+          }
+
           // Avoid dispatching to the numeric library for two machine
           // numbers. Reuse the evaluated operands if promotion is needed.
           if (e.small) {
@@ -309,34 +353,13 @@ export function lower(core: Core): MidProgram {
               c.branchOut(b['i64.eq'](fast, w(FALSE)), slow);
             c.goto(done, fast);
             c.bind(slow);
-            const padded = [...args];
-            while (padded.length < width) padded.push(w(0n));
-            c.goto(done, b.call(fn, i(args.length), w(EMPTY), ...padded, { func: dispatch, ty: 'i64' }));
+            c.goto(done, invoke(false)!);
             result = c.bind(done)[0];
             break;
           }
-          let tail = e.spread ? args.pop()! : w(EMPTY);
-          while (args.length > width) tail = pair(args.pop()!, tail);
-          let argc = i(args.length);
-          while (args.length < width) {
-            if (!e.spread) { args.push(w(0n)); continue; }
-            // A dynamic argument list can stop before the widest procedure.
-            // Pass zero padding, but retain its actual prefix length.
-            const next = c.label('spread', ['i64', 'i64', 'i32']);
-            c.branchOut(b['i64.eq'](tail, w(EMPTY)), next, w(0n), tail, argc);
-            require(tagged(tail, 7n, PAIR));
-            const address = b['i32.sub'](ptr(tail), i(Number(PAIR)));
-            c.goto(next, b['i64.load'](address, word(0)), b['i64.load'](address, word(1)), i(args.length + 1));
-            const [arg, more, count] = c.bind(next);
-            args.push(arg);
-            tail = more;
-            argc = count;
-          }
-          if (dest === 'return' && loop) {
-            c.goto(loop, fn, argc, tail, ...args);
-            return;
-          }
-          result = b.call(fn, argc, tail, ...args, { func: dispatch, ty: 'i64' });
+          const transferred = invoke(dest === 'return' && !!caller);
+          if (!transferred) return;
+          result = transferred;
           break;
         }
       }
@@ -345,34 +368,40 @@ export function lower(core: Core): MidProgram {
       else return result;
     }
 
-    if (incoming && loop) {
-      c.goto(loop, ...incoming);
-      const [self, argc, tail, ...args] = c.bind(loop);
-      require(tagged(self, 7n, CLOSURE));
-      const ref = b['i32.sub'](ptr(self), i(1));
-      const labels = core.procedures.map(fn => c.label('proc' + fn.id + '_'));
-      const selector = b['i32.load'](ref, code);
-      // Mid's evaluator walks the edges of each switch. With n possible
-      // procedures a two-level switch examines at most w + ceil(n/w)
-      // edges. Choose the integer fanout closest to the minimum at sqrt(n).
-      const fanout = Math.ceil(Math.sqrt(labels.length));
-      if (2 * fanout >= labels.length) {
-        b.switch(selector, labels.map((l, k) => [k, l.block.to()]), failure().block.to());
-      } else {
-        const groups = Array.from({ length: Math.ceil(labels.length / fanout) }, (_, j) => c.label('group' + j + '_'));
-        b.switch(b['i32.div_u'](selector, i(fanout)), groups.map((l, j) => [j, l.block.to()]), failure().block.to());
-        groups.forEach((group, j) => {
-          c.bind(group);
-          const first = j * fanout;
-          // Native jump tables index each group's targets from zero.
-          const index = first ? b['i32.sub'](selector, i(first)) : selector;
-          b.switch(index, labels.slice(first, first + fanout).map((l, k) => [k, l.block.to()]), failure().block.to());
-        });
+    function pack(fn: V, args: V[], spread: boolean) {
+      let tail = spread ? args.pop()! : w(EMPTY);
+      while (args.length > width) tail = pair(args.pop()!, tail);
+      let argc = i(args.length);
+      while (args.length < width) {
+        if (!spread) { args.push(w(0n)); continue; }
+        // A dynamic argument list can stop before the widest procedure.
+        // Pass zero padding, but retain its actual prefix length.
+        const next = c.label('spread', ['i64', 'i64', 'i32']);
+        c.branchOut(b['i64.eq'](tail, w(EMPTY)), next, w(0n), tail, argc);
+        require(tagged(tail, 7n, PAIR));
+        const address = b['i32.sub'](ptr(tail), i(Number(PAIR)));
+        c.goto(next, b['i64.load'](address, word(0)), b['i64.load'](address, word(1)), i(args.length + 1));
+        const [arg, more, count] = c.bind(next);
+        args.push(arg);
+        tail = more;
+        argc = count;
       }
-      for (const fn of core.procedures) {
-        c.bind(labels[fn.id]);
-        b.loc(fn.at);
-        const env: Env = new Map();
+      return [fn, argc, tail, ...args];
+    }
+
+    if (caller && loop) {
+      const fn = caller;
+      const { captures, slot } = entries[fn.id];
+      c.goto(loop, ...incoming);
+      const params = c.bind(loop);
+      const env: Env = new Map();
+      b.loc(fn.at);
+      if (slot === undefined) {
+        captures.forEach((x, j) => env.set(x, params[j]));
+        fn.params.forEach((x, j) => install(env, x, params[captures.length + j]));
+      } else {
+        const [self, argc, tail, ...args] = params;
+        const ref = b['i32.sub'](ptr(self), i(1));
         if (fn.rest) {
           require(b['i32.ge_u'](argc, i(fn.params.length)));
           let rest = tail;
@@ -388,10 +417,10 @@ export function lower(core: Core): MidProgram {
           require(b['i64.eq'](tail, w(EMPTY)));
         }
         let field = 1;
-        for (const capture of fn.free) env.set(capture, b['i64.load'](ref, word(field++)));
+        for (const capture of captures) env.set(capture, b['i64.load'](ref, word(field++)));
         fn.params.forEach((binding, j) => install(env, binding, args[j]));
-        emit(fn.body, env, 'return');
       }
+      emit(fn.body, env, 'return');
     } else {
       b['global.set'](i(start), { global: 0 });
       b['global.set'](i(image.head), { global: 1 });
@@ -402,7 +431,7 @@ export function lower(core: Core): MidProgram {
       b.unreachable();
     }
   }
-  p.define(dispatch, (b, ...args) => build(b, args));
+  for (const fn of core.procedures) p.define(entries[fn.id].func, (b, ...args) => build(b, fn, args));
   p.define(main, b => build(b));
   if (append !== undefined) p.define(append, (b, x, y) => concatenate(b, alloc, x, y));
   numeric.define();

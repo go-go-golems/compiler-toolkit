@@ -11,6 +11,10 @@ import { compile, decode } from '../src/index.ts';
 test('the generated branch and its fresh labels agree on Mid, Wasm and native on re-entry', () => {
   const file = new URL('../examples/13-compiler.scm', import.meta.url);
   const app = compile(readFileSync(file, 'utf8'), file.pathname);
+  checkReentry(app);
+});
+
+function checkReentry(app: ReturnType<typeof compile>) {
   assert.equal(app.run(), true);
   const web = instantiateWeb(app.wasm());
   const main = web.exports.main as () => bigint;
@@ -34,6 +38,15 @@ test('the generated branch and its fresh labels agree on Mid, Wasm and native on
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test('nested callers survive deep mutual, self and indirect tail transfers on all engines', () => {
+  checkReentry(compile(`
+    (define (left n) (if (= n 0) 11 (right (- n 1))))
+    (define (right n) (if (= n 0) 12 (left (- n 1))))
+    (define (walk f n) (if (= n 0) 10 (f f (- n 1))))
+    (define (swap n a b) (if (= n 0) a (swap (- n 1) b a)))
+    (= (+ (left 65537) (walk walk 65537) (swap 65537 1 20)) 42)`));
 });
 
 test('Unicode lookups and indexed storage use the same layout on Mid and Wasm', () => {

@@ -3,6 +3,7 @@ import { mid } from '@go-go-golems/ctk-mid';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { compile, decode } from '@go-go-golems/ctk-scheme';
+import { planCalls } from '../../../../../../apps/scheme/src/calls.ts';
 import { corpus } from './corpus.mjs';
 
 const m = mid.program();
@@ -23,6 +24,7 @@ console.log('i64 tail.call_indirect returned 42 on Mid and Wasm');
 
 for (const { name, source, expected } of corpus) {
   const app = compile(source, name);
+  const { targets, boxed, omitted } = planCalls(app.core);
   const vm = app.instantiate();
   const start = vm.globals[0].value;
   const actual = decode(vm.invoke('main', [])[0], vm.mem0().dv);
@@ -31,5 +33,6 @@ for (const { name, source, expected } of corpus) {
   const n = kind => ops.filter(v => v.kind === kind).length;
   console.log('SICP ' + JSON.stringify({ name, expected, procedures: app.core.procedures.length,
     bytes: vm.globals[0].value - start, wasm: app.wasm().length, switches: n('switch'),
+    known: targets.size, boxed: boxed.size, omitted: omitted.size,
     indirect: n('call_indirect') + n('tail.call_indirect'), tails: n('tail.call') }));
 }

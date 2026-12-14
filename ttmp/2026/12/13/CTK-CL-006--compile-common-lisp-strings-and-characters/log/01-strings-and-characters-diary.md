@@ -165,3 +165,53 @@ Inspect scripts/06-reviewed-text.txt with the original pinned suite and the firs
 ### Technical details
 
 `npm run -s gate -- unlink` removed the 74-inventory, 76-ansi and 76-test262 links. `npm run -s gate -- plan checkpoint --base 30aa102` reached workspace tests on x64 and arm64 plus x64 type checking.
+
+## Step 4. Regenerate the operation-to-reference map
+
+The ANSI inventory and observation changes landed at `de53c18`. I also completed the reference update explicitly requested by the coordinator.
+
+### Prompt Context
+
+Coordinator, verbatim
+
+> Please also update CTK-COVERAGE-001/scripts/cl-reference.py and regenerate cl-reference.md with your HEADS log on your existing branch, include new text forms and update old prose accurately. Pass primary's /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/sources/specs/HyperSpec as the second argument. Include in your diary. I'll review then publish.
+
+### What I did
+
+Updated the older script’s ledger path and extracted public text spellings from the unary list, explicit dispatches and character and string relation suffixes. Generated the reference using the completed local-checkpoint log and the existing primary HyperSpec directory.
+
+### Why
+
+The resolver now delegates text argument handling to text-forms.ts. Looking only for switch cases in resolve.ts would miss all those operations.
+
+### What worked
+
+`python3 ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/scripts/cl-reference.py /home/manuel/.cache/ctk-gate/gated/local-jobs/8bf3f7-j4/log /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/sources/specs/HyperSpec` reported 149 forms and 435 observations. The generator checked every symbol reference and the name-to-status mapping. Repeated generation after the prose adjustment reproduced the same counts.
+
+### What didn't work
+
+No missing page or mismatched observation was reported. The old script targeted the previous ledger, corrected before regeneration.
+
+### What I learned
+
+117 distinct public spellings occur at the head of a registered form in at least one matched expression. The remaining 32 have no matching head in these bodies. Local fixtures include SYMBOL-NAME as well as the list fixtures from the earlier work.
+
+### What was tricky to build
+
+One operator table specifies suffixes for two distinct comparison families. The source resolver also uses internal names such as SET-CHAR that must stay out of the public index.
+
+### What warrants a second pair of eyes
+
+Review the new CHAR/= and STRING/= entries against the local HyperSpec and inspect the separate helper-assisted column.
+
+### What should be done in the future
+
+Keep the generator updated with new source dispatch modules. Public source operations should always map to a real local reference page.
+
+### Code review instructions
+
+Read the diff in CTK-COVERAGE-001/scripts/cl-reference.py and check the generated sources/cl-reference.md. The only changes outside the compiler, its inventory driver and CTK-CL-006 are these two requested files.
+
+### Technical details
+
+The reference generator uses the existing HEADS lines from the same gated comparison job. There is no independent corpus execution.

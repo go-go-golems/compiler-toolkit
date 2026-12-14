@@ -1,0 +1,84 @@
+{
+  "name": "directional",
+  "width": 5,
+  "height": 7,
+  "runs": [
+    {
+      "schedule": {
+        "kind": "inline"
+      },
+      "work": {
+        "P": 175,
+        "B": 35,
+        "D": 35,
+        "F": 35
+      },
+      "scratchBytes": 0,
+      "filterValues": 147,
+      "sum": 73744
+    },
+    {
+      "schedule": {
+        "kind": "root"
+      },
+      "work": {
+        "P": 45,
+        "B": 35,
+        "D": 35,
+        "F": 35
+      },
+      "scratchBytes": 300,
+      "filterValues": 204,
+      "sum": 73744
+    },
+    {
+      "schedule": {
+        "kind": "strip",
+        "rows": 2
+      },
+      "work": {
+        "P": 75,
+        "B": 35,
+        "D": 35,
+        "F": 35
+      },
+      "scratchBytes": 100,
+      "filterValues": 433,
+      "sum": 73744
+    },
+    {
+      "schedule": {
+        "kind": "rolling"
+      },
+      "work": {
+        "P": 45,
+        "B": 35,
+        "D": 35,
+        "F": 35
+      },
+      "scratchBytes": 60,
+      "filterValues": 391,
+      "sum": 73744
+    },
+    {
+      "schedule": {
+        "kind": "rolling",
+        "inline": [
+          "B",
+          "D"
+        ]
+      },
+      "work": {
+        "P": 45,
+        "B": 35,
+        "D": 35,
+        "F": 35
+      },
+      "scratchBytes": 30,
+      "filterValues": 275,
+      "sum": 73744
+    }
+  ],
+  "domainRuns": 1,
+  "twiceHeightFilterValues": 275
+}

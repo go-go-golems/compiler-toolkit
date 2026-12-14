@@ -1,0 +1,9 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+PASS  test ctk-arch/languages (r6169) on tree 56bcb7c569afb4f4 after 5:58: 78 items, 78 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/mid,test/apps/scheme,test/apps/elixir: part of test's plan
+  (judged by the expectations it was submitted with, config 53d40f80fb97; this checkout is tree de121eee9904c88b)
+pass  test/packages/mid @x64               uu        checks-on 94, checks-off 94
+pass  test/apps/scheme @x64                uu        checks-on 100, checks-off 100
+pass  test/apps/scheme @arm64              bling     checks-on 100, checks-off 100
+pass  test/apps/elixir @x64                uu        checks-on 26, checks-off 26
+pass  test/apps/elixir @arm64              bling     checks-on 26, checks-off 26

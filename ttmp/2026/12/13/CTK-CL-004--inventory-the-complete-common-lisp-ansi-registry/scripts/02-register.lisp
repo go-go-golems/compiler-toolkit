@@ -1,0 +1,118 @@
+;; SBCL receives the existing coverage loader, then the paths of the pinned source files.
+(load (second sb-ext:*posix-argv*))
+(in-package :cl-test)
+
+(defun ctk-print (x)
+  (let ((*print-circle* t) (*print-pretty* nil) (*print-level* nil) (*print-length* nil))
+    (write-to-string x)))
+
+;; Strings in the suite can contain arbitrary controls and newlines.
+(defun ctk-string (out text)
+  (write-char #\" out)
+  (loop for c across text
+        do (cond ((or (char= c #\") (char= c #\\))
+                  (write-char #\\ out) (write-char c out))
+                 ((< (char-code c) 32) (format out "\\u~4,'0X" (char-code c)))
+                 (t (write-char c out))))
+  (write-char #\" out))
+
+;; The conjunction of literal name, chapter and registered expression is the
+;; source evidence. Read safely even when a candidate refers to a reader macro.
+(defun ctk-source (text start path entries matches literal)
+  (let ((*read-eval* nil))
+    (flet ((next ()
+             (multiple-value-bind (value end) (read-from-string text t nil :start start)
+               (setf start end)
+               value)))
+      (when (eq (next) 'deftest)
+        (let* ((name (next)) (entry (gethash name entries)))
+          (when entry
+            (setf (gethash name literal) path)
+            (loop for begin = start for form = (next)
+                  if (keywordp form) do (next)
+                  else do
+                    (when (string= (ctk-print form) (ctk-print (rt::form entry)))
+                      (setf (gethash name matches) (cons path (subseq text begin start))))
+                    (return))))))))
+
+(defun ctk-scan (file entries matches literal)
+  (let ((text (with-open-file (in file :external-format :latin-1)
+                (let ((data (make-string (file-length in))))
+                  (read-sequence data in)
+                  data))))
+    (loop with at = 0
+          for found = (search "(deftest" text :start2 at :test #'char-equal)
+          while found do
+            (setf at (1+ found))
+            (when (loop for i downfrom (1- found) to 0
+                        for c = (char text i)
+                        when (char= c #\Newline) return t
+                        unless (member c '(#\Space #\Tab #\Return)) return nil
+                        finally (return t))
+              (ignore-errors (ctk-source text at file entries matches literal))))))
+
+(defun ctk-features (form)
+  ;; Collect syntactic heads and literal representations only. Never expand
+  ;; or evaluate a harness macro. A cyclic literal is visited at most once.
+  (let ((seen (make-hash-table :test #'eq)) (tags (make-hash-table :test #'equal)))
+    (labels ((note (tag) (setf (gethash tag tags) t))
+             (walk (node)
+               (cond
+                 ((consp node)
+                  (unless (gethash node seen)
+                    (setf (gethash node seen) t)
+                    (let ((head (car node)))
+                      (when (symbolp head)
+                        (cond ((eq (symbol-package head) (find-package :cl))
+                               (note (symbol-name head)))
+                              ((and (not (keywordp head)) (fboundp head))
+                               (note "@helper")
+                               (when (and (eq (symbol-package head) *package*) (ignore-errors (list-length (cdr node))))
+                                 (note (format nil "@~a:~a:~d"
+                                               (if (macro-function head) "macro" "call")
+                                               (symbol-name head) (length (cdr node))))))))
+                      (if (eq head 'quote)
+                          (when (and (consp (cdr node)) (consp (second node))) (note "@list"))
+                          (progn
+                            (when (consp head) (walk head))
+                            (loop for rest = (cdr node) then (cdr rest)
+                                  while (and (consp rest) (not (gethash rest seen)))
+                                  do (setf (gethash rest seen) t) (walk (car rest))))))))
+                 ((stringp node) (note "@string"))
+                 ((characterp node) (note "@char"))
+                 ((arrayp node) (note "@array"))
+                 ((and (numberp node) (not (integerp node))) (note "@number")))))
+      (walk form))
+    (format nil "~{~a~^ ~}" (sort (loop for k being the hash-keys of tags collect k) #'string<))))
+
+(defun ctk-value (x)
+  (cond ((consp x) (format nil "(~a,~a)" (ctk-value (car x)) (ctk-value (cdr x))))
+        ((or (integerp x) (symbolp x)) (prin1-to-string x))
+        (t (error "Unexpected oracle result ~s" x))))
+
+(defun ctk-observe (entry)
+  ;; Only specifically reviewed names enter this function.
+  (let ((result (multiple-value-list (eval (rt::form entry)))))
+    (assert (equal result (rt::vals entry)) () "SBCL mismatch ~a" (rt::name entry))
+    (format nil "checked~{ ~a~}" (mapcar #'ctk-value result))))
+
+(let ((entries (make-hash-table :test #'eq)) (matches (make-hash-table :test #'eq))
+      (literal (make-hash-table :test #'eq))
+      (reviewed (make-hash-table :test #'equal)))
+  (dolist (e (cdr rt::*entries*)) (setf (gethash (rt::name e) entries) e))
+  (with-open-file (in "approved.txt")
+    (loop for name = (read-line in nil nil) while name do (setf (gethash name reviewed) t)))
+  (with-open-file (in "files.txt")
+    (loop for path = (read-line in nil nil) while path do (ctk-scan path entries matches literal)))
+  (with-open-file (out "expressions.ndjson" :direction :output :if-exists :error)
+    (dolist (entry (cdr rt::*entries*))
+      (let* ((name (rt::name entry)) (id (princ-to-string name)) (direct (gethash name matches))
+             (body (rt::form entry)) (run (gethash id reviewed)))
+        (when run (assert direct () "No verified source ~a" id))
+        (write-char #\[ out)
+        (loop for value in (list id (or (car direct) (gethash name literal) "")
+                                 (or (cdr direct) "") (ctk-print body) (ctk-features body)
+                                 (if run (ctk-observe entry) ""))
+              for first = t then nil
+              do (unless first (write-char #\, out)) (ctk-string out value))
+        (write-line "]" out)))))

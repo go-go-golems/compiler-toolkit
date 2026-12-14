@@ -1,3 +1,4 @@
+import { listRoutine, selector } from './lists.ts';
 import { Atoms } from './atoms.ts';
 import { fail, list, read, symbol } from './read.ts';
 import type { Datum } from './read.ts';
@@ -14,6 +15,11 @@ export function resolve(text: string, file: string, entry: string) {
   const atoms = new Atoms();
   const specials: Record<string, bigint> = Object.create(null);
   const functions: Definition[] = [];
+  const library = new Map<string, Definition>();
+  const routine = (op: Parameters<typeof listRoutine>[0]) => {
+    if (!library.has(op)) library.set(op, listRoutine(op));
+    return library.get(op)!.name;
+  };
   const blocks = new Map<string, Tag>();
   const empty = one(atoms.nil);
   let id = 0;
@@ -77,7 +83,63 @@ export function resolve(text: string, file: string, entry: string) {
     const arity = (min: number, max = min) => {
       if (args.length < min || args.length > max) fail(d, 'wrong argument count for ' + op);
     };
+    const path = selector(op);
+    if (path) {
+      arity(1);
+      return [...path].reduce<Form>((input, step) =>
+        primary(input, x => [step === 'A' ? 'car' : 'cdr', x]), expr(a));
+    }
     switch (op) {
+      case 'MULTIPLE-VALUE-LIST':
+        arity(1);
+        return ['multiple-value-list', expr(a)];
+      case 'PUSH':
+        arity(2);
+        return primary(expr(a), item => primary(['cons', item, variable(b)], x => ['setq', variable(b), x]));
+      case 'POP': {
+        arity(1);
+        const name = variable(a);
+        return primary(['car', name], head => primary(['cdr', name], tail =>
+          ['progn', ['setq', name, tail], one(head)]));
+      }
+      case 'CONS':
+        arity(2);
+        return operands(args, ([x, y]) => ['cons', x, y]);
+      case 'LIST':
+      case 'LIST*':
+      case 'APPEND':
+        if (op === 'LIST*') arity(1, Infinity);
+        return operands(args, xs => {
+          const tail = op === 'LIST' || !xs.length ? atoms.nil : xs.pop()!;
+          return xs.reduceRight<Form>((rest, x) => primary(rest, y => op === 'APPEND'
+            ? ['call', routine('APPEND'), x, y] : ['cons', x, y]), one(tail));
+        });
+      case 'EQUAL':
+      case 'TREE-EQUAL':
+      case 'EQUALP':
+        arity(2);
+        return operands(args, ([x, y]) => ['call', routine('EQUAL'), x, y]);
+      case 'COPY-LIST':
+      case 'REVERSE':
+      case 'LENGTH':
+        arity(1);
+        return primary(expr(a), x => op === 'REVERSE' ? ['call', routine(op), x, atoms.nil] :
+          ['call', routine(op), x]);
+      case 'ATOM':
+      case 'LISTP':
+      case 'CONSP':
+        arity(1);
+        return primary(expr(a), x => {
+          const pair: Form = ['consp', x];
+          if (op === 'LISTP') return ['if', ['=', x, atoms.nil], one(atoms.t), pair];
+          if (op === 'ATOM') return primary(pair, yes => ['if', ['=', yes, atoms.nil], one(atoms.t), empty]);
+          return pair;
+        });
+      case 'INTEGERP':
+      case 'NUMBERP':
+      case 'SYMBOLP':
+        arity(1);
+        return primary(expr(a), x => [op === 'SYMBOLP' ? 'symbolp' : 'integerp', x]);
       case 'QUOTE': arity(1); return one(atoms.literal(a, true));
       case 'VALUES': return operands(args, xs => ['values', ...xs]);
       case 'PROGN': return body(args);
@@ -133,11 +195,13 @@ export function resolve(text: string, file: string, entry: string) {
       case '1-':
         arity(1);
         return primary(expr(a), x => one([op === '1+' ? '+' : '-', x, atoms.integer(1n)]));
+      case 'EQ':
       case 'EQL':
       case '=':
         arity(2);
         return operands(args, ([x, y]) => ['if', ['=', x, y], one(atoms.t), empty]);
       case 'NOT':
+      case 'ENDP':
       case 'NULL':
         arity(1);
         return test(a, empty, one(atoms.t));
@@ -166,7 +230,7 @@ export function resolve(text: string, file: string, entry: string) {
       case 'THROW': {
         arity(op === 'THROW' ? 2 : 1, op === 'THROW' ? 2 : Infinity);
         const word = atoms.literal(a);
-        if (!(word & 1n)) fail(a, 'expected a literal symbol tag');
+        if ((word & 3n) !== 1n) fail(a, 'expected a literal symbol tag');
         const tag: Tag = `:catch:${word}`;
         return op === 'CATCH' ? ['catch', tag, body(args.slice(1))] : ['throw', tag, expr(b)];
       }
@@ -202,5 +266,6 @@ export function resolve(text: string, file: string, entry: string) {
       functions.push({ name: entry, params: [], body: expr(form) });
     }
   }
+  functions.push(...library.values());
   return { source: { functions, specials, entry } satisfies Source, atoms };
 }

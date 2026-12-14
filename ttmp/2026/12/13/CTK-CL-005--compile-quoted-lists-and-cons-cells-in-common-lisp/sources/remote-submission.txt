@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk-cl/inventory for ctk-cl-core on tree 14cc7e13814bbde8 (HEAD b8ff53d + changes): 3 demands, 3 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/apps/common-lisp          x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 14cc7e13814bbde8 in 18.5 s
+uu: copied tree 14cc7e13814bbde8 in 24.9 s
+submitted r5659: checkpoint ctk-cl/inventory: 17 items, expected about 10 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.6 s
+[1:03] r5659: 1 of 17 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)

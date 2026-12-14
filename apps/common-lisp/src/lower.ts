@@ -1,6 +1,8 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
 import type { Label } from '@go-go-golems/ctk-mid';
+import { NIL } from './atoms.ts';
+import { inspect } from './cons.ts';
 import { integer } from './forms.ts';
 import type { Definition, Form, Layout, Scalar } from './forms.ts';
 
@@ -14,7 +16,7 @@ export const field = (offset: number) => ({ offset, align: 2 });
 
 /** Every completion reaches a label with one destination token. Its values already occupy out. */
 export function lower(
-  fn: Definition, targets: Map<string, Target>, layout: Layout,
+  fn: Definition, targets: Map<string, Target>, layout: Layout, cons: number | undefined,
   b: AnyBuilder, ctx: V, argv: V, out: V,
 ): void {
   const ctl = new MidControl(b);
@@ -103,6 +105,34 @@ export function lower(
     switch (form[0]) {
       case 'values':
         write(area, (form.slice(1) as Scalar[]).map(scalar));
+        ctl.goto(done, normal);
+        return;
+      case 'multiple-value-list': {
+        const complete = join('collect');
+        emit(form[1], area, complete);
+        const [token] = ctl.bind(complete);
+        ctl.branchOut(token, done, token);
+        const count = b['i32.load'](area, field(0));
+        let tail = b['i64.const'](NIL);
+        // Each candidate slot is at a fixed frame offset. Skip absent slots
+        // before loading them and leave the input intact until the last cons.
+        for (let i = layout.capacity - 1; i >= 0; i--) {
+          const next = ctl.label('tail', ['i64']);
+          ctl.branchOut(b['i32.le_u'](count, i32(i)), next, tail);
+          const x = b['i64.load'](area, word(i + 1));
+          ctl.goto(next, b.call(ctx, x, tail, { func: cons!, ty: 'i64' }));
+          [tail] = ctl.bind(next);
+        }
+        write(area, [tail]);
+        ctl.goto(done, normal);
+        return;
+      }
+      case 'cons':
+        write(area, [b.call(ctx, scalar(form[1]), scalar(form[2]), { func: cons!, ty: 'i64' })]);
+        ctl.goto(done, normal);
+        return;
+      case 'car': case 'cdr': case 'consp': case 'integerp': case 'symbolp':
+        write(area, [inspect(b, form[0], scalar(form[1]))]);
         ctl.goto(done, normal);
         return;
       case 'setq': {

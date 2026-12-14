@@ -1,0 +1,37 @@
+{
+  "transitions": {
+    "blocked -> blocked": 21579,
+    "verified -> verified": 146,
+    "blocked -> verified": 86,
+    "blocked -> verified-with-helper": 17,
+    "blocked -> compiled": 1
+  },
+  "newVerifiedByChapter": {
+    "cons": 73,
+    "data-and-control-flow": 24,
+    "sequences": 5,
+    "symbols": 1
+  },
+  "priorBlockers": {
+    "call:lists": 55,
+    "literal:atom-required": 25,
+    "call:multiple": 8,
+    "call:other": 6,
+    "reader:other": 4,
+    "call:equality": 2,
+    "call:sequences": 2,
+    "call:types": 1
+  },
+  "priorListsOnly": {
+    "blocked": 303,
+    "verified": 69
+  },
+  "newUsingHelpers": {
+    "-": 86,
+    "NOTNOT-MV": 10,
+    "EQUALT": 3,
+    "EQT": 2,
+    "EQLT": 1,
+    "EQT,EQUALT": 1
+  }
+}

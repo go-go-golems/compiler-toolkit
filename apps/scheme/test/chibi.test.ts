@@ -78,3 +78,11 @@ for (const section of new Set(corpus.map(c => c.section))) {
     assert.deepEqual(changes, [], 'Review changed Chibi outcomes and update coverage.tsv\n' + changes.join('\n'));
   });
 }
+
+test('each generated numeric observation is checked against its own reference', () => {
+  const [a, b] = corpus.filter(c => c.id.startsWith('2342.'));
+  assert.equal(survey(a).status, 'pass');
+  assert.equal(survey(b).status, 'pass');
+  assert.equal(survey({ ...b, expected: '#f' }).status, 'fail');
+  assert.equal(survey({ ...b, id: '2342.3' }).status, 'fail');
+});

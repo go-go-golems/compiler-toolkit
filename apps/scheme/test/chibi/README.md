@@ -1,6 +1,6 @@
 # Chibi R7RS-small coverage
 
-CTK Scheme matches **804 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
+CTK Scheme matches **1172 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
 
 | R7RS section | Pass | Fail | Unsupported | Untested | Total |
 |---|---:|---:|---:|---:|---:|
@@ -20,16 +20,16 @@ CTK Scheme matches **804 of 1,240** reference assertions on Mid. The pinned [Chi
 | 6.10 Control Features | 25 | 0 | 6 | 3 | 34 |
 | 6.11 Exceptions | 0 | 0 | 30 | 0 | 30 |
 | 6.12 Environments and evaluation | 0 | 0 | 4 | 0 | 4 |
-| 6.13 Input and output | 1 | 0 | 377 | 0 | 378 |
+| 6.13 Input and output | 369 | 1 | 8 | 0 | 378 |
 | 6.14 System interface | 0 | 0 | 13 | 0 | 13 |
-| **Total** | 804 | 0 | 433 | 3 | 1240 |
+| **Total** | 1172 | 1 | 64 | 3 | 1240 |
 
 ## Reading the results
 
 Each row in [coverage.tsv](coverage.tsv) identifies the enclosing [source form](r7rs-tests.scm) by line number and the event within it, starting at one. For example, `1099.3` checks the value after changing a pair's tail to 4. [reference.txt](reference.txt) records Chibi's expected values in the same order. The 1,106 forms generate 1,240 events. Section 6.13 includes the read and numeric syntax subgroups.
 
 - **Pass** means CTK produced the expected observable result. This includes all 27 previously selected cases.
-- **Fail** means a mismatched result or unexpected runtime failure.
+- **Fail** means a mismatched result or unexpected runtime failure. L2201 currently raises an untyped host error when the reader encounters an undefined label.
 - **Unsupported** records a source diagnostic during CTK compilation, including unsupported syntax in test helpers. The first diagnostic may obscure later problems or reflect a compiler bug.
 - **Untested** means an observation could not be verified. Lines 1667–1669 produce untyped traps for invalid `apply` calls. CTK cannot establish that a Scheme condition was raised.
 
@@ -37,7 +37,7 @@ Each row in [coverage.tsv](coverage.tsv) identifies the enclosing [source form](
 
 The regular Scheme suite, in both checks modes, verifies the event list and the status of every case. A newly passing case also requires review. A green gate means the reviewed baseline holds. No Chibi installation or network access is needed for the regular suite.
 
-[The index](cases.ts) isolates each assertion with its setup, preserving earlier calls within a group. The runner discards the expected expression. CTK reads vector literals directly. Bytevector comparisons normalize Chibi's hexadecimal bytes to decimal. It compiles the actual expression and compares its result with the independent Chibi record. [The comparator](survey.ts) retains the raw numeric tag for scalar exactness. For inexact expectations it uses Chibi's [relative or absolute tolerance](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/lib/chibi/test.scm#L394) of `1e-5`. Compound results use CTK's printed representation, with a decimal point for nested integral doubles. The tests exercise isolated forms on Mid. They do not establish whole-library import behavior, Wasm or native conformance.
+[The index](cases.ts) isolates each assertion with its setup, preserving earlier calls within a group. The harness discards the expected expression. The `(ctk observe)` hook decodes each result during the callback, before any subsequent mutation. The event ordinal selects a result, including the two observations produced by each numeric and precision helper. CTK reads vector literals directly. Bytevector comparisons normalize Chibi's hexadecimal bytes to decimal. It compiles the actual expression and compares its result with the independent Chibi record. [The comparator](survey.ts) retains the raw numeric tag for scalar exactness. For inexact expectations it uses Chibi's [relative or absolute tolerance](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/lib/chibi/test.scm#L394) of `1e-5`. Compound results use CTK's printed representation, with a decimal point for nested integral doubles. The tests exercise isolated forms on Mid. They do not establish whole-library import behavior, Wasm or native conformance.
 
 ## Reproducing the measurement
 

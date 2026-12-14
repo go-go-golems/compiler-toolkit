@@ -696,3 +696,51 @@ Read host.ts, objects.ts, numeric-syntax.ts and lower.ts. Follow the repeated ma
 ### Technical details
 
 dbd9c4-j2 counted 804/0/433/3. 007910-j2 and j3 verified both modes and types.
+
+## Step 15. Read and write shared data and observe each generated assertion
+
+37aa319 connected typed runtime services. The reader and writer reuse that boundary. This step makes both numeric helper results independently visible.
+
+### Prompt Context
+
+Continue implementation and retain the evidence behind each corpus change.
+
+### What I did
+
+Replaced the line tokenizer with a shared reader cursor. Added text and binary ports, datum labels, escapes and directives, graph-aware output and observation callbacks. The test harness drops expected expressions and records actual words synchronously.
+
+### Why
+
+A result decoded at the end would see later mutation. Reading an entire port also consumes too much when the caller wants one datum.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` reached 952 before the hook and 1,172 afterward. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 67 tests in each mode and typecheck on rerun.
+
+### What didn't work
+
+507c99-j2 reported `The input did not match the regular expression /expected one rest parameter/` with `Error: <input>:1:9: expected one dotted tail`. The reader now diagnoses this before lambda expansion. An initial edit looked for the shorter pattern and reported `AssertionError: (lambda (x . y z) x)'), /one rest parameter/`. Corrected the complete assertion. L2201 still produced `undefined datum label` without a Scheme condition.
+
+### What I learned
+
+Of the 220 helper observations, 198 compiled after adding ports and the rest needed when. All match with the new callback. Changing only the second expected result and requesting a nonexistent third result both fail.
+
+### What was tricky to build
+
+A label for a pair or vector must exist before its contents are populated. The writer distinguishes repeated references from cycles, labeling the former only in shared mode.
+
+### What warrants a second pair of eyes
+
+The first implementation of ports still needs default port selection and condition translation. Review host memory view use when the arena grows.
+
+### What should be done in the future
+
+Use captured continuations for conditions and dynamic extent. Keep untyped traps distinct in the test harness.
+
+### Code review instructions
+
+Inspect reader.ts, datum.ts, write.ts, ports.ts and test/chibi/survey.ts. Compare the negative controls in chibi.test.ts with the earlier single-return mechanism.
+
+### Technical details
+
+a95bff-j2 counted 952/1/86/201. 6946db-j2 counted 1172/1/64/3. 0b9cde-j2 and j3 verified the updated workspace.

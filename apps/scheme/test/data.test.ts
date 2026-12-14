@@ -160,3 +160,15 @@ test('delay-force shares the result with the aliased promise', () => {
   assert.equal(run(`(let* ((n 0) (q (delay (begin (set! n (+ n 1)) n))) (p (delay-force q)))
     (list (force p) (force q) n (promise? (force (delay q))) (procedure? q)))`), '(1 1 1 #t #f)');
 });
+
+test('the file reader and port reader retain the same escapes and datum boundaries', () => {
+  assert.equal(run(String.raw`#|outer #|nested|# end|# #;ignored (list "a\x3BB;" (symbol->string '|.|) (symbol->string '|123|))`), '("aλ" "." "123")');
+  assert.equal(run(String.raw`(let ((in (open-input-string "#!fold-case ABC #; #;1 2 XYZ")))
+    (list (read in) (read in) (eof-object? (read in))))`), '(abc xyz #t)');
+  assert.equal(run(`(let* ((in (open-input-string "#0=#(42 #0#)")) (v (read in)))
+    (and (eq? v (vector-ref v 1)) (= 42 (vector-ref v 0))))`), true);
+  assert.equal(run(`(let ((out (open-output-string)) (a (list 'x)))
+    (write-shared (list a a) out) (get-output-string out))`), '"(#0=(x) #0#)"');
+  assert.equal(run(`(let ((b (bytevector 0 1 2 3)))
+    (read-bytevector! b (open-input-bytevector #u8(9)) 1 3) b)`), '#u8(0 9 2 3)');
+});

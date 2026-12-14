@@ -4,10 +4,11 @@ import { REAL, TRUE, realText, wrappers, show } from '../../src/values.ts';
 import type { Case } from './cases.ts';
 
 const harness = `
-(define-syntax test (syntax-rules () ((_ expected expr) expr)))
-(define-syntax test-error (syntax-rules () ((_ expr) expr)))
-(define-syntax test-values (syntax-rules () ((_ expected expr) (call-with-values (lambda () expr) list))))
-(define-syntax test-assert (syntax-rules () ((_ name expr) (if expr #t #f))))
+(import (scheme base) (ctk observe))
+(define-syntax test (syntax-rules () ((_ expected expr) (observe! expr))))
+(define-syntax test-error (syntax-rules () ((_ expr) (observe! expr))))
+(define-syntax test-values (syntax-rules () ((_ expected expr) (observe! (call-with-values (lambda () expr) list)))))
+(define-syntax test-assert (syntax-rules () ((_ name expr) (observe! (if expr #t #f)))))
 `;
 export type Status = 'pass' | 'fail' | 'unsupported' | 'untested';
 export interface Outcome { status: Status; detail: string }
@@ -29,7 +30,7 @@ function matches(value: number | boolean | string, inexact: boolean, expected: s
   return Math.abs(value - target) / scale < 1e-5;
 }
 
-export function survey({ program, expected }: Case): Outcome {
+export function survey({ program, expected, id }: Case): Outcome {
   let compiled;
   try {
     compiled = compile(harness + program, 'chibi');
@@ -39,15 +40,15 @@ export function survey({ program, expected }: Case): Outcome {
     if (!diagnostic) throw error;
     return { status: 'unsupported', detail: diagnostic };
   }
-  // A macro that generates multiple assertions needs distinct observations.
-  if (/^\(test-(numeric-syntax|precision) /m.test(program))
-    return { status: 'untested', detail: 'multiple generated values' };
   try {
-    // compile().run() returns JS numbers for both exact and inexact results.
-    // Retain the Mid tag until the scalar comparison is complete.
-    const instance = compiled.instantiate();
-    const raw = instance.invoke('main', [])[0] as bigint;
-    const value = decode(raw, instance.mem0().dv, true);
+    const events: { raw: bigint; value: ReturnType<typeof decode> }[] = [];
+    const instance = compiled.instantiate((raw, memory) => {
+      events.push({ raw, value: decode(raw, memory, true) });
+    });
+    instance.invoke('main', []);
+    const index = Number(id.split('.')[1] ?? 1) - 1;
+    if (!events[index]) return { status: 'fail', detail: 'missing observation ' + (index + 1) };
+    const { raw, value } = events[index];
     const inexact = (raw & 7n) === REAL;
     if ((raw & ~0xfffffff8n) === (wrappers.get('rect')! | TRUE)) {
       const want = parseNumber(expected), got = parseNumber(String(value));

@@ -1,7 +1,7 @@
 import { materialize, parseNumber } from './numeric-syntax.ts';
 import type { Numeric } from './numeric-syntax.ts';
 import { characterNames } from './values.ts';
-import { fail, identifier } from './reader.ts';
+import { fail, identifier, isDot } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
 import type { Expr } from './core.ts';
 
@@ -24,7 +24,8 @@ export function constants(derived: (name: string, at: string) => Expr) {
     });
   }
 
-  function literal({ text, at }: Atom): Expr | undefined {
+  function literal({ text, at, escaped }: Atom): Expr | undefined {
+    if (escaped) return;
     if (text.startsWith('#\\')) {
       const name = text.slice(2);
       const value = [...name].length === 1 ? name.codePointAt(0) :
@@ -66,7 +67,7 @@ export function constants(derived: (name: string, at: string) => Expr) {
       }
     }
     const visit = (x: Datum) => template(x, depth, expand, append);
-    const dot = xs.findIndex(x => 'text' in x && x.text === '.');
+    const dot = xs.findIndex(isDot);
     if (dot >= 0 && (!dot || dot !== xs.length - 2)) fail(at, 'expected one dotted tail');
     let result: Expr = dot >= 0 ? visit(xs[dot + 1]) : { kind: 'constant', tag: 'empty', value: 0, at };
     for (let i = (dot >= 0 ? dot : xs.length) - 1; i >= 0; --i) {

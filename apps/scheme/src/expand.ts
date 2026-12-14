@@ -12,7 +12,7 @@ type Entry = { kind: 'machine'; name: string } | { kind: 'keyword' | 'primitive'
   | { kind: 'variable'; binding: Binding }
   | { kind: 'macro'; expand: (operands: Datum[], at: string, useSite: Scope) => Datum };
 type Scope = Map<string, Entry>;
-const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'delay-force', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
+const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'delay-force', 'when', 'unless', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
 
 const minimum = new Map([['string-append', 0], ['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
   ['min', 1], ['max', 1], ['=', 2], ['<', 2], ['<=', 2], ['>', 2], ['>=', 2]]);
@@ -307,6 +307,12 @@ export function expand(forms: Datum[]): Core {
         return data.template(args[0], 1, d => expression(d, env), loc => derived('append', loc));
       case 'quote': arity(args, 1, at, 'quote'); return data.quote(args[0]);
       case 'and': case 'or': case 'cond': return conditional(entry.name, args, env, at);
+      case 'when': case 'unless': {
+        const test = expression(args[0], env), effect = sequence(args.slice(1), env, at);
+        const nothing: Expr = { kind: 'literal', value: false, at };
+        return entry.name === 'when' ? { kind: 'if', test, yes: effect, no: nothing, at }
+          : { kind: 'if', test, yes: nothing, no: effect, at };
+      }
       case 'if':
         if (args.length === 2) args.push({ at, text: '#f', key: '#f' });
         arity(args, 3, at, 'if');
@@ -345,9 +351,11 @@ export function expand(forms: Datum[]): Core {
   if (forms[0] && 'items' in forms[0] && 'text' in (forms[0].items[0] ?? {}) &&
       (forms[0].items[0] as Atom).text === 'import') {
     const imports = forms[0].items.slice(1);
-    arity(imports, 1, forms[0].at, 'import');
-    const library = list(imports[0]).map(id => identifier(id).text);
-    if (library.join(' ') !== 'scheme base') fail(imports[0].at, 'expected (scheme base)');
+    for (const spec of imports) {
+      const module = list(spec).map(id => identifier(id).text).join(' ');
+      if (module === 'ctk observe') base.set('observe!', { kind: 'primitive', name: '%observe' });
+      else if (module !== 'scheme base') fail(spec.at, 'expected (scheme base)');
+    }
     input = forms.slice(1);
   }
   const at = forms[0]?.at ?? '<input>:1:1';

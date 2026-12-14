@@ -15,7 +15,7 @@ export function compile(source: string, file = '<input>') {
   const forms = read(source, file);
   const core = expand(forms);
   const program = lower(core);
-  const create = () => createInstance(program);
+  const create = (observe?: (word: bigint, memory: DataView) => void) => createInstance(program, observe);
   return {
     forms, core, program, instantiate: create,
     snapshots: () => program.ir.fns.map(fn => printFunction(fn, 'mid')),

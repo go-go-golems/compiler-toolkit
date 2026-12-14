@@ -1,12 +1,15 @@
 import { hostFunc, instantiate } from '@go-go-golems/ctk-run';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import { resolve } from './math.ts';
+import { portServices } from './ports.ts';
 import { Objects } from './objects.ts';
 import { parseNumber } from './numeric-syntax.ts';
 import { FALSE, REAL, realText } from './values.ts';
 
 type Service = (objects: Objects, ...args: bigint[]) => bigint;
 export const services = new Map<string, Service>([
+  ...portServices,
+  ['%observe', (o, value) => { o.observe?.(value, o.view); return value; }],
   ['%parse-number', (o, s, base) => {
     const n = parseNumber(o.text(s), Number(base >> 2n), true);
     return n === undefined ? FALSE : o.number(n);
@@ -14,7 +17,7 @@ export const services = new Map<string, Service>([
   ['%real-text', (o, x) => o.spelling(realText(o.view.getFloat64(Number(x - REAL), true)))],
 ]);
 
-export function createInstance(program: MidProgram) {
+export function createInstance(program: MidProgram, observe?: Objects['observe']) {
   let objects: Objects;
   const instance = instantiate(program, (module, name) => {
     if (module !== 'scheme') return resolve(module, name);
@@ -24,5 +27,6 @@ export function createInstance(program: MidProgram) {
       args => [f(objects, ...args as bigint[])]) };
   });
   objects = new Objects(instance);
+  objects.observe = observe;
   return instance;
 }

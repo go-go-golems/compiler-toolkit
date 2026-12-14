@@ -1,11 +1,12 @@
 import { materialize } from './numeric-syntax.ts';
 import type { Instance } from '@go-go-golems/ctk-run';
 import type { Numeric } from './numeric-syntax.ts';
-import { EMPTY, FALSE, MUTABLE_STRING, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, wrappers } from './values.ts';
+import { CHARACTER, EMPTY, FALSE, MUTABLE_STRING, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, wrappers } from './values.ts';
 
 // Host calls allocate through the module's allocator. A call can replace
 // memory.buffer. Obtain a fresh view after every allocation or nested call.
 export class Objects {
+  declare observe?: (word: bigint, memory: DataView) => void;
   declare readonly instance: Instance;
   constructor(instance: Instance) { this.instance = instance; }
 
@@ -23,6 +24,19 @@ export class Objects {
     return this.fields(wrappers.get(kind)! | TRUE, payload);
   }
   pair(x: bigint, y: bigint) { return this.fields(PAIR, x, y); }
+  set(ref: bigint, index: number, value: bigint) {
+    this.view.setBigInt64(Number(ref & 0xfffffff8n) + WORD * index, value, true);
+  }
+  list(xs: bigint[]) { return xs.reduceRight((tail, head) => this.pair(head, tail), EMPTY); }
+  items(xs: bigint) {
+    const args: bigint[] = [];
+    while (xs !== EMPTY) {
+      if ((xs & 7n) !== PAIR) throw Error('expected a proper list');
+      args.push(this.field(xs));
+      xs = this.field(xs, 1);
+    }
+    return args;
+  }
   field(ref: bigint, index = 0) {
     return this.view.getBigInt64(Number(ref & 0xfffffff8n) + WORD * index, true);
   }
@@ -56,4 +70,9 @@ export class Objects {
       parts: (kind, a, b) => this.wrap(kind, this.pair(a, b)),
     });
   }
+}
+
+export function character(cp: number) {
+  if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) throw Error('invalid Unicode scalar');
+  return CHARACTER | (BigInt(cp) << 3n) | TRUE;
 }

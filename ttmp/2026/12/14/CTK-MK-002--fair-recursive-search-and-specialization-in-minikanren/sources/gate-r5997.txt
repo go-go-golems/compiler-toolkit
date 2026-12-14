@@ -1,0 +1,6 @@
+PASS  test ctk-depth/minikanren (r5997) on tree 7385202c775ed6d7 after 0:10: 25 items, 25 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/minikanren,typecheck/apps/minikanren: part of test's plan
+  (judged by the expectations it was submitted with, config 5f89b7897ba7; this checkout is tree b141c6e25f548de4)
+pass  test/apps/minikanren @x64            uu        checks-off 50, checks-on 50
+pass  test/apps/minikanren @arm64          bling     checks-off 50, checks-on 50
+pass  typecheck/apps/minikanren @x64       uu        ok 1

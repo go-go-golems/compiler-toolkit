@@ -8,12 +8,18 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/minikanren/examples/network.ts
+      Note: Shared recursive rule with indexed table
+    - Path: repo://apps/minikanren/test/recursive.test.ts
+      Note: Reference query correspondence
+    - Path: repo://ttmp/2026/12/14/CTK-MK-002--fair-recursive-search-and-specialization-in-minikanren/sources/gate-r5997.txt
+      Note: Focused Gate receipts
 ExternalSources: []
-Summary: "Compile finite subprograms for recursive relations and preserve specialization with fair search."
+Summary: Compile finite subprograms for recursive relations and preserve specialization with fair search.
 LastUpdated: 2026-12-14T00:38:39.285829972-05:00
-WhatFor: "Implement and review recursive calls, suspension and indexed execution."
-WhenToUse: "Before editing the miniKanren compiler or interpreting bounded results."
+WhatFor: Implement and review recursive calls, suspension and indexed execution.
+WhenToUse: Before editing the miniKanren compiler or interpreting bounded results.
 ---
 
 # Implementation diary
@@ -74,6 +80,7 @@ Review [the guide](../design-doc/01-compiling-recursive-relations-and-scheduling
 ### Technical details
 
 The guide's solver bound follows from the number of edges and static slots. The execution bound is separately caller-supplied. They protect different pieces of the implementation.
+
 ## Step 2 — Compile and suspend calls
 
 The coordinator reported `OK: uploaded CTK-MK-002 Recursive Relations and Fair Search.pdf -> /ai/2026/12/14/CTK-MK-002` for guide revision `8144000`. I then implemented cyclic call lowering and execution while retaining finite inlining. The first probe of the unbounded walk produced a finite prefix with both derivations of D.
@@ -125,3 +132,72 @@ Start with `recursiveRules` in `apps/minikanren/src/compile.ts` and the `call`, 
 ### Technical details
 
 `peakPending` counts state records in both arrays before each dispatch. A table dispatch scans to its next match or the end of its finite bucket. As a consequence the checked and indexed plans can have different dispatch counts for the same answer sequence.
+
+## Step 3 — Specialize the recursive graph and verify the search
+
+I exercised the scheduler from `9a80421` with a cyclic transit network. In `96cedf6` I made the call transfer explicit in the analysis graph. A single indexed body then served both the initial departure and every subsequent call. I compared recursive control flow with independent Racket answers and the network routes with a direct construction.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Verify the new compiler on both finite and infinite search spaces and retain the evidence.
+
+**Inferred user intent** Understand the practical benefit and the limits of specialization across recursive calls.
+
+**Commit (code)** `9a80421` implements suspended search. `96cedf6` adds the optimizer and network workload.
+
+### What I did
+
+- Used the call instruction object as a synthetic vertex in a mixed graph of instruction numbers and argument transfers. Each call forks into an identity edge for the continuation and a renaming transfer for the callee. The solver bound is the initial number of vertices plus one possible propagation per slot and edge.
+- Wrote the [network probe](../scripts/02-network.mjs), an independent route enumerator in `test/network.test.ts`, eight [Racket queries](../scripts/03-reference.rkt), the [generator wrapper](../scripts/04-reference.sh) and a [stack depth probe](../scripts/05-depth.mjs).
+- Tested mixed call sites, newly open arguments after a backedge, occurs checks on recursively constructed pairs, mutual recursion, non-tail reversal and left recursion. Updated the public workspace README.
+
+### Why
+
+A specialized arrival scan is legal only if every call supplies a ground departure. The callee cannot inherit the caller's open set unchanged because slot numbers belong to different activations. The finite route workload admits an independent construction by choosing an east or west intermediate destination at each leg, which checks the full paths and ordering rather than just arrival counts.
+
+### What worked
+
+`node --conditions=ctk-source "$ticket/scripts/02-network.mjs"` measured [4,092 itineraries](../sources/network.jsons) in both modes. Each of ten interchanges doubles the number of paths, with an intermediate arrival and then a terminal arrival on every leg. All 4,092 answers constitute exactly one circuit. A shared departure index reduced candidate rows from 245,480 to 8,183. Occurs checks fell from 16,366 to 4,091. There are still 3,377,001 substitution lookups in the optimized run. The [stack probe](../sources/depth.jsonl) stopped both policies at 12,525 calls with one pending state, one step beyond the direct JavaScript recursive probe's measured failure on Node v24.18.0.
+
+`npm run -s gate -- test --base 2543d3b --suites test/apps/minikanren,typecheck/apps/minikanren` gave [PASS r5997](../sources/gate-r5997.txt) on tree `7385202c775ed6d7` with 25 items. Both x64 and Arm64 ran 50 tests in each check mode and x64 type checking passed. The submitted working tree included the new Racket fixture and tests. The coordinator owns the combined checkpoint.
+
+### What didn't work
+
+The first `sh "$ticket/scripts/04-reference.sh" /tmp/ctk-mk-racket` contained `(defrel (loop-o) (loop-o))`. The Racket process stayed busy without yielding its sibling. After verifying the command path I interrupted it. Its diagnostic began
+
+```text
+user break
+  context...:
+   /tmp/ctk-mk-racket/hosted-minikanren/private/compile.rkt:58:7: loop-o
+   /tmp/ctk-mk-racket/hosted-minikanren/mk/mk.scm:452:7
+   /tmp/ctk-mk-racket/hosted-minikanren/mk/mk.scm:391:9
+   /tmp/ctk-mk-racket/hosted-minikanren/mk/mk.scm:396:0: take
+```
+
+The pinned implementation documents this behavior in `tests/test2.rkt`. I made the Racket body `succeed (loop-o)` so its multi-goal compilation inserts suspension. The same command then exited zero and wrote all eight sets of answers. CTK still tests the problematic bare self-call in `test/search.test.ts`.
+
+### What I learned
+
+The reference compiler's placement of a suspension can depend on the shape of the definition. CTK suspends at the cyclic call itself, so even a single immediate recursive goal yields. Checked and optimized CTK plans produce identical answer order with an answer limit. An instruction budget can cut off at a different point because a scan resumes at different positions in a full table and a bucket.
+
+### What was tricky to build
+
+The recursive case `bind(x,y) = x == y OR bind((a . y),y)` has a ground initial x and an open recursive x. Trusting the first call alone could let the recursive equality bind y to a pair containing itself. The test inspects the prefix after another plan traversal and requires the guard to remain active. The complementary transit test verifies that a genuinely ground recursive argument retains the index.
+
+### What warrants a second pair of eyes
+
+Check the index-sharing assertion, the edge transfer's treatment of every formal and fresh local, and the bounded loop's return frame. Review the distinction between total pending states and memory. A branch can retain a long substitution or continuation even when only one branch is pending.
+
+### What should be done in the future
+
+Profile persistent substitution lookup before changing its representation. An optimization for recursive output summaries needs a demonstrated consumer in a calling continuation. The current transfer conservatively preserves previously known facts.
+
+### Code review instructions
+
+Reproduce the reference outputs using Racket 8.10 and the pinned CTK-MK-001 collections. Compare `apps/minikanren/test/recursive.json` with the mirrored goal constructors. Run `node --conditions=ctk-source "$ticket/scripts/05-depth.mjs"` for the host-dependent stack probe. The ticket guide and workspace README explain the common API.
+
+### Technical details
+
+The scheduler contains one executor shared by both strategies. Compiler-specific frames, suspended work and scan cursors live in the miniKanren app. SCC discovery, stage caching and monotone dataflow reuse the toolkit. No new public toolkit function or runtime dependency was needed.

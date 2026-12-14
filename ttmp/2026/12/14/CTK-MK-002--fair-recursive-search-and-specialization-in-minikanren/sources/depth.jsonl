@@ -1,0 +1,2 @@
+{"node":"v24.18.0","depth":12524,"stage":"checked","stopped":"steps","work":{"steps":12525,"calls":12525,"peakPending":1,"attempts":0,"checks":0,"visits":0,"lookups":0,"rows":0,"probes":0}}
+{"node":"v24.18.0","depth":12524,"stage":"specialized","stopped":"steps","work":{"steps":12525,"calls":12525,"peakPending":1,"attempts":0,"checks":0,"visits":0,"lookups":0,"rows":0,"probes":0}}

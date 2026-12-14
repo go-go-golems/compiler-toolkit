@@ -171,3 +171,103 @@ Read `scripts/04-corpus.mjs`, `scripts/05-compare.mjs` and `scripts/06-trace.mjs
 ### Technical details
 
 Inputs are local, trusted source files and finite generated programs. Each Geth invocation gets fresh state. The job timeout bounds the corpus. The VM gas cap and spawnSync output bound apply independently.
+
+## Step 4 — Run compiled images, isolate the size increase and check upstream Yul
+
+The first complete differential run around `c11a360` passed 588 call comparisons. After testing two derived plans separately I tried one extra target-specific literal rewrite in `scripts/07-compact.mjs`. The run with all five plans passed 1,470 comparisons.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The user asked “is there full coverage spec test suites out there?” I checked both the Ethereum execution specifications and Solidity’s release tree. They supply different kinds of evidence.
+
+### What I did
+
+Added two derived pipelines, then measured a third plan that re-encodes selected words with NOT and SHL. Downloaded the v0.9.0 source archive and indexed all 1,265 libyul .yul files. The local manifest stays outside the repository. `scripts/08-upstream.py` pins the archive digest and records the preparation commands.
+
+### Why
+
+The 294 curated calls distinguish mistakes by their outcomes. The upstream corpus puts pressure on the grammar and on legal programs no local fixture anticipated. Geth running precompiled state tests alone would leave our compiler unexercised.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-evm-001-tools npm run -s gate -- test --here --base ac318f2 --suites task/evm-differential` passed on the 2, 4 and 5 plan runs. Standard made 12 images larger. Compact reduced 232 against standard and left 21 unchanged. The corpus gained 3,040 call gas in total. The alternative stays an experiment.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-evm-001-tools npm run -s gate -- test --here --base ac318f2 --suites task/evm-controls` initially gave `TypeError: Cannot read properties of undefined (reading 'offset')`. The assembler had moved from preformatted text to typed lines. Switched to `l.ins?.name` and called `print()` without logging its module return. The same check then detected all four mutations.
+
+### What I learned
+
+`task/evm-upstream` initially found invalid dotted identifiers, reserved names, a Unicode-direction case, a nested loop scope mistake and missing hex paths. The implementation agent added fixes and regression tests in `352fb2d`. Two of the initial solc-only errors were the harness incorrectly treating a valid empty image as rejection.
+
+### What was tricky to build
+
+The first execution pass found 12 distinct observations from returned child images, self-relative offsets, sizes or copied code. Wrote program-specific checks for them. Also separated exceptional outcomes, multiple accounts and bounded-out execution.
+
+### What warrants a second pair of eyes
+
+Review `scripts/09-upstream.mjs` against upstream's annotated expectations. This experiment uses solc with Cancun selected on every input and does not run upstream's own optimizer pass assertions. Report exclusions separately.
+
+### What should be done in the future
+
+Recheck all final inputs with the layout checks. Review whether an opt-in size policy merits promotion after measuring stack pressure and gas on more contracts.
+
+### Code review instructions
+
+Start at `sources/compact-results.txt` and compare the baseline, foldOnly, dceOnly, standard and compact rows. Inspect the `PUSH32` lines and compare them with the optimized Solidity listings.
+
+### Technical details
+
+The first oracle used 335 VM invocations. The two-plan run used 933, four plans used 1,531 and five used 1,830 including fresh deployment and Solidity controls. No economic transactions or RPC calls are involved.
+
+## Step 5 — Hold the supported inputs and execution checks constant
+
+The compiler handoff is `352fb2d` with implementation diary `0b962c7`. All eight local Gate items passed on the final app. A second Gate job reproduced the per-file upstream assertions.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The two independent checks exercise different boundaries. The upstream experiment is a coverage measurement with its own regression assertions, separate from Solidity’s official C++ runners.
+
+### What I did
+
+Ran the exact combined command in the ticket README. Compared actual return bytes, return or revert status, storage and selected event traces. Added the 12 separate layout assertions and tested four intentional one-byte corruptions outside the compiler's original image.
+
+### Why
+
+A test can appear green while silently accepting a smaller set of input programs. Read the reviewed per-file record during the regression job to protect previously accepted inputs, rejections and completed comparisons.
+
+### What worked
+
+The two installed tools and `apps/evm` agreed on 1,470 curated plan comparisons. Upstream counts were 1,012 both emitting and 227 both rejecting, 25 CTK rejections and one solc exception. Of the jointly accepted cases, 886 matched, 12 passed layout checks, 112 reached execution limits and two had empty reference code.
+
+### What didn't work
+
+Early `task/evm-upstream` analysis labeled multiple accounts, stack exhaustion and invalid return-data ranges inconclusive. The final harness keys multi-account slots by account, separates exhausted resources, and distinguishes the return-data exception. No unexplained observation differences remain among completed cases.
+
+### What I learned
+
+Returning a section or its size directly makes the chosen encoding observable. `scripts/11-layout.mjs` checks each such result against actual image slices or spans. Section metadata comes from the same compiler and is not an independent linker proof.
+
+### What was tricky to build
+
+Source-only acceptance is a different experiment from executing standard bytecode. All 1,265 files appear in the record. A solc exception is reported separately from its explicit source rejections.
+
+### What warrants a second pair of eyes
+
+The large source and runtime size cases use the assembler limit. These results do not imply deployment on a public chain. The 112 bounded-out executions remain unproven.
+
+### What should be done in the future
+
+Review the complete remote checkpoint before final handoff. Preserve the source SHA and fixture metadata when refreshing the suite.
+
+### Code review instructions
+
+Read `sources/qualified.txt`, `sources/upstream-results.txt`, `sources/final-comparison.txt` and `sources/controls-results.txt`. See the ticket README for the exact data preparation and local Gate invocation.
+
+### Technical details
+
+The independent controls changed SUB to ADD, REVERT to RETURN, SSTORE to TSTORE and LOG1 to LOG0. The app suite also detected a planted SUB fault. The agent restored that change before sign-off.

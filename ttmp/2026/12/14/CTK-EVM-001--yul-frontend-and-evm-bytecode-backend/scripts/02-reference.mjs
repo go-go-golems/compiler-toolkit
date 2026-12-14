@@ -29,3 +29,26 @@ export function execute(evm, code, input = '', flags = []) {
   if (result.error) throw result.error;
   return { status: result.status, out: result.stdout.trim(), err: result.stderr.trim() };
 }
+
+export function observe(runner, code, input, create = false, trace = false) {
+  const r = execute(runner, code, input, ['--statdump', ...(trace ? ['--trace','--trace.nomemory=false'] : []), ...(create ? ['--create'] : ['--dump'])]);
+  assert.equal(r.status, 0, r.err);
+  const gas = Number(r.err.match(/EVM gas used:\s+(\d+)/)?.[1]);
+  assert.ok(Number.isSafeInteger(gas), r.err);
+  const end = create ? -1 : r.out.lastIndexOf('}');
+  const storage = {};
+  if (!create) {
+    const accounts = Object.values(JSON.parse(r.out.slice(0, end+1)).accounts);
+    for (const a of accounts) for (const [k,v] of Object.entries(a.storage ?? {})) {
+      const slot = accounts.length===1 ? k.slice(2) : a.address + '/' + k.slice(2);
+      storage[slot] = word('0x' + v.replace(/^0x/,''));
+    }
+  }
+  const lines = r.out.slice(end+1).trim();
+  const match = lines.match(/^(?:0x([0-9a-f]*))?\s*(?:error: (execution reverted|invalid opcode: INVALID))?$/);
+  if (!match) throw Error('unexpected VM outcome ' + lines.slice(-200));
+  const [, data='', error] = match;
+  const outcome = !error ? 'return' : error.startsWith('invalid') ? 'invalid' : 'revert';
+  const steps = trace ? r.err.split('\n').filter(l=>l.startsWith('{"pc":')).map(l=>JSON.parse(l)) : [];
+  return { gas, steps, observation:{ data, storage, outcome } };
+}

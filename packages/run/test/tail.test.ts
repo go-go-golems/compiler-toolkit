@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { mid } from '@go-go-golems/ctk-mid';
+import { GC_ROOT, inlineCalls, keepGcRoots, mid, verifyMid } from '@go-go-golems/ctk-mid';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import { nativeInstance } from '@go-go-golems/ctk-run/instance';
@@ -28,6 +28,15 @@ for (const indirect of [false, true]) test(`Mid ${indirect ? 'indirect' : 'direc
   m.define(answer, (b, x) => b.ret(b['i32.add'](b.call(x, { func: forward, ty: 'i32' }), b['i32.const'](100))));
   m.exportFunction('answer', answer);
   const p = m.finish();
+  // Inlining must preserve the +100 continuation, even when the callee
+  // explicitly requests inlining. No frontend has annotated this Mid program.
+  const optimized = p.ir.clone();
+  optimized.fn('forward').meta.alwaysInline = true;
+  const stats = inlineCalls(optimized);
+  optimized.apply(verifyMid);
+  const edited = instantiateWeb(wasmBinary({ ...p, ir: optimized }));
+  assert.equal((edited.exports.answer as (x: number) => number)(1), 104);
+  assert.equal(stats.alwaysRefused, 1);
   const web = instantiateWeb(wasmBinary(p));
   assert.equal((web.exports.answer as (x: number) => number)(1), 104);
   const dir = mkdtempSync(join(tmpdir(), 'ctk-tail-'));
@@ -171,4 +180,39 @@ test('a ninth vector survives sibling jumps and multi-result imported transfers'
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+for (const indirect of [false, true]) test(`a ${indirect ? 'table' : 'direct'} tail transfer exposes a live caller root to the collector`, () => {
+  // One root-stack word. The collector relocates the address it finds there.
+  const sp = 64;
+  const m = mid.program({
+    globals: [sp, sp + 8].map(value => ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] })),
+    mems: [{ limits: { min: 1 } }],
+  });
+  const gc = m.declare('collect', [], []);
+  const forward = m.declare('forward', [], []);
+  const caller = m.declare('caller', ['i32'], ['i32']);
+  m.define(gc, b => {
+    const slot = b['i32.const'](sp);
+    const old = b['i32.load'](slot, { offset: 0, align: 2 });
+    b['i32.store'](slot, b['i32.add'](old, b['i32.const'](8)), { offset: 0, align: 2 });
+    b.ret();
+  });
+  m.define(forward, b => {
+    if (indirect) b['tail.call_indirect'](b['i32.const'](m.tableIndex('collect')), { sig: m.typeIndex([], []), table: 0 });
+    else b['tail.call']({ func: gc });
+    b.ret();
+  });
+  m.define(caller, (b, ptr) => {
+    GC_ROOT.set(ptr, true);
+    b.call({ func: forward, ty: '' });
+    b.ret(ptr);
+  });
+  m.exportFunction('caller', caller);
+  const p = m.finish();
+  keepGcRoots(p.ir, { mode: 'precise', collectors: ['collect'], rootStack: { sp: 0, limit: 1 } });
+  p.ir.apply(verifyMid);
+  const invoke = instantiateWeb(wasmBinary(p)).exports.caller as (ptr: number) => number;
+  assert.equal(invoke(128), 136);
+  assert.equal(invoke(256), 264); // reservation was released and the new root replaced the old one
 });

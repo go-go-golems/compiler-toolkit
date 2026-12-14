@@ -10,6 +10,8 @@ TypeScript, and an IR defined with it is a type: its builders have one typed met
 op's attributes as typed fields. The package is JavaScript (ES modules) with type declarations and no dependencies; it
 runs under node and under QuickJS.
 
+See the [API design guide](docs/api-design.md) for examples of composing and inspecting new compiler APIs.
+
 ## Install
 
 ```sh

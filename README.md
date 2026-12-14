@@ -9,6 +9,9 @@ itself ([`packages/toolkit`](packages/toolkit)) is a small library for that: an 
 which can carry its meaning as an `eval`, so every stage of a compilation can be run; passes, rewrite rules and
 lowerings change the IR; and every change is recorded, so any output can be traced back to the source.
 
+For new or revised compiler APIs, follow the [JavaScript API design guide](packages/toolkit/docs/api-design.md).
+It covers composition, callback timing, documentation, inspection and the role of Mid.
+
 The rest of this repository is the toolkit in use, each part a test of how far it carries:
 
 - **Front ends** for several kinds of language: C ([`apps/c`](apps/c)), WebAssembly ([`apps/wasm`](apps/wasm)),

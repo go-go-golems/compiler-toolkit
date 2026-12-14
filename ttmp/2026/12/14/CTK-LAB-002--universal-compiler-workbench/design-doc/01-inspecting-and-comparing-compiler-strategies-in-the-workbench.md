@@ -79,6 +79,8 @@ A **stage** is a named calculation. A **pass occurrence** is one use of a transf
 
 The CTK-ARCH-003 inspection probe found nine declared Typed stages but only five computed when requesting `optimized`. Halide had seven stages and six computed for `plan`. Inspection itself ran no callbacks. Two graphs with identical names, summaries and counts depended on different inputs. To show why an input matters the Workbench needs declared edges from CTK-COMPILER-001. To show what actually ran it needs the trace.
 
+**Authoring contract.** A compiler exposes a graph. `g.stages()` yields the stage handles in declaration order. Each handle owns its name, dependencies, observed run count, assignment state, optional output label, and `help(selection)`. Mark an endpoint with `g.stageNamed('plan').output('Plan').doc(...)`. A stage can return any domain result. A Mid module is one possible output. The worker resolves documentation while it has access to the graph and projects a snapshot for transport. Never make the browser maintain an independent stage declaration.
+
 **Proposed protocol change.** Use a passive description generated from the actual graph. Reuse `TargetInfo` for outputs, `Help` for summary text and `ParamControl` for configuration. A proposed data projection looks like this.
 
 ```ts

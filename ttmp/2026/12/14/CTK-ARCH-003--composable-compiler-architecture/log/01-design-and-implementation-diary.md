@@ -96,3 +96,57 @@ The cloud upload succeeded. Physical synchronization was not checked. No product
 ### Remaining requirements and next action
 
 Reconfirm branch ownership and baseline before integrating the first child. See [tasks](../tasks.md) for the planned implementation.
+
+## Step 3 — Assign the integration work and revise the authoring contract
+
+I pinned the seven guides on a shared branch, assigned code ownership and reviewed the first API with the user. The review changed how callers inspect a graph.
+
+### Prompt Context
+
+> Ok, impement, parallelize if you want, and have the agents commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+> does that lead you to revise your approach? and can we maybe make this a clear document in the repo so that it gets applied when designing / refactoring APIs?
+
+> so does "mid" play a special role as an IR in the compiler, or is it just an IR like any other that happens to be really fleshed out?
+
+> alright, revise the docs accordingly, and then lets go
+
+### What I did
+
+Committed the handoff as `207a9bd` and assigned compiler construction, Mid strategy and language/runtime work to independent worktrees. Integration owns CORE, LAB and the parent. Added an API design guide and linked it from the contributor instructions and both READMEs.
+
+### Why
+
+A record describing a stage separated the author from its docs and behavior. A stage handle unifies them. The UI still needs a serializable snapshot.
+
+### What worked
+
+The first Gate submission contacted both hosts. The early failure reproduced an observable compiler bug. See CTK-CORE-001.
+
+### What didn't work
+
+`git switch -c ctk-arch/integration` initially reported `fatal: cannot lock ref 'refs/heads/ctk-arch/integration': unable to create directory for .git/refs/heads/ctk-arch/integration`. `npm run -s gate -- hosts` reported `gate: ssh to manuel@uu.local failed (exit 255): ssh: Could not resolve hostname uu.local: Name or service not known`. `npm run -s gate -- plan test --base 207a9bd` reported `error: unable to create temporary file: Read-only file system`. Repeating with access to the protected Git metadata and host network worked.
+
+### What I learned
+
+The existing Documented base, fragment vocabulary and parameter controls cover most of the design.
+
+### What was tricky to build
+
+The first interface used detached records. We revised that before the browser became a client.
+
+### What warrants a second pair of eyes
+
+Check that a stage listing leaves computation counters unchanged and that callbacks stay in the worker.
+
+### What should be done in the future
+
+Integrate each change at a committed boundary and compare client behavior with the matrix.
+
+### Code review instructions
+
+Read `AGENTS.md` and `packages/toolkit/docs/api-design.md`. Follow the examples from arithmetic through dependency invalidation.
+
+### Technical details
+
+The source baseline is `6e5cf36`. Branches `ctk-arch/{compiler,mid,languages}` start at `207a9bd`.

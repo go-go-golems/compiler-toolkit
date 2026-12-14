@@ -216,3 +216,51 @@ Check apps/typed/src/passes for two-phase planning and test/replay.test.ts for d
 ### Technical details
 
 The local command `npm run -s gate -- link ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/82-typed.ts` registers task/typed-lab independently of C third-party archives. Raw receipts are in sources/typed-{adapter,worker,deferrals}.txt.
+
+## Step 5. Verify named plans, serialized worker boundaries and the standalone page
+
+The graph default and analysis fixes landed in 6ce394c. The browser path, settings, corpus examples and worker regression tests landed in 3d361a9.
+
+### Prompt Context
+
+Same request as step 1. Complete the Typed client on the shared experiment worktree and report results to the coordinator.
+
+### What I did
+
+Exercised every pipeline offered by the worker on both strength and regalloc-lab. Added a settings form to choose trace functions or reset the project pipeline. Used the manifest and exact compiler inputs plus trace selection as the session key. Confirmed the actual Chromium comparison screenshot and the browser gate receipt. Unlinked just my ticket definition with `npm run -s gate -- unlink 82-typed.local.ts`.
+
+### Why
+
+The register pressure example suggests trying speed. The test should exercise the offered choices, including plans containing no passes. Changes to source or trace selection must create a fresh owner.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites typecheck/apps/workbench,task/typed-lab --no-supersede` passed tree 0b3b51ce02750f30. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites typecheck/apps/workbench,task/typed-lab,test/apps/typed,typecheck/apps/typed --no-supersede` passed tree 80851a001fe944e4, all ten selected items. The configured Typed suite passed 40 checks-off tests. The browser adapter passed four tests per mode, including the actual bundle and WorkerClient round trip. Both workspace type checks passed. The test receipts are sources/typed-options.txt and sources/typed-final-rerun.txt.
+
+### What didn't work
+
+The preceding `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites typecheck/apps/workbench,task/typed-lab,test/apps/typed,typecheck/apps/typed --no-supersede` on c7ecabf82e585226 passed the Typed checks and worker tests but failed workbench type checking. `test/pipeline.test.ts(155,17): error TS18048: 'allocations' is possibly 'undefined'.` Further errors mentioned variant.allocations at lines 159 and 161 and a possibly undefined object at 163. The coordinator updated the JS test and I repeated the same command successfully. See sources/typed-final.txt. A diary edit failed on a quoting error, `SyntaxError: Invalid or unexpected token`, fixed by changing the string delimiters.
+
+### What I learned
+
+The browser result can retain all observed prefix decisions and frozen origins without returning any executable IR. Disabling the second fold removes its decisions and leaves the previously captured run intact.
+
+### What was tricky to build
+
+Selecting r0 produces no pass steps. The adapter captures the initial snapshot, discards the synthetic output step and reports no optimization runs.
+
+### What warrants a second pair of eyes
+
+The inspection graph stores per-pass clones. Large modules may need a different retention policy. This iteration covers one recent pipeline per project session and at most the shared trace function limit.
+
+### What should be done in the future
+
+The coordinator owns full integration, the distributed gate, publication and PR. Further languages can use the same replay owner and worker views.
+
+### Code review instructions
+
+Build with `npm run build -w apps/workbench -- --typed`. Open apps/workbench/dist/workbench-typed.html, select Lab, then the second fold. Pin, disable and inspect the four reused steps. Compare the strength proofs for meter and signed and the call-crossing intervals for accum.
+
+### Technical details
+
+Scoped commit sequence 4747724, d18f3dd, a608b7d, bd9ab7d, 6ce394c, 3d361a9. The worker uses `tk.param` choices and pass help, the shared source and code navigation contract, and the same guide and disposable runner helper as JS.

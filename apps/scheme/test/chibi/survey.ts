@@ -1,4 +1,3 @@
-import { instantiate } from '@go-go-golems/ctk-run';
 import { compile, decode } from '../../src/index.ts';
 import { REAL, show } from '../../src/values.ts';
 import type { Case } from './cases.ts';
@@ -45,7 +44,7 @@ export function survey({ program, expected }: Case): Outcome {
   try {
     // compile().run() returns JS numbers for both exact and inexact results.
     // Retain the Mid tag until the scalar comparison is complete.
-    const instance = instantiate(compiled.program);
+    const instance = compiled.instantiate();
     const raw = instance.invoke('main', [])[0] as bigint;
     const value = decode(raw, instance.mem0().dv, true);
     const inexact = (raw & 7n) === REAL;

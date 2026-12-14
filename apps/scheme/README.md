@@ -41,6 +41,8 @@ const bytes = app.wasm();
 
 Use an optional `(import (scheme base))`, leading definitions and one or more expressions. The last value is the result. Mid and Wasm expose a zero-argument `main` returning a tagged i64. `compile(...).run()` decodes numbers and Booleans directly, and returns Scheme display text for lists, symbols, strings and procedures. For a Wasm instance, use `decode(raw, new DataView(instance.exports.memory.buffer))` after invoking `main`. Decoding an integer or Boolean requires only the word.
 
+`compile(source).instantiate()` resolves the program's Mid imports. The transcendental functions `exp`, `log`, `sin`, `cos`, `tan`, `asin`, `acos` and `atan` use typed imports only when referenced. Supply `{ math: Math }` to the Wasm host for such modules. The native spec host does not supply these imports.
+
 - Definitions support variables, fixed arguments, dotted rest lists and rest-only lambdas. Internal definitions initialize left to right. The operator and its operands evaluate from left to right. `apply` accepts a fixed prefix and a final list.
 - `lambda`, `let`, named `let`, `let*`, `letrec`, `letrec*`, `begin`, `if`, `cond`, `and`, `or` and `set!` preserve lexical bindings. Only `#f` is false. A tail call jumps to the dispatcher, including when the arguments come from a list.
 - Read Booleans, decimal numbers, ordinary identifiers, one-line strings with JSON escapes, line comments, lists, dotted pairs, quotation and quasiquotation. Nested templates, unquote and splicing work in instruction sequences.

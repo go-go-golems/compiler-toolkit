@@ -1,3 +1,4 @@
+import { math } from './math.ts';
 import { wrappers } from './values.ts';
 import type { Atom } from './reader.ts';
 
@@ -38,6 +39,7 @@ export const primitives = new Map([
   ['exact?', 1], ['inexact?', 1], ['inexact', 1], ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
 ]);
 
+for (const [name, op] of math) primitives.set('%' + name, op.length);
 for (const name of wrappers.keys()) {
   primitives.set('%' + name, 1);
   primitives.set('%' + name + '?', 1);

@@ -1,6 +1,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
+import { math } from './math.ts';
 import { FALSE, REAL, TRUE, WORD, word } from './values.ts';
 
 const comparisons = new Map([['=', 'eq'], ['<', 'lt'], ['<=', 'le'], ['>', 'gt'], ['>=', 'ge']]);
@@ -110,6 +111,9 @@ export function numbers(p: ProgramBuilder, alloc: number) {
       const u = asReal(x), v = asReal(y!);
       const q = b[name === 'modulo' ? 'f64.floor' : 'f64.trunc'](b['f64.div'](u, v));
       c.ret(box(b, alloc, name === 'quotient' ? q : b['f64.sub'](u, b['f64.mul'](q, v))));
+    } else if (name.startsWith('%') && math.has(name.slice(1))) {
+      const args = y ? [asReal(x), asReal(y)] : [asReal(x)];
+      c.ret(box(b, alloc, b.call(...args, { func: p.index(name.slice(1)), ty: 'f64' })));
     } else if (name === 'inexact') {
       c.ret(box(b, alloc, asReal(x)));
     } else if (!y) {

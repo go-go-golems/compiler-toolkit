@@ -52,3 +52,11 @@ test('Unicode lookups and indexed storage use the same layout on Mid and Wasm', 
   assert.equal(compile(String.raw`(char->integer #\))`).run(), 41);
   assert.equal(compile(String.raw`(char->integer #\;)`).run(), 59);
 });
+
+test('transcendental imports preserve signed zero and optional arguments on Mid and Wasm', () => {
+  const app = compile(`(and (= (log 8 2) 3.0) (< (atan -0.0 -1) -3.0)
+    (> (atan 0.0 -1) 3.0) (= (atan 0.0) (sin 0)) (= (exp 0) (cos 0)))`);
+  assert.equal(app.run(), true);
+  const vm = instantiateWeb(app.wasm(), { math: Math });
+  assert.equal(decode((vm.exports.main as () => bigint)()), true);
+});

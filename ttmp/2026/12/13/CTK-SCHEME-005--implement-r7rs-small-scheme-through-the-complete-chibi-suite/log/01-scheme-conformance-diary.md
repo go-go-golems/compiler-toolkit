@@ -456,3 +456,51 @@ Review numbers.ts, library.ts, data.ts and the test/chibi comparator together. R
 ### Technical details
 
 47cd69-j2 counted 698/14/525/3. d30c1e-j2 and j3 passed the workspace. The JS compiler BigInt runtime stores a uint64 magnitude, too small for this suite's 2^1000.
+
+## Step 10. Resolve reachable transcendental functions
+
+83b5cb0 verified the host signature. Applied it to the real transcendental library.
+
+### Prompt Context
+
+Continue numeric implementation on this feature branch.
+
+### What I did
+
+Added math.ts, discover imports from usedPrimitives before declaring any functions, and exposed compile(source).instantiate() so the survey and public run path share import resolution.
+
+### Why
+
+Mid already defines scalar double operators. The language needs transcendental functions that those operators do not include. Import them only for programs that use them.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` gained 29 passes. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 60 tests in each mode and typecheck.
+
+### What didn't work
+
+The third mean at line 199 now reaches an observable discrepancy, `expected 1800/497, got inexact 3.6217303822937628` in 53b14f-j2.
+
+### What I learned
+
+Optional arity for log and atan uses the same case-lambda expansion as user procedures.
+
+### What was tricky to build
+
+Signed zero is observable through two-argument atan even though numerical equality accepts either zero.
+
+### What warrants a second pair of eyes
+
+The native spec host has no math import provider. Preserve the existing standalone native cases.
+
+### What should be done in the future
+
+Promote exact division and overflow without adding a host dependency for integer operations.
+
+### Code review instructions
+
+See math.ts and the signed-zero Mid/Wasm cross-check in engines.test.ts. Verify imports are declared only for reachable operations.
+
+### Technical details
+
+53b14f-j2 counted 727/15/495/3. 90df28-j2 and j3 were green.

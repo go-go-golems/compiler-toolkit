@@ -6,6 +6,7 @@ import type { Binding, Core, Expr } from './core.ts';
 import { concatenate, textImage } from './text.ts';
 import { characterImage, characterPrimitive } from './characters.ts';
 import { vectorPrimitive } from './vectors.ts';
+import { math } from './math.ts';
 import { box, numbers } from './numbers.ts';
 import { BYTES, CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, MUTABLE_STRING, STRING, SYMBOL, TRUE, WORD, word, wrappers } from './values.ts';
 
@@ -49,6 +50,8 @@ export function lower(core: Core): MidProgram {
   // Fixed parameters travel in block arguments. Only arguments beyond
   // the largest fixed prefix need a list when the arity is known statically.
   const signature: MidType[] = ['i64', 'i32', 'i64', ...Array<MidType>(width).fill('i64')];
+  for (const [name, op] of math)
+    if (core.usedPrimitives.has('%' + name)) p.importFunction('math', name, Array(op.length).fill('f64'), ['f64']);
   const alloc = p.declare('alloc', ['i32'], ['i32']);
   const dispatch = p.declare('apply', signature, ['i64']);
   const main = p.declare('main', [], ['i64']);

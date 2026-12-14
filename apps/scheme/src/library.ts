@@ -3,6 +3,8 @@
 import { stringLibrary } from './strings.ts';
 export const library = new Map<string, string>([
   ...stringLibrary,
+  ['atan', '(case-lambda ((x) (%atan x)) ((y x) (%atan2 y x)))'],
+  ['log', '(case-lambda ((x) (%log x)) ((x b) (/ (%log x) (%log b))))'],
   ['equal?', `(lambda (x y)
     (or (eqv? x y)
         (and (string? x) (string? y) (%string=? x y))
@@ -93,6 +95,9 @@ export const library = new Map<string, string>([
           ((even? n) (square (expt b (quotient n 2))))
           (else (* b (expt b (- n 1))))))`],
 ]);
+
+for (const name of ['exp', 'cos', 'sin', 'tan', 'acos', 'asin'])
+  library.set(name, `(lambda (x) (%${name} x))`);
 
 // Boolean immediates and interned symbols both compare by identity.
 for (const name of ['boolean=?', 'symbol=?'])

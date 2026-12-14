@@ -45,9 +45,9 @@ id	section	status	detail
 148.1	4.2	pass	-
 153.1	4.2	pass	-
 166.1	4.2	pass	-
-199.1	4.2	unsupported	unbound identifier exp
-199.2	4.2	unsupported	unbound identifier exp
-199.3	4.2	unsupported	unbound identifier exp
+199.1	4.2	pass	-
+199.2	4.2	pass	-
+199.3	4.2	fail	expected 1800/497, got inexact 3.6217303822937628
 204.1	4.2	pass	-
 207.1	4.2	fail	unreachable
 211.1	4.2	fail	unreachable
@@ -333,33 +333,33 @@ id	section	status	detail
 987.1	6.2	unsupported	expected an identifier
 989.1	6.2	unsupported	unbound identifier rationalize
 990.1	6.2	unsupported	unbound identifier rationalize
-992.1	6.2	unsupported	unbound identifier exp
-993.1	6.2	unsupported	unbound identifier exp
-995.1	6.2	unsupported	unbound identifier log
-996.1	6.2	unsupported	unbound identifier log
-997.1	6.2	unsupported	unbound identifier log
-998.1	6.2	unsupported	unbound identifier log
-999.1	6.2	unsupported	unbound identifier log
-1001.1	6.2	unsupported	unbound identifier sin
-1002.1	6.2	unsupported	unbound identifier sin
-1003.1	6.2	unsupported	unbound identifier cos
-1004.1	6.2	unsupported	unbound identifier cos
-1005.1	6.2	unsupported	unbound identifier tan
-1006.1	6.2	unsupported	unbound identifier tan
-1008.1	6.2	unsupported	unbound identifier asin
-1009.1	6.2	unsupported	unbound identifier asin
-1010.1	6.2	unsupported	unbound identifier acos
-1011.1	6.2	unsupported	unbound identifier acos
-1016.1	6.2	unsupported	unbound identifier atan
-1017.1	6.2	unsupported	unbound identifier atan
-1018.1	6.2	unsupported	unbound identifier atan
-1019.1	6.2	unsupported	unbound identifier atan
-1020.1	6.2	unsupported	unbound identifier atan
-1021.1	6.2	unsupported	unbound identifier atan
-1022.1	6.2	unsupported	unbound identifier atan
-1023.1	6.2	unsupported	unbound identifier atan
-1024.1	6.2	unsupported	unbound identifier atan
-1025.1	6.2	unsupported	unbound identifier atan
+992.1	6.2	pass	-
+993.1	6.2	pass	-
+995.1	6.2	pass	-
+996.1	6.2	pass	-
+997.1	6.2	pass	-
+998.1	6.2	pass	-
+999.1	6.2	pass	-
+1001.1	6.2	pass	-
+1002.1	6.2	pass	-
+1003.1	6.2	pass	-
+1004.1	6.2	pass	-
+1005.1	6.2	pass	-
+1006.1	6.2	pass	-
+1008.1	6.2	pass	-
+1009.1	6.2	pass	-
+1010.1	6.2	pass	-
+1011.1	6.2	pass	-
+1016.1	6.2	pass	-
+1017.1	6.2	pass	-
+1018.1	6.2	pass	-
+1019.1	6.2	pass	-
+1020.1	6.2	pass	-
+1021.1	6.2	pass	-
+1022.1	6.2	pass	-
+1023.1	6.2	pass	-
+1024.1	6.2	pass	-
+1025.1	6.2	pass	-
 1028.1	6.2	pass	-
 1029.1	6.2	pass	-
 1031.1	6.2	pass	-
@@ -706,7 +706,7 @@ id	section	status	detail
 1510.1	6.8	pass	-
 1512.1	6.8	pass	-
 1514.1	6.8	pass	-
-1515.1	6.8	unsupported	unbound identifier acos
+1515.1	6.8	unsupported	unbound identifier exact
 1521.1	6.8	pass	-
 1525.1	6.8	pass	-
 1526.1	6.8	pass	-

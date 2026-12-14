@@ -2,6 +2,7 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
 import type { Label } from '@go-go-golems/ctk-mid';
 import { NIL } from './atoms.ts';
+import { emitText } from './text.ts';
 import { inspect } from './cons.ts';
 import { integer } from './forms.ts';
 import type { Definition, Form, Layout, Scalar } from './forms.ts';
@@ -16,7 +17,7 @@ export const field = (offset: number) => ({ offset, align: 2 });
 
 /** Every completion reaches a label with one destination token. Its values already occupy out. */
 export function lower(
-  fn: Definition, targets: Map<string, Target>, layout: Layout, cons: number | undefined,
+  fn: Definition, targets: Map<string, Target>, layout: Layout, cons: number | undefined, image: { table: number; start: number },
   b: AnyBuilder, ctx: V, argv: V, out: V,
 ): void {
   const ctl = new MidControl(b);
@@ -124,6 +125,12 @@ export function lower(
           [tail] = ctl.bind(next);
         }
         write(area, [tail]);
+        ctl.goto(done, normal);
+        return;
+      }
+      case 'text': {
+        const [, op, ...args] = form;
+        write(area, [emitText(b, op, args.map(scalar), ctx, layout.heap, image)]);
         ctl.goto(done, normal);
         return;
       }

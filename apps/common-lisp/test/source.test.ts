@@ -45,6 +45,8 @@ for (const [text, expected] of cases) {
 }
 
 const programs: [string, string, (n: bigint) => { values: Atom[]; specials: Record<string, bigint> }][] = [
+  ['fresh strings, indexed mutation and lexical comparison', readFileSync(new URL('../examples/text.lisp', import.meta.url), 'utf8'),
+    n => ({ values: [n + 2n, 90n, n, 'T', 'NIL'], specials: {} })],
   ['recursive cleanup', readFileSync(new URL('../examples/bindings.lisp', import.meta.url), 'utf8'),
     n => ({ values: [42n, 'NIL', 10n, 11n, n + 1n], specials: { '*CLEANUPS*': n + 1n } })],
   ['growing an empty heap and collecting multiple values',

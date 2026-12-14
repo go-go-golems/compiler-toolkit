@@ -2,7 +2,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import { allocate } from './cons.ts';
-import { PAGE } from './atoms.ts';
+import { Atoms, PAGE } from './atoms.ts';
 import { resolve } from './resolve.ts';
 import { integer, layout } from './forms.ts';
 import type { Source } from './forms.ts';
@@ -24,11 +24,12 @@ export interface Compilation {
 
 /** Compile the resolved integer and control subset. Each run starts with the declared special bindings. */
 export function compile(source: Source): Compilation {
-  return compileProgram(source, new Uint8Array());
+  return compileProgram(source, new Atoms());
 }
 
-function compileProgram(source: Source, image: Uint8Array): Compilation {
+function compileProgram(source: Source, atoms: Atoms): Compilation {
   const plan = layout(source);
+  const { bytes: image, table } = atoms.image(plan.symbolNames);
   const start = PAGE + image.length;
   // Keep the first page for the bounded shadow stack. Literal pairs follow it.
   const p = mid.program({
@@ -48,7 +49,7 @@ function compileProgram(source: Source, image: Uint8Array): Compilation {
   const entry = targets.get(source.entry);
   if (!entry) throw Error('unknown entry ' + source.entry);
   for (const fn of source.functions) {
-    p.define(targets.get(fn.name)!.index, (b, ctx, argv, out) => lower(fn, targets, plan, cons, b, ctx, argv, out));
+    p.define(targets.get(fn.name)!.index, (b, ctx, argv, out) => lower(fn, targets, plan, cons, { table, start }, b, ctx, argv, out));
   }
 
   // Only the host observation boundary has a fixed vector. Internal calls return one destination.
@@ -97,7 +98,7 @@ export type { Atom, Pair, Value } from './atoms.ts';
 /** Compile a source module or one expression. Host arguments are signed 63-bit integers. */
 export function compileSource(text: string, options: { file?: string; entry?: string } = {}) {
   const { source, atoms } = resolve(text, options.file ?? '<input>', (options.entry ?? 'main').toUpperCase());
-  const { program, decode } = compileProgram(source, atoms.image());
+  const { program, decode } = compileProgram(source, atoms);
   return {
     program,
     encode: (...args: bigint[]) => args.map(n => atoms.integer(n)),

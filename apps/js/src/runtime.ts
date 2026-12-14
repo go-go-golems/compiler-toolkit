@@ -85,7 +85,19 @@ export interface AsyncEvent extends Activation {
   outcome?: 'next' | 'throw' | 'return';
 }
 
-export class HostRuntime implements IgnRuntime {
+/** A compiled host can retain the closure ABI without retaining the compiler graph.
+ * The per-runtime run method dispatches both ordinary calls and resumed frames. */
+export interface HostCode {
+  meta: { strict: boolean };
+  lookup(name: string): {
+    declared: number;
+    meta: { name?: string; argv?: boolean; strict?: boolean; resumeKind?: string };
+  } | undefined;
+  run(name: string, args: unknown[], runtime: IgnRuntime): unknown;
+}
+export type HostModule = ModuleOf<IgnIR> | HostCode;
+
+export class HostRuntime<M extends HostModule = ModuleOf<IgnIR>> implements IgnRuntime {
   readonly moduleBindings = new Map<string, (() => unknown)[]>();
   private templates = new Map<string, readonly unknown[]>();
 
@@ -265,7 +277,7 @@ export class HostRuntime implements IgnRuntime {
     };
   }
 
-  declare module: ModuleOf<IgnIR>;
+  declare module: M;
   declare global: object;
   /** the context of the program's own function: V8's native context, which holds nothing a program's bytecode reads */
   declare top: HostContext;
@@ -293,7 +305,7 @@ export class HostRuntime implements IgnRuntime {
   /** the recorder of a training run's feedback (profile.ts), or null */
   declare feedback: (FeedbackRecorder & { invoke(fn: string): void }) | null;
 
-  constructor(module: ModuleOf<IgnIR>, global: object = globalThis) {
+  constructor(module: M, global: object = globalThis) {
     this.module = module;
     this.global = global;
     this.strict = !!module.meta.strict;
@@ -376,7 +388,7 @@ export class HostRuntime implements IgnRuntime {
     c.slots[slot] = value;
   }
   newClosure(fn: string, context: unknown): unknown {
-    const f = this.module.fns.find(g => g.name === fn);
+    const f = 'lookup' in this.module ? this.module.lookup(fn) : this.module.fns.find(g => g.name === fn);
     // a function node never called has no listing: making its closure is fine, and so is using it as an object (its
     // prototype, its name: `Component.prototype.isReactComponent = {}` in React); calling it is the error. Its `length`
     // is not in the listing (0 here)
@@ -387,7 +399,7 @@ export class HostRuntime implements IgnRuntime {
       Object.defineProperty(never, 'name', { value: functionNameOf(fn), configurable: true });
       return never;
     }
-    const declared = declaredParams(f).length;
+    const declared = 'declared' in f ? f.declared : declaredParams(f).length;
     const argv = !!f.meta.argv;
     const rt = this;
     const closure = function (this: unknown, ...args: unknown[]): unknown {

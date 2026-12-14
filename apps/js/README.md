@@ -99,6 +99,12 @@ executable. Use the default `translate(program)` to translate every body for a g
 
 Use `compileModules(entry, sources)` for a closed map of JavaScript files. The result contains the file records
 and a single program with file-qualified functions. It can cross a worker boundary by structured cloning.
+Compiled hosts can call `prepareModules(pkg)` once per verified package and retain the file records and root IDs privately.
+For each instance construct a new `HostRuntime(code, globals)` with a `HostCode` dispatcher, then
+`new ModuleSession({ plan, runtime }, { libraries })`. Install dispatch before constructing the session since linking
+immediately resumes each module root to get its export cells. The function lookup supplies declared arity and name,
+strict, argv and resume metadata. Only immutable declarations are reusable across sessions.
+
 Construct a fresh `ModuleSession` per application instance. Linking checks imports and creates live bindings.
 Calling `run()` evaluates the entry and its static dependencies and returns its namespace.
 

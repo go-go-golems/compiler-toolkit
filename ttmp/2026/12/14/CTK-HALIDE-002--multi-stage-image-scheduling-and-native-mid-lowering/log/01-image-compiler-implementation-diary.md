@@ -76,3 +76,55 @@ Start with the guide's P/B/D/F example, then compare `sources/baseline.txt` to t
 Base `2543d3b`. The guide and probe precede implementation. The source array is packed by increasing x. The Mid layout reserves 12 bytes for a WASI iovec and count.
 
 The coordinator reported `OK: uploaded CTK-HALIDE-002 Compiling Shared Image Pipelines to Native Code.pdf -> /ai/2026/12/14/CTK-HALIDE-002`. The frontmatter check and `docmgr doctor --ticket CTK-HALIDE-002` passed.
+
+## Step 2: Resolve named producers and plan their live windows
+
+The source representation now allows shared reads across definitions. I used the same Pixel expression to infer bounds and compute pixels. The serial executor iterates a compact sequence of fills. Mid lowering follows in the next change, so this is an intermediate commit.
+
+### Prompt Context
+
+See Step 1. The design landed in `b716f91`. The coordinator added native hosting in `379ca5b`.
+
+### What I did
+
+- Implemented `algorithm`, `domain` and `local` in `apps/halide/src/algorithm.ts`. Updated the compiler entry point and created `plan.ts` for placement.
+- Added the existing Mid and runtime workspaces to the manifest and lock with `npm install --offline --no-audit --no-fund`.
+- Generated the external CPU fixture with `/tmp/ctk-hl-ref/bin/python ttmp/2026/12/14/CTK-HALIDE-002--multi-stage-image-scheduling-and-native-mid-lowering/scripts/02-pipelines.py > apps/halide/test/pipelines.json`. The Halide programs use direct equations. Their coordinate rebasing is independent of our planner.
+
+### Why
+
+Both the symbolic source and compact separable input need one set of proofs. Names encode producer identity. Reconstructing all dependencies from expression equality would merge intentionally distinct buffers. A common band height makes a rolling window safe across branches.
+
+### What worked
+
+The three Halide cases produced 3,392 bytes of JSON. At full width the directional case requests a one-cell halo. The asymmetric case requests one additional column and a two-row halo above and below. The fixture exercises a direct read from P as well as reads through its consumers.
+
+### What didn't work
+
+`rg -n 'topo|dag' packages/toolkit/src/index.ts packages/toolkit/src/stdlib/graph*` reported `zsh:1: no matches found: packages/toolkit/src/stdlib/graph*`. A second search under `packages/toolkit/src/{index.ts,stdlib*}` also missed the directory. The current code lives under `src/std`. Its CFG operations do not order named image equations. The implementation walks the producer references locally.
+
+### What I learned
+
+The toolkit's `Pixel.eval` visits all operands, so domain analysis can use a read visitor. Initial definitions can retain their logical coordinates while both execution paths ask `local` for translated nonnegative offsets.
+
+### What was tricky to build
+
+Strip overlap can vary across producers because a stage's consumers may require distinct neighborhoods. A single row counter shared by all producers would skip live samples. Each slot gets an individual halo and a corresponding fill offset in steady state.
+
+### What warrants a second pair of eyes
+
+Check cycle detection, validation of unused definitions, the output exclusion from inlining, and the requirement that all consumers contribute to a stage before propagation.
+
+### What should be done in the future
+
+Complete Mid lowering and compare all selectable materialization subsets on the fixtures.
+
+### Code review instructions
+
+Read `algorithm.ts` from source normalization through `domain` and then exercise the two group constructors in `plan.ts`. The migrated tail test now checks the relative row counts in the final fill group.
+
+### Technical details
+
+Mixed schedules store any subset of reachable intermediates. The output occupies a complete buffer and never counts toward scratch. Integration tests wait for `mid.ts`.
+
+The initial `git diff --cached --check` reported `ttmp/2026/12/14/CTK-HALIDE-002--multi-stage-image-scheduling-and-native-mid-lowering/scripts/02-pipelines.py:64: new blank line at EOF.` I removed the trailing blank and repeated the check.

@@ -143,7 +143,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     if (used.has(MEMSIZE_REG)) throw new Error(`${sym}: ${MEMSIZE_REG} holds the memory size but was allocated`);
     used.add(MEMSIZE_REG);
   }
-  let outgoing = 0,
+  let outgoing = Number(f.meta.tailBytes ?? 0),
     locals = 0,
     calls = false;
   for (const v of values) {
@@ -215,14 +215,14 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   adjustSp('sub', Rsize);
   reloadMemsize();
 
-  const epilogue = () => {
+  const epilogue = (exit = 'ret') => {
     adjustSp('add', Rsize);
     for (let i = pairs.length - 1; i >= 0; i--) {
       const [a, b, off] = pairs[i];
       if (i === 0) emit(b ? `ldp ${a}, ${b}, [sp], #${S}` : `ldr ${a}, [sp], #${S}`);
       else emit(b ? `ldp ${a}, ${b}, [sp, #${off}]` : `ldr ${a}, [sp, #${off}]`);
     }
-    emit('ret');
+    emit(exit);
   };
 
   /** the copies of an edge: parameters that are used get their argument's register */
@@ -271,6 +271,21 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   const cmpImm = (a: string, imm: number) => emit(imm < 0 ? `cmn ${a}, ${addImmText(-imm)}` : `cmp ${a}, ${addImmText(imm)}`);
   const hex = (x: number | bigint, w: number) => `#0x${BigInt.asUintN(w, BigInt(x)).toString(16)}`;
 
+  function checkTarget(v: V) {
+    if (reg(v.args[0]) !== 'x9') throw new Error(`${v.ref}: call_indirect index not in x9`);
+    ctxLoad('x17', m.layout.table(v.attrs.table));
+    emit(`ldr w16, [x17, #${TABLE.size}]`);
+    emit(`cmp w9, w16`);
+    emit(`b.hs ${trapLabel(TRAP.undefinedElement)}`);
+    emit(`ldr x17, [x17, #${TABLE.elems}]`);
+    emit(`ldr x9, [x17, x9, lsl #3]`);
+    emit(`cbz x9, ${trapLabel(TRAP.uninitializedElement)}`);
+    ctxLoad('x17', m.layout.typeid(v.attrs.sig));
+    emit(`ldr x16, [x9, #${FUNC.typeid}]`);
+    emit(`cmp x16, x17`);
+    emit(`b.ne ${trapLabel(TRAP.indirectCallTypeMismatch)}`);
+  }
+
   function terminator(v: V, blk: AnyBlock, next: AnyBlock | undefined) {
     const t = v.targets as AnyBlock[] | null;
     if (t && t.length === 1) {
@@ -283,6 +298,12 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return jumpTo(t![0], next);
       case 'ret':
         return epilogue();
+      case 'tailjmp':
+        return epilogue(`b ${a.sym}`);
+      case 'tailjmpr':
+        checkTarget(v);
+        emit(`ldr x9, [x9, #${FUNC.code}]`);
+        return epilogue('br x9');
       case 'trapc':
         return emit(`b ${trapLabel(a.code)}`);
       case 'brz': {
@@ -559,18 +580,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         ctxLoad(MEMBASE, CTX.membase);
         return reloadMemsize();
       case 'callr':
-        if (x(0) !== 'x9') throw new Error(`${v.ref}: call_indirect index not in x9`);
-        ctxLoad('x17', m.layout.table(a.table));
-        emit(`ldr w16, [x17, #${TABLE.size}]`);
-        emit(`cmp w9, w16`);
-        emit(`b.hs ${trapLabel(TRAP.undefinedElement)}`);
-        emit(`ldr x17, [x17, #${TABLE.elems}]`);
-        emit(`ldr x9, [x17, x9, lsl #3]`);
-        emit(`cbz x9, ${trapLabel(TRAP.uninitializedElement)}`);
-        ctxLoad('x17', m.layout.typeid(a.sig));
-        emit(`ldr x16, [x9, #${FUNC.typeid}]`);
-        emit(`cmp x16, x17`);
-        emit(`b.ne ${trapLabel(TRAP.indirectCallTypeMismatch)}`);
+        checkTarget(v);
         emit(`ldr ${MEMBASE}, [x9, #${FUNC.membase}]`);
         emit(`ldr x16, [x9, #${FUNC.code}]`);
         emit(`blr x16`);
@@ -579,6 +589,9 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       case 'rtcall':
         emit(`bl ${a.func}`);
         return reloadMemsize();
+      case 'tailarg':
+        return access('str', clsOf(v.args[0]) === 'v' ? F(x(0), a.words === 2 ? 128 : 64) : x(0),
+          8 * a.words, 'sp', incomingBase + 8 * a.k);
       case 'outarg':
         return access('str', clsOf(v.args[0]) === 'v' ? F(x(0), 64) : x(0), 8, 'sp', 8 * a.k);
       case 'resaddr':

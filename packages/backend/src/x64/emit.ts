@@ -107,7 +107,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     used.add(MEMSIZE_REG);
   }
   const saved = CALLEE_SAVED.filter(r => used.has(r));
-  let outgoing = 0,
+  let outgoing = Number(f.meta.tailBytes ?? 0),
     locals = 0,
     calls = false;
   for (const v of values) {
@@ -163,12 +163,12 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   out.push('  .p2align 4', `${sym}:`);
   if (!wrap) prologue();
 
-  const epilogue = (blk: AnyBlock) => {
+  const epilogue = (blk: AnyBlock, exit = 'ret') => {
     if (!wrap || wrap.region.has(blk)) {
       if (frame.size) emit(`add rsp, ${frame.size}`);
       for (const r of [...saved].reverse()) emit(`pop ${r}`);
     }
-    emit('ret');
+    emit(exit);
   };
 
   /** the copies of an edge: parameters that are used get their argument's register */
@@ -221,6 +221,20 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     }
   }
 
+  function checkTarget(v: V) {
+    if (reg(v.args[0]) !== 'rax') throw new Error(`${v.ref}: call_indirect index not in rax`);
+    emit(`mov r11, QWORD PTR [rip + ${m.ctx} + ${m.layout.table(v.attrs.table)}]`);
+    emit(`cmp eax, DWORD PTR [r11 + ${TABLE.size}]`);
+    emit(`jae ${trapLabel(TRAP.undefinedElement)}`);
+    emit(`mov r11, QWORD PTR [r11 + ${TABLE.elems}]`);
+    emit(`mov rax, QWORD PTR [r11 + rax*8]`);
+    emit(`test rax, rax`);
+    emit(`je ${trapLabel(TRAP.uninitializedElement)}`);
+    emit(`mov r11, QWORD PTR [rip + ${m.ctx} + ${m.layout.typeid(v.attrs.sig)}]`);
+    emit(`cmp r11, QWORD PTR [rax + ${FUNC.typeid}]`);
+    emit(`jne ${trapLabel(TRAP.indirectCallTypeMismatch)}`);
+  }
+
   function terminator(v: V, blk: AnyBlock, next: AnyBlock | undefined) {
     const t = v.targets as AnyBlock[] | null;
     // a terminator with one successor (a jump, a switch with only a default) does its edge's copies first
@@ -233,6 +247,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         return jumpTo(t![0], next);
       case 'ret':
         return epilogue(blk);
+      case 'tailjmp':
+        return epilogue(blk, `jmp ${v.attrs.sym}`);
+      case 'tailjmpr':
+        checkTarget(v);
+        return epilogue(blk, `jmp QWORD PTR [rax + ${FUNC.code}]`);
       case 'trapc':
         return emit(`jmp ${trapLabel(v.attrs.code)}`);
       case 'brt': {
@@ -501,17 +520,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         emit(`mov r15, QWORD PTR [rip + ${m.ctx} + ${CTX.membase}]`);
         return reloadMemsize();
       case 'callr':
-        if (x(0) !== 'rax') throw new Error(`${v.ref}: call_indirect index not in rax`);
-        emit(`mov r11, QWORD PTR [rip + ${m.ctx} + ${m.layout.table(a.table)}]`);
-        emit(`cmp eax, DWORD PTR [r11 + ${TABLE.size}]`);
-        emit(`jae ${trapLabel(TRAP.undefinedElement)}`);
-        emit(`mov r11, QWORD PTR [r11 + ${TABLE.elems}]`);
-        emit(`mov rax, QWORD PTR [r11 + rax*8]`);
-        emit(`test rax, rax`);
-        emit(`je ${trapLabel(TRAP.uninitializedElement)}`);
-        emit(`mov r11, QWORD PTR [rip + ${m.ctx} + ${m.layout.typeid(a.sig)}]`);
-        emit(`cmp r11, QWORD PTR [rax + ${FUNC.typeid}]`);
-        emit(`jne ${trapLabel(TRAP.indirectCallTypeMismatch)}`);
+        checkTarget(v);
         emit(`mov r15, QWORD PTR [rax + ${FUNC.membase}]`);
         emit(`call QWORD PTR [rax + ${FUNC.code}]`);
         emit(`mov r15, QWORD PTR [rip + ${m.ctx} + ${CTX.membase}]`);
@@ -519,6 +528,11 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
       case 'rtcall':
         emit(`call ${a.func}@PLT`);
         return reloadMemsize();
+      case 'tailarg': {
+        const at = `[rsp + ${frame.incoming + 8 * a.k}]`;
+        if (a.words === 2) return emit(`movdqu XMMWORD PTR ${at}, ${x(0)}`);
+        return emit(clsOf(v.args[0]) === 'x' ? `movsd QWORD PTR ${at}, ${x(0)}` : `mov QWORD PTR ${at}, ${x(0)}`);
+      }
       case 'outarg': {
         const at = `[rsp + ${8 * a.k}]`;
         return emit(clsOf(v.args[0]) === 'x' ? `movsd QWORD PTR ${at}, ${x(0)}` : `mov QWORD PTR ${at}, ${x(0)}`);

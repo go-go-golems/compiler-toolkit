@@ -75,3 +75,23 @@ Start with `packages/run/test/tail.test.ts` and `apps/scheme/test/engines.test.t
 - Native jump selection needs an ABI-specific proof and measured residual cost.
 - Changing the Scheme heap or adding a collector addresses another allocation domain.
 - Other binary targets require their own measurements before changing their calling conventions.
+
+## Implementation decision after measuring the pool
+
+The current input domain is validated Mid for CTK's native x64 and AArch64 calling conventions, including the current Scheme heap. The [first paired experiment](../sources/tail-pool.jsonl) on uu reduced the Chapter 5 workload's allocator calls from 6,079 to 18. Time per invocation fell from 562.47 to 483.37 microseconds. The ordinary-call control took 204.78 microseconds on the same workload. This result justified the extra work on the calling convention.
+
+### Deciding whether an entire tail chain can jump
+
+A locally known target alone is insufficient for a direct jump. An ordinary entry can drive subsequent runtime requests. Jumping into a wrapper that starts another driver on every circuit of a cycle could grow the stack. The planner therefore makes one decision for the complete module. Streaming lacks all bodies when it emits its first function, so it uses the reusable request driver.
+
+For the jump path each tail must end its block with the Mid placeholder return, transfer to a local definition or a checked local table target, and have at most one result. Multiple results use a hidden output pointer that this path does not forward. Indirect transfers and the private stack-area expansion require closed tables. Reject the optimization for table imports or exports, explicit table operations or function references in code, exported references through global initializers and element initializers other than null or a local function. Retain index bounds, null and canonical type checks in the ordinary call and jump paths.
+
+For each tail signature count the stack bytes after target-specific general and SIMD argument registers are exhausted. A spilled vector needs two words. Let A be the maximum across these target signatures. A chain can write at most A bytes in its original caller's outgoing argument area. Each ordinary direct call to a tail source whose natural stack size is smaller than A reserves at least A in its frame. Each ordinary indirect call also reserves this area. If a narrow entry can be reached from a public export or start function, the whole module keeps the driver. The compiler cannot enlarge a caller outside the current module. Register-only transfers use A = 0.
+
+On entry arguments are captured into SSA values before a replacement writes stack arguments. Store stack operands above the current frame in the caller's area. Precolor the other operands using the existing ABI. Release the current frame and restore the callee-saved registers, preserving both the return address and module memory base. Then branch directly or through the checked table target. The outgoing caller and original continuation remain in place across an arbitrary number of transfers.
+
+The simpler ABI condition of requiring every individual edge to fit its immediate predecessor's natural incoming area would reject private narrow-to-wide transfers. The whole-module maximum supports those common Scheme transitions. Reserving more words for unrelated chains in the same module is a potential cost. A per-component analysis is a later refinement if that cost appears in measurements.
+
+### Evidence
+
+The [four-way paired run](../sources/tail-jump.jsonl) rebuilt all variants from the GC-enabled Scheme compiler. All transfer-heavy workloads eliminated request allocation and ran faster than the finite ordinary-call control. The no-transfer case had overlapping ranges. The [planner tests](https://github.com/go-go-golems/compiler-toolkit/blob/main/packages/backend/test/tail-plan.test.ts) exercise the public-entry and exported-table exclusions separately on both register layouts. The [driver tests](https://github.com/go-go-golems/compiler-toolkit/blob/main/packages/run/test/tail.test.ts) check semantic results, including stack arguments, imported vectors, nested calls, reentry and traps.

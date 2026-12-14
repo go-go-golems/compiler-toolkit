@@ -204,6 +204,9 @@ export const OPS: Record<string, OpDesc> = {
   brf: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // float compare a, b
   bro: { args: '*', attrs: { w: 'int', o: 'str', imm: 'int?' }, cls: null, terminator: true }, // ovf's operation; jo then
   brinb: { args: '*', attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, terminator: true }, // address + end <= memory size: then
+  tailjmp: { args: '*', attrs: { sym: 'str' }, cls: null, terminator: true },
+  tailjmpr: { args: '*', attrs: { table: 'int', sig: 'int' }, cls: null, terminator: true },
+  tailarg: { args: 1, attrs: { k: 'int', words: 'int' }, cls: null, effect: true },
   trapc: { args: 0, attrs: { code: 'int' }, cls: null, terminator: true }, // trap with a code
 };
 

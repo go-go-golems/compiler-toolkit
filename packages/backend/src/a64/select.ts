@@ -115,7 +115,7 @@ export const resultWords = (ts: readonly string[]): number => ts.reduce((n, t) =
 const resKind = (t: FuncType): string => (t.results.length === 0 ? '' : t.results.length > 1 ? 'm' : clsOfType(t.results[0]));
 
 /** the argument copies of a call (stack arguments stored first, then the registers); `index`: call_indirect's */
-function callArgs(b: B, args: V[], t: FuncType, index?: V): V[] {
+function callArgs(b: B, args: V[], t: FuncType, index?: V, tail = false): V[] {
   const regs: [V, string][] = [];
   let gi = 0,
     vi = 0,
@@ -125,6 +125,7 @@ function callArgs(b: B, args: V[], t: FuncType, index?: V): V[] {
     const cls = clsOfType(ty);
     if (cls === 'g' && gi < INT_ARGS.length) regs.push([args[i], INT_ARGS[gi++]]);
     else if (cls === 'v' && vi < FLOAT_ARGS.length) regs.push([args[i], FLOAT_ARGS[vi++]]);
+    else if (tail) { b.tailarg(args[i], { k, words: wordsOf(ty) }); k += wordsOf(ty); }
     else if (ty === 'v128') b.voutarg(args[i], { k: (k += 2) - 2 });
     else b.outarg(args[i], { k: k++ });
   });
@@ -277,7 +278,14 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
     const cases: number[] = v.attrs.cases;
     b.switch(args[0], cases.map((k, i) => [k, es[i]]), es[es.length - 1]);
   });
-  op('ret', (v, b, args) => void b.ret(...args));
+  // Mid tail transfers precede a placeholder return. Emit a single machine
+  // terminator there so the argument registers are live up to the jump.
+  const transfers = new Map<object, (b: B) => void>();
+  op('ret', (v, b, args) => {
+    const transfer = transfers.get(v.block!);
+    if (transfer) transfer(b);
+    else b.ret(...args);
+  });
   op('unreachable', (v, b) => void b.trapc({ code: TRAP.unreachable }));
 
   // ------------------------------------------------------------------ constants
@@ -542,6 +550,10 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   };
   op('tail.call', (v, b, args) => {
     const func = v.attrs.func;
+    if (ctx.entries.jumps) {
+      transfers.set(v.block!, out => out.tailjmp(...callArgs(out, args, meta.funcTypes[func], undefined, true), { sym: ctx.sym(func) }));
+      return;
+    }
     const sym = ctx.entries.direct(v.fn.meta.index as number, func);
     const adapter = sym ? b.symaddr({ sym }) : imm32(b, 0);
     const slots = rtcall(b, 'ctkw_tail_direct', [imm32(b, func), adapter], 'g')!;
@@ -549,6 +561,10 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   });
   op('tail.call_indirect', (v, b, args) => {
     const { sig, table } = v.attrs;
+    if (ctx.entries.jumps) {
+      transfers.set(v.block!, out => out.tailjmpr(...callArgs(out, args.slice(0, -1), meta.types[sig], args[args.length - 1], true), { sig, table }));
+      return;
+    }
     const adapter = b.symaddr({ sym: ctx.entries.indirect(v.fn.meta.index as number, sig) });
     const slots = rtcall(b, 'ctkw_tail_indirect', [imm32(b, table), imm32(b, sig), args[args.length - 1], adapter], 'g')!;
     tailArgs(b, slots, args.slice(0, -1), meta.types[sig].params);
@@ -623,7 +639,10 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   return {
     run(mod: ModuleOf<MidIR>): Module<any> {
       const out = L.run(mod) as Module<any>;
-      for (const f of out.fns) finishFunction(f, mod.fn(f.name));
+      for (const f of out.fns) {
+        finishFunction(f, mod.fn(f.name));
+        f.meta.tailBytes = ctx.entries.outgoing.get(f.meta.index as number) ?? 0;
+      }
       out.apply(tk.std.dce);
       if (fold) {
         out.apply(shareAddresses);

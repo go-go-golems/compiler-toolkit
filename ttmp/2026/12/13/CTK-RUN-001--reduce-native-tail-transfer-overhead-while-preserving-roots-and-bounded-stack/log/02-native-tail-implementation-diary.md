@@ -117,3 +117,53 @@ Review `prepare_tail`, `discard_tail_frames`, `ctkw_tail_invoke` and `ctkw_call`
 ### Technical details
 
 Ran `bash ttmp/2026/12/13/CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/scripts/prepare.sh` to materialize temporary baseline C and an ordinary-call variant. Linked the ticket gate and submitted `OUT=ttmp/2026/12/13/CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/sources tools/bench/uu.sh tail-pool` as r5748. Timed hosts use uninstrumented libraries. One-shot diagnostic builds count requests and allocations independently.
+
+## Step 3. Select checked native jumps for closed tail chains
+
+The first timing run confirmed that spare buffers leave a substantial cost per transfer. Added a complete-module proof for sibling transfers. The same plan applies to both native targets and leaves the driver in charge of ineligible modules.
+
+### Prompt Context
+
+Continue the request in Step 1. The coordinator additionally asked about external callers, exported tables and preserving the checked indirect path.
+
+### What I did
+
+Added `NativeEntries.planJumps`, reserved a private argument area at ordinary call sites, and lowered eligible tail-plus-return pairs to native terminators using each target's existing argument register assignment. Factored indirect target checks out of ordinary calls and reused them for tail jumps. Added nine-integer, ninth-vector, imported multi-result, invalid index, wrong type, null element and external-visibility tests.
+
+### Why
+
+An arbitrary jump to a public driver wrapper could build a new driver on every cycle. The proof selects the entire chain together, preserves all callee saves and keeps every nonlocal path on the runtime driver.
+
+### What worked
+
+`npm run -s gate -- test --here --base d13863c --suites run/tail,typecheck/packages/backend,typecheck/packages/run` passed. `npm run -s gate -- test --here --base d13863c --suites run/tail-counts` confirmed no native requests in the jump variant. `OUT=ttmp/2026/12/13/CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/sources tools/bench/uu.sh tail-jump` passed as r5751 with all answers checked against Guile. The full local package test and typecheck request passed 8 run tests and 31 backend tests in each mode.
+
+### What didn't work
+
+For a controlled fault I replaced the active-root scan's starting pointer with NULL and ran `npm run -s gate -- test --here --base d13863c --suites test/packages/run`. Both modes failed at `tail-driver.c:65` with `Assertion ‘retained_count == 1 && (uintptr_t)retained_exceptions == slots[2]’ failed`. See `sources/fault-excerpt.txt`. Restored the exact driver committed in `f9c3279` before running the final tests.
+
+### What I learned
+
+On the Chapter 5 compiler the pool reduced 6,079 allocations to 18. Eliminating the requests also removed the marshalled entries. In r5751 medians were 566.89 µs original, 483.68 µs pooled, 198.15 µs jumps and 204.41 µs finite control.
+
+### What was tricky to build
+
+The indirect target register must survive restoring the old frame. x64 uses rax and AArch64 x9. On x64 a shrink-wrapped frame must exist when a stack argument is written. Treat the new store as frame-dependent.
+
+### What warrants a second pair of eyes
+
+Review the exclusion of narrow exported entries, referenced functions, and externally accessible tables. The planner test exercises both register counts. Calls through mutable tables continue to use the driver.
+
+### What should be done in the future
+
+Inspect the dual-host checkpoint and independent PR gate before attributing a full shared pass to the change.
+
+### Code review instructions
+
+Follow the proof in the design doc, then compare the new terminal instructions in both selectors and emitters. The final local command was `npm run -s gate -- test --here --base d13863c --suites test/packages/run,test/packages/backend,typecheck/packages/backend,typecheck/packages/run`.
+
+### Technical details
+
+The ticket's `scripts/prepare.sh` reconstructs the temporary d13863c runtime and finite-control variant for a repeat. Removed both generated inputs and unlinked the ticket suite before `npm run -s gate -- plan checkpoint --base d13863c`. Submitted all 46 demands in tmux using `npm run -s gate -- checkpoint --base d13863c --no-supersede --detach`.
+
+The checkpoint submitted successfully as `r5763`, 2,179 items across both hosts on tree `5f92a1f53aaf310b`. The recorded estimate was about one hour. Trimmed trailing spaces from the two machine-state text files. The JSON samples are unmodified.

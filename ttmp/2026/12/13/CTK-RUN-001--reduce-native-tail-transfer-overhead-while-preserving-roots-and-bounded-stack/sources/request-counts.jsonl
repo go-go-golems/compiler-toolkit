@@ -1,0 +1,16 @@
+{"name":"fib","variant":"base","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":86}
+{"name":"fib","variant":"pool","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":86}
+{"name":"fib","variant":"jump","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}
+{"name":"fib","variant":"ordinary","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}
+{"name":"prime-stream","variant":"base","stats":{"allocs":300,"requests":300,"words":895,"direct":181,"indirect":119,"peak":15,"largest":6,"growth":0},"calls":101}
+{"name":"prime-stream","variant":"pool","stats":{"allocs":30,"requests":300,"words":895,"direct":181,"indirect":119,"peak":15,"largest":6,"growth":15},"calls":101}
+{"name":"prime-stream","variant":"jump","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}
+{"name":"prime-stream","variant":"ordinary","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}
+{"name":"metacircular","variant":"base","stats":{"allocs":551,"requests":551,"words":2441,"direct":471,"indirect":80,"peak":9,"largest":11,"growth":0},"calls":201}
+{"name":"metacircular","variant":"pool","stats":{"allocs":25,"requests":551,"words":2441,"direct":471,"indirect":80,"peak":9,"largest":11,"growth":16},"calls":201}
+{"name":"metacircular","variant":"jump","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}
+{"name":"metacircular","variant":"ordinary","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}
+{"name":"compile-factorial","variant":"base","stats":{"allocs":6079,"requests":6079,"words":41133,"direct":2627,"indirect":3452,"peak":11,"largest":10,"growth":0},"calls":410}
+{"name":"compile-factorial","variant":"pool","stats":{"allocs":18,"requests":6079,"words":41133,"direct":2627,"indirect":3452,"peak":11,"largest":10,"growth":7},"calls":410}
+{"name":"compile-factorial","variant":"jump","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}
+{"name":"compile-factorial","variant":"ordinary","stats":{"allocs":0,"requests":0,"words":0,"direct":0,"indirect":0,"peak":0,"largest":0,"growth":0},"calls":0}

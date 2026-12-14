@@ -708,3 +708,109 @@ Read sources/handoffs.txt and sources/public-api.txt before comparing the earlie
 ### Technical details
 
 `npm run -s gate -- test --here --base 1aa481b --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench` and `npm run -s gate -- test --here --base 1aa481b --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate`. The JS results in r5385 include all 17 benchmark and 11 program comparisons in each listed mode.
+
+## Step 16. Merge consolidation and the Common Lisp inventory
+
+The implementation review and the two code workstreams now have separate branches. The time-consuming remote checks retain their own tmux clients.
+
+### Prompt Context
+
+“merge all PRs as they go and you think is reasonable”
+
+### What I did
+
+Opened #110 at 243340e and merged it as d244af5. The roadmap report was pushed to go-go-parc in 8f83d13. Opened #112 at c2fd0f8 and merged it as 5b1d2ad. Verified each merge as an ancestor of origin/main and advanced the local checkout by fast-forward.
+
+### Why
+
+The user wants to integrate finished work while repeated cross-host checks run. Verified local behavior and looked for review findings before merging.
+
+### What worked
+
+The #110 planner reported zero demands. The CL full inventory and 91 tests per checks mode passed on x64 in the final local run. The CL-004 and CL-005 reports were pushed as 2f708b4 and fcece53. No outstanding review threads on either PR at merge.
+
+### What didn't work
+
+The first `npm run -s gate -- plan checkpoint --base origin/main` for #110 failed at `git -C /tmp/ctk-landing-notes add -A` with `error: unable to create temporary file: Read-only file system`. Running the same planner with permission to create the Git snapshot succeeded.
+
+### What I learned
+
+The Common Lisp inventory distinguishes 232 directly matched original bodies, 17 matches depending on specialized helpers, one unverified printed acceptance and 21,579 source refusals. The 97-form index is syntactic evidence.
+
+### What was tricky to build
+
+The restored HyperSpec lives in the primary checkout. Used its symbol map to resolve all 97 local reference links from the isolated CL worktree.
+
+### What warrants a second pair of eyes
+
+The Scheme PR review found an unused variadic procedure whose rest argument was missing. See 763ce9-j2 and fix f1d8ecf. The review thread was resolved after the regression passed.
+
+### What should be done in the future
+
+Collect the corrected Scheme gate r5672, the CL gate r5668, the timing lane r5651 and the full JS selection r5572.
+
+### Code review instructions
+
+Compare the per-name ledger to the HyperSpec index in CTK-COVERAGE-001. The three CTK fixtures for 32 missing operations are separate from ANSI successes.
+
+### Technical details
+
+The final CL checkpoint was `npm run -s gate -- checkpoint --base origin/main --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede --detach`. Its pre-selector predecessor was r5659. The JS deadline change is still a ticket-only setting.
+
+### Review and integration of the Scheme branch
+
+I pushed the corrected local evidence as `210442f` and updated #111 with its 82 cases per mode and the corrected r5672 submission. The local run passed 15/15. I verified that the reviewed head matched `210442f50f68dfbb52b3e63ecac05bed0eeceacc` and there were no unresolved current review findings. Merged as `05f5e6a` and fast-forwarded both main and the documentation branch. A repository query for open PRs returned an empty result after these merges. The subsequent documentation work records any delayed scheduler results separately.
+
+### Completed distributed receipts
+
+After `e4ff457` the CL r5668 checkpoint completed on tree `5119e9d689641575`. The earlier CL r5659 finished 17/17, with 88 tests per mode per host. The new 17/17 includes all 91 tests per mode on uu and bling plus successful typechecking. The CTK-CL-005 sources contain r5659.txt and CTK-COVERAGE-001 contains cl-r5668.txt. The original Chibi baseline r5559 and full implementation r5568 also passed on both hosts. CTK-SCHEME-004 now has its final integration task checked and both tickets have their receipts.
+
+`docmgr doctor --ticket CTK-SCHEME-004` reported `unknown topics value(s): frontend (3 docs)`. I registered this existing topic in ttmp/vocabulary.yaml with `docmgr vocab add --category topics --slug frontend --description 'Compiler frontends, source language semantics and translation to intermediate representations'`. Repeating the doctor command returned `All checks passed`.
+
+## Step 17. Close the roadmap with the final JavaScript and Scheme checks
+
+The final merged-code observations for this review have returned. The three feature PRs are merged, and the last documentation update consolidates the receipts and the follow-up design.
+
+### Prompt Context
+
+“merge all PRs as they go and you think is reasonable”
+
+### What I did
+
+Saved the r5572 and r5672 verdicts. Updated the roadmap, closed the parent task etgt and revised the published reports for JavaScript, Common Lisp and Scheme.
+
+### Why
+
+The longer JS selection completes the evidence missing from the two timeout receipts. Cross-host Scheme checks must include the variadic fix.
+
+### What worked
+
+`npm run -s gate -- wait r5572` exited 0 in 117:43 on 18d8309cdfd4de0f. All 220 items ran on x64. Checks off passed 769 and checks on passed 662 with 14 skipped. `npm run -s gate -- wait r5672` exited 0 on 52b531958eb3b604 after 78:04 with 25 of 25, including 82 Scheme cases per mode on each host.
+
+### What didn't work
+
+The earlier broad r5385 remains failed. Its unrelated C and JVM repair selection r5544 is separate from the successful JS and language selections. The controlled Scheme timing also showed a regression in three of four examples.
+
+### What I learned
+
+A verified smaller program can still take longer. In r5694 the SICP compiler example took 487.06 microseconds against 189.46 before the change. The dynamic profile counted 6,079 tail transfers.
+
+### What was tricky to build
+
+The scheduler reports provisional items before the job exits. I waited for the actual ledger before counting either request as passed.
+
+### What warrants a second pair of eyes
+
+The negative timing result is reproducible. The proposed CTK-RUN-001 runtime experiment has not been implemented. No claim of all-target or full-language conformance follows from the scoped checks.
+
+### What should be done in the future
+
+Keep the native runtime work separate. Return to CTK-COVERAGE-001 for broader per-language reference mapping.
+
+### Code review instructions
+
+Review the new entries at the top of ROADMAP.md, then open the ticket-specific receipts. The first implementation checkpoints and the earlier failure evidence remain for historical comparison.
+
+### Technical details
+
+e4ff457 and e36f74b record the previous merges and remote receipts. b0a3494 and 49061b8 record the performance study. The go-go-parc update was committed and pushed at 94c137f8d0f7ad8caeb16b23bec72d7e4ae3a378. The remote main ref matched.

@@ -20,13 +20,29 @@ WhenToUse: "Read first after a context reset or before changing a shared boundar
 
 Read the [parent design](design-doc/01-component-boundaries-and-migration-decisions.md) for interface decisions and [parent tasks](tasks.md) for integration progress. For any row below, open its design, then use its sibling `tasks.md` and latest `log/` entry to determine the next action. Recheck the actual tree, especially when several tickets have landed since this snapshot.
 
+## Latest integration at 05f5e6a
+
+- [#110](https://github.com/go-go-golems/compiler-toolkit/pull/110) consolidated the ten workstreams and the [JS coverage audit](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/sources/test262.md). The companion report in go-go-parc is `CTK-ROADMAP-001` at `8f83d13`.
+- [#112](https://github.com/go-go-golems/compiler-toolkit/pull/112) classified all 21,829 registered ANSI cases, then added immutable cons cells, quoted data and list operations. The [per-name transition report](../CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/sources/transitions.json) records 146 retained and 86 new direct observations. Seventeen additional matches use helper definitions. The [HyperSpec index](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/sources/cl-reference.md) distinguishes syntax from execution and documents the separate local probes. [The local run](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/sources/cl-forms.txt) passed all 91 workspace tests per mode, the full inventory and typechecking. [r5668](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/sources/cl-r5668.txt) confirmed 91 per mode on x64 and AArch64.
+- [#111](https://github.com/go-go-golems/compiler-toolkit/pull/111) replaced the Scheme dispatcher with direct calls, self-loop edges and typed table calls. [CTK-SCHEME-006](../CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/index.md) measures 48.2% less dynamic arena allocation and 27.4% fewer Wasm bytes across 55 SICP programs. [The final local run](../CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources/variadic.txt) passed all 82 cases per mode after the unused variadic initializer repair. This includes the 1,240 Chibi observations both in isolation and in one program. [r5672](../CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources/r5672.txt) confirmed 82 tests in each mode on x64 and AArch64.
+
+[The full merged x64 JS request](sources/js-r5572.txt) completed all 220 scheduled items on uu in 117:43. The tests reported 769 passes with checks off and 662 with checks on, with 14 skips in the latter mode. The earlier timeouts and earlier two-host checks below describe separate snapshots.
+
+### Follow-up work
+
+- [CTK-RUN-001](../CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/index.md) examines a native tail-transfer regression. On the same uu lane the SICP compiler example took 189.46 microseconds with the original dispatcher and 487.06 microseconds with specialized functions. The diagnostic ordinary-call version took 126.59 microseconds but cannot provide proper tail recursion. See the [interleaved results](../CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources/scm-paired.jsonl).
+
+- Investigate JS register allocation cost on the Acorn and React fixtures. These measurements describe the current cost and do not establish a regression.
+- Keep Common Lisp, JVM and eBPF expansion separate from the consolidation. Among original single-hint ANSI candidates, 348 string and character cases now exceed the 303 remaining list cases.
+- Keep the underlying reference and coverage data in [CTK-COVERAGE-001](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/index.md). Historical counts below refer to earlier snapshots.
+
 ## Integrated tree at 5490a1b
 
 The [integration review](sources/integration-review.md) traces the ten workstreams through their current code, test clients and measurements. JS, Typed, the C and JS workbench adapters, Mid program execution and sequential Elixir are merged. The RTQ experiment selected direct Mid for Elixir. Use the review and current tasks before acting on the historical baseline below.
 
 - [Chibi](../CTK-SCHEME-005--implement-r7rs-small-scheme-through-the-complete-chibi-suite/index.md) matches all 1,240 observations in both local modes, in isolation and in one original-source Mid program. The separate [textbook run](../CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/index.md) compares 55 selected SICP programs on Mid, Wasm and native x64 with Guile.
 - [Common Lisp](../CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/index.md) matched SBCL on 127 original expressions, including the original 24 translations. The 21,829-name inventory is a separate count.
-- [r5182](sources/js-r5182.txt) and [r5175](sources/js-r5175.txt) timed out in x64 JS. The [merged-tree request](sources/js-integrated.txt) tracks all 220 x64 JS items. Review its verdict independently of the earlier runs. The [ticket-only configuration](gate/68-js-timeout.ts) preserves the test selection and requirements.
+- [r5182](sources/js-r5182.txt) and [r5175](sources/js-r5175.txt) timed out in x64 JS. The [merged-tree request](sources/js-integrated.txt) subsequently [passed all 220 x64 JS items](sources/js-r5572.txt). The [ticket-only configuration](gate/68-js-timeout.ts) preserves the test selection and requirements.
 - Scheme's remote checkpoint r5568 and the broad compiler checks are independent of these JS results. Follow the [integration diary](log/01-roadmap-diary.md) for scope and gate IDs.
 
 ### Final integration evidence

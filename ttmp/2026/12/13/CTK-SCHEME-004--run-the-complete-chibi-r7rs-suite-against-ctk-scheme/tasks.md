@@ -9,4 +9,4 @@
 
 ## Integration
 
-- [ ] Record the remote checkpoint r5559 verdict in the integration diary.
+- [x] Record the remote checkpoint r5559 verdict in the integration diary.

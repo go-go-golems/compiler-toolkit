@@ -1,7 +1,7 @@
 ---
 Title: Composable compilers and Elixir
 Ticket: CTK-ROADMAP-001
-Status: active
+Status: complete
 Topics:
     - tooling
     - js
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Separate language decisions from reusable compiler mechanisms and verify the boundaries with JS, Typed and Elixir."
-LastUpdated: 2026-12-13T10:29:25.527848692-05:00
-WhatFor: "Separate language decisions from reusable compiler mechanisms and verify the boundaries with JS, Typed and Elixir."
-WhenToUse: "Start with the roadmap, then begin the experiments, both JS extractions and the JS workbench prototype."
+Summary: Separate language decisions from reusable compiler mechanisms and verify the boundaries with JS, Typed and Elixir.
+LastUpdated: 2026-12-13T22:55:53.691343655-05:00
+WhatFor: Separate language decisions from reusable compiler mechanisms and verify the boundaries with JS, Typed and Elixir.
+WhenToUse: Start with the latest integration evidence, then follow the ten workstreams into the designs and implementation diaries.
 ---
 
 # Composable compilers and Elixir
@@ -22,6 +22,6 @@ WhenToUse: "Start with the roadmap, then begin the experiments, both JS extracti
 
 Separate language decisions from reusable compiler mechanisms and verify the boundaries with JS, Typed and Elixir.
 
-## Current work
+## Integration results
 
-Read the [first implementation checkpoint](ROADMAP.md#first-implementation-checkpoint--2026-12-13) and [parent design](design-doc/01-component-boundaries-and-migration-decisions.md). Review the JS integration before starting the two compiler extractions.
+The ten workstreams are merged. Read the [integration summary](ROADMAP.md#latest-integration-at-05f5e6a), [code review](sources/integration-review.md) and [parent design](design-doc/01-component-boundaries-and-migration-decisions.md). The [x64 JavaScript rerun](sources/js-r5572.txt) completed 220 of 220 items. The [native transfer follow-up](../CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/index.md) records a measured cost in Scheme, Elixir and Wasm's shared runtime. The timing evidence comes from Scheme only.

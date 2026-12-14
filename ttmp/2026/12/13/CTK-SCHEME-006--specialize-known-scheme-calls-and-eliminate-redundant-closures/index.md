@@ -1,7 +1,7 @@
 ---
 Title: Specialize known Scheme calls and eliminate redundant closures
 Ticket: CTK-SCHEME-006
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-13T21:00:43.007375788-05:00
+LastUpdated: 2026-12-13T22:19:31.678342176-05:00
 WhatFor: ""
 WhenToUse: ""
 ---
@@ -54,4 +54,19 @@ Use `802c1f9` for the baseline. The later probe also imports `planCalls` to reco
 
 ## Review rerun
 
-The [corrected selection](sources/variadic.txt) passed 15/15 locally, including 82 tests per checks mode, all 1,240 Chibi events in isolation and in one program, the SICP comparisons and typechecking. The [remote submission](sources/final-submit.txt) is r5672.
+The [corrected selection](sources/variadic.txt) passed 15/15 locally, including 82 tests per checks mode, all 1,240 Chibi events in isolation and in one program, the SICP comparisons and typechecking. The [remote submission](sources/final-submit.txt) [passed all 25 items](sources/r5672.txt) with 82 tests in each checks mode on x64 and AArch64. The earlier [r5655 receipt](sources/r5655.txt) covers the 81-case version.
+
+## Native performance
+
+The independent runs [r5578](sources/scm-before.jsonl) and [r5651](sources/scm-after.jsonl) revealed a regression. The [interleaved comparison](sources/scm-paired.jsonl) r5694 repeated the original, specialized and ordinary-call variants on one reserved uu CPU. Values are median microseconds per invocation. Dynamic Mid counts come from the separate [block profile](sources/transfers.jsonl).
+
+| Program | Original µs | Specialized µs | Change | Ordinary-call control µs | Direct tails | Indirect tails |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| fib | 12.24 | 11.64 | −5.0% | 11.49 | 0 | 0 |
+| prime-stream | 21.16 | 35.69 | +68.7% | 16.89 | 181 | 119 |
+| metacircular | 21.59 | 43.77 | +102.8% | 14.99 | 471 | 80 |
+| compile-factorial | 189.46 | 487.06 | +157.1% | 126.59 | 2,627 | 3,452 |
+
+The ordinary-call control loses proper tail recursion. It is only a diagnostic on these four finite inputs. For the [full explanation and runtime work](../CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/index.md), see CTK-RUN-001. The Scheme deep dive is in go-go-parc at `89f8f1f`.
+
+For the three-variant experiment, use a fresh disposable worktree. Before the timing command above run `bash ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/scripts/prepare-comparison.sh`. The script extracts the old expander and lowerer from `802c1f9` and builds a diagnostic source file under `scripts/variants` for the timing snapshot. Leave those generated files out of commits. Without that directory the timing script measures the current compiler alone. Each round checks all answers, rotates the order and uses the same batch length for every variant of a program.

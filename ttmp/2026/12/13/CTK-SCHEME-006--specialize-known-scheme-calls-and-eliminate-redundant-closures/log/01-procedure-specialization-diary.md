@@ -219,3 +219,103 @@ The corrected local request is `npm run -s gate -- test --here --base 5490a1b --
 “merge all PRs as they go and you think is reasonable”
 
 The corrected compiler in `f1d8ecf` passed all 15 items on tree `76bacd4c8151a167`. Job `e858d2-j2` reported 82 tests per mode including all Chibi sections and 1,240 events twice on the complete program. The Guile, Mid, Wasm and x64 comparison passed in `e858d2-j4`. The calls probe passed in `e858d2-j5`. I resolved the variadic review after both source probes passed. The final `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` is r5672 and includes the changed source and test on tree `52b531958eb3b604`. Keep the cross-host verdict separate from the successful local decision. The uu timing run is still waiting for capacity.
+
+## Step 5. Investigate the difference between allocation savings and native execution cost
+
+The results of timing r5651 arrived after #111 merged. The shrinking Scheme arena does not account for native host allocations. I inspected the implementation of tail transfers and added an interleaved comparison for the same finite inputs.
+
+### Prompt Context
+
+Measure the approved Scheme optimization. The user also asked to merge PRs as they become reasonable. #111 is on main as 05f5e6a.
+
+### What I did
+
+Saved r5655 and the r5651 results. Calculated median microseconds per invocation as 1000 times the median elapsed milliseconds divided by the batch count. Used the existing profileMid block counters to measure dynamic calls. Built an optional timing comparison using temporary sources recovered from 802c1f9 and a diagnostic ordinary-call variant.
+
+### Why
+
+The timing process recorded more activity on sibling CPUs than in the baseline. The comparison runs the same four binaries per implementation on one reserved lane, rotating the order of the variants. An ordinary-call control tests the cost of the runtime transfer path. It cannot replace proper tail calls.
+
+### What worked
+
+The scoped `npm run -s gate -- test --here --base 5490a1b --suites scheme/calls` passed in e7417a-j2. Each profiled program returned its previous result and stayed below the counter region. The four programs executed 0, 300, 551 and 6,079 direct plus indirect tail instructions respectively. Other calls include allocation helpers.
+
+### What didn't work
+
+The independent timing of 1f643dc showed increases of 71.3%, 99.6% and 179.8% for prime-stream, metacircular and compile-factorial. fib was 3.2% faster. `bash -n ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/scripts/prepare-comparison.sh` initially gave `line 15: unexpected EOF while looking for matching \"`. Corrected the quoted sed expression and checked the emitted invoke line. `rg ... packages/run/src/index.ts` reported `No such file or directory (os error 2)`. The instrumentation belongs to packages/mid/src/instrument/profile.ts.
+
+### What I learned
+
+Native prepare_tail uses calloc for the request and slots. The driver invokes an array entry and frees requests during transfer or return. These allocations are not charged to Scheme's arena.
+
+### What was tricky to build
+
+Reserve the high-water memory size observed during uninstrumented execution before placing profile counters. Otherwise a program growing beyond the initial arena could overwrite them.
+
+### What warrants a second pair of eyes
+
+A block counter measures dynamic Mid transfers. It cannot isolate the fraction spent inside calloc. The diagnostic control also loses the entry wrapper and slot marshalling.
+
+### What should be done in the future
+
+Collect timing r5694 before recommending a runtime change. Preserve the proper tail behavior of production code.
+
+### Code review instructions
+
+Read packages/run/src/native/runtime.c around prepare_tail and ctkw_tail_invoke and packages/backend/src/x64/module.ts around tailEntry. The generated comparison sources are not tracked and are never used in application compilation.
+
+### Technical details
+
+`bash ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/scripts/prepare-comparison.sh` followed by `OUT=ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources tools/bench/uu.sh scm-paired` on the disposable Scheme worktree. The three rounds rotate order, use one common batch size per input and check every answer.
+
+## Step 6. Compare all three variants on the same native lane and publish the results
+
+The interleaved timing r5694 confirmed that fewer Scheme allocations did not imply lower end-to-end native cost. The companion runtime investigation is CTK-RUN-001.
+
+### Prompt Context
+
+Complete the measurement, report publication and diary after the optimistic merge.
+
+### What I did
+
+Preserved raw timing data, checked every answer against Guile and computed medians normalized by the common batch length per program. Wrote the textbook report and the shared runtime investigation.
+
+### Why
+
+The earlier independent samples had different host occupancy. Rotating the execution order in one job is a stronger comparison.
+
+### What worked
+
+Timing r5694 passed. Original versus specialized medians in microseconds were 12.24 and 11.64, 21.16 and 35.69, 21.59 and 43.77, and 189.46 and 487.06. The project report in go-go-parc was pushed and verified as 89f8f1f.
+
+### What didn't work
+
+Three examples took longer. The ordinary-call control reduced the compiler example to 126.59 microseconds while losing the stack guarantee. It stays outside production.
+
+### What I learned
+
+The transfer cost includes the entry wrapper, slot shuffling, request management, dispatch and return. The counters cannot identify one as the sole cause.
+
+### What was tricky to build
+
+The generated comparison files existed only in the disposable snapshot. Commit the reproducible preparation script, not a second lowering implementation.
+
+### What warrants a second pair of eyes
+
+The first four-program run preceded the variadic fix. The paired comparison uses the corrected compiler, and the earlier diagnostic showed no difference in the 55 measured allocation and module sizes.
+
+### What should be done in the future
+
+Use CTK-RUN-001 for the shared runtime experiment. The implementation remains an independent work item.
+
+### Code review instructions
+
+Read the table in index.md, then compare the individual ms arrays and n in sources/scm-paired.jsonl. The three medians rotate order across the timed batches.
+
+### Technical details
+
+Commits 210442f and 05f5e6a carry the final implementation evidence and merge. Commit b0a3494 records the profiling and timing scripts. The remote checkpoint of the preceding 81-case version passed 25/25 as r5655. The corrected tree is r5672.
+
+### Final distributed result
+
+`npm run -s gate -- wait r5672` exited 0 after 78:04. All 25 items passed on tree `52b531958eb3b604`. Both uu and bling ran 82 cases in each checks mode. Typechecking passed on uu. The go-go-parc report now includes these counts in `94c137f`. Commit `49061b8` records the controlled timing, the result interpretation and the independent shared runtime follow-up.

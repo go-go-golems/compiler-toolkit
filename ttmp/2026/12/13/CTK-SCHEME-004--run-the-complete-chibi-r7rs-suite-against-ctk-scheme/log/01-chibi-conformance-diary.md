@@ -264,3 +264,51 @@ Compare the regenerated TSV and the dashboard's new rejection analysis.
 ### Technical details
 
 The table remains 263/10/964/3. Remote checkpoint r5559 tracks the pre-audit tree.
+
+## Step 6. Close the original Chibi baseline after the cross-host checkpoint
+
+The initial baseline and the later all-passing implementation have both returned their distributed verdicts.
+
+### Prompt Context
+
+Record the outstanding r5559 verdict and keep the checkpoint provenance visible.
+
+### What I did
+
+Saved the completed r5559 receipt from the Scheme worktree and r5568 from the subsequent implementation. Updated both ticket records.
+
+### Why
+
+The first ticket classified gaps. Its gate validated that accounting even when the compiler still rejected input.
+
+### What worked
+
+r5559 passed all 21 items on 578cf5d653998537 with 47 cases per mode per architecture. r5568 passed 21 of 21 on e6666c58f241088d with 74 cases per mode per architecture.
+
+### What didn't work
+
+No assertion failures in either completed request. The earlier wait lasted 136:50. The later request took 69:56.
+
+### What I learned
+
+A passing baseline does not imply that every Chibi observation passed. CTK-SCHEME-005 established the full match.
+
+### What was tricky to build
+
+Keep the 47 and 74 test totals separate from the 1,240 distinct reference observations.
+
+### What warrants a second pair of eyes
+
+Read the Chibi comparator and the whole-file checks together before changing what counts as a pass.
+
+### What should be done in the future
+
+Record the optimized Scheme r5672 verdict in CTK-SCHEME-006.
+
+### Code review instructions
+
+Compare sources/r5559.txt with the linked successor's sources/r5568.txt.
+
+### Technical details
+
+Both `npm run -s gate -- wait r5559` and `npm run -s gate -- wait r5568` returned exit 0.

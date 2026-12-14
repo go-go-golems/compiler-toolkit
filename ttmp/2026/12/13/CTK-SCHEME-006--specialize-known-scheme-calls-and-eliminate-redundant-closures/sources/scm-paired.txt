@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 77-scheme-calls.local.ts -> ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/gate/77-scheme-calls.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/scm-paired for ctk-sicp on tree 95210d4cc07f446f (HEAD 210442f + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 95210d4cc07f446f in 11.0 s
+submitted r5694: timing timing/scm-paired: 1 items, expected about 3 min (measured times)
+[1:07] r5694: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[2:01] r5694: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[3:00] r5694: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  timing timing/scm-paired (r5694) on tree 95210d4cc07f446f after 3:30: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config c3c145861114; this checkout is tree c9add96afb150703)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j5695: at its start 12 cores of other work (j5573 test/apps/js; j5567 test/apps/js; j5605 test/apps/js), load 22.39 21.56 20.88
+timed job j5695: at its end 12 cores of other work (j5573 test/apps/js; j5567 test/apps/js; j5605 test/apps/js), load 20.79 21.20 20.80
+results: /tmp/ctk-sicp/ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources/scm-paired.jsonl, scm-paired.state.txt
+exit=0

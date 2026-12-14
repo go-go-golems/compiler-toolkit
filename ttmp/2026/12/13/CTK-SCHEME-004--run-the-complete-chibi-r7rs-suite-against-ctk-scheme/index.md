@@ -1,7 +1,7 @@
 ---
 Title: Run the complete Chibi R7RS suite against CTK Scheme
 Ticket: CTK-SCHEME-004
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
@@ -10,8 +10,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Full Chibi baseline on Mid, 263 matches in 1240 reference assertions"
-LastUpdated: 2026-12-13T19:09:12.14627049-05:00
+Summary: Full Chibi baseline on Mid, 263 matches in 1240 reference assertions
+LastUpdated: 2026-12-13T21:50:19.633472728-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

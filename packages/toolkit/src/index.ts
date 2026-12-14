@@ -83,7 +83,7 @@ export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
 export type { Lowering, LowerCase } from './lower.ts';
 export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';
 export type { Replay, ReplayOptions, ReplayPlan, ReplayStep, ReplayResult } from './replay.ts';
-export type { StageGraph } from './stages.ts';
+export type { StageGraph, Stage } from './stages.ts';
 export type { Dominators, Loop, Loops, DepthFirst } from './std/graph.ts';
 export type { Liveness, LivenessOptions } from './std/liveness.ts';
 export type { Problem, Solution } from './std/dataflow.ts';

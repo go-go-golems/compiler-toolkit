@@ -263,3 +263,52 @@ The largest local batch was the existing checks-on Chibi suite at 703.8 s, inclu
 ### Remaining requirements and next action
 
 Shared r5597 is waiting for its x64 Scheme test job and r5653 is awaiting the calibrated timing slot. The parent will run the shared checkpoint.
+
+## Step 6 — Reproduce the entire comparison on both shared hosts
+
+Remote request r5597 passed on the same exact tree on both architectures. All 25 items ran. The elapsed time of 23:34 starts at submission and includes the queue.
+
+### Prompt Context
+
+See Step 1. The parent is responsible for the checkpoint on the combined work. My request exercises both architectures of the Scheme suite and the TypeScript check.
+
+### What I did
+
+- Committed the arm64 and independent x64 captures in `070285a`.
+- Ran `npm run -s gate -- log r5597 test/apps/scheme@x64 --tail 2000` and piped the log through `bash "$T"/scripts/04-evidence.sh` for the corresponding uu evidence. I appended the Gate summary to `sources/chibi-results.txt`.
+
+### Why
+
+The two shared hosts exercise the same source and test set. Their results can reveal behavior specific to the supporting platform.
+
+### What worked
+
+Both compiled routes observed all 1,240 Chibi results in order on both hosts and in both modes. Scheme passed 80 tests per mode per host. The uu typecheck succeeded. The new test file ran in 35.0 s and 102.9 s on uu with checks off and on respectively. The corresponding bling times were 20.3 s and 69.9 s.
+
+### What didn't work
+
+No failure in r5597. The separate timing request r5653 is awaiting a reservation. At 19.4 minutes `npm run -s gate -- explain r5653` printed `waiting for uu to quiet: 16 cores of other work running, at most 12 beside a timed run`.
+
+### What I learned
+
+Changing the observation host did not change the recorded counts. Ordinary job durations depend on machine load, test selection and scheduling. They cannot isolate the cost of grammar verification.
+
+### What was tricky to build
+
+Each test file is a separate batch. Their completion order changes across hosts. The extraction script reads the test name from the batch header and tracks the check mode.
+
+### What warrants a second pair of eyes
+
+A passing observation is defined by the existing `judge` in `apps/scheme/test/chibi/survey.ts`. Review the pinned cases alongside its comparison rules when interpreting coverage.
+
+### What should be done in the future
+
+Collect the calibrated timings when the reserved group becomes available. Keep them separate from the Gate test durations.
+
+### Code review instructions
+
+Review the stage rows, both `events` lines per mode and the final verdict in `sources/chibi-results.txt`. Match the job identifiers with r5597.
+
+### Technical details
+
+The submitted code was `bd4c984`, tree `6ed9ad87ba8c37f1`. The Gate verdict named the configuration `a28daf91a2c2`. The compiler and tests were unchanged while this request ran.

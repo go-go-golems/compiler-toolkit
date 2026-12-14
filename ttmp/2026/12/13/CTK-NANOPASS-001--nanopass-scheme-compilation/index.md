@@ -39,6 +39,10 @@ Three grammatical restrictions are applied in order. Removing nested sequences d
 | L2 | 51,082 | 16,839 |
 | L3 | 80,903 | 37,723 |
 
+## Results on both architectures
+
+[Gate request r5597](sources/chibi-results.txt) passed all 25 selected items on tree `6ed9ad87ba8c37f1`. On uu (x64) and bling (arm64), each mode passed all 80 Scheme tests. The TypeScript check passed on uu. Each whole-file run, using either route, observed the 1,240 expected events in order, compiled 4,927 procedures, counted 173,798 Mid values and finished with an 8,388,608-byte linear memory. This covers the pinned Chibi test file under the repository’s harness. It does not establish equivalence for every Scheme program.
+
 ## Repeating the measurement on uu
 
 The [timing family](gate/55-nanopass.ts) selects the same pinned input and oracle for both implementations. Use a new label for each run. Once linked, this configuration changes the timing command in this worktree. Unlink it before running other benchmark families.

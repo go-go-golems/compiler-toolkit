@@ -51,3 +51,32 @@ node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 
 PASS  test ctk-repro/nanopass (r1) on tree bf91b83362450172 after 13:50: 13 items, 13 run, 0 shared, 0 already proven
 pass  test/apps/scheme @x64                laptop    checks-off 80, checks-on 80
 pass  typecheck/apps/scheme @x64           laptop    ok 1
+
+Gate test r5597, uu x64, j5598
+npm run -s gate -- log r5597 test/apps/scheme@x64 --tail 2000 | bash "$T"/scripts/04-evidence.sh
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/nanopass.test.ts
+    | Nanopass L0 50996 expressions 16796 bindings
+    | Nanopass L1 50996 expressions 16796 bindings
+    | Nanopass L2 51082 expressions 16839 bindings
+    | Nanopass L3 80903 expressions 37723 bindings
+    | Nanopass Chibi { events: 1240, procedures: 4927, bytes: 8388608, midValues: 173798 }
+    | ✔ Nanopass runs every pinned Chibi observation in order on Mid (20373.860723ms)
+    | #gate batch 1: 1 of 1 items reported, exit 0, 35.0 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/nanopass.test.ts
+    | Nanopass L0 50996 expressions 16796 bindings
+    | Nanopass L1 50996 expressions 16796 bindings
+    | Nanopass L2 51082 expressions 16839 bindings
+    | Nanopass L3 80903 expressions 37723 bindings
+    | Nanopass Chibi { events: 1240, procedures: 4927, bytes: 8388608, midValues: 173798 }
+    | ✔ Nanopass runs every pinned Chibi observation in order on Mid (58754.918121ms)
+    | #gate batch 2: 1 of 1 items reported, exit 0, 102.9 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/chibi.test.ts
+    | { events: 1240, procedures: 4927, bytes: 8388608, midValues: 173798 }
+    | #gate batch 9: 1 of 1 items reported, exit 0, 101.0 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/chibi.test.ts
+    | { events: 1240, procedures: 4927, bytes: 8388608, midValues: 173798 }
+    | #gate batch 10: 1 of 1 items reported, exit 0, 265.0 s
+PASS  test ctk-repro/nanopass (r5597) on tree 6ed9ad87ba8c37f1 after 23:34: 25 items, 25 run, 0 shared, 0 already proven
+pass  test/apps/scheme @x64                uu        checks-off 80, checks-on 80
+pass  test/apps/scheme @arm64              bling     checks-off 80, checks-on 80
+pass  typecheck/apps/scheme @x64           uu        ok 1

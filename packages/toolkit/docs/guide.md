@@ -1745,7 +1745,8 @@ choices[1].help({ revision: 2 }).detail; // 'Source revision 2'
 ```
 
 `stages()` lists the same live handles as `stageNamed(name)`, in node declaration order. The type `Stage<K>`
-carries the union of stage names. The list and each dependency array are detached. Inspecting them never calls a
+carries the union of stage names. A handle from `stageNamed('opt')` preserves the literal `'opt'` in its `name`, so
+`build.get(handle.name)` retains the precise result type. The list and each dependency array are detached. Inspecting them never calls a
 producer or a documentation callback. Ask for help explicitly when needed. `assigned` is true from `set` until
 `invalidate`, independently of whether a callback has run. `runs` counts completed producer calls. To save a
 snapshot for another process, project the fields you need into plain data before the next edit.

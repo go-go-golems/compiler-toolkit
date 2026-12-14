@@ -7,15 +7,15 @@ import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { stageStep } from './instrument.ts';
 
 /** The public handle for a declaration. Reading it never demands the stage. */
-export class Stage<K extends string = string> extends Documented {
+export class Stage<K extends string = string, Name extends K = K> extends Documented {
   #node: Node;
   #label?: string;
   constructor(node: Node) {
     super();
     this.#node = node;
   }
-  get name(): K {
-    return this.#node.name as K;
+  get name(): Name {
+    return this.#node.name as Name;
   }
   get dependencies(): readonly K[] {
     return this.#node.deps.slice() as K[];
@@ -84,8 +84,8 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
   stages(): readonly Stage<keyof N & string>[] {
     return [...this._nodes.values()].map(n => n.info as Stage<keyof N & string>);
   }
-  stageNamed(name: keyof N & string): Stage<keyof N & string> {
-    return this._get(name).info as Stage<keyof N & string>;
+  stageNamed<K extends keyof N & string>(name: K): Stage<keyof N & string, K> {
+    return this._get(name).info as Stage<keyof N & string, K>;
   }
   get<K extends keyof N & string>(name: K): N[K] {
     const n = this._get(name);

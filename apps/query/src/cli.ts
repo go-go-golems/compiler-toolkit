@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { compiler, sample } from './compile.ts';
+import { compiler, policyParams, sample } from './compile.ts';
 import { cardinality, planCost } from './cost.ts';
 import { readDatabase } from './database.ts';
 import { databases, seededRandom } from './generate.ts';
@@ -43,9 +43,9 @@ const TITLES: Record<Section, string> = {
 
 function main(file: string | undefined, values: Record<string, string | boolean | undefined>): void {
   if (file === undefined) throw new Error(USAGE);
-  const { cost, choice, query } = values as Record<string, string | undefined>;
-  if (cost !== 'estimate' && cost !== 'work') throw new Error('expected --cost estimate or work');
-  if (choice !== 'query' && choice !== 'module') throw new Error('expected --choice query or module');
+  const { query } = values as Record<string, string | undefined>;
+  const cost = policyParams.cost.read(values.cost);
+  const choice = policyParams.choice.read(values.choice);
   const sections = new Set(
     values.stage === undefined ? SECTIONS : String(values.stage).split(',').map(s => s.trim()),
   ) as Set<Section>;
@@ -137,8 +137,8 @@ try {
   const { positionals, values } = parseArgs({
     options: {
       stage: { type: 'string' },
-      cost: { type: 'string', default: 'estimate' },
-      choice: { type: 'string', default: 'query' },
+      cost: { type: 'string' },
+      choice: { type: 'string' },
       query: { type: 'string' },
       rows: { type: 'string' },
       db: { type: 'string', default: 'random' },

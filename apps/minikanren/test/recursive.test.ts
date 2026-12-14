@@ -85,3 +85,42 @@ test('open variables in a recursive structure remain subject to the occurs check
     assert.ok(result.work.checks);
   }
 });
+
+test('independent plan demand, duplicate answer prefixes and a fresh query after recursive search', () => {
+  const graph = compile({ names: ['q'], relations, body: cases.left });
+  const stages = graph.stages();
+  assert.deepEqual(stages.filter(s => s.label !== undefined).map(s => s.name), ['checked', 'specialized']);
+  assert.ok(stages.every(s => s.help().summary && s.runs === 0));
+  const firstPlan = graph.get('checked');
+  assert.equal(graph.get('checked'), firstPlan);
+  const first = run(firstPlan, { limit: 1 });
+  assert.equal(first.stopped, 'limit');
+  assert.deepEqual(first.answers, [['again']]);
+  const limit = reference.left.length;
+  const prefix = run(firstPlan, { limit });
+  assert.deepEqual(prefix.answers, [['again'], ['again']]);
+  assert.equal(prefix.stopped, 'limit');
+  assert.equal(graph.runs('checked'), 1);
+  assert.equal(graph.runs('specialized'), 0);
+  const specialized = graph.get('specialized');
+  const actual = run(specialized, { limit });
+  assert.deepEqual(actual.answers, prefix.answers);
+  assert.equal(actual.stopped, prefix.stopped);
+  for (const plan of [firstPlan, specialized]) {
+    const result = run(plan, { maxSteps: 1 });
+    assert.equal(result.stopped, 'steps');
+    assert.equal(result.work.steps, 1);
+  }
+  assert.equal(graph.runs('specialized'), 1);
+  const replacement = { names: ['q'], relations, body: cases.split };
+  const checked = graph.set('query', replacement).get('checked');
+  assert.equal(graph.runs('checked'), 2);
+  assert.equal(graph.runs('specialized'), 1);
+  const fresh = compile(replacement);
+  const changed = run(graph.get('specialized'));
+  assert.equal(changed.stopped, 'exhausted');
+  assert.deepEqual(changed.answers, run(checked).answers);
+  assert.deepEqual(changed.answers.map(row => show(row[0])), reference.split);
+  assert.deepEqual(changed, run(fresh.get('specialized')));
+  assert.equal(graph.runs('specialized'), 2);
+});

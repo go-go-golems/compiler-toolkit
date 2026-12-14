@@ -43,12 +43,12 @@ export function prepareWhole(p: MidProgram, strategy: MidStrategy = 'standard'):
   return program;
 }
 
-/** Run a whole program on an engine. `optimize` (default true) runs mid's optimizer first, once per program whatever
- * the engines: mid, Wasm and native take the same optimized functions (the native backend's own passes follow).
+/** Run a whole program on an engine. The standard Mid strategy runs once per program across engines.
+ * Baseline skips optional Mid passes. Native preparation still runs in either case.
  * `timeout` limits the native program's run, in ms (runNative's 60 s by default): a program it stops exits as a trap
  * would, with a line on standard error that says so. */
-export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { optimize?: boolean; midStrategy?: MidStrategy; timeout?: number } = {}): WholeRun {
-  const program = prepareWhole(p, opts.optimize === false ? 'baseline' : opts.midStrategy);
+export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { midStrategy?: MidStrategy; timeout?: number } = {}): WholeRun {
+  const program = prepareWhole(p, opts.midStrategy);
   if (engine === 'mid') {
     const r = runWasi(program);
     return outputText(r, 'utf8');

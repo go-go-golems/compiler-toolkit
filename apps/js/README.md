@@ -256,3 +256,9 @@ const editable = ir.clone()
 ```
 
 `training` also accepts a recorded profile or `undefined`. `settings` takes `maxCallee` in bytecode bytes and `eliminateLoads` as a boolean. Its defaults are the same as `compileWhole`. Reads return graph-owned artifacts. Clone Mid before an optimizer or backend edits it. A fresh `compileWhole` remains the lower-memory choice for a single target because it runs the same passes in place.
+
+## Choose Mid optimization after JS lowering
+
+`compileProgram(module, { midStrategy })` and `runWhole(program, engine, { midStrategy })` take the same [Mid strategy](../../packages/mid/README.md#edit-the-optimizer). Choose `'baseline'` to skip optional Mid passes, `'standard'` for the default, or supply a builder such as `midStrategy('loops').disable('function/after-licm/gvn')`. The JS compiler's `optimize` Boolean has been removed. The CLI still selects `'standard'` for `-O` where that option is available.
+
+`prepareWhole(program, strategy)` caches the standard result for reuse across engines. A custom builder is editable and may have observation callbacks, so a custom request always starts from a fresh clone. The baseline and cached results are borrowed. Clone the IR before applying a mutating target. These decisions do not affect JS training or TJS speculation.

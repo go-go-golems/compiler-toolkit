@@ -179,3 +179,7 @@ are `cli.ts`, `front/resolve.ts`, and `run/`'s `memdir.ts` and `midfile.ts`.
 - [Known gaps](docs/gaps.md).
 - The toolkit's [README](../../packages/toolkit/README.md) and [guide](../../packages/toolkit/docs/guide.md), and
   [`tools/gate`](../../tools/gate) for running every check at once.
+
+## Choose an optimizer strategy
+
+`compile` and `compileProgram` accept `midStrategy` as a [Mid strategy](../../packages/mid/README.md#edit-the-optimizer). The standard strategy runs by default. For example, `midStrategy('inspect').disable('function/licm')` suppresses LICM for the current compilation. C supplies its own memory permissions and linker evidence. Use `midStrategy: 'baseline'` to omit optional Mid transforms and still remove dead functions, or `optimize: false` to skip that entire phase. Specialization precedes the phase and optional root placement follows it.

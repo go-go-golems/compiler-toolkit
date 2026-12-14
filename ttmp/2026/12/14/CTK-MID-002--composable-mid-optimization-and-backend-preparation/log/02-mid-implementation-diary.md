@@ -8,7 +8,17 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://packages/backend/src/compile.ts
+      Note: Required and optional native phases
+    - Path: repo://packages/backend/test/local-mid.test.ts
+      Note: Target preparation and clone isolation
+    - Path: repo://packages/mid/src/opt/pipeline.ts
+      Note: Fluent strategies and replay owner
+    - Path: repo://packages/mid/test/opt.test.ts
+      Note: Differential and instrument fixtures
+    - Path: repo://ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/scripts/02-cost.mjs
+      Note: Measurement method
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-14T12:06:11.327118156-05:00
@@ -127,3 +137,64 @@ Start with `schedule`, `sequence`, `inlineRegion` and `functionRegion` in `packa
 
 The IR owner retains one checkpoint. A late edit runs the whole function region. A changed inline parameter or cleanup operation invalidates the prefix. Changes to the input's tracked revision clear retained checkpoints. Changes to metadata or heap policy require a new owner.
 
+## Step 3 — Isolate the target phases and declare each client's choice
+
+The implementation moved target preparation into `nativePreparation`. This returns a toolkit pipeline, which can be inspected without compiling a program. The compiler constructs its own required pipeline on every invocation. Each target still operates on a private IR.
+
+### Prompt Context
+
+Same prompt as Step 1. The goal is to make actual pass choices available without losing memory permissions or required target behavior.
+
+**Commit (code)** `0fd11f6` — `feat(mid): make the native pass schedule editable and replay inline cleanup`.
+
+**Commit (code)** `a88dcbd` — `feat(backend): separate native preparation and route per-client Mid strategies`.
+
+**Coordinated change** `bd8bec9` in the languages worktree includes the Elixir compiler graph, fresh roots and a custom strategy test.
+
+### What I did
+
+- Added `nativePreparation(opts)` in `packages/backend/src/compile.ts`. Each phase is a toolkit pipeline. Mandatory legalization and checked bounds insertion remain available with optimization off. The compiler verifies after each phase and reports both check phases together in its existing timing map. The x64 streaming route reuses baseline preparation.
+- Kept C's specializer and collector preservation before the optimizer. Dead-function removal and root placement still follow it. C controls the linker facts.
+- Updated JS tiering and whole-program preparation. The standard result can be shared. Custom strategies bypass the shared cache because builders and observer callbacks can change.
+- Added explicit opt-in to the Wasm compiler after validation and translation. The default route still goes straight to the backend.
+- Linked the ticket setup with `npm run -s gate -- link ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/gate` for focused integration checks and the isolated timing family.
+
+### Why
+
+The native backend has a linear sequence after target selection, so toolkit pipelines express its full ordering. There is no need for another conditional scheduling layer. A mandatory pass must remain independent of optional Mid editing.
+
+### What worked
+
+`npm run -s gate -- wait r6208` passed all 25 items on tree `e2b8d74845eaaf85`. Backend tests passed in both modes with 32 each. Backend, C, JS and Wasm type checks and the new policy suite succeeded. The target test ran checked native preparation on private x64 and AArch64 clones, reversing the target order and checking that the source retained its pointer and no checks.
+
+### What didn't work
+
+- The first `npm run -s gate -- test --base 207a9bd --suites test/packages/backend,mid/policies,typecheck/apps/c,typecheck/apps/js,typecheck/apps/wasm,typecheck/packages/backend --detach` ended with `gate: uu unreachable: ssh: connect to host uu.local port 22: Connection timed out`. Repeating that command succeeded as `r6208`.
+- `git diff --cached --check` previously warned `ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/log/02-mid-implementation-diary.md:129: new blank line at EOF.` Appending this diary entry removed the trailing blank. Subsequent staged checks must be clean.
+- A lookup of a potential program test with `rg 'program\(' packages/mid/test/program.test.ts -n` returned `rg: packages/mid/test/program.test.ts: IO error for operation on packages/mid/test/program.test.ts: No such file or directory (os error 2)`. Used the real builder example in `packages/backend/test/tail-plan.test.ts`.
+
+### What I learned
+
+The original JS Boolean and a new strategy had overlapping meaning. The follow-up removes the Boolean in JS and migrates the CLI and corpus caller. For C the two settings have distinct scope because the outer phase also removes unreachable functions. A search across `apps`, `tools` and `packages` found no other JS caller using that Boolean. The Workbench retains its own project setting.
+
+### What was tricky to build
+
+The old timing report used one `checks` key with two verified stages. The lap timer accumulates values by name, so both new stages can keep the original key.
+
+### What warrants a second pair of eyes
+
+Review `prepareWhole` ownership assumptions. Baseline and standard results are borrowed. Engines that mutate a program must clone its IR before preparation.
+
+### What should be done in the future
+
+Confirm combined frontend and backend correctness on the coordinator's integration checkpoint. Avoid scheduling a second copy of the large downstream suite.
+
+### Code review instructions
+
+Read the new test in `packages/backend/test/local-mid.test.ts`, then the two `mid-strategy.test.ts` files under JS and Wasm, and C's new `compile.test.ts` case. Compare `apps/elixir/src/mid/lower.ts` in the integration tree for the opposite root order.
+
+### Technical details
+
+The ticket's `gate/78-mid.ts` supplies `mid/policies` for a focused check of frontend choices. Its timing replacement only applies to a linked ticket worktree. Mid changes are qualified on the coordinator's full native integration plan.
+
+**Follow-up validation.** `npm run -s gate -- test --base 207a9bd --suites mid/policies,typecheck/apps/js --detach` submitted `r6317`. The initial `npm run -s gate -- wait r6317` reported `gate: no forwarded socket from manuel@uu.local after 15 s:`. Repeating the wait command confirmed the policy suite and JS type check both passed on tree `7e74e5ae0ea8deb0`.

@@ -145,11 +145,11 @@ export interface Tier {
 
 const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) === a && !Object.is(a, -0);
 
-/** Compile a program for an engine (by default WebAssembly in this process); `optimize` runs mid's optimizer first
- * (default on); `int32: false` compiles the generic versions only (lowerProgram's option). */
-export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; optimize?: boolean; midStrategy?: MidStrategy; int32?: boolean; gc?: GcOptions } = {}): Tier {
+/** Compile a program for an engine (by default WebAssembly in this process); `midStrategy` defaults to standard.
+ * `int32: false` compiles the generic versions only (lowerProgram's option). */
+export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; midStrategy?: MidStrategy; int32?: boolean; gc?: GcOptions } = {}): Tier {
   const program = lowerProgram(module, { int32: opts.int32, gc: opts.gc });
-  optimizeMid(program.ir, {}, opts.optimize === false ? 'baseline' : opts.midStrategy);
+  optimizeMid(program.ir, {}, opts.midStrategy);
   const engine = engineFor(program, opts.engine ?? 'wasm');
   const stats: TierStats = { int32Calls: 0, int32Bailouts: new Map(), genericCalls: 0, declined: 0, aborts: new Map() };
   const tier: Tier = { program, engine, compiled: new Map(), stats, maxInt32Bailouts: 3, close: () => engine.close() };

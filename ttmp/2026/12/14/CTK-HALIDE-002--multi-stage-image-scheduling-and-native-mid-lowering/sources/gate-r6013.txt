@@ -1,0 +1,71 @@
+PASS  checkpoint ctk-depth/integration (r6013) on tree 4e8ae008347b2141 after 44:32: 942 items, 929 run, 0 shared, 13 already proven
+  narrowed to --suites ladder/js,test/apps/automata,test/apps/c,test/apps/common-lisp,test/apps/egraph,test/apps/elixir,test/apps/gb,test/apps/halide,test/apps/js,test/apps/jvm,test/apps/minikanren,test/apps/qjs,test/apps/query,test/apps/scheme,test/apps/scx,test/apps/tensor,test/apps/typed,test/apps/wasm,test/apps/workbench,test/packages/backend,test/packages/jvm,test/packages/mid,test/packages/run,test/packages/rv32,test/packages/toolkit,test/packages/workbench,test/tools/bench,test/tools/bench-js,test/tools/gate,typecheck/apps/automata,typecheck/apps/c,typecheck/apps/common-lisp,typecheck/apps/egraph,typecheck/apps/elixir,typecheck/apps/gb,typecheck/apps/halide,typecheck/apps/js,typecheck/apps/jvm,typecheck/apps/minikanren,typecheck/apps/qjs,typecheck/apps/query,typecheck/apps/scheme,typecheck/apps/scx,typecheck/apps/tensor,typecheck/apps/typed,typecheck/apps/wasm,typecheck/apps/workbench,typecheck/packages/backend,typecheck/packages/jvm,typecheck/packages/mid,typecheck/packages/run,typecheck/packages/rv32,typecheck/packages/toolkit,typecheck/packages/workbench,typecheck/tools/bench,typecheck/tools/bench-js,typecheck/tools/gate: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 53d40f80fb97; this checkout is tree 87500665b50b7949)
+pass  test/packages/toolkit @x64           uu        checks-off 76, checks-on 76
+pass  test/packages/run @x64               uu        checks-on 8, checks-off 8
+pass  test/packages/run @arm64             bling     checks-on 8, checks-off 8
+pass  test/packages/mid @x64               uu        checks-on 93, checks-off 93
+pass  test/packages/rv32 @x64              uu        checks-off 43
+pass  test/packages/backend @x64           uu        checks-off 31, checks-on 31
+pass  test/apps/c @x64                     uu        checks-on 227 (1 skipped), checks-off 227 (1 skipped)
+pass  test/apps/automata @x64              uu        checks-off 9, checks-on 9
+pass  test/apps/automata @arm64            bling     checks-on 9, checks-off 9
+pass  test/apps/query @x64                 uu        checks-off 36, checks-on 4
+pass  test/apps/minikanren @x64            uu        checks-off 50, checks-on 50
+pass  test/apps/minikanren @arm64          bling     checks-off 50, checks-on 50
+pass  test/apps/egraph @x64                uu        checks-on 16, checks-off 16
+pass  test/apps/egraph @arm64              bling     checks-on 16, checks-off 16
+pass  test/apps/common-lisp @x64           uu        checks-on 111, checks-off 111
+pass  test/apps/common-lisp @arm64         bling     checks-on 111, checks-off 111
+pass  test/apps/scheme @x64                uu        checks-on 100, checks-off 100
+pass  test/apps/scheme @arm64              bling     checks-on 100, checks-off 100
+pass  test/apps/jvm @x64                   uu        checks-off 5, checks-on 5
+pass  test/packages/jvm @x64               uu        checks-on 7, checks-off 7
+pass  test/apps/scx @x64                   uu        checks-on 4, checks-off 4
+pass  test/apps/elixir @x64                uu        checks-on 26, checks-off 26
+pass  test/apps/elixir @arm64              bling     checks-on 26, checks-off 26
+pass  test/apps/halide @x64                uu        checks-on 16, checks-off 16
+pass  test/apps/halide @arm64              bling     checks-on 16, checks-off 16
+pass  test/apps/tensor @x64                uu        checks-on 31
+pass  test/apps/typed @x64                 uu        checks-off 40
+pass  test/apps/gb @x64                    uu        checks-on 13, checks-off 13
+pass  test/apps/wasm @x64                  uu        checks-on 288 (2 skipped), checks-off 288 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-on 290, checks-off 290
+pass  test/apps/js @x64                    uu        checks-on 505 (1 skipped), checks-off 770
+pass  test/apps/js @arm64                  bling     checks-on 505 (1 skipped), checks-off 768 (2 skipped)
+pass  test/apps/qjs @x64                   uu        checks-off 7
+pass  test/packages/workbench @x64         uu        checks-off 30, checks-on 30
+pass  test/apps/workbench @x64             uu        checks-off 49, checks-on 49
+pass  test/tools/bench @x64                uu        checks-off 6
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 285 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/packages/rv32 @x64         uu        ok 1
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/automata @x64         uu        ok 1
+pass  typecheck/apps/query @x64            uu        ok 1
+pass  typecheck/apps/minikanren @x64       uu        ok 1
+pass  typecheck/apps/egraph @x64           uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/jvm @x64              uu        ok 1
+pass  typecheck/packages/jvm @x64          uu        ok 1
+pass  typecheck/apps/scx @x64              uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/apps/tensor @x64           uu        ok 1
+pass  typecheck/apps/typed @x64            uu        ok 1
+pass  typecheck/apps/gb @x64               uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7

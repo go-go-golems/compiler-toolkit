@@ -176,3 +176,7 @@ Trace `lower` to `repeat`, `address` and `pixel`, then compare the same bands in
 ### Technical details
 
 The image layout rejects allocations beyond memory32 before generating code. Native filter invocation works on bulk bytes. The host checks its own output limit separately.
+
+### Second focused verdict and correction
+
+`npm run -s gate -- test --base 2543d3b --suites test/apps/halide,typecheck/apps/halide` gave `r6001`. All 16 tests per mode on each native architecture passed. `npm run -s gate -- log r6001` showed `src/mid.ts(66,59): error TS2739: Type '{ [name: string]: any; }' is missing the following properties from type 'Sample': from, dx, dy`. Testing a string tag did not narrow the toolkit's value. I changed Mid expression handling to the toolkit's `Value.is` type guard from the TypeScript chapter of its guide and submitted the same request.

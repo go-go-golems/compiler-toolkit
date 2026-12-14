@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { mid } from '@go-go-golems/ctk-mid';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import { nativeInstance } from '@go-go-golems/ctk-run/instance';
 import { streamX64 } from '@go-go-golems/ctk-backend';
-import { buildHost, buildRuntime, compileToSo, hostTarget, linkArgs } from '@go-go-golems/ctk-run/native';
+import { NATIVE_SRC, buildHost, buildRuntime, compileToSo, hostTarget, linkArgs } from '@go-go-golems/ctk-run/native';
 
 for (const indirect of [false, true]) test(`Mid ${indirect ? 'indirect' : 'direct'} tail call returns to an ordinary caller with a private target`, () => {
   const m = mid.program();
@@ -56,6 +57,18 @@ for (const indirect of [false, true]) test(`Mid ${indirect ? 'indirect' : 'direc
       execFileSync('cc', linkArgs(asm, streamed, dir));
       run(streamed);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('nested tail drivers restore suspended requests and preserve exception roots through a trap', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-tail-'));
+  try {
+    const binary = join(dir, 'driver');
+    const source = fileURLToPath(new URL('./tail-driver.c', import.meta.url));
+    execFileSync('cc', ['-O2', '-Wall', '-I' + NATIVE_SRC, source, '-o', binary]);
+    execFileSync(binary);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

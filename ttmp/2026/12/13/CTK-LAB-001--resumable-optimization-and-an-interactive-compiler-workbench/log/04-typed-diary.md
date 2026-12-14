@@ -72,3 +72,51 @@ Inspect the project.ts split, read-project.ts and /browser export. No changes to
 ### Technical details
 
 Other agents own the shared replay executor and workbench shell. I use scoped commits and unique evidence paths throughout.
+
+## Step 2. Preserve RV32 identity through final layout
+
+The browser-safe split landed in 4747724. The next boundary is emission, where virtual instructions become physical instructions.
+
+### Prompt Context
+
+Same request as step 1. This step serves allocation profiles and source-to-native navigation.
+
+### What I did
+
+Used MInsn.covers for the actual selected values on inspected words, including branch fusion and direct local assignments. Recorded frame setup and return as synthetic roles. Both parts of a relaxed conditional retain their source. The final assembler records word positions and branch targets. The listing callback emits line indices after inserting headings and blank lines. Factored allocationRows from the existing CLI display.
+
+### Why
+
+Multiple statements print the same ref. Resolving a string ref would connect different stores and branches. Live values stay inside the compiler and can be converted to workbench IDs there.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites test/apps/typed,typecheck/apps/typed --no-supersede` passed 37 tests plus type checking on tree bd95a6d583e3b568. The new tests check image agreement, interval data, destination addresses and both relaxed words. See sources/typed-origins.txt.
+
+### What didn't work
+
+The first editing script stopped before execution with `ReferenceError: lines is not defined` from nested interpolation. I used explicit placeholders for TypeScript source. A lookup of packages/toolkit/src/graph.ts reported `No such file or directory`. The implementation is stages.ts.
+
+### What I learned
+
+The allocator uses physical locations for locals and temporaries, and emits no independent instruction for a fused comparison.
+
+### What was tricky to build
+
+The assembler changes both the branch and the address of its target during relaxation. I attached target offsets after this step.
+
+### What warrants a second pair of eyes
+
+Ensure every worker response erases references to live IR before posting to a page.
+
+### What should be done in the future
+
+Use the occurrence-aware owner for graph execution and connect pass-local facts.
+
+### Code review instructions
+
+Inspect emit.ts, image.ts, index.ts and inspect.test.ts in apps/typed. The emitter records additional information only with inspect enabled.
+
+### Technical details
+
+The special test arranges a displacement of 4096 bytes. A signed 13-bit displacement aligned to 2 bytes can reach at most +4094.

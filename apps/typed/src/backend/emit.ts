@@ -75,11 +75,20 @@ const F_ONE = new Set(['fsqrt.s', 'fcvt.w.s', 'fcvt.wu.s', 'fcvt.s.w', 'fcvt.s.w
 const sigOf = (fn: any, name: string): { params: string[]; result: string; results?: string[]; arrayBytes?: number } =>
   fn.module.fn(name).meta.sig;
 
-export function emitFunction(fn: any): EmittedFn {
+export function emitFunction(fn: any, inspect = false): EmittedFn {
   const alloc = allocate(fn);
   const sig = fn.meta.sig;
   const out: MInsn[] = [];
-  const e = (op: string, fields: Partial<MInsn> = {}) => out.push({ op, ...fields } as MInsn);
+  let covers: AnyValue[] | undefined;
+  let why = 'prologue';
+  const e = (op: string, fields: Partial<MInsn> = {}) => {
+    const insn = { op, ...fields };
+    if (inspect && op !== 'label') {
+      if (covers) insn.covers = covers;
+      else insn.why = why;
+    }
+    out.push(insn);
+  };
   let labels = 0;
   const label = () => `.L${labels++}`;
 
@@ -227,6 +236,12 @@ export function emitFunction(fn: any): EmittedFn {
     for (const v of b.values()) {
       const k = v.kind;
       if (k === 'lget' || k === 'tuple' || k === 'leaf' || k === 'param' || isZeroLi(v) || alloc.fused.has(v)) continue;
+      if (inspect) {
+        covers = [v];
+        for (const arg of v.args)
+          if (alloc.fused.has(arg) || arg.kind === 'lget' || isZeroLi(arg)) covers.push(arg);
+        if (direct.has(v)) covers.push(v.uses[0]);
+      }
       if (k === 'li') {
         const [rd, fin] = def(v);
         li(rd, v.attrs.imm);
@@ -332,6 +347,8 @@ export function emitFunction(fn: any): EmittedFn {
   });
 
   // ---- epilogue
+  covers = undefined;
+  why = 'epilogue';
   e('label', { name: '.exit' });
   saved.forEach((r, k) => load(r, savedAt + 4 * k));
   if (frame) spPlus(SP, frame);

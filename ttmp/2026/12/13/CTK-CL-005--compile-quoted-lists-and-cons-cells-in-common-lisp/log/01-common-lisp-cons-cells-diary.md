@@ -171,3 +171,51 @@ Check scripts/05-reviewed-lists.txt in CTK-CL-004. Compare sources/transitions.j
 ### Technical details
 
 `npm run -s gate -- unlink` removed exactly the two linked ticket configurations. `npm run -s gate -- plan checkpoint --base 5490a1b` listed workspace tests on both architectures and x64 type checking. Submitted `npm run -s gate -- checkpoint --base 5490a1b --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` in tmux.
+
+## Step 4. Publish the technical analysis and hand off the branch
+
+The inventory evidence landed in `930a422`. The report connects source behavior, the Mid memory representation and the observed transition counts.
+
+### Prompt Context
+
+See step 1. The coordinator retains ownership of CTK-COVERAGE-001, vault publication and PR integration.
+
+### What I did
+
+Wrote the project report and related the documentation to the source, evidence and gate submission. Preserved the dual-host receipt separately from the live tmux output.
+
+### Why
+
+The name-by-name transition matrix permits auditing coverage without adding translated, specialized or unverified bodies to the core figure.
+
+### What worked
+
+`docmgr doctor --ticket CTK-CL-005 --stale-after 30` reported all checks passed. `git diff --check 5490a1b..HEAD` passed. Checkpoint r5659 was submitted on tree 14cc7e13814bbde8 with 17 items.
+
+### What didn't work
+
+The remote checkpoint was still queued at handoff, with one outcome and two queued jobs. The local result is a completed x64 checkpoint. The remote submission is not a completed dual-host verdict.
+
+### What I learned
+
+Of the 303 remaining list-only candidates, 224 report an unclassified missing call. Strings and characters lead individual language families with 348 cases.
+
+### What was tricky to build
+
+The earlier report and baseline retain their historical results while the inventory scripts now compare pairs and classify specialized helpers.
+
+### What warrants a second pair of eyes
+
+Confirm the remote scheduler verdict before making any dual-host validation claim.
+
+### What should be done in the future
+
+Use the same per-name comparison for the next feature. The coordinator can query `npm run -s gate -- wait r5659` in tmux or inspect sources/checkpoint.txt as the existing session completes.
+
+### Code review instructions
+
+Read the report, then inspect scripts/01-transitions.py and sources/summary.json. Compare the supported surface against apps/common-lisp/README.md.
+
+### Technical details
+
+Branch ctk-cl/inventory, base 5490a1b. Both temporary links are removed. The older untracked CTK-CL-003 receipts remain untouched. The only new live receipt is CTK-CL-005/sources/checkpoint.txt in tmux session ctk-cl5-checkpoint.

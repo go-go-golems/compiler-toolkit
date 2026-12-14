@@ -4,9 +4,10 @@ import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import type { Binding, Core, Expr } from './core.ts';
 import { concatenate, textImage } from './text.ts';
+import { characterImage, characterPrimitive } from './characters.ts';
 import { vectorPrimitive } from './vectors.ts';
 import { box, numbers } from './numbers.ts';
-import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
+import { CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
 type Env = Map<Binding, V>;
 const code = { offset: 0, align: 2 };
@@ -35,13 +36,15 @@ function allocator(b: AnyBuilder, size: V) {
 
 export function lower(core: Core): MidProgram {
   const image = textImage(core.texts);
+  const unicode = characterImage(core.usedPrimitives, image.end);
   const p = mid.program({
     exports: [{ name: 'memory', kind: 'memory', index: 0 }],
-    mems: [{ limits: { min: Math.ceil(image.end / 65536) } }],
-    globals: [image.end, image.head].map(value =>
+    mems: [{ limits: { min: Math.ceil(unicode.end / 65536) } }],
+    globals: [unicode.end, image.head].map(value =>
       ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] })),
   });
   p.datas.push({ at: 0, bytes: image.bytes });
+  if (unicode.bytes.length) p.datas.push({ at: image.end, bytes: unicode.bytes });
   const width = core.procedures.reduce((n, fn) => Math.max(n, fn.params.length), 0);
   // Fixed parameters travel in block arguments. Only arguments beyond
   // the largest fixed prefix need a list when the arity is known statically.
@@ -120,6 +123,8 @@ export function lower(core: Core): MidProgram {
         case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
         case 'error': require(i(0)); return w(FALSE);
       }
+      if (name.startsWith('char') || name === 'integer->char' || name === 'digit-value')
+        return characterPrimitive(b, require, name, x, unicode.tables.get(name));
       if (name.includes('vector')) return vectorPrimitive(b, alloc, require, name, args);
       return numeric.primitive(b, name, args);
     }
@@ -142,6 +147,7 @@ export function lower(core: Core): MidProgram {
       switch (e.kind) {
         case 'constant':
           if (e.tag === 'real') result = box(b, alloc, b['f64.const'](f64bits(e.value)));
+          else if (e.tag === 'character') result = w(CHARACTER | TRUE | (BigInt(e.value) << 3n));
           else if (e.tag === 'empty') result = w(EMPTY);
           else result = w((e.tag === 'symbol' ? SYMBOL : STRING) + BigInt(image.addresses[e.value]));
           break;
@@ -266,7 +272,7 @@ export function lower(core: Core): MidProgram {
         emit(fn.body, env, 'return');
       }
     } else {
-      b['global.set'](i(image.end), { global: 0 });
+      b['global.set'](i(unicode.end), { global: 0 });
       b['global.set'](i(image.head), { global: 1 });
       emit(core.main, new Map(), 'return');
     }

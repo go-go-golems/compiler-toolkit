@@ -1,6 +1,6 @@
 # Chibi R7RS-small coverage
 
-CTK Scheme matches **377 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
+CTK Scheme matches **457 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
 
 | R7RS section | Pass | Fail | Unsupported | Untested | Total |
 |---|---:|---:|---:|---:|---:|
@@ -13,8 +13,8 @@ CTK Scheme matches **377 of 1,240** reference assertions on Mid. The pinned [Chi
 | 6.3 Booleans | 18 | 0 | 0 | 0 | 18 |
 | 6.4 Lists | 57 | 0 | 8 | 0 | 65 |
 | 6.5 Symbols | 17 | 0 | 0 | 0 | 17 |
-| 6.6 Characters | 0 | 0 | 79 | 0 | 79 |
-| 6.7 Strings | 12 | 0 | 118 | 0 | 130 |
+| 6.6 Characters | 79 | 0 | 0 | 0 | 79 |
+| 6.7 Strings | 13 | 0 | 117 | 0 | 130 |
 | 6.8 Vectors | 34 | 0 | 9 | 0 | 43 |
 | 6.9 Bytevectors | 31 | 0 | 8 | 0 | 39 |
 | 6.10 Control Features | 18 | 0 | 13 | 3 | 34 |
@@ -22,7 +22,7 @@ CTK Scheme matches **377 of 1,240** reference assertions on Mid. The pinned [Chi
 | 6.12 Environments and evaluation | 0 | 0 | 4 | 0 | 4 |
 | 6.13 Input and output | 0 | 0 | 378 | 0 | 378 |
 | 6.14 System interface | 0 | 0 | 13 | 0 | 13 |
-| **Total** | 377 | 7 | 853 | 3 | 1240 |
+| **Total** | 457 | 7 | 773 | 3 | 1240 |
 
 ## Reading the results
 

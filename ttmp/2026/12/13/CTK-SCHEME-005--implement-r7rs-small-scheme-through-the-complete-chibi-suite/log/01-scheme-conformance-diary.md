@@ -264,3 +264,51 @@ Check the six changed diagnostic rows alongside the 80 matches. Inspect the tag 
 ### Technical details
 
 Workspace results from fc7902-j2 and j3. No new external imports were needed.
+
+## Step 6. Compile Unicode character operations with portable data tables
+
+Commit af43171 added the indexed containers. The character work uses another extension kind with the scalar encoded directly in the low word.
+
+### Prompt Context
+
+Continue the implementation request in step 1.
+
+### What I did
+
+Added character tokens, named and hexadecimal scalar literals, simple case conversion, character comparisons, property predicates and digit values. Generated range tables from the Unicode 15.1 UCD installed under /usr/share/unicode. Included the license and generator.
+
+### Why
+
+The same immutable data segments and binary search execute on Mid and Wasm without adding a JavaScript runtime dependency.
+
+### What worked
+
+`node apps/scheme/tools/unicode.mjs /usr/share/unicode` produced the tables. `npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` reached 457 matches. All 79 character assertions matched. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 53 tests in each mode plus typecheck.
+
+### What didn't work
+
+The earlier source reader split punctuation inside character literals. The regression cases now cover #\\) and #\\;. No failing gate in this step.
+
+### What I learned
+
+The delta representation covers decimal digits in multiple scripts. Full case expansion differs from single-character case conversion.
+
+### What was tricky to build
+
+A table must precede the arena and survive reset. Track used primitives, round the table length to eight bytes and use its end for both initialization paths.
+
+### What warrants a second pair of eyes
+
+Inspect the supplementary-plane, sigma and surrogate controls in engines.test.ts.
+
+### What should be done in the future
+
+Implement the string operations with independent mutable storage and full expansion mappings.
+
+### Code review instructions
+
+Read the generator, characters.ts, data.ts and lower.ts together. Sources/chars-tests.txt records the verdict.
+
+### Technical details
+
+352636-j2 reported 457/7/773/3. dd41c1-j2 and j3 verified the workspace. The generator uses the local UCD only at regeneration time.

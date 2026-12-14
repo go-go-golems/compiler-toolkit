@@ -24,6 +24,9 @@ export const primitives = new Map([
   ['+', 2], ['-', 2], ['*', 2], ['=', 2], ['<', 2], ['>', 2], ['<=', 2], ['>=', 2],
   ['zero?', 1], ['not', 1], ['/', 2], ['quotient', 2], ['remainder', 2], ['modulo', 2],
   ['min', 2], ['max', 2], ['sqrt', 1], ['floor', 1], ['ceiling', 1], ['round', 1], ['truncate', 1],
+  ['char?', 1], ['char->integer', 1], ['integer->char', 1], ['digit-value', 1],
+  ['char-alphabetic?', 1], ['char-lower-case?', 1], ['char-upper-case?', 1], ['char-whitespace?', 1],
+  ['char-foldcase', 1], ['char-downcase', 1], ['char-upcase', 1],
   ['%vector', 1], ['vector?', 1], ['vector-length', 1], ['vector-ref', 2], ['vector-set!', 3],
   ['%bytevector', 1], ['bytevector?', 1], ['bytevector-length', 1], ['bytevector-u8-ref', 2], ['bytevector-u8-set!', 3],
   ['apply', 2], ['cons', 2], ['car', 1], ['cdr', 1], ['set-car!', 2], ['set-cdr!', 2], ['list', 2],
@@ -34,7 +37,7 @@ export const primitives = new Map([
 
 export type Expr = { at: Atom['at'] } & (
   | { kind: 'literal'; value: number | boolean }
-  | { kind: 'constant'; tag: 'empty' | 'symbol' | 'string' | 'real'; value: number }
+  | { kind: 'constant'; tag: 'character' | 'empty' | 'symbol' | 'string' | 'real'; value: number }
   | { kind: 'get'; binding: Binding }
   | { kind: 'set'; binding: Binding; value: Expr }
   | { kind: 'let'; recursive: boolean; inits: Initializer[]; body: Expr }
@@ -46,6 +49,7 @@ export type Expr = { at: Atom['at'] } & (
 );
 
 export interface Core {
+  usedPrimitives: Set<string>;
   texts: string[];
   main: Expr;
   procedures: Procedure[];

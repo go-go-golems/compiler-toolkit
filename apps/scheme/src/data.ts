@@ -1,3 +1,4 @@
+import { characterNames } from './values.ts';
 import { fail, identifier } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
 import type { Expr } from './core.ts';
@@ -10,6 +11,14 @@ export function constants(derived: (name: string, at: string) => Expr) {
   }
 
   function literal({ text, at }: Atom): Expr | undefined {
+    if (text.startsWith('#\\')) {
+      const name = text.slice(2);
+      const value = [...name].length === 1 ? name.codePointAt(0) :
+        /^x[0-9a-f]+$/i.test(name) ? parseInt(name.slice(1), 16) : characterNames.get(name);
+      if (value === undefined || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff))
+        fail(at, 'expected a Unicode scalar character');
+      return { kind: 'constant', tag: 'character', value, at };
+    }
     const radix = /^#([boxd])([+-]?)([0-9a-f]+)$/i.exec(text);
     if (radix) {
       const base = ({ b: 2, o: 8, x: 16, d: 10 } as Record<string, number>)[radix[1].toLowerCase()];

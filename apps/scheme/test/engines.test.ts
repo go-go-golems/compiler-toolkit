@@ -35,3 +35,20 @@ test('the generated branch and its fresh labels agree on Mid, Wasm and native on
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Unicode lookups and indexed storage use the same layout on Mid and Wasm', () => {
+  const build = compile(String.raw`(let ((v (vector (char-upcase #\λ) (digit-value #\x0664))))
+    (and (char=? (vector-ref v 0) #\Λ)
+         (= 4 (vector-ref v 1))
+         (char-alphabetic? #\x10400)
+         (char=? #\Σ (char-upcase #\ς))
+         (char-ci=? #\σ #\Σ #\ς)
+         (= 255 (bytevector-u8-ref #u8(0 #xff) 1))))`);
+  assert.equal(build.run(), true);
+  const vm = instantiateWeb(build.wasm());
+  assert.equal(decode((vm.exports.main as () => bigint)()), true);
+  assert.throws(() => compile(String.raw`#\xd800`), /Unicode scalar/);
+  assert.throws(() => compile('(integer->char 55296)').run(), /unreachable/);
+  assert.equal(compile(String.raw`(char->integer #\))`).run(), 41);
+  assert.equal(compile(String.raw`(char->integer #\;)`).run(), 59);
+});

@@ -23,7 +23,7 @@ export function read(source: string, file = '<input>'): Datum[] {
   const quotes: { text: string; at: string }[] = [];
   const prefixes = new Map([["'", 'quote'], ['`', 'quasiquote'], [',', 'unquote'], [',@', 'unquote-splicing']]);
   for (const [line, text] of source.split(/\r\n?|\n/).entries()) {
-    for (const match of text.matchAll(/;.*|,@|#(?:u8)?\(|[()'`,]|"(?:\\.|[^"\\])*"|["]|[^\s();'`,"]+/g)) {
+    for (const match of text.matchAll(/;.*|,@|#\\(?:[a-zA-Z][^\s();'`,"]*|.)|#(?:u8)?\(|[()'`,]|"(?:\\.|[^"\\])*"|["]|[^\s();'`,"]+/gu)) {
       const token = match[0], at = `${file}:${line + 1}:${match.index! + 1}`;
       if (token.startsWith(';')) break;
       if (token === '"') fail(at, 'unterminated string');

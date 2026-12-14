@@ -159,3 +159,14 @@ library.set('vector-fill!', `(lambda (v x . range)
       (if (= i end) v (begin (vector-set! v i x) (loop (+ i 1)))))))`);
 library.set('vector-map', '(lambda (f . vs) (list->vector (apply map f (map vector->list vs))))');
 library.set('vector-for-each', '(lambda (f . vs) (apply for-each f (map vector->list vs)))');
+
+library.set('char-numeric?', '(lambda (c) (if (digit-value c) #t #f))');
+for (const fold of [false, true]) {
+  const code = (x: string) => fold ? `(char->integer (char-foldcase ${x}))` : `(char->integer ${x})`;
+  for (const op of ['=', '<', '>', '<=', '>=']) {
+    library.set('char' + (fold ? '-ci' : '') + op + '?', `(lambda (x y . rest)
+      (let loop ((a x) (b y) (more rest))
+        (and (${op} ${code('a')} ${code('b')})
+             (or (null? more) (loop b (car more) (cdr more))))))`);
+  }
+}

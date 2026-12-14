@@ -29,6 +29,7 @@ export function expand(forms: Datum[]): Core {
   const requested = new Map<string, Binding>();
   const procedures: Procedure[] = [], bindings: Binding[] = [];
   const active: Procedure[] = [];
+  const usedPrimitives = new Set<string>();
   const primitiveCode = new Map<string, number>();
   const introduced: Scope = new Map();
   let generation = 0;
@@ -119,6 +120,7 @@ export function expand(forms: Datum[]): Core {
   }
 
   function primitiveValue(name: string, at: string): Expr {
+    usedPrimitives.add(name);
     if (library.has('#' + name)) return derived('#' + name, at);
     const known = primitiveCode.get(name);
     if (known !== undefined) return { kind: 'lambda', code: known, at };
@@ -255,6 +257,7 @@ export function expand(forms: Datum[]): Core {
     const entry = head(env, operator);
     if (entry?.kind === 'macro') return expression(entry.expand(args, at, env), env);
     if (entry?.kind === 'primitive') {
+      usedPrimitives.add(entry.name);
       const min = minimum.get(entry.name);
       if (min === undefined) arity(args, primitives.get(entry.name)!, at, entry.name);
       else if (args.length < min) fail(at, entry.name + ' expects at least ' + min + ' operands');
@@ -331,5 +334,5 @@ export function expand(forms: Datum[]): Core {
     inits.push({ binding, value });
   }
   const main: Expr = inits.length ? { kind: 'let', recursive: true, inits, body: result, at } : result;
-  return { main, procedures, bindings, texts: data.texts };
+  return { main, procedures, bindings, usedPrimitives, texts: data.texts };
 }

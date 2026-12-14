@@ -74,3 +74,56 @@ Read `src/types.ts`, `cases.ts`, `matrix.ts` and then `useful.ts` under `apps/ma
 ### Technical details
 
 The initial base is `037f749`. Pattern constructors return frozen nodes. Inputs are typed by the expected declaration at each occurrence. The only primitives are Boolean and signed i32.
+
+## Step 2 — Compile and execute ordered decisions
+
+The static-analysis checkpoint `04deb77` provided a common input for coverage and code generation. I connected them through separate stage dependencies, implemented two column-selection strategies and compared the executable result with an independent source-order matcher.
+
+### Prompt Context
+
+See Step 1 for the user request. The objective is to preserve the first matching action, field captures and guard behavior across changes in test order.
+
+### What I did
+
+- `src/strategy.ts` exposes documented policies. The strategy callback receives eligible paths and demand-driven scores. A local partition cache serves scoring and compilation.
+- `src/decision.ts` emits indexed nodes bottom-up. Interning uses the full instruction, including guard continuations and binding paths. No host callbacks enter the emitted program.
+- `src/run.ts` dispatches host guards and actions once, supplies fresh frozen binding records and counts tests, field projections and guards per invocation.
+- `src/index.ts` registers cases, strategy, matrix, coverage and decision stages. Inspection returns metadata without compiling. The strategy has no dependency edge into coverage.
+- `test/match.test.ts` enumerates every ordered triple of Boolean cubes over two columns. `test/recursive.test.ts` checks nested or-patterns, first-match semantics and independently computed bindings across lists up to length four.
+
+### Why
+
+Elixir's existing block emitter checks tags and builds projections in one pass. A reusable pattern compiler must expose a distinct matrix before selecting tests so a strategy change can reuse binding checks and coverage.
+
+### What worked
+
+`npm run -s gate -- test --here --base 037f749 --suites test/apps/match,typecheck/apps/match` passed on local x64 with 15 cases off and 15 on, plus the typecheck. The final tree for this run was `2fee2bbb14fd20a4`. See [Gate output](../sources/gate-verified.txt). Per-file runner durations were about 1040 ms off and 1014 ms on for match, and 845 ms off and 656 ms on for recursive. These are local test job wall times, not controlled compiler timings.
+
+### What didn't work
+
+- The first run of `npm run -s gate -- test --here --base 037f749 --suites test/apps/match,typecheck/apps/match` passed 11 cases per mode but failed the typecheck. `test/match.test.ts(198,56): error TS2345: Argument of type 'undefined' is not assignable to parameter of type 'string'.` The oracle used an array index of -1 for missing matches. An explicit conditional now exposes the missing case to TypeScript.
+- I planted a fault by replacing the guard failure continuation with `m.rows.slice(1)`. Running `npm run -s gate -- test --here --base 037f749 --suites test/apps/match,typecheck/apps/match` then produced `checks-off 13 (2 failed), checks-on 13 (2 failed)`. The failing trace contained `[ 'check', false ], [ 'check', true ]` in place of one guard evaluation. Restoring the exclusion of the entire clause fixed both failures. See [fault run](../sources/gate-planted.txt).
+
+### What I learned
+
+A distinct action label does not uniquely identify a leaf. Different occurrences of the same binder may read unrelated paths, and two guards with the same predicate may have different continuations.
+
+### What was tricky to build
+
+Column selection may split a source clause into multiple successful rows, even if only one clause originally bound a value. The guard failure branch filters all rows matching that clause identity. The normal structural fallback keeps the rows because another alternative can still succeed.
+
+### What warrants a second pair of eyes
+
+Review that each default integer gap and omitted constructor is justified by the subject type. The executor assumes trusted callers supplying well-typed immutable inputs. The finite list generator exercises the deepest explicit test and one longer tail.
+
+### What should be done in the future
+
+Document the API examples, confirm final test counts with the coordinator and retain the measured node and test differences in the guide.
+
+### Code review instructions
+
+Follow `compile` in `decision.ts` and `run` in `run.ts`. Compare the guard fallthrough with the simpler `scan` oracle. Reproduce with the Gate command above when the change is in the worktree.
+
+### Technical details
+
+The Boolean sweep covers 729 matrices, four vectors per matrix and two built-in policies. The recursive comparison supplies 31 lists, two flags, two guard policies and three column strategies. This is a bounded corpus. The local Gate run leaves native arm64 qualification to the coordinator.

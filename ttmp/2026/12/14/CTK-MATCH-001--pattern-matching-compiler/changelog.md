@@ -8,3 +8,7 @@
 
 Opened the design and validation work against merged main a2ec1af.
 - Recorded the local numerical experiment and delivered the design. OK: uploaded CTK-MATCH-001 Pattern matching compiler.pdf -> /ai/2026/12/14/Compiler-Toolkit
+
+## 2026-12-14
+
+04deb77 introduced the typed pattern grammar, finite inhabitant analysis and coverage. Compiled decision programs and the independent oracle passed local Gate in both modes, with a detected planted fault.

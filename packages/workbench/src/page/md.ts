@@ -14,7 +14,7 @@ export type Lang = 'c' | 'js' | 'ir' | 'asm' | 'wat' | 'text';
 
 /** a language from a file name */
 export function langOf(path: string): Lang {
-  return /\.(c|h|cc|cpp|hpp)$/.test(path) ? 'c' : /\.(js|ts|json)$/.test(path) ? 'js' : /\.(s|asm)$/.test(path) ? 'asm' : 'text';
+  return /\.(c|h|cc|cpp|hpp)$/.test(path) ? 'c' : /\.(js|ts|typed|json)$/.test(path) ? 'js' : /\.(s|asm)$/.test(path) ? 'asm' : 'text';
 }
 
 const RE = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|;;[^\n]*)|('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?[uUlLfF]*\b)|(#?[A-Za-z_$][\w$.]*)|(%[\w.]+)|([^\sA-Za-z_$\d'"#%]+)/g;

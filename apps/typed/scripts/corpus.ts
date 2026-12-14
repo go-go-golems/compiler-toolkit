@@ -10,7 +10,8 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compile, readProject } from '../src/project.ts';
+import { compile } from '../src/project.ts';
+import { readProject } from '../src/read-project.ts';
 import { optimize, PIPELINES } from '../src/passes/pipelines.ts';
 import { checkTrees } from '../src/passes/pass.ts';
 import { lower } from '../src/backend/index.ts';

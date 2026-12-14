@@ -76,6 +76,10 @@ export interface WorkbenchConfig {
   /** the settings of a compile, in a few words, for the header of a comparison (default: the optimizer) */
   settings?(spec: CompileSpec): string[];
   profiling?: boolean;
+  /** Register the lab layout and the pass and allocation views. */
+  experiment?: boolean;
+  training?: boolean;
+  syncPasses?(options: Record<string, unknown>, disabled: Set<string>): void;
   /** Markdown for the About view (licences, how it works) */
   about: string;
   /** the project opened first */
@@ -109,8 +113,12 @@ export interface State {
   diff: boolean;
   /** the step shown before this one, per the last change of step */
   came: { fn: string; step: number } | null;
-  /** Only the pinned snapshot survives recompilation. `compile` is the one it is from. */
-  baseline: { fn: string; snap: IRSnapshot; step: number; label: string; compile: CompileSummary | null; settings: string[] } | null;
+  /** Each new compiler graph supersedes the previous run, even for identical source. */
+  runId: number;
+  /** The selected pass and the input boundary for its comparison. */
+  boundary: { fn: string; occurrence: string; step: number; before: number; label: string } | null;
+  /** Retain only this snapshot through recompilation. */
+  baseline: { fn: string; snap: IRSnapshot; step: number; label: string; runId: number; settings: string[] } | null;
   /** the spec of the last compile, one-shot options included */
   compiled: CompileSpec | null;
   /** the value the reader follows: where it was picked. It stays while the steps change. */
@@ -120,7 +128,7 @@ export interface State {
   lineage: LineageResult | null;
   lineageError: string | null;
   /** the selected source position */
-  loc: { file: string; line: number } | null;
+  loc: { file: string; line: number; col?: number } | null;
   /** the file the Source view shows, and the Editor's */
   file: string | null;
   edit: string | null;
@@ -177,6 +185,8 @@ export class Workbench {
       step: new Map(),
       diff: false,
       came: null,
+      runId: 0,
+      boundary: null,
       baseline: null,
       compiled: null,
       follow: null,
@@ -316,7 +326,12 @@ export class Workbench {
   private setSummary(summary: CompileSummary | null): void {
     const S = this.S;
     this.keepPlaces();
+    this.paths = null;
+    this.owned = null;
+    S.boundary = null;
+    S.runId++;
     S.summary = summary;
+    S.compiled = null;
     S.outputs.clear();
     this.outputWait.clear();
     S.came = null;
@@ -356,6 +371,7 @@ export class Workbench {
         const used = options ? { ...spec, options: { ...spec.options, ...options } } : spec;
         const sum = await c.client.compile(files, used, note => this.busy(`compiling: ${note}`));
         if (this.S.project !== p || this.conn !== connection) return null;
+        if (S.rev.now !== rev) return null;
         this.setSummary(sum);
         S.compiled = used;
         S.rev.done(rev);
@@ -397,11 +413,12 @@ export class Workbench {
     if (!wait) {
       const sum = S.summary;
       wait = (async () => {
-        const c = await this.connection();
-        this.busy(`${target}: starting`);
         try {
+          const c = await this.connection();
+          if (S.summary !== sum || this.compiling || S.rev.stale) return null;
+          this.busy(`${target}: starting`);
           const o = await c.client.output(target, note => this.busy(note));
-          if (S.summary !== sum || S.rev.stale) return null;
+          if (S.summary !== sum || this.compiling || S.rev.stale) return null;
           S.outputs.set(target, o);
           this.log('compile', `${target}: output in ${ms(o.ms)}${o.binary ? `, ${o.binary.length.toLocaleString('en')} bytes` : ''}, ${o.text.split('\n').length.toLocaleString('en')} lines`);
           this.emit('output', 'select');
@@ -422,6 +439,7 @@ export class Workbench {
   setTarget(target: string): void {
     if (!this.targets.some(t => t.id === target)) return;
     this.keepPlaces();
+    this.S.boundary = null;
     this.S.target = target;
     this.S.came = null;
     if (!this.S.captured) store.set(this.cfg.namespace + 'wb.target', target);
@@ -448,6 +466,7 @@ export class Workbench {
   private stepNames(fn: string): string[] {
     const runs = new Map<string, number>();
     return this.steps(fn).map(s => {
+      if (s.occurrence) return s.occurrence;
       const name = `${s.group}/${s.stage}`;
       const n = (runs.get(name) ?? 0) + 1;
       runs.set(name, n);
@@ -469,7 +488,10 @@ export class Workbench {
   /** the IR a step shows: its own, or the last before it that changed */
   snapshotAt(fn: string | null, k: number): { snap: IRSnapshot | null; at: number } {
     const steps = this.steps(fn);
-    for (let i = Math.min(k, steps.length - 1); i >= 0; i--) if (steps[i].ir) return { snap: steps[i].ir!, at: i };
+    for (let i = Math.min(k, steps.length - 1); i >= 0; i--) {
+      if (steps[i].removed) break;
+      if (steps[i].ir) return { snap: steps[i].ir!, at: i };
+    }
     return { snap: null, at: -1 };
   }
   /** the steps that changed a function, with their snapshots */
@@ -477,11 +499,17 @@ export class Workbench {
     return this.steps(fn).flatMap((s, step) => (s.ir ? [{ step, snap: s.ir }] : []));
   }
   /** show a step, remembering the one it replaces */
-  goTo(fn: string, step: number): void {
+  goTo(fn: string, step: number, boundary?: State['boundary']): void {
+    this.S.boundary = boundary ?? null;
     const from = this.stepIndex(fn);
     if (from !== step) this.S.came = { fn, step: from };
     this.S.step.set(fn, step);
     this.emit('step');
+  }
+  pin(fn: string, snap: IRSnapshot, step: number, label: string): void {
+    const spec = this.S.compiled;
+    const settings = spec ? (this.cfg.settings?.(spec) ?? [`optimizer ${spec.optimize === false ? 'off' : 'on'}`]) : [];
+    this.S.baseline = { fn, snap, step, label, runId: this.S.runId, settings };
   }
   /** the followed value through the steps of its function */
   path(): TrackStep[] | null {
@@ -556,7 +584,7 @@ export class Workbench {
     const { snap, at } = this.snapshotAt(fn, this.stepIndex(fn));
     const line = this.path()?.find(p => p.step === at)?.line;
     const value = line === undefined ? undefined : snap?.lines[line];
-    const same = S.sel && value && S.sel.fn === fn && S.sel.ir === snap!.ir && S.sel.ref === value.ref && S.sel.line === line;
+    const same = S.sel && value && S.sel.fn === fn && S.sel.ir === snap!.ir && S.sel.ref === value.ref && S.sel.line === line && (!value.lineage || value.lineage === S.lineage);
     if (same && (S.lineage || S.lineageError)) return;
     S.lineage = S.lineageError = null;
     if (!fn || !snap || !value?.ref) return void (S.sel = null);
@@ -637,6 +665,7 @@ export class Workbench {
       pill.innerHTML = `<b>${ms(sum.ms)}</b><span>${sum.functions.length} functions${S.rev.stale ? ' · edited since' : ''}</span>`;
       pill.className = 'pill' + (S.rev.stale ? ' stale' : '');
     }
+    if (this.cfg.experiment) $('#labBtn').hidden = !this.targets.some(t => t.inspect) && !S.outputs.get(S.target)?.experiment;
     ($('#compileBtn') as HTMLButtonElement).disabled = S.captured || !p || !!this.compiling;
     $('#cancelBtn').hidden = !this.compiling && !this.outputWait.size;
     const sel = $('#targetSel') as HTMLSelectElement;
@@ -700,6 +729,14 @@ export class Workbench {
     };
     $('#compileBtn').addEventListener('click', guarded(compile));
     $('#cancelBtn').addEventListener('click', guarded(() => this.cancel()));
+    if (this.cfg.experiment) $('#labBtn').addEventListener('click', guarded(async () => {
+      if (!this.targets.some(t => t.inspect && t.id === this.S.target)) {
+        const target = this.targets.find(t => t.inspect);
+        if (target) this.setTarget(target.id);
+      }
+      this.dock.applyLayout('lab');
+      if (!this.S.captured && !this.S.summary && !this.compiling) await this.compile();
+    }));
     $('#layoutBtn').addEventListener('click', e => {
       e.stopPropagation();
       this.dock.layoutMenu($('#layoutBtn'));
@@ -748,7 +785,7 @@ export class Workbench {
 }
 
 /** the header and the dock's places, which the page's body holds */
-export function shellHtml(title: string, subtitle: string): string {
+export function shellHtml(title: string, subtitle: string, experiment = false): string {
   return `<div id="app">
   <header class="bar">
     <div class="brand">${esc(title)} <i>${esc(subtitle)}</i></div>
@@ -757,6 +794,7 @@ export function shellHtml(title: string, subtitle: string): string {
     <div class="runctl"><button class="btn primary" id="compileBtn" title="Compile the project (Ctrl+Enter)">Compile</button><button class="btn" id="cancelBtn" hidden title="Stop the compile">Cancel</button><select id="targetSel" class="tsel" title="The target the Output and IR views show (known once the compiler has started)" disabled><option value="">target</option></select></div>
     <span class="sp"></span>
     <span class="buildinfo" id="buildInfo"></span>
+    ${experiment ? '<button class="btn" id="labBtn" title="Compare pass edits and inspect allocations" hidden>Lab</button>' : ''}
     <button class="btn" id="layoutBtn" title="Layouts: drag tabs to make your own">Layout ▾</button>
     <button class="tog" id="themeTog" title="Dark theme">Dark</button>
   </header>

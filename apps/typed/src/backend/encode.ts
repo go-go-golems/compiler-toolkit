@@ -4,6 +4,8 @@
 //
 // Registers are numbers: x_n is n and f_n is 32 + n, so `r >> 5` is a register's class. The listing of an image is
 // the disassembler's reading of the encoded words: it shows what the bytes say, not what the emitter meant.
+import type { AnyValue } from '@go-go-golems/compiler-toolkit';
+
 const fail = (code: string, message: string): never => {
   throw new Error(`${code}: ${message}`);
 };
@@ -217,7 +219,8 @@ export interface MInsn {
   target?: string;
   callee?: string;
   argc?: number;
-  covers?: string[];
+  // Only for inspected builds. Statement refs such as "br" are not unique.
+  covers?: AnyValue[];
   /** Labels: the label's name, and the block it starts. */
   name?: string;
   block?: string;

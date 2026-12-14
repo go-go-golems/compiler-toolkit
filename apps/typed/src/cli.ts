@@ -21,7 +21,8 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { readProject, CompileError, frontEnd } from './project.ts';
+import { CompileError, frontEnd } from './project.ts';
+import { readProject } from './read-project.ts';
 import { compiler } from './compiler.ts';
 import { PASSES, PIPELINES } from './passes/pipelines.ts';
 import { evaluate, Memory } from './eval.ts';
@@ -70,7 +71,7 @@ function main(argv: string[]): number {
       console.error(`no pipeline or pass "${p}"; pipelines: ${Object.keys(PIPELINES).join(', ')}; passes: ${Object.keys(PASSES).join(', ')}`);
       return 2;
     }
-  const build = compiler(project, passes, { trace: !!opts.stages });
+  const build = compiler(project, passes, { trace: !!opts.stages, keep: 0 });
   try {
     build.get('r0');
   } catch (e) {

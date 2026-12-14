@@ -72,6 +72,8 @@ const indexed = (r: string, scale: number): string => (scale === 1 ? r : `${r}*$
 const plus = (n: number | bigint): string => (n > 0 ? ` + ${n}` : n < 0 ? ` - ${-n}` : '');
 
 export interface FunctionOptions {
+  /** Sparse, indexed by emitted line. Directives, labels and frame operations have no source value. */
+  origins?: (V | undefined)[];
   /**
    * memory 0's size lives in r14 in this function (the checked build, for functions with checks in loops): r14 is
    * saved, loaded after the prologue and after every call (a callee may have grown the memory), and not allocated
@@ -198,6 +200,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     let prev: V | null = null;
     for (const v of blk.values() as V[]) {
       if (v.kind === 'arg') continue;
+      const firstLine = out.length;
       if (v.op.terminator) terminator(v, blk, next);
       else if (v.kind === 'reload' && !v.uses.some((u: V) => registerReads(u, v).length)) continue; // nobody reads it
       else if (v.kind === 'reload' && prev?.kind === 'spill' && prev.attrs.slot === v.attrs.slot) {
@@ -205,6 +208,10 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
         const r = reg(prev.args[0]);
         if (r !== reg(v)) emit(v.attrs.cls === 'x' ? `movaps ${reg(v)}, ${r}` : `mov ${reg(v)}, ${r}`);
       } else instr(v);
+      if (fo.origins && v.kind !== 'ret') {
+        for (let j = firstLine; j < out.length; j++)
+          if (out[j].startsWith('  ') && !out[j].startsWith('  .')) fo.origins[j] = v;
+      }
       prev = v;
     }
   });

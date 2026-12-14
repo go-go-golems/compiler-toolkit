@@ -5,6 +5,9 @@
   "description": "Typed, a small statically typed language, compiled to RV32 images on the compiler toolkit: a port of the compiler workbench's Typed compiler",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./browser": "./src/browser.ts"
+  },
   "engines": {
     "node": ">=22.18"
   },

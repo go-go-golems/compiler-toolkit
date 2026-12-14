@@ -4,8 +4,6 @@
 // newline, into one program, and a file map records where each file starts, so a position in the program reads as a
 // file, line and column. A port of the workbench's src/typed/project.ts.
 
-import { readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
 import { Module } from '@go-go-golems/compiler-toolkit';
 import { Typed, type ModuleMeta, type TypedModule } from './ir.ts';
 import { compileTape, TypedSyntaxError, type TapeProgram } from './frontend/parser.ts';
@@ -75,18 +73,6 @@ export function projectFrom(id: string, files: Readonly<Record<string, string>>)
     line += n;
   }
   return { id, name: id.replace(/-/g, '_'), meta, source, files: out };
-}
-
-/** A project from a directory, or a single `.typed` file (a project of one source). */
-export function readProject(path: string): Project {
-  if (path.endsWith('.typed')) {
-    const name = basename(path);
-    return projectFrom(name.replace(/\.typed$/, ''), { [name]: readFileSync(path, 'utf8') });
-  }
-  const files: Record<string, string> = {};
-  for (const f of readdirSync(path))
-    if (f === 'project.json' || f.endsWith('.typed')) files[f] = readFileSync(join(path, f), 'utf8');
-  return projectFrom(basename(path), files);
 }
 
 /** A front-end error at a place in a project: `file:line:col: message` */

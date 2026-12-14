@@ -64,7 +64,7 @@ const SAFE = new Set([
 const edgesOf = (t: V | null | undefined): { block: Block; args: V[] }[] => (t?.edges ?? []) as { block: Block; args: V[] }[];
 
 /** Make the function's new objects virtual where they do not escape (see the file's header). */
-export function virtualObjects(f: AnyFn, stats: VirtualStats): void {
+export function virtualObjects(f: AnyFn, stats: VirtualStats, decide?: (object: V, why: string | null) => void): void {
   const rpo = tk.std.depthFirst(f).rpo as Block[];
   const hot = new Set(rpo);
   const candidates = rpo.flatMap(blk => (blk.values() as V[]).filter(v => v.kind === 'empty_object' || v.kind === 'new_receiver'));
@@ -76,6 +76,7 @@ export function virtualObjects(f: AnyFn, stats: VirtualStats): void {
   for (const o of candidates) {
     stats.candidates++;
     const why = virtualize(f, o, hot, rpo, dom, stateOf);
+    decide?.(o, why);
     if (why) stats.real.set(why, (stats.real.get(why) ?? 0) + 1);
     if (!why) stats.virtual++;
   }
@@ -380,10 +381,10 @@ function genericSsa(f: AnyFn, made: Map<Block, V>): (blk: Block) => V {
 
 /** Make the new objects of every function's speculative region virtual where they do not escape; the addition guards
  * of the others go, with the bailout states only they used. */
-export function virtualizeAll(tjs: ModuleOf<TjsIR>): VirtualStats {
+export function virtualizeAll(tjs: ModuleOf<TjsIR>, decide?: (object: V, why: string | null) => void): VirtualStats {
   const stats: VirtualStats = { candidates: 0, virtual: 0, real: new Map() };
   for (const f of tjs.fns as AnyFn[]) {
-    virtualObjects(f, stats);
+    virtualObjects(f, stats, decide);
     for (const g of (f.values() as V[]).filter(v => v.kind === 'addition_guard' && !v.attrs.keys)) {
       const s = (g.args as V[])[g.args.length - 1]!;
       g.erase();

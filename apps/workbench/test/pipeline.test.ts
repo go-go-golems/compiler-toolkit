@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { track } from '@go-go-golems/ctk-workbench';
 import { gatherJS } from '../build/js-projects.ts';
+import { compileSource, translate } from '@go-go-golems/ctk-js/browser';
+import { inspection } from '../src/js/experiment.ts';
 import { jsAdapter } from '../src/js/compiler.ts';
 import { decodeCapture } from '../src/js/decode.ts';
 
@@ -103,6 +105,19 @@ test('a hot call changes across budget edits while the worker reuses the same so
     const summary = await adapter.compile(files, compile, progress);
     assert.ok(summary.ok, JSON.stringify(summary.diagnostics));
     const output = await adapter.output('x64', progress);
+    const last = output.trace.functions.sum.filter(s => s.ir).at(-1)!.ir!;
+    const live = new Set(last.lines.map(l => l.id));
+    const links = Object.values(output.code!).flatMap(line => line.values ?? []);
+    assert.ok(links.length && links.every(id => live.has(id)));
+    const experiment = output.experiment!;
+    const inline = experiment.passes.find(p => p.id === 'tjs.inline')!;
+    assert.equal(inline.controls![0].name, 'maxCallee');
+    const decision = experiment.decisions!.find(d => d.fn === 'sum' && d.occurrence === inline.id)!;
+    assert.equal(decision.facts!.callee, 'twice');
+    assert.equal(decision.outcome, settings.maxCallee === 0 ? 'Kept call' : 'Inlined');
+    assert.ok(experiment.allocations!.registers!.some(r => r.fn === 'sum' && r.stats.values > 0));
+    if (settings.eliminateLoads === false && settings.maxCallee === undefined)
+      assert.deepEqual(experiment.passes.map(p => p.status), ['reused', 'reused', 'reused', 'disabled', 'executed']);
     const steps = output.trace.functions.sum.filter(s => s.group === 'tjs');
     return steps;
   }
@@ -117,6 +132,8 @@ test('a hot call changes across budget edits while the worker reuses the same so
   assert.ok(callsTwice(base[0].ir!), base[0].ir!.lines.map(l => l.text).join('\n'));
   assert.ok(!callsTwice(afterInline(base)), afterInline(base).lines.map(l => l.text).join('\n'));
   assert.ok(base.some(s => s.stage === 'tjs.eliminate-loads'));
+  const suffix = await inspect({ eliminateLoads: false });
+  assert.ok(!callsTwice(afterInline(suffix)));
   const variant = await inspect({ maxCallee: 0, eliminateLoads: false });
   // Even a refused inline can drop a temporary resume state. Check the actual call.
   assert.ok(callsTwice(afterInline(variant)));
@@ -127,4 +144,25 @@ test('a hot call changes across budget edits while the worker reuses the same so
   const edited = await adapter.compile({ ...files, 'main.js': 'return 7' }, spec.compile, note => messages.push(note));
   assert.ok(!edited.functions.some(f => f.name === 'sum'));
   assert.equal(messages.filter(s => s === 'generating bytecode').length, 2);
+});
+
+test('equal-sized literal sites stay distinct across replay and count executions, not passes', () => {
+  // Include a trained numeric call so the optimizer has a specialized region to edit.
+  const source = readFileSync('projects/js/shapes/main.js', 'utf8').replace('return [area(a), area(b)]',
+    readFileSync('projects/js/hot-call/main.js', 'utf8'));
+  const ign = translate(compileSource(source).program).module;
+  const session = inspection(ign, ign.fns.map(f => f.name), new Map());
+  session.graph.set('training', 'record');
+  const { allocations } = session.optimize({}).experiment;
+  assert.ok(allocations?.training);
+  const sites = allocations.training.sites.filter(s => s.kind === 'literal:2');
+  assert.deepEqual(sites.map(s => s.count), [1, 1]);
+  assert.ok(sites.every(s => s.fn));
+  const variant = session.optimize({ disabled: ['tjs.virtualize'] }).experiment;
+  assert.ok(variant.allocations);
+  assert.deepEqual(variant.allocations.training, allocations.training);
+  assert.equal(variant.passes.find(p => p.id === 'tjs.virtualize')!.status, 'disabled');
+  assert.equal(variant.allocations.objects, undefined);
+  session.graph.set('training', undefined);
+  assert.equal(session.optimize({}).experiment.allocations?.training, undefined);
 });

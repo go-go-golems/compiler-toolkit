@@ -29,6 +29,9 @@ const retdup = tk.pass('retdup').module(m => duplicateReturns(m));
 export type NativeTarget = 'x64' | 'a64';
 
 export interface CompileOptions {
+  /** For full-module output, observe instructions with a machine IR operation.
+   * Zero-based assembly line, after final layout. Read the value synchronously. */
+  onInstruction?: (line: number, value: AnyValue) => void;
   features?: Features;
   /** explicit bounds checks (mem.check before every access) instead of relying on the guard region alone */
   checked?: boolean;
@@ -131,7 +134,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   if (opts.verify) mir.apply(tk.std.verifySSA);
   lap('select');
   // the emitter laps `allocate` and `emit` into times itself
-  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { entries, features, x64CallSites: opts.x64CallSites, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
+  const { asm, stats } = tk.stage('allocate+emit', () => (a64 ? emitModuleA64 : emitModule)(m, mir, lay, { entries, features, onInstruction: opts.onInstruction, x64CallSites: opts.x64CallSites, cExports: opts.cExports, importsThrow: (ir.meta as ModuleMeta).importsThrow, initSymbol: opts.initSymbol, name: opts.name, times }), mir);
   return { asm, module: m, stats, times };
 }
 

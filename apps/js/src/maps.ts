@@ -148,7 +148,7 @@ function effectOf(v: V): 'neutral' | 'kill' | 'store' | 'transition' | 'special'
 }
 
 /** Load elimination over one function (see the file's header). */
-export function eliminateLoads(f: AnyFn, stats: MapsStats): void {
+export function eliminateLoads(f: AnyFn, stats: MapsStats, reuse?: (load: V, producer: V) => void): void {
   const rpo = tk.std.depthFirst(f).rpo as Block[];
   if (!(f.values() as V[]).some(v => v.kind === 'check_maps' || v.kind === 'map_dispatch' || v.kind === 'load_field')) return;
   const index = new Map(rpo.map((b, i) => [b, i]));
@@ -255,6 +255,7 @@ export function eliminateLoads(f: AnyFn, stats: MapsStats): void {
         const o = v.args[0] as V;
         const known = s.fields.get(fieldKey(o, v));
         if (known) {
+          reuse?.(v, known.value);
           v.replaceUses(known.value);
           v.erase();
           stats.loadsRemoved++;
@@ -416,13 +417,13 @@ export function hoistInvariants(f: AnyFn, stats: MapsStats): void {
 }
 
 /** Load elimination over every function. */
-export function eliminateAllLoads(tjs: ModuleOf<TjsIR>): MapsStats {
+export function eliminateAllLoads(tjs: ModuleOf<TjsIR>, reuse?: (load: V, producer: V) => void): MapsStats {
   const stats: MapsStats = { checksHoisted: 0, loadsHoisted: 0, checks: 0, checksRemoved: 0, dispatchesFolded: 0, loads: 0, loadsRemoved: 0, receiversFolded: 0, closuresFolded: 0 };
   for (const f of tjs.fns as AnyFn[]) {
-    eliminateLoads(f, stats);
+    eliminateLoads(f, stats, reuse);
     const before = stats.checksHoisted;
     hoistInvariants(f, stats);
-    if (stats.checksHoisted > before) eliminateLoads(f, stats);
+    if (stats.checksHoisted > before) eliminateLoads(f, stats, reuse);
   }
   return stats;
 }

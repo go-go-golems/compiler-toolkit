@@ -1,0 +1,34 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/experiments for ctk-experiments on tree 1fb28c214b36afa3 (HEAD 949cf2a + changes): 9 demands, 9 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/backend               x64
+  required    test/apps/typed                     x64
+  required    test/packages/workbench             x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/workbench            x64
+  required    definitions/session                 x64
+  required    task/parameters                     x64
+  --suites leaves out test/apps/js, test/apps/workbench, test/packages/toolkit: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/packages/run)
+submitted r1: test ctk-lab/experiments: 54 items, expected about 2 min (configured times: no run of these suites measured yet)
+  listed 4 of 4 suites' items on laptop in 0.4 s
+[1:00] r1: 3 of 54 items have an outcome; 2 jobs running, 4 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 28 of 54 items have an outcome; 2 jobs running, 1 queued, 3 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 53 of 54 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 53 of 54 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-lab/experiments (r1) on tree 1fb28c214b36afa3 after 4:22: 54 items, 54 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run,test/packages/backend,typecheck/packages/backend,typecheck/packages/run,test/apps/typed,test/packages/workbench,typecheck/apps/workbench,definitions/session,task/parameters: part of test's plan
+  (judged by the expectations it was submitted with, config f36ad86c4692; this checkout is tree f6bf0023e1e79758)
+pass  test/packages/run @x64               laptop    checks-off 8, checks-on 8
+pass  test/packages/backend @x64           laptop    checks-off 31, checks-on 31
+pass  test/apps/typed @x64                 laptop    checks-off 40
+pass  test/packages/workbench @x64         laptop    checks-off 30, checks-on 30
+pass  typecheck/packages/run @x64          laptop    ok 1
+pass  typecheck/packages/backend @x64      laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  definitions/session @x64             laptop    checks-off 3, checks-on 3
+pass  task/parameters @x64                 laptop    checks-off 4, checks-on 4
+exit=0

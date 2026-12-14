@@ -159,8 +159,11 @@ export class ProfileRecorder implements FeedbackRecorder {
     this.made = new WeakMap();
   }
 
-  allocated(o: object, how: string): void {
+  declare observeAllocation?: (kind: string, site?: object) => void;
+
+  allocated(o: object, how: string, site?: object): void {
     if (this.made.has(o)) return;
+    this.observeAllocation?.(how, site);
     this.made.set(o, how.startsWith('new:') ? `new:${this.keys.get(how.slice(4)) ?? how.slice(4)}` : how);
   }
 
@@ -474,9 +477,10 @@ export class ProfileRecorder implements FeedbackRecorder {
  * uncaught exception is printed, not thrown), and give its profile and what it printed through `write`. `global`: the
  * program's global object (the host's by default; give one with its own console to collect the output).
  */
-export function recordProfile(module: ModuleOf<IgnIR>, opts: { global?: object; write?: (text: string) => void; label?: string; program?: { sha256: string; bytes: number } } = {}): Profile {
+export function recordProfile(module: ModuleOf<IgnIR>, opts: { allocated?: ProfileRecorder['observeAllocation']; global?: object; write?: (text: string) => void; label?: string; program?: { sha256: string; bytes: number } } = {}): Profile {
   const rt = new HostRuntime(module, opts.global);
   const rec = ProfileRecorder.on(rt);
+  rec.observeAllocation = opts.allocated;
   rt.runMain(opts.write ?? (() => {}));
   return rec.finish({ label: opts.label, program: opts.program });
 }

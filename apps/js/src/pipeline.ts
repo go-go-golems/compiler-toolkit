@@ -5,5 +5,5 @@ export type { WholeProgram } from './whole/program.ts';
 export { recordProfile } from './profile-recorder.ts';
 export { jsCompilation } from './whole/session.ts';
 export { optimizerOptions, maxCallee, eliminateLoads } from './whole/optimize.ts';
-export type { OptimizerOptions } from './whole/optimize.ts';
+export type { OptimizerOptions, OptimizerInspection } from './whole/optimize.ts';
 export { Tjs } from './tjs.ts';

@@ -30,4 +30,13 @@ Investigate a change to one optimizer pass in a running compiler, reuse valid in
 - [Tasks](./tasks.md) separate design delivery from implementation.
 - [Diary](./log/01-optimizer-and-workbench-design-diary.md) and [changelog](./changelog.md) record the investigation.
 
-Related work includes CTK-ARCH-001, CTK-API-001 and CTK-WB-002 through CTK-WB-004. Production implementation remains open.
+Related work includes CTK-ARCH-001, CTK-API-001 and CTK-WB-002 through CTK-WB-004. The original design records the proposal. Use the implementation report below for the shipped API and its limitations.
+
+## Implementation
+
+- [Project report and worked examples](./analysis/01-replaying-optimization-passes-in-a-live-compiler.md)
+- [Graph and native inspection diary](./log/02-implementing-resumable-optimization.md), [workbench diary](./log/03-workbench-diary.md) and [Typed diary](./log/04-typed-diary.md)
+- [JS screenshot](./sources/ui-js-edited.png), [Typed screenshot](./sources/ui-typed-edited.png) and [Chromium results](./sources/ui-verification.txt)
+- [Combined gate](./sources/combined.txt) and [workbench suite](./sources/workbench-integrated.txt)
+
+Build the two standalone pages with `npm run build -w apps/workbench -- --typed` and `npm run build -w apps/workbench -- --js`. Open the result in `apps/workbench/dist`. Start with Typed's `constants` and JS's `hot-call`.

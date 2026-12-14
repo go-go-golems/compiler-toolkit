@@ -323,3 +323,15 @@ test('variable numbering and entry policy', () => {
     b.ret(v);
   });
 });
+
+test('replay infers the module and observation types', () => {
+  const ir = tk.ir('replay').op('k', { attrs: { n: 'i32' } });
+  const input = ir.module();
+  const session = tk.replay(input, { capture: (m, pass, index, run) => {
+    expect<Equal<typeof m, typeof input>>();
+    return { name: pass.name, index, changed: run() };
+  } });
+  const output = session.run(tk.pipeline('empty', ir), { stop: 0 });
+  expect<Equal<typeof output.module, typeof input>>();
+  expect<Equal<typeof output.steps[number]['evidence'], { name: string; index: number; changed: boolean }>>();
+});

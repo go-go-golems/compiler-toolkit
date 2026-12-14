@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { readProject } from '../src/read-project.ts';
+import { compiler, observeDecisions, type TypedModule } from '../src/browser.ts';
+import { checkTrees } from '../src/passes/pass.ts';
+import { programAgrees, imageAgrees } from '../src/check.ts';
+
+const project = (name: string) => readProject(fileURLToPath(new URL('../corpus/' + name, import.meta.url)));
+const agrees = (before: TypedModule, after: TypedModule) => {
+  const report = programAgrees(before, after);
+  assert.deepEqual(report.failures, []);
+  assert.equal(report.inconclusive, 0);
+  assert.equal(report.cases, report.agree);
+  assert.ok(report.cases > 0);
+};
+
+test('editing the second fold reuses the first, its evidence and r0', () => {
+  const input = project('constants');
+  const seen: string[] = [];
+  const graph = compiler(input, 'O1', {
+    capture(mod, pass, _i, run) {
+      seen.push(pass.name);
+      const facts: string[] = [];
+      observeDecisions(mod, d => facts.push(d.outcome + ' ' + d.facts.result), run);
+      return facts;
+    },
+  });
+  const first = graph.get('optimized');
+  assert.equal(first.executed, 8);
+  assert.ok(first.steps.some(s => s.evidence.includes('folded 9')));
+  const r0 = graph.get('r0');
+  const text = String(r0);
+  const edit = { name: 'O1', disabled: ['4:fold'] };
+  seen.length = 0;
+  const replayed = graph.set('pipeline', edit).get('optimized');
+  assert.equal(replayed.reused, 4);
+  assert.equal(replayed.executed, 3);
+  assert.deepEqual(seen, ['simplify', 'dce', 'cfg']);
+  assert.equal(first.steps[1].evidence, replayed.steps[1].evidence);
+  assert.equal(graph.get('r0'), r0);
+  assert.equal(String(r0), text);
+  assert.deepEqual(checkTrees(replayed.module), []);
+  agrees(r0, replayed.module);
+  agrees(compiler(input, edit).get('optimized').module, replayed.module);
+  assert.deepEqual(imageAgrees(replayed.module, graph.get('image')).failures, []);
+  assert.equal(graph.set('pipeline', 'O1').get('optimized').reused, 4);
+  assert.equal(graph.set('project', project('strength')).get('optimized').reused, 0);
+});
+
+test('the range proof records positive and negative outcomes, and a bad transformation remains detectable', () => {
+  const graph = compiler(project('strength'), 'O2', {
+    capture(mod, _pass, _i, run) {
+      const records: { fn: string; outcome: string; min: string | number }[] = [];
+      observeDecisions(mod, d => records.push({ fn: d.value.fn.name, outcome: d.outcome, min: d.facts.min }), run);
+      return records;
+    },
+  });
+  const r0 = graph.get('r0');
+  const { module, steps } = graph.get('optimized');
+  const records = steps.find(s => s.pass === 'strength')!.evidence;
+  assert.ok(records.some(d => d.fn === 'meter' && d.outcome === 'rewritten' && d.min === 0));
+  assert.ok(records.some(d => d.fn === 'signed' && d.outcome === 'retained' && Number(d.min) < 0));
+  agrees(r0, module);
+  const broken = graph.set('pipeline', 'broken').get('optimized');
+  assert.equal(broken.reused, 0);
+  assert.ok(programAgrees(r0, broken.module).failures.length > 0);
+});
+
+test('a graph with no capture consumer still reuses the O1 prefix of O2', () => {
+  const graph = compiler(project('constants'), 'O1');
+  const first = graph.get('optimized');
+  const next = graph.set('pipeline', 'O2').get('optimized');
+  assert.equal(next.reused, first.steps.length);
+  assert.equal(next.executed, next.steps.length - first.steps.length);
+  agrees(graph.get('r0'), next.module);
+});

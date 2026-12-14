@@ -1,35 +1,11 @@
 import { ProjectStore, unpackText } from '@go-go-golems/ctk-workbench';
 import { idbKV, startWorkbench } from '@go-go-golems/ctk-workbench/page';
-import type { Runner } from '@go-go-golems/ctk-workbench/page';
-import { codeUrl, compilerConnection, need } from '../connection.ts';
-import { blankJSProject, examples } from './projects.ts';
+import { compilerConnection, freshRunner, need } from '../connection.ts';
+import { examples } from '../examples.ts';
+import { blankJSProject } from './projects.ts';
 import { jsViews } from './views.ts';
 
-const runnerUrl = codeUrl('worker');
-const ign: Runner = {
-  title: 'Run trusted JavaScript in a fresh Ign worker',
-  target: 'bytecode',
-  async start(ctx) {
-    const worker = new Worker(await runnerUrl());
-    let finish!: (code: number | null) => void;
-    const done = new Promise<number | null>(resolve => {
-      finish = code => {
-        worker.terminate();
-        resolve(code);
-      };
-    });
-    worker.onerror = event => {
-      ctx.term.write(event.message + '\n', 'err');
-      finish(1);
-    };
-    worker.onmessage = ({ data }) => {
-      ctx.term.write((data.error ?? data.text) + '\n', data.error ? 'err' : 'out');
-      finish(data.error ? 1 : 0);
-    };
-    worker.postMessage(ctx.output.program);
-    return { done, stop: () => finish(null) };
-  },
-};
+const ign = freshRunner('Run trusted JavaScript in a fresh Ign worker', 'bytecode');
 
 async function main() {
   const projects = examples(JSON.parse(await unpackText(need('examples'))));
@@ -41,6 +17,9 @@ async function main() {
     initial: 'twice',
     targetsFor: (p, targets) => p.spec.compile.options.mode === 'modules' ? targets.filter(t => t.id === 'bytecode') : targets,
     namespace: 'js.',
+    experiment: true,
+    training: true,
+    syncPasses: (options, disabled) => { options.eliminateLoads = !disabled.has('tjs.eliminate-loads'); },
     kv,
     connect: compilerConnection(() => null, worker => worker.postMessage('compile')),
     runners: { ign },

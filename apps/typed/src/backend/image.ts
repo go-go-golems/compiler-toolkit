@@ -16,6 +16,8 @@ export interface Rv32Image {
   entries: Record<string, number>;
   fns: Record<string, { sig: CallSignature; start: number; bytes: number; frame: number }>;
   order: string[];
+  /** One entry per encoded word after branch relaxation, in inspected builds. */
+  instructions?: { insn: MInsn; target?: number }[];
 }
 
 const size = (m: MInsn) => (m.op === 'label' ? 0 : 4);
@@ -39,7 +41,7 @@ export function relax(code: MInsn[]): MInsn[] {
         const d = at.get(m.target!)! - pc;
         if (d < -4096 || d > 4094) {
           const over = `.R${k++}`;
-          next.push({ ...m, op: INVERT[m.op], target: over }, { op: 'j', target: m.target }, { op: 'label', name: over });
+          next.push({ ...m, op: INVERT[m.op], target: over }, { op: 'j', target: m.target, covers: m.covers }, { op: 'label', name: over });
           changed = true;
           pc += size(m);
           continue;
@@ -65,6 +67,7 @@ export function assemble(program: string, fns: readonly EmittedFn[], sigs: Recor
   });
   const bytes = new Uint8Array(pc);
   const view = new DataView(bytes.buffer);
+  const instructions: Rv32Image['instructions'] = codes.some(c => c.some(m => m.covers || m.why)) ? [] : undefined;
   const info: Rv32Image['fns'] = {};
   codes.forEach((c, i) => {
     const at = new Map<string, number>();
@@ -80,22 +83,28 @@ export function assemble(program: string, fns: readonly EmittedFn[], sigs: Recor
         const d = entries[m.callee!] - p;
         if (d < -(1 << 20) || d >= 1 << 20) throw new Error(`image: a call from ${fns[i].name} to ${m.callee} is out of reach`);
       }
+      instructions?.push({ insn: m, target: m.callee ? entries[m.callee] : m.target ? at.get(m.target) : undefined });
       view.setUint32(p, encodeOne(m, p, at, entries) >>> 0, true);
       p += 4;
     }
     info[fns[i].name] = { sig: sigs[fns[i].name], start: starts[i], bytes: p - starts[i], frame: fns[i].frame };
   });
-  return { program, code: bytes, entries, fns: info, order: fns.map(f => f.name) };
+  return { program, instructions, code: bytes, entries, fns: info, order: fns.map(f => f.name) };
 }
 
 /** the image as assembly: each function's label, then each word's address, encoding and disassembly */
-export function listing(img: Rv32Image): string {
+export function listing(img: Rv32Image, visit?: (line: number, pc: number, label?: string) => void): string {
   const view = new DataView(img.code.buffer, img.code.byteOffset, img.code.byteLength);
   const byStart = new Map(img.order.map(n => [img.entries[n], n]));
   const lines: string[] = [];
   for (let pc = 0; pc < img.code.length; pc += 4) {
     const name = byStart.get(pc);
-    if (name !== undefined) lines.push(`${lines.length ? '\n' : ''}${name}:`);
+    if (name !== undefined) {
+      if (lines.length) lines.push('');
+      visit?.(lines.length, pc, name);
+      lines.push(`${name}:`);
+    }
+    visit?.(lines.length, pc);
     const w = view.getUint32(pc, true);
     let text = decode(w, pc).text;
     // calls and jumps: name the function a target starts

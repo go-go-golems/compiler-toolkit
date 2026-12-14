@@ -4,6 +4,7 @@
 // build `./build` (node).
 
 export type * from './adapter.ts';
+export type * from './experiment.ts';
 export { changedTokens, compare, tokens, track } from './compare.ts';
 export type { CompareRow, Comparison, TrackStep } from './compare.ts';
 export { fromBase64, gunzip, unpack, unpackText } from './blob.ts';

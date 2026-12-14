@@ -1,5 +1,5 @@
 import { emptySpec } from '@go-go-golems/ctk-workbench';
-import type { BuiltinProject, ProjectSpec } from '@go-go-golems/ctk-workbench';
+import type { ProjectSpec } from '@go-go-golems/ctk-workbench';
 
 export function blankJSProject(id: string): ProjectSpec {
   const p = emptySpec(id);
@@ -9,13 +9,3 @@ export function blankJSProject(id: string): ProjectSpec {
 }
 
 export const isSource = (path: string) => !path.toLowerCase().endsWith('.md');
-
-interface PackedExample {
-  spec: ProjectSpec;
-  size: BuiltinProject['size'];
-  files: Record<string, string>;
-}
-
-export function examples(index: PackedExample[]): BuiltinProject[] {
-  return index.map(({ spec, size, files }) => ({ spec, size, files: async () => ({ ...files }) }));
-}

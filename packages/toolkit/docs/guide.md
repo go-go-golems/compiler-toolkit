@@ -1034,6 +1034,30 @@ ir.opNamed('read').help({ revision: 7 }).detail // 'Revision 7'
 
 Instantiate a graph per session. Give each independent input its own node. A stage that changes an upstream module must clone it first if another request can reuse the upstream result. The graph records dependency versions, not arbitrary changes to returned objects.
 
+### Replay a prefix and inspect a variant
+
+Use `tk.replay(input, options?)` inside a graph node depending on the inputs of a deterministic pipeline. The owner borrows the input and gives every run an editable private module. A different input or a change in an upstream dependency such as a training profile should create a new owner. Put editing controls on a separate graph node downstream from it.
+
+```js
+const session = tk.replay(input, {
+  capture(m, pass, index, run) {
+    const before = String(m)
+    run()
+    return { before, after: String(m) }
+  }
+})
+const first = tk.pipeline('first', input.ir).use(fold, simplify, fold)
+const a = session.run(first, { keep: 'all' })
+const b = session.run(tk.pipeline('edited', input.ir).use(fold, simplify))
+console.log(b.reused, b.executed) // 2 0
+```
+
+The result has `module`, `reused`, `executed` and ordered `steps` with `slot`, `name`, `changed` and `evidence`. Step evidence is the capture result or undefined. A capture observes the working module, must call `run()` once synchronously (it returns the change flag), and must return immutable observations without live module references. Prefix observations are shared. Compare a pass's before and after evidence directly, or compare corresponding slots of two results. Skipped invocations do not run instrumentation again.
+
+`stop` counts enabled occurrences and defaults to the full pipeline. `keep` selects one boundary from zero through stop, defaulting to stop. Zero retains only the borrowed input. `'all'` retains every executed boundary to support arbitrary edits, at the cost of a module copy per step. Only a matching checkpoint at or before the requested boundary can be used. A new run replaces the old suffix. `session.clear()` discards the retained plan. Origins of clones still point to their sources, so release old result modules when done with them.
+
+The prefix comparison uses pass object identity and the ordered `slots` array of distinct strings (defaults to decimal positions). Reuse the same configured pass objects and give repeated occurrences stable slots across deletions. A new `.with(...)` object invalidates its suffix. Treat definitions, inputs, options captured by lambdas and pass semantics as fixed for the owner's lifetime. Use a new owner or clear it before changing ambient inputs, including instrument policies that skip work. A composite pass is one occurrence. `copy(input)` defaults to `input.clone()`. Provide a copier that also isolates mutable side data when needed. Attribute payloads and nested operation attributes can be shared by a plain clone.
+
 ## 9. Analyses and the revision cache
 
 An analysis is a named function of a function: `tk.analysis(name, fn => result, { on })`. A plain function works too;

@@ -60,6 +60,8 @@ const reg = (v: V): string => {
 };
 
 export interface FunctionOptions {
+  /** Sparse, indexed by emitted line. Directives, labels and frame operations have no source value. */
+  origins?: (V | undefined)[];
   /** memory 0's size lives in x27 in this function (loaded after the prologue and after every call) */
   pinMemsize?: boolean;
   /** the function has v128 values: spill slots are 16 bytes, vector registers are spilled whole, v30 is scratch */
@@ -791,12 +793,17 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
     let prev: V | null = null;
     for (const v of blk.values() as V[]) {
       if (v.kind === 'arg') continue;
+      const firstLine = out.length;
       if (v.op.terminator) terminator(v, blk, next);
       else if (v.kind === 'reload' && !v.uses.some((u: V) => registerReads(u, v).length)) continue;
       else if (v.kind === 'reload' && prev?.kind === 'spill' && prev.attrs.slot === v.attrs.slot) {
         const r = reg(prev.args[0]);
         if (r !== reg(v)) emit(v.attrs.cls === 'v' ? `mov ${VA(reg(v), '16b')}, ${VA(r, '16b')}` : `mov ${reg(v)}, ${r}`);
       } else instr(v);
+      if (fo.origins && v.kind !== 'ret') {
+        for (let j = firstLine; j < out.length; j++)
+          if (out[j].startsWith('  ') && !out[j].startsWith('  .')) fo.origins[j] = v;
+      }
       prev = v;
     }
   });
@@ -826,7 +833,7 @@ export function emitFunction(f: Fn<any>, sym: string, slots: number, m: ModuleEm
   }
   out.push(...tables);
   out.push(`  .size ${sym}, .-${sym}`);
-  return { lines: relaxBranches(out, sym) };
+  return { lines: relaxBranches(out, sym, fo.origins) };
 }
 
 /** the bits of a number as an f32 or f64 */

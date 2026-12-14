@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/experiments for ctk-experiments on tree cc911901a3f9f4cc (HEAD d13863c + changes): 2 demands, 2 items before listing
+  required    test/apps/typed                     x64
+  required    typecheck/apps/typed                x64
+  --suites leaves out test/apps/workbench, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-lab/experiments: 6 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+PASS  test ctk-lab/experiments (r1) on tree cc911901a3f9f4cc after 0:10: 6 items, 6 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/typed,typecheck/apps/typed: part of test's plan
+  (judged by the expectations it was submitted with, config 51d222a81dd8; this checkout is tree ec141e764dee9e4a)
+pass  test/apps/typed @x64                 laptop    checks-off 35
+pass  typecheck/apps/typed @x64            laptop    ok 1
+exit=0

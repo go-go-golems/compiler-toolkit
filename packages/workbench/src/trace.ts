@@ -176,3 +176,34 @@ function valueLineage(v: Value<any>, fnName: string): LineageResult {
     args: v.args.map(a => a.ref),
   } satisfies LineageResult;
 }
+
+/** Record the outer occurrence even if it contains function passes or a fixed point.
+ * Both observations use the same working values, so erasures retain their history. */
+export function capturePass(module: Module<any>, run: () => boolean, names: string[], group: string, locate: Location): CompileTrace {
+  const tracer = new Tracer(names, () => group, () => group, locate, true);
+  const boundary = { name: 'output', kind: 'module' as const, depth: 0, parent: null, target: module };
+  tracer.trace.before!(boundary);
+  const start = performance.now();
+  const changed = run();
+  const ms = performance.now() - start;
+  tracer.trace.after!({ ...boundary, ms, self: ms, changed, result: module });
+  return { ...tracer.result(), stages: [{ name: 'output', group, ms, runs: 1 }] };
+}
+
+/** Prefix records are immutable. Only charge time for newly executed occurrences. */
+export function replayTrace(steps: readonly { slot: string; name: string; trace: CompileTrace }[], reused: number): CompileTrace {
+  const functions: CompileTrace['functions'] = Object.create(null);
+  const stages: Stage[] = [];
+  for (const [index, { slot, name, trace }] of steps.entries()) {
+    if (index >= reused) for (const stage of trace.stages) stages.push({ ...stage, name });
+    for (const [fn, part] of Object.entries(trace.functions)) {
+      const out = functions[fn] ??= [];
+      for (const step of part) {
+        if (step.stage === 'input') {
+          if (!out.length) out.push({ ...step, seq: 0 });
+        } else out.push({ ...step, seq: out.length, stage: name, occurrence: slot });
+      }
+    }
+  }
+  return { stages, functions };
+}

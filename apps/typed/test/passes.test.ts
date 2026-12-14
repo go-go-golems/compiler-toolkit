@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { compile, compileSource, readProject } from '../src/project.ts';
+import { compile, compileSource } from '../src/project.ts';
+import { readProject } from '../src/read-project.ts';
 import { lower } from '../src/backend/index.ts';
 import { imageAgrees, programAgrees } from '../src/check.ts';
 import { optimize, PIPELINES } from '../src/passes/pipelines.ts';

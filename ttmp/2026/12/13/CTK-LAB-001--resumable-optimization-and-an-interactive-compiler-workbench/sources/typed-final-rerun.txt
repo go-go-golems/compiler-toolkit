@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 73-jvm.ts, 81-lab-browser.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/81-lab-browser.ts, 82-typed.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/82-typed.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/experiments for ctk-experiments on tree 80851a001fe944e4 (HEAD 6ce394c + changes): 4 demands, 4 items before listing
+  required    test/apps/typed                     x64
+  required    typecheck/apps/typed                x64
+  required    typecheck/apps/workbench            x64
+  required    task/typed-lab                      x64
+  --suites leaves out test/apps/js, test/apps/workbench, test/packages/backend, test/packages/toolkit, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-lab/experiments: 10 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.3 s
+PASS  test ctk-lab/experiments (r1) on tree 80851a001fe944e4 after 0:21: 10 items, 10 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/workbench,task/typed-lab,test/apps/typed,typecheck/apps/typed: part of test's plan
+  (judged by the expectations it was submitted with, config fa2112ac4a38; this checkout is tree 53aeaae16dca36b7)
+pass  test/apps/typed @x64                 laptop    checks-off 40
+pass  typecheck/apps/typed @x64            laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  task/typed-lab @x64                  laptop    checks-off 4, checks-on 4
+exit=0

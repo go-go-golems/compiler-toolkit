@@ -43,7 +43,7 @@ function parse(line: string): { reach: number; label: string; inverted: (to: str
 }
 
 /** the lines of one function (symbol `sym`) with its out-of-range conditional branches relaxed */
-export function relaxBranches(lines: string[], sym: string): string[] {
+export function relaxBranches<T>(lines: string[], sym: string, origins?: (T | undefined)[]): string[] {
   let size = 0;
   for (const l of lines) size += bytesOf(l);
   if (size < REACH.bit) return lines;
@@ -65,6 +65,10 @@ export function relaxBranches(lines: string[], sym: string): string[] {
       const to = b ? labels.get(b.label) : undefined;
       if (!b || to === undefined || Math.abs(to - at[i]) <= b.reach) return void next.push(l);
       const over = `.L${sym}_rlx${n++}`;
+      // The inverted test and the new jump both implement this branch.
+      // next.length includes expansions already applied during this round.
+      if (origins && next.length < origins.length)
+        origins.splice(next.length + 1, 0, origins[next.length], undefined);
       next.push(b.inverted(over), `  b ${b.label}`, `${over}:`);
       changed = true;
     });

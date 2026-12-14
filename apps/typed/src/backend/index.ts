@@ -21,7 +21,7 @@ export interface Lowered {
 /** selection: the `rv32` module of a `typed` module */
 export const select = (mod: TypedModule): Module<any> => selection().run(mod);
 /** allocation and emission of every function */
-export const emit = (rv: Module<any>): EmittedFn[] => rv.fns.map(f => emitFunction(f));
+export const emit = (rv: Module<any>, inspect = false): EmittedFn[] => rv.fns.map(f => emitFunction(f, inspect));
 /** the image of emitted functions */
 export function image(rv: Module<any>, emitted: EmittedFn[]): Rv32Image {
   const sigs: Record<string, CallSignature> = {};
@@ -38,21 +38,29 @@ export function lower(mod: TypedModule): Lowered {
 export { runImage, listing, type Rv32Image } from './image.ts';
 export type { EmittedFn } from './emit.ts';
 
-/** a register allocation as text: the frame, the saved registers, and each local's and temporary's location */
+/** Structured allocation facts, shared by the CLI and browser. Positions are allocator ticks. */
+export function allocationRows(rv: Module<any>, emitted: readonly EmittedFn[]) {
+  return emitted.map(({ name, frame, alloc }) => {
+    const f = rv.fn(name);
+    const where = (l: Loc) => ('reg' in l ? REGS[l.reg] : `slot ${l.slot}`);
+    return {
+      fn: name, frame, slots: alloc.slots,
+      saved: [...(alloc.calls ? ['ra'] : []), ...alloc.saved.map(r => REGS[r])],
+      intervals: alloc.intervals.map(({ key, start, end, loc, crossesCall }) => ({
+        name: typeof key === 'number' ? `local ${localName(f, key)}` : `${key.ref} = ${key.kind}`,
+        temp: typeof key === 'number' ? undefined : key,
+        start, end, location: where(loc!), crossesCall,
+      })),
+    };
+  });
+}
+
 export function allocationText(rv: Module<any>, emitted: readonly EmittedFn[]): string {
   const out: string[] = [];
-  for (const e of emitted) {
-    const f = rv.fn(e.name);
-    const a = e.alloc;
-    const where = (l: Loc) => ('reg' in l ? REGS[l.reg] : `slot ${l.slot}`);
-    out.push(
-      `${e.name}: frame ${e.frame} bytes${a.saved.length || a.calls ? `, saves ${[...(a.calls ? ['ra'] : []), ...a.saved.map(r => REGS[r])].join(' ')}` : ''}`,
-    );
-    for (const it of a.intervals) {
-      const what =
-        typeof it.key === 'number' ? `local ${localName(f, it.key)}` : `${it.key.ref} = ${it.key.kind}`;
-      out.push(`  ${what.padEnd(24)} ${where(it.loc!).padEnd(8)} [${it.start}, ${it.end}]${it.crossesCall ? ' across a call' : ''}`);
-    }
+  for (const row of allocationRows(rv, emitted)) {
+    out.push(`${row.fn}: frame ${row.frame} bytes${row.saved.length ? `, saves ${row.saved.join(' ')}` : ''}`);
+    for (const it of row.intervals)
+      out.push(`  ${it.name.padEnd(24)} ${it.location.padEnd(8)} [${it.start}, ${it.end}]${it.crossesCall ? ' across a call' : ''}`);
   }
   return out.join('\n');
 }

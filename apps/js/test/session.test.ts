@@ -47,3 +47,38 @@ test('inspect a real guard without exporting live compiler objects', () => {
   assert.equal(g.runs('optimized'), 0);
   assert.throws(() => g.stageNamed('specialzed' as 'specialized'), /specialized/);
 });
+
+test('a JS session restores per-occurrence evidence and isolated stats across suffix edits', () => {
+  const calls: string[] = [];
+  const graph = jsCompilation('retype.js', frontend, {
+    capture(module, pass, _i, run) {
+      calls.push(pass.name);
+      const before = String(module);
+      run();
+      return { before, after: String(module) };
+    },
+  }).set('training', 'record');
+  const base = graph.get('experiment');
+  assert.equal(base.steps.length, 5);
+  assert.ok(base.result.maps);
+  base.result.inlined!.refused.set('poison', 1);
+  const edited = graph.set('settings', { eliminateLoads: false }).get('experiment');
+  assert.equal(edited.reused, 3);
+  assert.equal(edited.executed, 1);
+  assert.equal(edited.result.maps, null);
+  assert.equal(edited.result.inlined!.refused.has('poison'), false);
+  assert.equal(edited.steps[0].observation, base.steps[0].observation);
+  assert.equal(calls.length, 6);
+  assert.equal(edited.steps[3].observation.before, base.steps[2].observation.after);
+  const profile = graph.get('profile');
+  const fresh = speculateWhole(frontend('retype.js'), { profile, eliminateLoads: false });
+  assert.equal(String(edited.result.tjs), String(fresh.tjs));
+  const restored = graph.set('settings', {}).get('experiment');
+  assert.equal(restored.reused, 3);
+  assert.deepEqual(restored.result.maps, base.result.maps);
+  assert.equal(graph.set('settings', { maxCallee: 0 }).get('experiment').reused, 0);
+  assert.equal(graph.runs('profile'), 1);
+  assert.equal(graph.runs('optimizer'), 1);
+  assert.equal(graph.set('training', undefined).get('experiment').steps.length, 0);
+  assert.equal(graph.runs('optimizer'), 2);
+});

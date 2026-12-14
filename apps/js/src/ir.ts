@@ -227,18 +227,20 @@ const objects = tk.fragment('ign-objects').define(ir => {
   ir.op('new_object', {
     attrs: { null_proto: 'bool?' },
     effect: 'write',
-    eval: (_, { null_proto }, rt: Rt | undefined) => {
+    eval: (_, attrs, rt: Rt | undefined) => {
+      const { null_proto } = attrs;
       const o = null_proto ? Object.create(null) : {};
-      if (!null_proto) rt?.feedback?.allocated?.(o, 'literal:0');
+      if (!null_proto) rt?.feedback?.allocated?.(o, 'literal:0', attrs);
       return o;
     },
   });
   ir.op('object_literal', {
     attrs: { properties: 'any', null_proto: 'bool?', slot: 'int', at: 'str' },
     effect: 'write',
-    eval: (_, { properties, null_proto, at }, rt: Rt | undefined) => {
+    eval: (_, attrs, rt: Rt | undefined) => {
+      const { properties, null_proto, at } = attrs;
       const o = objectFrom(properties, !!null_proto, at);
-      if (!null_proto) rt?.feedback?.allocated?.(o as object, `literal:${(properties as unknown[]).length}`);
+      if (!null_proto) rt?.feedback?.allocated?.(o as object, `literal:${(properties as unknown[]).length}`, attrs);
       return o;
     },
     format: (v: any) => `object_literal ${showLiteral({ kind: 'object', properties: v.properties, nullProto: !!v.null_proto })}${v.null_proto ? ' null_proto' : ''}`,
@@ -457,7 +459,7 @@ export interface FeedbackRecorder {
   backEdge(jump: object): void;
   /** an object made by `new_object` or `object_literal` (`literal:<n>`, n its properties) or by `new F` of a function of
    * the program (`new:<its name>`, told by the runtime at the constructor's entry): how it was made (CTK-JS-018 §4.2) */
-  allocated?(o: object, how: string): void;
+  allocated?(o: object, how: string, site?: object): void;
 }
 
 /** the ops that tell a feedback recorder what they see: every op with a feedback slot, and the tests without one */

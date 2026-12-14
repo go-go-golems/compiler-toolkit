@@ -25,7 +25,7 @@ export function guide(wb: Workbench): View {
       el.innerHTML = `<div class="tabbody col" data-guide>${navigation}
         <div class="scroll"><div class="doc">
           ${md(text)}
-          <p><a href="#" class="lablink" data-link="file:main.js">main.js</a> · <a href="#" class="lablink" data-link="view:ir">IR</a> · <a href="#" class="lablink" data-link="view:run">Run</a> · <a href="#" class="lablink" data-link="view:settings">Settings</a></p>
+          <p><a href="#" class="lablink" data-link="file:${esc(wb.cfg.examplePath)}">${esc(wb.cfg.examplePath)}</a> · <a href="#" class="lablink" data-link="view:ir">IR</a> · <a href="#" class="lablink" data-link="view:run">Run</a> · <a href="#" class="lablink" data-link="view:settings">Settings</a></p>
           <details><summary>Workbench help</summary>${md(wb.cfg.about)}</details>
         </div></div></div>`;
       const open = async (id: string) => {

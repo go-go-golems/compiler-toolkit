@@ -2,7 +2,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileModules, compileSource, FrontEndError, HostRuntime, jumpTarget, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
 import type { ModulePackage, Program, Translation } from '@go-go-golems/ctk-js/browser';
-import { jsCompilation } from '@go-go-golems/ctk-js/pipeline';
+import { inspection } from './experiment.ts';
 import { identify, lineage, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompilerAdapter, CompileSummary, Diagnostic, OutputResult } from '@go-go-golems/ctk-workbench';
 
@@ -80,7 +80,7 @@ export function jsAdapter(): CompilerAdapter {
   let compiled: { artifact: Artifact; module: Translation['module']; positions: Map<string, string> } | null = null;
   // Keep exactly one successful single-file revision. A different tracing
   // selection also needs fresh Ign snapshots, even if the text did not change.
-  let previous: { entry: string; text: string; mode: unknown; trace: string; summary: CompileSummary; graph: ReturnType<typeof jsCompilation<Translation['module']>> } | undefined;
+  let previous: { entry: string; text: string; mode: unknown; trace: string; summary: CompileSummary; graph: ReturnType<typeof inspection> } | undefined;
   let pipeline: ReturnType<typeof prepare> | undefined;
   let build: ((progress: (note: string) => void) => ReturnType<typeof prepare>) | undefined;
   let sources: Record<string, string> = {};
@@ -151,7 +151,7 @@ export function jsAdapter(): CompilerAdapter {
         ms: performance.now() - start, stats: { lines, files: paths.length, functions: functions.length },
       };
       if (compiled && !modules) {
-        const graph = jsCompilation(compiled.module, m => m);
+        const graph = inspection(compiled.module, Object.keys(trace.functions), positions);
         previous = { entry, text: files[entry], mode: spec.options.mode, trace: traceKey, summary, graph };
         build = report => prepare(graph, Object.keys(trace.functions), positions, spec, report);
       }

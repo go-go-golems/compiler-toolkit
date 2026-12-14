@@ -174,3 +174,55 @@ Read the named read arguments after 8fab980 and the fixture generator.
 ### Technical details
 
 Base commit `532e962`. CTK-HALIDE-001 on `ctk-repro/halide`.
+
+## Step 4 — Verify both architectures and compare stage counts
+
+Recorded the shared Gate result for 8fab980 and 5feb9e3 in the integration worktree.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Halide algorithm and schedule separation and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Inspected `npm run -s gate -- test --base 532e962 --suites test/apps/halide,typecheck/apps/halide` and the parent replay.
+
+### Why
+
+Run the same fixture comparisons with checks off and on on each host.
+
+### What worked
+
+r5601 passed all five items. Both uu and bling reported 4 tests in each mode. The x64 typecheck passed.
+
+### What didn’t work
+
+The earlier builder mismatch was corrected before r5601. No new failure on this tree.
+
+### What I learned
+
+Changing root to two-row strips reruns planning alone. On the 3 by 3 fixture this raises producer evaluations from 15 to 21 and reduces peak scratch from 15 to 12 elements.
+
+### What was tricky to build
+
+The time spent waiting for a host belongs to the scheduler, so I separated it from execution in the parent query.
+
+### What warrants a second pair of eyes
+
+Review partial strips and local scratch addressing at nonzero y origins.
+
+### What should be done in the future
+
+Retain this example as a control when extending the input language.
+
+### Code review instructions
+
+Read apps/halide/README.md, scripts/02-reference.py and sources/gate-r5601.txt. Compare the parent replay at 47d9de7.
+
+### Technical details
+
+Base commit `532e962`. CTK-HALIDE-001 integrated from `ctk-repro/halide`.

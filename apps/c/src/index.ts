@@ -19,7 +19,7 @@ import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { keepCollectorsCalled, keepGcRoots, optimizeMid, profileMid, removeDeadFunctions, specializeMid, verifyMid } from '@go-go-golems/ctk-mid';
-import type { SpecializeReport, WasmModule, MidIR, ProfileMode } from '@go-go-golems/ctk-mid';
+import type { SpecializeReport, WasmModule, MidIR, MidStrategy, ProfileMode } from '@go-go-golems/ctk-mid';
 import { selectMembers } from './link/archive.ts';
 import type { Library } from './link/archive.ts';
 export type { Library, MemberIndex } from './link/archive.ts';
@@ -55,6 +55,8 @@ export interface CompileOptions {
    * miscompile, compile under the toolkit's instruments (optimizerBisection below, tk.instruments.skip/only/fuel).
    */
   optimize?: boolean;
+  /** Optional transforms within the C optimization phase. The linker still removes dead functions afterward. */
+  midStrategy?: MidStrategy;
   /**
    * mid's interpreter specializer (@go-go-golems/ctk-mid's specializeMid, CTK-045): a call of an interpreter annotated
    * with <ctk/specialize.h> made with constant bytecode is replaced by the interpreter's work for that bytecode. Default
@@ -198,7 +200,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
       memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
       log: m => warnings.push(`warning: ${m}`),
       onFact: opts.onFact,
-    });
+    }, opts.midStrategy);
     // the functions every call of which was inlined, and the others nothing reaches
     program.ir.apply(tk.pass('dead').module(m => removeDeadFunctions(program.module, m as ModuleOf<MidIR>)));
     if (opts.check) program.ir.apply(tk.seq(tk.std.verifySSA, verifyMid));

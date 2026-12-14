@@ -888,3 +888,51 @@ Review expand.ts origins, syntax.ts repeat and the end of test/data.test.ts. Com
 ### Technical details
 
 After `npm run -s gate -- unlink`, `npm run -s gate -- plan checkpoint --base origin/main` reached only Scheme tests and typecheck. `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` submitted r5568 for x64 and arm64. The wait client runs in tmux ctk-r5568. Submission is not a verdict.
+
+## Step 19. Verify both modes and publish the technical report
+
+Implementation commit b6111f6 contains the final test and macro changes. Vault commit 8517868e691b7c4a0fa29263c0ad334221bc9f43 contains the project report.
+
+### Prompt Context
+
+Complete the ticket with measured evidence and publish a technical report to go-go-parc.
+
+### What I did
+
+Checked the workspace verdict, both whole-program records, reference comparison, SICP differential totals and PR review. Published the project report and checked the remote vault revision.
+
+### Why
+
+Both the extracted and original-source paths must match the pinned reference with checks disabled and enabled.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 74 tests in each mode and typecheck. b9e9f9-j2 printed `{ events: 1240, procedures: 4927, bytes: 8388608 }` twice. `docmgr doctor --ticket CTK-SCHEME-005` passed. `git ls-remote origin refs/heads/main` in go-go-parc returned the report commit.
+
+### What didn't work
+
+No failure in the final local gate. Cross-architecture checkpoint r5568 was queued at handoff. Its submission record cannot establish a pass.
+
+### What I learned
+
+Running a complete file complements the assertion index. The first catches interactions among definitions and the second localizes discrepancies.
+
+### What was tricky to build
+
+Keep the SICP sample scope separate from Chibi. The former exercised a freestanding native x64 host. Chibi uses the Mid instance with imported services.
+
+### What warrants a second pair of eyes
+
+The forward reference review thread still points to expand.ts. b6111f6 adds the scope lookup and a passing use-site shadowing regression. The other two review locations are outdated.
+
+### What should be done in the future
+
+Follow r5568 through the gate. Further language work includes computed eval, export isolation, additional port behavior and collection.
+
+### Code review instructions
+
+Read sources/full.txt, sources/reference.txt and sources/whole-evidence.txt. The project report is linked from index.md.
+
+### Technical details
+
+The local gate logged both modes under one suite. The separate remote plan includes arm64 and x64 tests plus typechecking. The publication commit was scoped to the new vault note.

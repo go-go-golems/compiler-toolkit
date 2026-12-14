@@ -12,4 +12,4 @@
 - [x] Implement reentrant continuations, dynamic extent and Scheme conditions <!-- t:osm4 -->
 - [x] Implement ports, shared datum reading and writing, evaluation and controlled system bindings <!-- t:rzf2 -->
 - [x] Run the whole pinned source through CTK and reconcile every event against Chibi <!-- t:qpl6 -->
-- [ ] Verify 1240 passes with zero exclusions in both modes, recheck SICP and publish the project report <!-- t:qecb -->
+- [x] Verify 1240 passes with zero exclusions in both modes, recheck SICP and publish the project report <!-- t:qecb -->

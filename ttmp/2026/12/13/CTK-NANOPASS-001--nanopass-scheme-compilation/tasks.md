@@ -9,7 +9,7 @@
 
 ## Implementation and evaluation
 
-- [ ] Implement the exhaustive Core traversal and scope verifier.
-- [ ] Introduce sequence normalization and atomic predicates.
-- [ ] Freeze operator and operand reads in evaluation order.
+- [x] Implement the exhaustive Core traversal and scope verifier.
+- [x] Introduce sequence normalization and atomic predicates.
+- [x] Freeze operator and operand reads in evaluation order.
 - [ ] Compare both pipelines on the complete Chibi fixture and measure stage costs.

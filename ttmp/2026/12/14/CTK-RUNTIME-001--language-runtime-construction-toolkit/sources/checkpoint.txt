@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:02] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[2:02] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[3:01] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[4:01] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[5:04] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[6:01] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[7:01] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[8:02] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[9:00] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[10:01] r6342: 0 of 26 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+PASS  checkpoint ctk-arch/languages (r6342) on tree a4716a94df923a25 after 17:23: 26 items, 26 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/scheme,typecheck/apps/common-lisp,typecheck/apps/elixir,typecheck/packages/mid,test/packages/mid: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 53d40f80fb97; this checkout is tree 0305c1bf2815583a)
+pass  test/packages/mid @x64               uu        checks-on 99, checks-off 99
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1

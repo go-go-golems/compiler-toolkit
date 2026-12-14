@@ -129,3 +129,18 @@ test('graph types reject inconsistent compile-time inputs', () => {
   }
   assert.equal(hm.run(g.get('closures')),true);
 });
+
+test('a tail call through let and either branch returns directly to the caller', () => {
+  const p = compile(`
+    let rec go = fun n ->
+      if n == 0 then 0
+      else if n == 1 then let k = n + -1 in go k
+      else go (n + -1)
+    in go
+  `);
+  const body = p.functions[0].instructions;
+  // The VM drops a frame only for a call whose continuation is return.
+  const continuations = body.flatMap((i,pc) => i.op === 'call' ? [body[pc+1].op] : []);
+  assert.deepEqual(continuations,['return','return']);
+  assert.equal(hm.run(p,{args:[2]}),0);
+});

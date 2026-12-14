@@ -99,7 +99,7 @@ entry ------------------------> instances
 | [Core](src/core.ts) | Schemes and explicit type applications decorate the syntax tree. `hm.verify(core)` checks scope, quantification and type equations without invoking the solver. |
 | [Specialization](src/specialize.ts) | Each lexical function cache reserves a slot before visiting recursive references. Separate enclosing instances own separate caches. |
 | [Conversion](src/closures.ts) | Nested functions request their actual free bindings, including captures needed only by a descendant. Each code object contains its own instructions and capture layout. |
-| [Runtime](src/execute.ts) | Each run owns its calls, value stack and environments. Direct tail calls reuse the continuation. |
+| [Runtime](src/execute.ts) | Each run owns its calls, value stack and environments. Calls in tail position reuse the continuation, including both arms of a final conditional and the body of a final let. |
 | [Public API](src/index.ts) | Toolkit stage handles declare results and documentation. The public interface exposes the graph, type constructors and runtime. |
 
 The example defines `f y = id (id y)` and applies f to 21, true and 22. The compiler requests seven function instances, reuses three and emits four bodies. This counts code generation work. It does not predict execution time.

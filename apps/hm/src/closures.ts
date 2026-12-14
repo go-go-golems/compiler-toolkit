@@ -36,7 +36,7 @@ export function convert(instances: Instances): Program {
         instructions.push({ op: 'capture', index: captures.get(slot)! });
       }
     }
-    function emit(t: Term): void {
+    function emit(t: Term, tail = false): void {
       switch (t.kind) {
         case 'literal': instructions.push({ op: 'literal', value: t.value }); break;
         case 'load': load(t.slot); break;
@@ -57,13 +57,19 @@ export function convert(instances: Instances): Program {
           const index = locals.size + 2;
           locals.set(t.slot,index);
           instructions.push({ op: 'bind', index });
-          emit(t.body);
-          break;
+          return emit(t.body, tail);
         }
         case 'if': {
           emit(t.test);
           const branch = { op: 'unless' as const, to: 0 };
           instructions.push(branch);
+          // In tail position neither arm rejoins this frame. A call
+          // immediately followed by return lets the VM drop its caller.
+          if (tail) {
+            emit(t.yes, true);
+            branch.to = instructions.length;
+            return emit(t.no, true);
+          }
           emit(t.yes);
           const jump = { op: 'jump' as const, to: 0 };
           instructions.push(jump);
@@ -75,10 +81,10 @@ export function convert(instances: Instances): Program {
         case 'fst': case 'snd': emit(t.pair); instructions.push({ op: t.kind }); break;
         default: emit(t.left); emit(t.right); instructions.push({ op: t.kind });
       }
+      if (tail) instructions.push({ op: 'return' });
     }
-    emit(term);
+    emit(term, true);
     maxCaptures = Math.max(maxCaptures,captures.size);
-    instructions.push({ op: 'return' });
     return { name, type, captures: [...captures.keys()], instructions };
   }
   const entry = compile('<entry>',instances.root.type,instances.root,new Map());

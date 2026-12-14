@@ -1,0 +1,138 @@
+[
+  {
+    "output": "direct",
+    "pixels": [
+      54,
+      63,
+      72,
+      99,
+      108,
+      117,
+      144,
+      153,
+      162
+    ],
+    "runs": {
+      "kernel": 1,
+      "algorithm": 1,
+      "shape": 1,
+      "domain": 1,
+      "schedule": 1,
+      "plan": 1,
+      "mid": 0,
+      "direct": 1,
+      "policy": 0,
+      "prepared": 0,
+      "x64": 0,
+      "a64": 0
+    }
+  },
+  {
+    "output": "x64",
+    "asmCharacters": 8363,
+    "rawValues": 266,
+    "preparedValues": 266,
+    "runs": {
+      "kernel": 1,
+      "algorithm": 1,
+      "shape": 1,
+      "domain": 1,
+      "schedule": 1,
+      "plan": 1,
+      "mid": 1,
+      "direct": 1,
+      "policy": 1,
+      "prepared": 1,
+      "x64": 1,
+      "a64": 0
+    }
+  },
+  {
+    "output": "a64",
+    "asmCharacters": 8682,
+    "rawValues": 266,
+    "preparedValues": 266,
+    "runs": {
+      "kernel": 1,
+      "algorithm": 1,
+      "shape": 1,
+      "domain": 1,
+      "schedule": 1,
+      "plan": 1,
+      "mid": 1,
+      "direct": 1,
+      "policy": 1,
+      "prepared": 1,
+      "x64": 1,
+      "a64": 1
+    }
+  },
+  {
+    "output": "a64",
+    "asmCharacters": 7785,
+    "rawValues": 266,
+    "preparedValues": 225,
+    "runs": {
+      "kernel": 1,
+      "algorithm": 1,
+      "shape": 1,
+      "domain": 1,
+      "schedule": 1,
+      "plan": 1,
+      "mid": 1,
+      "direct": 1,
+      "policy": 1,
+      "prepared": 2,
+      "x64": 1,
+      "a64": 2
+    }
+  },
+  {
+    "output": "direct",
+    "pixels": [
+      54,
+      63,
+      72,
+      99,
+      108,
+      117,
+      144,
+      153,
+      162
+    ],
+    "runs": {
+      "kernel": 1,
+      "algorithm": 1,
+      "shape": 1,
+      "domain": 1,
+      "schedule": 1,
+      "plan": 1,
+      "mid": 1,
+      "direct": 1,
+      "policy": 1,
+      "prepared": 2,
+      "x64": 1,
+      "a64": 2
+    }
+  },
+  {
+    "output": "x64",
+    "asmCharacters": 7695,
+    "rawValues": 266,
+    "preparedValues": 225,
+    "runs": {
+      "kernel": 1,
+      "algorithm": 1,
+      "shape": 1,
+      "domain": 1,
+      "schedule": 1,
+      "plan": 1,
+      "mid": 1,
+      "direct": 1,
+      "policy": 1,
+      "prepared": 2,
+      "x64": 2,
+      "a64": 2
+    }
+  }
+]

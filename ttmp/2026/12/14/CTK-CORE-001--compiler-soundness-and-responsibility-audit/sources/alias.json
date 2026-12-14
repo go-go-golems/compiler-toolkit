@@ -1,0 +1,16 @@
+{
+  "sameValue": false,
+  "sharedPayload": true,
+  "sourceAfterMutation": {
+    "attr": [
+      "edited through copy"
+    ],
+    "meta": []
+  },
+  "sourceAfterReplacement": [
+    "edited through copy"
+  ],
+  "copyAfterReplacement": [
+    "replacement"
+  ]
+}

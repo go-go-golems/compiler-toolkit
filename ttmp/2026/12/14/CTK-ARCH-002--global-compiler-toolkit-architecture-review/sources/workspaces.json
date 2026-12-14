@@ -1,0 +1,117 @@
+{
+  "commit": "6e5cf361409a02378b505edd2fff0d45f5a76f5d",
+  "workspaces": 25,
+  "internalEdges": 62,
+  "dependencies": {
+    "apps/automata": [
+      "packages/toolkit"
+    ],
+    "apps/c": [
+      "apps/wasm",
+      "packages/backend",
+      "packages/mid",
+      "packages/run",
+      "packages/rv32",
+      "packages/toolkit"
+    ],
+    "apps/common-lisp": [
+      "packages/mid",
+      "packages/toolkit"
+    ],
+    "apps/egraph": [
+      "packages/toolkit"
+    ],
+    "apps/elixir": [
+      "packages/backend",
+      "packages/mid",
+      "packages/run",
+      "packages/toolkit",
+      "packages/workbench"
+    ],
+    "apps/gb": [
+      "packages/toolkit"
+    ],
+    "apps/halide": [
+      "packages/mid",
+      "packages/run",
+      "packages/toolkit"
+    ],
+    "apps/js": [
+      "packages/backend",
+      "packages/mid",
+      "packages/run",
+      "packages/toolkit"
+    ],
+    "apps/jvm": [
+      "packages/jvm",
+      "packages/mid",
+      "packages/toolkit"
+    ],
+    "apps/minikanren": [
+      "packages/toolkit"
+    ],
+    "apps/qjs": [
+      "apps/c",
+      "packages/run",
+      "packages/toolkit"
+    ],
+    "apps/query": [
+      "packages/toolkit"
+    ],
+    "apps/scheme": [
+      "packages/backend",
+      "packages/mid",
+      "packages/run",
+      "packages/toolkit",
+      "packages/workbench"
+    ],
+    "apps/scx": [
+      "packages/mid",
+      "packages/toolkit"
+    ],
+    "apps/tensor": [
+      "packages/toolkit"
+    ],
+    "apps/typed": [
+      "packages/toolkit"
+    ],
+    "apps/wasm": [
+      "packages/backend",
+      "packages/mid",
+      "packages/run",
+      "packages/toolkit"
+    ],
+    "apps/workbench": [
+      "apps/c",
+      "apps/js",
+      "apps/typed",
+      "packages/backend",
+      "packages/mid",
+      "packages/run",
+      "packages/toolkit",
+      "packages/workbench"
+    ],
+    "packages/backend": [
+      "packages/mid",
+      "packages/rv32",
+      "packages/toolkit"
+    ],
+    "packages/jvm": [
+      "packages/mid",
+      "packages/toolkit"
+    ],
+    "packages/mid": [
+      "packages/toolkit"
+    ],
+    "packages/run": [
+      "packages/backend",
+      "packages/mid",
+      "packages/toolkit"
+    ],
+    "packages/rv32": [],
+    "packages/toolkit": [],
+    "packages/workbench": [
+      "packages/toolkit"
+    ]
+  }
+}

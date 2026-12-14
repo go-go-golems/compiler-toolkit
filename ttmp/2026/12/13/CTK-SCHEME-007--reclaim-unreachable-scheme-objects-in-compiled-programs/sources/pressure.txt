@@ -1,0 +1,16 @@
+{
+  trips: 4096,
+  heapBytes: 512,
+  collections: 1024,
+  reclaimed: 98208,
+  copied: 328,
+  bytes: 65536
+}
+{
+  trips: 4096,
+  heapBytes: 512,
+  collections: 1024,
+  reclaimed: 98208,
+  copied: 328,
+  bytes: 65536
+}

@@ -1,3 +1,4 @@
+import { FIELDS, ATOMIC } from './heap.ts';
 import { materialize } from './numeric-syntax.ts';
 import type { Instance } from '@go-go-golems/ctk-run';
 import type { Numeric } from './numeric-syntax.ts';
@@ -21,12 +22,12 @@ export class Objects {
   constructor(instance: Instance, system: System) { this.instance = instance; this.system = system; }
 
   get view() { return this.instance.mem0().dv; }
-  allocate(bytes: number): number {
+  allocate(bytes: number, kind = ATOMIC): number {
     if (bytes > 0xffffffff - WORD) throw Error('Scheme object exceeds linear memory');
-    return (this.instance.invoke('__allocate', [Math.ceil(bytes / WORD) * WORD])[0] as number) >>> 0;
+    return (this.instance.invoke('__allocate', [Math.ceil(bytes / WORD) * WORD, kind])[0] as number) >>> 0;
   }
   fields(tag: bigint, ...values: bigint[]) {
-    const at = this.allocate(WORD * values.length);
+    const at = this.allocate(WORD * values.length, FIELDS);
     values.forEach((x, i) => this.view.setBigInt64(at + WORD * i, x, true));
     return BigInt(at) | tag;
   }

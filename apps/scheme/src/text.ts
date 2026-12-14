@@ -1,5 +1,6 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
+import { TEXT } from './heap.ts';
 import { WORD } from './values.ts';
 
 // Each spelling has one address, whether loaded as a literal or assembled
@@ -40,7 +41,7 @@ export function concatenate(b: AnyBuilder, alloc: number, x: V, y: V) {
   const fail = c.label('tooLarge');
   c.branchOut(b['i32.lt_u'](size, n), fail);
   c.branchOut(b['i32.lt_u'](aligned, size), fail);
-  const dest = b.call(b['i32.and'](aligned, i(-WORD)), { func: alloc, ty: 'i32' });
+  const dest = b.call(b['i32.and'](aligned, i(-WORD)), i(TEXT), { func: alloc, ty: 'i32' });
   const payload = add(dest, i(WORD));
   b['memory.copy'](payload, add(x, i(WORD)), n);
   b['memory.copy'](add(payload, n), add(y, i(WORD)), m);
@@ -60,7 +61,7 @@ export function concatenate(b: AnyBuilder, alloc: number, x: V, y: V) {
   c.branchOut(b['i32.ne'](a, d), lookup, next);
   c.goto(compare, add(j, i(1)));
   c.bind(found);
-  b['global.set'](dest, { global: 0 });
+  b['global.set'](b['i32.sub'](dest, i(WORD)), { global: 0 });
   c.ret(entry);
   c.bind(insert);
   b['i32.store'](dest, head, link);

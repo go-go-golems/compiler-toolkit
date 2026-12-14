@@ -1,0 +1,4 @@
+components [ [ 'edge' ], [ 'walk' ], [ 'query' ] ]
+checked {"instructions":3,"answers":[["D"],["D"]],"rows":15,"probes":0}
+specialized {"instructions":3,"answers":[["D"],["D"]],"rows":4,"probes":3}
+recursive relation: walk

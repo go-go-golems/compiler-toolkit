@@ -27,3 +27,7 @@ Native preparation and frontend choices landed in a88dcbd plus coordinated Elixi
 ## 2026-12-14
 
 Gate timing r6215 matched Clang in 27 native rounds. Added optimizer-only repeats and a C / Wasm occurrence census as isolated ticket measurements. The optimization strategy remains unchanged by default.
+
+## 2026-12-14
+
+Gate r6348 measured three replay workloads. Gate r6351 measured 160 standard pass visits on C and Wasm, 122 no-change results and 133 skips. All 12 native outputs matched Clang. Removing entry GVN made the GVN after LICM change C SHA-256. Compiler timings were noisy. No defaults changed.

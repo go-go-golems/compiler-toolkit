@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 78-mid.local.ts -> ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/gate/78-mid.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/mid-boundary-v2 for ctk-arch-mid on tree e8e5e633d066a930 (HEAD cadab8c + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree e8e5e633d066a930 in 49.2 s
+submitted r6348: timing timing/mid-boundary-v2: 1 items, expected about 5 min (measured times)
+[1:05] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[2:07] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[3:02] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[4:00] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[5:01] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[6:01] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[7:00] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[8:01] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[9:02] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[10:01] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[11:00] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[12:00] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[13:00] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[14:03] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[15:13] r6348: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+PASS  timing timing/mid-boundary-v2 (r6348) on tree e8e5e633d066a930 after 15:57: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config f9c1a04036e4; this checkout is tree 395fb261c453566e)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6349: at its start 11 cores of other work (j6298 bench-js-programs; j6343 test/packages/mid; j6344 typecheck/packages/mid; j6346 typecheck/apps/scheme; j6345 typecheck/apps/common-lisp; j6347 typecheck/apps/elixir; j6427 bench; j6418 ladder/js), load 21.06 21.27 16.38
+timed job j6349: at its end 11 cores of other work (j6427 bench; j6418 ladder/js; j6437 bench-js-programs; j6434 realworld/zstd engine=native; j6435 stress/js-gc; j6429 bench-js), load 19.99 21.01 16.40
+results: /tmp/ctk-arch-mid/ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources/mid-boundary-v2.jsonl, mid-boundary-v2.state.txt

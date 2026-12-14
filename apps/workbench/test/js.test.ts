@@ -5,7 +5,8 @@ import { adapterClient, serveAdapter, WorkerClient } from '@go-go-golems/ctk-wor
 import { memoryKV, ProjectStore } from '@go-go-golems/ctk-workbench';
 import { execute, jsAdapter } from '../src/js/compiler.ts';
 import { gatherJS } from '../build/js-projects.ts';
-import { blankJSProject, examples as builtins } from '../src/js/projects.ts';
+import { examples as builtins } from '../src/examples.ts';
+import { blankJSProject } from '../src/js/projects.ts';
 
 const examples = builtins(gatherJS());
 

@@ -1,7 +1,7 @@
 import { unpackText } from '@go-go-golems/ctk-workbench';
 import type { TargetInfo } from '@go-go-golems/ctk-workbench';
 import { blobText } from '@go-go-golems/ctk-workbench/page';
-import type { Connection } from '@go-go-golems/ctk-workbench/page';
+import type { Connection, Runner } from '@go-go-golems/ctk-workbench/page';
 import { adapterClient, WorkerClient } from '@go-go-golems/ctk-workbench/worker';
 
 export const need = (id: string): string => {
@@ -36,4 +36,32 @@ export function compilerConnection(init: () => unknown, prepare?: (worker: Worke
     };
   };
   return connect;
+}
+
+/** One worker per run. The packed worker also serves the compiler in a separate instance. */
+const runnerUrl = codeUrl('worker');
+export function freshRunner(title: string, target: string): Runner {
+  return {
+    title, target,
+    async start(ctx) {
+      const worker = new Worker(await runnerUrl());
+      let finish!: (code: number | null) => void;
+      const done = new Promise<number | null>(resolve => {
+        finish = code => {
+          worker.terminate();
+          resolve(code);
+        };
+      });
+      worker.onerror = event => {
+        ctx.term.write(event.message + '\n', 'err');
+        finish(1);
+      };
+      worker.onmessage = ({ data }) => {
+        ctx.term.write((data.error ?? data.text) + '\n', data.error ? 'err' : 'out');
+        finish(data.error ? 1 : 0);
+      };
+      worker.postMessage(ctx.output.program);
+      return { done, stop: () => finish(null) };
+    },
+  };
 }

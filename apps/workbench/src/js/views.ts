@@ -1,6 +1,6 @@
 import { controlField, controlValues, esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
 import type { Workbench, View } from '@go-go-golems/ctk-workbench/page';
-import { guide } from './guide.ts';
+import { guide } from '../guide.ts';
 import { openTrace } from './import.ts';
 import { isNative, nativeNames } from './targets.ts';
 import type { ParamControl } from '@go-go-golems/compiler-toolkit';

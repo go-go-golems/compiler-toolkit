@@ -766,3 +766,51 @@ I pushed the corrected local evidence as `210442f` and updated #111 with its 82 
 After `e4ff457` the CL r5668 checkpoint completed on tree `5119e9d689641575`. The earlier CL r5659 finished 17/17, with 88 tests per mode per host. The new 17/17 includes all 91 tests per mode on uu and bling plus successful typechecking. The CTK-CL-005 sources contain r5659.txt and CTK-COVERAGE-001 contains cl-r5668.txt. The original Chibi baseline r5559 and full implementation r5568 also passed on both hosts. CTK-SCHEME-004 now has its final integration task checked and both tickets have their receipts.
 
 `docmgr doctor --ticket CTK-SCHEME-004` reported `unknown topics value(s): frontend (3 docs)`. I registered this existing topic in ttmp/vocabulary.yaml with `docmgr vocab add --category topics --slug frontend --description 'Compiler frontends, source language semantics and translation to intermediate representations'`. Repeating the doctor command returned `All checks passed`.
+
+## Step 17. Close the roadmap with the final JavaScript and Scheme checks
+
+The final merged-code observations for this review have returned. The three feature PRs are merged, and the last documentation update consolidates the receipts and the follow-up design.
+
+### Prompt Context
+
+“merge all PRs as they go and you think is reasonable”
+
+### What I did
+
+Saved the r5572 and r5672 verdicts. Updated the roadmap, closed the parent task etgt and revised the published reports for JavaScript, Common Lisp and Scheme.
+
+### Why
+
+The longer JS selection completes the evidence missing from the two timeout receipts. Cross-host Scheme checks must include the variadic fix.
+
+### What worked
+
+`npm run -s gate -- wait r5572` exited 0 in 117:43 on 18d8309cdfd4de0f. All 220 items ran on x64. Checks off passed 769 and checks on passed 662 with 14 skipped. `npm run -s gate -- wait r5672` exited 0 on 52b531958eb3b604 after 78:04 with 25 of 25, including 82 Scheme cases per mode on each host.
+
+### What didn't work
+
+The earlier broad r5385 remains failed. Its unrelated C and JVM repair selection r5544 is separate from the successful JS and language selections. The controlled Scheme timing also showed a regression in three of four examples.
+
+### What I learned
+
+A verified smaller program can still take longer. In r5694 the SICP compiler example took 487.06 microseconds against 189.46 before the change. The dynamic profile counted 6,079 tail transfers.
+
+### What was tricky to build
+
+The scheduler reports provisional items before the job exits. I waited for the actual ledger before counting either request as passed.
+
+### What warrants a second pair of eyes
+
+The negative timing result is reproducible. The proposed CTK-RUN-001 runtime experiment has not been implemented. No claim of all-target or full-language conformance follows from the scoped checks.
+
+### What should be done in the future
+
+Keep the native runtime work separate. Return to CTK-COVERAGE-001 for broader per-language reference mapping.
+
+### Code review instructions
+
+Review the new entries at the top of ROADMAP.md, then open the ticket-specific receipts. The first implementation checkpoints and the earlier failure evidence remain for historical comparison.
+
+### Technical details
+
+e4ff457 and e36f74b record the previous merges and remote receipts. b0a3494 and 49061b8 record the performance study. The go-go-parc update was committed and pushed at 94c137f8d0f7ad8caeb16b23bec72d7e4ae3a378. The remote main ref matched.

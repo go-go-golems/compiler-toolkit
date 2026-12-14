@@ -315,3 +315,7 @@ Read the table in index.md, then compare the individual ms arrays and n in sourc
 ### Technical details
 
 Commits 210442f and 05f5e6a carry the final implementation evidence and merge. Commit b0a3494 records the profiling and timing scripts. The remote checkpoint of the preceding 81-case version passed 25/25 as r5655. The corrected tree is r5672.
+
+### Final distributed result
+
+`npm run -s gate -- wait r5672` exited 0 after 78:04. All 25 items passed on tree `52b531958eb3b604`. Both uu and bling ran 82 cases in each checks mode. Typechecking passed on uu. The go-go-parc report now includes these counts in `94c137f`. Commit `49061b8` records the controlled timing, the result interpretation and the independent shared runtime follow-up.

@@ -54,7 +54,7 @@ Use `802c1f9` for the baseline. The later probe also imports `planCalls` to reco
 
 ## Review rerun
 
-The [corrected selection](sources/variadic.txt) passed 15/15 locally, including 82 tests per checks mode, all 1,240 Chibi events in isolation and in one program, the SICP comparisons and typechecking. The [remote submission](sources/final-submit.txt) is r5672.
+The [corrected selection](sources/variadic.txt) passed 15/15 locally, including 82 tests per checks mode, all 1,240 Chibi events in isolation and in one program, the SICP comparisons and typechecking. The [remote submission](sources/final-submit.txt) [passed all 25 items](sources/r5672.txt) with 82 tests in each checks mode on x64 and AArch64. The earlier [r5655 receipt](sources/r5655.txt) covers the 81-case version.
 
 ## Native performance
 

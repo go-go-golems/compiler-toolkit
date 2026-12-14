@@ -12,3 +12,7 @@ Opened the design and validation work against merged main a2ec1af.
 ## 2026-12-14
 
 Parsed and resolved HM (8721a42), implemented inference and verified elaboration. Nine local cases passed in both modes.
+
+## 2026-12-14
+
+Added lexical instance sharing, closure conversion and bytecode execution after inference b764a42. Both modes pass 22 local tests.

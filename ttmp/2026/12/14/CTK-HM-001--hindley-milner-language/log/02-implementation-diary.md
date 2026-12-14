@@ -122,3 +122,54 @@ Follow the nested use of `f` in the captured-variable test. Compare `infer` with
 ### Technical details
 
 `schemes.result` and `schemes.bindings` distinguish the whole typed result and individual binder schemes. `work.visits` counts solver normalization calls, not wall time.
+
+## Step 3 — Lower typed instances to closed bytecode
+
+After inference commit `b764a42` I added instance selection, flat capture layouts, a stack machine, public graph declarations and CLI. The executable example now measures instance construction in the compiler itself.
+
+### Prompt Context
+
+See Step 1. A program's scheme must remain available independently of any particular execution.
+
+### What I did
+
+- Implemented a lexical demand map in `specialize.ts`. A full ground function type identifies the substitution for each binder within its enclosing instance.
+- Added explicit function bodies and reference slots, a closure converter in `closures.ts` and a call-by-value stack machine in `execute.ts`.
+- Declared the graph in `index.ts`. `cli.ts` reads text and selects results from the same graph.
+- Added higher-order, recursive, strictness, capture, host argument and invalidation tests.
+
+### Why
+
+The backend requires closure identities distinct from instance identities. A shared host representation lets several typed uses observe one strict initializer. A private slot for the current closure handles recursive calls without placing a closure inside its own capture vector.
+
+### What worked
+
+`npm run -s gate -- test --here --base 037f749 --suites test/apps/hm,typecheck/apps/hm` on tree `1f8066647d0f085f` passed 22 cases per mode and typecheck. The worked example requested seven functions, generated four bodies and reused three. A curried adder captured two distinct outer values. Replacing entry types three times required one Core build.
+
+### What didn't work
+
+No failures. See `sources/runtime.log`.
+
+### What I learned
+
+Let-bound function definitions inside a polymorphic function need a separate cache for each enclosing version. Otherwise agreeing argument types could hide a different captured result type.
+
+### What was tricky to build
+
+Nested functions may need grandparent captures that their parent never reads directly. Emitting a child capture as a load in the parent preserves those values. Returning closures through the host attaches the concrete use-site type, including when the underlying code came from a shared generalized initializer.
+
+### What warrants a second pair of eyes
+
+Review the uniform initializers for strict evaluation and the call stack for preservation of surrounding work. The optional instruction budget is a runtime safeguard for divergent examples. Exhaustion cannot establish divergence.
+
+### What should be done in the future
+
+Add generated evaluations, documentation and CLI probes. Measure code growth and solver work separately.
+
+### Code review instructions
+
+Trace `instances.work` into the application example. Read the nested recursion and cross-program closure tests in `test/runtime.test.ts`.
+
+### Technical details
+
+Calls evaluate the function and operand left to right. A call directly before return omits the caller frame. The host argument encoder validates concrete types, including opaque functions obtained from another compiled expression.

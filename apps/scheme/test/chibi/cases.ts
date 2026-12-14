@@ -15,12 +15,13 @@ for (const [index, text] of source.split('\n').entries()) {
   const line = index + 1;
   const title = text.match(/^\(test-begin "(\d[^"]*)"/);
   if (title) section = title[1];
+  if (line >= 603 && line <= 621) continue; // commented-out ellipsis examples
   if (text.startsWith('(') && line !== 729 && line !== 1213) {
     start = line;
     groups.set(start, section);
     forms.set(start, '');
   }
-  if (start && !(line >= 603 && line <= 621)) forms.set(start, forms.get(start)! + text + '\n');
+  if (start) forms.set(start, forms.get(start)! + text + '\n');
 }
 
 // [first dependent form, last dependent form, ...prerequisite forms].
@@ -47,8 +48,10 @@ function form(line: number) {
 export interface Case { id: string; section: string; program: string; expected: string }
 
 export function cases(): Case[] {
+  const reference = fixture('reference.txt');
+  assert.equal(createHash('sha256').update(reference).digest('hex'), 'f6e5dbdb37269f0cd774df859f6d69ca41362beb1ba8b2e217caaa50f650b78c');
   const events = new Map<number, string[]>();
-  for (const row of fixture('reference.txt').trimEnd().split('\n')) {
+  for (const row of reference.trimEnd().split('\n')) {
     const [, location, expected] = /^REF (\d+) (.*)$/.exec(row)!;
     const line = Number(location);
     if (!events.has(line)) events.set(line, []);
@@ -57,7 +60,10 @@ export function cases(): Case[] {
   const result: Case[] = [];
   for (const [line, values] of events) {
     const prefix = setup.flatMap(([from, to, ...defs]) => line >= from && line <= to ? defs.map(form) : []);
-    const input = form(line);
+    // CTK reads a vector prefix and its parenthesized contents as two
+    // operands. Drop the prefix on the discarded expectation only, so the
+    // compiler reaches the actual expression. Chibi supplies the oracle.
+    const input = form(line).replace(/^\(test #(?:u8)?\(/, '(test (');
     // Within a sequence of tests, stop at the selected expression. Continuing
     // past it can mutate the reported object (L1099 eventually makes a cycle).
     const checks = [...input.matchAll(/^ +\(test .*$/gm)];

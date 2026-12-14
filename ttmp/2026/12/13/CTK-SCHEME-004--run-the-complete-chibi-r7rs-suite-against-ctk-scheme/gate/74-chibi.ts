@@ -16,5 +16,12 @@ export default (g: GateConfig) => {
     inputs: { paths: [scripts + '/**'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['scheme/chibi-reference'], when: 'reached', strength: 'required', why: 'Check the Chibi fixture' });
+  g.suite({
+    name: 'scheme/chibi', what: 'Report CTK results for the pinned corpus',
+    cwd: '.', argv: ['node', '--conditions=ctk-source', scripts + '/survey.ts'],
+    report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 5,
+    workspaces: ['apps/scheme'], inputs: { paths: [scripts + '/**'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['scheme/chibi-reference', 'scheme/chibi'], when: 'reached', strength: 'required', why: 'Check the Chibi fixture' });
 };

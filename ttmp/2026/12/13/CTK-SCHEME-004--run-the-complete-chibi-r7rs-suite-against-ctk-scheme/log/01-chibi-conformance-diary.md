@@ -118,3 +118,51 @@ Link gate/74-chibi.ts with gate link and use the test request above. The paths a
 ### Technical details
 
 Reference SHA-256 `f6e5dbdb37269f0cd774df859f6d69ca41362beb1ba8b2e217caaa50f650b78c`. Synthetic PATH and library paths are the only process context supplied to Chibi.
+
+## Step 3. Compare each reference event on Mid and enforce the baseline
+
+Commit `326dfe6` supplied the independent expected values. This step replaces the sample with all 1,240 assertions and exposes the observed failures separately from the gate verdict.
+
+### Prompt Context
+
+Continue “yes, do chibi suite. push to same PR”.
+
+### What I did
+
+Added the survey, section tests, TSV, Markdown dashboard and regression checks. Retired r7rs.scm. Kept an explicit check for the previous selection by outer line. Captured complete per-case output from 64dfad-j5.
+
+### Why
+
+Freezing only totals would permit two changes of opposite sign to cancel each other. The tests compare status at each ID and require review even for improvements.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 0a52d74 --suites scheme/chibi-reference,scheme/chibi,test/apps/scheme,typecheck/apps/scheme` passed 13/13 on x64, with 47 checks in each mode. Chibi reproduced all recorded values. `sed -n 's/^CASE //p'` on the report matched coverage.tsv.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 0a52d74 --suites scheme/chibi` initially gave 262 pass, 11 fail, 964 unsupported, 3 untested. At 1032.1 it reported `expected 1.4142135623731, got 1.4142135623730951`. Direct equality was too strict. Applied Chibi's scalar epsilon and retained the exactness tag. Vector expectations were causing 77 macro arity diagnostics. Removing the vector prefix from the discarded expectation reduced this to five without changing totals.
+
+### What I learned
+
+The final 263 matching results include all prior cases. Four value discrepancies and six runtime traps remain. An untyped trap in a negative test supplies insufficient evidence for an exception match.
+
+### What was tricky to build
+
+The ordinary decoder loses scalar exactness. The test calls the same instantiation and decoder with access to the raw tag. Compound values still use printed comparisons.
+
+### What warrants a second pair of eyes
+
+Review 500, 916–917, 956, 959, 1043–1045, 1180 and 1695. The table lists their symptoms.
+
+### What should be done in the future
+
+Address the compiler failures individually. Section 6.13 alone accounts for 378 unsupported events.
+
+### Code review instructions
+
+Read apps/scheme/test/chibi/README.md, compare the generated table and inspect the nine harness controls in chibi.test.ts.
+
+### Technical details
+
+Unlinked the ticket configuration. `npm run -s gate -- plan checkpoint --base origin/main` reaches only test/apps/scheme on both hosts and typecheck/apps/scheme on x64.

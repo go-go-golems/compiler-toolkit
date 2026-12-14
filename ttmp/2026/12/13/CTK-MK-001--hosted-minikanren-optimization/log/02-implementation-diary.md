@@ -127,3 +127,56 @@ Compare `scripts/03-fixtures.rkt` and `test/answers.json` first, followed by `sr
 ### Technical details
 
 An empty substitution is `null`. A failed unification returns `undefined`. Reification assigns display IDs starting at zero per answer tuple.
+
+## Step 3 — Compile ordered goals and specialize proven checks
+
+The runtime and pinned fixtures landed in `a408586`. I added a compiler and a single executor for both plan variants. An intentional removal of one proof direction failed two tests per mode. Restoring the proof made both modes and the typecheck pass through local Gate.
+
+### Prompt Context
+
+See Step 1. Compare a checked and an optimized compilation in one workspace while sharing the language semantics.
+
+### What I did
+
+- `src/compile.ts` uses a toolkit stage graph. Resolving the query allocates integer variable IDs. Lowering expands calls in a fresh parameter scope and gives each arm the same next instruction.
+- `src/ground.ts` constructs a generic graph view, solves with `tk.std.dataflow` and `tk.lattice.sets`, and annotates successful proofs with the operand that is known ground on entry.
+- `src/execute.ts` uses an explicit branch stack. In checks-on mode, it reifies the claimed operand to validate the proof in each dynamic substitution before omitting an occurs check.
+- Added one test file and registered both x64 and arm64 in `.gate.d/10-suites-packages.ts`. `docmgr task check --ticket CTK-MK-001 --id 5,6,7` recorded the implemented phases.
+
+### Why
+
+Conjunction threads control through the rest of the goals. A choice targets multiple arms sharing a continuation. The continuation is already a join, so it needs no separate runtime instruction. A relation is nonrecursive in this study. All edges go to earlier emitted instructions, making reverse postorder topological. One visit per reachable node is enough for the solver.
+
+### What worked
+
+`npm run -s example -w apps/minikanren` observed four binding attempts in both policies. On the red query, checks fell from four to zero, visits from eight to zero, and inspected bindings from eleven to nine. The mixed branch retained one check, visited two term nodes and returned no solution. These counters exclude proof validation.
+
+### What didn't work
+
+Both `npm run -s gate -- plan test --base 532e962` and `npm run -s gate -- plan checkpoint --base 532e962` first reported `error: unable to create temporary file: Read-only file system` followed by `error: .gate.d/10-suites-packages.ts: failed to insert into database`. The worktree uses the main repository's Git object database. Rerunning with the approved permissions showed 31 test demands and 61 checkpoint demands because of the workspace list change.
+
+`sh "$T/scripts/04-planted-fault.sh"` temporarily removed the right-side proof. Gate reported `checks-off 21 (2 failed), checks-on 21 (2 failed)` and `fail: a join requires a ground operand on every arm: Expected values to be strictly equal:`. The script restored the file on exit. `npm run -s gate -- test --here --base 532e962 --suites test/apps/minikanren,typecheck/apps/minikanren` then passed three items on x64 in five seconds, including 23 checks in each mode.
+
+### What I learned
+
+An empty dataflow set describes all variables being grounded. At the actual entry, all allocated variables might be open. The distinction between an unreachable suffix and a reachable empty fact requires checking reachability before emitting a proof.
+
+### What was tricky to build
+
+The Racket choice order for the nested relation differs from depth-first order. Sorting only the independently reified reference comparison preserves multiplicity while allowing that schedule difference. CTK-to-CTK equality uses the original tuple sequence without sorting.
+
+### What warrants a second pair of eyes
+
+Review the use of incoming facts in `specialize` and the absence of a transfer edge out of `reject`. Adding recursive relations would invalidate both the instruction order bound and the current static expansion of fresh variables.
+
+### What should be done in the future
+
+Collect the remote and checkpoint results and update the parent coverage matrix. The coordinator owns the combined plans snapshot to avoid multiple conflicting generated files.
+
+### Code review instructions
+
+Read `test/queries.test.ts` and its Racket counterpart together. The experiment tests 14 independent cases and nine focused behavior and inventory checks.
+
+### Technical details
+
+`npm run -s gate -- test --base 532e962 --suites test/apps/minikanren,typecheck/apps/minikanren` submitted r5588 on tree `e24d338dd5189efd`. This branch runs the directly affected suites. The parent integration handles the combined workspace list.

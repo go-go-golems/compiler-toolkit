@@ -9,7 +9,7 @@
 
 ## Implementation and evaluation
 
-- [ ] Implement terms, unification, occurs checks and reification.
-- [ ] Resolve binders and compile ordered branches.
-- [ ] Solve definite groundness and label safe unifications.
+- [x] Implement terms, unification, occurs checks and reification.
+- [x] Resolve binders and compile ordered branches.
+- [x] Solve definite groundness and label safe unifications.
 - [ ] Compare checked and specialized results against pinned Racket answers.

@@ -1,0 +1,4 @@
+{"name":"fib","call":775,"call_indirect":0,"tail.call":0,"tail.call_indirect":0}
+{"name":"prime-stream","call":1520,"call_indirect":353,"tail.call":181,"tail.call_indirect":119}
+{"name":"metacircular","call":1189,"call_indirect":164,"tail.call":471,"tail.call_indirect":80}
+{"name":"compile-factorial","call":13467,"call_indirect":6472,"tail.call":2627,"tail.call_indirect":3452}

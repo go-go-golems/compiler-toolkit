@@ -219,3 +219,51 @@ The corrected local request is `npm run -s gate -- test --here --base 5490a1b --
 “merge all PRs as they go and you think is reasonable”
 
 The corrected compiler in `f1d8ecf` passed all 15 items on tree `76bacd4c8151a167`. Job `e858d2-j2` reported 82 tests per mode including all Chibi sections and 1,240 events twice on the complete program. The Guile, Mid, Wasm and x64 comparison passed in `e858d2-j4`. The calls probe passed in `e858d2-j5`. I resolved the variadic review after both source probes passed. The final `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` is r5672 and includes the changed source and test on tree `52b531958eb3b604`. Keep the cross-host verdict separate from the successful local decision. The uu timing run is still waiting for capacity.
+
+## Step 5. Investigate the difference between allocation savings and native execution cost
+
+The results of timing r5651 arrived after #111 merged. The shrinking Scheme arena does not account for native host allocations. I inspected the implementation of tail transfers and added an interleaved comparison for the same finite inputs.
+
+### Prompt Context
+
+Measure the approved Scheme optimization. The user also asked to merge PRs as they become reasonable. #111 is on main as 05f5e6a.
+
+### What I did
+
+Saved r5655 and the r5651 results. Calculated median microseconds per invocation as 1000 times the median elapsed milliseconds divided by the batch count. Used the existing profileMid block counters to measure dynamic calls. Built an optional timing comparison using temporary sources recovered from 802c1f9 and a diagnostic ordinary-call variant.
+
+### Why
+
+The timing process recorded more activity on sibling CPUs than in the baseline. The comparison runs the same four binaries per implementation on one reserved lane, rotating the order of the variants. An ordinary-call control tests the cost of the runtime transfer path. It cannot replace proper tail calls.
+
+### What worked
+
+The scoped `npm run -s gate -- test --here --base 5490a1b --suites scheme/calls` passed in e7417a-j2. Each profiled program returned its previous result and stayed below the counter region. The four programs executed 0, 300, 551 and 6,079 direct plus indirect tail instructions respectively. Other calls include allocation helpers.
+
+### What didn't work
+
+The independent timing of 1f643dc showed increases of 71.3%, 99.6% and 179.8% for prime-stream, metacircular and compile-factorial. fib was 3.2% faster. `bash -n ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/scripts/prepare-comparison.sh` initially gave `line 15: unexpected EOF while looking for matching \"`. Corrected the quoted sed expression and checked the emitted invoke line. `rg ... packages/run/src/index.ts` reported `No such file or directory (os error 2)`. The instrumentation belongs to packages/mid/src/instrument/profile.ts.
+
+### What I learned
+
+Native prepare_tail uses calloc for the request and slots. The driver invokes an array entry and frees requests during transfer or return. These allocations are not charged to Scheme's arena.
+
+### What was tricky to build
+
+Reserve the high-water memory size observed during uninstrumented execution before placing profile counters. Otherwise a program growing beyond the initial arena could overwrite them.
+
+### What warrants a second pair of eyes
+
+A block counter measures dynamic Mid transfers. It cannot isolate the fraction spent inside calloc. The diagnostic control also loses the entry wrapper and slot marshalling.
+
+### What should be done in the future
+
+Collect timing r5694 before recommending a runtime change. Preserve the proper tail behavior of production code.
+
+### Code review instructions
+
+Read packages/run/src/native/runtime.c around prepare_tail and ctkw_tail_invoke and packages/backend/src/x64/module.ts around tailEntry. The generated comparison sources are not tracked and are never used in application compilation.
+
+### Technical details
+
+`bash ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/scripts/prepare-comparison.sh` followed by `OUT=ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources tools/bench/uu.sh scm-paired` on the disposable Scheme worktree. The three rounds rotate order, use one common batch size per input and check every answer.

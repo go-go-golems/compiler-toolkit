@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mid } from '@go-go-golems/ctk-mid';
+import { mid, profileMid } from '@go-go-golems/ctk-mid';
 import { instantiate } from '@go-go-golems/ctk-run';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { compile, decode } from '@go-go-golems/ctk-scheme';
@@ -35,4 +35,24 @@ for (const { name, source, expected } of corpus) {
     bytes: vm.globals[0].value - start, wasm: app.wasm().length, switches: n('switch'),
     known: targets.size, boxed: boxed.size, omitted: omitted.size,
     indirect: n('call_indirect') + n('tail.call_indirect'), tails: n('tail.call') }));
+  if (['fib', 'prime-stream', 'metacircular', 'compile-factorial'].includes(name)) {
+    // Reserve the observed peak before adding Mid's region. Otherwise the
+    // Scheme arena could grow into counters near the original end of memory.
+    const { ir, module } = app.program;
+    module.mems[0].limits.min = vm.mem0().dv.byteLength / 65536;
+    const blocks = ir.fns.flatMap(fn => fn.blocks.map(b => b.values().map(v => v.kind)));
+    const profile = profileMid(ir, module, { mode: 'blocks' });
+    assert.equal(profile.blocks.length, blocks.length);
+    const counted = app.instantiate();
+    const result = counted.invoke('main', [])[0];
+    const memory = counted.mem0().dv;
+    assert.equal(decode(result, memory), actual);
+    assert.ok(counted.globals[0].value <= profile.base);
+    const counts = { call: 0, call_indirect: 0, 'tail.call': 0, 'tail.call_indirect': 0 };
+    profile.blocks.forEach(({ at }, k) => {
+      const visits = Number(memory.getBigUint64(profile.base + at, true));
+      for (const op of blocks[k]) if (Object.hasOwn(counts, op)) counts[op] += visits;
+    });
+    console.log('TRANSFERS ' + JSON.stringify({ name, ...counts }));
+  }
 }

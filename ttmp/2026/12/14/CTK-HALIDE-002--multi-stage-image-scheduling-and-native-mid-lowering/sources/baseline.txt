@@ -1,0 +1,6 @@
+Mid nodes 2
+inline 75 0 40528
+root 35 35 40528
+strip 55 20 40528
+rolling 35 15 40528
+domain 1 plan 4

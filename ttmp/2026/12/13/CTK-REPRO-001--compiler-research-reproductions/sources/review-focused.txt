@@ -1,0 +1,9 @@
+PASS  test ctk-repro/integration (r1) on tree e23f93ff73ec45df after 5:09: 25 items, 25 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/scheme,typecheck/apps/scheme,test/apps/minikanren,typecheck/apps/minikanren,test/apps/halide,typecheck/apps/halide: part of test's plan
+  (judged by the expectations it was submitted with, config 75226698a535; this checkout is tree 4e0efec1859b9402)
+pass  test/apps/minikanren @x64            laptop    checks-off 32, checks-on 32
+pass  test/apps/scheme @x64                laptop    checks-off 92, checks-on 92
+pass  test/apps/halide @x64                laptop    checks-off 8, checks-on 8
+pass  typecheck/apps/minikanren @x64       laptop    ok 1
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+pass  typecheck/apps/halide @x64           laptop    ok 1

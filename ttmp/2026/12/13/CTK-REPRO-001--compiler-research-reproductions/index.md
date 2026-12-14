@@ -24,7 +24,15 @@ Start with [Research program and coverage matrix](./design-doc/01-research-progr
 
 [Published Obsidian report](https://github.com/go-go-golems/go-go-parc/blob/90501bc6a16725f6f066b49d1a600b4773c6a847/Projects/2026/12/13/PROJECT%20REPORT%20-%20CTK-REPRO-001%20-%20What%20five%20compilers%20reveal%20about%20intermediate%20representations.md)
 
-## Final verification
+## Review on main
+
+The research baseline below predates the Scheme call planner in main `30aa102`. The integration branch preserves known operators at L3, checks table arity and atomic entries before inferring groundness and exposes filter coefficients through `set('kernel', next)`. See the [integration probe](scripts/08-integration.mjs), its [observations](sources/integration.json), the [new five-way replay](sources/replay-after-main.json) and [diary](log/02-implementation-diary.md).
+
+For a fresh checkout, use the rebased design commit `8685bfe` for the original `532e962`, `3441224` for `47d9de7` and `f24b060` for `6b9ca84`. These commits apply the original changes on the updated base. Earlier measurements in the report and guides describe the original source revisions. The post-review compiler and tests are at `6666080`.
+
+The [focused Gate run](sources/review-focused.txt) passed all 25 items for the revised applications in 5 minutes 9 seconds. The [paired Scheme measurements](../CTK-NANOPASS-001--nanopass-scheme-compilation/sources/scheme-np-6666080.jsonl) cover both routes on the whole Chibi file. Checkpoint `r5697` requested all 70 demands reached by the workspace change. The pull request records the final distributed verdict.
+
+## Original verification
 
 [Checkpoint r5676](sources/gate-r5676.txt) passed **95 of 95 items** on tree `ea45db6930053cbb`. Gate ran 94 and credited one previous result. This was a focused checkpoint of the five applications and Gate. Both x64 and Arm64 passed 146 tests in each check mode. All six typechecks passed on x64. Gate reported 285 passes and five skips. The final Arm Scheme job waited 3,702.793 seconds and ran for 179.755 seconds. The [job ledger](sources/jobs.txt) separates those intervals. Use `npm run -s gate -- db "$(cat scripts/06-jobs.sql)"` with the ticket's script path from the repository root.
 

@@ -334,3 +334,81 @@ Read the checkpoint receipt, compare scripts/06-jobs.sql with sources/jobs.txt a
 ### Technical details
 
 Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.
+
+## Step 7 — Rebase and review compiler boundaries
+
+I saved the tested tip at `ctk-repro/pre-review` and replayed 35 non-merge commits onto `30aa102`. The tree at `a3693db` matched the output of `git merge-tree --write-tree origin/main ctk-repro/pre-review`. This kept every implementation checkpoint and removed the worktree integration merges from the PR.
+
+### Prompt Context
+
+> ok, do 1. then open PR and wait for review and then merge if good or issues negligible.
+>
+> then how do you suggest approaching 2 and 3?
+
+**Assistant interpretation** Review the five compilers against current main, run the reached suites and merge after review if clear.
+
+**Inferred user intent** Land a verified baseline before choosing the next application and toolkit changes.
+
+### What I did
+
+Inspected the stage and output contracts in all five applications. Preserved proven operator bindings and added cross-engine coverage in `9e689f1`. Validated scan tables in `eb0569a`. Made filter coefficients an editable input in `6666080`.
+
+### Why
+
+The new Scheme planner treats an operator read in an initializer as an escape. Freezing every callee defeated its direct calls. Delaying every read instead would change the value of a mutable operator when an operand writes it. Reusing `planCalls` keeps the binding analysis in one place.
+
+### What worked
+
+The [probe](../scripts/08-integration.mjs) now finds 258 targets, 49 omitted bindings and 5,709 Mid values on each route. Filter placement redoes planning. A changed filter kernel redoes the algorithm, bounds and plan. Changing arithmetic weights redoes only extraction.
+
+### What didn’t work
+
+`git rebase --no-rebase-merges origin/main` stopped at `f4ab500` with `CONFLICT (content): Merge conflict in .gate.d/10-suites-packages.ts`. I verified Git's recorded resolution kept both registrations and resumed with `git add .gate.d/10-suites-packages.ts` and `git -c core.editor=true rebase --continue`. Before the fix the checked loop had zero targets and 11,413 values. A two-column fact table containing a one-element tuple yielded `[ [ undefined ] ]`. The compiler now checks arity and atomic fields once per referenced table.
+
+### What I learned
+
+Both routes passed all Chibi observations before the fix despite producing 240,538 and 243,405 values on the rebased tree. Correct answers can coexist with a major change in call selection.
+
+### What was tricky to build
+
+Preserve the identity of the proven binding while evaluating every argument exactly once. The regression combines a lifted recursive call and a mutable operator, then runs through Mid, Wasm and native re-entry.
+
+### What warrants a second pair of eyes
+
+The extra planner traversal costs work. Check the paired measurement separately from the Chibi correctness results. Review output-aware partition refinement and the e-graph matcher's use of class identities before extracting any new generic matching helpers.
+
+### What should be done in the future
+
+Try a filter with two consumers and fair suspended search over recursive relations. Use measured limitations to propose shared operations where both clients agree.
+
+### Code review instructions
+
+Inspect `apps/scheme/src/nanopass/passes.ts`, `apps/scheme/test/engines.test.ts`, `apps/minikanren/src/compile.ts` and `apps/halide/src/index.ts`. Run `node --conditions=ctk-source ttmp/2026/12/13/CTK-REPRO-001--compiler-research-reproductions/scripts/08-integration.mjs`.
+
+### Technical details
+
+`npm run -s gate -- plan checkpoint --base origin/main` reached 70 demands because the workspace list changed. Checkpoint r5697 includes every suite in that plan. The original reports and diaries keep their pre-rebase identifiers.
+
+## Step 8 — Verify the integration changes and measure Chibi again
+
+### Prompt Context
+
+See Step 7 for the original request.
+
+### Evidence and commits
+
+After `9e689f1`, `eb0569a` and `6666080`, I ran `npm run -s gate -- test --base 30aa102 --suites test/apps/scheme,typecheck/apps/scheme,test/apps/minikanren,typecheck/apps/minikanren,test/apps/halide,typecheck/apps/halide --here`. The [receipt](../sources/review-focused.txt) records all 25 items passing on tree `e23f93ff73ec45df`. Both modes ran 92 Scheme, 32 miniKanren and 8 Halide tests. I replayed the five graphs and stored the observed dependencies in [replay-after-main.json](../sources/replay-after-main.json).
+
+### Noteworthy decisions and limitations
+
+I submitted checkpoint `r5697` before linking the ticket's measurement family. With the Nanopass Gate file linked I ran `tools/bench/uu.sh scheme-np-6666080` and unlinked the file after timing. Request `r5738` passed. Each of four fresh processes observed 1,240 events. Compilation took 735.3 and 1161.6 ms longer with checked passes. Invocation and observation took 1557.3 and 1287.2 ms less. The short sample and direct compile variation limit the inference. Keep the default compiler unchanged.
+
+### Remaining requirements and next action
+
+Check the broad verdict for all 70 demands, with particular attention to the Gate fixture and the new workspaces on Arm. Review the PR feedback against the code and confirm the merged revision on main.
+
+### Documentation verification
+
+`python3 ttmp/2026/12/13/CTK-REPRO-001--compiler-research-reproductions/scripts/02-verify.py` treated a section fragment as part of a filename and reported `AssertionError: (PosixPath('/tmp/ctk-repro-integration/ttmp/2026/12/13/CTK-REPRO-001--compiler-research-reproductions/index.md'), '../CTK-NANOPASS-001--nanopass-scheme-compilation/index.md#review-after-the-scheme-call-planner-landed')`. I linked the raw measurements directly so readers can check the arithmetic.
+
+The corrected links, source references, metadata and all six `docmgr doctor` checks passed on rerun.

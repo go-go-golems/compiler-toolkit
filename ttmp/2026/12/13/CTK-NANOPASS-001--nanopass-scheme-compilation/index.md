@@ -22,12 +22,25 @@ Can the production Scheme front end support small, separately checkable transfor
 
 Start with [Building a Scheme compiler in small passes](./design-doc/01-building-a-scheme-compiler-in-small-passes.md). The optional compiler route is implemented in `apps/scheme` at `4c567b6`. The new Gate tests and timing family are in `bd4c984`. See the [implementation diary](log/02-implementation-diary.md) for validation outcomes and the distinction between the tested corpus and broader Scheme conformance.
 
+## Review after the Scheme call planner landed
+
+The original proposal froze every operator and operand. At `9e689f1` the checked route preserves operator reads proven stable by `planCalls`. Computed operators and mutable bindings are still evaluated before the arguments. See `apps/scheme/test/engines.test.ts` for a re-entry check on Mid, Wasm and native. The historical counts below use the earlier lowerer.
+
+Gate timing `r5738` ran direct, checked, checked and direct in separate processes on uu. See the [observations](sources/scheme-np-6666080.jsonl) and [CPU state](sources/scheme-np-6666080.state.txt). The `+` in the revision records the local Gate timing link and documentation edits. All four runs observed 1,240 events, 4,927 procedures and 240,538 Mid values. The checked route grew from 51,366 expressions at L0 to 81,113 at L3.
+
+| Order | Direct compile (ms) | Checked compile (ms) | Direct invoke and observe (ms) | Checked invoke and observe (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Direct first | 3862.5 | 4597.8 | 16203.4 | 14646.0 |
+| Checked first | 3151.8 | 4313.4 | 16110.8 | 14823.6 |
+
+The checked route took 735.3 and 1161.6 ms longer to compile, including language checks and an extra call analysis. The observation intervals were 1557.3 and 1287.2 ms shorter. These pairs balance order. They cannot isolate the contribution of any one pass or establish a stable execution advantage. Fixture preparation and instantiation are outside the intervals.
+
 ## Reproduction
 
 Use `compileNanopass(source,file?,modules?)` as described in the [Scheme README](../../../../../apps/scheme/README.md). The production `compile` entry point remains the control. For the worktree that started at the common research base, run
 
 ```sh
-npm run -s gate -- test --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme
+npm run -s gate -- test --base 30aa102 --suites test/apps/scheme,typecheck/apps/scheme
 ```
 
 Three grammatical restrictions are applied in order. Removing nested sequences did not change the full Chibi expression count. Naming 43 predicates introduced 43 groups and 43 reads. Naming operators and operands introduced 8,937 groups and 20,884 reads. These changes imply an increase of 29,907 expression occurrences. The unchanged count of Mid values is an observation about this program. It is not a requirement for future versions.

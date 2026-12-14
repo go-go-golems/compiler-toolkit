@@ -12,3 +12,7 @@ Added the opt-in checked stages in 4c567b6. The shared Chibi observer, six new c
 ## 2026-12-13
 
 r5597 passed the Scheme tests on uu and bling, 80 per mode, along with typechecking. Both routes matched all 1,240 ordered Chibi observations in each mode on each host.
+
+## 2026-12-13
+
+5fe6d7b added all 27 triples of ordered effects, escaping sibling closures and continuation re-entry. The expected Scheme count increases to 83 per mode. The parent owns the updated Gate verification.

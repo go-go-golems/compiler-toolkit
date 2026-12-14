@@ -43,6 +43,16 @@ Three grammatical restrictions are applied in order. Removing nested sequences d
 
 [Gate request r5597](sources/chibi-results.txt) passed all 25 selected items on tree `6ed9ad87ba8c37f1`. On uu (x64) and bling (arm64), each mode passed all 80 Scheme tests. The TypeScript check passed on uu. Each whole-file run, using either route, observed the 1,240 expected events in order, compiled 4,927 procedures, counted 173,798 Mid values and finished with an 8,388,608-byte linear memory. This covers the pinned Chibi test file under the repository’s harness. It does not establish equivalence for every Scheme program.
 
+## Where the current evidence stops
+
+Three additional tests in `5fe6d7b` raise the expected suite count to 83 per mode. The first builds a single closed program containing all 27 combinations of three argument positions with three operations per position. Each position can read a shared cell, change it while replacing the callee or increment it through a closure. A host state model predicts every returned argument and the final value. The other tests retain an escaping closure across updates to an independent activation and resume a continuation twice in the middle of an argument list. The r5597 count above predates these tests.
+
+Three deliberate limits matter for interpreting the results.
+
+- **Grammar checks.** Each stage retains the existing Core union. The verifier checks lexical identity, scope and stage grammar at pass boundaries. It cannot prove that a pass preserves meaning or ensure that later code never mutates a checked tree.
+- **Execution coverage.** The full pinned corpus runs through Mid on both host architectures. Both routes share the same reader, expander, lowerer and host. Existing independent reference outcomes and explicit expected results can expose many errors, but the comparison cannot cover all programs. Separate runs of the experimental route through Wasm and native code generation would test further assumptions.
+- **Cost.** Expression occurrences, bindings and Mid values quantify structural changes. The final linear memory capacity does not measure peak compiler memory. A memory profile and more timed samples are needed for large workload or performance claims.
+
 ## Repeating the measurement on uu
 
 The [timing family](gate/55-nanopass.ts) selects the same pinned input and oracle for both implementations. Use a new label for each run. Once linked, this configuration changes the timing command in this worktree. Unlink it before running other benchmark families.

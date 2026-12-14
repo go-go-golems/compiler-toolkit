@@ -312,3 +312,63 @@ Review the stage rows, both `events` lines per mode and the final verdict in `so
 ### Technical details
 
 The submitted code was `bd4c984`, tree `6ed9ad87ba8c37f1`. The Gate verdict named the configuration `a28daf91a2c2`. The compiler and tests were unchanged while this request ran.
+
+## Step 7 — Exercise ordered effects and continuation re-entry
+
+The previous matrix included individual mutations and a single transfer to a continuation. It did not exercise combinations of operator replacement, repeated operand effects, or the replay of a suffix after a saved continuation returns a second time.
+
+### Prompt Context
+
+**User prompts (verbatim)**
+
+> don't skimp on proper implementations either, btw, we don't want to just do toy studies.
+
+> could eac example benefit from more testing, how many shortcuts did you take / what do you know needs to still be addressed?
+
+**Assistant interpretation** Identify the exact boundaries of the evidence and strengthen cases that can expose an incorrect change to evaluation order.
+
+**Inferred user intent** Evaluate the experimental route against meaningful failures, preserving direct and independent comparisons.
+
+### What I did
+
+Commit `5fe6d7b` adds three tests in `apps/scheme/test/nanopass.test.ts`. Together these bring the Scheme count to 83 per mode. The coordinator owns the Gate count and the next integrated request.
+
+- Generated all triples of a read, a direct write and a captured increment, with repetition. Each generated call first sets the shared cell to 1 in the operator. A direct write replaces the procedure in the operator’s cell before writing 8 to the data cell. The observable result is the sequence of three operand values and the final data cell.
+- Held a reader and writer from one escaping factory while modifying a second independent activation and shadowing the original parameter. Both routes should report `(10 12 42 12 42 99)`.
+- Saved a continuation in the middle argument of a call. Two transfers should keep the first argument’s effect count at one and increment the third argument’s count to three. The expected output is `(1 3 (1 12 3))`.
+
+### Why
+
+Three positions are the minimum for an effect between two reads. The three operations distinguish passive observation, replacing a mutable operator and changing a cell through a captured reference. The Cartesian product has 27 cases and includes repeated operations. The write value 8 lies above any value obtained by adding at most three to the initial 1, so an omitted write is visible.
+
+### What worked
+
+The direct and experimental compilers share a single comparison helper. Both must agree with a host state model for the generated calls, which also checks the final value at procedure entry. `git diff --cached --check` passed.
+
+### What didn't work
+
+The earlier r5597 verdict predates these cases. Its 80 per mode cannot be used as evidence for the additional tests.
+
+### What I learned
+
+Checking ordered observations on the full corpus still leaves a reason to write adversarial cases. A test with only a final result can miss duplicated effects in earlier argument positions.
+
+### What was tricky to build
+
+The continuation test counts effects independently on each side of the captured continuation. Two transfers distinguish reusable continuations from implementations that resume successfully once.
+
+### What warrants a second pair of eyes
+
+Left-to-right call evaluation is a property of this compiler. Scheme does not generally require that particular call order. Tests distinguish changes to CTK behavior. Each trial constructs closed code and observes Mid results, so a defect shared in expansion, lowering or the host may escape detection outside the expected observations.
+
+### What should be done in the future
+
+Exercise the experimental route on separate Wasm and native execution paths. Add independent outcomes for interacting exception handlers and dynamic extents. Measure peak memory to complement the existing expression, binding and emitted-value counts.
+
+### Code review instructions
+
+Review the three tests after the full Chibi test in `apps/scheme/test/nanopass.test.ts`. Follow `nameOperands` in `apps/scheme/src/nanopass/passes.ts` to see why even an atomic read of the operator must be saved.
+
+### Technical details
+
+The 27 cases run in one closed Scheme program to avoid 27 compiler startups per route. The integrated Gate trial will supply the runtime outcomes. The separate timing request uses only the unchanged Chibi fixture.

@@ -9,6 +9,12 @@ DocType: index
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/hm/src/index.ts
+      Note: Graph and public type constructors
+    - Path: repo://apps/hm/src/specialize.ts
+      Note: Substitution and specialization ownership
+    - Path: repo://apps/hm/test/corpus.test.ts
+      Note: Context pairs and CLI probes
     - Path: repo://apps/minikanren/src/unify.ts
       Note: Implementation boundary discussed in the guide
     - Path: repo://apps/typed/src/frontend/parser.ts
@@ -18,10 +24,10 @@ RelatedFiles:
     - Path: repo://packages/toolkit/src/stages.ts
       Note: Implementation boundary discussed in the guide
 ExternalSources: []
-Summary: "From type inference to specialized executable functions."
+Summary: From type inference to specialized executable functions.
 LastUpdated: 2026-12-14T18:03:52.942203415-05:00
-WhatFor: "Plan and review the implementation."
-WhenToUse: "During design, implementation and qualification."
+WhatFor: Plan and review the implementation.
+WhenToUse: During design, implementation and qualification.
 ---
 
 # Hindley-Milner language
@@ -30,7 +36,11 @@ WhenToUse: "During design, implementation and qualification."
 
 ## Baseline
 
-The guide targets merged main `a2ec1af`. Implementation and qualification remain open. A demand cache reduced nine body visits to four emitted versions for the example. Closed types identify code, while environments identify captured values.
+The guide targets merged main `a2ec1af`. The [HM workspace](../../../../../../apps/hm/README.md) implements the language and interpreter. The local x64 checks passed in both modes. The integrating agent coordinates the cross-host verdict. A demand cache reduced nine body visits to four emitted versions for the example. Closed types identify code, while environments identify captured values.
+
+## Implementation
+
+See the [implementation diary](log/02-implementation-diary.md), [local verdict](sources/example.log) and [compiler measurements](sources/example.txt). The implemented cache recorded seven requests including the three cache hits. The earlier arithmetic model counts nine visits under naive independent expansion.
 
 ## Evidence
 

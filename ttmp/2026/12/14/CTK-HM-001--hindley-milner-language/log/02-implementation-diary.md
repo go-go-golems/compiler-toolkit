@@ -173,3 +173,54 @@ Trace `instances.work` into the application example. Read the nested recursion a
 ### Technical details
 
 Calls evaluate the function and operand left to right. A call directly before return omits the caller frame. The host argument encoder validates concrete types, including opaque functions obtained from another compiled expression.
+
+## Step 4 — Test generated terms, help and the command-line path
+
+I extended the execution milestone `4557cea` with generated arithmetic examples, checks on quantifier scope, dynamic use-site documentation and a command-line example that reports observed work. The package now documents the public grammar, extension points and evaluation boundaries.
+
+### Prompt Context
+
+See Step 1. This step qualifies the implementation and records code growth, independent of any claims about timing.
+
+### What I did
+
+- Added all ordered pairs of six type-preserving contexts over zero, both immediate neighbors and both i32 bounds. This yields 180 terminating expressions with independent arithmetic expectations.
+- Added CLI calls for the principal type, a product result and inspection of an open type. Verified a separately instantiated generalized alias against another program.
+- Captured the actual solver and specialization counts from `src/example.ts`. Refreshed the task list and file relations with docmgr.
+
+### Why
+
+The earlier calculation modeled visits, but it could not establish that real specialization preserves meaning or code sharing. Repeated insertion of contexts tests interactions between lexical shadowing, arithmetic, application, conditionals, pairs and polymorphic let.
+
+### What worked
+
+- `npm run -s gate -- test --here --base 037f749 --suites test/apps/hm,typecheck/apps/hm` passed 27 tests in each mode and typecheck on trees `6325e868bf395098` and `a71bce4d69d85c53`. The latter includes the CLI example. Both runs narrowed the event to HM and ran locally on x64.
+- `docmgr doctor --ticket CTK-HM-001 --stale-after 30` passed.
+
+### What didn't work
+
+No failures observed. These checks provide bounded arithmetic evidence and direct expected results for the higher-order cases. A separate agent coordinates the combined remote run.
+
+### What I learned
+
+The example compiler recorded 15 unification constraints, 109 normalization calls and 12 fresh variables. It emitted Int and Bool bodies of f and id. The maximum capture width was one. These values appear in `sources/example.txt`, extracted from Gate job `b3c6c1-j2`.
+
+### What was tricky to build
+
+The uniform code path for non-lambda initializers may hold an opaque function instantiated at different external types. Wrapping the function at each typed boundary preserves that use's contract. The cross-program test checks both accepting and rejecting cases.
+
+### What warrants a second pair of eyes
+
+Compiler recursion and type growth remain proportional to the source and elaborated types. The VM instruction budget applies to execution only. The app does not implement effects, polymorphic recursion or native code generation.
+
+### What should be done in the future
+
+Retain the remote integration verdict separately. New performance work would require measured host timings on uu.
+
+### Code review instructions
+
+Start with `apps/hm/README.md`, `test/corpus.test.ts` and `src/core.ts`. Read the two CLI examples with the relevant source from `src/index.ts`. Compare the observed counts with the design probe and the execution tests.
+
+### Technical details
+
+Use-site help snapshots the solved type and binder scheme from an existing Core. Labels and static stage descriptions are available on a cold graph. Dynamic explanations read detached strings without requesting another compilation.

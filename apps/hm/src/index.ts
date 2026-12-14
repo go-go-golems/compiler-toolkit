@@ -1,8 +1,8 @@
-import { tk } from '@go-go-golems/compiler-toolkit';
+import { tk, Documented } from '@go-go-golems/compiler-toolkit';
 import { parse } from './parse.ts';
 import { resolve } from './resolve.ts';
 import { infer } from './infer.ts';
-import { elaborate, verify } from './core.ts';
+import { elaborate, verify, type Core } from './core.ts';
 import { specialize } from './specialize.ts';
 import { convert } from './closures.ts';
 import { run } from './execute.ts';
@@ -44,4 +44,19 @@ function compiler(source: string) {
   return g;
 }
 
-export const hm = { compiler, int, bool, arrow, pair, display, verify, run };
+// Construct live help from one already-verified Core. Only detached evidence
+// goes into the callback. Inspecting help never asks a graph for an output.
+function occurrences(core: Core): ReadonlyMap<number, Documented> {
+  const uses = new Map<number, Documented>();
+  for (const [node,use] of Object.entries(core.uses)) {
+    const scheme = display(core.definitions[use.binder]);
+    const summary = 'Use ' + node + ' has type ' + display(core.types[+node]);
+    const detail = 'Binder ' + use.binder + ' has scheme ' + scheme;
+    uses.set(+node, new Documented().doc(({ revision }) => ({
+      summary, detail: revision === undefined ? detail : detail + ' at revision ' + revision,
+    })));
+  }
+  return uses;
+}
+
+export const hm = { compiler, occurrences, int, bool, arrow, pair, display, verify, run };

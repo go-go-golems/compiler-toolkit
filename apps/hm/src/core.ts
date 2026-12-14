@@ -1,6 +1,6 @@
 import { error, type Expr } from './parse.ts';
 import type { Inferred } from './infer.ts';
-import { arrow, bool, equal, instance, int, pair, type Scheme, type Type } from './types.ts';
+import { arrow, bool, equal, free, instance, int, pair, type Scheme, type Type } from './types.ts';
 
 // The syntax tree supplies term structure. These indexed decorations add explicit
 // type abstractions at lets and explicit arguments at every variable reference.
@@ -35,6 +35,17 @@ export function verify(c: Core) {
   function expect(at: Expr, a: Type, b: Type) {
     if (!equal(a,b)) error(at, 'invalid Core type for ' + at.kind);
   }
+  function checkScheme(e: Expr, scheme: Scheme) {
+    const expected = free(scheme.type);
+    for (const [id,self] of scope) {
+      const outer = c.definitions[id];
+      for (const v of free(outer.type))
+        if (self || !outer.variables.includes(v)) expected.delete(v);
+    }
+    for (const v of scheme.variables)
+      if (!expected.delete(v)) error(e, 'invalid Core quantifier');
+    if (expected.size) error(e, 'missing Core quantifier');
+  }
   function visit(e: Expr): Type {
     const t = c.types[e.id];
     switch (e.kind) {
@@ -42,19 +53,23 @@ export function verify(c: Core) {
       case 'var': {
         const use = c.uses[e.id], s = c.definitions[use.binder];
         if (!scope.has(use.binder)) error(e, 'out of scope Core reference');
-        if (scope.get(use.binder)) expect(e,t,s.type);
+        if (use.self !== scope.get(use.binder)) error(e, 'invalid Core recursive use');
+        if (use.self) expect(e,t,s.type);
         expect(e,t,instance(s,use.arguments));
         break;
       }
       case 'let': {
         if (e.recursive) scope.set(e.id,true);
         expect(e.rhs,visit(e.rhs),c.definitions[e.id].type);
+        scope.delete(e.id);
+        checkScheme(e,c.definitions[e.id]);
         scope.set(e.id,false);
         expect(e,t,visit(e.body));
         scope.delete(e.id);
         break;
       }
       case 'fun': {
+        if (c.definitions[e.id].variables.length) error(e, 'polymorphic parameter');
         scope.set(e.id,false);
         expect(e,t,arrow(c.definitions[e.id].type,visit(e.body)));
         scope.delete(e.id);
@@ -82,4 +97,5 @@ export function verify(c: Core) {
     return t;
   }
   expect(c.root,visit(c.root),c.result.type);
+  checkScheme(c.root,c.result);
 }

@@ -26,7 +26,13 @@ test('editing the second fold reuses the first, its evidence and r0', () => {
       return facts;
     },
   });
+  const stages = graph.stages();
+  assert.deepEqual(stages.filter(s => s.label !== undefined).map(s => s.name), ['r0', 'optimized', 'rv32', 'image', 'listing']);
+  assert.ok(stages.every(s => s.help().summary && s.runs === 0));
+  assert.match(graph.stageNamed('pipeline').help().detail!, /O1/);
   const first = graph.get('optimized');
+  assert.equal(first, graph.get('optimized'));
+  assert.equal(graph.runs('optimized'), 1);
   assert.equal(first.executed, 8);
   assert.ok(first.steps.some(s => s.evidence.includes('folded 9')));
   const r0 = graph.get('r0');
@@ -43,9 +49,24 @@ test('editing the second fold reuses the first, its evidence and r0', () => {
   assert.deepEqual(checkTrees(replayed.module), []);
   agrees(r0, replayed.module);
   agrees(compiler(input, edit).get('optimized').module, replayed.module);
-  assert.deepEqual(imageAgrees(replayed.module, graph.get('image')).failures, []);
+  for (const name of ['rv32', 'machine', 'image', 'listing'] as const) assert.equal(graph.stageNamed(name).runs, 0);
+  assert.equal(graph.runs('optimizer'), 1);
+  const image = graph.get('image');
+  assert.equal(graph.get('image'), image);
+  const report = imageAgrees(replayed.module, image);
+  assert.deepEqual(report.failures, []);
+  assert.equal(report.agree, report.cases);
+  assert.ok(report.cases > 0);
+  assert.equal(graph.runs('listing'), 0);
   assert.equal(graph.set('pipeline', 'O1').get('optimized').reused, 4);
-  assert.equal(graph.set('project', project('strength')).get('optimized').reused, 0);
+  const replacement = project('strength');
+  const changed = graph.set('project', replacement).get('optimized');
+  assert.equal(changed.reused, 0);
+  assert.equal(graph.runs('optimizer'), 2);
+  assert.equal(graph.runs('image'), 1);
+  agrees(compiler(replacement, 'O1').get('optimized').module, changed.module);
+  assert.deepEqual(imageAgrees(changed.module, graph.get('image')).failures, []);
+  assert.equal(graph.runs('image'), 2);
 });
 
 test('the range proof records positive and negative outcomes, and a bad transformation remains detectable', () => {

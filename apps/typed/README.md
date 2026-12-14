@@ -214,7 +214,7 @@ words. Every `typed` op also carries its meaning as an `eval` function, so the t
 `src/compiler.ts` writes these stages as a toolkit **stage graph**. Each stage is a node that names the stages it
 reads. A node is computed when it is first asked for, and it is recomputed only when a stage it depends on changes:
 
-<!-- code: src/compiler.ts /^export function compiler/ 17 -->
+<!-- code: src/compiler.ts /^export function compiler/ 36 -->
 `src/compiler.ts`:
 
 ```ts
@@ -223,8 +223,9 @@ export function compiler<E = undefined>(
   pipeline: TypedPipeline = 'r0',
   opts: OptimizeOptions<E> & { inspect?: boolean } = {},
 ) {
-  return tk
+  const graph = tk
     .graph('typed -> rv32')
+    .doc({ summary: 'Optimize a Typed project and compile its functions for RV32.' })
     .node('project', () => project)
     .node('pipeline', () => pipeline)
     .node('r0', ['project'], (p: Project) => compile(p))
@@ -234,9 +235,31 @@ export function compiler<E = undefined>(
     .node('machine', ['rv32'], rv => emit(rv, opts.inspect))
     .node('image', ['rv32', 'machine'], image)
     .node('listing', ['image'], img => listing(img));
+
+  graph.stageNamed('project').doc({ summary: 'Source files, entries and input ranges for one compilation.' });
+  graph.stageNamed('pipeline').doc(() => ({
+    summary: 'Choose a pipeline or a list of passes. Disable occurrences by their original slot.',
+    detail: 'Named pipelines: ' + Object.keys(PIPELINES).join(', '),
+    examples: ["{ name: 'O1', disabled: ['4:fold'] }"],
+  }));
+  graph.stageNamed('r0').output('Initial Typed IR').doc({ summary: 'Parse, type-check and lift the project before optimization.' });
+  graph.stageNamed('optimizer').doc({ summary: 'Keep pass checkpoints for this initial module across pipeline edits.' });
+  graph.stageNamed('optimized').output('Optimized Typed IR').doc({
+    summary: 'Replay the unchanged pass prefix and run the remaining passes on a copy.',
+    detail: 'Inspect module, occurrences, steps, reused and executed together.',
+  });
+  graph.stageNamed('rv32').output('RV32 IR').doc({ summary: 'Select instructions with virtual registers.' });
+  graph.stageNamed('machine').doc({ summary: 'Allocate registers and emit machine instructions per function.' });
+  graph.stageNamed('image').output('RV32 image').doc({ summary: 'Assemble emitted functions with their call signatures.' });
+  graph.stageNamed('listing').output('Disassembly').doc({ summary: 'Disassemble the image into annotated instructions.' });
+  return graph;
 }
 ```
 <!-- /code -->
+
+Call `graph.stages().filter(s => s.label !== undefined)` to discover the initial and optimized modules, RV32 IR,
+image and listing. Each handle provides `help()`, `dependencies`, `assigned` and `runs`. No compilation is needed
+to read this information. The browser entry also exports `resolvePlan` and `TypedPipeline` for editing pass slots.
 
 A graph keeps the checkpoints of its most recent pipeline. Each occurrence has a zero-based slot.
 The list of disabled slots applies after numbering, so the two occurrences of `fold` can be edited independently.

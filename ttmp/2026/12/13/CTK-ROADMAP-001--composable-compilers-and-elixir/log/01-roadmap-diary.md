@@ -558,3 +558,55 @@ I checked each PR head against its submitted commit and changed each remaining c
 `git fetch origin main` returned `f5dfe78036c04fd1433ab014996f08fc3d7f0a87`. I ran `git merge-base --is-ancestor` for all six submitted heads against origin/main. All succeeded. `git rev-parse 'origin/main^{tree}' 'e366ad4^{tree}'` printed `07bdb9d43c3ef4bab780876f2e0d2bd31cdcfdba` twice. This is also the tree submitted as r5385. [The post-merge GitHub run](https://github.com/go-go-golems/compiler-toolkit/actions/runs/49178461216) was queued at verification time. The change was merged before validation finished.
 
 The local integration history reached `764ab7a` via separate commits from the review stack. `git diff --shortstat origin/main HEAD -- ':!ttmp'` showed no tracked changes outside the ticket tree. I retained the original history under `ctk-refactor/integration-history` and based the local landing notes on the merged main tree. This keeps the earlier receipts accessible without bringing the duplicate implementation commits into future changes. The untracked native Elixir files and unrelated work remain in the checkout.
+
+## Step 13. Run the native Elixir and SICP systems, then merge the language updates
+
+The implementation continued on f5dfe78. The latest integrated tree is 0a52d74. This integration log records the shared evidence and the user’s change of priority.
+
+### Prompt Context
+
+“are you working on other thingsin parallel too?”
+
+“start scheme + lisp in parallel, might as well. in fact scheme would be cool to be serious about it, i would like to compile SICP with this”
+
+“is there a specification / validation suite to cover scheme spec coverage”
+
+### What I did
+
+Split Scheme and Common Lisp into separate branches with their own agents. I selected the [textbook inputs](../../CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/index.md), wrote the driver, verified source hashes, ran Guile comparisons and checked the Chibi denominator. Merged Elixir #104 (1a6f87b), Common Lisp #105 (b4ec399), the JVM and C verification repairs #106 (5adf90f) and Scheme #107 (0a52d74).
+
+### Why
+
+Broader program tests must coexist with a specification suite. Only a fraction of R7RS is exercised by the textbook.
+
+### What worked
+
+All 55 SICP programs agreed with Guile via Mid, Wasm and native x64. This includes both evaluators and the compiler generating a factorial program which the register simulator executed. Scheme passed 47 in each mode. 127 original ANSI expressions agreed with SBCL. The two groups of project reports were committed and pushed in go-go-parc as 17d17d2 and e4bf727.
+
+### What didn't work
+
+The shared clients printed `gate: the connection closed`. `npm run -s gate -- explain r5466` confirmed the request was still live. Reattached nine tmux clients with `npm run -s gate -- wait ID`. The repaired failures are described in the JVM and Mid logs. In the Scheme worktree `npm run -s gate -- plan checkpoint --base 5adf90f` failed with `unable to create temporary file: Read-only file system` until allowed to write Git objects. `git -C /tmp/ctk-landing-notes rebase origin/main` reported a content conflict in CTK-MID-001/log/01-design-diary.md. Kept both verification entries in 6e2803a.
+
+### What I learned
+
+The Chibi selection reproduces exactly from the full file with SHA-256 1d712e27d81f7a04c2efefb004d786db512c4855bc6028100990501564810be5. It covers 27 out of 986 plain sites, with 347 reviewed. Counts of specialized test forms are separate.
+
+### What was tricky to build
+
+The SICP publisher sources contain different versions of procedure definitions. The selected evaluator must bind the original host apply before defining its own apply. A chapter-wide load would also enter interactive loops.
+
+### What warrants a second pair of eyes
+
+Native AArch64 results remain pending. Do not infer a full-language pass from selected programs or treat a disconnected client as a failed test.
+
+### What should be done in the future
+
+Check r5551 for Scheme, r5541 for Common Lisp, r5538 and r5544 for repairs, and r5466 for the broader compiler tree. Earlier unrelated checkpoints still have their own clients.
+
+### Code review instructions
+
+See the final local Scheme [receipt](../../CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/sources/final.txt), the chapter counts in final.jsonl and the [Elixir timings](../../CTK-ELIXIR-002--native-elixir-compilation/sources/ctk-elixir1.jsonl).
+
+### Technical details
+
+`npm run -s gate -- checkpoint --base 5adf90f --suites test/apps/scheme,typecheck/apps/scheme,test/tools/gate,typecheck/tools/gate --no-supersede` submitted 51 items in r5551. The branch changes only the Scheme workspace, gate configuration and ticket evidence.

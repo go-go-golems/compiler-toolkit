@@ -1,3 +1,4 @@
+import { continuations } from './continuations.ts';
 import { limbs, wide } from './integers.ts';
 import { rewrite } from './derived.ts';
 import { rules } from './syntax.ts';
@@ -12,9 +13,9 @@ type Entry = { kind: 'machine'; name: string } | { kind: 'keyword' | 'primitive'
   | { kind: 'variable'; binding: Binding }
   | { kind: 'macro'; expand: (operands: Datum[], at: string, useSite: Scope) => Datum };
 type Scope = Map<string, Entry>;
-const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'delay-force', 'when', 'unless', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
+const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'delay-force', 'eval', 'environment', 'null-environment', 'when', 'unless', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
 
-const minimum = new Map([['string-append', 0], ['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
+const minimum = new Map([['string-append', 0], ['apply', 1], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0],
   ['min', 1], ['max', 1], ['=', 2], ['<', 2], ['<=', 2], ['>', 2], ['>=', 2]]);
 
 function arity(args: unknown[], n: number, at: string, name: string) {
@@ -22,7 +23,7 @@ function arity(args: unknown[], n: number, at: string, name: string) {
 }
 
 /** Names are resolved before any primitive, cell or tail call is lowered. */
-export function expand(forms: Datum[]): Core {
+export function expand(forms: Datum[], modules: ReadonlyMap<string, string> = new Map()): Core {
   const base: Scope = new Map();
   for (const name of keywords) base.set(name, { kind: 'keyword', name });
   for (const name of primitives.keys()) if (!name.startsWith('%')) base.set(name, { kind: 'primitive', name });
@@ -183,7 +184,12 @@ export function expand(forms: Datum[]): Core {
       arity(rest, 1, id.at, 'define');
       return { binding, value: expression(rest[0], env) };
     });
-    const result = sequence(ds.slice(i), env, at);
+    const rest = ds.slice(i);
+    // A program may interleave expressions and groups of definitions.
+    const split = active.length ? -1 : rest.findIndex((d, j) => j > 0 && 'items' in d && !d.vector &&
+      ['begin', 'define', 'define-syntax', 'define-record-type', 'define-values'].some(k => head(env, d.items[0]) === base.get(k)));
+    const result: Expr = split < 0 ? sequence(rest, env, at) : { kind: 'begin', at,
+      items: [sequence(rest.slice(0, split), env, at), body(rest.slice(split), env, at)] };
     return inits.length ? { kind: 'let', recursive: true, inits, body: result, at } : result;
   }
 
@@ -242,6 +248,36 @@ export function expand(forms: Datum[]): Core {
       body: { kind: 'if', test: ref, yes, no: kind === 'and' ? ref : next, at } };
   }
 
+  // Quoted eval operands are compiled with a fresh lexical scope but
+  // share this module's code table, arena and procedure representation.
+  function evaluation(args: Datum[], env: Scope, at: string): Expr {
+    arity(args, 2, at, 'eval');
+    const quoted = list(args[0]), [op, ...specs] = list(args[1]);
+    if (!key(env, quoted[0], 'quote') || quoted.length !== 2) fail(at, 'expected a quoted eval operand');
+    const scope: Scope = new Map();
+    const syntax = () => {
+      for (const [id, entry] of base)
+        if (entry.kind === 'keyword' || entry.kind === 'macro') scope.set(id, entry);
+    };
+    if (key(env, op, 'null-environment')) {
+      if (specs.length !== 1 || !('text' in specs[0]) || specs[0].text !== '5') fail(at, 'expected version 5');
+      syntax();
+    } else if (key(env, op, 'environment')) {
+      for (const spec of specs) {
+        const [quote, module] = list(spec);
+        if (!key(env, quote, 'quote')) fail(at, 'expected a quoted library name');
+        const name = list(module).map(id => identifier(id).text).join(' ');
+        if (name === 'scheme base') {
+          syntax();
+          for (const [id, entry] of base) if (!inexact.has(id) && !extensionNames.has(id)) scope.set(id, entry);
+        } else if (name === 'scheme inexact') {
+          for (const id of inexact) scope.set(id, base.get(id)!);
+        } else fail(at, 'unsupported evaluation environment ' + name);
+      }
+    } else fail(at, 'expected an evaluation environment');
+    return expression(quoted[1], scope);
+  }
+
   function expression(d: Datum, env: Scope): Expr {
     const { at } = d;
     if ('text' in d) {
@@ -275,11 +311,13 @@ export function expand(forms: Datum[]): Core {
         return { kind: 'call', operator: derived(proc, at), args: operands, small, at };
       }
       if (entry.name === 'apply') {
+        if (args.length === 1) return { kind: 'call', operator: derived('%missing-list', at),
+          args: [expression(args[0], env)], at };
         const actuals = args.slice(1).map(d => expression(d, env));
         // The called procedure can mutate its rest binding. Never expose
         // the caller's list spine as a fresh rest list.
         const tail = actuals.pop()!;
-        actuals.push({ kind: 'call', operator: derived('list-copy', at), args: [tail], at });
+        actuals.push({ kind: 'call', operator: derived('%apply-tail', at), args: [tail], at });
         return { kind: 'call', spread: true, operator: expression(args[0], env), args: actuals, at };
       }
       return { kind: 'primitive', name: entry.name, args: args.map(a => expression(a, env)), at };
@@ -307,6 +345,7 @@ export function expand(forms: Datum[]): Core {
         return data.template(args[0], 1, d => expression(d, env), loc => derived('append', loc));
       case 'quote': arity(args, 1, at, 'quote'); return data.quote(args[0]);
       case 'and': case 'or': case 'cond': return conditional(entry.name, args, env, at);
+      case 'eval': return evaluation(args, env, at);
       case 'when': case 'unless': {
         const test = expression(args[0], env), effect = sequence(args.slice(1), env, at);
         const nothing: Expr = { kind: 'literal', value: false, at };
@@ -334,30 +373,46 @@ export function expand(forms: Datum[]): Core {
   }
 
   // Derived syntax shares the same lexical-key discipline as syntax-rules.
-  for (const name of ['case', 'do', 'case-lambda', 'let-values', 'let*-values', 'define-values', 'define-record-type']) {
+  for (const name of ['case', 'do', 'case-lambda', 'let-values', 'let*-values', 'define-values', 'define-record-type', 'parameterize', 'guard']) {
     base.set(name, { kind: 'macro', expand(args, at, scope) {
       const prefix = ++generation + ':';
       return rewrite(name, args, at, text => {
         const k = prefix + text;
         const entry = base.get(text);
         if (entry) introduced.set(k, entry);
+        else if (text.startsWith('%') && library.has(text)) introduced.set(k, { kind: 'library', name: text });
         else if (text.startsWith('%') && primitives.has(text)) introduced.set(k, { kind: 'primitive', name: text });
         return { at, text, key: k };
       }, (d, keyword) => key(scope, d, keyword));
     }});
   }
 
-  let input = forms;
-  if (forms[0] && 'items' in forms[0] && 'text' in (forms[0].items[0] ?? {}) &&
-      (forms[0].items[0] as Atom).text === 'import') {
-    const imports = forms[0].items.slice(1);
-    for (const spec of imports) {
+  const inexact = new Set(['acos', 'asin', 'atan', 'cos', 'exp', 'finite?', 'infinite?', 'log', 'nan?', 'sin', 'sqrt', 'tan']);
+  const extensionNames = new Set(['eval', 'environment', 'null-environment', 'observe!', 'observe-condition!',
+    'make-polar', 'make-rectangular', 'real-part', 'imag-part', 'angle', 'magnitude', 'read', 'write', 'display']);
+  const standard = new Set(['base', 'char', 'lazy', 'inexact', 'complex', 'time', 'file', 'read', 'write',
+    'eval', 'process-context', 'case-lambda', 'r5rs', 'cxr']);
+  const prelude: Datum[] = [];
+  const imported = new Set<string>();
+  function imports(ds: Datum[]) {
+    const first = ds[0];
+    if (!first || !('items' in first) || headName(first.items[0]) !== 'import') return ds;
+    for (const spec of first.items.slice(1)) {
       const module = list(spec).map(id => identifier(id).text).join(' ');
-      if (module === 'ctk observe') base.set('observe!', { kind: 'primitive', name: '%observe' });
-      else if (module !== 'scheme base') fail(spec.at, 'expected (scheme base)');
+      if (imported.has(module)) continue;
+      imported.add(module);
+      if (module === 'ctk observe') {
+        base.set('observe!', { kind: 'primitive', name: '%observe' });
+        base.set('observe-condition!', { kind: 'primitive', name: '%observe-condition' });
+      } else if (modules.has(module)) prelude.push(...imports(read(modules.get(module)!, module)));
+      else if (!module.startsWith('scheme ') || !standard.has(module.slice(7)))
+        fail(spec.at, 'expected (scheme base) or another supported library');
     }
-    input = forms.slice(1);
+    return ds.slice(1);
   }
+  function headName(d: Datum | undefined) { return d && 'text' in d ? d.text : ''; }
+  const formsAfterImports = imports(forms);
+  const input = [...prelude, ...formsAfterImports];
   const at = forms[0]?.at ?? '<input>:1:1';
   const result = body(input, base, at);
   // A closed program with no source of inexact values can format integer
@@ -380,5 +435,5 @@ export function expand(forms: Datum[]): Core {
     inits.push({ binding, value });
   }
   const main: Expr = inits.length ? { kind: 'let', recursive: true, inits, body: result, at } : result;
-  return { main, procedures, bindings, usedPrimitives, texts: data.texts };
+  return continuations({ main, procedures, bindings, usedPrimitives, texts: data.texts });
 }

@@ -27,8 +27,14 @@ function allocator(b: AnyBuilder, size: V) {
   const need = b['i32.add'](i(1), b['i32.shr_u'](b['i32.sub'](end, i(1)), i(16)));
   c.branch(b['i32.gt_u'](need, pages), grow, done);
   c.bind(grow);
-  const old = b['memory.grow'](b['i32.sub'](need, pages));
-  c.branch(b['i32.eq'](old, i(-1)), trap, done);
+  // The interpreter copies the old buffer on grow. Doubling bounds the
+  // cumulative copied bytes by the size of the final arena. Fall back to
+  // the required size if a host refuses the speculative capacity.
+  const exact = b['i32.sub'](need, pages);
+  const extra = b.select(pages, exact, b['i32.gt_u'](pages, exact));
+  const old = b['memory.grow'](extra);
+  c.branchOut(b['i32.ne'](old, i(-1)), done);
+  c.branch(b['i32.eq'](b['memory.grow'](exact), i(-1)), trap, done);
   c.bind(trap);
   b.unreachable();
   c.bind(done);
@@ -39,10 +45,18 @@ function allocator(b: AnyBuilder, size: V) {
 export function lower(core: Core): MidProgram {
   const image = textImage(core.texts);
   const unicode = characterImage(core.usedPrimitives, image.end);
+  const roots = new Map<Binding, number>();
+  let start = unicode.end;
+  if (core.usedPrimitives.has('%capture') && core.main.kind === 'let' && core.main.recursive) {
+    for (const { binding } of core.main.inits) {
+      roots.set(binding, start);
+      start += WORD;
+    }
+  }
   const p = mid.program({
     exports: [{ name: 'memory', kind: 'memory', index: 0 }],
-    mems: [{ limits: { min: Math.ceil(unicode.end / 65536) } }],
-    globals: [unicode.end, image.head].map(value =>
+    mems: [{ limits: { min: Math.ceil(start / 65536) } }],
+    globals: [start, image.head].map(value =>
       ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] })),
   });
   p.datas.push({ at: 0, bytes: image.bytes });
@@ -175,7 +189,7 @@ export function lower(core: Core): MidProgram {
         case 'number?': return boolean(b['i32.or'](tagged(x, 3n, 0n), tagged(x, 7n, REAL)));
         case 'boolean?': return boolean(b['i32.or'](b['i64.eq'](x, w(FALSE)), b['i64.eq'](x, w(TRUE))));
         case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
-        case 'error': require(i(0)); return w(FALSE);
+        case '%unhandled': require(i(0)); return w(FALSE);
       }
       for (const [type, kind] of wrappers) {
         const tag = kind | TRUE;
@@ -199,10 +213,15 @@ export function lower(core: Core): MidProgram {
     function install(env: Env, binding: Binding, value: V) {
       if (!binding.cell) env.set(binding, value);
       else {
-        const cell = reserve(1);
+        const cell = roots.has(binding) ? i(roots.get(binding)!) : reserve(1);
         b['i64.store'](cell, value, word(0));
         env.set(binding, wide(cell));
       }
+    }
+
+    function address(env: Env, binding: Binding) {
+      const fixed = roots.get(binding);
+      return fixed === undefined ? ptr(env.get(binding)!) : i(fixed);
     }
 
     // A continuation is either local fallthrough, a join block or the procedure's
@@ -222,14 +241,13 @@ export function lower(core: Core): MidProgram {
           result = w(typeof e.value === 'boolean' ? (e.value ? TRUE : FALSE) : BigInt(e.value) << 2n);
           break;
         case 'get': {
-          const slot = env.get(e.binding)!;
-          result = e.binding.cell ? b['i64.load'](ptr(slot), word(0)) : slot;
+          result = e.binding.cell ? b['i64.load'](address(env, e.binding), word(0)) : env.get(e.binding)!;
           break;
         }
         case 'set': {
           const rhs = value(e.value, env);
           b.loc(e.at);
-          b['i64.store'](ptr(env.get(e.binding)!), rhs, word(0));
+          b['i64.store'](address(env, e.binding), rhs, word(0));
           result = w(FALSE);
           break;
         }
@@ -333,7 +351,24 @@ export function lower(core: Core): MidProgram {
       require(tagged(self, 7n, CLOSURE));
       const ref = b['i32.sub'](ptr(self), i(1));
       const labels = core.procedures.map(fn => c.label('proc' + fn.id + '_'));
-      b.switch(b['i32.load'](ref, code), labels.map((l, k) => [k, l.block.to()]), failure().block.to());
+      const selector = b['i32.load'](ref, code);
+      // Mid's evaluator walks the edges of each switch. With n possible
+      // procedures a two-level switch examines at most w + ceil(n/w)
+      // edges. Choose the integer fanout closest to the minimum at sqrt(n).
+      const fanout = Math.ceil(Math.sqrt(labels.length));
+      if (2 * fanout >= labels.length) {
+        b.switch(selector, labels.map((l, k) => [k, l.block.to()]), failure().block.to());
+      } else {
+        const groups = Array.from({ length: Math.ceil(labels.length / fanout) }, (_, j) => c.label('group' + j + '_'));
+        b.switch(b['i32.div_u'](selector, i(fanout)), groups.map((l, j) => [j, l.block.to()]), failure().block.to());
+        groups.forEach((group, j) => {
+          c.bind(group);
+          const first = j * fanout;
+          // Native jump tables index each group's targets from zero.
+          const index = first ? b['i32.sub'](selector, i(first)) : selector;
+          b.switch(index, labels.slice(first, first + fanout).map((l, k) => [k, l.block.to()]), failure().block.to());
+        });
+      }
       for (const fn of core.procedures) {
         c.bind(labels[fn.id]);
         b.loc(fn.at);
@@ -358,7 +393,7 @@ export function lower(core: Core): MidProgram {
         emit(fn.body, env, 'return');
       }
     } else {
-      b['global.set'](i(unicode.end), { global: 0 });
+      b['global.set'](i(start), { global: 0 });
       b['global.set'](i(image.head), { global: 1 });
       emit(core.main, new Map(), 'return');
     }

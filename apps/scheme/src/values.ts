@@ -5,7 +5,8 @@ export const SYMBOL = 2n, STRING = 5n, MUTABLE_STRING = (1n << 32n) | STRING;
 export const CLOSURE = 1n, PAIR = 3n, REAL = 7n;
 // Addresses fit in 32 bits. Extension objects share low bits 110 with
 // true, but have a nonzero kind in the upper half of the word.
-export const wrappers = new Map([['record', 4n << 32n], ['multiple', 5n << 32n], ['promise', 6n << 32n], ['big', 7n << 32n], ['ratio', 8n << 32n], ['rect', 9n << 32n], ['port', 10n << 32n]]);
+export const wrappers = new Map([['record', 4n << 32n], ['multiple', 5n << 32n], ['promise', 6n << 32n], ['big', 7n << 32n], ['ratio', 8n << 32n], ['rect', 9n << 32n], ['port', 10n << 32n],
+  ['condition', 12n << 32n], ['failure', 13n << 32n]]);
 export const EOF = (11n << 32n) | TRUE;
 export const CHARACTER = 3n << 32n;
 export const characterNames = new Map<string, number>([

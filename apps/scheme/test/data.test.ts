@@ -172,3 +172,34 @@ test('the file reader and port reader retain the same escapes and datum boundari
   assert.equal(run(`(let ((b (bytevector 0 1 2 3)))
     (read-bytevector! b (open-input-bytevector #u8(9)) 1 3) b)`), '#u8(0 9 2 3)');
 });
+
+test('a saved continuation re-enters its parameter extent repeatedly on Mid', () => {
+  assert.equal(run(`(let ((p (make-parameter 2)) (resume #f) (steps 0))
+    (let ((inner (parameterize ((p 10))
+                   (+ (call/cc (lambda (k) (set! resume k) 1)) (p)))))
+      (set! steps (+ steps 1))
+      (if (< steps 3) (resume steps) (list inner steps (p)))))`), '(12 3 2)');
+  assert.equal(run('(call-with-values (lambda () (call/cc (lambda (k) (k 19 23)))) +)'), 42);
+});
+
+test('conditions select handlers by dynamic scope and distinguish file and read errors', () => {
+  assert.equal(run(`(guard (outer (else (error-object-message outer)))
+    (guard (inner ((file-error? inner) 'wrong))
+      (error "caught" 1)))`), '"caught"');
+  assert.equal(run(`(guard (e (else (read-error? e))) (read (open-input-string ")")))`), true);
+  assert.equal(run(`(guard (e (else (file-error? e))) (open-input-file "missing"))`), true);
+  assert.equal(run(`(with-exception-handler (lambda (x) (+ x 2))
+                     (lambda () (* 2 (raise-continuable 19))))`), 42);
+});
+
+test('system data is supplied by the caller and quoted eval has no caller locals', () => {
+  const files = new Map([['source', '123']]);
+  const app = compile(`(let ((v (read (open-input-file "source"))))
+    (delete-file "source")
+    (list v (file-exists? "source") (get-environment-variable "DEMO") (command-line)))`);
+  assert.equal(app.run({ files, environment: new Map([['DEMO', 'ok']]), commandLine: ['a'] }),
+    '(123 #f "ok" ("a"))');
+  assert.equal(files.size, 0);
+  assert.throws(() => compile("(let ((private 42)) (eval 'private (environment '(scheme base))))"), /unbound identifier private/);
+  assert.throws(() => compile("(eval '(+ 1 2) (null-environment 5))"), /unbound identifier/);
+});

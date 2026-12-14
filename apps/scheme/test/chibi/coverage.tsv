@@ -76,9 +76,9 @@ id	section	status	detail
 324.1	4.2	pass	-
 328.1	4.2	pass	-
 329.1	4.2	pass	-
-339.1	4.2	unsupported	unbound identifier make-parameter
-340.1	4.2	unsupported	unbound identifier make-parameter
-342.1	4.2	unsupported	unbound identifier make-parameter
+339.1	4.2	pass	-
+340.1	4.2	pass	-
+342.1	4.2	pass	-
 344.1	4.2	pass	-
 345.1	4.2	pass	-
 346.1	4.2	pass	-
@@ -784,13 +784,13 @@ id	section	status	detail
 1659.1	6.10	pass	-
 1660.1	6.10	pass	-
 1661.1	6.10	pass	-
-1662.1	6.10	unsupported	unbound identifier call-with-current-continuation
+1662.1	6.10	pass	-
 1664.1	6.10	pass	-
 1665.1	6.10	pass	-
-1666.1	6.10	unsupported	apply expects at least 2 operands
-1667.1	6.10	untested	untyped trap, cannot verify Scheme exception
-1668.1	6.10	untested	untyped trap, cannot verify Scheme exception
-1669.1	6.10	untested	untyped trap, cannot verify Scheme exception
+1666.1	6.10	pass	-
+1667.1	6.10	pass	-
+1668.1	6.10	pass	-
+1669.1	6.10	pass	-
 1676.1	6.10	pass	-
 1680.1	6.10	pass	-
 1682.1	6.10	pass	-
@@ -808,46 +808,46 @@ id	section	status	detail
 1739.1	6.10	pass	-
 1747.1	6.10	pass	-
 1754.1	6.10	pass	-
-1760.1	6.10	unsupported	unbound identifier call-with-current-continuation
-1779.1	6.10	unsupported	unbound identifier call-with-current-continuation
-1781.1	6.10	unsupported	unbound identifier call-with-current-continuation
+1760.1	6.10	pass	-
+1779.1	6.10	pass	-
+1781.1	6.10	pass	-
 1783.1	6.10	pass	-
 1787.1	6.10	pass	-
-1789.1	6.10	unsupported	unbound identifier dynamic-wind
-1811.1	6.11	unsupported	unbound identifier with-exception-handler
-1818.1	6.11	unsupported	unbound identifier error-object?
-1820.1	6.11	unsupported	unbound identifier error-object-message
-1822.1	6.11	unsupported	unbound identifier error-object-irritants
-1825.1	6.11	unsupported	unbound identifier file-error?
-1827.1	6.11	unsupported	unbound identifier file-error?
-1830.1	6.11	unsupported	unbound identifier read-error?
-1832.1	6.11	unsupported	unbound identifier read-error?
-1834.1	6.11	unsupported	unbound identifier read-error?
-1847.1	6.11	unsupported	unbound identifier call-with-current-continuation
-1848.1	6.11	unsupported	unbound identifier call-with-current-continuation
-1849.1	6.11	unsupported	unbound identifier call-with-current-continuation
-1850.1	6.11	unsupported	unbound identifier call-with-current-continuation
-1861.1	6.11	unsupported	unbound identifier guard
-1862.1	6.11	unsupported	unbound identifier guard
-1863.1	6.11	unsupported	unbound identifier guard
-1864.1	6.11	unsupported	unbound identifier guard
-1868.1	6.11	unsupported	unbound identifier with-exception-handler
-1868.2	6.11	unsupported	unbound identifier with-exception-handler
-1895.1	6.11	unsupported	unbound identifier guard
-1895.2	6.11	unsupported	unbound identifier guard
-1917.1	6.11	unsupported	unbound identifier call-with-current-continuation
-1917.2	6.11	unsupported	unbound identifier call-with-current-continuation
-1922.1	6.11	unsupported	unbound identifier call-with-current-continuation
-1922.2	6.11	unsupported	unbound identifier call-with-current-continuation
-1927.1	6.11	unsupported	unbound identifier call-with-current-continuation
-1927.2	6.11	unsupported	unbound identifier call-with-current-continuation
-1933.1	6.11	unsupported	unbound identifier guard
-1940.1	6.11	unsupported	unbound identifier guard
-1946.1	6.11	unsupported	unbound identifier guard
-1963.1	6.12	unsupported	unbound identifier eval
-1967.1	6.12	unsupported	unbound identifier eval
-1969.1	6.12	unsupported	unbound identifier eval
-1971.1	6.12	unsupported	unbound identifier eval
+1789.1	6.10	pass	-
+1811.1	6.11	pass	-
+1818.1	6.11	pass	-
+1820.1	6.11	pass	-
+1822.1	6.11	pass	-
+1825.1	6.11	pass	-
+1827.1	6.11	pass	-
+1830.1	6.11	pass	-
+1832.1	6.11	pass	-
+1834.1	6.11	pass	-
+1847.1	6.11	pass	-
+1848.1	6.11	pass	-
+1849.1	6.11	pass	-
+1850.1	6.11	pass	-
+1861.1	6.11	pass	-
+1862.1	6.11	pass	-
+1863.1	6.11	pass	-
+1864.1	6.11	pass	-
+1868.1	6.11	pass	-
+1868.2	6.11	pass	-
+1895.1	6.11	pass	-
+1895.2	6.11	pass	-
+1917.1	6.11	pass	-
+1917.2	6.11	pass	-
+1922.1	6.11	pass	-
+1922.2	6.11	pass	-
+1927.1	6.11	pass	-
+1927.2	6.11	pass	-
+1933.1	6.11	pass	-
+1940.1	6.11	pass	-
+1946.1	6.11	pass	-
+1963.1	6.12	pass	-
+1967.1	6.12	pass	-
+1969.1	6.12	pass	-
+1971.1	6.12	pass	-
 1978.1	6.13	pass	-
 1979.1	6.13	pass	-
 1980.1	6.13	pass	-
@@ -863,8 +863,8 @@ id	section	status	detail
 1993.1	6.13	pass	-
 1998.1	6.13	pass	-
 2003.1	6.13	pass	-
-2008.1	6.13	unsupported	unbound identifier guard
-2013.1	6.13	unsupported	unbound identifier guard
+2008.1	6.13	pass	-
+2013.1	6.13	pass	-
 2018.1	6.13	pass	-
 2019.1	6.13	pass	-
 2020.1	6.13	pass	-
@@ -926,7 +926,7 @@ id	section	status	detail
 2198.1	6.13	pass	-
 2199.1	6.13	pass	-
 2200.1	6.13	pass	-
-2201.1	6.13	fail	undefined datum label
+2201.1	6.13	pass	-
 2203.1	6.13	pass	-
 2204.1	6.13	pass	-
 2205.1	6.13	pass	-
@@ -951,12 +951,12 @@ id	section	status	detail
 2229.1	6.13	pass	-
 2230.1	6.13	pass	-
 2231.1	6.13	pass	-
-2239.1	6.13	unsupported	unbound identifier guard
-2240.1	6.13	unsupported	unbound identifier guard
-2241.1	6.13	unsupported	unbound identifier guard
-2242.1	6.13	unsupported	unbound identifier guard
-2243.1	6.13	unsupported	unbound identifier guard
-2244.1	6.13	unsupported	unbound identifier guard
+2239.1	6.13	pass	-
+2240.1	6.13	pass	-
+2241.1	6.13	pass	-
+2242.1	6.13	pass	-
+2243.1	6.13	pass	-
+2244.1	6.13	pass	-
 2246.1	6.13	pass	-
 2247.1	6.13	pass	-
 2248.1	6.13	pass	-
@@ -1226,16 +1226,16 @@ id	section	status	detail
 2493.2	6.13	pass	-
 2494.1	6.13	pass	-
 2494.2	6.13	pass	-
-2506.1	6.14	unsupported	unbound identifier get-environment-variable
-2510.1	6.14	unsupported	unbound identifier get-environment-variables
-2510.2	6.14	unsupported	unbound identifier get-environment-variables
-2518.1	6.14	unsupported	unbound identifier command-line
-2520.1	6.14	unsupported	unbound identifier current-second
-2521.1	6.14	unsupported	unbound identifier current-second
-2522.1	6.14	unsupported	unbound identifier current-jiffy
-2523.1	6.14	unsupported	unbound identifier jiffies-per-second
-2525.1	6.14	unsupported	unbound identifier features
-2526.1	6.14	unsupported	unbound identifier features
-2528.1	6.14	unsupported	unbound identifier file-exists?
-2529.1	6.14	unsupported	unbound identifier file-exists?
-2531.1	6.14	unsupported	unbound identifier file-error?
+2506.1	6.14	pass	-
+2510.1	6.14	pass	-
+2510.2	6.14	pass	-
+2518.1	6.14	pass	-
+2520.1	6.14	pass	-
+2521.1	6.14	pass	-
+2522.1	6.14	pass	-
+2523.1	6.14	pass	-
+2525.1	6.14	pass	-
+2526.1	6.14	pass	-
+2528.1	6.14	pass	-
+2529.1	6.14	pass	-
+2531.1	6.14	pass	-

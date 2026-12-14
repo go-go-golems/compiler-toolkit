@@ -16,6 +16,18 @@ export function rewrite(name: string, args: Datum[], at: string, fresh: (s: stri
   };
   const num = (n: number) => fresh(String(n));
   const undef = fresh('#f');
+  if (name === 'guard') {
+    const [variable, ...clauses] = list(args[0]);
+    if (!clauses.length || !keyword(list(clauses[clauses.length - 1])[0], 'else'))
+      clauses.push(group(fresh('else'), call('raise', variable)));
+    return call('%guard', call('lambda', group(variable), call('cond', ...clauses)),
+      call('lambda', group(), ...args.slice(1)));
+  }
+  if (name === 'parameterize') {
+    const params = list(args[0]).map(list);
+    return call('%parameterize', call('list', ...params.map(p => p[0])), call('list', ...params.map(p => p[1])),
+      call('lambda', group(), ...args.slice(1)));
+  }
   if (name === 'case') {
     const key = fresh('key');
     let next: Datum = undef;

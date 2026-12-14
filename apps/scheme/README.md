@@ -39,7 +39,7 @@ const bytes = app.wasm();
 
 ## Input
 
-Use an optional `(import (scheme base))`, leading definitions and one or more expressions. The last value is the result. Mid and Wasm expose a zero-argument `main` returning a tagged i64. `compile(...).run()` decodes numbers and Booleans directly, and returns Scheme display text for lists, symbols, strings and procedures. For a Wasm instance, use `decode(raw, new DataView(instance.exports.memory.buffer))` after invoking `main`. Small integers and Booleans need only the word. Larger integers require memory and decode as decimal text outside the JavaScript safe integer range.
+Use an optional leading `import` followed by definitions and expressions. The last value is the result. Mid and Wasm expose a zero-argument `main` returning a tagged i64. `compile(...).run()` decodes numbers and Booleans directly, and returns Scheme display text for lists, symbols, strings and procedures. For a Wasm instance, use `decode(raw, new DataView(instance.exports.memory.buffer))` after invoking `main`. Small integers and Booleans need only the word. Larger integers require memory and decode as decimal text outside the JavaScript safe integer range.
 
 `compile(source).instantiate()` resolves the program's Mid imports. The transcendental functions `exp`, `log`, `sin`, `cos`, `tan`, `asin`, `acos` and `atan` use typed imports only when referenced. Supply `{ math: Math }` to the Wasm host for such modules. The native spec host does not supply these imports.
 
@@ -58,7 +58,11 @@ String parsing and floating-point printing use Scheme host services in `compile(
 
 String and bytevector ports use the Scheme host. `read` preserves datum labels and sharing. `write` prints cycle labels, `write-shared` also labels repeated structure, and `display` prints unquoted text. Import `(ctk observe)` alongside `(scheme base)` to use `observe!`. Pass a callback to `compile(source).instantiate((word, memory) => ...)` and decode in that callback before execution resumes.
 
-The generated program uses a growable arena. Each invocation of `main` resets the arena and intern list. Ordinary non-tail recursion consumes stack. Even a tail-recursive computation can exhaust memory by allocating many objects. General collection, library loading, continuations and interactive redefinition remain outside this compiler. A call to `error` traps without a Scheme condition object.
+The generated program uses a growable arena. Each invocation of `main` resets the arena and intern list. Ordinary non-tail recursion consumes stack. Even a tail-recursive computation can exhaust memory by allocating many objects. Programs using `call/cc` reify continuations as closures. `dynamic-wind` restores dynamic bindings on transfer. Use `parameterize`, `guard`, `with-exception-handler`, `raise` and `raise-continuable` for dynamic state and conditions. Primitive traps can still terminate execution without raising a Scheme condition.
+
+`compile(source, file, modules)` accepts a map from space-separated library names to source preludes. The recognized Scheme libraries share a scope. The compiler handles quoted `eval` operands in a new lexical scope for the supported literal environments. General computed evaluation, library export isolation, garbage collection and interactive redefinition remain open.
+
+Pass a `System` to `run(system)` or `instantiate(observer, system)` to supply a virtual file map, environment, command line and clocks. No process environment or filesystem access is needed. The default seconds clock uses Unix time without a leap-second correction.
 
 ## Examples
 
@@ -82,4 +86,4 @@ The [SICP implementation ticket](../../ttmp/2026/12/13/CTK-SCHEME-003--compile-s
 
 ## Upstream coverage
 
-Both workspace test modes check the [full Chibi R7RS-small baseline](test/chibi/README.md) offline. The table separates matching results from failures, compiler rejections and unverified exceptions. The 1,240 reference assertions include the former 27-case selection.
+Both workspace test modes check the [full Chibi R7RS-small baseline](test/chibi/README.md) offline. All 1,240 observations must match the independent reference on Mid. The 1,240 reference assertions include the former 27-case selection.

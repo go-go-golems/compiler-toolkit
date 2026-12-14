@@ -28,6 +28,8 @@ function bytes(o: Objects, data: number[]) {
   return BYTES | BigInt(p) | TRUE;
 }
 const operations = [
+  'open-input-file', 'file-exists?', 'delete-file', 'get-environment-variable', 'get-environment-variables',
+  'command-line', 'current-second', 'current-jiffy', 'jiffies-per-second', 'features',
   'current-input-port', 'current-output-port', 'current-error-port',
   'open-input-string', 'open-output-string', 'open-input-bytevector', 'open-output-bytevector',
   'get-output-string', 'get-output-bytevector', 'port?', 'input-port?', 'output-port?',
@@ -43,6 +45,30 @@ function invoke(o: Objects, name: string, args: bigint[]) {
   let ports = states.get(o);
   if (!ports) states.set(o, ports = new Map());
   const [x, y, from, to] = args;
+  const system = o.system;
+  switch (name) {
+    case 'get-environment-variable': {
+      const value = system.environment?.get(o.text(x));
+      return value === undefined ? FALSE : o.spelling(value);
+    }
+    case 'get-environment-variables': return o.list(Array.from(system.environment ?? [],
+      ([k, v]) => o.pair(o.spelling(k), o.spelling(v))));
+    case 'command-line': return o.list((system.commandLine ?? []).map(s => o.spelling(s)));
+    case 'current-second': return o.number(system.seconds?.() ?? Date.now() / 1000);
+    case 'current-jiffy':
+      o.jiffy = Math.max(o.jiffy, Math.floor(system.milliseconds?.() ?? Date.now()));
+      return o.number(BigInt(o.jiffy));
+    case 'jiffies-per-second': return integer(1000);
+    case 'features': return o.list(['r7rs', 'ctk', 'exact-closed', 'exact-complex', 'ratios']
+      .map(s => o.spelling(s, true)));
+    case 'file-exists?': return truth(o.text(x) === '.' || system.files?.has(o.text(x)));
+    case 'delete-file': return system.files?.delete(o.text(x)) ? FALSE : o.failure('file', 'file not found');
+    case 'open-input-file': {
+      const text = system.files?.get(o.text(x));
+      if (text === undefined) return o.failure('file', 'file not found');
+      return invoke(o, 'open-input-string', [o.spelling(text)]);
+    }
+  }
   if (name === 'eof-object') return EOF;
   if (name === 'eof-object?') return truth(x === EOF);
   if (name.startsWith('open-') || name.startsWith('current-')) {
@@ -71,14 +97,19 @@ function invoke(o: Objects, name: string, args: bigint[]) {
   if (name.startsWith('close-')) { port.open = false; return FALSE; }
   if (name === 'get-output-string') return o.spelling(port.text);
   if (name === 'get-output-bytevector') return bytes(o, port.bytes!);
-  if (!port.open) throw Error('closed port');
+  if (!port.open) return o.failure('error', 'closed port');
   if (name === 'flush-output-port') return FALSE;
   if (name === 'char-ready?' || name === 'u8-ready?') return TRUE;
   if (port.reader) {
     const r = port.reader, s = r.source;
     if (name === 'read') {
-      const item = r.next();
-      return item ? datum(o, item) : EOF;
+      try {
+        const item = r.next();
+        return item ? datum(o, item) : EOF;
+      } catch (err) {
+        if (!(err instanceof Error) || err instanceof RangeError || err instanceof TypeError) throw err;
+        return o.failure('read', err.message);
+      }
     }
     if (r.pos >= s.length) return EOF;
     if (name === 'read-line') {
@@ -129,4 +160,4 @@ function invoke(o: Objects, name: string, args: bigint[]) {
 
 export const portServices = new Map(operations.map(name =>
   ['%io-' + name, (o: Objects, xs: bigint) => invoke(o, name, o.items(xs))] as const));
-export const portLibrary = new Map(operations.map(name => [name, `(lambda args (%io-${name} args))`]));
+export const portLibrary = new Map(operations.map(name => [name, `(lambda args (%check-io (%io-${name} args)))`]));

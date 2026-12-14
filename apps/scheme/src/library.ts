@@ -1,5 +1,6 @@
 // Derived procedures are compiled as Scheme and resolved in the base scope.
 // Expansion requests only definitions reachable from the source.
+import { control } from './control.ts';
 import { portLibrary } from './ports.ts';
 import { complexLibrary } from './complex.ts';
 import { fractions } from './fractions.ts';
@@ -10,6 +11,7 @@ export const library = new Map<string, string>([
   ...fractions,
   ...complexLibrary,
   ...portLibrary,
+  ...control,
   ...stringLibrary,
   ['atan', '(case-lambda ((x) (%atan (inexact x))) ((y x) (%atan2 (inexact y) (inexact x))))'],
   ['log', '(case-lambda ((x) (%log (inexact x))) ((x b) (/ (%log (inexact x)) (%log (inexact b)))))'],

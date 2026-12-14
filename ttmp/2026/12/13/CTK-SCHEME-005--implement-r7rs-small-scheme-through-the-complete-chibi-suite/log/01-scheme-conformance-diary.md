@@ -744,3 +744,99 @@ Inspect reader.ts, datum.ts, write.ts, ports.ts and test/chibi/survey.ts. Compar
 ### Technical details
 
 a95bff-j2 counted 952/1/86/201. 6946db-j2 counted 1172/1/64/3. 0b9cde-j2 and j3 verified the updated workspace.
+
+## Step 16. Capture return paths and report Scheme conditions
+
+Commit 8c004f6 supplied the reader, ports and live observer. This step accounts for the remaining 68 isolated observations.
+
+### Prompt Context
+
+Continue CTK-SCHEME-005 through the complete pinned Chibi suite.
+
+### What I did
+
+Added continuation conversion, dynamic extent, parameters, guards, handlers and distinct read and file conditions. Compiled quoted eval operands in fresh scopes. Added source preludes and injectable files, clocks, arguments and environment.
+
+### Why
+
+The last observation alone cannot distinguish an escaped continuation from a normal return. An untyped trap cannot prove that a handler saw the intended Scheme condition.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/control` passed the focused cases in 7a2168-j2. `npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` produced 1,240 matches and zero other outcomes in 89cd3f-j2. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 70 tests per mode plus typecheck at 366233 before the whole-file changes.
+
+### What didn't work
+
+The survey in 8e2afe-j2 reported `Error: scheme/base/%guard:1:1: missing )`. Closed the definition. The control probe ccf85f-j2 included `unbound identifier open-input-file` and `expected #f, got 106` for 1848.1. Implemented virtual input and counted prior assertions in the setup.
+
+### What I learned
+
+The assertions sharing handler state emit earlier events while the setup runs. Their ordinal must include that prefix.
+
+### What was tricky to build
+
+Capture a return closure and the wind stack together. On re-entry leave unmatched frames from the inside and enter the destination frames from the outside. Retain shared locations across repeated calls.
+
+### What warrants a second pair of eyes
+
+Check condition identity and multiple values in src/control.ts. The corpus uses quoted eval and specific environment names. Computed eval and full export restrictions remain open.
+
+### What should be done in the future
+
+Exercise more dynamic port bindings and transfers between siblings.
+
+### Code review instructions
+
+Read continuations.ts beside control.ts and the end of data.test.ts. Check cases.ts prior counts against the original handler forms. Compare coverage.tsv to the reference order.
+
+### Technical details
+
+The reporter checks the raised bit before inspecting values. The test supplies a synthetic PATH. The default host reads no process variables.
+
+## Step 17. Compile the complete source and verify native dispatch
+
+The user asked “whats the procedure switch?” and “can this be compiled away?” while I was measuring execution of the whole source.
+
+### Prompt Context
+
+Require the original pinned program to run with every observation in order.
+
+### What I did
+
+Compiled the file with the Chibi reporter prelude. Kept root locations at fixed addresses and direct subtrees out of continuation conversion. Grouped procedure IDs for the Mid evaluator and used dense local jump-table indices. Replaced recursive traversal of the continuation chain with queued procedures and reverse propagation.
+
+### Why
+
+The evaluator scans switch edges. A group width w gives at most w + ceil(n/w) cases, minimized near sqrt(n). Native emitters already use indexed jumps. A known closure could bypass dispatch with a direct edge if its environment and tail semantics are preserved.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/whole` produced 1,240 matches. ee7200-j2 used the default stack. The input compiled to 4,927 procedures, down from 7,200. The last observation saw 8,388,608 bytes of memory capacity. `npm run -s gate -- test --here --base 3963806 --suites scheme/sicp` passed all 55 programs in cfea3d-j2.
+
+### What didn't work
+
+Whole-file jobs 797f94-j2 and 37705d-j2 reported `Error: r7rs-tests.scm:558:3: misplaced define-syntax` and `Error: r7rs-tests.scm:682:1: misplaced define`. Split top-level groups and recognized derived bindings by identity. With the default stack, a15687-j2 hit `RangeError: Maximum call stack size exceeded` in visit. The original SICP run 1290ec-j2 produced `trap 1 unreachable` on 21 native programs. Inner switches now subtract the group base.
+
+### What I learned
+
+Mid and Wasm both accepted nonzero labels. The native emitters index a dense target list by selector. Testing labels in the second group exposed the mismatch.
+
+### What was tricky to build
+
+The shared cell for a module binding must outlive every pending return. Excluding those bindings from free sets only works when lowering reserves the corresponding slots.
+
+### What warrants a second pair of eyes
+
+Review the grouping in lower.ts against packages/backend/src/x64/emit.ts and a64/emit.ts. Verification here is native x64 only.
+
+### What should be done in the future
+
+Make the single-source assertion permanent beside the isolated checks. Direct calls are an independent optimization.
+
+### Code review instructions
+
+Read scripts/05-whole.mjs and sources/whole-evidence.txt. Compare sicp.txt and sicp2.txt. Verify the intact chapter 5 compiler returns 720.
+
+### Technical details
+
+The gate receipts for whole3 through whole6 record 5:18, 3:26, 2:31 and 0:30 under varying load. These are diagnostic wall times only. No controlled benchmark was run.

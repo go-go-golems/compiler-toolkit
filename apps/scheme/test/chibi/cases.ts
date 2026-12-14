@@ -45,7 +45,7 @@ function form(line: number) {
   return text.trimEnd();
 }
 
-export interface Case { id: string; section: string; program: string; expected: string }
+export interface Case { prior?: number; id: string; section: string; program: string; expected: string }
 
 export function cases(): Case[] {
   const reference = fixture('reference.txt');
@@ -59,7 +59,9 @@ export function cases(): Case[] {
   }
   const result: Case[] = [];
   for (const [line, values] of events) {
-    const prefix = setup.flatMap(([from, to, ...defs]) => line >= from && line <= to ? defs.map(form) : []);
+    const lines = setup.flatMap(([from, to, ...defs]) => line >= from && line <= to ? defs : []);
+    const prefix = lines.map(form);
+    const prior = lines.reduce((n, l) => n + (events.get(l)?.length ?? 0), 0);
     const input = form(line);
     // Within a sequence of tests, stop at the selected expression. Continuing
     // past it can mutate the reported object (L1099 eventually makes a cycle).
@@ -72,7 +74,7 @@ export function cases(): Case[] {
         body = input.slice(0, check.index + check[0].length) + (line === 2034 ? '))' : ')');
       }
       const id = line + '.' + (index + 1);
-      result.push({ id, section: groups.get(line)!, expected, program: [...prefix, body].join('\n') });
+      result.push({ id, prior, section: groups.get(line)!, expected, program: [...prefix, body].join('\n') });
     }
   }
   assert.equal(result.length, 1240);

@@ -5,10 +5,20 @@ import { CHARACTER, EMPTY, FALSE, MUTABLE_STRING, PAIR, REAL, STRING, SYMBOL, TR
 
 // Host calls allocate through the module's allocator. A call can replace
 // memory.buffer. Obtain a fresh view after every allocation or nested call.
+export interface System {
+  environment?: ReadonlyMap<string, string>;
+  files?: Map<string, string>;
+  commandLine?: readonly string[];
+  seconds?: () => number;
+  milliseconds?: () => number;
+}
+
 export class Objects {
-  declare observe?: (word: bigint, memory: DataView) => void;
+  declare system: System;
+  jiffy = 0;
+  declare observe?: (word: bigint, memory: DataView, raised: boolean) => void;
   declare readonly instance: Instance;
-  constructor(instance: Instance) { this.instance = instance; }
+  constructor(instance: Instance, system: System) { this.instance = instance; this.system = system; }
 
   get view() { return this.instance.mem0().dv; }
   allocate(bytes: number): number {
@@ -19,6 +29,10 @@ export class Objects {
     const at = this.allocate(WORD * values.length);
     values.forEach((x, i) => this.view.setBigInt64(at + WORD * i, x, true));
     return BigInt(at) | tag;
+  }
+  failure(kind: string, message: string) {
+    const data = this.list([this.spelling(kind, true), this.spelling(message), EMPTY]);
+    return this.wrap('failure', this.wrap('condition', data));
   }
   wrap(kind: string, payload: bigint) {
     return this.fields(wrappers.get(kind)! | TRUE, payload);

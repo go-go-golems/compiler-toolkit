@@ -27,4 +27,20 @@ export default (g: GateConfig) => {
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: ['scheme/reentry'], when: 'reached', strength: 'required', why: 'Verify reentrant module allocation' });
+  g.suite({
+    name: 'scheme/control', what: 'Exercise control transfer and parameter rebinding',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/04-control.mjs'], report: 'exit',
+    arch: ['x64'], jobs: 1, minutes: 1, timeout: 5, workspaces: ['apps/scheme'],
+    inputs: { paths: [ticket + '/scripts/**'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['scheme/control'], when: 'reached', strength: 'required', why: 'Exercise escaping and multi-shot continuations' });
+  g.suite({
+    name: 'scheme/whole', what: 'Run the original Chibi source and verify all runtime observations',
+    cwd: '.', argv: ['node', '--conditions=ctk-source', ticket + '/scripts/05-whole.mjs'], report: 'exit',
+    arch: ['x64'], jobs: 1, minutes: 1, timeout: 5, workspaces: ['apps/scheme'],
+    inputs: { paths: [ticket + '/scripts/**'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['scheme/whole'], when: 'reached', strength: 'required', why: 'Verify original source and execution order' });
 };

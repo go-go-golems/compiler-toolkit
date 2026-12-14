@@ -24,7 +24,7 @@ export interface Nfa {
 }
 
 /** Each occurrence gets its own entry/exit, even when the source shares subtrees. */
-export function thompson(re: Regex): Nfa {
+function fragments() {
   const states: State[] = [];
   const state = (origin: string) => states.push({ origin, eps: [], edges: new Map() }) - 1;
   function build(r: Regex, path: string): [number, number] {
@@ -54,6 +54,24 @@ export function thompson(re: Regex): Nfa {
     }
     return [start, end];
   }
+  return { states, state, build };
+}
+
+export function thompson(re: Regex): Nfa {
+  const { states, build } = fragments();
   const [start, final] = build(re, 'root');
   return { start, final, states };
+}
+
+/** A common final represents union membership. The per-rule exits retain priority. */
+export function alternatives(rules: readonly Regex[]) {
+  const { states, state, build } = fragments();
+  const start = state('entry'), final = state('exit');
+  const exits = rules.map((re,i) => {
+    const [entry,exit] = build(re, 'rule.'+i);
+    states[start].eps.push(entry);
+    states[exit].eps.push(final);
+    return exit;
+  });
+  return { states, start, final, exits };
 }

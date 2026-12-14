@@ -226,3 +226,59 @@ Read apps/automata/README.md, scripts/02-reference.rkt and sources/gate-r5580.tx
 ### Technical details
 
 Base commit `532e962`. CTK-AUTOMATA-001 integrated from `ctk-repro/automata`.
+
+## Step 5 — Compile priority lexers
+
+> don't skimp on proper implementations either, btw, we don't want to just do toy studies.
+
+> could eac example benefit from more testing, how many shortcuts did you take / what do you know needs to still be addressed?
+
+I added a second client of the automata compiler.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Automata and deterministic execution and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Ran `npm run -s gate -- test --base 532e962 --suites test/apps/automata,typecheck/apps/automata --here`.
+
+### Why
+
+States accepting different rules must remain distinct.
+
+### What worked
+
+The JS pattern probe returned true and false. Gate r1 on 7e1ad9f7cdfa9081 passed nine tests per mode and typechecking with 100,564 source comparisons and 256 suffix states.
+
+### What didn’t work
+
+No new failure.
+
+### What I learned
+
+Check quotient transitions and outputs jointly.
+
+### What was tricky to build
+
+Resume at the last acceptance after failed lookahead.
+
+### What warrants a second pair of eyes
+
+Review priority for a keyword inside an identifier.
+
+### What should be done in the future
+
+Stress failed lookahead before claiming linear scanning.
+
+### Code review instructions
+
+Read src/lexer.ts and test/lexer.test.ts.
+
+### Technical details
+
+Base commit `532e962`. CTK-AUTOMATA-001 on `ctk-repro/automata`.

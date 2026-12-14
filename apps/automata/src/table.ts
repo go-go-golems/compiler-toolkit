@@ -36,12 +36,19 @@ export function determinize(nfa: Nfa, alphabet: readonly string[]) {
   return { alphabet, start, next, accept: subsets.map(s => s.includes(nfa.final)), subsets };
 }
 
-export function minimize(dfa: Dfa) {
+export function minimize(dfa: Dfa, outputs?: readonly number[]) {
   const graph = tk.view.graph({
     nodes: dfa.next.map((_, i) => i), entry: dfa.start, succ: i => dfa.next[i],
   });
   const reachable = tk.std.depthFirst(graph).rpo;
-  let groups = [false, true].map(flag => reachable.filter(i => dfa.accept[i] === flag)).filter(g => g.length);
+  // A scanner must preserve the selected rule as well as acceptance.
+  const initial = new Map<string, number[]>();
+  for (const q of reachable) {
+    const key = String(dfa.accept[q]) + ',' + (outputs?.[q] ?? '');
+    if (!initial.has(key)) initial.set(key, []);
+    initial.get(key)!.push(q);
+  }
+  let groups = [...initial.values()];
   for (;;) {
     const owner: number[] = [];
     groups.forEach((group, i) => group.forEach(q => { owner[q] = i; }));

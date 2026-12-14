@@ -14,3 +14,6 @@ export function compile(re: Regex, alphabet: readonly string[]) {
     .node('minimized', ['dfa'], minimize)
     .node('accepts', ['minimized'], recognizer);
 }
+
+export { lexer } from './lexer.ts';
+export type { Rule, Token } from './lexer.ts';

@@ -23,3 +23,21 @@ racket -S "$COLLECTIONS" "$ticket/scripts/02-reference.rkt" > apps/automata/test
 ```
 
 The corpus includes every binary word up to length five. That covers two repetitions of `ab` followed by a partial repetition, overlapping suffixes, the empty word and failure from each state. The product search separately checks full language equivalence after minimization.
+
+## Compile a lexer
+
+`lexer(rules, alphabet)` accepts a priority-ordered array of named patterns. Its stages expose the common NFA with per-rule exits, the subset DFA with winner IDs, the output-preserving quotient and a scanner. Spans are half-open token offsets. Use an array of code points when matching a string.
+
+```js
+import { lexer, lit, seq } from '@go-go-golems/ctk-automata';
+const equal = lit('=');
+const g = lexer([
+  {name:'assign',pattern:equal},
+  {name:'compare',pattern:seq(equal,equal)},
+], ['=']);
+console.log([...g.get('scan')([...'==='])]); // compare [0,2), assign [2,3)
+```
+
+The longest accepted prefix wins. Break equal-length ties in declaration order. At DFA construction, reject nullable rules since a successful match must advance the cursor. An unrecognized token fails at its starting offset. A scanner can read past the last acceptance before rewinding, so a pattern with unbounded failed lookahead can take quadratic time overall. Keep the input array stable while iterating. The ordinary `distinguish` operation compares language membership only. The scanner tests also verify winner IDs and the quotient transition map.
+
+The generated corpus enumerates every tree through two constructor levels, so each parent sees every possible child kind. The four-leaf maximum motivates all binary words through length four. The 100,564 JavaScript comparisons complement the independent Racket rows. A separate suffix test requires a state for every possible eight-bit history.

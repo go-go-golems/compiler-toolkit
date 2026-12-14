@@ -8,12 +8,16 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/01-inventory.mjs
+      Note: Classification and verification driver
+    - Path: repo://ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp
+      Note: Source provenance and SBCL oracle
 ExternalSources: []
-Summary: "Account for every registered ANSI body, preserve source provenance, and measure missing capabilities."
+Summary: Account for every registered ANSI body, preserve source provenance, and measure missing capabilities.
 LastUpdated: 2026-12-13T21:00:49.210121839-05:00
-WhatFor: "Choose the next Common Lisp compiler work from reproducible observations."
-WhenToUse: "Running or extending the full pinned inventory."
+WhatFor: Choose the next Common Lisp compiler work from reproducible observations.
+WhenToUse: Running or extending the full pinned inventory.
 ---
 
 # Classifying registered bodies and original ANSI expressions

@@ -118,3 +118,51 @@ Inspect the fixed pin and metadata assertions in 01-inventory.mjs, then ctk-sour
 ### Technical details
 
 The first-probe-summary.txt file holds the most frequent refusals. This is an acceptance probe with no semantic passes yet.
+
+## Step 3. Separate helper signatures from semantic verification
+
+The full compilation probe landed in `0216acd`. I retained that population and added two independent checks. Only reviewed source reaches execution. The helper experiment uses throwaway compilations.
+
+### Prompt Context
+
+See step 1. The coordinator requested readable TSV columns, classification of dialect, harness and comparison gaps, and quantitative priorities.
+
+### What I did
+
+Reviewed the 19 additional source expressions and preserved all 127 previously verified names. Compared SBCL observations with registered values and CTK results. Classified signatures by inspecting registered call heads. Saved the per-case table and chapter aggregates.
+
+### Why
+
+The same list operation can occur inside a test helper, in a generated body or behind unsupported syntax. Count these dimensions separately.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 5490a1b --suites cl/coverage --no-supersede` passed on trees a12b0ebd4ba24e52 and 2b09d2dc53d8d7fa. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- checkpoint --here --base 5490a1b --suites cl/coverage --no-supersede` passed on dda5dbd25bb3d666. Repeating 04-save.py on the last two successful job logs reproduced both files exactly. The 146 checked expressions include 138 from data and control flow, six from numbers and two from misc.
+
+### What didn't work
+
+The same test command first failed the helper experiment with `Error: CNM-GF-08 expects 2 arguments` in d1cd8e-j2. Classifying fixed-arity rejection keeps those names blocked. I deliberately set the SETQ.1 expectation to 42n and reran that command. ba4c39-j2 failed with `AssertionError [ERR_ASSERTION]: SETQ.1`, `actual: [ 'NIL' ]`, `expected: [ 42n ]`. Removed the fault before checkpoint.
+
+### What I learned
+
+299 blocked expressions compile once callable helper signatures exist. No helper semantics were tested by that experiment.
+
+### What was tricky to build
+
+Generated forms, escaped objects and circular structure can occur. The metadata walker records visited cells and skips quoted code. Source text only enters the evidence path after matching the RT form and chapter.
+
+### What warrants a second pair of eyes
+
+The approved set and SHA-256 are the execution boundary. Registration itself executes trusted upstream initialization. A future revision requires a fresh review.
+
+### What should be done in the future
+
+Measure quotes and cons operations in CTK-CL-005 using the same registry and a larger reviewed set.
+
+### Code review instructions
+
+Read 02-register.lisp before 01-inventory.mjs. Compare the per-case headings against sources/summary.json. Reproduce the negative control in a throwaway checkout.
+
+### Technical details
+
+Checkpoint job 625ab3-j2 produced 21,829 unique records plus the TSV header. The old ticket and shared registry were read-only inputs.

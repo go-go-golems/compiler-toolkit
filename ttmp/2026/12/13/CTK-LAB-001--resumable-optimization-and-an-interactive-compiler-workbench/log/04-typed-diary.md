@@ -120,3 +120,51 @@ Inspect emit.ts, image.ts, index.ts and inspect.test.ts in apps/typed. The emitt
 ### Technical details
 
 The special test arranges a displacement of 4096 bytes. A signed 13-bit displacement aligned to 2 bytes can reach at most +4094.
+
+## Step 3. Replay named pipelines and record the proof at the rewrite
+
+Emission and allocator inspection landed in d18f3dd. The first replay client is now attached to the existing Typed stage graph.
+
+### Prompt Context
+
+Same request as step 1. This step concerns pass-level checkpoints and optimizer explanations.
+
+### What I did
+
+Both optimize and compiler use one toolkit owner. Its input is the stage graph’s r0. Assign slots by index and pass name before filtering. The browser captures every prefix, while ordinary compilation keeps zero checkpoints. Observe the fold replacement and the strength range test before changing their values. Always release the per-module decision listener in finally.
+
+### Why
+
+Repeated names make name-only removal ambiguous. A pipeline-only change must invalidate the optimized module and machine code while preserving r0. Explanations need the actual use-site bounds.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites test/apps/typed,typecheck/apps/typed --no-supersede` passed tree 7513f5a56888064c with 39 tests and type checking. Disabling 4:fold reused four steps and executed simplify, dce and cfg. The replay agreed with r0 and a fresh edit, without inconclusive evaluator cases. Strength recorded both retained and rewritten sites. programAgrees rejected the deliberately broken pipeline. Receipt in sources/typed-graph.txt.
+
+### What didn't work
+
+`rg ... packages/toolkit/src/doc.ts` reported `No such file or directory`. The parameter builder is in docs.ts. No test failed in this step.
+
+### What I learned
+
+The third argument of a rule replacement is the matched value, available before it is erased. Capturing its operands here gives the actual fold facts.
+
+### What was tricky to build
+
+The shared pass definitions operate on cloned modules. The listener belongs to the module on which each occurrence runs and never holds an entire graph.
+
+### What warrants a second pair of eyes
+
+Check that the branch which skips an unsafe rewrite records the range and retains the original division.
+
+### What should be done in the future
+
+Serialize snapshots and decisions into the shared worker protocol. Verify a fresh build and source edit for all three projects.
+
+### Code review instructions
+
+Read pipelines.ts from resolvePlan onward, then compiler.ts and replay.test.ts. In basic.ts the reporting logic is next to the legality predicate.
+
+### Technical details
+
+After the gate I simplified pipeline resolution and capture flow. The next run includes these edits.

@@ -33,6 +33,7 @@ import {
   typeOf,
   type TypedBlock,
   type TypedFn,
+  type TypedModule,
   type TypedValue,
 } from '../ir.ts';
 import { F32_FOLDABLE, F32_OPERANDS, F32_RESULT, f32Op } from '../f32.ts';
@@ -191,11 +192,43 @@ const FOLDABLE = [
 const F32_UNARY_FROM_I32 = new Set(['i2f', 'u2f', 'bits2f']); // operand an i32 constant
 const F32_UNARY_FROM_F32 = new Set(['fneg', 'fabs', 'fsqrt', 'f2bits']);
 
+export interface TypedDecision {
+  value: TypedValue;
+  outcome: 'folded' | 'rewritten' | 'retained';
+  reason: string;
+  facts: Record<string, number | string>;
+}
+
+// Only the executing module has a listener. The consumer must snapshot values while they are live.
+type Listener = (decision: TypedDecision) => void;
+const listeners = new WeakMap<TypedModule, Listener>();
+export function observeDecisions(mod: TypedModule, listener: Listener, run: () => boolean): boolean {
+  const prior = listeners.get(mod);
+  listeners.set(mod, listener);
+  try {
+    return run();
+  } finally {
+    if (prior) listeners.set(mod, prior);
+    else listeners.delete(mod);
+  }
+}
+
+function folded(value: TypedValue, result: TypedValue): TypedValue {
+  listeners.get(value.fn.module as TypedModule)?.({
+    value, outcome: 'folded', reason: 'All operands are constants and evaluation is safe.',
+    facts: {
+      operator: value.kind, operands: (value.args as TypedValue[]).map(constValue).join(', '),
+      result: constValue(result), encoding: [value, ...value.args, result].some(v => v.kind === 'fconst') ? 'f32 bits / i32' : 'i32',
+    },
+  });
+  return result;
+}
+
 export const foldRules = (() => {
   const r = tk.rules('fold', Typed) as any;
   r.rule('eqz')
     .match('eqz(const x)')
-    .to(({ x }: any, b: any) => b.const({ value: +(x === 0) }));
+    .to(({ x }: any, b: any, v: TypedValue) => folded(v, b.const({ value: +(x === 0) })));
   for (const k of FOLDABLE)
     r.rule(k)
       .match(`${k}(const x, const y)`)
@@ -204,18 +237,18 @@ export const foldRules = (() => {
         if (k === 'divu' || k === 'remu') return y !== 0;
         return true;
       })
-      .to(({ x, y }: any, b: any) => b.const({ value: binop(k, x, y) }));
+      .to(({ x, y }: any, b: any, v: TypedValue) => folded(v, b.const({ value: binop(k, x, y) })));
   const constOf = (k: string, n: number, b: any) =>
     F32_RESULT.has(k) ? b.fconst({ bits: n | 0 }) : b.const({ value: n | 0 });
   for (const k of F32_FOLDABLE) {
     if (F32_UNARY_FROM_I32.has(k) || F32_UNARY_FROM_F32.has(k))
       r.rule(k)
         .match(`${k}(${F32_UNARY_FROM_I32.has(k) ? 'const' : 'fconst'} x)`)
-        .to(({ x }: any, b: any) => constOf(k, f32Op(k, x)!, b));
+        .to(({ x }: any, b: any, v: TypedValue) => folded(v, constOf(k, f32Op(k, x)!, b)));
     else
       r.rule(k)
         .match(`${k}(fconst x, fconst y)`)
-        .to(({ x, y }: any, b: any) => constOf(k, f32Op(k, x, y)!, b));
+        .to(({ x, y }: any, b: any, v: TypedValue) => folded(v, constOf(k, f32Op(k, x, y)!, b)));
   }
   return r;
 })();
@@ -506,7 +539,17 @@ export const strength = fnPass<{ R: RangeView }>(
       const [x, c] = v.args as TypedValue[];
       if (c.kind !== 'const' || !isPow2(c.attrs.value)) continue;
       const s = stmtOf(v);
-      if (!s || R.of(s, x)[0] < 0) continue;
+      if (!s) continue;
+      const [min, max] = R.of(s, x);
+      const legal = min >= 0;
+      listeners.get(f.module as TypedModule)?.({
+        value: v, outcome: legal ? 'rewritten' : 'retained',
+        reason: legal
+          ? 'The dividend is nonnegative and the divisor is a power of two.'
+          : 'A negative dividend is possible. Signed division truncates toward zero and its remainder can be negative.',
+        facts: { operator: v.kind, min, max, divisor: c.attrs.value, proposed: v.kind === 'div' ? 'shift' : 'mask' },
+      });
+      if (!legal) continue;
       const k = c.attrs.value,
         div = v.kind === 'div';
       v.replaceWith((b: any) => (div ? b.shr(x, b.const({ value: log2(k) })) : b.and(x, b.const({ value: k - 1 }))));

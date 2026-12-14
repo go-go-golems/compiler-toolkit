@@ -1,0 +1,85 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 84-evm-tools.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/84-evm-tools.ts, 85-evm-reference.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/85-evm-reference.ts, 86-evm-differential.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/86-evm-differential.ts, 87-evm-trace.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/87-evm-trace.ts, 90-events.ts (4 .local: this worktree's own)
+r6549 test/apps/js @x64 (job j6569 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j6569/log, its last 40 lines:
+    |
+    | ⚠ test/generic-engines-1.test.ts (test/generic-engines-1.test.ts:1:1)
+    | #gate batch 57: 0 of 1 items reported, killed by SIGTERM, 32.7 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/generic-engines-3.test.ts
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/generic-engines-3.test.ts (test/generic-engines-3.test.ts:1:1)
+    | #gate batch 61: 0 of 1 items reported, killed by SIGTERM, 24.4 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/whole-mid-4.test.ts
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/whole-mid-4.test.ts (test/whole-mid-4.test.ts:1:1)
+    | #gate batch 59: 0 of 1 items reported, killed by SIGTERM, 31.2 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/ssr-enumeration.test.ts
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/ssr-enumeration.test.ts (test/ssr-enumeration.test.ts:1:1)
+    | #gate batch 54: 0 of 1 items reported, killed by SIGTERM, 33.8 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/interp-wasm-2.test.ts
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/interp-wasm-2.test.ts (test/interp-wasm-2.test.ts:1:1)
+    | #gate batch 53: 0 of 1 items reported, killed by SIGTERM, 66.0 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/generic-builtins.test.ts
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/generic-builtins.test.ts (test/generic-builtins.test.ts:1:1)
+    | #gate batch 50: 0 of 1 items reported, killed by SIGTERM, 92.0 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/whole-mid-6.test.ts
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/whole-mid-6.test.ts (test/whole-mid-6.test.ts:1:1)
+    | #gate batch 52: 0 of 1 items reported, killed by SIGTERM, 71.1 s
+    | #gate batches: 64 runner processes, at most 14 at once, 1 items run again after a batch was stopped for the allowance
+r6549 test/apps/js @x64 (job j6619 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j6619/log, its last 40 lines:
+    | ✔ heap facts at the join after direct (6.511489ms)
+    | ✔ heap facts at the join after bail (2.769326ms)
+    | ✔ heap facts at the join after getter (1.083788ms)
+    | ✔ heap facts at the join after append (0.722539ms)
+    | ✔ iteration keeps a single snapshot and projects only same-receiver reads at their original sites (1.456847ms)
+    | ✔ an escaping snapshot stays an array even through a block argument (0.51775ms)
+    | ✔ descriptor proof across an ownership branch, intervening call = false (1.394718ms)
+    | ✔ descriptor proof across an ownership branch, intervening call = true (0.955509ms)
+    | ℹ tests 8
+    | ℹ suites 0
+    | ℹ pass 8
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 427.65909
+    | #gate batch 119: 1 of 1 items reported, exit 0, 0.7 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/mid-strategy.test.ts
+    | ✔ whole program: only standard preparation can share a cached result (9.083897ms)
+    | ℹ tests 1
+    | ℹ suites 0
+    | ℹ pass 1
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 481.215632
+    | #gate batch 121: 1 of 1 items reported, exit 0, 0.7 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/mid-strategy.test.ts
+    | ✔ whole program: only standard preparation can share a cached result (9.917777ms)
+    | ℹ tests 1
+    | ℹ suites 0
+    | ℹ pass 1
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 463.774646
+    | #gate batch 122: 1 of 1 items reported, exit 0, 0.7 s
+    | #gate batches: 122 runner processes, at most 16 at once

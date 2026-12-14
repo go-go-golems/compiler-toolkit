@@ -371,3 +371,53 @@ Read apps/typed/src/cli.ts and apps/typed/scripts/corpus.ts. Compare the command
 ### Technical details
 
 Unlinked local Gate configuration after each focused request. `git diff --exit-code 3d60087 -- apps packages tools` showed no changes to the tested compiler files.
+
+## Step 8 — Check the aggregate verdict and a 256-bit extension
+
+The last caller check was committed as `ac318f2`. The native checkpoint `r6549` finished after 53 minutes and 47 seconds. Its per-item ledger has no new test failures but the verdict is FAIL on the two JS mode count requirements. I started a dedicated rerun.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The subsequent Ethereum request also provided a second use of the shared optimization infrastructure independent of Mid.
+
+### What I did
+
+Read `sources/final.log` and ran `npm run -s gate -- log r6549 test/apps/js@x64`. Submitted `npm run -s gate -- checkpoint --base e592c86 --suites test/apps/js` as r6620. Ran `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites task/word256` for the word arithmetic extension.
+
+### Why
+
+Aggregate minimums protect against missing tests even when every reported pass is valid. An isolated rerun distinguishes per-test failures from a count discrepancy. No minimum was changed.
+
+### What worked
+
+Gate listed 4,674 passes and 127 allowed known failures across 4,801 required items. The word probe passed both modes, reducing 36 values to 16 and reusing all eight results.
+
+### What didn't work
+
+`npm run -s gate -- checkpoint --base e592c86` failed with `test/apps/js/checks-on on uu: 458 passed, expected at least 493` and the same count on bling. Job j6569 includes interrupted batch records and j6619 contains a second group of batches. This is evidence of split execution, not a proved root cause.
+
+### What I learned
+
+A second IR used the same pipeline and occurrence operations with BigInt attrs. Truncating wide modular intermediates too early gives zero in both probe cases instead of one and two.
+
+### What was tricky to build
+
+Separated the JavaScript-only rerun from the new EVM checkpoint by assigning the latter its ticket name as the Gate task. These are distinct milestones.
+
+### What warrants a second pair of eyes
+
+Check both mode counts in the targeted rerun and compare with the independently planned workspace checkpoint.
+
+### What should be done in the future
+
+Record the actual rerun verdict. The EVM implementation and its external qualification are tracked by CTK-EVM-001.
+
+### Code review instructions
+
+See `gate/83-word256.ts` and `scripts/09-word256.mjs`. Read the ledger and aggregate checks separately at the end of `sources/final.log`.
+
+### Technical details
+
+The reference compiler files are unchanged since `3d60087` for this migration. The subsequent private EVM app has no dependency edge from JavaScript.

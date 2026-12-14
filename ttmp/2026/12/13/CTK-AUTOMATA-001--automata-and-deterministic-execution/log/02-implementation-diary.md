@@ -174,3 +174,55 @@ See apps/automata/test/automata.test.ts and commit 8754772.
 ### Technical details
 
 Base commit `532e962`. CTK-AUTOMATA-001 on `ctk-repro/automata`.
+
+## Step 4 — Verify both architectures and compare stage counts
+
+Recorded the shared Gate result for 8754772 and 9808c04 in the integration worktree.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Automata and deterministic execution and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Inspected `npm run -s gate -- test --base 532e962 --suites test/apps/automata,typecheck/apps/automata` and the parent replay.
+
+### Why
+
+Run the same fixture comparisons with checks off and on on each host.
+
+### What worked
+
+r5580 passed all five items. Both uu and bling reported 5 tests in each mode. The x64 typecheck passed.
+
+### What didn’t work
+
+No new application failures.
+
+### What I learned
+
+Reordering the alphabet reruns determinization, minimization and recognizer construction. The 12-state NFA remains cached.
+
+### What was tricky to build
+
+The time spent waiting for a host belongs to the scheduler, so I separated it from execution in the parent query.
+
+### What warrants a second pair of eyes
+
+Review the alphabet permutation in distinguish and the empty witness case.
+
+### What should be done in the future
+
+Retain this example as a control when extending the input language.
+
+### Code review instructions
+
+Read apps/automata/README.md, scripts/02-reference.rkt and sources/gate-r5580.txt. Compare the parent replay at 47d9de7.
+
+### Technical details
+
+Base commit `532e962`. CTK-AUTOMATA-001 integrated from `ctk-repro/automata`.

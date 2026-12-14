@@ -95,7 +95,16 @@ test('a relation cannot capture a caller variable by spelling', () => {
   assert.throws(() => compile({ names: ['q'], body: call('bad'), relations }).get('checked'), /unbound variable q/);
 });
 
-test('recursive call expansion stops at the recursive edge', () => {
+test('a self-call compiles once and yields even with no base case', () => {
   const relations = new Map([['loop', { params: [], body: call('loop') }]]);
-  assert.throws(() => compile({ names: [], body: call('loop'), relations }).get('checked'), /recursive relation: loop/);
+  const graph = compile({ names: [], body: call('loop'), relations });
+  for (const stage of ['checked', 'specialized'] as const) {
+    const plan = graph.get(stage);
+    assert.equal(plan.procedures.size, 1);
+    // Two turns cross both the initial and the recursive edge.
+    const result = run(plan, { maxSteps: 2 });
+    assert.equal(result.stopped, 'steps');
+    assert.equal(result.work.calls, 2);
+    assert.deepEqual(result.answers, []);
+  }
 });

@@ -4,6 +4,9 @@ import type { Value } from './terms.ts';
 export type Substitution = { readonly id: number; readonly term: Value; readonly next: Substitution } | null;
 export type Proof = 'left' | 'right';
 export interface Work {
+  steps: number;
+  calls: number;
+  peakPending: number;
   attempts: number;
   checks: number;
   visits: number;

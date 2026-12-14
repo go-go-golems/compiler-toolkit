@@ -15,3 +15,7 @@ Measured the recursive expansion failure and designed suspended calls with index
 ## 2026-12-14
 
 Added recursive subprograms, fair suspended calls, bounded execution and incremental table cursors.
+
+## 2026-12-14
+
+Propagated per-argument facts around call cycles and measured indexed network traversal.

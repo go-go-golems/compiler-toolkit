@@ -37,7 +37,7 @@ const setup = [
   [1847,1850,1837,1838], [1848,1850,1847], [1850,1850,1849],
   [1861,1864,1837,1853], [1862,1864,1861], [1864,1864,1863],
   [1895,1895,1887], [1917,1927,1900], [2189,2192,2185],
-  [2239,2244,2233], [2284,2304,2278], [2318,2466,2317], [2468,2495,2467],
+  [2239,2244,2233], [2284,2304,2278], [2318,2460,2317], [2468,2495,2467],
 ];
 function form(line: number) {
   const text = forms.get(line);
@@ -45,7 +45,7 @@ function form(line: number) {
   return text.trimEnd();
 }
 
-export interface Case { id: string; section: string; program: string; expected: string }
+export interface Case { prior?: number; id: string; section: string; program: string; expected: string }
 
 export function cases(): Case[] {
   const reference = fixture('reference.txt');
@@ -59,11 +59,10 @@ export function cases(): Case[] {
   }
   const result: Case[] = [];
   for (const [line, values] of events) {
-    const prefix = setup.flatMap(([from, to, ...defs]) => line >= from && line <= to ? defs.map(form) : []);
-    // CTK reads a vector prefix and its parenthesized contents as two
-    // operands. Drop the prefix on the discarded expectation only, so the
-    // compiler reaches the actual expression. Chibi supplies the oracle.
-    const input = form(line).replace(/^\(test #(?:u8)?\(/, '(test (');
+    const lines = setup.flatMap(([from, to, ...defs]) => line >= from && line <= to ? defs : []);
+    const prefix = lines.map(form);
+    const prior = lines.reduce((n, l) => n + (events.get(l)?.length ?? 0), 0);
+    const input = form(line);
     // Within a sequence of tests, stop at the selected expression. Continuing
     // past it can mutate the reported object (L1099 eventually makes a cycle).
     const checks = [...input.matchAll(/^ +\(test .*$/gm)];
@@ -75,7 +74,7 @@ export function cases(): Case[] {
         body = input.slice(0, check.index + check[0].length) + (line === 2034 ? '))' : ')');
       }
       const id = line + '.' + (index + 1);
-      result.push({ id, section: groups.get(line)!, expected, program: [...prefix, body].join('\n') });
+      result.push({ id, prior, section: groups.get(line)!, expected, program: [...prefix, body].join('\n') });
     }
   }
   assert.equal(result.length, 1240);

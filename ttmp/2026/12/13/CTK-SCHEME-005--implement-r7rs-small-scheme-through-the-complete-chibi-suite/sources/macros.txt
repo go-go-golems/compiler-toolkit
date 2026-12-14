@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-chibi.local.ts -> ttmp/2026/12/13/CTK-SCHEME-004--run-the-complete-chibi-r7rs-suite-against-ctk-scheme/gate/74-chibi.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-scheme/sicp for ctk-sicp on tree 6951865ff740f9fe (HEAD 14f0346 + changes): 1 demands, 1 items before listing
+  required    scheme/chibi                        x64
+  --suites leaves out test/apps/scheme: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-scheme/sicp: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+FAIL  test ctk-scheme/sicp (r1) on tree 6951865ff740f9fe after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites scheme/chibi: part of test's plan
+  (judged by the expectations it was submitted with, config df1e023cc5e3; this checkout is tree 1c94962c1f2e807f)
+FAIL  scheme/chibi @x64                    laptop    ok 0 (1 failed)
+      scheme/chibi on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/8d7024-j2/log
+      scheme/chibi/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     scheme/chibi @x64  scheme/chibi  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 scheme/chibi@x64
+exit=1

@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-chibi.local.ts -> ttmp/2026/12/13/CTK-SCHEME-004--run-the-complete-chibi-r7rs-suite-against-ctk-scheme/gate/74-chibi.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-scheme/sicp for ctk-sicp on tree 205633a48a75e7c7 (HEAD 3532fe7 + changes): 2 demands, 2 items before listing
+  required    test/apps/scheme                    x64
+  required    typecheck/apps/scheme               x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/scheme)
+submitted r1: test ctk-scheme/sicp: 11 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.3 s
+PASS  test ctk-scheme/sicp (r1) on tree 205633a48a75e7c7 after 0:33: 11 items, 11 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/scheme,typecheck/apps/scheme: part of test's plan
+  (judged by the expectations it was submitted with, config df1e023cc5e3; this checkout is tree 1097576e1aea8184)
+pass  test/apps/scheme @x64                laptop    checks-off 58, checks-on 58
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+exit=0

@@ -35,3 +35,37 @@ test('the generated branch and its fresh labels agree on Mid, Wasm and native on
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Unicode lookups and indexed storage use the same layout on Mid and Wasm', () => {
+  const build = compile(String.raw`(let ((v (vector (char-upcase #\λ) (digit-value #\x0664))))
+    (and (char=? (vector-ref v 0) #\Λ)
+         (= 4 (vector-ref v 1))
+         (char-alphabetic? #\x10400)
+         (char=? #\Σ (char-upcase #\ς))
+         (char-ci=? #\σ #\Σ #\ς)
+         (= 255 (bytevector-u8-ref #u8(0 #xff) 1))))`);
+  assert.equal(build.run(), true);
+  const vm = instantiateWeb(build.wasm());
+  assert.equal(decode((vm.exports.main as () => bigint)()), true);
+  assert.throws(() => compile(String.raw`#\xd800`), /Unicode scalar/);
+  assert.throws(() => compile('(integer->char 55296)').run(), /unreachable/);
+  assert.equal(compile(String.raw`(char->integer #\))`).run(), 41);
+  assert.equal(compile(String.raw`(char->integer #\;)`).run(), 59);
+});
+
+test('transcendental imports preserve signed zero and optional arguments on Mid and Wasm', () => {
+  const app = compile(`(and (= (log 8 2) 3.0) (< (atan -0.0 -1) -3.0)
+    (> (atan 0.0 -1) 3.0) (= (atan 0.0) (sin 0)) (= (exp 0) (cos 0)))`);
+  assert.equal(app.run(), true);
+  const vm = instantiateWeb(app.wasm(), { math: Math });
+  assert.equal(decode((vm.exports.main as () => bigint)()), true);
+});
+
+test('rational division and large powers are freestanding on Wasm', () => {
+  const app = compile('(list (/ 2 6) (expt 2 -70) (+ 1 3/2))');
+  const vm = instantiateWeb(app.wasm());
+  const result = (vm.exports.main as () => bigint)();
+  const actual = decode(result, new DataView((vm.exports.memory as { buffer: ArrayBuffer }).buffer));
+  assert.equal(actual, '(1/3 1/1180591620717411303424 5/2)');
+  assert.equal(app.run(), actual);
+});

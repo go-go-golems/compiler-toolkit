@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-chibi.local.ts -> ttmp/2026/12/13/CTK-SCHEME-004--run-the-complete-chibi-r7rs-suite-against-ctk-scheme/gate/74-chibi.ts, 75-scheme-guide.local.ts -> ttmp/2026/12/13/CTK-SCHEME-005--implement-r7rs-small-scheme-through-the-complete-chibi-suite/gate/75-scheme-guide.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-scheme/sicp for ctk-sicp on tree c44c24b4cbe6c073 (HEAD 37aa319 + changes): 2 demands, 2 items before listing
+  required    test/apps/scheme                    x64
+  required    typecheck/apps/scheme               x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/scheme)
+submitted r1: test ctk-scheme/sicp: 11 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+[1:00] r1: 1 of 11 items have an outcome; 1 job running, 0 queued, 8 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 1 of 11 items have an outcome; 1 job running, 0 queued, 9 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test ctk-scheme/sicp (r1) on tree c44c24b4cbe6c073 after 2:49: 11 items, 11 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/scheme,typecheck/apps/scheme: part of test's plan
+  (judged by the expectations it was submitted with, config 274f53700213; this checkout is tree fbdca90bf1b2a4ee)
+FAIL  test/apps/scheme @x64                laptop    checks-off 66 (1 failed), checks-on 66 (1 failed)
+      test/apps/scheme/checks-off on laptop: 1 failed (66 passed): checks-off/test/scheme.test.ts: fail: reader and expansion diagnostics locate invalid source: The input did not match the regular expression /expected one rest parameter/. Input:
+      test/apps/scheme/checks-on on laptop: 1 failed (66 passed): checks-on/test/scheme.test.ts: fail: reader and expansion diagnostics locate invalid source: The input did not match the regular expression /expected one rest parameter/. Input:
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+ledger: 11 required items: 9 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/apps/scheme @x64  checks-off/test/scheme.test.ts  [j2]
+  fail     test/apps/scheme @x64  checks-on/test/scheme.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/scheme@x64
+exit=1

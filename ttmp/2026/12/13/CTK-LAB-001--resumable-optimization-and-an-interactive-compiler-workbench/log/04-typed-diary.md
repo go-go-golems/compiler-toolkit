@@ -168,3 +168,51 @@ Read pipelines.ts from resolvePlan onward, then compiler.ts and replay.test.ts. 
 ### Technical details
 
 After the gate I simplified pipeline resolution and capture flow. The next run includes these edits.
+
+## Step 4. Catch stale analysis reads with a real browser consumer
+
+Pass replay landed in a608b7d and the shared guide, example reader and fresh-runner extraction landed in bd9ab7d. I connected the Typed graph to the same shell as JS and validated the real worker boundary.
+
+### Prompt Context
+
+Same request as step 1. The coordinator requested default checkpoint retention on a reusable graph, with no retention for one-shot compilation.
+
+### What I did
+
+Added a Typed adapter and desktop browser entry. Packaged constants, strength and regalloc-lab with the original source and manifest and a short current guide. Used the shared worker, trace, occurrence, experiment, parameter, guide, runner and allocation interfaces. Added a local gate definition and four tests. Exercised both toolkit checks modes. Shared the existing speed substitution algorithm between subst and subst-mem and deleted the second implementation. Capture all analysis decisions before mutation in reaching definitions, dead-code elimination, range reduction, bounds checks and substitution.
+
+### Why
+
+The normal Typed suite currently runs checks off. A worker loaded under checks on is a second consumer. It detected reads of old analysis objects after graph changes. The earlier speed implementation already collects a substitution plan, so it works for both pure and memory-reading substitutions.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites typecheck/apps/workbench,task/typed-lab,test/apps/typed,typecheck/apps/typed --no-supersede` passed tree 05c880a76e047a83 with 40 Typed tests, both type checks and four adapter tests in each mode. The coordinator’s requested graph-only test shows that moving from O1 to O2 reuses the full O1 prefix with no snapshot callback. The ordinary CLI and optimize pass keep:0. Chromium loaded the page and the second fold comparison worked, as recorded separately by the workbench agent in sources/ui-typed.log.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites typecheck/apps/workbench,test/apps/typed,typecheck/apps/typed --no-supersede` failed on tree b760dc4be75bcc18. `src/typed/compiler.ts(68,11): error TS2322`. Error stats inferred `{ lines?: undefined; files?: undefined; functions?: undefined; }`, incompatible with `Record<string, number>`. An explicit Promise<CompileSummary> fixed the inference. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites typecheck/apps/workbench,task/typed-lab --no-supersede` then failed on tree 7703e4c604fb20f3. Checks off passed all four cases, checks on passed one. The first failure was `TkError: typed.reaching of poly is from revision 0, and poly is now at revision 2: call poly.get(typed.reaching) again`. The same issue appeared in meter. I moved analysis reads before the first mutation. A search for speed-analysis.ts reported no file. The analyses are in analyses.ts and speed-guards.ts.
+
+### What I learned
+
+Typed already included a two-phase substitution implementation used by speed. Before this change the O2 variant duplicated most of the algorithm while continuing to query stale liveness between blocks.
+
+### What was tricky to build
+
+For constant propagation, the reaching definition identities are fixed at pass entry but their operands can become constants during the pass. Capture definition identities first and read their operands during rewrite. For nested division, record which values to reduce and read their current operands at rewrite time.
+
+### What warrants a second pair of eyes
+
+Review the intentionally separate worker lifetime of Run. It receives only source files and evaluates a deterministic case for each function. It does not execute the RV32 binary. The compiler remains live for pass edits.
+
+### What should be done in the future
+
+Finish all named pipeline checks on strength and regalloc-lab. Leave broader integration to the coordinator.
+
+### Code review instructions
+
+Check apps/typed/src/passes for two-phase planning and test/replay.test.ts for default reuse. In apps/workbench/test/typed.test.ts trace the client round trip to the worker and look for value IDs that join a real source location to machine code.
+
+### Technical details
+
+The local command `npm run -s gate -- link ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/82-typed.ts` registers task/typed-lab independently of C third-party archives. Raw receipts are in sources/typed-{adapter,worker,deferrals}.txt.

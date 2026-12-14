@@ -214,24 +214,53 @@ words. Every `typed` op also carries its meaning as an `eval` function, so the t
 `src/compiler.ts` writes these stages as a toolkit **stage graph**. Each stage is a node that names the stages it
 reads. A node is computed when it is first asked for, and it is recomputed only when a stage it depends on changes:
 
-<!-- code: src/compiler.ts /^export function compiler/ 12 -->
+<!-- code: src/compiler.ts /^export function compiler/ 17 -->
 `src/compiler.ts`:
 
 ```ts
-export function compiler(project: Project, pipeline: string | readonly string[] = 'r0', opts: { trace?: boolean } = {}) {
+export function compiler<E = undefined>(
+  project: Project,
+  pipeline: TypedPipeline = 'r0',
+  opts: OptimizeOptions<E> & { inspect?: boolean } = {},
+) {
   return tk
     .graph('typed -> rv32')
     .node('project', () => project)
     .node('pipeline', () => pipeline)
     .node('r0', ['project'], (p: Project) => compile(p))
-    .node('optimized', ['r0', 'pipeline'], (m: TypedModule, p: string | readonly string[]) => optimize(m, p, opts))
-    .node('rv32', ['optimized'], (o: { module: TypedModule }) => select(o.module))
-    .node('machine', ['rv32'], (rv: any) => emit(rv))
-    .node('image', ['rv32', 'machine'], (rv: any, m: any) => image(rv, m))
-    .node('listing', ['image'], (img: any) => listing(img));
+    .node('optimizer', ['r0'], m => optimizer(m, opts))
+    .node('optimized', ['optimizer', 'pipeline'], (run, p) => run(p))
+    .node('rv32', ['optimized'], o => select(o.module))
+    .node('machine', ['rv32'], rv => emit(rv, opts.inspect))
+    .node('image', ['rv32', 'machine'], image)
+    .node('listing', ['image'], img => listing(img));
 }
 ```
 <!-- /code -->
+
+A graph keeps the checkpoints of its most recent pipeline. Each occurrence has a zero-based slot.
+The list of disabled slots applies after numbering, so the two occurrences of `fold` can be edited independently.
+
+```ts
+import { compiler, projectFrom } from '@go-go-golems/ctk-typed/browser';
+
+const project = projectFrom('example', { 'main.typed': 'function add(x: i32): i32 { return x + 3 * 4; }' });
+const graph = compiler(project, 'O1', { inspect: true });
+const original = graph.get('optimized');
+const edit = graph.set('pipeline', { name: 'O1', disabled: ['4:fold'] }).get('optimized');
+// original.executed === 8, edit.reused === 4, edit.executed === 3
+const listing = graph.get('listing');
+```
+
+Changing `project` invalidates the graph's optimizer. The CLI and one-shot `optimize` request `keep: 0`
+to avoid retaining intermediate programs. `inspect: true` asks the emitter for the machine values behind each
+word, including both words of a relaxed branch. The compiler keeps those objects local to the worker.
+
+Build the standalone page with `npm run build -w apps/workbench -- --typed` from the repository root.
+Open `apps/workbench/dist/workbench-typed.html` and choose **Lab**. In **Constants**, select the second fold,
+pin the step, then disable it. In **Strength**, inspect the retained operations in `signed`. In **Register lab**,
+compare `mixer` and `accum` in Allocations. **Run** evaluates one deterministic input per function using the Typed
+source evaluator. **Output** shows the assembled RV32 image.
 
 The rest of this section follows one function, `smooth` from `corpus/start-here`, through every stage. That project
 has two files. `smooth` calls `weight` and `clamp` from the other file, and reads a buffer in a loop:
@@ -507,18 +536,18 @@ export const dce = fnPass<{ live: LiveView }>(
   'dce',
   'dead-code elimination: an assignment nobody reads, or a value computed for nothing, goes',
   (f, _, { live }) => {
-    let changed = false;
+    const dead: TypedValue[] = [];
     for (const b of f.blocks as TypedBlock[])
       for (const s of stmtsOf(b)) {
         if (
           (s.kind === 'set' && !live.after(s).has(s.attrs.local) && !hasEffect(s.args[0] as TypedValue)) ||
           (s.kind === 'eval' && !hasEffect(s.args[0] as TypedValue))
         ) {
-          eraseStmt(s);
-          changed = true;
+          dead.push(s);
         }
       }
-    return changed;
+    for (const s of dead) eraseStmt(s);
+    return dead.length > 0;
   },
   { live: liveness },
 );
@@ -1022,6 +1051,8 @@ npm run test:corpus                          # the long check (-- --pipelines r0
 |---|---|
 | `src/frontend/parser.ts`, `tape.ts` | the parser and type checker; the tape format |
 | `src/frontend/lift.ts` | tape to `typed` IR: value trees, temporaries, positions |
+| `src/read-project.ts` | load a project from disk in Node |
+| `src/browser.ts` | compiler exports for in-memory projects |
 | `src/project.ts` | projects: files, `project.json`, positioned errors, `compile` |
 | `src/ir.ts` | the `typed` IR: ops, eval lambdas, metadata, tree helpers |
 | `src/f32.ts` | single-precision arithmetic on bit patterns |
@@ -1029,6 +1060,7 @@ npm run test:corpus                          # the long check (-- --pipelines r0
 | `src/passes/analyses.ts` | liveness, reaching definitions, ranges, the SSA view |
 | `src/passes/pass.ts` | how a pass is written; the tree invariants |
 | `src/passes/basic.ts` | the O1 and O2 passes |
+| `src/passes/substitute.ts` | shared forward substitution for subst and subst-mem |
 | `src/passes/speed*.ts` | inline, thread, copies, guards, subst-mem, identities, rotate |
 | `src/passes/named*.ts` | sccp, pe, specialize, promote, webs, bcm, dfe (run by name: `-p sccp`) |
 | `src/passes/pipelines.ts` | the pass registry, the pipelines, `optimize` |
@@ -1057,7 +1089,7 @@ address into a length load and a branch; this port lifts the tape, which keeps t
 extended here to work on that op: when `i < buf.length` with `i >= 0` holds on an edge that every path to it takes,
 `caddr buf, i` becomes `buf + (i << 1)`.
 
-The port leaves out the workbench's checking machinery: certificates and evidence for each pass, rule verification,
+Typed records fold outcomes and range proofs in the browser. The port leaves out the original workbench's checking machinery: certificates and evidence for each pass, rule verification,
 mutation testing, strong case generation, edit classes, fact checking, missed-optimization tables, the parallel
 runner, selection checks, and the symbolic and equation checkers. It also leaves out the equality-saturation
 pipelines (`O2+egraph`, `speed+egraph`). This port is checked by running programs, in the evaluator and on the image,

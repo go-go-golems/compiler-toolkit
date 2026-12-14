@@ -74,11 +74,13 @@ export function resolvePlan(input: TypedPipeline) {
 }
 
 export interface OptimizeOptions<E> {
+  /** Reusable graphs retain every pass boundary. Set to 0 for one-shot use. */
+  keep?: 'all' | 0;
   trace?: boolean;
   capture?: ReplayOptions<TypedModule, E>['capture'];
 }
 
-/** One owner per r0. Only the interactive consumer keeps each intermediate state. */
+/** One owner per r0. Keep checkpoints while the graph is open for edits. */
 export function optimizer<E>(mod: TypedModule, opts: OptimizeOptions<E>) {
   const owner = tk.replay(mod, {
     capture(m, pass, i, run) {
@@ -92,7 +94,7 @@ export function optimizer<E>(mod: TypedModule, opts: OptimizeOptions<E>) {
   });
   return (pipeline: TypedPipeline) => {
     const { plan, slots, occurrences } = resolvePlan(pipeline);
-    const { module, steps, reused, executed } = owner.run(plan, { slots, keep: opts.capture ? 'all' : 0 });
+    const { module, steps, reused, executed } = owner.run(plan, { slots, keep: opts.keep ?? 'all' });
     return {
       module, reused, executed, occurrences,
       steps: steps.map(({ slot, name, changed, evidence }): PassStep<E> => ({ slot, pass: name, changed, ...evidence })),
@@ -101,5 +103,5 @@ export function optimizer<E>(mod: TypedModule, opts: OptimizeOptions<E>) {
 }
 
 export function optimize(mod: TypedModule, pipeline: TypedPipeline, opts: { trace?: boolean } = {}) {
-  return optimizer<undefined>(mod, opts)(pipeline);
+  return optimizer<undefined>(mod, { ...opts, keep: 0 })(pipeline);
 }

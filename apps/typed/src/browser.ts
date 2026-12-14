@@ -8,4 +8,4 @@ export type { TypedModule, TypedValue } from './ir.ts';
 export { observeDecisions } from './passes/basic.ts';
 export { allocationRows, listing } from './backend/index.ts';
 export type { Rv32Image } from './backend/index.ts';
-export { REGS } from './backend/encode.ts';
+export { RA, REGS } from './backend/encode.ts';

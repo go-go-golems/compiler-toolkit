@@ -16,6 +16,7 @@
 //
 // Each keeps the tree invariants (pass.ts): new trees are built where the old ones were, trees move as wholes.
 
+import { substitute } from './substitute.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import {
   Typed,
@@ -71,12 +72,6 @@ export function newLocal(f: TypedFn, name: string, type: string, madeBy: string)
   const ls = metaOf(f).locals;
   ls.push({ name, type, param: false, mutable: true, temp: madeBy, madeBy });
   return ls.length - 1;
-}
-/** the number of reads of local l in a tree */
-export function countReads(v: TypedValue, l: number): number {
-  let n = 0;
-  for (const x of treeOf(v)) if (x.kind === 'get' && x.attrs.local === l) n++;
-  return n;
 }
 /** the first value of a statement's tree (where something evaluated before the statement goes) */
 export const treeStart = (s: TypedValue): TypedValue => treeOf(s)[0];
@@ -348,12 +343,14 @@ export const constprop = fnPass<{ reach: ReachView }>(
   'constant propagation: a read whose reaching definitions all assign the same constant becomes that constant',
   (f, _, { reach }) => {
     const locals = metaOf(f).locals;
-    let changed = false;
-    for (const g of f.values('get') as TypedValue[]) {
+    // The definitions are fixed by the original CFG. Their operands may become constants below.
+    const reads = (f.values('get') as TypedValue[]).map(g => {
       const s = stmtOf(g);
-      if (!s) continue;
+      return { g, defs: s ? reach.at(s, g.attrs.local) : [] };
+    });
+    let changed = false;
+    for (const { g, defs } of reads) {
       const l = g.attrs.local;
-      const defs = reach.at(s, l);
       if (!defs.length) continue;
       const vals = defs.map(d =>
         typeof d === 'string'
@@ -380,18 +377,18 @@ export const dce = fnPass<{ live: LiveView }>(
   'dce',
   'dead-code elimination: an assignment nobody reads, or a value computed for nothing, goes',
   (f, _, { live }) => {
-    let changed = false;
+    const dead: TypedValue[] = [];
     for (const b of f.blocks as TypedBlock[])
       for (const s of stmtsOf(b)) {
         if (
           (s.kind === 'set' && !live.after(s).has(s.attrs.local) && !hasEffect(s.args[0] as TypedValue)) ||
           (s.kind === 'eval' && !hasEffect(s.args[0] as TypedValue))
         ) {
-          eraseStmt(s);
-          changed = true;
+          dead.push(s);
         }
       }
-    return changed;
+    for (const s of dead) eraseStmt(s);
+    return dead.length > 0;
   },
   { live: liveness },
 );
@@ -533,7 +530,7 @@ export const strength = fnPass<{ R: RangeView }>(
   'strength',
   'strength reduction with proof: x / 2^k and x % 2^k become shifts and masks when ranges prove x >= 0',
   (f, _, { R }) => {
-    let changed = false;
+    const reduce: TypedValue[] = [];
     for (const v of f.values() as TypedValue[]) {
       if (v.erased || (v.kind !== 'div' && v.kind !== 'rem')) continue;
       const [x, c] = v.args as TypedValue[];
@@ -549,14 +546,16 @@ export const strength = fnPass<{ R: RangeView }>(
           : 'A negative dividend is possible. Signed division truncates toward zero and its remainder can be negative.',
         facts: { operator: v.kind, min, max, divisor: c.attrs.value, proposed: v.kind === 'div' ? 'shift' : 'mask' },
       });
-      if (!legal) continue;
+      if (legal) reduce.push(v);
+    }
+    for (const v of reduce) {
+      const [x, c] = v.args as TypedValue[];
       const k = c.attrs.value,
         div = v.kind === 'div';
       v.replaceWith((b: any) => (div ? b.shr(x, b.const({ value: log2(k) })) : b.and(x, b.const({ value: k - 1 }))));
       c.erase();
-      changed = true;
     }
-    return changed;
+    return reduce.length > 0;
   },
   { R: ranges },
 );
@@ -645,7 +644,8 @@ export const bce = fnPass<{ S: SsaView; R: RangeView }>(
       }
       return false;
     };
-    let changed = false;
+    const provenChecks: [TypedValue, TypedBlock][] = [];
+    const addresses: TypedValue[] = [];
     for (const b of [...(f.blocks as TypedBlock[])]) {
       const last = b.terminator as TypedValue | null;
       if (!last || last.kind !== 'br') continue;
@@ -657,8 +657,7 @@ export const bce = fnPass<{ S: SsaView; R: RangeView }>(
       if (len.kind === 'const') {
         const r = R.of(last, ix);
         if (r[0] >= 0 && r[1] < len.attrs.value) {
-          jumpInstead(last, okB);
-          changed = true;
+          provenChecks.push([last, okB]);
         }
         continue;
       }
@@ -666,8 +665,7 @@ export const bce = fnPass<{ S: SsaView; R: RangeView }>(
       const idx = nameOf(ix),
         buf = nameOf(len.args[0] as TypedValue);
       if (idx !== undefined && buf !== undefined && proven(b, idx, buf)) {
-        jumpInstead(last, okB);
-        changed = true;
+        provenChecks.push([last, okB]);
       }
     }
     for (const v of f.values('caddr') as TypedValue[]) {
@@ -675,76 +673,25 @@ export const bce = fnPass<{ S: SsaView; R: RangeView }>(
       const idx = nameOf(p),
         buf = nameOf(r);
       if (idx === undefined || buf === undefined || !proven(v.block as TypedBlock, idx, buf)) continue;
-      v.replaceWith((bb: any) => bb.add(r, bb.shl(p, bb.const({ value: 1 }))));
-      changed = true;
+      addresses.push(v);
     }
-    return changed;
+    for (const [last, target] of provenChecks) jumpInstead(last, target);
+    for (const v of addresses) {
+      if (v.erased) continue;
+      const [r, p] = v.args as TypedValue[];
+      v.replaceWith((bb: any) => bb.add(r, bb.shl(p, bb.const({ value: 1 }))));
+    }
+    return provenChecks.length + addresses.length > 0;
   },
   { S: ssa, R: ranges },
 );
 
 // ------------------------------------------------------------------ subst
 
-const NOT_MOVABLE = new Set(['call', 'result', 'div', 'rem', 'divu', 'remu', 'caddr']);
-const readsMemoryOnly = (v: TypedValue): boolean =>
-  !NOT_MOVABLE.has(v.kind) && (v.args as TypedValue[]).every(readsMemoryOnly);
-const calls = (v: TypedValue): boolean => v.kind === 'call' || (v.args as TypedValue[]).some(calls);
-
-/**
- * Forward substitution: a local assigned once (in the whole function), whose only read is in a later statement of
- * the same block, not live after it, gets its tree moved into the read. With `loads`, a tree that also reads memory
- * moves when no store, zero or call lies between (subst-mem). One per block per run: liveness changed.
- */
-export function substBody(f: TypedFn, loads: boolean, live: LiveView): boolean {
-  const locals = metaOf(f).locals;
-  const defCount = new Map<number, number>();
-  for (const s of f.values('set') as TypedValue[]) defCount.set(s.attrs.local, (defCount.get(s.attrs.local) ?? 0) + 1);
-  let changed = false;
-  for (const b of f.blocks as TypedBlock[]) {
-    const ss = stmtsOf(b);
-    for (let i = 0; i < ss.length; i++) {
-      const d = ss[i];
-      if (d.kind !== 'set') continue;
-      const L = d.attrs.local;
-      if (defCount.get(L) !== 1 || locals[L].param) continue;
-      const dv = d.args[0] as TypedValue;
-      const pure = isPure(dv);
-      if (!pure && !(loads && readsMemoryOnly(dv))) continue;
-      const operands = readsOf(dv);
-      let users = 0,
-        user: TypedValue | null = null,
-        blocked = false,
-        written = false;
-      for (let j = i + 1; j < ss.length; j++) {
-        const s = ss[j];
-        const n = (s.args as TypedValue[]).reduce((m, v) => m + countReads(v, L), 0);
-        if (n) {
-          users += n;
-          if (!user) user = s;
-          else break;
-        } else if (!user && (s.kind === 'store' || s.kind === 'zero' || (s.args as TypedValue[]).some(calls)))
-          written = true;
-        if (s.kind === 'set' && (operands.has(s.attrs.local) || s.attrs.local === L)) {
-          if (!user) blocked = true;
-          break;
-        }
-      }
-      if (blocked || users !== 1 || !user || live.after(user).has(L)) continue;
-      if (!pure && (written || (user.args as TypedValue[]).some(calls))) continue;
-      const g = treeOf(user).find(x => x.kind === 'get' && x.attrs.local === L)!;
-      for (const x of treeOf(dv)) x.moveTo(b as any, { before: g });
-      g.replaceWith(dv);
-      d.erase();
-      changed = true;
-      break;
-    }
-  }
-  return changed;
-}
 export const subst = fnPass<{ live: LiveView }>(
   'subst',
   'forward substitution: a temporary assigned a pure value and read once in the same block is replaced by the value',
-  (f, _, { live }) => substBody(f, false, live),
+  (f, _, { live }) => substitute(f, false, live),
   { live: liveness },
 );
 

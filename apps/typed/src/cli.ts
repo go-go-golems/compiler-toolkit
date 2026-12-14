@@ -71,7 +71,7 @@ function main(argv: string[]): number {
       console.error(`no pipeline or pass "${p}"; pipelines: ${Object.keys(PIPELINES).join(', ')}; passes: ${Object.keys(PASSES).join(', ')}`);
       return 2;
     }
-  const build = compiler(project, passes, { trace: !!opts.stages });
+  const build = compiler(project, passes, { trace: !!opts.stages, keep: 0 });
   try {
     build.get('r0');
   } catch (e) {

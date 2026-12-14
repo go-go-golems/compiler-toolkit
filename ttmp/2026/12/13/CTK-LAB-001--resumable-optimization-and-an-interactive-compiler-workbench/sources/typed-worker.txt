@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 73-jvm.ts, 81-lab-browser.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/81-lab-browser.ts, 82-typed.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/82-typed.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/experiments for ctk-experiments on tree 7703e4c604fb20f3 (HEAD bd9ab7d + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/workbench            x64
+  required    task/typed-lab                      x64
+  --suites leaves out test/apps/js, test/apps/typed, test/apps/workbench, test/packages/backend, test/packages/toolkit, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-lab/experiments: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test ctk-lab/experiments (r1) on tree 7703e4c604fb20f3 after 0:14: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/workbench,task/typed-lab: part of test's plan
+  (judged by the expectations it was submitted with, config fa2112ac4a38; this checkout is tree 16605e7aab8f3484)
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+FAIL  task/typed-lab @x64                  laptop    checks-off 4, checks-on 1 (3 failed)
+      task/typed-lab on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/120b96-j3/log
+      task/typed-lab/checks-on on laptop: 1 passed, expected at least 4; 3 failed
+ledger: 2 required items: 1 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     task/typed-lab @x64  task/typed-lab  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 task/typed-lab@x64
+exit=1

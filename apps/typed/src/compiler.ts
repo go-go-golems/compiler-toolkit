@@ -11,7 +11,8 @@ import { compile, type Project } from './project.ts';
 import { optimizer, type PassStep, type OptimizeOptions, type TypedPipeline } from './passes/pipelines.ts';
 import { emit, image, listing, select } from './backend/index.ts';
 
-/** `pipeline`: a pipeline's name or a list of pass names; `trace` keeps the program after each pass that changed it */
+/** A named pipeline, a list of passes or a named pipeline with specific slots disabled.
+ * Each r0 owns its replay state. Changing the project drops it, changing the pipeline reuses a prefix. */
 export function compiler<E = undefined>(
   project: Project,
   pipeline: TypedPipeline = 'r0',

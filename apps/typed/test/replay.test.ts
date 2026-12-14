@@ -66,3 +66,12 @@ test('the range proof records positive and negative outcomes, and a bad transfor
   assert.equal(broken.reused, 0);
   assert.ok(programAgrees(r0, broken.module).failures.length > 0);
 });
+
+test('a graph with no capture consumer still reuses the O1 prefix of O2', () => {
+  const graph = compiler(project('constants'), 'O1');
+  const first = graph.get('optimized');
+  const next = graph.set('pipeline', 'O2').get('optimized');
+  assert.equal(next.reused, first.steps.length);
+  assert.equal(next.executed, next.steps.length - first.steps.length);
+  agrees(graph.get('r0'), next.module);
+});

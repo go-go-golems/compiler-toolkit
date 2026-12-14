@@ -1,0 +1,3 @@
+{ placement: 'inline', work: 27, peak: 0 } domain runs 1 plan runs 1
+{ placement: 'root', work: 15, peak: 15 } domain runs 1 plan runs 2
+{ placement: 'strip', work: 21, peak: 12 } domain runs 1 plan runs 3

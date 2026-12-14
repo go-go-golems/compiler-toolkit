@@ -1,0 +1,2 @@
+{ bindsRight: false, left: true, right: false, atJoin: false }
+{ bindsRight: true, left: true, right: true, atJoin: true }

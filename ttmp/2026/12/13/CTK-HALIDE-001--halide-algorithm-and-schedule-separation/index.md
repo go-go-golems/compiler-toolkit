@@ -1,0 +1,34 @@
+---
+Title: Halide algorithm and schedule separation
+Ticket: CTK-HALIDE-001
+Status: active
+Topics:
+    - tooling
+    - testing
+DocType: index
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "What changes when only the lifetime and placement of a producer change?"
+LastUpdated: 2026-12-13T20:43:36.223293392-05:00
+WhatFor: "Design and evaluate the compiler reproduction."
+WhenToUse: "Before implementing or reviewing this study."
+---
+
+# Halide algorithm and schedule separation
+
+What changes when only the lifetime and placement of a producer change?
+
+Start with [Scheduling a two stage image pipeline](./design-doc/01-scheduling-a-two-stage-image-pipeline.md). The research design is ready for implementation. Inline, root and strip produced 27, 15 and 21 modeled evaluations. The checked domain was computed once for three plans.
+
+## Parent research program
+
+[CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)
+
+## Working material
+
+- [Reading notes](sources/01-reading.md) and [probe output](sources/probe.txt)
+- [Reproducible experiment](scripts/01-probe.mjs)
+- [Research diary](log/01-research-diary.md)
+- [Tasks](tasks.md) and [change history](changelog.md)

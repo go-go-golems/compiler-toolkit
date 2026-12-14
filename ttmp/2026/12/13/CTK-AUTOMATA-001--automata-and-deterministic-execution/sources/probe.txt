@@ -1,0 +1,2 @@
+suffix-ab [ 0, 1, 2 ] { ab: true, ba: false }
+swapped [ 0, 1, 2 ] { ab: false, ba: true }

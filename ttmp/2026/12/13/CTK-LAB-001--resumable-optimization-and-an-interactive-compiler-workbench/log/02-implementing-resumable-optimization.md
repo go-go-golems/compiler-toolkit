@@ -117,3 +117,51 @@ Review packages/toolkit/src/replay.ts, test/replay.test.ts and the new guide sec
 ### Technical details
 
 Source tree c82c7a7b699cb2c1. Receipt sources/replay-core.txt.
+
+## Step 3. Use retained TJS observations for real JavaScript edits
+
+The shared owner landed in addb959. The JS session now creates one set of configured pass definitions per specialization. An observation is committed with the pass that produced it.
+
+### Prompt Context
+
+See step 1.
+
+### What I did
+
+Extracted the common TJS plan, wired graph optimizer and experiment nodes, observed per-pass statistics and decisions, and tested the removed load pass against clean compilation. Captured the input and output while both still have trustworthy histories.
+
+### Why
+
+The TJS passes read the module and immutable specialization inputs. Counters are outputs. Recording them per occurrence and copying their maps on publication avoids rebinding a saved closure to a different run.
+
+### What worked
+
+Local gateway test e68b37a0f825f17a passed JS typecheck and both session tests twice. Expanded tests on bb89040419f11509 passed all three session cases in both modes. The focused browser compiler and worker gate f6509ffef3a4e8d0 passed all three pipeline cases in both modes and typecheck.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-api-quickjs.ueeU113n npm run -s gate -- test --here --base d13863c --suites typecheck/apps/workbench,typecheck/apps/js,definitions/session,test/apps/workbench` hit `src/js/experiment.ts(18,9): error TS2367` because object_literal and new_object are dynamic Ign fragment ops. Widened the iterator to AnyValue as in the compiler. The aggregate workbench tests reported `no x64 host has data:wasi-libc-wasi-sdk-34, data:sqlite-3.54.1, data:doom-e257a09-freedoom-0.13.0`. Linked CTK-WB-001/gate/57-parameters.ts and reran with `--suites typecheck/apps/workbench,task/parameters`. The earlier UI typecheck `build/capture.ts(53,7): error TS2322` came from widening the normalized settings return type. Restored its precise inference.
+
+### What I learned
+
+An enabled pass with no visible change still has an occurrence. A disabled pass has no execution or counters. Both differ from a restored prefix.
+
+### What was tricky to build
+
+The inliner cleans up resume states even at zero budget, so the budget control is the way to prevent inlining. The last retyping step is required.
+
+### What warrants a second pair of eyes
+
+Check that a trained session never re-executes the input when editing options in one revision. The training counters measure only creation sites observed by Ign.
+
+### What should be done in the future
+
+Finish the target links and run the distributed workbench suite on hosts with the C data.
+
+### Code review instructions
+
+Read whole/optimize.ts and whole/session.ts with test/session.test.ts. The worker uses js/experiment.ts and the shared trace helpers.
+
+### Technical details
+
+See sources/js-initial.txt, js-workbench.txt and js-client.txt. Removed trailing spaces from the gate's failure summary.

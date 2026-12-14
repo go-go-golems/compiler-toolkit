@@ -8,6 +8,22 @@ import type { Value } from '../src/index.ts';
 
 const pair = (car: Value, cdr: Value = 'NIL') => ({ car, cdr });
 const cases: [string, Value[]][] = [
+  // The four-level selectors visit the leaves of this binary tree from
+  // left to right. Every path has a distinct result, including dotted tails.
+  [`(let ((x '((((0 . 1) . (2 . 3)) . ((4 . 5) . (6 . 7))) .
+                 (((8 . 9) . (10 . 11)) . ((12 . 13) . (14 . 15))))))
+      (values (caaaar x) (cdaaar x) (cadaar x) (cddaar x)
+              (caadar x) (cdadar x) (caddar x) (cdddar x)
+              (caaadr x) (cdaadr x) (cadadr x) (cddadr x)
+              (caaddr x) (cdaddr x) (cadddr x) (cddddr x)))`,
+   Array.from({ length: 16 }, (_, i) => BigInt(i))],
+  [`(let ((x '(1 2 3 4 5 6 7 8 9 10)))
+      (values (first x) (second x) (third x) (fourth x) (fifth x)
+              (sixth x) (seventh x) (eighth x) (ninth x) (tenth x)))`,
+   [1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n, 9n, 10n]],
+  [`(defparameter *base* 44)
+    (defun delta (x) (1- (- *base* x)))
+    (let ((x (delta 1))) (values x (integerp x) (numberp x)))`, [42n, 'T', 'T']],
   ["'(a (b . c) . d)", [pair('A', pair(pair('B', 'C'), 'D'))]],
   ["(list* 'a '(b . c) 'd)", [pair('A', pair(pair('B', 'C'), 'D'))]],
   ["(list (values) (values :first :second) (list))", [pair('NIL', pair(':FIRST', pair('NIL')))]],

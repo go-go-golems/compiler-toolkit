@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk-cl/inventory for ctk-cl-core on tree 5119e9d689641575 (HEAD 46c25cc + changes): 3 demands, 3 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/apps/common-lisp          x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 5119e9d689641575 in 24.0 s
+bling: copied tree 5119e9d689641575 in 20.8 s
+submitted r5668: checkpoint ctk-cl/inventory: 17 items, expected about 30 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.5 s
+  ctk-cl-core has 1 other active checkpoint (r5659 ctk-cl/inventory: 8 items to go): each runs to its own end
+r5668
+npm run gate -- wait r5668   (explain ID: why one waits)
+exit=0

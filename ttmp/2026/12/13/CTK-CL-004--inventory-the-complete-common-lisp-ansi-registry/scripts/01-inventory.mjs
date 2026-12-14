@@ -106,6 +106,9 @@ try {
       assert.deepEqual(actual, words, name);
       checked.add(name);
       status = specialized ? 'verified-with-helper' : 'verified';
+      // Reuse the registration walk for the offline HyperSpec index. Heads
+      // describe syntax and may include branches not taken by this test.
+      console.log('HEADS', JSON.stringify([name, status, heads.split(' ').filter(x => x && !x.startsWith('@'))]));
       group.checked++;
     } else if (compiled) {
       status = 'compiled';

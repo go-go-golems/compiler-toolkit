@@ -225,3 +225,51 @@ Read sources/test262.md and check the inventory against the decision order in ap
 ### Technical details
 
 The timing and acceptance rules of the real Test262 suite were left unchanged. The inventory ticket runs offline after fetching the existing pinned data.
+
+## Step 5. Join verified Common Lisp tests to the offline HyperSpec
+
+The full registry probe in CTK-CL-004 and immutable lists in CTK-CL-005 now give us a denominator, two sets of successful observations and reproducible refusal categories. I extended the coverage ticket after reviewing the two reports.
+
+### Prompt Context
+
+“yes, go ahead. make tickets or design docs if you think you need them.” Continue the approved ANSI automation and use it to select missing tests.
+
+### What I did
+
+Reviewed revisions f180a1d, b8ff53d, 930a422 and 5802ad6. Published both reports in go-go-parc as 2f708b4 and fcece53. Retained each verified expression's syntactic heads from the existing registration walk. Joined them with the HyperSpec Map_Sym index and the final ledger. Added fixtures in lists.test.ts for every source form absent from that observation set.
+
+### Why
+
+Searching the primary test name misses constructs inside other tests. Searching arbitrary source text counts symbols inside quoted data. The existing registration walk already stops at QUOTE. A syntactic observation still does not prove execution of a branch.
+
+### What worked
+
+The 249 HEADS rows matched the verified ledger exactly. 65 of 97 source forms had hits. The 32 missing forms include all 16 four-level selectors. The new fixture assigns one unique result to each leaf, checks all ten ordinal accessors, and covers declaration, subtraction and type predicates in a separate function. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- checkpoint --here --base origin/main --suites cl/coverage,test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` passed 10/10 on 89696b9ed97a2d7a, including all 91 workspace cases per mode and the inventory.
+
+### What didn't work
+
+`git merge --no-edit origin/main` reported `error: The following untracked working tree files would be overwritten by merge:` for CTK-CL-003/sources/checkpoint.txt. Used cmp to confirm identical contents, preserved the old copy under checkpoint-original.txt and repeated the merge as 46c25cc. The CL-003 and live CL-005 receipts remain outside the staging set.
+
+### What I learned
+
+All 146 previously verified cases stayed verified. The 86 new direct observations and 17 helper-assisted observations include 73 in the cons chapter. One additional printed form compiled without source evidence. 21,579 remain blocked.
+
+### What was tricky to build
+
+The full ledger is keyed by registered test name. Do not add historical translations or the local selector fixtures to the number of ANSI observations. The direct and helper columns are disjoint within each operation. Different operations can share the same test.
+
+### What warrants a second pair of eyes
+
+The index records syntactic heads, including skipped branches. It should remain separate from a future execution profile. A missing head indicates a gap in this specific upstream selection.
+
+### What should be done in the future
+
+Continue the reference mappings for other languages under task i6ak. For Common Lisp, strings and characters now outnumber the remaining list-only candidates among original single-hint forms.
+
+### Code review instructions
+
+Open sources/cl-reference.md and follow VALUES, LET, LET*, CATCH, THROW and UNWIND-PROTECT to the corresponding HyperSpec chapters. Join the listed IDs back to CTK-CL-005/sources/inventory.tsv. The alternate spec root was the primary checkout, which holds the restored reference.
+
+### Technical details
+
+The first inventory-only request on 153b874ef8d24449 passed. Regenerated the cross-reference with `python3 ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/scripts/cl-reference.py /home/manuel/.cache/ctk-gate/gated/local-jobs/59aada-j4/log /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/13/CTK-CL-001--port-common-lisp-to-compiler-toolkit/sources/specs/HyperSpec`. The earlier two-host r5659 predates the selector cases. The new plan reaches only the app and typecheck.

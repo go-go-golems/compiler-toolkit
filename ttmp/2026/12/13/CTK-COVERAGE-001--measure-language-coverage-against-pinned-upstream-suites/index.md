@@ -20,7 +20,11 @@ WhenToUse: ""
 
 ## Overview
 
-Track each language profile against its semantic reference and pinned test corpus. The first [inventory](sources/ansi-registry.json) records 21,829 registered Common Lisp cases. The [direct source audit](../CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/sources/ansi-output.txt) now verifies 127 named expressions, including all 24 earlier translations. The inventory JSON counts the earlier translation experiment only.
+Track each language profile against its semantic reference and pinned test corpus. The first [inventory](sources/ansi-registry.json) records 21,829 registered Common Lisp cases. The initial [direct source audit](../CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/sources/ansi-output.txt) verified 127 named expressions, including all 24 earlier translations. The inventory JSON counts the earlier translation experiment only.
+
+The [full registry probe](../CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/index.md) verified 146 expressions. After [list support](../CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/index.md), 232 original bodies matched the independent oracle, 17 further bodies matched with specialized test helpers, one accepted printed form lacked source evidence and 21,579 were blocked. See [the complete table](../CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/sources/inventory.tsv) and [the source forms, HyperSpec and case IDs](sources/cl-reference.md). Earlier selections overlap these figures.
+
+The [JS discovery audit](sources/test262.md) explains the difference between 54,117 Test262 paths, the Ign selection and execution on the native path.
 
 The [Scheme dashboard](../../../../../apps/scheme/test/chibi/README.md) accounts for all 1,240 events across 18 sections of the pinned Chibi program. See the [whole-program verification](../CTK-SCHEME-005--implement-r7rs-small-scheme-through-the-complete-chibi-suite/sources/full.txt) for both checks modes.
 

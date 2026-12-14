@@ -1,10 +1,27 @@
 import { tk, type AnyBuilder, type AnyValue, type ValueOf, type Block, type BuilderOfIR, type ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { builtins, word } from './builtins.ts';
+import { builtins, word, type OpcodeDefs } from './builtins.ts';
 import { fail, type Block as Statements, type Expr, type FunctionDecl, type Token } from './parse.ts';
 import type { Checked, ObjectTree } from './check.ts';
 
+// Namespace op names because ORIGIN would shadow Builder.origin.
+// Derive builder arities from the same definitions used by the checker.
+const cancun = tk.fragment('Cancun').define<OpcodeDefs>(dialect => {
+  for (const [name, op] of builtins) {
+    const kind = 'evm.' + name;
+    const evaluate = op.evaluate;
+    dialect.op(kind, {
+      args: op.args, result: !!op.results, terminator: op.halt,
+      effect: evaluate ? undefined : 'evm',
+      eval: evaluate && (args => evaluate(...args)),
+    });
+    dialect.ops().get(kind).doc({ summary: name + ' (Cancun 0x' + op.opcode.toString(16).padStart(2, '0') + '), ' +
+        op.args + ' inputs, ' + op.results + ' outputs. ' +
+        (evaluate ? 'Pure word calculation.' : op.halt ? 'Ends the invocation.' : 'Keep in execution order.') });
+  }
+});
+
 export const ir = tk.ir('Yul words')
-  .use(tk.frag.edges)
+  .use(tk.frag.edges, cancun)
   .op('const', { attrs: { value: 'any' }, eval: (_, { value }) => value })
   .op('dataoffset', { attrs: { path: 'str' } })
   .op('datasize', { attrs: { path: 'str' } })
@@ -17,20 +34,6 @@ ir.ops().get('pick').doc({ summary: 'Project a word from a multi-result call.' }
 ir.ops().get('const').doc({ summary: 'One word, represented by a BigInt in [0, 2^256).' });
 for (const kind of ['dataoffset', 'datasize']) ir.ops().get(kind).doc({ summary: 'Object-relative ' + kind + ' relocation.' });
 
-// Namespace op names because ORIGIN would shadow Builder.origin.
-for (const [name, op] of builtins) {
-  const kind = 'evm.' + name;
-  const evaluate = op.evaluate;
-  ir.op(kind, {
-    args: op.args, result: !!op.results, terminator: op.halt,
-    effect: evaluate ? undefined : 'evm',
-    eval: evaluate && (args => evaluate(...args)),
-  });
-  ir.ops().get(kind).doc({ summary: name + ' (Cancun 0x' + op.opcode.toString(16).padStart(2, '0') + '), ' +
-      op.args + ' inputs, ' + op.results + ' outputs. ' +
-      (evaluate ? 'Pure word calculation.' : op.halt ? 'Ends the invocation.' : 'Keep in execution order.') });
-}
-
 export type Words = ModuleOf<typeof ir>;
 type Target = Block<any>;
 type Loop = { post: Target; exit: Target };
@@ -40,6 +43,7 @@ export function mapObjects<A, B>(tree: ObjectTree<A>, f: (code: A) => B): Object
 }
 
 function lowerFunction(c: Checked, b: BuilderOfIR<typeof ir>, params: AnyValue[], fn?: FunctionDecl) {
+  b.fn.meta.results = fn?.results.length ?? 0;
   const ssa = tk.std.ssaBuilder(b, {
     parameter: (b, block) => b.params(block, 1)[0],
     initial: b => b.const(0n),
@@ -161,10 +165,22 @@ function lowerFunction(c: Checked, b: BuilderOfIR<typeof ir>, params: AnyValue[]
 export function verify(m: Words): Words {
   m.apply(tk.std.verifySSA);
   for (const f of m.fns) for (const v of f.values()) {
+    const at = v.loc?.where ?? f.name;
     if (v.is('const') && (typeof v.value !== 'bigint' || v.value !== word(v.value)))
-      fail(v.loc?.where ?? f.name, 'constant must be an unsigned 256-bit word');
+      fail(at, 'constant must be an unsigned 256-bit word');
+    if (v.is('invoke')) {
+      const callee = m.fn(v.callee);
+      if (callee.params.length !== v.args.length || callee.meta.results !== v.count || callee.name === 'main')
+        fail(at, 'call signature mismatch for ' + v.callee);
+    }
+    if (v.is('pick')) {
+      const call = v.arg(0);
+      if (!call.is('invoke') || call.count < 2 || v.slot < 0 || v.slot >= call.count)
+        fail(at, 'invalid result projection');
+    }
+    if (v.is('ret') && v.args.length !== f.meta.results) fail(at, 'wrong result count in ' + f.name);
     for (const edge of v.edges)
-      if (edge.args.length !== edge.block.params.length) fail(f.name, 'wrong number of block arguments');
+      if (edge.args.length !== edge.block.params.length) fail(at, 'wrong number of block arguments');
   }
   return m;
 }

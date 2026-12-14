@@ -8,12 +8,24 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/evm/src/index.ts
+      Note: Demand graph and sealed pipelines
+    - Path: repo://apps/evm/src/ir.ts
+      Note: Word operations and block argument construction
+    - Path: repo://apps/evm/src/layout.ts
+      Note: Symbolic jumps and data layout
+    - Path: repo://apps/evm/src/stack.ts
+      Note: Stack layouts and internal calls
+    - Path: repo://apps/evm/test/compiler.test.ts
+      Note: Frontend and bounds checks
+    - Path: repo://apps/evm/test/execution.test.ts
+      Note: Executable bytecode checks
 ExternalSources: []
-Summary: "Frontend, word SSA, optimization, stack layout and focused validation."
+Summary: Frontend, word SSA, optimization, stack layout and focused validation.
 LastUpdated: 2026-12-14T15:09:48.897534532-05:00
-WhatFor: "Review implementation decisions and reproduce focused tests."
-WhenToUse: "When editing apps/evm."
+WhatFor: Review implementation decisions and reproduce focused tests.
+WhenToUse: When editing apps/evm.
 ---
 
 # Yul compiler implementation diary
@@ -173,3 +185,60 @@ Follow `src/index.ts` through `ir.ts`, `stack.ts` and `layout.ts` in apps/evm. R
 ### Technical details
 
 Code calls use `[caller prefix, reversed arguments, continuation]` at entry and leave `[caller prefix, declared results]` after return. There are no private guest memory offsets. All named objects have an independent address origin, and the listing uses absolute byte offsets in the finished artifact.
+
+## Step 4 — Exercise negative, boundary and upstream cases
+
+I added compile-time operation signatures from the Cancun catalogue and made the formatter run only on demand. I also added checks for internal call signatures and projections. These changes accompany targeted regressions from the coordinator's upstream comparison.
+
+### Prompt Context
+
+See Step 1. The compiler, CLI and first executable tests are in c11a360.
+
+### What I did
+
+Probed `tk.fragment().define` with a typed `evm.add` operation. Once this passed, applied the mechanism to the catalogue. Added positive and negative type checks, plan guard timing, hostile constant and call edits, liveness at DUP16 and beyond SWAP16, bounds for complete objects, nested syntax and static call depth. Verified the image and deployment limits independently against [EIP-170](https://eips.ethereum.org/EIPS/eip-170) and [EIP-3860](https://eips.ethereum.org/EIPS/eip-3860).
+
+Read the relevant cases in the coordinator's pinned Solidity v0.9.0 Yul corpus. Added tests for bad dot placement, reserved instruction names, unbalanced Unicode direction overrides inside comments, a function declared inside the post block of a loop nested in an outer initialization block, and differently encoded references to one data section.
+
+### Why
+
+A single catalogue already determines the operand counts at runtime. Deriving builder arities from the same entries makes misuse a TypeScript error too. The assembler's relocation limit determines the largest standalone experiment it can express. The deployment limits apply to different artifacts and the compiler has no reliable way to infer the intended use of each object.
+
+### What worked
+
+Every run here used the command in Step 1. Temporary probe f596478ef75723e3 passed the fragment signature and nesting tests. Tree 36bc8d204106b29f passed 21 tests in each mode plus typecheck. The full set on tree 9e4c8adfd49868a2 passed 27 tests in each mode plus typecheck in four seconds locally. Job 4bbe18-j2 reported these per-file durations in milliseconds.
+
+| Test file | Checks off | Checks on |
+| --- | ---: | ---: |
+| compiler.test.ts | 980.353334 | 2641.982109 |
+| execution.test.ts | 1094.377264 | 2543.327505 |
+
+### What didn't work
+
+I deliberately changed SUB's opcode from 0x03 to 0x01 with `sed -i "s/'sub', pure(0x03/'sub', pure(0x01/" apps/evm/src/builtins.ts`. The Step 1 command failed on tree 1b7c722649d282eb. Both checks modes reported 13 passed, 2 failed. The argument order test reported `9n !== 5n` and recursion reported `AssertionError [ERR_ASSERTION]: exceeded fixture instruction budget`. Typecheck still passed. I restored 0x03 immediately and checked the file diff was empty.
+
+The first upstream comparison identified frontend mismatches including `yulSyntaxTests/dot_trailing_function.yul`, `yulSyntaxTests/function_defined_in_init_nested_1.yul` and `yulOptimizerTests/disambiguator/string_as_hex_and_hex_as_string.yul`. The coordinator records the external command and complete results in its own log. The failures involved acceptance and rejection, and each has a focused regression.
+
+### What I learned
+
+Exactly 256 combined nested levels were sufficient to exercise the complete parser, binding and lowering path for separate object, block and call shapes. The next level raises a source diagnostic before descending. A simple chain of 1,023 nested calls fits on the EVM stack. One additional call overflows at the jump target push. The static bound sums caller prefixes on acyclic paths. Repeated recursive backedges must not be counted as independent nested frames when their actual dynamic depth depends on inputs.
+
+### What was tricky to build
+
+A loop context is owned by the innermost loop. A post block of an inner loop may contain function declarations even when the complete inner loop occurs in an outer initialization. Hex-encoded names accepted as data references must decode to the same bytes as quoted and escaped names. Object and data declarations retain the quoted-name syntax.
+
+### What warrants a second pair of eyes
+
+Review the compiler's typed builder signatures and the instructions attached to the lazy listing. At the resource boundary, the compiler supports bounded syntax, conventional Cancun stack manipulations and PUSH2 symbolic references. Fully dynamic recursion and forwarded gas remain execution constraints.
+
+### What should be done in the future
+
+The coordinator owns the final upstream, differential and cross-architecture requests. Extend beyond the current domain only with explicit handling for code linking, immutable patch sites or safe memory reservation.
+
+### Code review instructions
+
+Read the three callers and domain limits in apps/evm/README.md. Reproduce the scoped checks using the Step 1 command. The Gate workspace line tracks one test per declared behavior and the two checks modes for x64 and arm64.
+
+### Technical details
+
+A maximal 65,535-byte image, consisting of STOP and 65,534 data bytes, assembles. Adding one byte fails. A live value at depth 16 can be duplicated. Demanding DUP17 or SWAP17 produces a source-located error. The bytecode path performs no textual listing formatting.

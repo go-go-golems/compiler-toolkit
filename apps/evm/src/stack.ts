@@ -145,10 +145,11 @@ export function schedule(m: Words): Instruction[] {
       stack = block === fn.entry ? [...fn.params].reverse() : incoming(block, block.params);
       if (!entry && block === fn.entry) stack.push(continuation);
       height(stack.length);
-      if (!entry || block !== fn.entry) label(target(block));
       // Count a successor's live-ins as uses at the edge, even if a value
       // crosses this block without appearing as an explicit operand.
       const vs = block.values().filter(v => v.kind !== 'arg' && v.kind !== 'pick');
+      at = vs[0].loc?.where ?? fn.name;
+      if (!entry || block !== fn.entry) label(target(block));
       const last = new Map<Slot, number>();
       vs.forEach((v, i) => v.args.forEach(a => last.set(a, i)));
       const term = block.terminator!;
@@ -176,6 +177,7 @@ export function schedule(m: Words): Instruction[] {
           if (v.kind === 'const') push(v.attrs.value);
           else if (v.kind === 'datasize' || v.kind === 'dataoffset') push({ kind: v.kind, target: v.attrs.path });
           else {
+            if (!v.kind.startsWith('evm.')) fail(at, 'cannot emit ' + v.kind);
             const op = v.kind.slice('evm.'.length);
             const builtin = builtins.get(op) ?? fail(at, 'cannot emit ' + v.kind);
             emit(op === 'datacopy' ? 'CODECOPY' : op.toUpperCase(), builtin.opcode);
@@ -190,12 +192,15 @@ export function schedule(m: Words): Instruction[] {
   // Accumulate the caller prefix on static call paths. Recursive backedges
   // have a dynamic depth, which remains subject to the VM's stack bound.
   const calls = tk.view.graph({ nodes: [...pending], entry: 'main', succ: n => frames.get(n)!.calls.map(c => c.target) });
+  const done = new Set<string>();
   for (const n of tk.std.depthFirst(calls).postorder) {
     const f = frames.get(n)!;
     for (const c of f.calls) {
+      if (!done.has(c.target)) continue;
       f.peak = Math.max(f.peak, c.base + frames.get(c.target)!.peak);
       if (f.peak > STACK_LIMIT) fail(c.at, 'call stack exceeds 1024 words');
     }
+    done.add(n);
   }
   return code;
 }

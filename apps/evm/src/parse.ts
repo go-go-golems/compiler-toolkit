@@ -23,6 +23,8 @@ export function fail(at: string, message: string): never {
 
 export const STACK_LIMIT = 1024;
 export const IMAGE_LIMIT = 0xffff; // All symbolic addresses and lengths fit PUSH2.
+// Measured through the complete compiler for nested calls, blocks and objects.
+const NESTING_LIMIT = 256;
 const reserved = new Set('let function if switch case default for break continue leave true false'.split(' '));
 const escapes = new Map([['n', 10], ['r', 13], ['t', 9], ['"', 34], ["'", 39], ['\\', 92]]);
 
@@ -45,6 +47,21 @@ function lexer(source: string) {
       value = 16 * value + parseInt(take(), 16);
     }
     return value;
+  }
+  function comment(block: boolean) {
+    const at = location();
+    pos += 2;
+    let directions = 0;
+    while (pos < source.length && (block ? !source.startsWith('*/', pos) : !/[\n\r]/.test(source[pos]))) {
+      const ch = take();
+      if (/[\u202a\u202b\u202d\u202e]/.test(ch)) directions++;
+      if (ch === '\u202c' && --directions < 0) fail(at, 'unmatched Unicode direction override in comment');
+    }
+    if (directions) fail(at, 'unclosed Unicode direction override in comment');
+    if (block) {
+      if (pos === source.length) fail(at, 'unterminated comment');
+      pos += 2;
+    }
   }
   function string(hex: boolean, at: string) {
     const quote = take(), bytes: number[] = [];
@@ -75,15 +92,9 @@ function lexer(source: string) {
   return (): Token => {
     while (pos < source.length) {
       if (/\s/.test(source[pos])) take();
-      else if (source.startsWith('//', pos)) {
-        while (pos < source.length && !/[\n\r]/.test(source[pos])) take();
-      } else if (source.startsWith('/*', pos)) {
-        const at = location();
-        pos += 2;
-        while (pos < source.length && !source.startsWith('*/', pos)) take();
-        if (pos === source.length) fail(at, 'unterminated comment');
-        pos += 2;
-      } else break;
+      else if (source.startsWith('//', pos)) comment(false);
+      else if (source.startsWith('/*', pos)) comment(true);
+      else break;
     }
     const begin = pos, at = location();
     if (pos === source.length) return { text: '', at };
@@ -99,8 +110,8 @@ function lexer(source: string) {
   };
 }
 
-export function stringName(t: Token): string {
-  if (!t.bytes || t.text.startsWith('hex')) fail(t.at, 'expected a quoted name');
+export function stringName(t: Token, allowHex = false): string {
+  if (!t.bytes || (!allowHex && t.text.startsWith('hex'))) fail(t.at, 'expected a quoted name');
   try {
     const name = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(t.bytes);
     return name || fail(t.at, 'empty object or data name');
@@ -146,7 +157,7 @@ export function parse(source: string): YulObject {
   }
   function nested<T>(f: () => T): T {
     // Bound recursion across objects, blocks and calls before descent.
-    if (++depth > STACK_LIMIT / 4) fail(t.at, 'Yul nesting exceeds 256 levels');
+    if (++depth > NESTING_LIMIT) fail(t.at, 'Yul nesting exceeds ' + NESTING_LIMIT + ' levels');
     const result = f();
     depth--;
     return result;
@@ -154,6 +165,7 @@ export function parse(source: string): YulObject {
   function name() {
     if (!/^[a-zA-Z_$][\w$.]*$/.test(t.text) || reserved.has(t.text))
       fail(t.at, 'expected an identifier, got ' + (t.text || 'end of input'));
+    if (t.text.endsWith('.') || t.text.includes('..')) fail(t.at, 'invalid dotted identifier ' + t.text);
     return advance();
   }
   function list<T>(read: () => T): T[] {
@@ -202,7 +214,10 @@ export function parse(source: string): YulObject {
     const value = expression();
     if (value.kind !== 'read') return { kind: 'expr', token, value };
     const targets = [token];
-    while (accept(',')) targets.push(name());
+    while (accept(',')) {
+      if (targets.length === STACK_LIMIT) fail(t.at, 'more items than EVM stack slots');
+      targets.push(name());
+    }
     need(':=');
     return { kind: 'assign', token, targets, value: expression() };
   }

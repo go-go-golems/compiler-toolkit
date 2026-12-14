@@ -223,3 +223,15 @@ test('CLI accepts Yul on stdin and reports syntax errors at source positions', (
   assert.match(cli(src, '--listing', '--baseline').stdout, /ADD/);
   assert.match(cli('{\n foo() }').stderr, /2:2.*foo/);
 });
+
+test('hex, escaped and quoted names address identical data', () => {
+  const src = String.raw`object "Root" {
+    code {
+      datacopy(0, dataoffset(hex"4142"), datasize("\x41B"))
+      datacopy(1, dataoffset("\u0041B"), datasize("AB"))
+      return(0, 2)
+    }
+    data "AB" hex"7e"
+  }`;
+  for (const code of variants(src)) assert.equal(read(run(code).data), 0x7e7en);
+});

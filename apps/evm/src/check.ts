@@ -13,6 +13,8 @@ export type Checked = {
 };
 
 const special = new Set(['dataoffset', 'datasize', 'memoryguard', 'loadimmutable', 'setimmutable', 'linkersymbol']);
+// Stack manipulation and computed jumps have no source-level function.
+const machineOnly = /^(pc|jump|jumpi|jumpdest|push([0-9]|[12][0-9]|3[0-2])|(dup|swap)([1-9]|1[0-6]))$/;
 type Context = { fn?: FunctionDecl; loop?: boolean; init?: boolean };
 type Binding = { id: number; owner?: FunctionDecl } | { key: string; fn: FunctionDecl };
 type Scope = Map<string, Binding>;
@@ -39,7 +41,7 @@ export function check(object: YulObject): ObjectTree<Checked> {
 
   function declare(scope: Scope, t: Token, binding: Binding) {
     if (scope.has(t.text)) fail(t.at, 'duplicate declaration or shadowing of ' + t.text);
-    if (builtins.has(t.text) || special.has(t.text) || t.text.startsWith('verbatim'))
+    if (builtins.has(t.text) || special.has(t.text) || machineOnly.test(t.text) || t.text.startsWith('verbatim'))
       fail(t.at, 'reserved builtin name ' + t.text);
     scope.set(t.text, binding);
     if ('id' in binding) variables.set(t, binding.id);
@@ -67,7 +69,7 @@ export function check(object: YulObject): ObjectTree<Checked> {
           // No private memory is reserved. The Yul promise therefore returns its argument.
           words.set(t, literal(arg));
         } else {
-          const path = stringName(arg);
+          const path = stringName(arg, true);
           if (path !== name && !paths.has(path)) fail(arg.at, 'unknown object or data ' + path);
           references.set(t, path);
         }
@@ -138,8 +140,8 @@ export function check(object: YulObject): ObjectTree<Checked> {
           const loop = new Map(scope);
           block(loop, { ...ctx, init: true, loop: false }, s.init);
           expr(loop, ctx, s.condition);
-          block(new Map(loop), { ...ctx, loop: false }, s.post);
-          block(new Map(loop), { ...ctx, loop: true }, s.body);
+          block(new Map(loop), { fn: ctx.fn }, s.post);
+          block(new Map(loop), { fn: ctx.fn, loop: true }, s.body);
           break;
         }
         case 'continue':

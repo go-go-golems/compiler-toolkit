@@ -87,4 +87,4 @@ test('Mid is cached by plan and rebuilt after shape and schedule edits', () => {
   assert.equal(g.runs('mid'),3);
   assert.equal(g.runs('domain'),2);
   assert.equal(g.get('plan').groups.length,1);
-}
+});

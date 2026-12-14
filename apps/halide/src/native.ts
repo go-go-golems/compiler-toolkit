@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import { NATIVE_DIR } from '@go-go-golems/ctk-run/instance';
 import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
+import { area } from './algorithm.ts';
 import { lower } from './mid.ts';
 import type { Plan } from './plan.ts';
 
@@ -12,10 +13,9 @@ import type { Plan } from './plan.ts';
 export function nativeSession(plan: Plan, program: MidProgram = lower(plan)) {
   const { input, output } = plan.bounds;
   const Output = plan.algorithm.output;
-  const pixels = (r: typeof input) => (r.x1 - r.x0) * (r.y1 - r.y0);
-  const outputBytes = pixels(output) * Output.BYTES_PER_ELEMENT;
+  const outputBytes = area(output) * Output.BYTES_PER_ELEMENT;
   // runNative in packages/run/src/run/native.ts sets spawnSync's maxBuffer.
-  if (outputBytes > 1 << 28) throw new RangeError('image exceeds the native host output limit');
+  if (outputBytes > (1 << 28)) throw new RangeError('image exceeds the native host output limit');
 
   const host = buildWasiHost(NATIVE_DIR);
   const dir = mkdtempSync(join(tmpdir(), 'ctk-image-'));
@@ -29,7 +29,7 @@ export function nativeSession(plan: Plan, program: MidProgram = lower(plan)) {
   }
 
   function run(bytes: Uint8Array) {
-    if (!(bytes instanceof Uint8Array) || bytes.length !== pixels(input)) {
+    if (!(bytes instanceof Uint8Array) || bytes.length !== area(input)) {
       throw new RangeError('expected one byte per input pixel');
     }
     const { code, stdout, stderr, signal } = runNative(host, so, ['filter'], { stdin: bytes });

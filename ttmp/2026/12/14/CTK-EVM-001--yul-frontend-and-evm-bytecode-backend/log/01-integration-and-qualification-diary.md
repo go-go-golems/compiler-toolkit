@@ -71,3 +71,53 @@ Read scripts/01-tools.mjs, gate/84-evm-tools.ts and the recorded results. The sm
 ### Technical details
 
 Verified solc SHA-256 6e88607e4b42b2bf5094d2e4722c2b0f00da68221887f2a65ceaec6e68e1e08c. The local Go build produced 12b9be376e6f05d11a477fec7a5dd4f1ee2976870fcf3978d48d3259de030e91. Only the Solidity digest is an upstream release checksum.
+
+## Step 2 — Check the delivery and generate an independent compiler input
+
+Commit `2c26fe0` contains the guide. The PDF upload succeeded and `remarquee cloud ls /ai/2026/12/14/CTK-EVM-001 --long --non-interactive` listed the file. The implementation agent received the guide and owns the app. I own the external checks.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The follow-up request was “12make sure to do solid coverage.”
+
+### What I did
+
+Used `CTK_THIRD_PARTY=/tmp/ctk-evm-001-tools npm run -s gate -- test --here --base ac318f2 --suites task/evm-reference` to compile Counter.sol and recompile its generated IR as strict Yul. Saved both listings, trimming only whitespace on the boundaries and line ends.
+
+### Why
+
+Generated functions, ABI dispatch and object offsets exercise cases a hand-written input could miss. A separate Geth probe established what a successful result, revert, invalid instruction and storage update look like.
+
+### What worked
+
+Gate passed. The Solidity method identifier was `b20eb4c4`. A creation run returned executable bytes. Geth reported 20,681 gas used on that creation.
+
+### What didn't work
+
+The reference job succeeded. A misleading observation in `evm run --gas 1000000 --input '' --statdump --dump fe` was process status 0 with `error: invalid opcode: INVALID` on stdout. The comparison must parse the execution outcome.
+
+### What I learned
+
+Storage maps omit absent slots. The account also contains the code and code hash, so the account root cannot be a correctness comparison across compilers.
+
+### What was tricky to build
+
+An empty return can accompany success or revert. Testing hex data alone would miss a real difference.
+
+### What warrants a second pair of eyes
+
+Check that each call runs with fresh state. Deployment code is executed in a separate invocation in the chosen fixtures, which have no constructor state.
+
+### What should be done in the future
+
+Add independent expected answers and a boundary matrix, then run both plans through the same execution checks.
+
+### Code review instructions
+
+Inspect `scripts/02-reference.mjs`, `scripts/03-generated.mjs`, `scripts/Counter.sol` and the two Yul listings in `sources/`. Compare `gate/85-evm-reference.ts` with the initial tool probe.
+
+### Technical details
+
+The reference compiler is configured for Cancun, with viaIR and metadata CBOR disabled for the Solidity input. The first gas limit was a provisional probe. The qualification script will bind its limit to a documented execution budget.

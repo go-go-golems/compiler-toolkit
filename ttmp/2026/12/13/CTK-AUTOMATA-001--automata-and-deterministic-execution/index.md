@@ -20,7 +20,7 @@ WhenToUse: "Before implementing or reviewing this study."
 
 Can a labeled transition system use toolkit graph algorithms without losing its alphabet?
 
-Start with [Compiling regular languages to state machines](./design-doc/01-compiling-regular-languages-to-state-machines.md). The research design is ready for implementation. Exchanging transition labels preserved reverse postorder [0,1,2] but reversed the answers for ab and ba.
+Start with [Compiling regular languages to state machines](./design-doc/01-compiling-regular-languages-to-state-machines.md). The [automata workspace](../../../../../apps/automata/README.md) passed Gate r5580 on both architectures. Exchanging transition labels preserved reverse postorder [0,1,2] but reversed the answers for ab and ba.
 
 ## Parent research program
 
@@ -28,6 +28,7 @@ Start with [Compiling regular languages to state machines](./design-doc/01-compi
 
 ## Working material
 
+- [Implementation diary](log/02-implementation-diary.md)
 - [Reading notes](sources/01-reading.md) and [probe output](sources/probe.txt)
 - [Reproducible experiment](scripts/01-probe.mjs)
 - [Research diary](log/01-research-diary.md)

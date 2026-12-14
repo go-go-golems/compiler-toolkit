@@ -20,7 +20,7 @@ WhenToUse: "Before implementing or reviewing this study."
 
 What changes when only the lifetime and placement of a producer change?
 
-Start with [Scheduling a two stage image pipeline](./design-doc/01-scheduling-a-two-stage-image-pipeline.md). The research design is ready for implementation. Inline, root and strip produced 27, 15 and 21 modeled evaluations. The checked domain was computed once for three plans.
+Start with [Scheduling a two stage image pipeline](./design-doc/01-scheduling-a-two-stage-image-pipeline.md). The [image workspace](../../../../../apps/halide/README.md) passed Gate r5601 on both architectures. Inline, root and strip produced 27, 15 and 21 modeled evaluations. The checked domain was computed once for three plans.
 
 ## Parent research program
 
@@ -28,6 +28,7 @@ Start with [Scheduling a two stage image pipeline](./design-doc/01-scheduling-a-
 
 ## Working material
 
+- [Implementation diary](log/02-implementation-diary.md)
 - [Reading notes](sources/01-reading.md) and [probe output](sources/probe.txt)
 - [Reproducible experiment](scripts/01-probe.mjs)
 - [Research diary](log/01-research-diary.md)

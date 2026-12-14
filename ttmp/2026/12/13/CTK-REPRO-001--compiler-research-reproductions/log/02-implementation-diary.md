@@ -122,3 +122,55 @@ Run `node --conditions=ctk-source ttmp/2026/12/13/CTK-REPRO-001--compiler-resear
 ### Technical details
 
 Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.
+
+## Step 3 — Separate local timing failures from semantic checks
+
+I merged documentation through 64fa475 and checked all six tickets. The combined parent experiment is in 47d9de7.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Compiler research reproductions and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Merged 3dfb0b1, 523e1de and 070285a. Inspected the 70-demand full checkpoint plan and submitted `npm run -s gate -- checkpoint --base 532e962 --suites test/apps/automata,typecheck/apps/automata,test/apps/egraph,typecheck/apps/egraph,test/apps/halide,typecheck/apps/halide,test/apps/minikanren,typecheck/apps/minikanren,test/apps/scheme,typecheck/apps/scheme,test/tools/gate,typecheck/tools/gate` as r5663. Kept the unrestricted working test r5606. Checked the report against scripts and measured data.
+
+### Why
+
+The additional applications change workspace discovery. The full test exercises unrelated dependencies, while the focused checkpoint covers every changed application and Gate.
+
+### What worked
+
+The isolated rerun `npm run -s gate -- test --base 532e962 --suites test/tools/gate --here` passed 29 of 29 items with 285 tests passing and five skipped. All five applications and all six typechecks passed in the combined local request. Six diagrams parsed with Mermaid and all six docmgr doctor checks passed.
+
+### What didn’t work
+
+`npm run -s gate -- test --base 532e962 --suites test/apps/automata,typecheck/apps/automata,test/apps/egraph,typecheck/apps/egraph,test/apps/halide,typecheck/apps/halide,test/apps/minikanren,typecheck/apps/minikanren,test/apps/scheme,typecheck/apps/scheme,test/tools/gate,typecheck/tools/gate --here` ended with 53 passes and two failures. The exact assertions were `AssertionError [ERR_ASSERTION]: cpu 920 ms` at remote.test.ts:294 and `AssertionError [ERR_ASSERTION]: 1296 ms` at scheduler.test.ts:638. No threshold changed. The first `npm run -s gate -- plan checkpoint --base 532e962` failed with `error: unable to create temporary file: Read-only file system` while indexing a snapshot. Retrying with repository access worked. `npm install --prefix /tmp/ctk-repro-md --offline --no-fund --no-audit --ignore-scripts mermaid@11.17.2 jsdom@24.1.3` returned `npm error code ENOTCACHED`. I removed --offline in the scratch directory.
+
+### What I learned
+
+The shared Arm job j5608 waited 852,142 ms for 776 ms of execution. The measurements of queue time explain a long feedback interval without implicating the automata implementation.
+
+### What was tricky to build
+
+One physical job can serve several requests. The ledger query retains the job ID to expose duplicates.
+
+### What warrants a second pair of eyes
+
+The measurement table in section 6 counts 11 inputs where the input cost exceeds extraction. Check the TSV by tab-separated fields.
+
+### What should be done in the future
+
+Inspect the complete ledger before publication.
+
+### Code review instructions
+
+Start with scripts/04-replay.mjs, scripts/05-diagrams.mjs and scripts/06-jobs.sql. The report is under reference/.
+
+### Technical details
+
+Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.

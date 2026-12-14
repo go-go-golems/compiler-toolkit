@@ -5,7 +5,7 @@
 - [x] Inspect the public API and the existing implementation at 5490a1b.
 - [x] Record a focused probe and primary source notes.
 - [x] Prepare the intern guide and both matrices.
-- [ ] Validate the ticket and deliver the guide to reMarkable.
+- [x] Validate the ticket and deliver the guide to reMarkable.
 
 ## Implementation and evaluation
 

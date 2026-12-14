@@ -1,0 +1,6 @@
+PASS  test ctk-repro/halide (r5601) on tree e478ec41d5b7a544 after 17:05: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/halide,typecheck/apps/halide: part of test's plan
+  (judged by the expectations it was submitted with, config ae075d60ca30; this checkout is tree d4eb241a4501380f)
+pass  test/apps/halide @x64                uu        checks-off 4, checks-on 4
+pass  test/apps/halide @arm64              bling     checks-off 4, checks-on 4
+pass  typecheck/apps/halide @x64           uu        ok 1

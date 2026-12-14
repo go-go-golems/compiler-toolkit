@@ -120,3 +120,51 @@ Read design-doc/01 and sources/upload.txt. Probe evidence is in sources/trace.js
 ### Technical details
 
 The documentation captures the audited 3963806 baseline before compiler changes.
+
+## Step 3. Extend the base library and stop at the shortest list
+
+Guide commit 9ad7667 preceded the first implementation. This stage works entirely through derived procedures in library.ts.
+
+### Prompt Context
+
+“Then, implement, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)”
+
+### What I did
+
+Added variadic equality for symbols and Booleans, make-list and list-set!, optional predicates for member and assoc and termination across all lists supplied to map and for-each.
+
+### Why
+
+These operations already have the primitives they need. A check for an empty element in the remaining cursor list runs before taking any further heads.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` yielded 276 matches, 8 failures, 953 rejected and 3 unverified. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 50 tests per mode and typecheck.
+
+### What didn't work
+
+The initial traps at 1180 and 1695 were caused by fixed arity and looking only at the first cursor. The prior `unbound identifier make-list` at 1754 now reaches `unbound identifier vector-for-each`.
+
+### What I learned
+
+Exactly 13 more assertions passed with no lost matches. The memberships and association operations return the original tail or pair.
+
+### What was tricky to build
+
+Avoid applying map recursively to its own one-list helper. Keep the single-list path and check additional cursors before projecting them.
+
+### What warrants a second pair of eyes
+
+Check comparator argument order and termination with the finite list last.
+
+### What should be done in the future
+
+Address the macro and arithmetic failures next.
+
+### Code review instructions
+
+Inspect data.test.ts and the 14 changed TSV rows. See sources/lists.txt and lists-tests.txt.
+
+### Technical details
+
+Survey job 474617-j2 and test job 6fc8af-j2. No test corpus or expected values changed.

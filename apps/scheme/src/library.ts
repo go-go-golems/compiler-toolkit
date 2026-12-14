@@ -9,16 +9,23 @@ export const library = new Map<string, string>([
     (let loop ((xs lists))
       (cond ((null? xs) '()) ((null? (cdr xs)) (car xs))
             (else (join (car xs) (loop (cdr xs)))))))`],
+  ['make-list', `(lambda (count . fill)
+    (let ((item (if (null? fill) #f (car fill))))
+      (let loop ((n count) (xs '()))
+        (if (= n 0) xs (loop (- n 1) (cons item xs))))))`],
+  ['list-set!', '(lambda (xs i value) (set-car! (list-tail xs i) value))'],
   ['list-copy', `(lambda (xs)
     (if (pair? xs) (cons (car xs) (list-copy (cdr xs))) xs))`],
   ['map', `(lambda (f xs . more)
     (cond ((null? xs) '())
           ((null? more) (cons (f (car xs)) (map f (cdr xs))))
+          ((memq '() more) '())
           (else (cons (apply f (car xs) (map car more))
                       (apply map f (cdr xs) (map cdr more))))))`],
   ['for-each', `(lambda (f xs . more)
     (cond ((null? xs) #f)
           ((null? more) (f (car xs)) (for-each f (cdr xs)))
+          ((memq '() more) #f)
           (else (apply f (car xs) (map car more))
                 (apply for-each f (cdr xs) (map cdr more)))))`],
   ['list-tail', '(lambda (xs i) (if (= i 0) xs (list-tail (cdr xs) (- i 1))))'],
@@ -38,10 +45,28 @@ export const library = new Map<string, string>([
   ['expt', '(lambda (b n) (cond ((= n 0) 1) ((< n 0) (/ 1 (expt b (- n)))) ((even? n) (let ((x (expt b (quotient n 2)))) (* x x))) (else (* b (expt b (- n 1))))))'],
 ]);
 
-for (const [suffix, test] of [['q', 'eq?'], ['v', 'eqv?'], ['ber', 'equal?']]) {
+// Boolean immediates and interned symbols both compare by identity.
+for (const name of ['boolean=?', 'symbol=?'])
+  library.set(name, `(lambda (a b . rest)
+    (and (eq? a b)
+         (let loop ((xs rest))
+           (or (null? xs) (and (eq? a (car xs)) (loop (cdr xs)))))))`);
+
+for (const name of ['member', 'assoc']) {
+  const key = name === 'member' ? '(car xs)' : '(caar xs)';
+  const found = name === 'member' ? 'xs' : '(car xs)';
+  library.set(name, `(lambda (x items . optional)
+    (let ((same? (if (null? optional) equal? (car optional))))
+      (let loop ((xs items))
+        (cond ((null? xs) #f)
+              ((same? x ${key}) ${found})
+              (else (loop (cdr xs)))))))`);
+}
+
+for (const [suffix, test] of [['q', 'eq?'], ['v', 'eqv?']]) {
   const name = 'mem' + suffix;
   library.set(name, `(lambda (x xs) (cond ((null? xs) #f) ((${test} x (car xs)) xs) (else (${name} x (cdr xs)))))`);
-  const assoc = suffix === 'ber' ? 'assoc' : 'ass' + suffix;
+  const assoc = 'ass' + suffix;
   library.set(assoc, `(lambda (x xs) (cond ((null? xs) #f) ((${test} x (caar xs)) (car xs)) (else (${assoc} x (cdr xs)))))`);
 }
 

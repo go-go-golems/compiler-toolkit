@@ -402,11 +402,11 @@ id	section	status	detail
 1085.1	6.3	pass	-
 1086.1	6.3	pass	-
 1087.1	6.3	pass	-
-1089.1	6.3	unsupported	unbound identifier boolean=?
-1090.1	6.3	unsupported	unbound identifier boolean=?
-1091.1	6.3	unsupported	unbound identifier boolean=?
-1092.1	6.3	unsupported	unbound identifier boolean=?
-1093.1	6.3	unsupported	unbound identifier boolean=?
+1089.1	6.3	pass	-
+1090.1	6.3	pass	-
+1091.1	6.3	pass	-
+1092.1	6.3	pass	-
+1093.1	6.3	pass	-
 1099.1	6.4	unsupported	unbound identifier values
 1099.2	6.4	unsupported	unbound identifier values
 1099.3	6.4	unsupported	unbound identifier values
@@ -431,7 +431,7 @@ id	section	status	detail
 1130.1	6.4	pass	-
 1131.1	6.4	pass	-
 1132.1	6.4	pass	-
-1134.1	6.4	unsupported	unbound identifier make-list
+1134.1	6.4	pass	-
 1136.1	6.4	pass	-
 1137.1	6.4	pass	-
 1139.1	6.4	pass	-
@@ -447,7 +447,7 @@ id	section	status	detail
 1153.1	6.4	pass	-
 1155.1	6.4	pass	-
 1156.1	6.4	unsupported	unbound identifier exact
-1159.1	6.4	unsupported	unbound identifier list-set!
+1159.1	6.4	pass	-
 1164.1	6.4	pass	-
 1165.1	6.4	pass	-
 1166.1	6.4	pass	-
@@ -460,7 +460,7 @@ id	section	status	detail
 1172.3	6.4	pass	-
 1178.1	6.4	pass	-
 1179.1	6.4	pass	-
-1180.1	6.4	fail	unreachable
+1180.1	6.4	pass	-
 1181.1	6.4	pass	-
 1183.1	6.4	pass	-
 1184.1	6.4	pass	-
@@ -478,10 +478,10 @@ id	section	status	detail
 1203.1	6.5	pass	-
 1204.1	6.5	pass	-
 1205.1	6.5	pass	-
-1207.1	6.5	unsupported	unbound identifier symbol=?
-1208.1	6.5	unsupported	unbound identifier symbol=?
-1209.1	6.5	unsupported	unbound identifier symbol=?
-1210.1	6.5	unsupported	unbound identifier symbol=?
+1207.1	6.5	pass	-
+1208.1	6.5	pass	-
+1209.1	6.5	pass	-
+1210.1	6.5	pass	-
 1212.1	6.5	pass	-
 1214.1	6.5	pass	-
 1215.1	6.5	pass	-
@@ -796,7 +796,7 @@ id	section	status	detail
 1682.1	6.10	pass	-
 1684.1	6.10	pass	-
 1686.1	6.10	pass	-
-1695.1	6.10	fail	unreachable
+1695.1	6.10	pass	-
 1701.1	6.10	unsupported	unbound identifier string-map
 1703.1	6.10	unsupported	unbound identifier string-map
 1708.1	6.10	unsupported	unbound identifier string-map
@@ -807,7 +807,7 @@ id	section	status	detail
 1732.1	6.10	unsupported	unbound identifier make-vector
 1739.1	6.10	pass	-
 1747.1	6.10	unsupported	unbound identifier string-for-each
-1754.1	6.10	unsupported	unbound identifier make-list
+1754.1	6.10	unsupported	unbound identifier vector-for-each
 1760.1	6.10	unsupported	unbound identifier call-with-current-continuation
 1779.1	6.10	unsupported	unbound identifier call-with-current-continuation
 1781.1	6.10	unsupported	unbound identifier call-with-current-continuation

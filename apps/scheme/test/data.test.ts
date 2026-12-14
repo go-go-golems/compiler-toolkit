@@ -79,3 +79,25 @@ test('variadic library calls and rest bindings preserve operand order and freshn
     '(1 2 3 4 5)');
   assert.equal(run("(let ((x (list 1 2 3))) (set-cdr! (cddr x) x) (list? x))"), false);
 });
+
+test('Boolean and symbol comparisons accept multiple arguments as procedures', () => {
+  assert.equal(run("(apply boolean=? '(#f #f #f))"), true);
+  assert.equal(run("(apply symbol=? '(a a b))"), false);
+  assert.equal(run("(let ((eq? #f)) (symbol=? 'a (string->symbol \"a\") 'a))"), true);
+});
+
+test('list searches accept a key-first comparator and return existing list structure', () => {
+  assert.equal(run("(member 3 '(1 2 4 5) <)"), '(4 5)');
+  assert.equal(run("(let ((l '((1 a) (2 b)))) (eq? (cadr l) (assoc 2.0 l =)))"), true);
+  assert.equal(run("(let ((l (make-list 3 'a))) (list-set! l 1 'b) l)"), '(a b a)');
+  assert.equal(run('(length (make-list 0))'), 0);
+});
+
+test('map and for-each stop before reading past any exhausted list', () => {
+  assert.equal(run("(map + '(1 2) '(3) '(4 5))"), '(8)');
+  assert.equal(run("(map + '() '(1 2))"), '()');
+  assert.equal(run(`(let ((xs (list 2)) (n 0))
+    (set-cdr! xs xs)
+    (for-each (lambda (x y) (set! n (+ n (* x y)))) xs '(1 2 3))
+    n)`), 12);
+});

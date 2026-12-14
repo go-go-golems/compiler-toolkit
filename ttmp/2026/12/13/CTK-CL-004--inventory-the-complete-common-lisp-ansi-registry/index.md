@@ -19,3 +19,5 @@ WhenToUse: "Running or extending the full pinned inventory."
 # Inventory the complete Common Lisp ANSI registry
 
 The [design](design-doc/01-classifying-registered-bodies-and-original-ansi-expressions.md) defines the inventory population and evidence rules. Review the [diary](log/01-ansi-inventory-diary.md), [tasks](tasks.md) and [changelog](changelog.md) before resuming. This ticket uses the [existing registry](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/scripts/registry.lisp) and the [source compiler](../../../../../apps/common-lisp/README.md).
+
+The [technical report](reference/01-measuring-common-lisp-source-coverage-across-the-ansi-registry.md) explains the method and includes replay commands. See [summary](sources/summary.json), [name-by-name inventory](sources/inventory.tsv) and [checkpoint](sources/inventory-checkpoint.txt). CTK-CL-005 extends list operations after the measured baseline at `f180a1d`.

@@ -166,3 +166,51 @@ Read 02-register.lisp before 01-inventory.mjs. Compare the per-case headings aga
 ### Technical details
 
 Checkpoint job 625ab3-j2 produced 21,829 unique records plus the TSV header. The old ticket and shared registry were read-only inputs.
+
+## Step 4. Publish the measured priority
+
+Commit `f180a1d` contains the verified corpus, scripts and evidence. The report turns those observations into a scoped follow-up.
+
+### Prompt Context
+
+See step 1 and the request for a textbook-style project report.
+
+### What I did
+
+Documented the denominator, trusted registration boundary, source matching, observation protocol, negative control and comparison of overlapping families.
+
+### Why
+
+The candidate count is meaningful only when language, harness and comparison support are assessed independently.
+
+### What worked
+
+`docmgr doctor --ticket CTK-CL-004 --stale-after 30` reported all checks passed.
+
+### What didn't work
+
+No additional validation failures.
+
+### What I learned
+
+Lists occur among 7,432 blocked originals. In 372 originals no other tagged family was present. Strings follow with 348 single-family originals.
+
+### What was tricky to build
+
+The summary distinguishes helpers with missing signatures from groups like SIGNALS-ERROR requiring actual conditions.
+
+### What warrants a second pair of eyes
+
+Review name-by-name transitions when the compiler gains representation changes.
+
+### What should be done in the future
+
+Start CTK-CL-005. Keep earlier tables intact.
+
+### Code review instructions
+
+Follow the report replay commands from the recorded commit. Inspect the named TSV and summary JSON.
+
+### Technical details
+
+The coordinator publishes the technical report to the vault and owns integration.

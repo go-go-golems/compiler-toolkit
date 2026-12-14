@@ -176,3 +176,51 @@ Follow the commands in the [ticket index](../index.md#compilation-experiment) fo
 ### Technical details
 
 Local Gate used the repository's linked sources. The timing run needs uu access, the named ticket configuration and no competing timing override in the worktree.
+
+## Step 4 — Measure column selection on uu
+
+The integration run exercised both strategies against the direct source-order oracle, including tuple projections and guard evaluation.
+
+### Prompt Context
+
+> make sure they are not just toys, but substantive implementations. does tat make sense?
+
+### What I did
+
+Linked the ticket Gate file. Ran `OUT=ttmp/2026/12/14/CTK-MATCH-001--pattern-matching-compiler/sources tools/bench/uu.sh ctk-match-compile` on the reserved host as r6792 and unlinked it. Retained the samples, CPU conditions and client log in sources.
+
+### Why
+
+The 729 ordered three-row matrices cover every Boolean cube pair including wildcards. Each sample builds decisions from checked matrices and executes the four inputs outside the timed region.
+
+### What worked
+
+In the flat workload, switch tests fell from 4,392 to 3,896. The nested guarded workload went from 7,632 to 7,388 and from 4,716 to 4,472 projections. Both policies evaluated 1,296 guards there. In r6794 all 15 cases passed in both modes on x64 and Arm64.
+
+### What didn't work
+
+The timing script flagged every series as noisy. Flat build medians were 43.26 and 76.98 ms, nested medians 137.73 and 163.89 ms in leftmost and discriminating order. No speed ranking is justified.
+
+### What I learned
+
+The heuristic saved tests on the complete bounded domain but paid planning work. Leftmost remains the default.
+
+### What was tricky to build
+
+Each timed iteration needs a fresh decision and a cached matrix. The setup explicitly requests matrix before measuring and resets the policy even when the object is unchanged.
+
+### What warrants a second pair of eyes
+
+Do not infer a speedup on application data from the aggregate switch count.
+
+### What should be done in the future
+
+Use new workloads with actual input frequencies before selecting a different default.
+
+### Code review instructions
+
+Read scripts/measure.mjs then sources/ctk-match-compile.jsonl. Each summary covers one workload and policy.
+
+### Technical details
+
+Total shared nodes for flat matrices were 3,441 and 3,237. For nested guarded matrices they were 5,816 and 5,692. Before interning, the corresponding tree counts were 3,825, 3,329, 6,804 and 6,492.

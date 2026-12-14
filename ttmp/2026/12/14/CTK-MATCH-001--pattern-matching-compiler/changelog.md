@@ -16,3 +16,7 @@ Opened the design and validation work against merged main a2ec1af.
 ## 2026-12-14
 
 99d999d added executable decision programs, column policies, a runnable example and 15 tests per checks mode. Added an independently runnable timing study to the ticket.
+
+## 2026-12-14
+
+Recorded the reserved-host decision builds and the dual-architecture checks. Retained leftmost as default.

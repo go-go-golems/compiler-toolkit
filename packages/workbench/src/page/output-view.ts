@@ -132,6 +132,10 @@ export function outputView(wb: Workbench): View {
     const said = [code?.does && shortLabels(code.does), note?.help].filter(Boolean).map(x => esc(x!)).join(' · ');
     const part = code?.part ? `<span class="asm-part">${esc(PARTS[code.part] ?? code.part)}</span>` : '';
     const index = own ? own.indexOf(line) : -1;
+    const contributors = traced(v) && snap && (code?.values?.length ?? 0) > 1
+      ? snap.lines.flatMap((l, i) => l.id !== undefined && code!.values!.includes(l.id)
+        ? [`<button class="lab-link" data-contributor="${i}">${esc(l.ref ?? l.text.trim())}</button>`] : []).join(' ')
+      : '';
     const whose = value !== undefined
       ? `<small>for</small> ${instructionHtml(snap!.lines[value].text)}`
       : traced(v) ? (part || r.kind !== 'code' ? '' : '<span class="dim">Recorded for no value of the IR.</span>')
@@ -152,7 +156,7 @@ export function outputView(wb: Workbench): View {
     const links = `<span class="ir-links"><small>go to</small>${loc ? button('source', `${esc(loc.file.replace(/^.*\//, ''))}:${loc.line}`, 'The source line (s)') : ''}${value === undefined ? '' : button('ir', 'IR', 'The value in the IR view (i)') + button('lineage', 'Lineage', 'Where the value came from (l)')}</span>`;
     host.innerHTML = `<p class="ir-what"><b class="ir-op ir-${kindOf(r)}">${esc(r.op)}</b> ${highlight(shortLabels(r.args), 'asm')} ${said ? `<span class="asm-does">${said}</span>` : ''}</p>
       <p class="ir-what">${whose} ${part}${index >= 0 && own!.length > 1 ? ` <span class="dim">line ${index + 1} of ${own!.length} for the followed value</span>` : ''}</p>
-      <div class="ir-linkrow">${groups}${loc || value !== undefined ? links : ''}</div>`;
+      <div class="ir-linkrow">${contributors}${groups}${loc || value !== undefined ? links : ''}</div>`;
   }
 
   function update(v: Shown): void {
@@ -317,6 +321,10 @@ export function outputView(wb: Workbench): View {
       body.addEventListener('click', e => {
         const t = (e.target as Element).closest<HTMLElement>('button');
         if (!t) return;
+        if (t.dataset.contributor !== undefined) {
+          wb.follow(v.fn, lastSnapshot()!, Number(t.dataset.contributor));
+          return goIR();
+        }
         if (t.dataset.row !== undefined) return pick(v, +t.dataset.row), v.list.el.focus({ preventScroll: true });
         if (t.dataset.scope) {
           wholeModule = t.dataset.scope === 'module';

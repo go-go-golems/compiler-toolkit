@@ -7,6 +7,7 @@
 // are made when a view asks for one, with their own trace (the backend's stages).
 
 import type { CompileSpec } from './project.ts';
+import type { Experiment } from './experiment.ts';
 
 /** which value something is, across the snapshots of one compile (never between compiles) */
 export interface ValueId {
@@ -56,6 +57,7 @@ export interface Stage {
 
 /** a stage as one traced function went through it */
 export interface FnStep {
+  occurrence?: string;
   /** the order in the trace */
   seq: number;
   stage: string;
@@ -132,6 +134,7 @@ export interface CodeLine {
 }
 
 export interface OutputResult {
+  experiment?: Experiment;
   target: string;
   /** the listing: Wasm text, or assembly */
   text: string;

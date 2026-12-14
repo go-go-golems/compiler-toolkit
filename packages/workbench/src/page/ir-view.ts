@@ -50,11 +50,12 @@ export function irView(wb: Workbench): View {
     const k = wb.stepIndex(fn);
     const { snap, at } = wb.snapshotAt(fn, k);
     const pin = S.baseline?.fn === fn ? S.baseline : null;
-    const ours = !!pin && pin.compile === S.summary;
+    const ours = !!pin && pin.runId === S.runId;
     const current = snap && { step: at, snap, ours: true };
     const onPin = !!pin && ours && pin.step === at;
     const usePin = !!pin && !!snap && !onPin && (ours || pin.snap.ir === snap.ir);
-    const prev = at > 0 ? wb.snapshotAt(fn, at - 1) : { snap: null, at: -1 };
+    const pair = S.boundary?.fn === fn && S.boundary.step === k ? S.boundary : null;
+    const prev = wb.snapshotAt(fn, pair?.before ?? at - 1);
     let before: Shown['before'] = prev.snap && { step: prev.at, snap: prev.snap, ours: true };
     let after = current;
     if (usePin) {
@@ -62,7 +63,7 @@ export function irView(wb: Workbench): View {
       // stepping back past a pin of this compile: the pinned side is the later one
       if (ours && current && pin.step > at) [before, after] = [current, before];
     }
-    return { fn, k, at, snap, pin, onPin, usePin, before, after };
+    return { fn, k, at, snap, pin, onPin, usePin, before, after, pair };
   }
 
   /** the followed value's line in one of the two snapshots */
@@ -314,10 +315,10 @@ export function irView(wb: Workbench): View {
       const steps = wb.steps(fn);
       if (!fn || !steps.length)
         return empty(el, `No traced function in this compile. Settings names them (${esc(S.project!.spec.compile.trace.join(' ') || 'none')}); the program has ${sum.functions.length} functions, e.g. ${sum.functions.slice(0, 8).map(f => `<code>${esc(f.name)}</code>`).join(', ')}.`);
-      const { k, at, snap, pin, onPin, usePin, before, after } = sides();
+      const { k, at, snap, pin, onPin, usePin, before, after, pair } = sides();
       const compared = S.diff && !!before && !!after;
       const wide = el.clientWidth >= WIDE;
-      const key = JSON.stringify([fn, k, at, compared, wide, onlyChanges, [...open], usePin, onPin, pin?.label, steps.length, S.came?.step]);
+      const key = JSON.stringify([fn, k, at, compared, wide, onlyChanges, [...open], usePin, onPin, pin?.label, pair?.label, steps.length, S.came?.step]);
       const folded = (v: Shown) => {
         const i = selectedItem(v);
         return i >= 0 && !('row' in v.items[i]);
@@ -342,7 +343,7 @@ export function irView(wb: Workbench): View {
       const cmp = before && after ? compare(before.snap, after.snap, before.ours) : null;
       const step = steps[k];
       const option = (s: FnStep, i: number) => `${i} ${stepName(s)}${s.ir ? '' : s.removed ? ' (removed)' : ' (no change)'}`;
-      const named = (side: { step: number; ours: boolean }) => (side.ours ? `${side.step} ${stepName(steps[side.step])}` : pin!.label);
+      const named = (side: { step: number; ours: boolean }) => (pair && side === after && side.ours ? pair.label : side.ours ? `${side.step} ${stepName(steps[side.step])}` : pin!.label);
       const pinMark = (side: unknown) => (usePin && side === (before!.snap === pin!.snap ? before : after) ? '<span class="ir-pin">pinned</span>' : '');
       const n = cmp?.counts;
       const tally = n ? [['changed', '~', n.changed], ['added', '+', n.added], ['removed', '−', n.removed], ['moved', '↕', n.moved]].filter(x => x[2]).map(([what, m, count]) => `<span class="m-${what}" title="${count} ${what}">${m}${count}</span>`).join(' ') || '<span>no changes</span>' : '';
@@ -355,7 +356,7 @@ export function irView(wb: Workbench): View {
         ${compared ? button('only', 'Only changes', 'Fold the rows that did not change (u)', { on: onlyChanges }) : ''}
         ${button('pin', onPin || usePin ? 'Unpin' : 'Pin', 'Compare with this step until you unpin it, also after an edit and a recompile (p)', { off: !snap, on: onPin || usePin })}</div>
         <div class="ir-note">${before && after ? `<span class="ir-side">${esc(named(before))}${pinMark(before)}</span><i>→</i><b class="ir-side">${esc(named(after))}${pinMark(after)}</b><span class="ir-tally">${tally}</span><span class="dim">${snap!.lines.length} lines, ${snap!.blocks.length} block${snap!.blocks.length === 1 ? '' : 's'}</span>` : `<b class="ir-side">${after ? esc(named(after)) : esc(option(step, k))}</b><span class="dim">${onPin ? 'pinned: step to another pass to compare' : after ? 'the first snapshot' : ''}</span>`}
-          ${at !== k && snap ? `<span class="dim">${esc(stepName(step))} changed nothing</span>` : ''}${cmp && !cmp.recorded ? '<span class="dim" title="The two snapshots share no recorded identities, so a renumbered value looks like a change">matched by text</span>' : ''}
+          ${!pair && at !== k && snap ? `<span class="dim">${esc(stepName(step))} changed nothing</span>` : ''}${cmp && !cmp.recorded ? '<span class="dim" title="The two snapshots share no recorded identities, so a renumbered value looks like a change">matched by text</span>' : ''}
           <span class="sp"></span>${came === undefined ? '' : button('came', `${came > k ? '' : '↩ '}${came}${came > k ? ' ↪' : ''}`, `You stepped ${came > k ? 'back' : 'forward'} from ${came} ${stepName(steps[came])}. Return to it.`)}<span class="dim">${were.length && were.join() !== settings().join() ? `${esc(were.join(' · '))} → ` : ''}${esc(settings().join(' · '))}</span></div>`;
 
       const wire = (): HTMLElement => {
@@ -391,7 +392,8 @@ export function irView(wb: Workbench): View {
               S.follow = null;
               return wb.emit('step');
             case 'pin':
-              S.baseline = onPin || usePin ? null : { fn, snap: snap!, step: at, label: `${stepName(steps[at])}`, compile: sum, settings: settings() };
+              if (onPin || usePin) S.baseline = null;
+              else wb.pin(fn, snap!, at, pair?.label ?? stepName(steps[at]));
               return wb.emit('diff');
             case 'only':
               onlyChanges = !onlyChanges;

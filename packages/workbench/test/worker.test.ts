@@ -47,6 +47,11 @@ test('serveAdapter answers a WorkerClient over a MessageChannel', async () => {
   await assert.rejects(a.output('x64', () => {}), /no target x64/);
   await assert.rejects(a.lineage('mid', 'f', '%1'), /nothing kept/);
   assert.equal(await a.file('a'), 'A');
+  const next = adapterClient(w);
+  await next.compile({ f: 'y' }, spec, () => {});
+  await assert.rejects(a.output('wasm', () => {}), /no longer active/);
+  await assert.rejects(a.lineage('mid', 'f', '%1'), /no longer active/);
+  assert.equal((await next.output('wasm', () => {})).target, 'wasm');
   ch.port1.close();
   ch.port2.close();
 });

@@ -5,6 +5,7 @@ import { esc } from './ui.ts';
 import { projectViews } from './project-views.ts';
 import { traceViews } from './trace-views.ts';
 import { executionViews } from './execution-views.ts';
+import { labViews } from './lab.ts';
 import { profileViews } from './profile-views.ts';
 
 export { parseLoc } from './view-utils.ts';
@@ -17,6 +18,7 @@ export function makeViews(wb: Workbench): Record<string, View> {
     ...projectViews(wb),
     ...traceViews(wb),
     ...executionViews(wb),
+    ...(wb.cfg.experiment ? labViews(wb) : {}),
     ...(wb.cfg.profiling ? profileViews(wb) : {}),
     ...wb.cfg.views(wb),
   };

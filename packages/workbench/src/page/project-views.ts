@@ -4,6 +4,7 @@ import type { Lang } from './md.ts';
 import { bytes, esc, guarded, toast } from './ui.ts';
 import { VList } from './vlist.ts';
 import type { Workbench } from './app.ts';
+import { sourceLinks } from './source-links.ts';
 import { empty, needProject, parseLoc } from './view-utils.ts';
 
 export function projectViews(wb: Workbench): Record<string, View> {
@@ -226,6 +227,7 @@ export function projectViews(wb: Workbench): Record<string, View> {
         const diags = new Map<number, string>();
         for (const d of S.summary?.diagnostics ?? []) if (d.file === path && d.line) diags.set(d.line - 1, d.message);
         el.innerHTML = `<div class="tabbody col"><div class="toolbar"><span class="lbl mono">${esc(path)}</span><span class="dim">${lines.length.toLocaleString('en')} lines${own === undefined ? ' · read by the compile' : ''}${mapped.size ? ` · ${mapped.size} lines in ${esc(S.fn ?? '')}'s IR (marked)` : ''}</span><span class="sp"></span>${own !== undefined && !S.captured ? '<button class="btn sm" data-edit>Edit</button>' : ''}</div><div class="vlhost"></div>${diags.size ? `<div class="ed-foot bad">${esc([...diags].map(([l, m]) => `line ${l + 1}: ${m}`).join(' · ').slice(0, 400))}</div>` : ''}</div>`;
+        if (selLine >= 0) sourceLinks(wb, el.querySelector('.tabbody')!, path, selLine + 1);
         srcList = new VList(el.querySelector('.vlhost')!, {
           count: lines.length,
           line: i => highlight(lines[i], lang),

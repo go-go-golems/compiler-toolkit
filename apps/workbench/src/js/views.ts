@@ -1,4 +1,4 @@
-import { esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
+import { controlField, controlValues, esc, guarded, toast } from '@go-go-golems/ctk-workbench/page';
 import type { Workbench, View } from '@go-go-golems/ctk-workbench/page';
 import { guide } from './guide.ts';
 import { openTrace } from './import.ts';
@@ -8,21 +8,6 @@ import { isSource } from './projects.ts';
 
 // esbuild embeds descriptor data in the page. No compiler code in the UI.
 declare const CTK_JS_CONTROLS: readonly ParamControl[];
-
-function field(p: ParamControl, options: Record<string, unknown>) {
-  const value = options[p.name] ?? p.value;
-  const label = esc(p.help.summary);
-  const name = esc(p.name);
-  if (p.kind === 'choice') {
-    const choices = Object.entries(p.choices).map(([key, doc]) =>
-      `<option value="${esc(key)}" data-detail="${esc(doc.detail ?? '')}" ${value === key ? 'selected' : ''}>${esc(doc.summary)}</option>`);
-    return `<label>${label}<select name="${name}">${choices.join('')}</select></label>`;
-  }
-  const help = `<p class="note">${esc(p.help.detail ?? '')}</p>`;
-  return (p.kind === 'boolean'
-    ? `<label class="inline"><input type="checkbox" name="${name}" ${value === true ? 'checked' : ''}> ${label}</label>`
-    : `<label>${label}<input class="filter" name="${name}" type="number" required step="1" min="${p.min ?? Number.MIN_SAFE_INTEGER}" max="${p.max ?? Number.MAX_SAFE_INTEGER}" value="${esc(String(value))}"></label>`) + help;
-}
 
 export function jsViews(wb: Workbench): Record<string, View> {
   const S = wb.S;
@@ -57,7 +42,7 @@ export function jsViews(wb: Workbench): Record<string, View> {
         el.innerHTML = `<div class="tabbody col"><div class="scroll"><div class="block saveform settings">
           <header><h2>JavaScript</h2><button class="btn sm" data-link="view:about">Guide</button></header>
           <label>Entry file<select name="entry">${project.paths().filter(isSource).map(path => `<option ${path === c.sources[0] ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
-          ${field(modeField, c.options)}
+          ${controlField(modeField, c.options)}
           <p class="note" data-help></p>
           <label>Trace functions (* for all)<input class="filter" name="trace" value="${esc(c.trace.join(' '))}"></label>
           <button class="btn sm" data-saverun>Save and compile</button>
@@ -67,7 +52,7 @@ export function jsViews(wb: Workbench): Record<string, View> {
             <label class="inline"><input type="checkbox" name="optimize" ${c.optimize !== false ? 'checked' : ''}> Optimize Mid</label>
             <label class="inline"><input type="checkbox" name="train"> Profile once</label>
             <p class="note">Profiling runs trusted code in the compiler worker. Check again to reuse the profile on unchanged input. Run always uses Ign.</p>
-            ${parameters.map(p => field(p, c.options)).join('')}
+            ${parameters.map(p => controlField(p, c.options)).join('')}
             <button class="btn primary sm" data-inspect>Inspect ${isNative(S.target) ? nativeNames[S.target] : 'RV32'}</button>
         </div>
         <div class="block">
@@ -88,12 +73,12 @@ export function jsViews(wb: Workbench): Record<string, View> {
           const train = inspect && el.querySelector<HTMLInputElement>('[name=train]')!.checked;
           const entry = el.querySelector<HTMLSelectElement>('[name=entry]')!.value;
           const trace = el.querySelector<HTMLInputElement>('[name=trace]')!.value.split(/[\s,]+/).filter(Boolean);
-          const options: Record<string, string | boolean | number> = { mode: mode.value };
-          for (const p of parameters) {
-            const input = el.querySelector<HTMLInputElement>(`[name="${p.name}"]`)!;
-            if (!input.reportValidity()) return;
-            options[p.name] = p.kind === 'boolean' ? input.checked : input.valueAsNumber;
-          }
+          const fields = controlValues(el, parameters);
+          if (!fields) return;
+          const disabled = new Set((c.options.disabled as string[] | undefined) ?? []);
+          if (fields.eliminateLoads === false) disabled.add('tjs.eliminate-loads');
+          else disabled.delete('tjs.eliminate-loads');
+          const options = { ...fields, mode: mode.value, disabled: [...disabled] };
           await project.update({ compile: { ...c, sources: [entry], trace, optimize, options } });
           if (S.project !== project) return;
           S.rev.edit();

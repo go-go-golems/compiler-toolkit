@@ -23,3 +23,12 @@ This ticket extends the relational compiler from finite rule expansion to fair e
 - [Investigation diary](log/01-implementation-diary.md)
 - [Baseline probe](scripts/01-baseline.mjs) and [measured output](sources/baseline.txt)
 - [Implementation tasks](tasks.md) and [changelog](changelog.md)
+
+## Verified implementation
+
+The checked and specialized plans share suspended search (`9a80421`) and use separate access paths (`96cedf6`). The [workspace API](../../../../../apps/minikanren/README.md) shows how to request a bounded prefix.
+
+- [Gate r5997](sources/gate-r5997.txt) passed all 25 focused items, with 50 tests per mode on each architecture.
+- [Circuit measurements](sources/network.jsons) record both strategies through all 4,092 first-circuit itineraries. Run [the comparison](scripts/02-network.mjs) with Node and `--conditions=ctk-source`.
+- [Reference generator](scripts/03-reference.rkt) and [launcher](scripts/04-reference.sh) produce the [recursive fixture](../../../../../apps/minikanren/test/recursive.json).
+- [Control depth](sources/depth.jsonl) records an unproductive tail-call search with a dispatch budget selected by [a host stack probe](scripts/05-depth.mjs).

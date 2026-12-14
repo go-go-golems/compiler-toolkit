@@ -54,6 +54,6 @@ compileNative(program, so, dir);
 const result = runNative(host, so, ['hello']);
 ```
 
-The frontend chooses when to run `optimizeMid`. JS uses `prepareWhole` to optimize a finished whole program once. C can prepare the artifact during compilation. Both `compileNative` and `wasmBinary` clone the functions before running target passes. For a compiler that already owns a private mutable copy, `compileToSo` consumes the supplied IR.
+The frontend chooses when to run `mid.standard.run`. JS uses `prepareWhole` to optimize a finished whole program once. C can prepare the artifact during compilation. Both `compileNative` and `wasmBinary` clone the functions before running target passes. For a compiler that already owns a private mutable copy, `compileToSo` consumes the supplied IR.
 
 For a Wasm binary linked exclusively to the native WASI host's nonthrowing C imports, use `compile(bytes, features, { importsThrow: false })` in the Wasm frontend. General Wasm linking retains the default exception handling. Native sources live in `src/native`. Default native command builds go to `packages/run/out/wasi`.

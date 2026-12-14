@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 73-jvm.ts, 81-browser.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-browser.ts, 81-languages.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-languages.ts, 82-plans.local.ts -> ttmp/2026/12/14/CTK-ARCH-004--composable-handles-and-shared-optimization-plans/gate/82-plans.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree 8c34a55a15aba437 (HEAD 37934e4 + changes): 7 demands, 7 items before listing
+  required    test/packages/mid                   x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    browser/lab-graphs                  x64
+  required    task/languages                      x64
+  required    task/editable-plans                 x64
+  --suites leaves out test/apps/c, test/apps/common-lisp, test/apps/egraph, test/apps/elixir, test/apps/halide, test/apps/js, and 10 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 28 items, expected about 3 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+[1:00] r1: 27 of 28 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)

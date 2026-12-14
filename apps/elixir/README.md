@@ -92,7 +92,7 @@ A closure retains its defining program and the bindings read by its clauses, inc
 
 ```ts
 import { compiler, midSession } from '@go-go-golems/ctk-elixir/mid';
-import { midStrategy } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 
 const g = compiler(source, { stress: true });
 const help = g.stages().get('ex').help({ fn: 'inc/1' });
@@ -100,11 +100,11 @@ const direct = g.get('ex');
 const session = midSession(g.get('mid'));
 console.log(direct.run('inc', 41n), session.run('inc', 41n)); // 42n 42n
 
-const audit = midStrategy('audit').observe(event => console.log(event.slot));
-const other = g.set('midStrategy', audit).set('specialize', false).get('mid');
+const audit = mid.standard.derive('audit').observe(event => console.log(event.slot));
+const other = g.set('midPlan', audit).set('specialize', false).get('mid');
 console.log(other.ex === direct, g.runs('ex')); // true 1
 ```
 
-The `replacements` stage computes the set of local constructors eligible for elimination. Replacing `specialize` changes this set and the next Mid program. Changing `heap` (an object with optional `space` and `stress`) or `midStrategy` rebuilds only the Mid program. Use `'standard'`, `'baseline'` or a configured strategy. Precise roots and verification apply to every choice. The strategy applies to a newly emitted module so earlier sessions remain usable. Replacing `source` changes all language-dependent stages. Treat cached data and policies as immutable and call `set` when replacing them.
+The `replacements` stage computes the set of local constructors eligible for elimination. Replacing `specialize` changes this set and the next Mid program. Changing `heap` (an object with optional `space` and `stress`) or `midPlan` rebuilds only the Mid program. Use `'standard'`, `'baseline'` or a configured strategy. Precise roots and verification apply to every choice. The strategy applies to a newly emitted module so earlier sessions remain usable. Replacing `source` changes all language-dependent stages. Treat cached data and policies as immutable and call `set` when replacing them.
 
 `lower(source, options)` demands `mid` on a fresh graph. Each Mid, Wasm or native session owns a heap and a copy of the literal atom IDs. Host input atoms stay in that session. Run calls sequentially and close native sessions after use. A function term can be applied only inside its defining program.

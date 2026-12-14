@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { RtqError } from './ast.ts';
 import { check } from './bindings.ts';
 import { TAGGING, TAGGINGS } from './representation.ts';
@@ -44,7 +44,7 @@ export function rtqMain(argv: string[]): number {
     const names = lower(checked, m);
     const { ir } = m.finish();
     ir.apply(tk.std.verifySSA);
-    if (rest.includes('-O')) optimizeMid(ir);
+    if (rest.includes('-O')) mid.standard.run(ir);
     const only = value('--fn');
     if (only && !names.includes(only)) throw new Error(`no builtin ${only} (builtins: ${names.join(', ')})`);
     for (const f of ir.fns) if (!only || f.name === only) f.print();

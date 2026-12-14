@@ -7,8 +7,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
-import type { MidProgram, MidStrategy } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
+import type { MidProgram, MidPlanChoice } from '@go-go-golems/ctk-mid';
 import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 import { TRAP_EXIT, outputText } from '@go-go-golems/ctk-run/wasi';
@@ -30,15 +30,16 @@ export interface WholeRun {
  * Treat a completed frontend result as immutable. Each backend clones before
  * transforming it and an interpreted instance keeps its own runtime state. */
 const optimized = new WeakMap<MidProgram, MidProgram>();
-export function prepareWhole(p: MidProgram, strategy: MidStrategy = 'standard'): MidProgram {
-  if (strategy === 'baseline') return p;
+export function prepareWhole(p: MidProgram, strategy: MidPlanChoice = 'standard'): MidProgram {
+  const plan = mid.plan(strategy);
+  if (plan === mid.baseline) return p;
   // A custom strategy can be edited between runs and contain observers. Only the standard result is reusable.
-  let program = strategy === 'standard' ? optimized.get(p) : undefined;
+  let program = plan === mid.standard ? optimized.get(p) : undefined;
   if (!program) {
     const ir = p.ir.clone();
-    optimizeMid(ir, {}, strategy);
+    plan.run(ir);
     program = { ir, module: p.module, features: p.features };
-    if (strategy === 'standard') optimized.set(p, program);
+    if (plan === mid.standard) optimized.set(p, program);
   }
   return program;
 }
@@ -47,8 +48,8 @@ export function prepareWhole(p: MidProgram, strategy: MidStrategy = 'standard'):
  * Baseline skips optional Mid passes. Native preparation still runs in either case.
  * `timeout` limits the native program's run, in ms (runNative's 60 s by default): a program it stops exits as a trap
  * would, with a line on standard error that says so. */
-export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { midStrategy?: MidStrategy; timeout?: number } = {}): WholeRun {
-  const program = prepareWhole(p, opts.midStrategy);
+export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { midPlan?: MidPlanChoice; timeout?: number } = {}): WholeRun {
+  const program = prepareWhole(p, opts.midPlan);
   if (engine === 'mid') {
     const r = runWasi(program);
     return outputText(r, 'utf8');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createMid, mid, midOptimizer, midStrategy } from '@go-go-golems/ctk-mid';
+import { createMid, mid } from '@go-go-golems/ctk-mid';
 import type { FuncType, WasmModule } from '@go-go-golems/ctk-mid';
 import { compileMid, nativePreparation } from '../src/compile.ts';
 
@@ -33,8 +33,8 @@ test('native preparation preserves legalization and checked memory for either ta
   m.define(read, (b, x) => b.ret(b['i32.load'](b['ptr.fromint'](x), { offset: 4, align: 2 })));
   m.exportFunction('read', read);
   const { ir, module } = m.finish();
-  const owner = midOptimizer(ir);
-  for (const strategy of ['baseline', midStrategy('edited').disable('function/licm')] as const) {
+  const owner = mid.replay(ir);
+  for (const strategy of ['baseline', mid.standard.derive('edited').use(p => p.steps().get('function/licm').disable())] as const) {
     const source = owner.run(strategy).module;
     for (const target of ['x64', 'a64', 'a64', 'x64'] as const) {
       const privateIR = source.clone();

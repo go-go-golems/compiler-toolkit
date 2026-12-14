@@ -259,6 +259,6 @@ const editable = ir.clone()
 
 ## Choose Mid optimization after JS lowering
 
-`compileProgram(module, { midStrategy })` and `runWhole(program, engine, { midStrategy })` take the same [Mid strategy](../../packages/mid/README.md#edit-the-optimizer). Choose `'baseline'` to skip optional Mid passes, `'standard'` for the default, or supply a builder such as `midStrategy('loops').disable('function/after-licm/gvn')`. The JS compiler's `optimize` Boolean has been removed. The CLI still selects `'standard'` for `-O` where that option is available.
+`compileProgram(module, { midPlan })` and `runWhole(program, engine, { midPlan })` take the same [Mid plan](../../packages/mid/README.md#edit-the-optimizer). Choose `'baseline'` to skip optional Mid passes, `'standard'` for the default, or supply a builder such as `mid.standard.derive('loops').use(p => p.steps().get('function/after-licm/gvn').disable())`. The JS compiler's `optimize` Boolean has been removed. The CLI still selects `'standard'` for `-O` where that option is available.
 
 `prepareWhole(program, strategy)` caches the standard result for reuse across engines. A custom builder is editable and may have observation callbacks, so a custom request always starts from a fresh clone. The baseline and cached results are borrowed. Clone the IR before applying a mutating target. These decisions do not affect JS training or TJS speculation.

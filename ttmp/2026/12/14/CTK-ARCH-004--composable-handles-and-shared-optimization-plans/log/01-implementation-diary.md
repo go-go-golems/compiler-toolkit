@@ -169,3 +169,53 @@ Start at plan.ts. Follow Pipeline.active into Replay.run, then the two Typed fol
 ### Technical details
 
 Pipeline.use accepts passes and build-time callbacks. Plan.bind resolves runtime guards. A context can narrow the active set. Adjacent insertions leave the anchor ID intact. A captured result records only active entries.
+
+## Step 4 — Replace the Mid editor and migrate its clients
+
+The shared plan landed in 37934e4. Mid now owns execution and legality through the same ordered editor used by ordinary pipelines.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The mid object provides standard and baseline presets, selection and replay. The compiler option and Elixir stage are called midPlan. The existing benchmark data column named optimizeMid remains a measurement label.
+
+### What I did
+
+Removed MidStep, MidSteps and the independent strategy editor. Moved inline placement, validation and post-change continuation handling into MidPlan. Migrated JS, Workbench, Wasm, C, Elixir and benchmarks. See scripts/03-mid-plan.py and 04-migrate-mid-callers.py.
+
+### Why
+
+A common editor is useful only if the scheduler can still prohibit illegal changes. In particular a function pass cannot replace the module inliner. A continuation needs its head's actual change decision.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites test/packages/mid,typecheck/packages/mid,typecheck/packages/backend,typecheck/apps/js,typecheck/apps/workbench,typecheck/apps/wasm,typecheck/apps/elixir,typecheck/apps/c,typecheck/tools/bench-js` passed 30/30, including 100 Mid tests in both modes and type checks of its clients. The next run added cross-scheduler fragment and changed-guard cases.
+
+### What didn't work
+
+`ls ttmp/2026/12/13/CTK-LAB-002*/gate` produced `zsh:1: no matches found: ttmp/2026/12/13/CTK-LAB-002*/gate`. The Workbench ticket is dated December 14. The browser script writes two PNG files into that historical ticket. I copied its new captures into this ticket and put the two tracked originals back.
+
+### What I learned
+
+Execution evidence retains event.slot as an observation. Live declarations expose step.id. The Workbench uses this ID to associate a toggle with a specific execution and its help.
+
+### What was tricky to build
+
+Binding a guard to the frontend's facts can invalidate a replayed prefix even when the underlying pass has not changed. Compare bound decisions. Escape information remains tied to the particular working copy.
+
+### What warrants a second pair of eyes
+
+Review the inline fallback and the distinction between a disabled head and a head that ran without changing anything. Also review JS cache identity when passed the preset object or its name.
+
+### What should be done in the future
+
+Finish integrated verification on both native architectures after unlinking local definitions, browser and experiment suites.
+
+### Code review instructions
+
+Compare packages/mid/src/opt/pipeline.ts with packages/mid/test/opt.test.ts, then examine the C and Wasm callers to see which passes remain mandatory.
+
+### Technical details
+
+The experiment applies one fragment to either occurrence of fold, both, or neither. The saved results in sources/experiment.txt show an interaction in image size. The controlled comparison does not measure time.

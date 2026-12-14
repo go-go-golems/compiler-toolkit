@@ -4,7 +4,7 @@ import { graphSnapshot } from '@go-go-golems/ctk-workbench';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { callName, directName } from '@go-go-golems/ctk-js/pipeline';
 import type { inspection } from './experiment.ts';
-import { midStrategy, optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { identify, printFunction, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompileSpec, CompileTrace, FnStep, IRSnapshot, OutputResult, Stage } from '@go-go-golems/ctk-workbench';
 import { backends } from '../backends.ts';
@@ -71,32 +71,32 @@ export function prepare(session: ReturnType<typeof inspection>, functions: strin
   if (spec.optimize !== false) {
     progress('optimizing Mid');
     const tracer = new Tracer(traceNames, () => 'mid', () => 'mid', locate, true);
-    const strategy = midStrategy('workbench');
+    const strategy = mid.standard.derive('workbench');
     const disabled = spec.options.disabled;
-    const slots = [...strategy.steps()];
-    for (const s of slots) {
-      if (Array.isArray(disabled) && disabled.includes('mid/' + s.slot)) strategy.disable(s.slot);
+    for (const s of strategy.steps()) {
+      if (Array.isArray(disabled) && disabled.includes('mid/' + s.id)) s.disable();
     }
     const budget = spec.options.midMaxCallee;
     if (typeof budget === 'number') strategy.configure({ maxCallee: budget });
     const visits = new Map<string, { runs: number; changes: number; ms: number }>();
-    tk.instrument(tracer.instruments(), () => optimizeMid(ir, {}, strategy, e => {
+    strategy.observe(e => {
       if (e.status !== 'executed') return;
       const v = visits.get(e.slot) ?? { runs: 0, changes: 0, ms: 0 };
       v.ms += e.selfMs!;
       v.runs++;
       if (e.changed) v.changes++;
       visits.set(e.slot, v);
-    }));
+    });
+    tk.instrument(tracer.instruments(), () => strategy.run(ir));
     for (const s of strategy.steps()) {
-      const v = visits.get(s.slot);
+      const v = visits.get(s.id);
       const help = s.help();
       const controls = s.region === 'inline' ? strategy.controls().map(c => ({ ...c, name: 'midMaxCallee' })) : undefined;
       experiment.passes.push({
-        id: 'mid/' + s.slot, name: 'Mid · ' + s.name, controls,
+        id: 'mid/' + s.id, name: 'Mid · ' + s.name, controls,
         status: !s.enabled ? 'disabled' : v ? 'executed' : 'skipped',
         changed: v && v.changes > 0, ms: v?.ms,
-        help: { ...help, detail: [s.slot, s.whenChanged && 'Requires a change at ' + s.whenChanged,
+        help: { ...help, detail: [s.id, s.whenChanged && 'Requires a change at ' + s.whenChanged,
           `${v?.runs ?? 0} executions, ${v?.changes ?? 0} changed`].filter(Boolean).join(' · ') },
       });
     }

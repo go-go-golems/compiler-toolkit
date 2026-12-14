@@ -32,7 +32,7 @@ import { NODE_RELEASE, V8_VERSION, capture, captureNode, compileSource, compileW
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
 import type { Profile } from '@go-go-golems/ctk-js';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { buildWasiHost, compileNative } from '@go-go-golems/ctk-run/native';
 import { installNode22 } from '../../apps/js/tools/node22.ts';
 import { programSource } from './programs.ts';
@@ -277,7 +277,7 @@ function compileBuilds(work: string, name: string, size: Size, cap: { source: st
   const { input, note } = compileWholeFor(name, cap, profile, kind);
   const whole = performance.now() - t0;
   const t1 = performance.now();
-  optimizeMid(input.ir);
+  mid.standard.run(input.ir);
   const optimized = performance.now() - t1;
   for (const b of builds) {
     const file = compiled(work, name, b, size);

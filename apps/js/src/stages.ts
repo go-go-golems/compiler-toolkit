@@ -28,7 +28,7 @@
 import { createHash } from 'node:crypto';
 import { tk, Value } from '@go-go-golems/compiler-toolkit';
 import type { Fn, ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { nativeCalls } from './native-costs.ts';
 import { V8_VERSION } from './bytecodes.ts';
 import { printInstr } from './decode.ts';
@@ -153,7 +153,7 @@ export function recordStages(input: StagesInput): StagesFile {
   });
   const whole = tk.instrument(recorder, () => {
     const p = compileWhole(module, { ...(input.profile ? { profile: input.profile } : {}), ...(input.ics === false ? { ics: false } : {}) });
-    optimizeMid(p.ir);
+    mid.standard.run(p.ir);
     return p;
   });
   for (const f of whole.tjs.fns) if (wanted(f.name)) add('tjs', 'speculate-whole', f.name, opsOf(f, siteOf));

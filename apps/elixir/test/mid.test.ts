@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { instantiate } from '@go-go-golems/ctk-run';
-import { midStrategy } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { compiler, lower, midSession, wasmSession } from '../src/mid/index.ts';
 import { nativeSession } from '../src/native.ts';
 import { decode, encode, list } from '../src/index.ts';
@@ -109,12 +109,12 @@ test('inspect Ex, vary specialization and Mid policy, then replace the normalize
   assert.equal(second.run('walk', 12n, 0n), 78n);
   assert.equal(second.statistics().allocations, 0);
   assert.equal(g.runs('replacements'), 2);
-  const baseline = g.set('heap', { stress: true, space: 64 }).set('midStrategy', 'baseline').get('mid');
+  const baseline = g.set('heap', { stress: true, space: 64 }).set('midPlan', 'baseline').get('mid');
   assert.ok(baseline.roots.stores > 0);
   assert.equal(midSession(baseline).run('walk', 12n, 0n), 78n);
   const events: string[] = [];
-  const audit = midStrategy('audit').observe(e => events.push(e.slot));
-  assert.throws(() => midSession(g.set('midStrategy', audit).get('mid')).run('first_error', 'bad'), { name: 'ArithmeticError' });
+  const audit = mid.standard.derive('audit').observe(e => events.push(e.slot));
+  assert.throws(() => midSession(g.set('midPlan', audit).get('mid')).run('first_error', 'bad'), { name: 'ArithmeticError' });
   assert.ok(events.length);
   assert.equal(g.runs('replacements'), 2);
   assert.equal(g.runs('ex'), 1);

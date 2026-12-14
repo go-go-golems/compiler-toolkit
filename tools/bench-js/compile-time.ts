@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { PassDone, PassEvent } from '@go-go-golems/compiler-toolkit';
 import { compileMid } from '@go-go-golems/ctk-backend';
-import { WASM3, optimizeMid } from '@go-go-golems/ctk-mid';
+import { WASM3, mid } from '@go-go-golems/ctk-mid';
 import { buildRuntime, hostTarget, linkArgs } from '@go-go-golems/ctk-run/native';
 import { capture, compileWhole, importProgram, translate } from '@go-go-golems/ctk-js';
 import { execFileSync } from 'node:child_process';
@@ -136,9 +136,9 @@ export function measure(name: string, file: string, opts: { ics: boolean; cc: bo
   };
   const ir = p.ir.clone();
   t = performance.now();
-  tk.instrument(perFn, () => optimizeMid(ir));
+  tk.instrument(perFn, () => mid.standard.run(ir));
   lap('optimizeMid');
-  const mid = ir.fns.reduce((n, f) => n + f.size, 0);
+  const midValues = ir.fns.reduce((n, f) => n + f.size, 0);
   prefix = '';
   const times: Record<string, number> = {};
   const compiled = tk.instrument(perFn, () => compileMid(p.module, ir, { target: hostTarget(), features: WASM3 }, times));
@@ -168,7 +168,7 @@ export function measure(name: string, file: string, opts: { ics: boolean; cc: bo
     program: name,
     ics: opts.ics,
     stages,
-    values: { whole, mid, machine: compiled.stats.reduce((n, s) => n + s.values, 0) },
+    values: { whole, mid: midValues, machine: compiled.stats.reduce((n, s) => n + s.values, 0) },
     functions: ir.fns.length,
     asmBytes: compiled.asm.length,
     soBytes,

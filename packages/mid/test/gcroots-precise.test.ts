@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { GC_ROOT, Mid, MidControl, emitTraceRange, mid, keepCollectorsCalled, keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { GC_ROOT, Mid, MidControl, emitTraceRange, mid, keepCollectorsCalled, keepGcRoots, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -212,7 +212,7 @@ test('precise: roots kept across collections in a loop, missed without the pass'
   assert.equal(ctx.globals[G.sp]!.value, ROOT_STACK, 'every root-stack word is given back');
   // and after mid's optimizer, which must keep the reloads (volatile) and not merge old and new addresses
   keepCollectorsCalled(mod as never, ['collect']);
-  optimizeMid(mod as never);
+  mid.standard.run(mod as never);
   verified(mod);
   assert.equal(run(mod, 'f', [5]).r, 150n);
 });
@@ -312,7 +312,7 @@ test('precise: an inlined callee keeps its own reservation, saves and reloads', 
   verified(mod);
   assert.equal(run(mod, 'f', []).r, 56n, 'before inlining');
   keepCollectorsCalled(mod as never, ['collect']);
-  optimizeMid(mod as never);
+  mid.standard.run(mod as never);
   verified(mod);
   const f = mod.fn('f') as any;
   assert.ok(!(f.values() as V[]).some(v => v.kind === 'call' && v.attrs.func === index('g', ...INLINE)), 'g was inlined into f');

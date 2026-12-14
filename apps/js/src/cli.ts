@@ -43,7 +43,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { compileMid } from '@go-go-golems/ctk-backend';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { hostTarget } from '@go-go-golems/ctk-run/native';
@@ -243,7 +243,7 @@ if (cmd === 'bytecode') {
         for (const f of p.tjs.fns) if (!positional[0] || f.name === positional[0]) f.print();
         process.exit(0);
       }
-      if (flag('-O') || cmd === 'asm') optimizeMid(p.ir);
+      if (flag('-O') || cmd === 'asm') mid.standard.run(p.ir);
       const wanted = (n: string) => !positional[0] || n === positional[0] || n.startsWith(`${positional[0]}#`);
       if (cmd === 'mid') for (const f of p.ir.fns) if (wanted(f.name)) f.print();
       if (cmd === 'asm') {
@@ -278,7 +278,7 @@ if (cmd === 'bytecode') {
     }
     const low = lowerProgram(module, { eliminate: !flag('--raw') });
     for (const [n, why] of low.rejected.generic) console.error(`not compiled: ${n}: ${why}`);
-    if (flag('-O')) optimizeMid(low.ir);
+    if (flag('-O')) mid.standard.run(low.ir);
     if (cmd === 'mid') {
       const versions = (n: string) => (low.functions.has(n) ? [n, `${n}#int32`, `${n}#entry`] : [n]);
       for (const f of low.ir.fns) if (!positional[0] || versions(positional[0]).includes(f.name)) f.print();
@@ -320,7 +320,7 @@ if (cmd === 'bytecode') {
         const engines: [string, EngineName][] = [['mid interpreter', 'mid'], ["Wasm on node's engine", 'wasm']];
         if (!flag('--no-native') && !NO_NATIVE) engines.push([`native ${process.arch}`, 'native']);
         for (const [label, engine] of engines) {
-          const tier = compileProgram(module, { engine, midStrategy: flag('-O') ? 'standard' : 'baseline' });
+          const tier = compileProgram(module, { engine, midPlan: flag('-O') ? 'standard' : 'baseline' });
           const declared = Array.from({ length: low.functions.get(name)!.arity }, (_, i) => args[i]);
           row(label, () => {
             const r = tier.compiled.get(name)!(declared);

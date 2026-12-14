@@ -11,3 +11,7 @@ Introduced ordered views and typed stage handles. Focused Gate passed including 
 ## 2026-12-14
 
 Moved occurrence edits, guards and IDs into the shared plan. Migrated sequential execution and replay consumers.
+
+## 2026-12-14
+
+Replaced independent Mid scheduling edits with the shared Plan. Migrated frontend choices to midPlan, tested controls and facts, and recorded the Typed comparison.

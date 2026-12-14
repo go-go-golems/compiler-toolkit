@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mid, midStrategy } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { prepareWhole } from '../src/engines.ts';
 
 test('whole program: only standard preparation can share a cached result', () => {
@@ -11,10 +11,13 @@ test('whole program: only standard preparation can share a cached result', () =>
   const standard = prepareWhole(input);
   assert.equal(prepareWhole(input), standard);
   assert.equal(prepareWhole(input, 'baseline'), input);
+  assert.equal(prepareWhole(input, mid.baseline), input);
+  assert.equal(prepareWhole(input, mid.standard), standard);
   let visits = 0;
-  const plan = midStrategy('inspect').observe(e => { if (e.slot === 'function/licm' && e.changed !== undefined) visits++; });
+  const plan = mid.standard.derive('inspect').observe(e => { if (e.slot === 'function/licm' && e.changed !== undefined) visits++; });
   const first = prepareWhole(input, plan);
-  const second = prepareWhole(input, plan.disable('function/licm'));
+  plan.steps().get('function/licm').disable();
+  const second = prepareWhole(input, plan);
   assert.equal(visits, 1);
   assert.notEqual(first.ir, second.ir);
   assert.equal(prepareWhole(input), standard);

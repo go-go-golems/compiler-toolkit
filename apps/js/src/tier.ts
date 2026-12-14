@@ -11,8 +11,8 @@
 //             the trap goes to the runtime, which runs the call on the interpreter.
 
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
-import type { MidStrategy, MidType } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
+import type { MidPlanChoice, MidType } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { RESET_ROOTS, fromBoundary, toBoundary } from './boundary.ts';
 import type { IgnIR } from './ir.ts';
@@ -145,11 +145,11 @@ export interface Tier {
 
 const isInt32 = (a: unknown): a is number => typeof a === 'number' && (a | 0) === a && !Object.is(a, -0);
 
-/** Compile a program for an engine (by default WebAssembly in this process); `midStrategy` defaults to standard.
+/** Compile a program for an engine (by default WebAssembly in this process); `midPlan` defaults to standard.
  * `int32: false` compiles the generic versions only (lowerProgram's option). */
-export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; midStrategy?: MidStrategy; int32?: boolean; gc?: GcOptions } = {}): Tier {
+export function compileProgram(module: ModuleOf<IgnIR>, opts: { engine?: EngineName; midPlan?: MidPlanChoice; int32?: boolean; gc?: GcOptions } = {}): Tier {
   const program = lowerProgram(module, { int32: opts.int32, gc: opts.gc });
-  optimizeMid(program.ir, {}, opts.midStrategy);
+  mid.plan(opts.midPlan).run(program.ir);
   const engine = engineFor(program, opts.engine ?? 'wasm');
   const stats: TierStats = { int32Calls: 0, int32Bailouts: new Map(), genericCalls: 0, declined: 0, aborts: new Map() };
   const tier: Tier = { program, engine, compiled: new Map(), stats, maxInt32Bailouts: 3, close: () => engine.close() };

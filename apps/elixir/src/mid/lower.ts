@@ -1,7 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue as V, Block, Fn } from '@go-go-golems/compiler-toolkit';
-import { keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
-import type { MidStrategy, ProgramBuilder } from '@go-go-golems/ctk-mid';
+import { keepGcRoots, typedParams, verifyMid, mid } from '@go-go-golems/ctk-mid';
+import type { MidPlanChoice, ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { compile } from '../compiler.ts';
 import type { Source } from '../ast.ts';
 import { Emit, define, term } from './emit.ts';
@@ -133,7 +133,7 @@ export interface LowerOptions extends HeapOptions {
   /** Disable to measure the same graph without local allocation elimination. */
   specialize?: boolean;
   /** Optional passes run on an owned Mid program after precise root insertion. */
-  midStrategy?: MidStrategy;
+  midPlan?: MidPlanChoice;
 }
 
 function replacements(ex: ExProgram, specialize: boolean) {
@@ -145,7 +145,7 @@ function replacements(ex: ExProgram, specialize: boolean) {
 
 /** Compile normalized clauses once. Inspect and execute Ex without building a runtime. */
 export function compiler(source: Source, options: LowerOptions = {}) {
-  const { specialize = true, midStrategy = 'standard', ...policy } = options;
+  const { specialize = true, midPlan = 'standard', ...policy } = options;
   const g = tk.graph('elixir')
     .doc({ summary: 'Execute sequential Elixir on Ex or lower it to a moving-heap Mid program.' })
     .node('source', () => source)
@@ -153,8 +153,8 @@ export function compiler(source: Source, options: LowerOptions = {}) {
     .node('specialize', () => specialize)
     .node('replacements', ['ex', 'specialize'], replacements)
     .node('heap', () => policy)
-    .node('midStrategy', (): MidStrategy => midStrategy)
-    .node('mid', ['ex', 'replacements', 'heap', 'midStrategy'], emit);
+    .node('midPlan', (): MidPlanChoice => midPlan)
+    .node('mid', ['ex', 'replacements', 'heap', 'midPlan'], emit);
   g.stages().get('source').doc({ summary: 'Normalized clauses with source locations from the Elixir parser.' });
   g.stages().get('ex').output('Executable Ex').doc(({ fn }) => ({
     summary: 'Compile ordered decisions, public exports and lifted closures into executable Ex.',
@@ -163,7 +163,7 @@ export function compiler(source: Source, options: LowerOptions = {}) {
   g.stages().get('specialize').doc({ summary: 'Allow elimination of local tuple, cons and closure allocations.' });
   g.stages().get('replacements').doc({ summary: 'Find constructors whose uses can all be replaced without skipping operands.' });
   g.stages().get('heap').doc({ summary: 'Semispace size in bytes and collection stress policy.' });
-  g.stages().get('midStrategy').doc({ summary: 'Select the optional Mid passes applied after root insertion.' });
+  g.stages().get('midPlan').doc({ summary: 'Select the optional Mid passes applied after root insertion.' });
   g.stages().get('mid').output('Elixir Mid').doc({ summary: 'Emit the runtime, lower procedures and verify a fresh program for Mid, Wasm or native sessions.' });
   return g;
 }
@@ -172,7 +172,7 @@ export function lower(source: Source, options: LowerOptions = {}) {
   return compiler(source, options).get('mid');
 }
 
-function emit(ex: ExProgram, scalar: Set<V>, policy: HeapOptions, strategy: MidStrategy) {
+function emit(ex: ExProgram, scalar: Set<V>, policy: HeapOptions, strategy: MidPlanChoice) {
   const { exported } = ex;
   const atoms = new Atoms(), p = heap(policy);
   integers(p);
@@ -195,7 +195,7 @@ function emit(ex: ExProgram, scalar: Set<V>, policy: HeapOptions, strategy: MidS
   program.ir.apply(tk.std.verifySSA).apply(verifyMid);
   const roots = keepGcRoots(program.ir, { mode: 'precise', rootStack, collectors: ['$alloc'] });
   program.ir.apply(verifyMid);
-  optimizeMid(program.ir, {}, strategy);
+  mid.plan(strategy).run(program.ir);
   program.ir.apply(tk.std.verifySSA).apply(verifyMid);
   return { ex, program, atoms, roots, exported, eliminated: scalar.size };
 }

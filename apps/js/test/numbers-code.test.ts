@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import type { ModuleMeta } from '@go-go-golems/ctk-mid';
 import { compileWhole, importProgram, translate } from '../src/index.ts';
 import { fixture } from './corpus.ts';
@@ -15,7 +15,7 @@ type V = AnyValue;
 const f = fixture('numbers.js');
 const p = compileWhole(translate(importProgram(f.listing, f.source)).module);
 const ir = p.ir.clone();
-optimizeMid(ir);
+mid.standard.run(ir);
 const names = (ir.meta as ModuleMeta).fnNames;
 const fn = (name: string) => ir.fns.find(g => g.name === name)!;
 /** what a mid function calls: the names of its direct calls, and 'call_indirect' for each indirect one */

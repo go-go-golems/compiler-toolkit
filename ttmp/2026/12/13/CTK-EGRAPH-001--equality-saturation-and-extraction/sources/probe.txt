@@ -1,0 +1,2 @@
+shift first shifts 2 result 42
+factor first shifts 1 result 42

@@ -8,9 +8,9 @@ const library = harness + `
 (define (test-end . group) #f)
 `;
 
-export function verifyWholeFile() {
+export function verifyWholeFile(compiler = compile) {
   const suite = cases();
-  const app = compile(fixture('r7rs-tests.scm'), 'r7rs-tests.scm', new Map([['chibi test', library]]));
+  const app = compiler(fixture('r7rs-tests.scm'), 'r7rs-tests.scm', new Map([['chibi test', library]]));
   let count = 0;
   const vm = app.instantiate((raw, memory, raised) => {
     const entry = suite[count++];
@@ -20,5 +20,6 @@ export function verifyWholeFile() {
   }, { environment: new Map([['PATH', '/usr/bin:/bin']]) });
   vm.invoke('main', []);
   assert.equal(count, suite.length, 'missing observation ' + suite[count]?.id);
-  return { events: count, procedures: app.core.procedures.length, bytes: vm.mem0().dv.byteLength };
+  const midValues = app.program.ir.fns.reduce((n, fn) => n + fn.values().length, 0);
+  return { events: count, procedures: app.core.procedures.length, bytes: vm.mem0().dv.byteLength, midValues };
 }

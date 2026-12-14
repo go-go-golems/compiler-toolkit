@@ -1,15 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, decode } from '../src/index.ts';
+import { compile, compileNanopass, decode } from '../src/index.ts';
 
 const stress = (source: string, heapBytes?: number) =>
   compile(source, '<stress>', undefined, { stress: true, heapBytes });
 
-test('bounded tail allocation reuses space and releases all shadow frames on reentry', () => {
+for (const build of [compile, compileNanopass]) test(build.name + ' reuses space and releases all shadow frames on tail allocation and reentry', () => {
   // A pair costs 24 bytes including its tracing header. Use the same trip
   // count as 06-growth, and keep just one pair at each back edge.
   const trips = 4096, heapBytes = 512;
-  const app = compile(`(let loop ((n ${trips}) (last #f))
+  const app = build(`(let loop ((n ${trips}) (last #f))
     (if (= n 0) (car last) (loop (- n 1) (cons n '()))))`, '<pressure>', undefined,
     { heapBytes, rootBytes: 1024 });
   const vm = app.instantiate();

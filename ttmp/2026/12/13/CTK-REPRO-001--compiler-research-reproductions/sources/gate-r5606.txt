@@ -1,0 +1,45 @@
+PASS  test ctk-repro/integration (r5606) on tree a1bce5f2df5ba9f7 after 36:13: 183 items, 183 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 30b0a590bfa8; this checkout is tree ba200443be79259c)
+pass  test/apps/automata @x64              uu        checks-off 5, checks-on 5
+pass  test/apps/automata @arm64            bling     checks-on 5, checks-off 5
+pass  test/apps/minikanren @x64            uu        checks-off 23, checks-on 23
+pass  test/apps/minikanren @arm64          bling     checks-on 23, checks-off 23
+pass  test/apps/egraph @x64                uu        checks-off 10, checks-on 10
+pass  test/apps/egraph @arm64              bling     checks-off 10, checks-on 10
+pass  test/apps/scheme @x64                uu        checks-off 80, checks-on 80
+pass  test/apps/scheme @arm64              bling     checks-off 80, checks-on 80
+pass  test/apps/halide @x64                uu        checks-off 4, checks-on 4
+pass  test/apps/halide @arm64              bling     checks-off 4, checks-on 4
+pass  test/tools/gate @x64                 uu        checks-off 285 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/packages/rv32 @x64         uu        ok 1
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/automata @x64         uu        ok 1
+pass  typecheck/apps/query @x64            uu        ok 1
+pass  typecheck/apps/minikanren @x64       uu        ok 1
+pass  typecheck/apps/egraph @x64           uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/jvm @x64              uu        ok 1
+pass  typecheck/packages/jvm @x64          uu        ok 1
+pass  typecheck/apps/scx @x64              uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/apps/tensor @x64           uu        ok 1
+pass  typecheck/apps/typed @x64            uu        ok 1
+pass  typecheck/apps/gb @x64               uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  jvm/jtreg @x64                       uu        ok 1
+pass  jvm/openjdk @x64                     uu        ok 1

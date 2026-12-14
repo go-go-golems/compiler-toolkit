@@ -1,0 +1,1 @@
+{"alias":["(_.0 _.1 _.0)"],"alias-cycle":[],"cycle":[],"duplicate":["1","1","0"],"eager":["green"],"join-cycle":[],"join-safe":["(0 . 0)","(1 . 1)"],"large":["9007199254740993"],"nested":["((bit . 0) (bit . 0))","((bit . 1) (bit . 0))","((bit . 0) (bit . 1))","((bit . 1) (bit . 1))"],"open":["_.0"],"red":["(red)"],"repeat-fail":[],"shadow":["7"],"tail":["(head . tail)"]}

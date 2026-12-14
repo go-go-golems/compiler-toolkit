@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { buildHost, compileNative } from '@go-go-golems/ctk-run/native';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
-import { compile, decode } from '../src/index.ts';
+import { planCalls } from '../src/calls.ts';
+import { compile, compileNanopass, decode } from '../src/index.ts';
 
 test('the generated branch and its fresh labels agree on Mid, Wasm and native on re-entry', () => {
   const file = new URL('../examples/13-compiler.scm', import.meta.url);
@@ -39,6 +40,17 @@ function checkReentry(app: ReturnType<typeof compile>) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('Nanopass preserves a lifted recursive operator while freezing a mutable one on all engines', () => {
+  const app = compileNanopass(`
+    (let ((f (lambda (x) (+ x 1))))
+      (let ((saved (f (begin (set! f (lambda (x) 0)) 41))))
+        (let count-down ((n saved))
+          (if (= n 0) (and (= saved 42) (= (f 41) 0)) (count-down (- n 1))))))`);
+  const lifted = [...planCalls(app.core).omitted];
+  assert.ok(lifted.some(binding => binding.name === 'count-down'));
+  checkReentry(app);
+});
 
 test('nested callers survive deep mutual, self and indirect tail transfers on all engines', () => {
   checkReentry(compile(`

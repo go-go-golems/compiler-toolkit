@@ -48,13 +48,17 @@ const TESTS: TestSpec[] = [
   // review (the compiler runs without node); CTK-019: Doom's SDL2 host (skipped without SDL2) and its V8 test; CTK-015 phase 4b: 2;
   // CTK-023: 3 (a function-like -D; manifest patches; a resumable decoder through the structurizer, natively)
   { ws: 'apps/c', expect: { 'checks-off': at(218), 'checks-on': at(218) }, jobs: 4, minutes: 3, data: [WASI_LIBC, COMPILER_RT], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/automata', expect: { 'checks-off': at(9), 'checks-on': at(9) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/query', expect: { 'checks-off': at(36), 'checks-on': at(4) } },
+  { ws: 'apps/minikanren', expect: { 'checks-off': at(32), 'checks-on': at(32) }, arch: ['x64', 'arm64'] },
+  { ws: 'apps/egraph', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/common-lisp', expect: { 'checks-off': at(62), 'checks-on': at(62) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
-  { ws: 'apps/scheme', expect: { 'checks-off': at(47), 'checks-on': at(47) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/scheme', expect: { 'checks-off': at(100), 'checks-on': at(100) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/jvm', expect: { 'checks-off': at(5), 'checks-on': at(5) } },
   { ws: 'packages/jvm', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
   { ws: 'apps/scx', expect: { 'checks-off': at(4), 'checks-on': at(4) }, inputs: { tools: ['node', 'cc'] } },
   { ws: 'apps/elixir', expect: { 'checks-off': at(26), 'checks-on': at(26) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/halide', expect: { 'checks-off': at(8), 'checks-on': at(8) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },
   // CTK-022: gb-riscv32 as apps/gb, in TypeScript since GBRV-013 (the compiler on a synthetic program, liveness, the

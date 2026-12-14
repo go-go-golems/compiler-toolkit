@@ -1,0 +1,16 @@
+checked
+query.fresh.2 check
+query.fresh.1 check
+query.fresh.0[0] check
+query.fresh.0[1] check
+[ [ '(red)' ] ] { attempts: 4, checks: 4, visits: 8, lookups: 11 }
+specialized
+query.fresh.2 ground left
+query.fresh.1 ground right
+query.fresh.0[0] ground right
+query.fresh.0[1] ground right
+[ [ '(red)' ] ] { attempts: 4, checks: 0, visits: 0, lookups: 9 }
+cyclic query {
+  answers: [],
+  work: { attempts: 2, checks: 1, visits: 2, lookups: 1 }
+}

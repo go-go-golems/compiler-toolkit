@@ -1,0 +1,6 @@
+PASS  test ctk-repro/automata (r5580) on tree ec17fa4162b3beee after 5:33: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/automata,typecheck/apps/automata: part of test's plan
+  (judged by the expectations it was submitted with, config bbf43460037c; this checkout is tree cb968ed5468559a7)
+pass  test/apps/automata @x64              uu        checks-off 5, checks-on 5
+pass  test/apps/automata @arm64            bling     checks-off 5, checks-on 5
+pass  typecheck/apps/automata @x64         uu        ok 1

@@ -1,0 +1,7 @@
+PASS  test ctk-repro/minikanren (r5588) on tree e24d338dd5189efd after 6:09: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/minikanren,typecheck/apps/minikanren: part of test's plan
+  (judged by the expectations it was submitted with, config 0517639e74b3; this checkout is tree 296350365402cfda)
+pass  test/apps/minikanren @x64            uu        checks-off 23, checks-on 23
+pass  test/apps/minikanren @arm64          bling     checks-off 23, checks-on 23
+pass  typecheck/apps/minikanren @x64       uu        ok 1
+0

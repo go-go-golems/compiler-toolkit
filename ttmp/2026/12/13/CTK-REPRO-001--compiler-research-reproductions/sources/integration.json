@@ -1,0 +1,87 @@
+{
+  "direct": {
+    "targets": 258,
+    "omitted": 49,
+    "midValues": 5709
+  },
+  "checked": {
+    "targets": 258,
+    "omitted": 49,
+    "midValues": 5709
+  },
+  "image": [
+    {
+      "initial": {
+        "input": {
+          "x0": 0,
+          "y0": 0,
+          "x1": 5,
+          "y1": 5
+        },
+        "rows": 0,
+        "storage": "Uint16Array"
+      }
+    },
+    {
+      "key": "schedule",
+      "result": {
+        "input": {
+          "x0": 0,
+          "y0": 0,
+          "x1": 5,
+          "y1": 5
+        },
+        "rows": 3,
+        "storage": "Uint16Array"
+      },
+      "recomputed": [
+        "plan"
+      ]
+    },
+    {
+      "key": "kernel",
+      "result": {
+        "input": {
+          "x0": 0,
+          "y0": 0,
+          "x1": 4,
+          "y1": 3
+        },
+        "rows": 1,
+        "storage": "Int32Array"
+      },
+      "recomputed": [
+        "algorithm",
+        "domain",
+        "plan"
+      ]
+    }
+  ],
+  "algebra": [
+    {
+      "initial": "(shift x)"
+    },
+    {
+      "key": "weight",
+      "result": "(twice x)",
+      "recomputed": [
+        "result"
+      ]
+    },
+    {
+      "key": "weight",
+      "result": "(shift x)",
+      "recomputed": [
+        "result"
+      ]
+    },
+    {
+      "key": "budget",
+      "result": "(add (twice x) 0)",
+      "recomputed": [
+        "search",
+        "result"
+      ]
+    }
+  ]
+}

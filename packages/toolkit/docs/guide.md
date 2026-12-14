@@ -1722,7 +1722,8 @@ build.names; // ['step', 'mini', 'opt', 'rv', 'asm']
 
 ### Declare and inspect compiler outputs
 
-Give the graph and each stage its own help. Mark the stages that a client may want to request independently.
+The graph and its stage handles inherit `Documented`. Import that class from the toolkit to give your own definitions
+the same `doc` and `help` methods. Give the graph and each stage its own help. Mark the stages that a client may want to request independently.
 A compiler can expose its own executable representation and a backend output without computing either one during discovery.
 
 ```js

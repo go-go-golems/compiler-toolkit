@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tk } from '@go-go-golems/compiler-toolkit';
+import { tk, Documented } from '@go-go-golems/compiler-toolkit';
 
 test('completion does not inspect a live value or run the graph', () => {
   let inspections = 0;
@@ -80,6 +80,7 @@ test('stage handles expose live observations and detached edges without running 
   deps.pop();
   const stages = g.stages();
   assert.equal(g.help().summary, 'Inspect a message.');
+  assert.ok(length instanceof Documented);
   assert.equal(stages[1], length);
   assert.equal(stages[2], display);
   assert.deepEqual(stages.map(s => s.name), ['source', 'length', 'display']);

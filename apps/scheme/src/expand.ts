@@ -218,9 +218,9 @@ export function expand(forms: Datum[], modules: ReadonlyMap<string, string> = ne
       const binding = bind(inner, named, true);
       const fn = procedure(named.text, at, ids, inner, scope => body(rest, scope, at));
       // Named-let initializers see the outer environment.
-      const operator: Expr = { kind: 'let', recursive: true, inits: [{ binding, value: fn }],
-        body: { kind: 'get', binding, at }, at };
-      return { kind: 'call', operator, args: pairs.map(p => expression(p[1], env)), at };
+      const operator: Expr = { kind: 'get', binding, at };
+      return { kind: 'let', recursive: true, inits: [{ binding, value: fn }], at,
+        body: { kind: 'call', operator, args: pairs.map(p => expression(p[1], env)), at } };
     }
     const recursive = kind === 'letrec*' || kind === 'letrec';
     const slots = recursive ? ids.map(id => bind(inner, id, true)) : [];

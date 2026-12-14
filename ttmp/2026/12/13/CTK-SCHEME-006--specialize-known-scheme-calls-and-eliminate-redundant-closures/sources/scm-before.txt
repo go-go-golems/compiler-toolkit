@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-sicp.local.ts -> ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/gate/72-sicp.ts, 73-jvm.ts, 77-scheme-calls.local.ts -> ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/gate/77-scheme-calls.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/scm-before for ctk-sicp on tree d93ff9a9ae1e3bb8 (HEAD 802c1f9 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree d93ff9a9ae1e3bb8 in 13.1 s
+submitted r5578: timing timing/scm-before: 1 items, expected about 1 min (measured times)
+PASS  timing timing/scm-before (r5578) on tree d93ff9a9ae1e3bb8 after 0:47: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config eece96c51fd2; this checkout is tree 05af25288d94cae0)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j5579: at its start 10 cores of other work (j5236 test/apps/js; j5296 test/apps/js; j5273 bench-js-programs), load 16.07 16.90 18.20
+timed job j5579: at its end 10 cores of other work (j5236 test/apps/js; j5296 test/apps/js; j5273 bench-js-programs), load 15.65 16.74 18.12
+results: /tmp/ctk-sicp/ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources/scm-before.jsonl, scm-before.state.txt
+exit=0

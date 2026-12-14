@@ -19,8 +19,7 @@ export function graphSnapshot<N extends Record<string, unknown>>(graph: StageGra
     name: graph.name,
     help: graph.help(),
     stages: graph.stages().map(stage => ({
-      name: stage.name, dependencies: stage.dependencies, assigned: stage.assigned,
-      runs: stage.runs, label: stage.label, help: stage.help({ stage: stage.name }),
+      ...stage.describe(), help: stage.help({ stage: stage.name }),
     })),
   };
 }

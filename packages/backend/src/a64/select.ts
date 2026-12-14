@@ -192,7 +192,7 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   const SRC = new WeakMap<V, V>();
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
     for (const n of typeof names === 'string' ? [names] : names)
-      // Generated instruction families supply strings. Lowering.op checks the key against source.opNamed.
+      // Generated instruction families supply strings. Lowering.op checks the key against source.ops().get.
       L.op(n as OpNames<ShapeOf<MidIR>>, (v: V, b: B, args: V[], bmap: BMap) => {
         const r = f(v, b, args, bmap);
         if (r) SRC.set(r, v);

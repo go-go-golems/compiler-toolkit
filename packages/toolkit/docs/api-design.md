@@ -104,8 +104,8 @@ const g = tk.graph('arithmetic')
   .node('optimized', ['raw', 'policy'], (raw, policy) => raw.clone().apply(policy))
   .node('answer', ['optimized'], m => m.run('twice', [21]))
 
-g.stageNamed('raw').output('Before passes')
-g.stageNamed('answer').output('Result').doc(({ revision }) => ({
+g.stages().get('raw').output('Before passes')
+g.stages().get('answer').output('Result').doc(({ revision }) => ({
   summary: 'Run twice(21).',
   detail: revision === undefined ? undefined : `Source revision ${revision}`,
 }))
@@ -118,22 +118,21 @@ g.runs('raw')                                    // 1
 ```
 
 Expose the stage itself. It has identity, dependencies, documentation and observed run counts.
-Use array operations for traversal when they suffice. Avoid adding a collection type whose
-only job is renaming `map` or `filter`. A read of declarations or help must not invoke a
+Use the same `get`, `filter`, `map` and `describe` operations on stages, operations, rules and steps. A collection earns its place when keyed lookup and passive descriptions share an identity. Keep plain arrays for ordinary lists. A read of declarations or help must not invoke a
 stage, start training, load a backend or consume a search stream. A request for a specific output
 drives evaluation. Represent each input that affects the result as a dependency.
 
 ## 5. Resolve help next to the live component
 
 ```js
-ints.opNamed('add').doc(({ value }) => ({
+ints.ops().get('add').doc(({ value }) => ({
   summary: 'Add and wrap to 32 bits.',
   examples: ['b.add(x, x)'],
   highlights: value ? value.args.map(arg => arg.id) : [],
 }))
 const suggestions = ints.complete('ad')
 const add = g.get('raw').fn('twice').values('add')[0]
-const help = ints.opNamed('add').help({ value: add })
+const help = ints.ops().get('add').help({ value: add })
 const controls = census.controls()
 ```
 

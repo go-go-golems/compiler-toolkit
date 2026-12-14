@@ -156,7 +156,7 @@ const Arith = tk.ir('arith')
     attrs: { lo: 'i32', hi: 'i32?' },
     eval: ([x], { lo, hi }) => Math.max(lo, hi === undefined ? x : Math.min(x, hi)),
   });
-Arith.opNames; // ['const', 'add', 'mul', 'clamp']
+Arith.complete().map(op => op.name); // ['const', 'add', 'mul', 'clamp']
 
 const b = Arith.builder();
 const e = b.add(b.const(2), b.mul(b.const(3), b.const(4)));
@@ -1021,16 +1021,16 @@ Pipelines use the same execution order as `tk.seq`. An optional second argument 
 
 ```js
 ir.op('read', { args: 1, attrs: { index: 'i32' }, rep: 'i32' })
-ir.opNamed('read').doc(({ revision }) => ({
+ir.ops().get('read').doc(({ revision }) => ({
   summary: 'Read an element.',
   detail: revision === undefined ? undefined : `Revision ${revision}`,
   examples: ['b.read(x, { index: 0 })'],
 }))
 ir.complete('rea') // [{ name: 'read', args: 1, attrs: ['index'], rep: 'i32' }]
-ir.opNamed('read').help({ revision: 7 }).detail // 'Revision 7'
+ir.ops().get('read').help({ revision: 7 }).detail // 'Revision 7'
 ```
 
-`doc` attaches a help object or a callback to an IR, operation, fragment, analysis, rule set, rule, pass, lowering, parameter, pipeline, graph or stage. Use `opNamed(name)`, `ruleNamed(name)` and `stageNamed(name)` to address individual members. `help(selection)` resolves it when requested. Supply `stage`, `revision`, `fn` or the live `value` where available. Return a `summary` with optional `detail`, `examples`, `links` (label and href) and `highlights` (value IDs). Resolve callbacks next to the live IR and send the result to the renderer. Completion calls `signature()` on matching operations without evaluating docs or graph nodes.
+`doc` attaches a help object or a callback to an IR, operation, fragment, analysis, rule set, rule, pass, lowering, parameter, pipeline, graph or stage. Use `ops().get(name)`, `rules().get(name)` and `stages().get(name)` to address individual members. `help(selection)` resolves it when requested. Supply `stage`, `revision`, `fn` or the live `value` where available. Return a `summary` with optional `detail`, `examples`, `links` (label and href) and `highlights` (value IDs). Resolve callbacks next to the live IR and send the result to the renderer. Completion calls `describe()` on matching operations without evaluating docs or graph nodes.
 
 Instantiate a graph per session. Give each independent input its own node. A stage that changes an upstream module must clone it first if another request can reuse the upstream result. The graph records dependency versions, not arbitrary changes to returned objects.
 
@@ -1708,6 +1708,14 @@ the output is the same with all of them as with none.
 
 ## 15. The stage graph
 
+`g.stages()`, `ir.ops()`, `set.rules()` and `plan.steps()` are ordered views. Iterate a view, select with `get(key)`,
+test membership with `has(key)`, obtain a restricted view with `filter(predicate)` or use `map(fn)`
+and `every(predicate)`. `describe()` returns an array of detached descriptions without requesting help
+or executing a compiler. A dependency view retains repeated inputs. A filtered view only looks up its
+members. Operation descriptions contain the name, argument count, attribute names and static representation.
+Operations stay indexed as definitions are added. Stage and step views capture membership at selection time.
+
+
 A stage graph names each stage of a compiler and the stages it depends on: `tk.graph(name)`, then
 `.node(name, deps, f)`, where `f` receives the values of `deps` in order (`.node(name, f)` for a stage without
 dependencies). `get(name)` computes whatever is missing and caches it. A stage is computed again only when a stage it
@@ -1745,19 +1753,19 @@ A compiler can expose its own executable representation and a backend output wit
 
 ```js
 build.doc({ summary: 'Build a Mini program for RV32.' });
-build.stageNamed('opt').output('Optimized program').doc({ summary: 'Run the O2 passes on a private copy.' });
-build.stageNamed('asm').output('Assembly').doc(({ revision }) => ({
+build.stages().get('opt').output('Optimized program').doc({ summary: 'Run the O2 passes on a private copy.' });
+build.stages().get('asm').output('Assembly').doc(({ revision }) => ({
   summary: 'Print the RV32 assembly.', detail: 'Source revision ' + revision,
 }));
 const choices = build.stages().filter(s => s.label !== undefined);
 choices.map(s => s.name); // ['opt', 'asm']
-choices[0].dependencies; // ['mini']
-choices[1].help({ revision: 2 }).detail; // 'Source revision 2'
+choices.get('opt').dependencies().map(input => input.name); // ['mini']
+choices.get('asm').help({ revision: 2 }).detail; // 'Source revision 2'
 ```
 
-`stages()` lists the same live handles as `stageNamed(name)`, in node declaration order. The type `Stage<K>`
-carries the union of stage names. A handle from `stageNamed('opt')` preserves the literal `'opt'` in its `name`, so
-`build.get(handle.name)` retains the precise result type. The list and each dependency array are detached. Inspecting them never calls a
+`stages()` lists the same live handles as `stages().get(name)`, in node declaration order. The type `Stages<N>`
+retains the association of keys with their result types. A handle from `stages().get('opt')` preserves the literal `'opt'` in its `name`, so
+`build.get(handle.name)` retains the precise result type. `handle.get()` gives that same type. `handle.set(value)` and `handle.invalidate()` return the handle. Inspecting them never calls a
 producer or a documentation callback. Ask for help explicitly when needed. `assigned` is true from `set` until
 `invalidate`, independently of whether a callback has run. `runs` counts completed producer calls. To save a
 snapshot for another process, project the fields you need into plain data before the next edit.
@@ -2037,12 +2045,12 @@ Every public function, member and option, by object. "Throws" names the errors r
 | `builder()` | a builder of free expressions |
 | `module()` | a new, empty module |
 | `eval(value, ctx = {})` | evaluates an expression with the ops' `eval` lambdas |
-| `opNames` | the op names, without `param` |
-| `opNamed(name)` | the op; throws for an unknown name, with a "did you mean" |
+| `ops()` | ordered operation handles including the implicit `param`. Completion omits `param` |
+| `ops().get(name)` | the op; throws for an unknown name, with a "did you mean" |
 | `name`, `ops`, `fragments` | the name, a `Map` of the ops, the fragments used |
 | `hasBlocks`, `machine`, `constOp` | set by `cfg` or `edges`; set by `machine` (`{ asm: { kind: template } }`); the op `fold` builds |
 
-An op (`v.op`, `IR.ops.get(name)`) has `name`, `ir`, `spec`, `args` (the count or `'*'`), `attrs`, `attrNames`,
+An op (`v.op`, `ir.ops().get(name)`) has `name`, `ir`, `spec`, `args` (the count or `'*'`), `attrs`, `attrNames`,
 `terminator`, and `hasResult(attrs)`.
 
 ### Builder (`IR.builder()`, the `b` of `mod.fn`, of `replaceWith` and of `.to`)
@@ -2148,6 +2156,7 @@ Reading: `kind`, `op`, `spec`, `ir`, `args`, `arg(i)`, `attrs` and one getter pe
 
 | Member | What it does |
 |---|---|
+| `rules()` | view of the rules in order. A combined set can repeat a name. Lookup returns its first rule. Descriptions contain the name and pattern text. |
 | `rule(name)` | starts a rule; throws if the set has one of that name |
 | `match(pattern)` | the current rule's pattern (section 7), as-patterns `x@op(…)` included; throws for a pattern that does not parse or does not fit the IR |
 | `when((bindings, matched) => bool)` | the current rule's condition |
@@ -2199,8 +2208,10 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 | `runs(name)` | how often a stage was computed |
 | `names` | the stage names |
 | `stages()` | the stage handles in declaration order |
-| `stageNamed(name)` | the handle for an existing stage |
-| `stage.name`, `stage.dependencies` | the stage's own name and a copy of its ordered input names |
+| `stages().get(name)` | the handle for an existing stage |
+| `stage.name`, `stage.dependencies()` | stage name and an ordered view of its input handles |
+| `stage.get()`, `stage.set(value)`, `stage.invalidate()` | demand, assign or invalidate the selected stage |
+| `stage.describe()` | detached name, dependency names, runs, assignment and output label |
 | `stage.assigned`, `stage.runs` | current explicit assignment flag and completed computation count |
 | `stage.output(label)` | mark a stage as a public output and return the stage. A later label replaces the earlier one |
 | `stage.label` | the selected label, or `undefined` for an internal stage |

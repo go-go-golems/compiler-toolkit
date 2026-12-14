@@ -38,10 +38,10 @@ export function resolvedCompiler(source: Source) {
     .node('resolved', ['source'], forms => ({ source: forms, atoms: new Atoms() }))
     .node('layout', ['resolved'], planLayout)
     .node('mid', ['resolved', 'layout'], emit);
-  g.stageNamed('source').doc({ summary: 'Trusted resolved forms, special initializers and entry name.' });
-  g.stageNamed('resolved').doc({ summary: 'Pair the resolved program with an empty literal image.' });
-  g.stageNamed('layout').doc(layoutHelp);
-  g.stageNamed('mid').output('Raw Mid').doc({ summary: 'Return verified code and a decoder for the count, i64 values and special cells.' });
+  g.stages().get('source').doc({ summary: 'Trusted resolved forms, special initializers and entry name.' });
+  g.stages().get('resolved').doc({ summary: 'Pair the resolved program with an empty literal image.' });
+  g.stages().get('layout').doc(layoutHelp);
+  g.stages().get('mid').output('Raw Mid').doc({ summary: 'Return verified code and a decoder for the count, i64 values and special cells.' });
   return g;
 }
 
@@ -133,13 +133,13 @@ export function compiler(text: string, { file = '<input>', entry = 'main' }: Com
     .node('layout', ['resolved'], planLayout)
     .node('raw', ['resolved', 'layout'], emit)
     .node('mid', ['resolved', 'raw'], observe);
-  g.stageNamed('source').doc({ summary: 'A module of definitions or an expression in the supported source subset.' });
-  g.stageNamed('file').doc({ summary: 'File name for reader and resolution diagnostics.' });
-  g.stageNamed('entry').doc({ summary: 'Function name for a module. A final expression supplies its own entry.' });
-  g.stageNamed('resolved').doc({ summary: 'Resolve lexical variables, transfer targets, symbols and quoted literals together.' });
-  g.stageNamed('layout').doc(layoutHelp);
-  g.stageNamed('raw').doc({ summary: 'Emit and verify the program with its fixed-capacity host observation vector.' });
-  g.stageNamed('mid').output('Common Lisp Mid').doc({ summary: 'Pair the program with argument encoding and decoding for all values and specials.' });
+  g.stages().get('source').doc({ summary: 'A module of definitions or an expression in the supported source subset.' });
+  g.stages().get('file').doc({ summary: 'File name for reader and resolution diagnostics.' });
+  g.stages().get('entry').doc({ summary: 'Function name for a module. A final expression supplies its own entry.' });
+  g.stages().get('resolved').doc({ summary: 'Resolve lexical variables, transfer targets, symbols and quoted literals together.' });
+  g.stages().get('layout').doc(layoutHelp);
+  g.stages().get('raw').doc({ summary: 'Emit and verify the program with its fixed-capacity host observation vector.' });
+  g.stages().get('mid').output('Common Lisp Mid').doc({ summary: 'Pair the program with argument encoding and decoding for all values and specials.' });
   return g;
 }
 

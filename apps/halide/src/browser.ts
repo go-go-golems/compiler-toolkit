@@ -25,20 +25,20 @@ export function compile(shape: Shape, schedule: Schedule = { kind:'inline' },
     .node('direct', ['plan'], plan => (pixels: Uint8Array) => execute(plan, pixels))
     .node('mid', ['plan'], lower);
 
-  graph.stageNamed('kernel').doc({ summary: 'Specify separable coefficients or named image stages and their output.' });
-  graph.stageNamed('algorithm').doc({ summary: 'Resolve producer reads, bound the sums and select storage widths.' });
-  graph.stageNamed('shape').doc({ summary: 'Set the width and height of the result in pixels.' });
-  graph.stageNamed('domain').doc({ summary: 'Propagate required rectangles from the output to the input image.' });
-  graph.stageNamed('schedule').doc({
+  graph.stages().get('kernel').doc({ summary: 'Specify separable coefficients or named image stages and their output.' });
+  graph.stages().get('algorithm').doc({ summary: 'Resolve producer reads, bound the sums and select storage widths.' });
+  graph.stages().get('shape').doc({ summary: 'Set the width and height of the result in pixels.' });
+  graph.stages().get('domain').doc({ summary: 'Propagate required rectangles from the output to the input image.' });
+  graph.stages().get('schedule').doc({
     summary: 'Choose inline, root, strip or rolling storage for intermediates.',
     examples: ["{ kind: 'strip', rows: 2 }", "{ kind: 'rolling' }"],
   });
-  graph.stageNamed('plan').output('Loop plan').doc({ summary: 'Place fills and allocate scratch rows for this schedule.' });
-  graph.stageNamed('direct').output('Serial filter').doc({
+  graph.stages().get('plan').output('Loop plan').doc({ summary: 'Place fills and allocate scratch rows for this schedule.' });
+  graph.stages().get('direct').output('Serial filter').doc({
     summary: 'Apply the plan to a packed byte image. Each call owns its pixels and scratch buffers.',
     examples: ["graph.get('direct')(pixels).output"],
   });
-  graph.stageNamed('mid').output('Mid program').doc({ summary: 'Lower the plan to verified loops with WASI byte input and output.' });
+  graph.stages().get('mid').output('Mid program').doc({ summary: 'Lower the plan to verified loops with WASI byte input and output.' });
   return graph;
 }
 

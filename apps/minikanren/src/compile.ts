@@ -144,12 +144,12 @@ export function compile(query: Query) {
     .node('query', () => query)
     .node('checked', ['query'], lower)
     .node('specialized', ['checked'], specialize);
-  graph.stageNamed('query').doc({ summary: 'Name the outputs, relation definitions and goal to solve.' });
-  graph.stageNamed('checked').output('Checked plan').doc({
+  graph.stages().get('query').doc({ summary: 'Name the outputs, relation definitions and goal to solve.' });
+  graph.stages().get('checked').output('Checked plan').doc({
     summary: 'Resolve names, expand acyclic calls and compile recursive procedures with occurs checks.',
     examples: ["run(graph.get('checked'), { limit: 1 })"],
   });
-  graph.stageNamed('specialized').output('Specialized plan').doc({
+  graph.stages().get('specialized').output('Specialized plan').doc({
     summary: 'Use proven ground terms to select table indexes and omit redundant occurs checks.',
     detail: 'Inspect visits for analysis work. Each run reports its own search work.',
     examples: ["run(graph.get('specialized'), { maxSteps })"],

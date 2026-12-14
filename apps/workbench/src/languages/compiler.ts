@@ -112,7 +112,7 @@ function compile({ files, spec }: Program) {
       const g = elixir(JSON.parse(source));
       const view = select(g, options, 'ex');
       const specialize = tk.param('specialize').boolean().default(true)
-        .doc(g.stageNamed('specialize').help());
+        .doc(g.stages().get('specialize').help());
       const enabled = specialize.read(options.specialize);
       view.controls.push(specialize.control(enabled));
       g.set('specialize', enabled);

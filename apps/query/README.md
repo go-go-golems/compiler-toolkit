@@ -686,19 +686,19 @@ export function compiler(source: string, options: CompileOptions = {}) {
     .node('chosen', ['rewritten', 'logical', 'policy'], (m, origin, p) => m.clone().apply(strategy(origin, p)))
     .node('physical', ['chosen'], m => lower(m));
 
-  graph.stageNamed('source').doc({ summary: 'Read a Q1 catalog, statistics and queries as one source text.' });
-  graph.stageNamed('file').doc({ summary: 'Name the source file when binding operator positions.' });
-  graph.stageNamed('policy').doc(() => ({
+  graph.stages().get('source').doc({ summary: 'Read a Q1 catalog, statistics and queries as one source text.' });
+  graph.stages().get('file').doc({ summary: 'Name the source file when binding operator positions.' });
+  graph.stages().get('policy').doc(() => ({
     summary: policyParams.cost.help().summary + ' ' + policyParams.choice.help().summary,
     examples: ["{ cost: 'work', choice: 'module' }"],
   }));
-  graph.stageNamed('syntax').doc({ summary: 'Parse the declarations and SQL expressions.' });
-  graph.stageNamed('logical').output('Logical plans').doc({ summary: 'Bind names and types against the catalog.' });
-  graph.stageNamed('rewritten').output('Rewritten plans').doc({ summary: 'Normalize, push filters and prune unused columns.' });
-  graph.stageNamed('chosen').output('Winning strategies').doc({
+  graph.stages().get('syntax').doc({ summary: 'Parse the declarations and SQL expressions.' });
+  graph.stages().get('logical').output('Logical plans').doc({ summary: 'Bind names and types against the catalog.' });
+  graph.stages().get('rewritten').output('Rewritten plans').doc({ summary: 'Normalize, push filters and prune unused columns.' });
+  graph.stages().get('chosen').output('Winning strategies').doc({
     summary: 'Rank optimizer, syntactic and naive plans in that order, using the first in a tie.',
   });
-  graph.stageNamed('physical').output('Physical plans').doc({ summary: 'Lower chosen operators and insert required sorts.' });
+  graph.stages().get('physical').output('Physical plans').doc({ summary: 'Lower chosen operators and insert required sorts.' });
   return graph;
 }
 ```

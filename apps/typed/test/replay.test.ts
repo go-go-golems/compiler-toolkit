@@ -30,7 +30,7 @@ test('editing the second fold reuses the first, its evidence and r0', () => {
   const stages = graph.stages();
   assert.deepEqual(stages.filter(s => s.label !== undefined).map(s => s.name), ['r0', 'optimized', 'rv32', 'image', 'listing']);
   assert.ok(stages.every(s => s.help().summary && s.runs === 0));
-  assert.match(graph.stageNamed('pipeline').help().detail!, /O1/);
+  assert.match(graph.stages().get('pipeline').help().detail!, /O1/);
   const time = tk.instruments.time().groupBy(e => e.slot ?? e.name);
   const first = tk.instrument(time, () => graph.get('optimized'));
   assert.ok(time.passes.has('1:fold'));
@@ -53,7 +53,7 @@ test('editing the second fold reuses the first, its evidence and r0', () => {
   assert.deepEqual(checkTrees(replayed.module), []);
   agrees(r0, replayed.module);
   agrees(compiler(input, edit).get('optimized').module, replayed.module);
-  for (const name of ['rv32', 'machine', 'image', 'listing'] as const) assert.equal(graph.stageNamed(name).runs, 0);
+  for (const name of ['rv32', 'machine', 'image', 'listing'] as const) assert.equal(graph.stages().get(name).runs, 0);
   assert.equal(graph.runs('optimizer'), 1);
   const image = graph.get('image');
   assert.equal(graph.get('image'), image);

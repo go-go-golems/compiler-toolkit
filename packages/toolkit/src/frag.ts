@@ -48,15 +48,15 @@ export const cfg: Fragment<CfgShape> = new Fragment('cfg')
   })
   .builder({
     br(to: Block<any>) {
-      this._make(this.ir.ops.get('br')!, [], { targets: [target(this, to)] });
+      this._make(this.ir.ops().get('br'), [], { targets: [target(this, to)] });
       return this.self;
     },
     cbr(cond: Value<any>, then: Block<any>, otherwise: Block<any>) {
-      this._make(this.ir.ops.get('cbr')!, [cond], { targets: [target(this, then), target(this, otherwise)] });
+      this._make(this.ir.ops().get('cbr'), [cond], { targets: [target(this, then), target(this, otherwise)] });
       return this.self;
     },
     ret(v: Value<any>) {
-      this._make(this.ir.ops.get('ret')!, [v]);
+      this._make(this.ir.ops().get('ret'), [v]);
       return this.self;
     },
   }) as any;
@@ -78,7 +78,7 @@ export const ssa: Fragment<SsaShape> = new Fragment('ssa')
   .define(ir => ir.op('phi', { args: '*' }))
   .builder({
     phi() {
-      return this._make(this.ir.ops.get('phi')!, []);
+      return this._make(this.ir.ops().get('phi'), []);
     },
   })
   .op({
@@ -179,18 +179,18 @@ export const edges: Fragment<EdgesShape> = new Fragment('edges')
     params(block: Block<any>, n: number, opts: { ids?: number[] } = {}) {
       target(this, block);
       return Array.from({ length: n }, (_, i) =>
-        this.fn._create(this.ir.ops.get('arg')!, [], {}, { block, id: opts.ids?.[i], by: this._by, origin: this._origin }),
+        this.fn._create(this.ir.ops().get('arg'), [], {}, { block, id: opts.ids?.[i], by: this._by, origin: this._origin }),
       );
     },
     jump(to: Edge) {
       const e = edgeOf(this, to, 'jump');
-      this._make(this.ir.ops.get('jump')!, [...e.args], { targets: [e.block], edgeArgc: [e.args.length] });
+      this._make(this.ir.ops().get('jump'), [...e.args], { targets: [e.block], edgeArgc: [e.args.length] });
       return this.self;
     },
     br(cond: Value<any>, then: Edge, otherwise: Edge, hint?: unknown) {
       const t = edgeOf(this, then, 'br'),
         e = edgeOf(this, otherwise, 'br');
-      this._make(this.ir.ops.get('br')!, [cond, ...t.args, ...e.args, ...(hint === undefined ? [] : [{ hint }])], {
+      this._make(this.ir.ops().get('br'), [cond, ...t.args, ...e.args, ...(hint === undefined ? [] : [{ hint }])], {
         targets: [t.block, e.block],
         edgeArgc: [t.args.length, e.args.length],
       });
@@ -199,22 +199,22 @@ export const edges: Fragment<EdgesShape> = new Fragment('edges')
     switch(x: Value<any>, cases: [unknown, Edge][], dflt: Edge) {
       const es = cases.map(([, e]) => edgeOf(this, e, 'switch'));
       const d = edgeOf(this, dflt, 'switch');
-      this._make(this.ir.ops.get('switch')!, [x, ...es.flatMap(e => e.args), ...d.args, { cases: cases.map(([k]) => k) }], {
+      this._make(this.ir.ops().get('switch'), [x, ...es.flatMap(e => e.args), ...d.args, { cases: cases.map(([k]) => k) }], {
         targets: [...es.map(e => e.block), d.block],
         edgeArgc: [...es.map(e => e.args.length), d.args.length],
       });
       return this.self;
     },
     ret(...xs: Value<any>[]) {
-      this._make(this.ir.ops.get('ret')!, xs);
+      this._make(this.ir.ops().get('ret'), xs);
       return this.self;
     },
     trap() {
-      this._make(this.ir.ops.get('trap')!, []);
+      this._make(this.ir.ops().get('trap'), []);
       return this.self;
     },
     branch(kind: string, own: Value<any>[], edges: Edge[], attrs?: Record<string, unknown>) {
-      const op = this.ir.opNamed(kind);
+      const op = this.ir.ops().get(kind);
       if (!op.terminator) throw new TypeError(`branch: ${kind} is not a terminator of ${this.ir.name}`);
       if (!Array.isArray(own) || !Array.isArray(edges))
         throw new TypeError(`branch(kind, own, edges, attrs?) takes arrays of operands and of edges (block.to(...args))`);

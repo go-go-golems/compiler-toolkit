@@ -11,7 +11,7 @@ export const FOLDS: ReadonlySet<string> = new Set(['eqz', ...I32_BINARY, ...F32_
 /** a pure operator on constant operands, by its eval lambda (the meaning); null when it traps there */
 export function evalOp(kind: string, xs: readonly number[]): number | null {
   try {
-    return (Typed.opNamed(kind).spec.eval!(xs as number[], {} as never, undefined as never) as number) | 0;
+    return (Typed.ops().get(kind).spec.eval!(xs as number[], {} as never, undefined as never) as number) | 0;
   } catch (e) {
     if (e instanceof Trap) return null;
     throw e;

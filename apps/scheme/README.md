@@ -46,7 +46,7 @@ import { compiler } from '@go-go-golems/ctk-scheme';
 
 const g = compiler('(let ((x 40)) (+ x 2))', { file: 'sum.scm' });
 const outputs = g.stages().filter(s => s.label);
-g.stageNamed('checked').doc(selection => ({
+g.stages().get('checked').doc(selection => ({
   summary: 'Checked Core lowered to Mid', detail: selection.fn ?? 'All procedures'
 }));
 const direct = g.get('direct');

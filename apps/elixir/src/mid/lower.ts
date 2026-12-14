@@ -155,16 +155,16 @@ export function compiler(source: Source, options: LowerOptions = {}) {
     .node('heap', () => policy)
     .node('midStrategy', (): MidStrategy => midStrategy)
     .node('mid', ['ex', 'replacements', 'heap', 'midStrategy'], emit);
-  g.stageNamed('source').doc({ summary: 'Normalized clauses with source locations from the Elixir parser.' });
-  g.stageNamed('ex').output('Executable Ex').doc(({ fn }) => ({
+  g.stages().get('source').doc({ summary: 'Normalized clauses with source locations from the Elixir parser.' });
+  g.stages().get('ex').output('Executable Ex').doc(({ fn }) => ({
     summary: 'Compile ordered decisions, public exports and lifted closures into executable Ex.',
     detail: fn === undefined ? 'Select a function to compare its decision graph and Ex blocks.' : 'View decisions and Ex for ' + fn + '.',
   }));
-  g.stageNamed('specialize').doc({ summary: 'Allow elimination of local tuple, cons and closure allocations.' });
-  g.stageNamed('replacements').doc({ summary: 'Find constructors whose uses can all be replaced without skipping operands.' });
-  g.stageNamed('heap').doc({ summary: 'Semispace size in bytes and collection stress policy.' });
-  g.stageNamed('midStrategy').doc({ summary: 'Select the optional Mid passes applied after root insertion.' });
-  g.stageNamed('mid').output('Elixir Mid').doc({ summary: 'Emit the runtime, lower procedures and verify a fresh program for Mid, Wasm or native sessions.' });
+  g.stages().get('specialize').doc({ summary: 'Allow elimination of local tuple, cons and closure allocations.' });
+  g.stages().get('replacements').doc({ summary: 'Find constructors whose uses can all be replaced without skipping operands.' });
+  g.stages().get('heap').doc({ summary: 'Semispace size in bytes and collection stress policy.' });
+  g.stages().get('midStrategy').doc({ summary: 'Select the optional Mid passes applied after root insertion.' });
+  g.stages().get('mid').output('Elixir Mid').doc({ summary: 'Emit the runtime, lower procedures and verify a fresh program for Mid, Wasm or native sessions.' });
   return g;
 }
 

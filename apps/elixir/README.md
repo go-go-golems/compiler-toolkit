@@ -95,7 +95,7 @@ import { compiler, midSession } from '@go-go-golems/ctk-elixir/mid';
 import { midStrategy } from '@go-go-golems/ctk-mid';
 
 const g = compiler(source, { stress: true });
-const help = g.stageNamed('ex').help({ fn: 'inc/1' });
+const help = g.stages().get('ex').help({ fn: 'inc/1' });
 const direct = g.get('ex');
 const session = midSession(g.get('mid'));
 console.log(direct.run('inc', 41n), session.run('inc', 41n)); // 42n 42n

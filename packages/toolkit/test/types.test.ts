@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { Fn, Module, Stage } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Module, Stages } from '@go-go-golems/compiler-toolkit';
 import type { Combinator, Instrument, PassDone, PassEvent, PassTime, StepKind, TraceInstrument, TraceStep } from '@go-go-golems/compiler-toolkit';
 import type {
   AnyBuilder,
@@ -220,18 +220,27 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
     .node('src', () => 'x + 1')
     .node('len', ['src'], s => s.length)
     .node('twice', ['len'], n => n * 2);
-  const length = g.stageNamed('twice').output('Twice as long').doc({ summary: 'Double the length.' });
+  const length = g.stages().get('twice').output('Twice as long').doc({ summary: 'Double the length.' });
   const stages = g.stages();
-  type Name = 'src' | 'len' | 'twice';
-  expect<Equal<typeof stages, readonly Stage<Name>[]>>();
-  expect<Equal<typeof length.dependencies, readonly Name[]>>();
+  type Schema = { src: string; len: number } & { twice: number };
+  expect<Same<typeof stages, Stages<Schema>>>();
+  const selectedSize = stages.filter(s => !!s.label).get('twice').get();
+  expect<Equal<typeof selectedSize, number>>();
+  const source = length.dependencies().get('len').get();
+  expect<Equal<typeof source, number>>();
+  if (false) {
+    // @ts-expect-error the selected stage produces a number
+    stages.filter(s => !!s.label).get('twice').set('two');
+    // @ts-expect-error a selected handle can also be the string-valued input
+    stages.map(s => s.set(1));
+  }
   expect<Equal<typeof length.name, 'twice'>>();
   const count = g.get(length.name);
   expect<Equal<typeof count, number>>();
-  const selected = g.get(stages[0].name);
+  const selected = g.get([...stages][0].name);
   expect<Equal<typeof selected, string | number>>();
   // @ts-expect-error output names must refer to an existing node
-  assert.throws(() => g.stageNamed('size').output('Size'), /no node 'size'/);
+  assert.throws(() => g.stages().get('size').output('Size'), /no node 'size'/);
   const t = g.get('twice');
   expect<Equal<typeof t, number>>();
   assert.equal(t, 10);
@@ -321,7 +330,7 @@ test('parameters type the body, inspection and rebinding', () => {
     // @ts-expect-error pipelines require passes
     tk.pipeline('invalid').use(width);
     // @ts-expect-error unknown stage
-    tk.graph('example').node('source', () => '').stageNamed('sorce');
+    tk.graph('example').node('source', () => '').stages().get('sorce');
   }
 });
 

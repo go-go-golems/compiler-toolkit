@@ -90,7 +90,7 @@ test('inspect Ex, vary specialization and Mid policy, then replace the normalize
   const g = compiler(allocation, { stress: true, specialize: false });
   assert.deepEqual(g.stages().filter(stage => stage.label).map(stage => stage.name), ['ex', 'mid']);
   assert.ok(g.stages().every(s => s.help().summary && s.runs === 0));
-  assert.match(g.stageNamed('ex').help({ fn: 'walk/2' }).detail!, /walk\/2/);
+  assert.match(g.stages().get('ex').help({ fn: 'walk/2' }).detail!, /walk\/2/);
   const ex = g.get('ex');
   assert.equal(ex.run('walk', 12n, 0n), 78n);
   assert.ok(ex.snapshots('walk/2').ex.lines.length);

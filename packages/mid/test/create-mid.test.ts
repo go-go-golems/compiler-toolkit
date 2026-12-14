@@ -7,9 +7,9 @@ import { createMid, Mid, POISON, UBError, legalizeMid, readMid, writeMid } from 
 test('local operations stay in one Mid definition and inherited operations keep poison checks', () => {
   const local = createMid().op('local.double', { args: 1, type: 'i32', eval: ([x]) => (x * 2) | 0 });
   const other = createMid();
-  assert.equal(Mid.ops.has('local.double'), false);
-  assert.equal(other.ops.has('local.double'), false);
-  assert.notEqual(local.opNamed('ret'), other.opNamed('ret'));
+  assert.equal(Mid.ops().has('local.double'), false);
+  assert.equal(other.ops().has('local.double'), false);
+  assert.notEqual(local.ops().get('ret'), other.ops().get('ret'));
   const mod = local.module();
   mod.fn('f', ['x'], (b, x) => b.ret(b['i32.add'](b['local.double'](b['i32.const'](2)), x)));
   assert.deepEqual(mod.run('f', [3], {}), [7]);
@@ -34,5 +34,5 @@ test('a temporary operation cannot escape through the serializer or target legal
   const back = readMid(serialize());
   assert.equal(back.ir.ir, Mid);
   assert.deepEqual(back.ir.run('answer', [], {}), [42]);
-  assert.equal(Mid.ops.has('local.twice'), false);
+  assert.equal(Mid.ops().has('local.twice'), false);
 });

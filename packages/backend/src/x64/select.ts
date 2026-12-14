@@ -240,7 +240,7 @@ export function makeSelect(ctx: SelectContext, source: MidIR) {
   const zext = (b: B, x: V, w: V): V => (w.fn && formsOf(w.fn).needsZext(w) ? b.ext(x, { o: 'u32' }) : x);
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
     for (const n of typeof names === 'string' ? [names] : names)
-      // Generated instruction families supply strings. Lowering.op checks the key against source.opNamed.
+      // Generated instruction families supply strings. Lowering.op checks the key against source.ops().get.
       L.op(n as OpNames<ShapeOf<MidIR>>, (v: V, b: B, args: V[], bmap: BMap) => {
         // operands held sign-extended: a zero-extended copy for every reader of all 64 bits (x64/forms.ts)
         if (v.fn && formsOf(v.fn).sx.size) {

@@ -236,22 +236,22 @@ export function compiler<E = undefined>(
     .node('image', ['rv32', 'machine'], image)
     .node('listing', ['image'], img => listing(img));
 
-  graph.stageNamed('project').doc({ summary: 'Source files, entries and input ranges for one compilation.' });
-  graph.stageNamed('pipeline').doc(() => ({
+  graph.stages().get('project').doc({ summary: 'Source files, entries and input ranges for one compilation.' });
+  graph.stages().get('pipeline').doc(() => ({
     summary: 'Choose a pipeline or a list of passes. Disable occurrences by their original slot.',
     detail: 'Named pipelines: ' + Object.keys(PIPELINES).join(', '),
     examples: ["{ name: 'O1', disabled: ['4:fold'] }"],
   }));
-  graph.stageNamed('r0').output('Initial Typed IR').doc({ summary: 'Parse, type-check and lift the project before optimization.' });
-  graph.stageNamed('optimizer').doc({ summary: 'Keep pass checkpoints for this initial module across pipeline edits.' });
-  graph.stageNamed('optimized').output('Optimized Typed IR').doc({
+  graph.stages().get('r0').output('Initial Typed IR').doc({ summary: 'Parse, type-check and lift the project before optimization.' });
+  graph.stages().get('optimizer').doc({ summary: 'Keep pass checkpoints for this initial module across pipeline edits.' });
+  graph.stages().get('optimized').output('Optimized Typed IR').doc({
     summary: 'Replay the unchanged pass prefix and run the remaining passes on a copy.',
     detail: 'Inspect module, occurrences, steps, reused and executed together.',
   });
-  graph.stageNamed('rv32').output('RV32 IR').doc({ summary: 'Select instructions with virtual registers.' });
-  graph.stageNamed('machine').doc({ summary: 'Allocate registers and emit machine instructions per function.' });
-  graph.stageNamed('image').output('RV32 image').doc({ summary: 'Assemble emitted functions with their call signatures.' });
-  graph.stageNamed('listing').output('Disassembly').doc({ summary: 'Disassemble the image into annotated instructions.' });
+  graph.stages().get('rv32').output('RV32 IR').doc({ summary: 'Select instructions with virtual registers.' });
+  graph.stages().get('machine').doc({ summary: 'Allocate registers and emit machine instructions per function.' });
+  graph.stages().get('image').output('RV32 image').doc({ summary: 'Assemble emitted functions with their call signatures.' });
+  graph.stages().get('listing').output('Disassembly').doc({ summary: 'Disassemble the image into annotated instructions.' });
   return graph;
 }
 ```

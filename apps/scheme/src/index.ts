@@ -29,9 +29,9 @@ export function compiler(source: string, { file, modules, heap }: CompilerOption
     .node('heap', () => heap)
     .node('direct', ['forms', 'expanded', 'heap'], emit)
     .node('checked', ['forms', 'L3', 'heap'], (forms, l3, options) => emit(forms, l3.core, options));
-  g.stageNamed('heap').doc({ summary: 'Active heap and root capacity in bytes, plus collection stress policy.' });
-  g.stageNamed('direct').output('Direct Mid').doc({ summary: 'Lower expanded Core directly to a runnable Scheme program.' });
-  g.stageNamed('checked').output('Checked Mid').doc({ summary: 'Lower checked L3 Core with the same host and heap contract.' });
+  g.stages().get('heap').doc({ summary: 'Active heap and root capacity in bytes, plus collection stress policy.' });
+  g.stages().get('direct').output('Direct Mid').doc({ summary: 'Lower expanded Core directly to a runnable Scheme program.' });
+  g.stages().get('checked').output('Checked Mid').doc({ summary: 'Lower checked L3 Core with the same host and heap contract.' });
   return g;
 }
 

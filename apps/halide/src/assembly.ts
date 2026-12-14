@@ -13,7 +13,7 @@ export function withAssembly(graph: ReturnType<typeof compile>) {
   const extended = graph
     .node('x64', ['mid'], program => assembly(program, 'x64'))
     .node('a64', ['mid'], program => assembly(program, 'a64'));
-  extended.stageNamed('x64').output('x86-64 assembly').doc({ summary: 'Generate Linux System V assembler text from a private Mid copy.' });
-  extended.stageNamed('a64').output('AArch64 assembly').doc({ summary: 'Generate Linux AAPCS64 assembler text from a private Mid copy.' });
+  extended.stages().get('x64').output('x86-64 assembly').doc({ summary: 'Generate Linux System V assembler text from a private Mid copy.' });
+  extended.stages().get('a64').output('AArch64 assembly').doc({ summary: 'Generate Linux AAPCS64 assembler text from a private Mid copy.' });
   return extended;
 }

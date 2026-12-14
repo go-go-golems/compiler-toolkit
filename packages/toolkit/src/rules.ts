@@ -6,6 +6,7 @@
 // the same value; _ matches anything); `const 0` matches an op whose single attribute is 0; `const c` binds it to c;
 // `x@p` matches p and binds the value it matched to x (as `s@select(j@join(E, F))`).
 
+import { Collection } from './collection.ts';
 import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { IR } from './ir.ts';
@@ -48,15 +49,15 @@ export function parsePattern(text: string, ir: IR<any>): Pattern {
   };
   const isNum = (s: string) => /^-?(0x[0-9a-fA-F]+|\d+)$/.test(s);
   const opOf = (name: string) => {
-    if (!ir.ops.has(name)) fail(`${ir.name} has no op '${name}'${didYouMean(name, ir.opNames)}`);
-    return ir.ops.get(name)!;
+    if (!ir.ops().has(name)) fail(`${ir.name} has no op '${name}'${didYouMean(name, ir.complete().map(op => op.name))}`);
+    return ir.ops().get(name);
   };
   const one = (): Pattern => {
     const w = t[i++];
     if (w === undefined) fail('it ends too early');
     if (t[i] === '@') {
       // `x@p`: the value p matches is bound to x
-      if (ir.ops.has(w) || isNum(w) || w === '_') fail(`'${w}@…' binds a name: '${w}' is not one`);
+      if (ir.ops().has(w) || isNum(w) || w === '_') fail(`'${w}@…' binds a name: '${w}' is not one`);
       i++;
       const p = one();
       if (!p.op) return fail(`'${w}@…' needs an op pattern after the @`);
@@ -93,7 +94,7 @@ export function parsePattern(text: string, ir: IR<any>): Pattern {
       };
     }
     if (isNum(w)) fail(`a number (${w}) needs an op before it, as in 'const ${w}'`);
-    if (ir.ops.has(w)) return { op: w, args: null };
+    if (ir.ops().has(w)) return { op: w, args: null };
     return { var: w };
   };
   const p = one();
@@ -147,6 +148,7 @@ export type Bindings = { readonly [name: string]: any };
 
 /** one rule of a set */
 export interface Rule<S extends Shape = any> extends Documented {
+  describe(): { name: string; text: string | null };
   name: string;
   text: string | null;
   pattern: Pattern | null;
@@ -189,14 +191,16 @@ export class RuleSet<S extends Shape = any> extends Documented {
   /** start a rule; .match(), .when() and .to() complete it */
   rule(name: string): this {
     if (this.list.some(r => r.name === name)) throw new TypeError(`rule set ${this.name} already has a rule '${name}'`);
-    this._cur = Object.assign(new Documented(), { name, text: null, pattern: null, vars: new Set<string>(), when: null, to: null });
+    this._cur = Object.assign(new Documented(), {
+      name, text: null, pattern: null, vars: new Set<string>(), when: null, to: null,
+      describe() { return { name: this.name, text: this.text }; },
+    });
     this.list.push(this._cur);
     return this;
   }
-  ruleNamed(name: string): Rule<S> {
-    const rule = this.list.find(r => r.name === name);
-    if (!rule) throw new TypeError(`rule set ${this.name} has no rule '${name}'${didYouMean(name, this.names)}`);
-    return rule;
+  rules(): Collection<string, Rule<S>> {
+    // Combined sets can repeat a name. Resolve the first in execution order.
+    return new Collection(`rule set ${this.name} has no rule`, this.list.slice(), r => r.name);
   }
   match(text: string): this {
     const r = this._need('match');

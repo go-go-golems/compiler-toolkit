@@ -36,7 +36,7 @@ test('inspect a real guard without exporting live compiler objects', () => {
   const g = jsCompilation<string>('retype.js', frontend).set('training', 'record');
   g.set('training', adversarialProfile(g.get('profile')!, ['smi']));
   const spec = g.get('specialized');
-  const op = Tjs.opNamed('untag_int32');
+  const op = Tjs.ops().get('untag_int32');
   assert.deepEqual(Tjs.complete(op.name), [{ name: op.name, args: 2, attrs: [], rep: 'int32' }]);
   assert.match(op.help().summary, /32-bit/);
   const value = spec.tjs.fns.flatMap(f => (f.values() as AnyValue[]).filter(v => v.kind === op.name))[0];
@@ -45,7 +45,7 @@ test('inspect a real guard without exporting live compiler objects', () => {
   assert.ok(help.detail.includes(value.arg(1).attrs.site));
   assert.deepEqual(help.highlights, value.args.map(arg => arg.id));
   assert.equal(g.runs('optimized'), 0);
-  assert.throws(() => g.stageNamed('specialzed' as 'specialized'), /specialized/);
+  assert.throws(() => g.stages().get('specialzed' as 'specialized'), /specialized/);
 });
 
 test('a JS session restores per-occurrence evidence and isolated stats across suffix edits', () => {

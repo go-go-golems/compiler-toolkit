@@ -764,7 +764,8 @@ export function createMid() {
   // Poison (facts.ts) for every op: an op without an effect propagates it, an op with one throws UBError on it, and so
   // does a terminator on its own operands (a branch condition, a switch value, a returned value). Edge arguments pass
   // through: they are block parameters' operands, phis.
-  for (const [name, op] of ir.ops) {
+  for (const op of ir.ops()) {
+    const { name } = op;
     const spec = op.spec as { eval?: any; control?: any; effect?: unknown; terminator?: boolean };
     if (spec.terminator && spec.control) {
       const c = spec.control;

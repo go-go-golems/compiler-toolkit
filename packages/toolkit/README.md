@@ -513,7 +513,7 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 
 | Call | Makes | Its main members |
 |---|---|---|
-| `tk.ir(name)` | an IR | `op`, `use`, `extend`, `builder`, `module`, `eval`, `opNames`, `opNamed` |
+| `tk.ir(name)` | an IR | `op`, `use`, `extend`, `builder`, `module`, `eval`, `ops().get`, `ops().describe` |
 | `IR.module()` | a module | `fn`, `fns`, `run`, `apply`, `clone`, `snapshot`, `diff`, `remove`, `size`, `meta` |
 | `mod.fn(name, params, body, opts?)` | a function | `blocks`, `entry`, `params`, `block`, `values`, `size`, `addBlock`, `eraseAll`, `get`, `apply`, `graph`, `meta` |
 | a builder (`body`'s `b`, `IR.builder()`) | values | one method per op, `block`, `at`, `before`, `current`, `loc`, `id` |
@@ -528,7 +528,7 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 | `tk.instrument(inst, f)`, `tk.stage(name, f)` | `f()`, instrumented; `f()` as a named step | |
 | `tk.instruments` | the built-in instruments | `trace`, `time`, `verify`, `skip`, `only`, `fuel` |
 | `tk.attr(name, { follows })` | a side table | `set`, `get`, `has`, `delete` |
-| `tk.graph(name)` | a stage graph | `node`, `stages`, `stageNamed`, `get`, `set`, `invalidate`, `runs`, `names` |
+| `tk.graph(name)` | a stage graph | `node`, `stages().get`, `stages().describe`, `get`, `set`, `invalidate`, `runs`, `names` |
 | `tk.view.graph({ nodes, succ, entry })` | a graph view for `tk.std` | |
 | `tk.std` | the standard library | `fold`, `dce`, `verifySSA`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
 | `tk.lattice` | lattices for `dataflow` | `sets`, `constants`, `TOP` |

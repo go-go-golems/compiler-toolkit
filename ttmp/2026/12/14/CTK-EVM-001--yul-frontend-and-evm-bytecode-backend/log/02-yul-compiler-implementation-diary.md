@@ -242,3 +242,9 @@ Read the three callers and domain limits in apps/evm/README.md. Reproduce the sc
 ### Technical details
 
 A maximal 65,535-byte image, consisting of STOP and 65,534 data bytes, assembles. Adding one byte fails. A live value at depth 16 can be duplicated. Demanding DUP17 or SWAP17 produces a source-located error. The bytecode path performs no textual listing formatting.
+
+## Step 5 — Hand off the verified workspace
+
+The compiler and tests are committed at 352fb2d, following c11a360, 1ebbdf3 and 469f2f4. The coordinator reports that the syntax section of the repeated upstream run has 101 cases accepted by both compilers, 218 rejected by both and seven exclusions. See Step 4 for the focused Gate command and measured outcomes. I closed all nine completed local Gate sessions and handed the final native checkpoint to the coordinator.
+
+The final public caller is `evm.compiler(source, evm.standard).get('bytecode')`. The baseline and edited variants use the identical compilation and validation path. No shared toolkit code changed.

@@ -7,8 +7,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
-import type { MidProgram } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
+import type { MidProgram, MidPlan } from '@go-go-golems/ctk-mid';
 import { runWasi } from '@go-go-golems/ctk-run/interp';
 import { buildWasiHost, compileNative, runNative } from '@go-go-golems/ctk-run/native';
 import { TRAP_EXIT, outputText } from '@go-go-golems/ctk-run/wasi';
@@ -29,24 +29,26 @@ export interface WholeRun {
 /** JS owns Mid optimization. Retain only the program needed by the backends.
  * Treat a completed frontend result as immutable. Each backend clones before
  * transforming it and an interpreted instance keeps its own runtime state. */
-const optimized = new WeakMap<WholeProgram, MidProgram>();
-export function prepareWhole(p: WholeProgram): MidProgram {
-  let program = optimized.get(p);
+const optimized = new WeakMap<MidProgram, MidProgram>();
+export function prepareWhole(p: MidProgram, plan: MidPlan = mid.standard): MidProgram {
+  if (plan === mid.baseline) return p;
+  // A custom strategy can be edited between runs and contain observers. Only the standard result is reusable.
+  let program = plan === mid.standard ? optimized.get(p) : undefined;
   if (!program) {
     const ir = p.ir.clone();
-    optimizeMid(ir);
+    plan.run(ir);
     program = { ir, module: p.module, features: p.features };
-    optimized.set(p, program);
+    if (plan === mid.standard) optimized.set(p, program);
   }
   return program;
 }
 
-/** Run a whole program on an engine. `optimize` (default true) runs mid's optimizer first, once per program whatever
- * the engines: mid, Wasm and native take the same optimized functions (the native backend's own passes follow).
+/** Run a whole program on an engine. The standard Mid strategy runs once per program across engines.
+ * Baseline skips optional Mid passes. Native preparation still runs in either case.
  * `timeout` limits the native program's run, in ms (runNative's 60 s by default): a program it stops exits as a trap
  * would, with a line on standard error that says so. */
-export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { optimize?: boolean; timeout?: number } = {}): WholeRun {
-  const program = opts.optimize === false ? p : prepareWhole(p);
+export function runWhole(p: WholeProgram, engine: WholeEngine, opts: { midPlan?: MidPlan; timeout?: number } = {}): WholeRun {
+  const program = prepareWhole(p, opts.midPlan);
   if (engine === 'mid') {
     const r = runWasi(program);
     return outputText(r, 'utf8');

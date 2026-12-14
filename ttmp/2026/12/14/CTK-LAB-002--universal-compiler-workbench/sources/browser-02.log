@@ -1,0 +1,29 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 73-jvm.ts, 81-browser.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-browser.ts, 81-languages.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-languages.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree 7ca67350ac2e3217 (HEAD d06d207 + changes): 6 demands, 6 items before listing
+  required    test/packages/mid                   x64
+  required    test/packages/workbench             x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    browser/lab-graphs                  x64
+  --suites leaves out test/apps/c, test/apps/common-lisp, test/apps/elixir, test/apps/halide, test/apps/js, test/apps/minikanren, and 8 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 44 items, expected about 3 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.3 s
+FAIL  test ctk-arch/integration (r1) on tree 7ca67350ac2e3217 after 0:32: 44 items, 44 run, 0 shared, 0 already proven
+  narrowed to --suites browser/lab-graphs,test/packages/workbench,typecheck/packages/workbench,typecheck/apps/workbench,test/packages/mid,typecheck/packages/mid: part of test's plan
+  (judged by the expectations it was submitted with, config f4be81157237; this checkout is tree 641610db3d601ea2)
+FAIL  test/packages/mid @x64               laptop    checks-off 99 (1 failed), checks-on 99 (1 failed)
+      test/packages/mid/checks-off on laptop: 1 failed (99 passed): checks-off/test/opt.test.ts: fail: Mid observations attribute toolkit self time to individual occurrences, excluding nested cleanup: Expected values to be strictly deep-equal:
+      test/packages/mid/checks-on on laptop: 1 failed (99 passed): checks-on/test/opt.test.ts: fail: Mid observations attribute toolkit self time to individual occurrences, excluding nested cleanup: Expected values to be strictly deep-equal:
+pass  test/packages/workbench @x64         laptop    checks-off 31, checks-on 31
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  browser/lab-graphs @x64              laptop    ok 1
+ledger: 44 required items: 42 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/packages/mid @x64  checks-off/test/opt.test.ts  [j2]
+  fail     test/packages/mid @x64  checks-on/test/opt.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/packages/mid@x64

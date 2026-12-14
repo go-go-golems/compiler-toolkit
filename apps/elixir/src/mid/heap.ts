@@ -1,4 +1,4 @@
-import { mid } from '@go-go-golems/ctk-mid';
+import { emitTraceRange, mid } from '@go-go-golems/ctk-mid';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { define } from './emit.ts';
 import { CLOSURE, G, initial, NEG, PAGE, POS, WORD } from './layout.ts';
@@ -47,15 +47,10 @@ function collector(p: ProgramBuilder, space: number, stress: boolean) {
     c.set(G.base, base);
     c.set(G.top, base);
     c.set(G.collections, c.add(c.get(G.collections), 1));
-    const roots = c.label('roots', ['i32']), scan = c.label('scan', ['i32']);
-    const fields = c.label('fields', ['i32', 'i32']), done = c.label('done');
-    c.goto(roots, c.i(0));
-    const [slot] = c.bind(roots);
-    c.branchOut(b['i32.ge_u'](slot, c.get(G.sp)), scan, base);
-    c.store(slot, c.call('$forward', c.load(slot)));
-    // Mid reserves a full eight-byte root slot even for i32.
-    c.goto(roots, c.add(slot, 8));
+    emitTraceRange(c, c.i(0), c.get(G.sp), { slots: 'roots', type: 'i32', forward: x => c.call('$forward', x) });
 
+    const scan = c.label('scan', ['i32']), done = c.label('done');
+    c.goto(scan, base);
     // Copying a field can extend the scan queue. Reload top at each object.
     const [addr] = c.bind(scan);
     c.branchOut(b['i32.ge_u'](addr, c.get(G.top)), done);
@@ -64,11 +59,8 @@ function collector(p: ProgramBuilder, space: number, stress: boolean) {
     c.branchOut(b['i32.or'](b['i32.eq'](kind, c.i(POS)), b['i32.eq'](kind, c.i(NEG))), scan, end);
     // A closure starts with a raw code id followed by captured terms.
     const first = b.select(c.add(addr, 2 * WORD), c.add(addr, WORD), b['i32.eq'](kind, c.i(CLOSURE)));
-    c.goto(fields, first, end);
-    const [field, limit] = c.bind(fields);
-    c.branchOut(b['i32.ge_u'](field, limit), scan, limit);
-    c.store(field, c.call('$forward', c.load(field)));
-    c.goto(fields, c.add(field, WORD), limit);
+    emitTraceRange(c, first, end, { slots: 'fields', type: 'i32', forward: x => c.call('$forward', x) });
+    c.goto(scan, end);
 
     c.bind(done);
     const live = b['i32.sub'](c.get(G.top), base), peak = c.get(G.livePeak);

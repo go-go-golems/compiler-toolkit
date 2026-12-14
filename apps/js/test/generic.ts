@@ -21,7 +21,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
+import { verifyMid, mid } from '@go-go-golems/ctk-mid';
 import { engineFor, fromBoundary, importProgram, lowerProgram, toBoundary, translate } from '../src/index.ts';
 import { interpret } from './interpret.ts';
 import type { CompiledProgram, EngineName, TjsIR } from '../src/index.ts';
@@ -126,7 +126,7 @@ export function engineTest(optimize: boolean, engines: EngineName[], part: numbe
       if (!compiled.functions.size) continue;
       compiled.ir.apply(tk.std.verifySSA);
       compiled.ir.apply(verifyMid);
-      if (optimize) optimizeMid(compiled.ir);
+      if (optimize) mid.standard.run(compiled.ir);
       // fewer random inputs on mid's interpreter, which runs every builtin call value by value
       const inputs = new Map(engines.map(e => [e, references(program, compiled.tjs.generic, 0x41, e === 'mid' ? 4 : 30)]));
       for (const engineName of engines) {

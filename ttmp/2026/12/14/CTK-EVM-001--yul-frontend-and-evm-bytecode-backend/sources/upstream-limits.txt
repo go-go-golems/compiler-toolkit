@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 84-evm-tools.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/84-evm-tools.ts, 85-evm-reference.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/85-evm-reference.ts, 86-evm-differential.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/86-evm-differential.ts, 87-evm-trace.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/87-evm-trace.ts, 88-evm-upstream.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/88-evm-upstream.ts, 89-evm-controls.local.ts -> ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/gate/89-evm-controls.ts, 90-events.ts (6 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree 597b31e3d9bab019 (HEAD 4b70328 + changes): 1 demands, 1 items before listing
+  required    task/evm-upstream                   x64
+  --suites leaves out test/apps/evm: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-arch/integration (r1) on tree 597b31e3d9bab019 after 1:33: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites task/evm-upstream: part of test's plan
+  (judged by the expectations it was submitted with, config 494b277728ed; this checkout is tree 97bf91210be7736c)
+pass  task/evm-upstream @x64               laptop    ok 1

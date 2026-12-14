@@ -782,3 +782,18 @@ Next, in the order that would let a real compiler be written:
 ## Decision added in CTK-API-001
 
 The original examples above used `.about(text)`. The public builder now takes `.doc({ summary: text })` or a callback and exposes `.help(selection)`. A description string alone cannot express how a selected operand affects a guard. The existing operation declarations supply the signatures, which keeps completion independent of live IR. Parameters bind before execution and pipeline derivation shares the existing pass executor. The simpler direct `tk.seq` remains appropriate for fixed orders. Named variants are useful for repeated comparisons and Typed's named optimization levels. See section 8 of the guide for the current calls.
+
+## Ordered views and optimization plans
+
+A compiler needs both the implementation of a pass and the identity of a visit to that pass.
+Typed uses the same fold twice. Mid runs some visits only after a particular predecessor
+changes a function. A flat list of pass names loses the distinction between visits.
+A general control-flow interpreter would also have to model Mid's inlining traversal and
+its interaction with frontend facts. Those are scheduler decisions.
+
+The shared `Plan` owns editable occurrences. Derivation copies handles and nested pipelines.
+A scheduler binds a snapshot before execution. Direct execution and replay read the same IDs.
+The generic runner executes in order. Mid supplies its own legal positions and continuation
+semantics. The `Collection` view also serves stage dependencies, operations and rules, with
+keyed membership and ordered traversal available independently. See the
+[API design principles](api-design.md) and [manual](guide.md).

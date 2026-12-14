@@ -1,6 +1,6 @@
 # ctk-js: a JavaScript engine on the compiler toolkit, in the shape of V8
 
-[Browser application roadmap](ROADMAP.md) · [Language tickets and designs](ROADMAP.md#tickets-and-designs) · [Command line](#running-the-cli)
+[Browser application roadmap](ROADMAP.md) · [Language tickets and designs](ROADMAP.md#tickets-and-designs) · [Command line](#running-the-cli) · [Browser examples](../workbench/projects/js/README.md) · [Compare passes](../workbench/README.md#compare-two-js-optimization-runs)
 
 CTK JavaScript lets you compile source, inspect the instructions and execute them in a JavaScript host.
 For browser applications, start with the example below. It uses the same source compiler and interpreter as the
@@ -256,3 +256,9 @@ const editable = ir.clone()
 ```
 
 `training` also accepts a recorded profile or `undefined`. `settings` takes `maxCallee` in bytecode bytes and `eliminateLoads` as a boolean. Its defaults are the same as `compileWhole`. Reads return graph-owned artifacts. Clone Mid before an optimizer or backend edits it. A fresh `compileWhole` remains the lower-memory choice for a single target because it runs the same passes in place.
+
+## Choose Mid optimization after JS lowering
+
+`compileProgram(module, { midPlan })` and `runWhole(program, engine, { midPlan })` take the same [Mid plan](../../packages/mid/README.md#edit-the-optimizer). Choose `mid.baseline` to skip optional Mid passes, `mid.standard` for the default, or supply a builder such as `mid.standard.derive('loops').use(p => p.steps().get('function/after-licm/gvn').disable())`. The JS compiler's `optimize` Boolean has been removed. The CLI still selects `mid.standard` for `-O` where that option is available.
+
+`prepareWhole(program, strategy)` caches the standard result for reuse across engines. A custom builder is editable and may have observation callbacks, so a custom request always starts from a fresh clone. The baseline and cached results are borrowed. Clone the IR before applying a mutating target. These decisions do not affect JS training or TJS speculation.

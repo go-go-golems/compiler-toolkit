@@ -1,0 +1,109 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint CTK-EVM-001 for compiler-toolkit on tree f4a69e1873cac33d (HEAD 0b962c7 + changes): 73 demands, 73 items before listing
+  required    test/packages/toolkit               x64
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    test/packages/mid                   x64
+  required    test/packages/rv32                  x64
+  required    test/packages/backend               x64
+  required    test/apps/c                         x64
+  required    test/apps/automata                  x64
+  required    test/apps/automata                  arm64
+  required    test/apps/query                     x64
+  required    test/apps/minikanren                x64
+  required    test/apps/minikanren                arm64
+  required    test/apps/egraph                    x64
+  required    test/apps/egraph                    arm64
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/scheme                    x64
+  required    test/apps/scheme                    arm64
+  required    test/apps/jvm                       x64
+  required    test/packages/jvm                   x64
+  required    test/apps/scx                       x64
+  required    test/apps/elixir                    x64
+  required    test/apps/elixir                    arm64
+  required    test/apps/evm                       x64
+  required    test/apps/evm                       arm64
+  required    test/apps/halide                    x64
+  required    test/apps/halide                    arm64
+  required    test/apps/tensor                    x64
+  required    test/apps/typed                     x64
+  required    test/apps/gb                        x64
+  required    test/apps/wasm                      x64
+  required    test/apps/wasm                      arm64
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    test/apps/qjs                       x64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    test/tools/bench                    x64
+  required    test/tools/bench-js                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/rv32             x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/automata             x64
+  required    typecheck/apps/query                x64
+  required    typecheck/apps/minikanren           x64
+  required    typecheck/apps/egraph               x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/scheme               x64
+  required    typecheck/apps/jvm                  x64
+  required    typecheck/packages/jvm              x64
+  required    typecheck/apps/scx                  x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/evm                  x64
+  required    typecheck/apps/halide               x64
+  required    typecheck/apps/tensor               x64
+  required    typecheck/apps/typed                x64
+  required    typecheck/apps/gb                   x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/qjs                  x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  required    typecheck/tools/gate                x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    jvm/jtreg                           x64
+  required    jvm/openjdk                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree f4a69e1873cac33d in 16.6 s
+bling: copied tree f4a69e1873cac33d in 75.7 s
+submitted r6623: checkpoint CTK-EVM-001: 1053 items, expected about 35 min (measured, and configured for 3 of 73 demands not measured yet)
+  listed 30 of 30 suites' items on uu in 7.0 s
+  compiler-toolkit has 1 other active checkpoint (r6620 ctk-arch/integration: 444 items to go): each runs to its own end
+[1:00] r6623: 10 of 1053 items have an outcome; 8 jobs running, 61 queued, 14 provisional item reports in running jobs; about 30 min more (measured, and configured for 1 of 69 demands not measured yet; some of its jobs have run past their estimates)
+[2:00] r6623: 23 of 1053 items have an outcome; 8 jobs running, 55 queued, 69 provisional item reports in running jobs; about 30 min more (measured, and configured for 1 of 63 demands not measured yet; some of its jobs have run past their estimates)
+  r6623 still active. test/tools/gate@x64 failed by submitted rules. test/tools/gate/checks-off on uu: 1 failed (284 passed, 5 skipped): checks-off/test/plans.test.ts: fail: the planner's plans are the recorded ones (fixtures/plans.json): the plans differ from fixtures/plans.json in 47 places:
+  npm run gate -- log r6623 test/tools/gate@x64
+[3:09] r6623: 125 of 1053 items have an outcome; 7 jobs running, 47 queued, 36 provisional item reports in running jobs; about 30 min more (measured, and configured for 1 of 53 demands not measured yet)
+[4:05] r6623: 133 of 1053 items have an outcome; 7 jobs running, 39 queued, 48 provisional item reports in running jobs; about 30 min more (measured, and configured for 1 of 46 demands not measured yet; some of its jobs have run past their estimates)
+[5:03] r6623: 176 of 1053 items have an outcome; 7 jobs running, 28 queued, 50 provisional item reports in running jobs; about 30 min more (measured, and configured for 1 of 35 demands not measured yet)
+[6:00] r6623: 222 of 1053 items have an outcome; 6 jobs running, 23 queued, 59 provisional item reports in running jobs; about 35 min more (measured, and configured for 1 of 29 demands not measured yet)
+[7:03] r6623: 303 of 1053 items have an outcome; 6 jobs running, 14 queued, 65 provisional item reports in running jobs; about 30 min more (measured, and configured for 1 of 20 demands not measured yet; some of its jobs have run past their estimates)
+[8:01] r6623: 369 of 1053 items have an outcome; 4 jobs running, 11 queued, 31 provisional item reports in running jobs; about 30 min more (measured, and configured for 1 of 15 demands not measured yet)
+[9:01] r6623: 373 of 1053 items have an outcome; 5 jobs running, 9 queued, 33 provisional item reports in running jobs; about 25 min more (measured times)
+[10:02] r6623: 373 of 1053 items have an outcome; 5 jobs running, 9 queued, 36 provisional item reports in running jobs; about 25 min more (measured times)
+[11:06] r6623: 373 of 1053 items have an outcome; 5 jobs running, 9 queued, 42 provisional item reports in running jobs; about 20 min more (measured times)
+[12:00] r6623: 373 of 1053 items have an outcome; 5 jobs running, 9 queued, 54 provisional item reports in running jobs; about 20 min more (measured times)
+[13:02] r6623: 429 of 1053 items have an outcome; 3 jobs running, 9 queued, 39 provisional item reports in running jobs; about 20 min more (measured times)
+[14:00] r6623: 429 of 1053 items have an outcome; 3 jobs running, 9 queued, 41 provisional item reports in running jobs; about 20 min more (measured times)
+[15:11] r6623: 481 of 1053 items have an outcome; 2 jobs running, 9 queued, 1 provisional item report in running jobs; about 20 min more (measured times)
+[16:04] r6623: 481 of 1053 items have an outcome; 2 jobs running, 9 queued, 2 provisional item reports in running jobs; about 20 min more (measured times)
+[17:03] r6623: 527 of 1053 items have an outcome; 3 jobs running, 3 queued, 2 provisional item reports in running jobs; about 20 min more (measured times)
+[18:00] r6623: 537 of 1053 items have an outcome; 2 jobs running, 2 queued, 2 provisional item reports in running jobs; about 20 min more (measured times)
+[19:05] r6623: 537 of 1053 items have an outcome; 2 jobs running, 2 queued, 2 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[20:04] r6623: 543 of 1053 items have an outcome; 1 job running, 2 queued, 3 provisional item reports in running jobs; about 20 min more (measured times)
+SUPERSEDED by r6700  checkpoint CTK-EVM-001 (r6623) on tree f4a69e1873cac33d after 20:25: 1053 items, 543 run, 0 shared, 0 already proven, 510 not run
+  its verdict is r6700's: npm run gate -- wait r6700
+  before it ended:
+ledger: 543 required items: 542 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     test/tools/gate @x64  checks-off/test/plans.test.ts  [j6663]
+  why they failed: npm run gate -- log r6623 (a job's log: --job J)

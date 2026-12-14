@@ -17,16 +17,33 @@ export { read, expand, lower, decode, experiment };
 export type { Atom, Datum, Form } from './reader.ts';
 export type { Binding, Core, Expr, Procedure } from './core.ts';
 
-/** Compile a closed source file. Every run receives a fresh linear memory. */
-export function compile(source: string, file = '<input>', modules?: ReadonlyMap<string, string>, heap?: HeapOptions) {
-  const forms = read(source, file);
-  return emit(forms, expand(forms, modules), heap);
+export interface CompilerOptions {
+  file?: string;
+  modules?: ReadonlyMap<string, string>;
+  heap?: HeapOptions;
 }
 
-/** The optional checked route shares Mid lowering, host services and execution with compile. */
+/** One owner for both routes, with the same binding identities up to expansion. */
+export function compiler(source: string, { file, modules, heap }: CompilerOptions = {}) {
+  const g = experiment(source, file, modules)
+    .node('heap', () => heap)
+    .node('direct', ['forms', 'expanded', 'heap'], emit)
+    .node('checked', ['forms', 'L3', 'heap'], (forms, l3, options) => emit(forms, l3.core, options));
+  g.stages().get('heap').doc({ summary: 'Active heap and root capacity in bytes, plus collection stress policy.' });
+  g.stages().get('direct').output('Direct Mid').doc({ summary: 'Lower expanded Core directly to a runnable Scheme program.' });
+  g.stages().get('checked').output('Checked Mid').doc({ summary: 'Lower checked L3 Core with the same host and heap contract.' });
+  return g;
+}
+
+/** Compile a closed source file. Every run receives a fresh linear memory. */
+export function compile(source: string, file = '<input>', modules?: ReadonlyMap<string, string>, heap?: HeapOptions) {
+  return compiler(source, { file, modules, heap }).get('direct');
+}
+
+/** Keep the checked intermediate languages available for inspection. */
 export function compileNanopass(source: string, file = '<input>', modules?: ReadonlyMap<string, string>, heap?: HeapOptions) {
-  const stages = experiment(source, file, modules);
-  return { ...emit(stages.get('forms'), stages.get('L3').core, heap), stages };
+  const stages = compiler(source, { file, modules, heap });
+  return { ...stages.get('checked'), stages };
 }
 
 function emit(forms: Datum[], core: Core, heap?: HeapOptions) {

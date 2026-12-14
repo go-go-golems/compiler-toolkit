@@ -77,9 +77,10 @@ const refs = (v: AnyValue) => v.args.map((a: AnyValue) => a.ref).join(', ');
 const R = tk.ir('wasm-rv32') as IR<any>;
 R.use(...Mid.fragments);
 // mid's own ops and its extensions of the fragments' ops (ret returns every operand, param and arg have types)
-for (const [name, op] of Mid.ops) {
+for (const op of Mid.ops()) {
+  const { name } = op;
   if (name === 'call' || name === 'call_indirect' || name.startsWith('exn.') || name.startsWith('tail.')) continue;
-  if (R.ops.has(name)) R.extend(name, { ...op.spec });
+  if (R.ops().has(name)) R.extend(name, { ...op.spec });
   else R.op(name, { ...op.spec } as any);
 }
 

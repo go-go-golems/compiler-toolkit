@@ -2,20 +2,88 @@
 // and again only when one of them changed. set() replaces a node's value (an input), invalidate() recomputes it. The
 // graph's type N maps each node's name to its value's type, so get('asm') is typed.
 
+import { Collection } from './collection.ts';
 import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { stageStep } from './instrument.ts';
 
-interface Node {
-  info: Documented;
-  name: string;
-  deps: string[];
-  f: (...a: any[]) => unknown;
-  value: unknown;
-  version: number;
-  seen: number[] | null;
-  fixed: boolean;
-  runs: number;
+type Schema = Record<string, unknown>;
+type Key<N> = keyof N & string;
+
+// A dynamically selected handle can only accept a value valid for every possible key.
+type Writable<N, K extends keyof N> = (K extends keyof N ? (value: N[K]) => void : never) extends
+  (value: infer V) => void ? V : never;
+
+/** Preserve the association of each literal stage name with its value type. */
+export class Stages<N extends Schema> extends Collection<Key<N>, Stage<N>> {
+  constructor(label: string, order: readonly Stage<N>[]) {
+    super(label, order, s => s.name);
+  }
+  get<K extends Key<N>>(name: K): Stage<N, K> {
+    return super.get(name) as Stage<N, K>;
+  }
+  filter(test: (s: Stage<N>) => unknown): Stages<N> {
+    return new Stages(this.missing, [...this].filter(test));
+  }
+}
+
+/** The public handle for a declaration. Reading it never demands the stage. */
+export class Stage<N extends Schema, Name extends Key<N> = Key<N>> extends Documented {
+  #node: Node;
+  #graph: StageGraph<N>;
+  #label?: string;
+  constructor(graph: StageGraph<N>, node: Node) {
+    super();
+    this.#graph = graph;
+    this.#node = node;
+  }
+  get name(): Name {
+    return this.#node.name as Name;
+  }
+  dependencies(): Stages<N> {
+    const stages = this.#graph.stages();
+    return new Stages('no dependency', this.#node.deps.map(d => stages.get(d as Key<N>)));
+  }
+  get(): N[Name] { return this.#graph.get(this.name); }
+  set(value: N[Name] & Writable<N, Name>): this { this.#graph.set(this.name, value); return this; }
+  invalidate(): this { this.#graph.invalidate(this.name); return this; }
+  describe() {
+    return { name: this.name, dependencies: this.#node.deps.slice() as Key<N>[],
+      assigned: this.assigned, runs: this.runs, label: this.label };
+  }
+  get assigned(): boolean {
+    return this.#node.fixed;
+  }
+  get runs(): number {
+    return this.#node.runs;
+  }
+  /** Mark this stage as an independently selectable compiler output. */
+  output(label: string): this {
+    this.#label = label;
+    return this;
+  }
+  get label(): string | undefined {
+    return this.#label;
+  }
+}
+
+class Node {
+  declare info: Stage<any>;
+  declare name: string;
+  declare deps: string[];
+  declare f: (...a: any[]) => unknown;
+  declare value: unknown;
+  version = 0;
+  seen: number[] | null = null;
+  fixed = false;
+  runs = 0;
+
+  constructor(graph: StageGraph<any>, name: string, deps: string[], f: (...a: any[]) => unknown) {
+    this.name = name;
+    this.deps = deps.slice();
+    this.f = f;
+    this.info = new Stage(graph, this);
+  }
 }
 
 type DepValues<N, D extends readonly unknown[]> = { -readonly [I in keyof D]: D[I] extends keyof N ? N[D[I]] : never };
@@ -40,21 +108,12 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
     if (typeof deps === 'function') [f, deps] = [deps, []];
     if (typeof f !== 'function') throw new TypeError(`node('${name}', …) needs a function, got ${describe(f)}`);
     for (const d of deps as string[]) this._get(d, name);
-    this._nodes.set(name, {
-      name,
-      info: new Documented(),
-      deps: deps as string[],
-      f: f as (...a: any[]) => unknown,
-      value: undefined,
-      version: 0,
-      seen: null,
-      fixed: false,
-      runs: 0,
-    });
+    this._nodes.set(name, new Node(this, name, deps as string[], f as (...a: any[]) => unknown));
     return this;
   }
-  stageNamed(name: keyof N & string): Documented {
-    return this._get(name).info;
+  /** Live handles in declaration order, without invoking computations or documentation callbacks. */
+  stages(): Stages<N> {
+    return new Stages(`stage graph ${this.name} has no node`, [...this._nodes.values()].map(n => n.info as Stage<N>));
   }
   get<K extends keyof N & string>(name: K): N[K] {
     const n = this._get(name);

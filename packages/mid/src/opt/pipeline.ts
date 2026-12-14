@@ -1,5 +1,5 @@
 // opt/pipeline.ts — the optimizer every front end's mid can go through before the targets' own pipelines (design
-// §7): the target-independent passes of opt/, in order. ctk-c runs it on every program it lowers (apps/c's
+// `7): the target-independent passes of opt/, in order. ctk-c runs it on every program it lowers (apps/c's
 // compileProgram), so x86-64, AArch64, RV32 and the Wasm output all start from optimized mid.
 //
 //   simplify   folding, identities, rotates, address offsets, small copies, branches on constants and diamonds as
@@ -22,8 +22,8 @@
 // the toolkit's instruments see every pass on every function: tk.instruments.skip(OPT_PASSES' names) and only([lo, hi])
 // bisect a miscompile (ctk-c's CTK_OPT_SKIP and CTK_OPT_FUNCS), trace and time watch the optimizer (the workbench).
 
-import { tk } from '@go-go-golems/compiler-toolkit';
-import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
+import { Plan, tk } from '@go-go-golems/compiler-toolkit';
+import type { Applicable, BoundStep, Help, ModuleOf, Pass, Selection, Step } from '@go-go-golems/compiler-toolkit';
 import type { MidIR } from '../ir.ts';
 import { simplifyFunction } from './simplify.ts';
 import { inlineCalls } from './inline.ts';
@@ -43,47 +43,248 @@ export type { OptOptions } from './util.ts';
 /** the largest callee the optimizer inlines (values, after simplification) */
 export const OPT_MAX_CALLEE = 40;
 
-/** the passes optimizeMid runs, by name (what tk.instruments.skip takes, and what provenance and traces show) */
+/** the passes mid.standard runs, by name (what tk.instruments.skip takes, and what provenance and traces show) */
 export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'idiom', 'promote', 'unswitch', 'sr'] as const;
 
-/**
- * Optimize a module of mid in place: inline (each caller cleaned up after it: simplify, tre), then, on each function in
- * turn, the per-function passes. Each is a toolkit pass under its name (OPT_PASSES). To find the pass and the function
- * that miscompile a program, run it under tk.instruments.skip([...names]) and tk.instruments.only([lo, hi]) (ctk-c's
- * CTK_OPT_SKIP and CTK_OPT_FUNCS; CTK-015's script 19 bisects with them). With inline skipped, each function is still
- * cleaned up first.
- */
-export function optimizeMid(ir: ModuleOf<MidIR>, opts0: OptOptions = {}): void {
-  // the passes read opts when they run: opts.globals is set after inlining
-  const opts: OptOptions = { ...opts0 };
-  const fnPass = (name: string, f: (fn: AnyFn) => number | boolean) => tk.pass(name).run(fn => f(fn as unknown as AnyFn));
-  const simplify = fnPass('simplify', f => simplifyFunction(f, opts));
-  const tre = fnPass('tre', f => treFunction(f));
-  const gvn = fnPass('gvn', f => gvnFunction(f, opts));
-  const licm = fnPass('licm', f => licmFunction(f, opts));
-  const idiom = fnPass('idiom', f => idiomFunction(f, opts));
-  const promote = fnPass('promote', f => promoteFunction(f, opts));
-  const unswitch = fnPass('unswitch', f => unswitchFunction(f));
-  const sr = fnPass('sr', f => srFunction(f, opts));
-  const cleanup = tk.seq(simplify, tk.ifChanged(tre, simplify));
-  let inlined = false;
-  const inline = tk.pass('inline').module(m => {
-    inlined = true;
-    inlineCalls(m, { selfLevels: 0, maxCallee: OPT_MAX_CALLEE, after: f => void cleanup.applyTo(f), log: opts.log });
-  });
-  const perFunction = tk.seq(
-    gvn,
-    tk.ifChanged(licm, gvn),
-    tk.ifChanged(idiom, simplify),
-    tk.ifChanged(promote, tk.seq(simplify, gvn)),
-    tk.ifChanged(unswitch, tk.seq(simplify, gvn)),
-    tk.ifChanged(sr, gvn),
-    simplify,
-  );
-  ir.apply(inline);
-  if (!inlined) for (const f of ir.fns) cleanup.applyTo(f);
-  // a whole program: which static objects' addresses escape, after inlining (alias.ts)
-  const wp = opts.wholeProgram;
-  if (wp) opts.globals = new GlobalEscapes(ir.fns as AnyFn[], wp.addressedInData, ir.meta as unknown as ModuleTypes, wp.tableFunctions);
-  for (const f of ir.fns) perFunction.applyTo(f);
+type IR = ModuleOf<MidIR>;
+/** Frontend and linker facts. Escape information is derived from the working copy after inline. */
+export type MidFacts = Omit<OptOptions, 'globals'>;
+export type MidSettings = { maxCallee: number };
+
+const transforms = {
+  simplify: simplifyFunction, tre: treFunction, gvn: gvnFunction, licm: licmFunction, idiom: idiomFunction,
+  promote: promoteFunction, unswitch: unswitchFunction, sr: srFunction,
+};
+export type MidFunctionPass = keyof typeof transforms | Pass<any, any, any>;
+export type MidRegion = 'inline' | 'cleanup' | 'function';
+export interface MidObservation {
+  readonly slot: string;
+  readonly name: string;
+  readonly fn?: string;
+  readonly status: 'executed' | 'disabled' | 'instrument-skipped' | 'parent-disabled' | 'unchanged';
+  /** Present only for an executed pass. */
+  readonly changed?: boolean;
+  /** Toolkit self time, excluding nested instrumented steps. Absent for skipped occurrences. */
+  readonly selfMs?: number;
 }
+type Observe = (event: MidObservation) => void;
+
+const summaries: Record<typeof OPT_PASSES[number], string> = {
+  inline: 'Inline calls in callee-first order, cleaning each function after visiting it.',
+  simplify: 'Fold instructions, simplify control flow and remove dead values.',
+  tre: 'Convert eligible self-recursive tail calls to loops.',
+  gvn: 'Share equivalent expressions and forward safe memory reads.',
+  licm: 'Hoist loop-invariant computations that are safe before the loop.',
+  idiom: 'Recognize fill loops where the frontend permits memory UB.',
+  promote: 'Keep an isolated static word in a value across a loop.',
+  unswitch: 'Specialize a loop for each outcome of an invariant branch.',
+  sr: 'Replace repeated address arithmetic with increments.',
+};
+
+type Operation = 'inline' | MidFunctionPass;
+type Handle = Step<Operation, MidFacts, MidRegion>;
+type Visit = BoundStep<Operation, MidRegion>;
+
+const maxCallee = tk.param('maxCallee').integer().min(0).default(OPT_MAX_CALLEE)
+  .doc({ summary: 'Maximum hot values in an ordinary callee after cleanup.' });
+
+class MidPlan extends Plan<Operation, MidFacts, MidRegion, MidSettings> {
+  private limit = OPT_MAX_CALLEE;
+  private observers: readonly Observe[] = [];
+  private constructor(name: string) { super(name); }
+  static readonly baseline = new MidPlan('baseline').seal();
+  static readonly standard = new MidPlan('standard').schedule().seal();
+
+  // Every dependent pass tests the head's result, even if its previous sibling did nothing.
+  private schedule() {
+    this.add('module/inline', 'inline', 'inline');
+    const add = (region: 'cleanup' | 'function', pass: keyof typeof transforms, name: string,
+                 ...after: (keyof typeof transforms)[]) => {
+      const id = `${region}/${name}`;
+      this.add(id, pass, region);
+      for (const op of after) this.add(`${region}/after-${name}/${op}`, op, region, id);
+    };
+    add('cleanup', 'simplify', 'simplify');
+    add('cleanup', 'tre', 'tre', 'simplify');
+    add('function', 'gvn', 'initial-gvn');
+    add('function', 'licm', 'licm', 'gvn');
+    add('function', 'idiom', 'idiom', 'simplify');
+    add('function', 'promote', 'promote', 'simplify', 'gvn');
+    add('function', 'unswitch', 'unswitch', 'simplify', 'gvn');
+    add('function', 'sr', 'sr', 'gvn');
+    add('function', 'simplify', 'final-simplify');
+    return this;
+  }
+
+  protected check(step: Handle, pass: Operation) {
+    if (step.region === 'inline') throw new Error('module/inline cannot accept function passes');
+    if (typeof pass === 'string' ? !Object.hasOwn(transforms, pass) : !['run', 'each', 'rules'].includes(pass.kind ?? ''))
+      throw new Error(`${step.id} expects a function pass`);
+  }
+  protected passHelp(pass: Operation, selection?: Selection): Help {
+    return typeof pass === 'string' ? { summary: summaries[pass] } : pass.help(selection);
+  }
+  protected insertionIndex(order: readonly Handle[], anchor: Handle, after: boolean) {
+    let i = super.insertionIndex(order, anchor, after);
+    // Insert after a head's entire continuation. Siblings of a child inherit its condition.
+    if (after) while (order[i]?.whenChanged === anchor.id) i++;
+    return i;
+  }
+  derive(name: string): MidPlan {
+    const result = new MidPlan(name);
+    this.copyTo(result);
+    result.limit = this.limit;
+    result.observers = this.observers;
+    return result;
+  }
+  protected settings(): MidSettings { return { maxCallee: this.limit }; }
+  controls(selection?: Selection) { return [maxCallee.control(this.limit, selection)]; }
+  configure(settings: Partial<MidSettings>): this {
+    if (settings.maxCallee !== undefined) this.limit = maxCallee.read(settings.maxCallee);
+    return this;
+  }
+  observe(f: Observe): this { this.observers = [...this.observers, f]; return this; }
+  resolve(facts: MidFacts) {
+    const { limit, observers } = this;
+    return { order: this.bind(facts), maxCallee: limit, observers };
+  }
+  /** The caller owns the mutable module and performs all mandatory preparation. */
+  run(ir: IR, facts: MidFacts = {}): void {
+    const plan = this.resolve(facts);
+    if (!plan.order.length) return;
+    const emit: Observe | undefined = plan.observers.length
+      ? e => { for (const f of plan.observers) f(e); }
+      : undefined;
+    inlineRegion(plan, facts, emit).applyTo(ir);
+    functionRegion(plan, facts, emit).applyTo(ir);
+  }
+}
+
+export type { MidPlan };
+type Schedule = ReturnType<MidPlan['resolve']>;
+// A skipped pass has no after event. In a nested pass the outer event arrives
+// last, and its self time excludes instrumented children such as inline cleanup.
+function observeStep(step: Visit, pass: Applicable, target: AnyFn | IR, emit: Observe,
+                     blocked?: 'unchanged' | 'parent-disabled', fn?: string): boolean | undefined {
+  const key = { slot: step.id, name: step.name, ...(fn === undefined ? {} : { fn }) };
+  if (!step.enabled || blocked) {
+    emit(Object.freeze({ ...key, status: !step.enabled ? 'disabled' : blocked! }));
+    return undefined;
+  }
+  let selfMs: number | undefined;
+  const changed = tk.instrument({ after(e) { selfMs = e.self; } }, () => tk.changes(pass, target, step.id));
+  if (selfMs === undefined) {
+    emit(Object.freeze({ ...key, status: 'instrument-skipped' }));
+    return undefined;
+  }
+  emit(Object.freeze({ ...key, status: 'executed', changed, selfMs }));
+  return changed;
+}
+
+/** Bind native toolkit passes once per region, then visit each function in its entirety. tk.changes is the
+ * predicate of tk.ifChanged. Reading it here also distinguishes a false predicate from a disabled parent. */
+function sequence(steps: readonly Visit[], opts: OptOptions, observe?: Observe) {
+  const actions = steps.map(step => {
+    const op = step.pass;
+    if (op === 'inline') throw new Error('inline needs a module');
+    const pass = typeof op === 'string' ? tk.pass(op).run(f => transforms[op](f, opts)) : op;
+    return { step, pass };
+  });
+  return (fn: AnyFn) => {
+    let blocked: 'unchanged' | 'parent-disabled' | undefined;
+    for (const { step, pass } of actions) {
+      const skip = step.whenChanged ? blocked : undefined;
+      const changed = observe ? observeStep(step, pass, fn, observe, skip, fn.name)
+        : step.enabled && !skip ? tk.changes(pass, fn, step.id) : undefined;
+      if (!step.whenChanged) blocked = changed ? undefined : changed === false ? 'unchanged' : 'parent-disabled';
+    }
+  };
+}
+
+function inlineRegion(plan: Schedule, facts: MidFacts, observe?: Observe): Applicable {
+  const [head, ...cleanup] = plan.order.filter(s => s.region !== 'function');
+  const limit = plan.maxCallee;
+  return {
+    name: 'inline+cleanup',
+    applyTo(ir: IR) {
+      const clean = sequence(cleanup, facts, observe);
+      let inlined = false;
+      const inline = tk.pass('inline').module(m => {
+        inlined = true;
+        inlineCalls(m, { selfLevels: 0, maxCallee: limit, after: clean, log: facts.log });
+      });
+      if (observe) observeStep(head, inline, ir, observe);
+      else if (head.enabled) tk.changes(inline, ir, head.id);
+      if (!inlined) for (const fn of ir.fns) clean(fn);
+      return ir;
+    },
+  };
+}
+
+function functionRegion(plan: Schedule, facts: MidFacts, observe?: Observe): Applicable {
+  const steps = plan.order.filter(s => s.region === 'function');
+  return {
+    name: 'function',
+    applyTo(ir: IR) {
+      // Never reuse escape information from another copy of the module.
+      const wp = facts.wholeProgram;
+      const globals = wp && new GlobalEscapes(ir.fns as AnyFn[], wp.addressedInData, ir.meta as unknown as ModuleTypes, wp.tableFunctions);
+      const visit = sequence(steps, { ...facts, globals }, observe);
+      for (const fn of ir.fns) visit(fn);
+      return ir;
+    },
+  };
+}
+
+// The prefix is unchanged when only a late pass changes. Compare actual pass identity for custom passes,
+// including bound parameters, and stable names for built-ins. A builder can be edited between runs.
+function samePrefix(a: Schedule, b: Schedule): boolean {
+  const before = a.order.filter(s => s.region !== 'function');
+  const after = b.order.filter(s => s.region !== 'function');
+  return a.maxCallee === b.maxCallee && before.length === after.length && before.every((s, i) =>
+    s.id === after[i].id && s.pass === after[i].pass && s.enabled === after[i].enabled && s.whenChanged === after[i].whenChanged);
+}
+
+/** One owner per stable input and frontend context. Replace the owner on a source, metadata, heap or facts change.
+ * A new run returns a private module. Keep declaration edits such as dead-function removal outside this IR owner.
+ * Hooks for a replayed prefix are not rerun. Its immutable observations are available on result.steps. */
+function replay(input: IR, facts: MidFacts = {}, copy?: (ir: IR) => IR) {
+  const wp = facts.wholeProgram;
+  const context: MidFacts = { ...facts, wholeProgram: wp && {
+    addressedInData: new Set(wp.addressedInData), tableFunctions: wp.tableFunctions?.slice(),
+  } };
+  let evidence: MidObservation[] = [];
+  let previous: Schedule | undefined;
+  let prefix: Applicable | undefined;
+  let revision = input.revision;
+  const owner = tk.replay<IR, readonly MidObservation[]>(input, {
+    copy,
+    capture(_ir, _pass, _i, run) {
+      evidence = [];
+      run();
+      return Object.freeze(evidence);
+    },
+  });
+  const record = (e: MidObservation) => {
+    evidence.push(e);
+    for (const f of previous!.observers) f(e);
+  };
+  return {
+    clear() { owner.clear(); previous = prefix = undefined; evidence = []; },
+    run(definition: MidPlan = MidPlan.standard) {
+      const plan = definition.resolve(context);
+      const pipeline = tk.pipeline('mid', input.ir);
+      if (revision !== input.revision) {
+        revision = input.revision;
+        owner.clear();
+      }
+      if (!plan.order.length) return owner.run(pipeline);
+      if (!previous || !prefix || !samePrefix(previous, plan)) prefix = inlineRegion(plan, context, record);
+      previous = plan;
+      const run = pipeline.step('inline+cleanup', prefix).step('function', functionRegion(plan, context, record));
+      return owner.run(run, { keep: 1 });
+    },
+  };
+}
+
+export const optimization = { standard: MidPlan.standard, baseline: MidPlan.baseline, replay };

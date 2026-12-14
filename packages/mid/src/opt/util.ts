@@ -353,14 +353,14 @@ export interface OptOptions {
    * functions in the table (indices), which an indirect call of their type may reach (without it, any function).
    */
   wholeProgram?: { addressedInData: ReadonlySet<string>; tableFunctions?: readonly number[] };
-  /** set by optimizeMid from wholeProgram, for the passes it runs: the static objects whose address escapes */
+  /** set by mid.standard.run from wholeProgram, for the passes it runs: the static objects whose address escapes */
   globals?: GlobalEscapes;
   /**
    * simplify: called for each value it replaced because value facts (values.ts) decided it, with the values whose facts
    * it read (CTK-045 §6.3: the facts that removed checks, to be validated)
    */
   onFact?: (folded: V, factsFrom: V[]) => void;
-  /** optimizeMid: where what the optimizer could not do as asked is reported (an always_inline call left as a call) */
+  /** mid.standard.run: where what the optimizer could not do as asked is reported (an always_inline call left as a call) */
   log?: (message: string) => void;
 }
 

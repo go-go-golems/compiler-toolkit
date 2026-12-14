@@ -23,6 +23,11 @@ test('Typed worker sends source, snapshots, decisions and RV32 lines without liv
     const summary = await client.compile(files, spec.compile, quiet);
     assert.ok(summary.ok, JSON.stringify(summary.diagnostics));
     const output = await client.output('rv32', quiet);
+    const image = summary.graph?.stages.find(s => s.name === 'image');
+    assert.ok(image?.label);
+    assert.equal(image.runs, 0);
+    assert.equal(output.graph?.stages.find(s => s.name === 'image')?.runs, 1);
+    assert.ok(output.graph?.stages.find(s => s.name === 'optimized')?.dependencies.includes('pipeline'));
     const source = execute(output.program as Record<string, string>);
     assert.match(source.engine, /Typed source/);
     const [{ args, result }] = source.results;

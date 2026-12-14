@@ -1,26 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tk } from '@go-go-golems/compiler-toolkit';
+import { tk, Documented } from '@go-go-golems/compiler-toolkit';
 
 test('completion does not inspect a live value or run the graph', () => {
   let inspections = 0;
   const ir = tk.ir('demo').doc({ summary: 'An expression language.' })
     .op('read', { args: 1, attrs: { index: 'i32' }, rep: 'i32' });
-  ir.opNamed('read').doc(({ revision }) => {
+  ir.ops().get('read').doc(({ revision }) => {
     inspections++;
     return { summary: 'Read an element.', detail: `Revision ${revision}`, examples: ['b.read(x, { index: 0 })'] };
   });
   const g = tk.graph('example').node('source', () => 'a').node('parse', ['source'], text => text.length);
-  g.stageNamed('parse').doc({ summary: 'Parse the input.' });
-  assert.equal(g.stageNamed('parse').help().summary, 'Parse the input.');
+  g.stages().get('parse').doc({ summary: 'Parse the input.' });
+  assert.equal(g.stages().get('parse').help().summary, 'Parse the input.');
   assert.equal(g.runs('parse'), 0);
   assert.deepEqual(ir.complete('rea'), [{ name: 'read', args: 1, attrs: ['index'], rep: 'i32' }]);
   assert.equal(inspections, 0);
-  assert.equal(ir.opNamed('read').help({ revision: 7 }).detail, 'Revision 7');
+  assert.equal(ir.ops().get('read').help({ revision: 7 }).detail, 'Revision 7');
   assert.equal(inspections, 1);
   const rules = tk.rules('rewrite', ir).rule('fold-read');
-  rules.ruleNamed('fold-read').doc({ summary: 'Fold a known element.' });
-  assert.equal(rules.list[0].help().summary, 'Fold a known element.');
+  rules.rules().get('fold-read').doc({ summary: 'Fold a known element.' });
+  assert.deepEqual(rules.rules().describe(), [{ name: 'fold-read', text: null }]);
+  assert.equal(rules.rules().get('fold-read').help().summary, 'Fold a known element.');
   assert.equal(tk.fragment('f').doc({ summary: 'F' }).help().summary, 'F');
   assert.equal(tk.analysis('a', () => 0).doc(() => ({ summary: 'A' })).help().summary, 'A');
 });
@@ -40,7 +41,9 @@ test('binding parameters and deriving a pipeline preserve the original and the p
   const finish = tk.pass('finish').module(() => { log.push(-1); });
   const original = tk.pipeline('default', ir).use(emit, finish);
   const changed = emit.with({ count: 5 });
-  const variant = original.derive('experiment').replace('emit', changed).remove('finish');
+  const variant = original.derive('experiment');
+  variant.steps().get('0:emit').replace(changed);
+  variant.steps().get('1:finish').disable();
   const run = (pipeline: typeof original) => ir.module().apply(pipeline);
   run(original);
   run(variant);
@@ -53,7 +56,7 @@ test('binding parameters and deriving a pipeline preserve the original and the p
   assert.equal(changed.controls()[0].help.summary, 'Number of copies.');
   assert.throws(() => emit.with({ count: -1 }), /count must be at least 0/);
   assert.throws(() => emit.with({ count: 0.5 }), /count expects an integer/);
-  assert.throws(() => original.remove('emti'), /emit/);
+  assert.throws(() => original.steps().get('0:emti'), /emit/);
   assert.throws(() => tk.ir('other').module().apply(original), /expects demo/);
 });
 
@@ -66,4 +69,63 @@ test('invalidating a stage releases its own cached artifact and replays dependen
   assert.equal(graph.runs('view'), 1);
   assert.equal(graph.get('view'), 1);
   assert.equal(graph.runs('view'), 2);
+});
+
+test('stage handles expose live observations and detached edges without running code', () => {
+  const deps: ['source'] = ['source'];
+  const g = tk.graph('routes')
+    .doc({ summary: 'Inspect a message.' })
+    .node('source', () => 'abc')
+    .node('length', deps, s => s.length)
+    .node('display', ['source', 'length'], (s, n) => s + ':' + n);
+  const display = g.stages().get('display').output('Show').output('Print');
+  const length = g.stages().get('length').output('Count').doc(() => { throw Error('help was not requested'); });
+  deps.pop();
+  const stages = g.stages();
+  assert.equal(g.help().summary, 'Inspect a message.');
+  assert.ok(length instanceof Documented);
+  assert.equal(stages.get('length'), length);
+  assert.equal(stages.get('display'), display);
+  assert.deepEqual(stages.map(s => s.name), ['source', 'length', 'display']);
+  assert.deepEqual(stages.describe().map(s => s.dependencies), [[], ['source'], ['source', 'length']]);
+  assert.deepEqual(stages.filter(s => s.label !== undefined).map(s => s.label), ['Count', 'Print']);
+  assert.deepEqual(stages.map(s => s.runs), [0, 0, 0]);
+  display.describe().dependencies.reverse();
+  assert.deepEqual(display.dependencies().map(s => s.name), ['source', 'length']);
+  assert.equal(g.get('length'), 3);
+  assert.equal(display.runs, 0);
+  assert.equal(length.assigned, false);
+  g.set('length', 9);
+  assert.equal(length.assigned, true);
+  assert.equal(g.get('display'), 'abc:9');
+  g.invalidate('length');
+  assert.equal(length.assigned, false);
+  assert.equal(length.runs, 1);
+  assert.equal(g.get('display'), 'abc:3');
+  assert.equal(length.runs, 2);
+});
+
+test('filtered views constrain lookup and dependency order preserves repeated inputs', () => {
+  const g = tk.graph('double').node('n', () => 3).node('total', ['n', 'n'], (x, y) => x + y);
+  const chosen = g.stages().filter(s => s.name === 'total');
+  assert.throws(() => chosen.get('n'), /no node 'n'/);
+  const total = chosen.get('total');
+  assert.deepEqual(total.dependencies().map(dep => dep.name), ['n', 'n']);
+  assert.equal(total.runs, 0);
+  const source = total.dependencies().get('n');
+  assert.equal(total.get(), 6);
+  assert.equal(source.set(4).get(), 4);
+  assert.equal(total.get(), 8);
+  source.invalidate();
+  assert.equal(total.get(), 6);
+  const ir = tk.ir('math').op('read');
+  const ops = ir.ops();
+  ir.op('other');
+  assert.ok(ops.has('other'));
+  const a = tk.rules('a', ir).rule('same'), b = tk.rules('b', ir).rule('same');
+  const combined = a.with(b).rules();
+  assert.equal(combined.get('same'), a.rules().get('same'));
+  assert.equal(combined.filter(r => r !== a.rules().get('same')).get('same'), b.rules().get('same'));
+  assert.equal(ops.filter(op => op.name === 'read').get('read'), ops.get('read'));
+  assert.deepEqual(ops.describe().map(o => o.name), ['param', 'read', 'other']);
 });

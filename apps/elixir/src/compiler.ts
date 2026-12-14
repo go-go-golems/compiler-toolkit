@@ -18,6 +18,7 @@ const key = (name: string, arity: number) => `${name}/${arity}`;
 export function compile(source: Source) {
   const module = Ex.module();
   const functions = new Map<string, Definition[]>();
+  const exported = new Set<string>();
   const lifted = new Map<string, { rows: Row[]; names: string[] }>();
   const decisions = new Map<string, string>();
   for (const row of source.clauses) {
@@ -26,6 +27,7 @@ export function compile(source: Source) {
     functions.get(id)!.push(row);
   }
   for (const [id, rows] of functions) {
+    if (rows[0].visibility === 'def') exported.add(id);
     const args = rows[0].patterns.map((_, i) => 'a' + i);
     module.fn(id, args, (b, ...values) => lower(b, values, id, rows, source, functions, decisions, lifted, []));
   }
@@ -55,10 +57,10 @@ export function compile(source: Source) {
 
   function run(name: string, ...args: Term[]): Term {
     const id = key(name, args.length);
-    if (functions.get(id)?.[0].visibility !== 'def') throw Error(`undefined function ${source.name}.${id}`);
+    if (!exported.has(id)) throw Error(`undefined function ${source.name}.${id}`);
     return call(id, args);
   }
-  return { module, snapshots, run, lifted };
+  return { module, snapshots, run, lifted, exported };
 }
 
 function lower(b: BuilderOfIR<typeof Ex>, args: V[], id: string, rows: Row[], source: Source,

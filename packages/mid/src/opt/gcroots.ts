@@ -87,6 +87,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
+import { ROOT_SLOT_BYTES } from '../trace.ts';
 import { COLD } from '../ir.ts';
 import type { MidIR, ModuleMeta } from '../ir.ts';
 import { SsaBuilder } from '../ssa.ts';
@@ -319,7 +320,7 @@ function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; over
   COLD.set(over, true);
   const b = (fn.builder(entry) as unknown as AnyBuilder & Record<string, any>).at(entry) as AnyBuilder & Record<string, any>;
   const base = b['global.get']({ global: rs.sp, ty: 'i32' }) as V;
-  const top = b['i32.add'](base, b['i32.const'](8 * words));
+  const top = b['i32.add'](base, b['i32.const'](ROOT_SLOT_BYTES * words));
   b.br(b['i32.gt_u'](top, b['global.get']({ global: rs.limit, ty: 'i32' })), over.to(), body.to());
   b.at(over);
   if (overflowFn !== null) b.call({ func: overflowFn, ty: '' });
@@ -328,7 +329,7 @@ function reserve(fn: AnyFn, words: number, rs: { sp: number; limit: number; over
   z['global.set'](top, { global: rs.sp });
   // the words once, before any call: no frame sees what an earlier one left (the header's contract)
   const zero = z['i64.const'](0n);
-  for (let i = 0; i < words; i++) z['i64.store'](base, zero, { offset: 8 * i, align: 3, volatile: true });
+  for (let i = 0; i < words; i++) z['i64.store'](base, zero, { offset: ROOT_SLOT_BYTES * i, align: 3, volatile: true });
   for (const blk of fn.blocks as AnyBlock[])
     for (const v of [...(blk.values() as V[])]) if (EXITS.has(v.kind)) (fn.builder(v) as unknown as Record<string, any>)['global.set'](base, { global: rs.sp });
   return base;
@@ -381,8 +382,8 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
       for (const x of keep) {
         const i = home.get(x)!;
         const st = wide(x)
-          ? b['i64.store'](base, x, { offset: 8 * i, align: 3, volatile: true })
-          : b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: 8 * i, align: 2, volatile: true });
+          ? b['i64.store'](base, x, { offset: ROOT_SLOT_BYTES * i, align: 3, volatile: true })
+          : b['i32.store'](base, x.type === 'ptr' ? b['ptr.toint'](x) : x, { offset: ROOT_SLOT_BYTES * i, align: 2, volatile: true });
         saves.set(st as V, i);
       }
       // after the call: the reloads, in the call's block right after it
@@ -394,9 +395,9 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
         // a reload stands for x, and is made for the call: both are its origin, the call first
         a.origin(c, x);
         let r: V;
-        if (wide(x)) r = a['i64.load'](base, { offset: 8 * i, align: 3, volatile: true });
+        if (wide(x)) r = a['i64.load'](base, { offset: ROOT_SLOT_BYTES * i, align: 3, volatile: true });
         else {
-          r = a['i32.load'](base, { offset: 8 * i, align: 2, volatile: true });
+          r = a['i32.load'](base, { offset: ROOT_SLOT_BYTES * i, align: 2, volatile: true });
           if (x.type === 'ptr') r = a['ptr.fromint'](r);
         }
         loaded.set(r, i);
@@ -411,7 +412,7 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
     stats.stores += saves.size;
     stats.reloads += loaded.size;
     stats.functions++;
-    stats.maxBytes = Math.max(stats.maxBytes, 8 * words);
+    stats.maxBytes = Math.max(stats.maxBytes, ROOT_SLOT_BYTES * words);
   }
   return stats;
 }

@@ -42,7 +42,7 @@ export class Lowering<F extends Shape = any, T extends Shape = any> extends Docu
   }
   /** how one source op lowers: (value, builder, loweredArgs) => target value (or nothing, for an op without result) */
   op<K extends OpNames<F>>(kind: K, f: LowerCase<F, T, K>): this {
-    this.from.opNamed(kind);
+    this.from.ops().get(kind);
     if (typeof f !== 'function')
       throw new TypeError(`${this.name}: .op('${kind}', f) takes (value, builder, args) => value, got ${describe(f)}`);
     this.cases.set(kind, f);
@@ -75,7 +75,7 @@ export class Lowering<F extends Shape = any, T extends Shape = any> extends Docu
       }
       g.entry = bmap.get(f.entry)!;
       g.params = f.params.map((p, i) => {
-        const q = g._create(this.to.ops.get('param')!, [], { index: i }, { origin: [p] }).named(p.name);
+        const q = g._create(this.to.ops().get('param'), [], { index: i }, { origin: [p] }).named(p.name);
         map.set(p, q);
         return q;
       });
@@ -86,7 +86,7 @@ export class Lowering<F extends Shape = any, T extends Shape = any> extends Docu
         const b = makeBuilder(this.to, g, bmap.get(blk)!, { by: this.name }) as any;
         for (const v of blk.values()) {
           b._origin = [v];
-          if (v.kind === 'phi' && this.to.ops.has('phi') && !this.cases.has('phi')) {
+          if (v.kind === 'phi' && this.to.ops().has('phi') && !this.cases.has('phi')) {
             const q = b.phi();
             if (v.name) q.name = v.name;
             map.set(v, q);
@@ -112,7 +112,7 @@ export class Lowering<F extends Shape = any, T extends Shape = any> extends Docu
   _case(v: Value<F>, f: Fn<F>): LowerCase<F, T, any> {
     const c = this.cases.get(v.kind);
     if (c) return c;
-    if (['br', 'cbr', 'ret'].includes(v.kind) && this.to.ops.has(v.kind)) {
+    if (['br', 'cbr', 'ret'].includes(v.kind) && this.to.ops().has(v.kind)) {
       const tgt = (bmap: Map<Block<F>, Block<T>>, k: number) => bmap.get(v.targets![k])!;
       if (v.kind === 'br') return (_, b: any, __, bmap) => void b.br(tgt(bmap, 0));
       if (v.kind === 'cbr') return (_, b: any, [c], bmap) => void b.cbr(c, tgt(bmap, 0), tgt(bmap, 1));

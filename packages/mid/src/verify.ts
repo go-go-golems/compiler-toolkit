@@ -52,7 +52,7 @@ const isPow2 = (n: number): boolean => Number.isInteger(n) && n > 0 && (n & (n -
 export function requireStandardMid(fn: Fn<any>): void {
   if (fn.ir === Mid) return;
   for (const v of fn.values()) {
-    if (!Mid.ops.has(v.kind)) throw new Error(`${fn.name}: lower private operation ${v.kind} before consuming standard Mid`);
+    if (!Mid.ops().has(v.kind)) throw new Error(`${fn.name}: lower private operation ${v.kind} before consuming standard Mid`);
   }
 }
 

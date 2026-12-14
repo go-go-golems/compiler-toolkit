@@ -1,10 +1,51 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { compile, compileNanopass, experiment, expand, read } from '../src/index.ts';
+import { compile, compileNanopass, compiler, experiment, expand, read } from '../src/index.ts';
 import { verify } from '../src/nanopass/languages.ts';
 import { rewrite } from '../src/nanopass/walk.ts';
 import { verifyWholeFile } from './chibi/whole.ts';
+
+for (const first of ['direct', 'checked'] as const) test('one expansion for both routes, requesting ' + first + ' first', () => {
+  const source = '(let ((f (lambda (x) x))) (f (begin (set! f (lambda (x) 0)) 42)))';
+  const g = compiler(source, { file: 'order.scm' });
+  const other = first === 'direct' ? 'checked' : 'direct';
+  assert.deepEqual(g.stages().filter(s => s.label).map(s => s.name), ['direct', 'checked']);
+  assert.ok(g.stages().every(s => s.help().summary && s.runs === 0));
+  const original = g.get(first);
+  assert.equal(original.run(), 42);
+  assert.equal(g.runs(other), 0);
+  assert.equal(g.runs('L0'), first === 'direct' ? 0 : 1);
+  assert.equal(g.get(other).run(), 42);
+  assert.equal(g.get('direct').core, g.get('L0').core);
+  assert.equal(g.get('checked').core, g.get('L3').core);
+  assert.equal(g.get(first), original);
+  assert.equal(g.runs('expanded'), 1);
+  g.set('heap', { stress: true });
+  assert.equal(g.get(first).run(), 42);
+  assert.equal(g.runs(first), 2);
+  assert.equal(g.runs(other), 1);
+  assert.equal(g.runs('L3'), 1);
+  assert.equal(g.runs('expanded'), 1);
+  assert.equal(original.run(), 42);
+});
+
+test('Scheme graph invalidates module expansion separately from reading the input file', () => {
+  const modules = (n: number) => new Map([['test values', '(define answer ' + n + ')']]);
+  const g = compiler('(import (test values)) answer', { modules: modules(1) });
+  assert.equal(g.get('checked').run(), 1);
+  assert.equal(g.set('modules', modules(2)).get('direct').run(), 2);
+  assert.equal(g.runs('forms'), 1);
+  assert.equal(g.runs('expanded'), 2);
+  assert.equal(g.runs('L3'), 1);
+  assert.equal(g.set('file', 'new.scm').get('forms')[0].at, 'new.scm:1:1');
+  assert.equal(g.runs('forms'), 2);
+  g.set('source', '99');
+  assert.equal(g.get('checked').run(), 99);
+  assert.equal(g.runs('forms'), 3);
+  assert.equal(g.runs('expanded'), 3);
+  assert.equal(g.runs('L3'), 2);
+});
 
 function compare(source: string, expected: unknown) {
   assert.deepEqual(compile(source).run(), expected, source);

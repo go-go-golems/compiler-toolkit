@@ -1,0 +1,234 @@
+{
+  "real": [
+    {
+      "graph": "typed -> rv32",
+      "endpoint": "optimized",
+      "cold": [
+        {
+          "name": "project",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "pipeline",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "r0",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "optimizer",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "optimized",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "rv32",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "machine",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "image",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "listing",
+          "summary": "",
+          "runs": 0
+        }
+      ],
+      "after": [
+        {
+          "name": "project",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "pipeline",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "r0",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "optimizer",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "optimized",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "rv32",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "machine",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "image",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "listing",
+          "summary": "",
+          "runs": 0
+        }
+      ]
+    },
+    {
+      "graph": "image pipeline",
+      "endpoint": "plan",
+      "cold": [
+        {
+          "name": "kernel",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "algorithm",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "shape",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "domain",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "schedule",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "plan",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "mid",
+          "summary": "",
+          "runs": 0
+        }
+      ],
+      "after": [
+        {
+          "name": "kernel",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "algorithm",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "shape",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "domain",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "schedule",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "plan",
+          "summary": "",
+          "runs": 1
+        },
+        {
+          "name": "mid",
+          "summary": "",
+          "runs": 0
+        }
+      ]
+    }
+  ],
+  "indistinguishable": [
+    {
+      "deps": [
+        "a"
+      ],
+      "seen": [
+        {
+          "name": "a",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "b",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "out",
+          "summary": "",
+          "runs": 0
+        }
+      ],
+      "afterEdit": 2
+    },
+    {
+      "deps": [
+        "b"
+      ],
+      "seen": [
+        {
+          "name": "a",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "b",
+          "summary": "",
+          "runs": 0
+        },
+        {
+          "name": "out",
+          "summary": "",
+          "runs": 0
+        }
+      ],
+      "afterEdit": 1
+    }
+  ],
+  "late": {
+    "started": 0,
+    "now": 1,
+    "built": 0,
+    "stale": true
+  }
+}

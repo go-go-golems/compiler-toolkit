@@ -1,0 +1,7 @@
+OK: uploaded 01 CTK-ARCH-003 Composable compiler architecture.pdf -> /ai/2026/12/14/CTK-ARCH-003
+OK: uploaded 02 CTK-CORE-001 Compiler soundness and responsibility audit.pdf -> /ai/2026/12/14/CTK-ARCH-003
+OK: uploaded 03 CTK-COMPILER-001 Declarative compiler construction.pdf -> /ai/2026/12/14/CTK-ARCH-003
+OK: uploaded 04 CTK-MID-002 Composable Mid optimization and backend preparation.pdf -> /ai/2026/12/14/CTK-ARCH-003
+OK: uploaded 05 CTK-RUNTIME-001 Language runtime construction toolkit.pdf -> /ai/2026/12/14/CTK-ARCH-003
+OK: uploaded 06 CTK-LANG-001 Migrate Scheme Elixir and Common Lisp.pdf -> /ai/2026/12/14/CTK-ARCH-003
+OK: uploaded 07 CTK-LAB-002 Universal compiler workbench.pdf -> /ai/2026/12/14/CTK-ARCH-003

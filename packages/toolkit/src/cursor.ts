@@ -51,8 +51,9 @@ export function makeBuilder<S extends Shape>(
     get(t, k, r) {
       if (typeof k === 'symbol' || k in t) return Reflect.get(t, k, r);
       if (PROBES.has(k)) return undefined;
+      const names = ir.complete().map(op => op.name);
       throw new TypeError(
-        `${ir.name} has no op '${k}'${didYouMean(k, [...ir.opNames, ...memberNames(t)])} (ops: ${ir.opNames.join(', ')})`,
+        `${ir.name} has no op '${k}'${didYouMean(k, [...names, ...memberNames(t)])} (ops: ${names.join(', ')})`,
       );
     },
   });

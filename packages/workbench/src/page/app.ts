@@ -385,7 +385,9 @@ export class Workbench {
         this.emit('compile', 'output', 'select', 'files');
         return sum;
       } catch (e) {
-        if (this.conn !== connection || this.S.project !== p) return null;
+        if (this.conn !== connection || this.S.project !== p || S.rev.now !== rev) return null;
+        this.setSummary(null);
+        this.emit('compile', 'output', 'select');
         this.log('error', `compile: ${(e as Error).message.split('\n')[0]}`);
         throw e;
       } finally {
@@ -420,6 +422,8 @@ export class Workbench {
           const o = await c.client.output(target, note => this.busy(note));
           if (S.summary !== sum || this.compiling || S.rev.stale) return null;
           S.outputs.set(target, o);
+          // Run counters belong to the latest demand on this compiler session.
+          if (o.graph) sum.graph = o.graph;
           this.log('compile', `${target}: output in ${ms(o.ms)}${o.binary ? `, ${o.binary.length.toLocaleString('en')} bytes` : ''}, ${o.text.split('\n').length.toLocaleString('en')} lines`);
           this.emit('output', 'select');
           return o;

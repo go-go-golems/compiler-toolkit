@@ -464,13 +464,13 @@ export interface FeedbackRecorder {
 
 /** the ops that tell a feedback recorder what they see: every op with a feedback slot, and the tests without one */
 export const FEEDBACK_OPS: ReadonlySet<string> = new Set([
-  ...Ign.opNames.filter(n => 'slot' in Ign.opNamed(n).attrs && n !== 'ctx_get' && n !== 'ctx_set'),
+  ...Ign.ops().filter(op => 'slot' in op.attrs && op.name !== 'ctx_get' && op.name !== 'ctx_set').map(op => op.name),
   'to_boolean',
   'typeof',
   'not',
 ]);
 for (const n of FEEDBACK_OPS) {
-  const f = Ign.opNamed(n).spec.eval!;
+  const f = Ign.ops().get(n).spec.eval!;
   Ign.extend(n as any, {
     eval: (args: unknown[], attrs: any, rt: Rt | undefined) => {
       const fb = rt?.feedback;
@@ -483,7 +483,7 @@ for (const n of FEEDBACK_OPS) {
   });
 }
 {
-  const jump = Ign.opNamed('jump').spec.control!;
+  const jump = Ign.ops().get('jump').spec.control!;
   Ign.extend('jump', {
     control: (args: unknown[], targets: unknown, rt: Rt | undefined, v: object) => {
       rt?.feedback?.backEdge(v);
@@ -499,13 +499,12 @@ Ign.extend(['ctx_new', 'ctx_get', 'ctx_set', 'closure', 'new_array', 'new_object
  * `eh`: inside a try, its eval catches a JavaScript exception into the runtime's pending exception (rt.pend) and gives
  * undefined; the engine's own errors pass through (rt.pend rethrows them). */
 export const THROWING: ReadonlySet<string> = new Set(
-  Ign.opNames.filter(n => {
-    const op = Ign.opNamed(n);
+  Ign.ops().filter(op => {
     return !!op.spec.effect && !op.terminator && (op.spec as { throws?: boolean }).throws !== false;
-  }),
+  }).map(op => op.name),
 );
 for (const n of THROWING) {
-  const op = Ign.opNamed(n);
+  const op = Ign.ops().get(n);
   const f = op.spec.eval!;
   Ign.extend(n as any, {
     attrs: { ...op.attrs, eh: 'bool?' },

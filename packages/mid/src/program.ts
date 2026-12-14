@@ -1,5 +1,6 @@
 // Frontends own symbol resolution and memory layout. Mid owns function indices,
 // signature interning, and the relationship between the module and its IR.
+import { optimization } from './opt/pipeline.ts';
 import type { AnyBuilder, AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { Mid } from './ir.ts';
 import type { MidIR, MidType, ModuleMeta } from './ir.ts';
@@ -158,4 +159,4 @@ export class ProgramBuilder extends FunctionTypes {
   }
 }
 
-export const mid = { program: (options?: ProgramOptions) => new ProgramBuilder(options) };
+export const mid = { ...optimization, program: (options?: ProgramOptions) => new ProgramBuilder(options) };

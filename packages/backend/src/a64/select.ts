@@ -16,7 +16,7 @@
 // After the lowering, `finishFunction` puts the parameters (precolored registers or stack words) and the returns.
 
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyBuilder, AnyValue, Block, Fn, Module, ModuleOf, OpNames, ShapeOf } from '@go-go-golems/compiler-toolkit';
 import {
   ARG_TYPE,
   CONVERSIONS,
@@ -187,12 +187,13 @@ const TBZ_LIMIT = 2000;
 export function makeSelect(ctx: SelectContext, source: MidIR) {
   const { meta, layout } = ctx;
   const fold = ctx.fold !== false;
-  const L = tk.lower(source, A64, 'select-a64') as any;
+  const L = tk.lower(source, A64, 'select-a64');
   /** the wasm value each lowered value stands for (what its op's case returned), for range queries */
   const SRC = new WeakMap<V, V>();
   const op = (names: readonly string[] | string, f: (v: V, b: B, args: V[], bmap: BMap) => V | void | undefined) => {
     for (const n of typeof names === 'string' ? [names] : names)
-      L.op(n, (v: V, b: B, args: V[], bmap: BMap) => {
+      // Generated instruction families supply strings. Lowering.op checks the key against source.ops().get.
+      L.op(n as OpNames<ShapeOf<MidIR>>, (v: V, b: B, args: V[], bmap: BMap) => {
         const r = f(v, b, args, bmap);
         if (r) SRC.set(r, v);
         return r;

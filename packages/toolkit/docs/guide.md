@@ -5,6 +5,8 @@ toolkit and shows it in examples that run against the current code, and the last
 and option. For a short introduction, read [the README](../README.md) first. For the reasons behind the design, read
 [the design doc](design.md).
 
+For examples that combine these APIs into a compiler, see [API design](api-design.md). To measure the effect of a pass or compare a derived pipeline, see [Optimization studies](optimization-studies.md).
+
 ## Contents
 
 1. [Setting up](#1-setting-up)
@@ -41,6 +43,8 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 `tk` is the whole API. The module also exports `TkError`, the class of the toolkit's own errors, the classes `IR`,
 `Fragment`, `Module`, `Fn`, `Block`, `Value` and `Builder` (for `instanceof`; they are made through `tk`, never with
 `new`), and, for TypeScript, the types of section 18.
+
+To use the examples in a repository checkout, run `npm ci` once at the root with Node.js 22.18 or newer. Save the code in an `.mjs` file at the root and run `node --conditions=ctk-source example.mjs`, replacing `example.mjs` with your filename.
 
 The examples of this guide are JavaScript. In a TypeScript file most of them type-check as they are; section 18 shows
 the few places where TypeScript code is written differently.
@@ -156,7 +160,7 @@ const Arith = tk.ir('arith')
     attrs: { lo: 'i32', hi: 'i32?' },
     eval: ([x], { lo, hi }) => Math.max(lo, hi === undefined ? x : Math.min(x, hi)),
   });
-Arith.opNames; // ['const', 'add', 'mul', 'clamp']
+Arith.complete().map(op => op.name); // ['const', 'add', 'mul', 'clamp']
 
 const b = Arith.builder();
 const e = b.add(b.const(2), b.mul(b.const(3), b.const(4)));
@@ -1007,8 +1011,9 @@ const emit = tk.pass('emit').params({ count, enabled })
   .doc(({ params }) => ({ summary: `Emit ${params.count}` }))
 
 const ir = tk.ir('demo')
-const original = tk.pipeline('default', ir).use(emit)
-const changed = original.derive('experiment').replace('emit', emit.with({ count: 5 }))
+const original = tk.pipeline('default', ir).step('output', emit).seal()
+const changed = original.derive('experiment')
+changed.steps().get('output').replace(emit.with({ count: 5 }))
 ir.module().apply(original)
 ir.module().apply(changed)
 ir.module().apply(original)
@@ -1017,20 +1022,32 @@ ir.module().apply(original)
 
 An integer must be a safe integer within the declared inclusive `min` and `max`, when present. A boolean takes `true` or `false`. A choice takes one of the keys of its help map. For example, `tk.param('mode').choice({ body: { summary: 'Function body' }, script: { summary: 'Script' } }).default('body')` accepts `'body' | 'script'`. Its control carries the same `choices` for displaying labels and per-choice details. A module body receives `(module, params)`. Function and value bodies receive `(fn, analyses, params)` and `(value, analyses, params)`. `controls(selection)` returns plain descriptors keyed by the names in `params`, including the bound values and resolved help.
 
-Pipelines use the same execution order as `tk.seq`. An optional second argument to `tk.pipeline` constrains the IR by identity. `use(...passes)` appends, `derive(name)` names a variant, and `remove(name)` and `replace(name, pass)` edit every occurrence. Each returns a new pipeline. A repeated pass still runs once per occurrence. The `steps` list exposes the order. `pipeline.applyTo(module, (pass, changed) => ...)` observes the result after each step. `tk.changes(pass, target)` runs a single pass and reports its change decision. The ordinary instruments remain active in both cases.
+Pipelines use the same execution order as `tk.seq`. An optional second argument to `tk.pipeline` constrains the IR by identity. `use(...passesOrFragments)` appends passes and applies fragments to this builder. `step(id, pass)` gives a visit an explicit unique ID. An appended pass defaults to its original zero-based append number followed by a colon and its name. Insertion never changes an existing ID. `seal()` freezes a preset's structure. `derive(name)` makes an editable copy including nested pipelines. Treat leaf implementations and captured settings as shared immutable definitions.
+
+`plan.steps()` returns an ordered view with fixed membership and live handles. A handle exposes `id`, `name`, `pass`, `region`, `enabled`, `guard` and any `whenChanged` dependency. Its `describe()` result omits callbacks. `doc(spec)` attaches occurrence-specific help, otherwise `help(selection)` uses the implementation. Use `disable()`, `enable()`, `replace(pass)`, `before(pass)` or `after(pass)` on the selected handle. An insertion defaults to the pass name or takes an explicit `(id, pass)`. It returns the anchor. Query the plan again for the new order.
+
+```ts
+const plan = tk.pipeline('policy', ir, { hot: false }).step('output', emit)
+plan.use(p => p.steps().get('output').when(ctx => ctx.hot))
+plan.run(ir.module(), { hot: true })
+```
+
+`when(predicate)` sets a runtime guard. `active(context)` snapshots the order and evaluates each enabled guard once. `run(target, context)` executes that selection, defaulting to the context supplied at construction. `applyTo` uses the default. Custom schedulers can extend `Plan<P, C, R, Settings>`, using `add` for declarations, `copyTo` for derivation and `bind(context)` for enabled and skipped entries. They implement `check` for edits and `passHelp` for fallback documentation. Override `insertionIndex` for domain-specific placement. The Mid implementation in `packages/mid/src/opt/pipeline.ts` shows conditional continuations.
+
+`pipeline.applyTo(module, (pass, changed) => ...)` observes the result after each step. `tk.changes(pass, target)` runs a single pass and reports its change decision. The ordinary instruments remain active in both cases.
 
 ```js
 ir.op('read', { args: 1, attrs: { index: 'i32' }, rep: 'i32' })
-ir.opNamed('read').doc(({ revision }) => ({
+ir.ops().get('read').doc(({ revision }) => ({
   summary: 'Read an element.',
   detail: revision === undefined ? undefined : `Revision ${revision}`,
   examples: ['b.read(x, { index: 0 })'],
 }))
 ir.complete('rea') // [{ name: 'read', args: 1, attrs: ['index'], rep: 'i32' }]
-ir.opNamed('read').help({ revision: 7 }).detail // 'Revision 7'
+ir.ops().get('read').help({ revision: 7 }).detail // 'Revision 7'
 ```
 
-`doc` attaches a help object or a callback to an IR, operation, fragment, analysis, rule set, rule, pass, lowering, parameter, pipeline, graph or stage. Use `opNamed(name)`, `ruleNamed(name)` and `stageNamed(name)` to address individual members. `help(selection)` resolves it when requested. Supply `stage`, `revision`, `fn` or the live `value` where available. Return a `summary` with optional `detail`, `examples`, `links` (label and href) and `highlights` (value IDs). Resolve callbacks next to the live IR and send the result to the renderer. Completion calls `signature()` on matching operations without evaluating docs or graph nodes.
+`doc` attaches a help object or a callback to an IR, operation, fragment, analysis, rule set, rule, pass, lowering, parameter, pipeline, graph or stage. Use `ops().get(name)`, `rules().get(name)` and `stages().get(name)` to address individual members. `help(selection)` resolves it when requested. Supply `stage`, `revision`, `fn` or the live `value` where available. Return a `summary` with optional `detail`, `examples`, `links` (label and href) and `highlights` (value IDs). Resolve callbacks next to the live IR and send the result to the renderer. Completion calls `describe()` on matching operations without evaluating docs or graph nodes.
 
 Instantiate a graph per session. Give each independent input its own node. A stage that changes an upstream module must clone it first if another request can reuse the upstream result. The graph records dependency versions, not arbitrary changes to returned objects.
 
@@ -1056,7 +1073,7 @@ The result has `module`, `reused`, `executed` and ordered `steps` with `slot`, `
 
 `stop` counts enabled occurrences and defaults to the full pipeline. `keep` selects one boundary from zero through stop, defaulting to stop. Zero retains only the borrowed input. `'all'` retains every executed boundary to support arbitrary edits, at the cost of a module copy per step. Only a matching checkpoint at or before the requested boundary can be used. A new run replaces the old suffix. `session.clear()` discards the retained plan. Origins of clones still point to their sources, so release old result modules when done with them.
 
-The prefix comparison uses pass object identity and the ordered `slots` array of distinct strings (defaults to decimal positions). Reuse the same configured pass objects and give repeated occurrences stable slots across deletions. A new `.with(...)` object invalidates its suffix. Treat definitions, inputs, options captured by lambdas and pass semantics as fixed for the owner's lifetime. Use a new owner or clear it before changing ambient inputs, including instrument policies that skip work. A composite pass is one occurrence. `copy(input)` defaults to `input.clone()`. Provide a copier that also isolates mutable side data when needed. Attribute payloads and nested operation attributes can be shared by a plain clone.
+The prefix comparison uses the active step IDs and pass object identities. `session.run(plan, { context })` evaluates the same guards as a direct run. Reuse stops at a nested pipeline because its inner steps may have changed. Reuse the same configured leaf pass objects and assign IDs before making edits. A new `.with(...)` object invalidates its suffix. Treat definitions, inputs, options captured by lambdas and pass semantics as fixed for the owner's lifetime. Use a new owner or clear it before changing ambient inputs, including instrument policies that skip work. A composite pass is one occurrence. `copy(input)` defaults to `input.clone()`. Provide a copier that also isolates mutable side data when needed. Attribute payloads and nested operation attributes can be shared by a plain clone.
 
 ## 9. Analyses and the revision cache
 
@@ -1397,6 +1414,12 @@ every side table's entries to the copied values and blocks. A lowering (`tk.lowe
 each block to the block it makes for it, and not those of values, since it makes values of another IR: mid marks
 rarely run blocks this way (`mid.cold`), and the mark reaches the machine IR's blocks the backends lay out.
 
+A clone remaps side-table **keys**. The payload reference is shared, including across replay checkpoints.
+Use immutable payloads. To edit a branch, set a new payload on the cloned key. Mutating a list obtained
+from `get` in place can also change the original and invalidate the evidence for a replayed prefix.
+Plain records and arrays in module metadata are recursively copied. An external table write does not
+advance a function's revision. Keep data read by a cached analysis stable for that revision.
+
 ```js
 const home = tk.attr('home', { follows: 'replace' });
 const note = tk.attr('note');
@@ -1608,7 +1631,7 @@ const perFunction = tk.seq(gvn, tk.ifChanged(licm, gvn), tk.ifChanged(sr, tk.seq
 | Instrument | What it does |
 |---|---|
 | `trace({ fns, print, same })` | the IR of the traced functions after every step that ran on them; `steps`, `of(name)` |
-| `time()` | per pass: runs, changes, total and self time; `passes`, `report()`, `print()` |
+| `time()` | runs, changes, total and self time by name or `groupBy(event => key)`, with `passes`, `report()`, `print()` |
 | `verify(check)` | runs `check` (a pass such as `tk.std.verifySSA`, or a function of the target) after every step that changed something; its error names the step |
 | `skip(names)` | leaves out the passes, rule sets and module passes of these names |
 | `only([lo, hi])`, `only(fn => bool)` | function passes and rule sets only on the module's functions lo..hi-1, or on those the predicate accepts; module passes, lowerings and stages run as usual |
@@ -1641,7 +1664,18 @@ fn k(%a) {
 }
 ```
 
-**`time`** sums, per pass name, the applications (`runs`), those that changed something (`changed`), and the time with
+**Occurrences.** An instrument's `before` and `after` events and a trace's steps expose an optional
+`slot`. Direct execution and replay use the step's ID. An enclosing step supplies the slot for nested pipelines.
+For hand-written schedules `tk.changes(pass, target, slot)` supplies an explicit occurrence and returns
+the usual change decision. Nested calls inherit their enclosing slot unless they supply an explicit one.
+An ordinary pass outside a schedule has no slot. A skipped pass has no completion event.
+
+Configure `tk.instruments.time().groupBy(e => e.slot ?? e.name)` before collecting results to distinguish
+two visits to the same pass. The key callback runs on completion and returns the string used by the
+`passes` map and the report. The instrument supports `doc` and `help`. See
+[Studying a pass across modules](optimization-studies.md) for an executable comparison.
+
+**`time`** sums, per pass name by default, the applications (`runs`), those that changed something (`changed`), and the time with
 and without nested steps (`ms`, `self`). `report()` is a table, slowest self time first:
 
 ```js
@@ -1691,6 +1725,14 @@ the output is the same with all of them as with none.
 
 ## 15. The stage graph
 
+`g.stages()`, `ir.ops()`, `set.rules()` and `plan.steps()` are ordered views. Iterate a view, select with `get(key)`,
+test membership with `has(key)`, obtain a restricted view with `filter(predicate)` or use `map(fn)`
+and `every(predicate)`. `describe()` returns an array of detached descriptions without requesting help
+or executing a compiler. A dependency view retains repeated inputs. A filtered view only looks up its
+members. Operation descriptions contain the name, argument count, attribute names and static representation.
+Operations stay indexed as definitions are added. Stage and step views capture membership at selection time.
+
+
 A stage graph names each stage of a compiler and the stages it depends on: `tk.graph(name)`, then
 `.node(name, deps, f)`, where `f` receives the values of `deps` in order (`.node(name, f)` for a stage without
 dependencies). `get(name)` computes whatever is missing and caches it. A stage is computed again only when a stage it
@@ -1719,6 +1761,35 @@ build.invalidate('step');
 build.get('rv').run('sum', [10]); // 45
 build.names; // ['step', 'mini', 'opt', 'rv', 'asm']
 ```
+
+### Declare and inspect compiler outputs
+
+The graph and its stage handles inherit `Documented`. Import that class from the toolkit to give your own definitions
+the same `doc` and `help` methods. Give the graph and each stage its own help. Mark the stages that a client may want to request independently.
+A compiler can expose its own executable representation and a backend output without computing either one during discovery.
+
+```js
+build.doc({ summary: 'Build a Mini program for RV32.' });
+build.stages().get('opt').output('Optimized program').doc({ summary: 'Run the O2 passes on a private copy.' });
+build.stages().get('asm').output('Assembly').doc(({ revision }) => ({
+  summary: 'Print the RV32 assembly.', detail: 'Source revision ' + revision,
+}));
+const choices = build.stages().filter(s => s.label !== undefined);
+choices.map(s => s.name); // ['opt', 'asm']
+choices.get('opt').dependencies().map(input => input.name); // ['mini']
+choices.get('asm').help({ revision: 2 }).detail; // 'Source revision 2'
+```
+
+`stages()` lists the same live handles as `stages().get(name)`, in node declaration order. The type `Stages<N>`
+retains the association of keys with their result types. A handle from `stages().get('opt')` preserves the literal `'opt'` in its `name`, so
+`build.get(handle.name)` retains the precise result type. `handle.get()` gives that same type. `handle.set(value)` and `handle.invalidate()` return the handle. Inspecting them never calls a
+producer or a documentation callback. Ask for help explicitly when needed. `assigned` is true from `set` until
+`invalidate`, independently of whether a callback has run. `runs` counts completed producer calls. To save a
+snapshot for another process, project the fields you need into plain data before the next edit.
+
+Use `get` on the endpoint selected by the caller. A node depending on every target would demand all of them.
+Unmarked nodes remain readable by the compiler. When a target mutates IR, make its own copy first. A stage graph
+tracks assignments, not edits inside cached objects.
 
 A dependency must exist when a stage names it, and a name read must exist:
 
@@ -1991,12 +2062,12 @@ Every public function, member and option, by object. "Throws" names the errors r
 | `builder()` | a builder of free expressions |
 | `module()` | a new, empty module |
 | `eval(value, ctx = {})` | evaluates an expression with the ops' `eval` lambdas |
-| `opNames` | the op names, without `param` |
-| `opNamed(name)` | the op; throws for an unknown name, with a "did you mean" |
+| `ops()` | ordered operation handles including the implicit `param`. Completion omits `param` |
+| `ops().get(name)` | the op; throws for an unknown name, with a "did you mean" |
 | `name`, `ops`, `fragments` | the name, a `Map` of the ops, the fragments used |
 | `hasBlocks`, `machine`, `constOp` | set by `cfg` or `edges`; set by `machine` (`{ asm: { kind: template } }`); the op `fold` builds |
 
-An op (`v.op`, `IR.ops.get(name)`) has `name`, `ir`, `spec`, `args` (the count or `'*'`), `attrs`, `attrNames`,
+An op (`v.op`, `ir.ops().get(name)`) has `name`, `ir`, `spec`, `args` (the count or `'*'`), `attrs`, `attrNames`,
 `terminator`, and `hasResult(attrs)`.
 
 ### Builder (`IR.builder()`, the `b` of `mod.fn`, of `replaceWith` and of `.to`)
@@ -2102,6 +2173,7 @@ Reading: `kind`, `op`, `spec`, `ir`, `args`, `arg(i)`, `attrs` and one getter pe
 
 | Member | What it does |
 |---|---|
+| `rules()` | view of the rules in order. A combined set can repeat a name. Lookup returns its first rule. Descriptions contain the name and pattern text. |
 | `rule(name)` | starts a rule; throws if the set has one of that name |
 | `match(pattern)` | the current rule's pattern (section 7), as-patterns `x@op(…)` included; throws for a pattern that does not parse or does not fit the IR |
 | `when((bindings, matched) => bool)` | the current rule's condition |
@@ -2152,6 +2224,15 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 | `invalidate(name)` | releases the stage’s own reference to its value, including a value supplied by `set`. Consumers still hold their results until invalidated or recomputed |
 | `runs(name)` | how often a stage was computed |
 | `names` | the stage names |
+| `stages()` | the stage handles in declaration order |
+| `stages().get(name)` | the handle for an existing stage |
+| `stage.name`, `stage.dependencies()` | stage name and an ordered view of its input handles |
+| `stage.get()`, `stage.set(value)`, `stage.invalidate()` | demand, assign or invalidate the selected stage |
+| `stage.describe()` | detached name, dependency names, runs, assignment and output label |
+| `stage.assigned`, `stage.runs` | current explicit assignment flag and completed computation count |
+| `stage.output(label)` | mark a stage as a public output and return the stage. A later label replaces the earlier one |
+| `stage.label` | the selected label, or `undefined` for an internal stage |
+| `stage.doc(spec)`, `stage.help(selection?)` | attach static or contextual documentation and request it |
 
 ### Instruments (`tk.instrument(inst, f)`, `tk.instruments`)
 
@@ -2161,14 +2242,15 @@ pass; for a lowering or stage that throws a `TkError`.
 | Event member | What it is |
 |---|---|
 | `name`, `kind` | the step's name; `'pass'`, `'rules'`, `'module'`, `'lowering'` or `'stage'` |
+| `slot` | optional occurrence supplied by a pipeline, a replay owner or `tk.changes(pass, target, slot)` |
 | `target` | the function or module it runs on, or `null` (a stage without one) |
 | `depth`, `parent` | how many steps enclose it; the enclosing step's event, or `null` |
 | `changed`, `ms`, `self`, `result` | `after` only: whether it changed something, its time with and without nested steps, what it returned |
 
 | Built-in | Members |
 |---|---|
-| `trace({ fns, print, same })` | `steps` (`{ seq, pass, kind, fn, changed, removed?, ir? }`), `of(name)` |
-| `time()` | `passes` (by name: `{ name, runs, changed, ms, self }`), `report()`, `print()` |
+| `trace({ fns, print, same })` | `steps` (`{ seq, pass, slot?, kind, fn, changed, removed?, ir? }`), `of(name)` |
+| `time()` | `groupBy(event => key)`, `passes` (by key, default name), `report()`, `print()` |
 | `verify(check)` | throws `TkError: after pass <name> on function <fn>: <the check's message>`; throws a `TypeError` for a check that is neither a pass nor a function |
 | `skip(names)` | |
 | `only([lo, hi])`, `only(fn => bool)` | throws a `TypeError` for anything else |

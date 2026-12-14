@@ -5,6 +5,9 @@ import type { Row, QueryMeta } from '../src/model.ts';
 export const SCHEMAS = ['shop', 'uni', 'graph', 'star'] as const;
 export const corpus = (schema: string) => readFileSync(new URL(`../corpus/${schema}.sql`, import.meta.url), 'utf8');
 
+/** The catalog's row counts / 200: the work cost executes every alternative on a database of those sizes. */
+export const scaled = (source: string) => source.replace(/\bROWS (\d+)/g, (_, rows) => `ROWS ${Math.ceil(Number(rows) / 200)}`);
+
 export interface ReferenceQuery {
   readonly name: string;
   readonly origin: string;

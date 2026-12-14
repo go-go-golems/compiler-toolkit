@@ -1,0 +1,15 @@
+First draft review before revision, baseline 6e5cf36
+Comprehension
+ARCH section 5 starts LAB at two different points visually. Label early integration and the final joined milestone. Add precise pointers to older observations and a change procedure.
+CORE section 2 describes the possible edit without a demonstration of which facts should be returned across it. Add the predicted value and count distinction.
+COMPILER sections 3 and 4 ask a reader to infer typed output declarations from a generic record. Give a concrete typed use, define who owns named strategy selection and show the existing miniKanren compile result in the pseudocode.
+MID section 3 needs an example trace for disabled versus skipped and clarify why per-occurrence and per-function identifiers differ.
+RUNTIME section 4 should specify who supplies emitted loads and where the shared boundary lives. Explain why the step size must come from the root ABI.
+LANG section 5 needs actual source-level code for the example and what specifically gets compared. Distinguish cross-engine examples from the scope of the upstream reference.
+LAB section 6 should give the exact application build and smoke-test files. Mark the distinction between a snapshot of already quoted input and the current source.
+Technical checks
+- The proposed TypeScript type parameter needs to satisfy StageGraph's record constraint. Current public names and run counts cannot establish conditional control flow.
+- Editor freshness must take failure of a newer compile into account. Reserve a note for failed compile, not only stale successful replies.
+- Mark engine versus Node dependencies on the Halide index and browser-specific Elixir import. Check the direct request with no Mid calculation is distinct from bundling the Mid package.
+- The illustrative parent pseudocode must make its domain inputs and target names explicit rather than referencing output variables recursively.
+- The 'Later' sections should preserve the accepted scope and distinguish out-of-scope changes from unverified design decisions.

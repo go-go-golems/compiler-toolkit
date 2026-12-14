@@ -1,0 +1,8 @@
+packages/toolkit/docs/api-design.md 5 JS blocks
+two outputs, one raw build, two operand highlights
+packages/toolkit/docs/optimization-studies.md 5 JS blocks
+{"visits":[["literal","0","fold",1,1],["literal","1","dce",1,1]],"values":2}
+{"visits":[["literal","0","dce",1,0]],"values":4}
+{"visits":[["argument","0","fold",1,0],["argument","1","dce",1,0]],"values":3}
+{"visits":[["argument","0","dce",1,0]],"values":3}
+warm replay: 2 reused, 0 executed

@@ -1,0 +1,7 @@
+# Tasks
+
+## TODO
+- [x] Map mutations, side tables, metadata, replay and analysis invalidation <!-- t:o11b -->
+- [x] Reproduce tail transfer and root hazards and fix confirmed shared legality gaps <!-- t:j9g9 -->
+- [x] Narrow selector casts and verify typed lowering with independent selectors <!-- t:x8ec -->
+- [x] Land regression cases, update API contracts and run affected gates <!-- t:t0ii -->

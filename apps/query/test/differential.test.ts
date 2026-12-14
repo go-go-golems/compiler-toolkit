@@ -11,7 +11,7 @@ import { lower, plan } from '../src/lower.ts';
 import { execute } from '../src/physical.ts';
 import type { PhysicalModule } from '../src/physical.ts';
 import { rewrites } from '../src/rules.ts';
-import { SCHEMAS, corpus } from './helpers.ts';
+import { SCHEMAS, corpus, scaled } from './helpers.ts';
 
 
 /** Run a query on a database: the reference evaluation against the execution. Returns a problem, or nothing. */
@@ -41,8 +41,6 @@ function check(origin: LogicalModule, physical: PhysicalModule, query: string, d
 }
 
 const RANDOM = 100;
-/** The catalog's row counts / 200: the work cost executes every alternative on a database of those sizes. */
-const scaled = (source: string) => source.replace(/\bROWS (\d+)/g, (_, rows) => `ROWS ${Math.ceil(Number(rows) / 200)}`);
 const EXHAUSTIVE_LIMIT = 20_000;
 
 for (const schema of SCHEMAS) {

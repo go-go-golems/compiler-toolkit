@@ -32,6 +32,23 @@ The public entry point is [src/index.ts](src/index.ts). Queries are trusted, clo
 - [compile(query)](src/compile.ts) returns a lazy `tk.graph`. `get('checked')` resolves names and lowers the goals. `get('specialized')` labels individual unifications using [ground.ts](src/ground.ts). Each annotation identifies the operand proved ground and the original goal path. The specialized plan also exposes `visits`, the solver's visits to instructions and call argument transfers. Treat queries and cached plans as immutable. Use `set('query', replacement)` to change the graph input.
 - [run(plan, options?)](src/execute.ts) executes a compiler-produced plan and retains duplicate answers. `answers` is an array of tuples in query-name order. Each call starts a new substitution. Plans are internal executable objects, unsuitable for untrusted input.
 
+## Choosing a plan
+
+The graph offers two independent entry points into the same executor. `graph.stages()` returns live stage handles
+in declaration order. Use their labels and `help()` to display available plans. Inspect `runs` to distinguish
+compilation from the search work of `run`.
+
+```ts
+const outputs = graph.stages().filter(s => s.label !== undefined);
+const plan = graph.get('checked');
+const first = run(plan, { limit: 1 });
+const more = run(plan, { limit: 2 });
+```
+
+Reading only `checked` leaves specialization cold. The second search above starts again at the initial state.
+It reuses the plan and keeps duplicates. Compare ordered answer prefixes using the same answer bound. A
+`maxSteps` budget can stop the two plans at different points when an index saves work.
+
 ## Fair search over recursive calls
 
 The compiler uses `tk.std.scc` to identify mutually recursive definitions and self-calls. Each cyclic rule gets a single procedure. At runtime a call resolves actual terms in its current frame, reserves fresh locals, saves a continuation and suspends. Tail calls inherit the caller's return address. Returning restores the caller's frame with the successful branch's substitution.

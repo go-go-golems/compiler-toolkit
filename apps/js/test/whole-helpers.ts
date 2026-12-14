@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { verifyMid } from '@go-go-golems/ctk-mid';
+import { mid, verifyMid } from '@go-go-golems/ctk-mid';
 import { NO_NATIVE, compileWhole, importProgram, runWhole, translate } from '../src/index.ts';
 import type { WholeEngine, WholeProgram } from '../src/index.ts';
 import { CORPUS, PROGRAMS, fixture } from './corpus.ts';
@@ -116,7 +116,7 @@ export function wholeTests(engine: WholeEngine, k: number): void {
 export function otherTests(): void {
   test("whole programs without mid's optimizer print the same (mid's interpreter)", { skip: NARROWED && 'narrowed by CTK_JS_WHOLE_ENGINES or CTK_JS_WHOLE_PROGRAMS' }, () => {
     for (const name of KEPT) {
-      const r = runWhole(whole(name), 'mid', { optimize: false });
+      const r = runWhole(whole(name), 'mid', { midPlan: mid.baseline });
       assert.equal(r.stdout, fixture(`${name}.js`).stdout, name);
     }
   });

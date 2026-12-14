@@ -1,0 +1,7 @@
+plan test on tree 0439e4620c86 against origin/main: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: packages/toolkit
+  request 1: test worktree: 2 demands, 2 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/packages/toolkit                   x64        1 item       18 s on 2  b6ca83cd9b0141c5?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/packages/toolkit              x64        1 item       12 s on 1  fafd2b12ad2c3ae3?

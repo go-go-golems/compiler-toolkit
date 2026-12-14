@@ -1,5 +1,7 @@
 # Construct a Mid program
 
+[Library map](../README.md) · [Edit the optimizer](#edit-the-optimizer) · [Generate code](../backend/README.md) · [Run an export](../run/README.md)
+
 `@go-go-golems/ctk-mid` describes a program in two parts. The `module` describes how to link it, including signatures, imports, globals, memory, tables and exports. The functions in `ir` contain executable SSA. `features` records the Wasm feature set. An optional `profile` describes instrumentation counters in memory. Language-specific information stays with the frontend. For example, a JS whole program stores its image builder in `runtime` and the outcome of matching its training data in `feedback`.
 
 ```ts
@@ -19,3 +21,55 @@ Use a distinct local function name for each import and definition. Add imports b
 `m.describe()` supplies the interface for streaming emission. `m.finish()` checks that each declared function has a body or was already emitted. Pass the finished pair to `removeDeadFunctions(program.module, program.ir)` together. This operation renumbers functions. Resolve names in `program.ir.meta.fnNames` after it. Use `writeMid(module, ir)` and `readMid(text)` for the pair, keeping features and any profile layout with the caller.
 
 C resolves external symbols and relocations before calling `describeModule`. The C function table reserves index zero for a null pointer. JS keeps its own tags, memory initializers and GC choices. Both use `FunctionTypes` to intern external signatures, where a Mid pointer occupies an i32.
+
+## Emit a moving collector
+
+`keepGcRoots(ir, { mode: 'precise', collectors, rootStack })` saves each live tagged value in a `ROOT_SLOT_BYTES` slot and repairs uses after a collecting call. The runtime must update those slots. For an aligned memory32 range with fixed exclusive end, use
+
+```ts
+const forward = x => control.b.call(x, { func: forwardHandle, ty: 'i32' });
+emitTraceRange(control, firstRoot, stackTop, { slots: 'roots', type: 'i32', forward });
+emitTraceRange(control, firstField, end, { slots: 'fields', type: 'i32', forward });
+```
+
+`forward` is a callback emitting the update of one word of the selected type. Here it calls the language's declared forwarding function. Each call emits an ordinary Mid loop. Root slots occupy eight bytes for both i32 and i64. Fields advance by their word width. The caller selects only traced words, ensures the last increment cannot wrap, and reloads the growing copy queue's end after each object. See the Scheme and Elixir heap emitters for i64 compaction and i32 semispace collection.
+
+## Edit the optimizer
+
+A plan operates on an owned Mid module. The shared toolkit supplies pass definitions, parameters, documentation, provenance, instrumentation and checkpoint storage. Mid supplies the order of its transforms, call graph cleanup, the point where a linker fact is usable, and names for each occurrence of a pass. A frontend can choose `mid.baseline` (no optional Mid passes), `mid.standard` or a derived `MidPlan`. Each preset is sealed. Supply the plan directly in the `midPlan` option of C, JavaScript, Elixir and Wasm.
+
+```ts
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { mid } from '@go-go-golems/ctk-mid';
+import type { MidPlan } from '@go-go-golems/ctk-mid';
+
+const names: string[] = [];
+const audit = tk.pass('audit').run(fn => { names.push(fn.name); })
+  .doc(({ fn }) => ({ summary: `Inspect ${fn ?? 'one function'} before loop motion` }));
+const inspect = (s: MidPlan) => s.steps().get('function/licm').before(audit);
+const plan = mid.standard.derive('inspect loops')
+  .use(inspect)
+  .configure({ maxCallee: 0 })
+  .doc(({ params }) => ({ summary: `Inline limit ${params.maxCallee}` }))
+  .observe(e => { if (e.changed) console.log(e.fn, e.slot); });
+
+plan.steps().get('function/after-licm/gvn').disable();
+plan.steps().get('function/initial-gvn').after('extra-cleanup', 'simplify');
+for (const step of plan.steps()) console.log(step.id, step.help({ fn: 'twice' }));
+console.table(plan.steps().describe());
+const edit = mid.replay(program.ir);
+const a = edit.run(plan);
+plan.steps().get('extra-cleanup').replace('gvn');
+const b = edit.run(plan);
+console.log(b.reused, b.steps[1].evidence);
+```
+
+`use` runs a fragment immediately. Editing a builder affects future runs. `steps()` traverses a stable view and `steps().get(slot)` retrieves one occurrence. `plan.steps().describe()` produces a passive description for any choice. Calling `help(selection)` evaluates dynamic documentation. `controls()` exposes the typed inline limit. Setting this limit to zero still honors forced inline rules. Disable `module/inline` to suppress inlining altogether. Cleanup then visits functions in declaration order.
+
+`before` and `after` accept a toolkit function pass, or an explicit slot name and a built-in function pass name or object. `step.replace(pass)` preserves slot identity and the original conditional structure. An insertion after a predicate follows its entire continuation. An insertion beside a conditional child shares its predicate. Trusted custom passes must preserve Mid validity, declaration indices and linker assumptions. Module transformations and target preparation stay outside the function sequence.
+
+`plan.run(ir, facts)` mutates its input. A `step.when(facts => ...)` guard runs once for the module before any visit. Per-function conditions such as the continuation of LICM still depend on the head's actual change decision. Register observations with `plan.observe(callback)`. The event's `slot` is the step's `id`. A trace records a completed pass with `changed`, or a reason it did not run. `unchanged` means the predicate ran without a change. `parent-disabled` means the predicate did not run. `disabled` and `instrument-skipped` identify the two ways to suppress the slot itself. Enclosing inline finishes after its cleanup events.
+
+Executed observations expose `selfMs`, elapsed milliseconds excluding nested instrumented steps. For a comparison across compilers, wrap a fresh build in `tk.instrument(tk.instruments.time().groupBy(e => e.slot ?? e.name), build)` and keep a reference to the timer to read its `passes` map. Mid supplies occurrence names to the same instruments as Typed and ordinary toolkit pipelines. Choose a key including the pass name if nested passes share a slot. See [Studying a pass across modules](../toolkit/docs/optimization-studies.md) for the full comparison and the role of an independent correctness check.
+
+`mid.replay(input, facts, copy?)` borrows one stable input and returns private copies. The owner keeps the boundary after inline plus cleanup, always deriving whole-program escapes on the actual working copy. Late edits can reuse that boundary. The `steps` of a replay result hold immutable scalar evidence. Observers run only for freshly executed regions. Use a new owner for a different source, metadata, heap, instrumentation policy or assumptions, and `clear()` if a custom pass changes captured state. The default copy is `Module.clone` for ordinary Mid metadata. Supply a copy function if the frontend uses additional mutable data. Pass separate copies to mutating backends, and edit the module descriptor together with the IR for operations that renumber declarations.

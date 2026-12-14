@@ -1,0 +1,31 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree 4af23a3343ba2762 (HEAD 410bcef + changes): 5 demands, 5 items before listing
+  required    test/packages/toolkit               x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  --suites leaves out test/apps/common-lisp, test/apps/egraph, test/apps/elixir, test/apps/halide, test/apps/js, test/apps/minikanren, and 8 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 20 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+FAIL  test ctk-arch/integration (r1) on tree 4af23a3343ba2762 after 0:08: 20 items, 20 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/toolkit,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/packages/workbench,typecheck/apps/workbench,definitions/quickjs: part of test's plan
+  (judged by the expectations it was submitted with, config 53d40f80fb97; this checkout is tree 5fb8d7f43565c284)
+FAIL  test/packages/toolkit @x64           laptop    checks-off 72 (1 failed), checks-on 72 (1 failed)
+      test/packages/toolkit/checks-off on laptop: 1 failed (72 passed): checks-off/test/types.test.ts: fail: test/types.test.ts: test failed
+      test/packages/toolkit/checks-on on laptop: 1 failed (72 passed): checks-on/test/types.test.ts: fail: test/types.test.ts: test failed
+FAIL  typecheck/packages/toolkit @x64      laptop    ok 0 (1 failed)
+      typecheck/packages/toolkit on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/c2a138-j3/log
+      typecheck/packages/toolkit/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+ledger: 20 required items: 17 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
+  fail     test/packages/toolkit @x64  checks-off/test/types.test.ts  [j2]
+  fail     test/packages/toolkit @x64  checks-on/test/types.test.ts  [j2]
+  fail     typecheck/packages/toolkit @x64  typecheck/packages/toolkit  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/packages/toolkit@x64
+  log: npm run gate -- log r1 typecheck/packages/toolkit@x64

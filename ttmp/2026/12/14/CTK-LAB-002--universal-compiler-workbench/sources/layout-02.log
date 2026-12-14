@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-browser.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-browser.ts, 81-languages.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-languages.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree ca447d97b27b2f4a (HEAD 9377e30 + changes): 1 demands, 1 items before listing
+  required    browser/lab-graphs                  x64
+  --suites leaves out test/apps/c, test/apps/common-lisp, test/apps/elixir, test/apps/halide, test/apps/js, test/apps/minikanren, and 10 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 1 items, expected about 3 min (configured times: no run of these suites measured yet)
+PASS  test ctk-arch/integration (r1) on tree ca447d97b27b2f4a after 0:16: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites browser/lab-graphs: part of test's plan
+  (judged by the expectations it was submitted with, config 4c65175958ab; this checkout is tree 602a15a20c96d2e7)
+pass  browser/lab-graphs @x64              laptop    ok 1

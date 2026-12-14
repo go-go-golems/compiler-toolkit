@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Module, Stages } from '@go-go-golems/compiler-toolkit';
 import type { Combinator, Instrument, PassDone, PassEvent, PassTime, StepKind, TraceInstrument, TraceStep } from '@go-go-golems/compiler-toolkit';
 import type {
   AnyBuilder,
@@ -203,6 +203,12 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
     .lower(Mini, RV)
     .op('const', (v, b) => b.li(v.value)) // v is a const of mini, b a builder of rv
     .op('add', (v, b, [x, y]) => b.add(x, y));
+  tk.lower(Mini, RV).op('add', (v, b, [x, y]) => {
+    expect<Equal<typeof b, BuilderOfIR<typeof RV>>>();
+    // @ts-expect-error the source constant builder cannot emit an RV instruction
+    if (false) b.const(1);
+    return b.add(x, y);
+  });
   // @ts-expect-error mini has no op 'mul'
   assert.throws(() => tk.lower(Mini, RV).op('mul', () => undefined), /mini has no op 'mul'/);
   const rv = lower.run(mod);
@@ -214,6 +220,27 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
     .node('src', () => 'x + 1')
     .node('len', ['src'], s => s.length)
     .node('twice', ['len'], n => n * 2);
+  const length = g.stages().get('twice').output('Twice as long').doc({ summary: 'Double the length.' });
+  const stages = g.stages();
+  type Schema = { src: string; len: number } & { twice: number };
+  expect<Same<typeof stages, Stages<Schema>>>();
+  const selectedSize = stages.filter(s => !!s.label).get('twice').get();
+  expect<Equal<typeof selectedSize, number>>();
+  const source = length.dependencies().get('len').get();
+  expect<Equal<typeof source, number>>();
+  if (false) {
+    // @ts-expect-error the selected stage produces a number
+    stages.filter(s => !!s.label).get('twice').set('two');
+    // @ts-expect-error a selected handle can also be the string-valued input
+    stages.map(s => s.set(1));
+  }
+  expect<Equal<typeof length.name, 'twice'>>();
+  const count = g.get(length.name);
+  expect<Equal<typeof count, number>>();
+  const selected = g.get([...stages][0].name);
+  expect<Equal<typeof selected, string | number>>();
+  // @ts-expect-error output names must refer to an existing node
+  assert.throws(() => g.stages().get('size').output('Size'), /no node 'size'/);
   const t = g.get('twice');
   expect<Equal<typeof t, number>>();
   assert.equal(t, 10);
@@ -264,7 +291,12 @@ test('instruments, stages and ifChanged carry their types', () => {
   const tr = tk.instruments.trace({ print: f => f.size });
   expect<Equal<typeof tr, TraceInstrument<number>>>();
   expect<Equal<(typeof tr.steps)[number]['ir'], number | undefined>>();
-  const t = tk.instruments.time();
+  const t = tk.instruments.time().groupBy(e => {
+    expect<Equal<typeof e, PassDone>>();
+    expect<Equal<typeof e.slot, string | undefined>>();
+    return e.slot ?? e.name;
+  });
+  expect<Equal<(typeof tr.steps)[number]['slot'], string | undefined>>();
   expect<Equal<ReturnType<typeof t.passes.get>, PassTime | undefined>>();
   const fu = tk.instruments.fuel(3);
   expect<Equal<typeof fu.used, number>>();
@@ -298,7 +330,7 @@ test('parameters type the body, inspection and rebinding', () => {
     // @ts-expect-error pipelines require passes
     tk.pipeline('invalid').use(width);
     // @ts-expect-error unknown stage
-    tk.graph('example').node('source', () => '').stageNamed('sorce');
+    tk.graph('example').node('source', () => '').stages().get('sorce');
   }
 });
 
@@ -334,4 +366,22 @@ test('replay infers the module and observation types', () => {
   const output = session.run(tk.pipeline('empty', ir), { stop: 0 });
   expect<Equal<typeof output.module, typeof input>>();
   expect<Equal<typeof output.steps[number]['evidence'], { name: string; index: number; changed: boolean }>>();
+});
+
+test('an occurrence carries the guard context across edits and replay', () => {
+  const ir = tk.ir('guards'), mod = ir.module();
+  const plan = tk.pipeline('work', ir, { hot: false }).use(tk.std.dce).derive('variant');
+  plan.steps().get('0:dce').when(context => {
+    expect<Equal<typeof context.hot, boolean>>();
+    return context.hot;
+  });
+  tk.replay(mod).run(plan, { context: { hot: true } });
+  if (false) {
+    // @ts-expect-error the guard needs a boolean
+    plan.run(mod, { hot: 'yes' });
+    // @ts-expect-error a parameter is not a pass
+    plan.steps().get('0:dce').before(tk.param('missing').integer());
+    // @ts-expect-error the replay context must match the pipeline
+    tk.replay(mod).run(plan, { context: { hot: 1 } });
+  }
 });

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AnyValue } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import type { ModuleMeta } from '@go-go-golems/ctk-mid';
 import { compileWhole, importProgram, translate } from '../src/index.ts';
 import type { WholeProgram } from '../src/index.ts';
@@ -25,7 +25,7 @@ function calls(p: WholeProgram, name: string): Set<string> {
   let ir = optimized.get(p);
   if (!ir) {
     ir = p.ir.clone();
-    optimizeMid(ir);
+    mid.standard.run(ir);
     optimized.set(p, ir);
   }
   const names = (ir.meta as ModuleMeta).fnNames;

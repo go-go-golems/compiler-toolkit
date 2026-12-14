@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { instantiate } from '@go-go-golems/ctk-run';
-import { lower, midSession, wasmSession } from '../src/mid/index.ts';
+import { mid } from '@go-go-golems/ctk-mid';
+import { compiler, lower, midSession, wasmSession } from '../src/mid/index.ts';
 import { nativeSession } from '../src/native.ts';
 import { decode, encode, list } from '../src/index.ts';
 import { demo, example, reference } from './samples.ts';
@@ -83,4 +84,53 @@ test('native mutual tail transfers remain bounded past a million calls', () => {
   } finally {
     machine.close();
   }
+});
+
+test('inspect Ex, vary specialization and Mid policy, then replace the normalized module', () => {
+  const g = compiler(allocation, { stress: true, specialize: false });
+  assert.deepEqual(g.stages().filter(stage => stage.label).map(stage => stage.name), ['ex', 'mid']);
+  assert.ok(g.stages().every(s => s.help().summary && s.runs === 0));
+  assert.match(g.stages().get('ex').help({ fn: 'walk/2' }).detail!, /walk\/2/);
+  const ex = g.get('ex');
+  assert.equal(ex.run('walk', 12n, 0n), 78n);
+  assert.ok(ex.snapshots('walk/2').ex.lines.length);
+  assert.equal(g.runs('mid'), 0);
+  assert.equal(g.runs('replacements'), 0);
+  const original = g.get('mid');
+  assert.equal(original.ex, ex);
+  const first = midSession(original);
+  assert.equal(first.run('walk', 12n, 0n), 78n);
+  assert.equal(first.statistics().allocations, 36);
+  assert.ok(first.statistics().collections > 0);
+  assert.equal(first.statistics().sp, 0);
+  assert.throws(() => first.run('missing', 'ok'), /undefined function/);
+  assert.throws(() => ex.run('missing', 'ok'), /undefined function/);
+  const second = midSession(g.set('specialize', true).get('mid'));
+  assert.equal(second.run('walk', 12n, 0n), 78n);
+  assert.equal(second.statistics().allocations, 0);
+  assert.equal(g.runs('replacements'), 2);
+  const baseline = g.set('heap', { stress: true, space: 64 }).set('midPlan', mid.baseline).get('mid');
+  assert.ok(baseline.roots.stores > 0);
+  assert.equal(midSession(baseline).run('walk', 12n, 0n), 78n);
+  const events: string[] = [];
+  const audit = mid.standard.derive('audit').observe(e => events.push(e.slot));
+  assert.throws(() => midSession(g.set('midPlan', audit).get('mid')).run('first_error', 'bad'), { name: 'ArithmeticError' });
+  assert.ok(events.length);
+  assert.equal(g.runs('replacements'), 2);
+  assert.equal(g.runs('ex'), 1);
+  assert.equal(g.get('ex'), ex);
+  g.set('source', demo);
+  assert.equal(g.get('ex').run('inc', 41n), 42n);
+  assert.equal(g.runs('ex'), 2);
+  assert.equal(g.runs('mid'), 4);
+  assert.equal(first.run('walk', 12n, 0n), 78n);
+});
+
+test('host-only atoms stay in the session that supplied them', () => {
+  const program = compiler(demo).get('mid');
+  const left = midSession(program), right = midSession(program);
+  const before = program.atoms.names.slice();
+  for (const [vm, atom] of [[left, 'only_left'], [right, 'only_right'], [left, 'only_left']] as const)
+    assert.equal(vm.run('sum', null, atom), atom);
+  assert.deepEqual(program.atoms.names, before);
 });

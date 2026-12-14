@@ -1,8 +1,6 @@
 # @go-go-golems/ctk-workbench
 
-The compiler workbench's shell, for any front end on the toolkit: a page that compiles in a Web Worker and shows every
-stage. Ported from IR Workbench's site (TypeScript, without IRWB's framework, agent or book). Design:
-`ttmp/2026/12/07/CTK-026--…/design/01-design-the-ctk-compiler-workbench.md`.
+This private package supplies the editor, compiler worker protocol and inspection views for the [standalone Workbench pages](../../apps/workbench/README.md). To try the interface, [build the language laboratory](../../apps/workbench/README.md#experiment-with-a-pass). To add another compiler, start with [`CompilerAdapter`](src/adapter.ts) and the [language worker](../../apps/workbench/src/languages/compiler.ts).
 
 | entry | what |
 |---|---|
@@ -15,7 +13,7 @@ stage. Ported from IR Workbench's site (TypeScript, without IRWB's framework, ag
 
 A front end implements `CompilerAdapter` (compile a project's files into a `CompileSummary` with a trace of stages and
 the traced functions' IR after each; outputs per target; lineage of a value) and gives the page its runners.
-See [apps/workbench](../../apps/workbench/README.md) for C, JavaScript and Typed.
+See [apps/workbench](../../apps/workbench/README.md) for C, JavaScript, Typed and the five language projects.
 
 - Construct `ProjectStore(builtins, kv, blank)` with the frontend's blank project factory. Use a distinct database and `namespace` per frontend. Supply the new-file `template` and `examplePath` on the page.
 - Contribute settings or more views using `views(wb)` on `WorkbenchConfig`. A view uses the same `on` events and `render` method as the built-in views. Enable `profiling` when the runner can supply profiles.

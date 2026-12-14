@@ -1,0 +1,8 @@
+CTK-ARCH-003 2442 body words 4 blocks
+CTK-CORE-001 2315 body words 5 blocks
+CTK-COMPILER-001 2014 body words 5 blocks
+CTK-MID-002 6296 body words 9 blocks
+CTK-RUNTIME-001 2548 body words 5 blocks
+CTK-LANG-001 2853 body words 9 blocks
+CTK-LAB-002 3055 body words 6 blocks
+{'paths': 187, 'links': 171, 'relations': 74, 'diagrams_and_examples': 43, 'open_tasks': 0}

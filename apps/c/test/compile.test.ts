@@ -3,6 +3,7 @@
 
 import { test } from 'node:test';
 import { tk } from '@go-go-golems/compiler-toolkit';
+import { mid } from '@go-go-golems/ctk-mid';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -460,4 +461,18 @@ test('volatile and restrict stay on types; a volatile local lives in the frame, 
   assert.ok(fn.locals.find(s => s.name === 'i')!.type.volatile);
   // qualifiers do not change compatibility (as before they were kept)
   c('int g(volatile int *p); int g(int *p) { return *p; } int main(void) { int x = 0; return g(&x); }');
+});
+
+test('C strategy keeps specialization, dead-function removal and root placement on their own boundaries', () => {
+  const visits: string[] = [];
+  const midPlanChoice = mid.standard.derive('audit');
+  midPlanChoice.steps().get('module/inline').disable();
+  midPlanChoice.steps().get('function/licm').before(tk.pass('audit').run(fn => { visits.push(fn.name); }));
+  const src = 'static int inc(int x) { return x + 1; } int main(void) { return inc(41); }';
+  const steps: string[] = [];
+  const r = tk.instrument({ after(e) { if (e.kind === 'module') steps.push(e.name); } },
+    () => c(src, { check: true, gcRoots: true, midPlan: midPlanChoice }));
+  assert.deepEqual(steps.filter(n => ['specialize', 'inline', 'dead', 'gcroots'].includes(n)), ['specialize', 'dead', 'gcroots']);
+  assert.ok(visits.length >= 2);
+  assert.equal(run(r.program).code, 42);
 });

@@ -322,7 +322,7 @@ export class Fn<S extends Shape = any> {
   values(): Val<S>[];
   values<K extends OpNames<S>>(kind: K): ValOf<S, K>[];
   values(kind?: string): Val<S>[] {
-    if (kind !== undefined) this.ir.opNamed(kind);
+    if (kind !== undefined) this.ir.ops().get(kind);
     const all = this.expr ? [...this._exprValues] : this.blocks.flatMap(b => b._values);
     return kind === undefined ? all : all.filter(v => v.kind === kind);
   }
@@ -483,7 +483,7 @@ export class Module<S extends Shape = any> {
     withBy(by, () => {
       f.entry = f.addBlock(opts.entry ?? 'entry');
       f.params = params.map((p, i) => {
-        const v = f._create(this.ir.ops.get('param')!, [], { index: i }, { id: opts.ids?.[i] });
+        const v = f._create(this.ir.ops().get('param'), [], { index: i }, { id: opts.ids?.[i] });
         return p === null ? v : v.named(p);
       });
       if (body) body(makeBuilder(this.ir, f, f.entry, { by }), ...f.params);

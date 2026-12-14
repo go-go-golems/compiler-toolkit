@@ -7,12 +7,12 @@ The compiler translates named integer filters into a loop plan. Inspect that pla
 Run `npm run example -w apps/halide` from the root. One expression adds three adjacent input pixels horizontally. A second adds three of those sums vertically. An output of width W and height H consumes a row-major `Uint8Array` of shape (H+2, W+2) and returns a `Uint16Array`. The maximum sum is 9 × 255 = 2295.
 
 ```js
-import { compile, describe, execute } from '@go-go-golems/ctk-halide';
+import { compile, describe } from '@go-go-golems/ctk-halide/browser';
 const g = compile({ width: 3, height: 3 });
 const pixels = Uint8Array.from({ length:25 }, (_,i) => i+1);
-const a = execute(g.get('plan'), pixels);
+const a = g.get('direct')(pixels);
 g.set('schedule', { kind:'strip', rows:2 });
-const b = execute(g.get('plan'), pixels);
+const b = g.get('direct')(pixels);
 console.log(describe(g.get('plan')), b.output);
 ```
 
@@ -32,6 +32,24 @@ The tests compare every pixel against both direct sums and a CPU reference gener
 ticket=ttmp/2026/12/13/CTK-HALIDE-001--halide-algorithm-and-schedule-separation
 python "$ticket/scripts/02-reference.py" > apps/halide/test/reference.json
 ```
+
+## Choosing an output
+
+Use `g.stages().filter(s => s.label !== undefined)` to see the outputs and `s.help()` to read each summary.
+The browser entry exports `compile`, `describe`, `execute`, `lower`, `Pixel` and their public types. It omits the
+native host and target assemblers. `g.get('direct')` returns a reusable function for that plan. The function
+keeps its original schedule if the graph changes. Ask the graph again to use a new schedule.
+
+```js
+import { compile, withAssembly } from '@go-go-golems/ctk-halide';
+const graph = withAssembly(compile({ width: 3, height: 3 }, { kind: 'rolling' }));
+const x64 = graph.get('x64');
+const a64 = graph.get('a64');
+```
+
+`withAssembly` extends the supplied graph once. Keep the returned graph for the widened key type. Both assembly
+outputs share the same `mid` stage and compile private IR copies. Asking for assembly leaves `direct` cold and
+never starts a native process. The native session below handles linking and execution.
 
 ## Signed, caller-defined filters and rolling storage
 

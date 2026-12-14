@@ -1,0 +1,33 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 73-jvm.ts, 81-languages.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-languages.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree d86c6a1739912d80 (HEAD 7a25144 + changes): 6 demands, 6 items before listing
+  required    test/packages/toolkit               x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    definitions/dist                    x64
+  required    definitions/quickjs                 x64
+  required    task/languages                      x64
+  --suites leaves out test/apps/c, test/apps/common-lisp, test/apps/elixir, test/apps/halide, test/apps/js, test/apps/minikanren, and 9 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 21 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.3 s
+  r1 still active. definitions/quickjs@x64 failed by submitted rules. definitions/quickjs on laptop: exited 1; log laptop:gated/local-jobs/9b25d4-j6/log
+  npm run gate -- log r1 definitions/quickjs@x64
+[1:00] r1: 20 of 21 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 20 of 21 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 20 of 21 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test ctk-arch/integration (r1) on tree d86c6a1739912d80 after 3:23: 21 items, 21 run, 0 shared, 0 already proven
+  narrowed to --suites task/languages,typecheck/apps/workbench,typecheck/packages/workbench,definitions/dist,definitions/quickjs,test/packages/toolkit: part of test's plan
+  (judged by the expectations it was submitted with, config 14606b357302; this checkout is tree 35dda5b37ab0c00f)
+pass  test/packages/toolkit @x64           laptop    checks-off 79, checks-on 79
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  definitions/dist @x64                laptop    ok 1
+FAIL  definitions/quickjs @x64             laptop    ok 0 (1 failed)
+      definitions/quickjs on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/9b25d4-j6/log
+      definitions/quickjs/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  task/languages @x64                  laptop    checks-off 15, checks-on 15
+ledger: 21 required items: 20 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     definitions/quickjs @x64  definitions/quickjs  [j6]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 definitions/quickjs@x64

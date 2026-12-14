@@ -1,0 +1,36 @@
+projects 50
+omit none
+  agreement 3316 inconclusive 4 of 3320
+  1:fold changes 16 of 50
+    instrumented total ms 179.081 on unchanged modules 26.988 largest unchanged ('f32-dsp', 3.484464000001026)
+    changing modules ['blend', 'branches', 'bytecode-vm', 'chess-search', 'dead-code', 'div-magic', 'early-exit', 'first-steps', 'fixed-point', 'fragments', 'orders', 'params-demo', 'regex-nfa', 'sha-chacha', 'start-here', 'ui-gallery']
+  4:fold changes 1 of 50
+    instrumented total ms 91.914 on unchanged modules 91.39 largest unchanged ('chess-search', 37.198821999999836)
+    changing modules ['constants']
+  code bytes 28516 {'same': 50}
+  nonzero deltas {}
+  fresh builds ms {'median': 871.1860214999997, 'min': 745.9688029999998, 'max': 996.1884740000023, 'spread': 0.287217270278484, 'noisy': True}
+omit ('1:fold',)
+  agreement 3316 inconclusive 4 of 3320
+  4:fold changes 17 of 50
+    instrumented total ms 120.584 on unchanged modules 18.972 largest unchanged ('bounds-lab', 2.383089000000041)
+    changing modules ['blend', 'branches', 'bytecode-vm', 'chess-search', 'constants', 'dead-code', 'div-magic', 'early-exit', 'first-steps', 'fixed-point', 'fragments', 'orders', 'params-demo', 'regex-nfa', 'sha-chacha', 'start-here', 'ui-gallery']
+  code bytes 28568 {'same': 44, 'larger': 6}
+  nonzero deltas {'blend': 4, 'first-steps': 4, 'fragments': 4, 'orders': 32, 'params-demo': 4, 'ui-gallery': 4}
+  fresh builds ms {'median': 812.3883845, 'min': 664.3442639999994, 'max': 1041.2071469999973, 'spread': 0.4638949672230302, 'noisy': True}
+omit ('4:fold',)
+  agreement 3316 inconclusive 4 of 3320
+  1:fold changes 16 of 50
+    instrumented total ms 146.836 on unchanged modules 32.26 largest unchanged ('collatz', 11.193586999999752)
+    changing modules ['blend', 'branches', 'bytecode-vm', 'chess-search', 'dead-code', 'div-magic', 'early-exit', 'first-steps', 'fixed-point', 'fragments', 'orders', 'params-demo', 'regex-nfa', 'sha-chacha', 'start-here', 'ui-gallery']
+  code bytes 28540 {'same': 49, 'larger': 1}
+  nonzero deltas {'constants': 24}
+  fresh builds ms {'median': 862.596864000001, 'min': 807.8883350000033, 'max': 922.1671580000002, 'spread': 0.13248230751740456, 'noisy': True}
+omit ('1:fold', '4:fold')
+  agreement 3316 inconclusive 4 of 3320
+  code bytes 28728 {'same': 35, 'larger': 15}
+  nonzero deltas {'blend': 8, 'bytecode-vm': 4, 'chess-search': 24, 'constants': 24, 'dead-code': 20, 'div-magic': 28, 'first-steps': 8, 'fixed-point': 4, 'fragments': 8, 'orders': 48, 'params-demo': 8, 'regex-nfa': 4, 'sha-chacha': 4, 'start-here': 8, 'ui-gallery': 12}
+  fresh builds ms {'median': 642.4376345000001, 'min': 581.0772230000002, 'max': 908.4788140000019, 'spread': 0.5096239283285662, 'noisy': True}
+late fold becomes active without early fold ['blend', 'branches', 'bytecode-vm', 'chess-search', 'dead-code', 'div-magic', 'early-exit', 'first-steps', 'fixed-point', 'fragments', 'orders', 'params-demo', 'regex-nfa', 'sha-chacha', 'start-here', 'ui-gallery']
+neither individual removal changes size, joint removal does ['bytecode-vm', 'chess-search', 'dead-code', 'div-magic', 'fixed-point', 'regex-nfa', 'sha-chacha', 'start-here']
+projects with inconclusive cases ['my-analysis']

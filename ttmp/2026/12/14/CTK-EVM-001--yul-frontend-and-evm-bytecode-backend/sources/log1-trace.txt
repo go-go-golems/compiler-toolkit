@@ -1,0 +1,9 @@
+err {"pc":0,"op":96,"gas":"0x1000000","gasCost":"0x3","memSize":0,"stack":[],"depth":1,"refund":0,"opName":"PUSH1"}
+{"pc":2,"op":95,"gas":"0xfffffd","gasCost":"0x2","memSize":0,"stack":["0x2a"],"depth":1,"refund":0,"opName":"PUSH0"}
+{"pc":3,"op":82,"gas":"0xfffffb","gasCost":"0x6","memSize":0,"stack":["0x2a","0x0"],"depth":1,"refund":0,"opName":"MSTORE"}
+{"pc":4,"op":96,"gas":"0xfffff5","gasCost":"0x3","memory":"0x000000000000000000000000000000000000000000000000000000000000002a","memSize":32,"stack":[],"depth":1,"refund":0,"opName":"PUSH1"}
+{"pc":6,"op":96,"gas":"0xfffff2","gasCost":"0x3","memory":"0x000000000000000000000000000000000000000000000000000000000000002a","memSize":32,"stack":["0x4"],"depth":1,"refund":0,"opName":"PUSH1"}
+{"pc":8,"op":95,"gas":"0xffffef","gasCost":"0x2","memory":"0x000000000000000000000000000000000000000000000000000000000000002a","memSize":32,"stack":["0x4","0x20"],"depth":1,"refund":0,"opName":"PUSH0"}
+{"pc":9,"op":161,"gas":"0xffffed","gasCost":"0x3ee","memory":"0x000000000000000000000000000000000000000000000000000000000000002a","memSize":32,"stack":["0x4","0x20","0x0"],"depth":1,"refund":0,"opName":"LOG1"}
+{"pc":10,"op":0,"gas":"0xfffbff","gasCost":"0x0","memory":"0x000000000000000000000000000000000000000000000000000000000000002a","memSize":32,"stack":[],"depth":1,"refund":0,"opName":"STOP"}
+{"output":"","gasUsed":"0x401"}

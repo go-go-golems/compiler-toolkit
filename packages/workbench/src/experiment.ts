@@ -4,7 +4,7 @@ import type { Help, ParamControl } from '@go-go-golems/compiler-toolkit';
 export interface PassOccurrence {
   id: string;
   name: string;
-  status: 'executed' | 'reused' | 'disabled';
+  status: 'executed' | 'reused' | 'disabled' | 'skipped';
   /** False for required steps. */
   editable?: boolean;
   changed?: boolean;

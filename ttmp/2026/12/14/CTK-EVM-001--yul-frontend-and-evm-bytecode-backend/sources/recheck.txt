@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+test CTK-EVM-001 for compiler-toolkit on tree 381e97ab5fe4b3db (HEAD 983275b + changes): 4 demands, 4 items before listing
+  required    test/apps/evm                       x64
+  required    test/apps/evm                       arm64
+  required    test/tools/gate                     x64
+  required    typecheck/apps/evm                  x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 381e97ab5fe4b3db in 27.0 s
+bling: copied tree 381e97ab5fe4b3db in 77.9 s
+submitted r6698: test CTK-EVM-001: 38 items, expected about 2 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.7 s
+[1:02] r6698: 9 of 38 items have an outcome; 1 job running, 0 queued, 28 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test CTK-EVM-001 (r6698) on tree 381e97ab5fe4b3db after 1:09: 38 items, 29 run, 0 shared, 9 already proven
+  narrowed to --suites test/tools/gate,test/apps/evm,typecheck/apps/evm: part of test's plan
+  (judged by the expectations it was submitted with, config 320c7cd07652; this checkout is tree e64367f877cccba9)
+pass  test/apps/evm @x64                   uu        checks-on 27, checks-off 27
+pass  test/apps/evm @arm64                 bling     checks-off 27, checks-on 27
+pass  test/tools/gate @x64                 uu        checks-off 285 (5 skipped)
+pass  typecheck/apps/evm @x64              uu        ok 1

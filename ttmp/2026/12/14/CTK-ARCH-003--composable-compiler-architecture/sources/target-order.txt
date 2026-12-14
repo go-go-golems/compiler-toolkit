@@ -1,0 +1,2 @@
+{ order: [ 'x64', 'a64' ], mid: 1, serial: [ 45 ], native: [ 45 ] }
+{ order: [ 'a64', 'x64' ], mid: 1, serial: [ 45 ], native: [ 45 ] }

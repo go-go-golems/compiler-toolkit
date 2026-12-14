@@ -165,8 +165,8 @@ export class Value<S extends Shape = any, A extends object = { [name: string]: a
   /** v.is('const'), v.is('const', { value: 2 }); narrows v to a value of that op */
   is<K extends OpNames<S>>(kind: K, attrs?: Partial<AttrsOf<S, K>>): this is ValOf<S, K> {
     if (this.op.name !== kind) {
-      if (!this.ir.ops.has(kind))
-        throw new TypeError(`is('${kind}'): ${this.ir.name} has no op '${kind}'${didYouMean(kind, this.ir.opNames)}`);
+      if (!this.ir.ops().has(kind))
+        throw new TypeError(`is('${kind}'): ${this.ir.name} has no op '${kind}'${didYouMean(kind, this.ir.complete().map(op => op.name))}`);
       return false;
     }
     if (attrs)

@@ -1,0 +1,103 @@
+{
+  "input": [
+    "a",
+    "a",
+    "a"
+  ],
+  "before": {
+    "stock": {
+      "tokens": [
+        {
+          "name": "pair",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "name": "short",
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "runs": {
+        "rules": 1,
+        "alphabet": 1,
+        "nfa": 1,
+        "dfa": 1,
+        "minimized": 1,
+        "scan": 1
+      }
+    },
+    "split": {
+      "tokens": [
+        {
+          "name": "pair",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "name": "short",
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "runs": {
+        "rules": 1,
+        "alphabet": 1,
+        "nfa": 1,
+        "dfa": 1,
+        "minimized": 1,
+        "scan": 1,
+        "labels": 1,
+        "display": 1
+      }
+    }
+  },
+  "after": {
+    "stock": {
+      "tokens": [
+        {
+          "name": "pair",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "name": "single",
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "runs": {
+        "rules": 1,
+        "alphabet": 1,
+        "nfa": 2,
+        "dfa": 2,
+        "minimized": 2,
+        "scan": 2
+      }
+    },
+    "split": {
+      "tokens": [
+        {
+          "name": "pair",
+          "start": 0,
+          "end": 2
+        },
+        {
+          "name": "single",
+          "start": 2,
+          "end": 3
+        }
+      ],
+      "runs": {
+        "rules": 1,
+        "alphabet": 1,
+        "nfa": 1,
+        "dfa": 1,
+        "minimized": 1,
+        "scan": 1,
+        "labels": 1,
+        "display": 2
+      }
+    }
+  }
+}

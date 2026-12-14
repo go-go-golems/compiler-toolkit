@@ -1,7 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue as V, Block, Fn } from '@go-go-golems/compiler-toolkit';
-import { keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
-import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
+import { keepGcRoots, typedParams, verifyMid, mid } from '@go-go-golems/ctk-mid';
+import type { MidPlan, ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { compile } from '../compiler.ts';
 import type { Source } from '../ast.ts';
 import { Emit, define, term } from './emit.ts';
@@ -132,19 +132,55 @@ function body(c: Emit, f: Fn<any>, params: V[], atoms: Atoms, scalar: Set<V>) {
 export interface LowerOptions extends HeapOptions {
   /** Disable to measure the same graph without local allocation elimination. */
   specialize?: boolean;
+  /** Optional passes run on an owned Mid program after precise root insertion. */
+  midPlan?: MidPlan;
+}
+
+function replacements(ex: ExProgram, specialize: boolean) {
+  const scalar = new Set<V>();
+  if (specialize)
+    for (const f of ex.module.fns) for (const v of f.values()) if (local(v)) scalar.add(v);
+  return scalar;
+}
+
+/** Compile normalized clauses once. Inspect and execute Ex without building a runtime. */
+export function compiler(source: Source, options: LowerOptions = {}) {
+  const { specialize = true, midPlan = mid.standard, ...policy } = options;
+  const g = tk.graph('elixir')
+    .doc({ summary: 'Execute sequential Elixir on Ex or lower it to a moving-heap Mid program.' })
+    .node('source', () => source)
+    .node('ex', ['source'], compile)
+    .node('specialize', () => specialize)
+    .node('replacements', ['ex', 'specialize'], replacements)
+    .node('heap', () => policy)
+    .node('midPlan', (): MidPlan => midPlan)
+    .node('mid', ['ex', 'replacements', 'heap', 'midPlan'], emit);
+  g.stages().get('source').doc({ summary: 'Normalized clauses with source locations from the Elixir parser.' });
+  g.stages().get('ex').output('Executable Ex').doc(({ fn }) => ({
+    summary: 'Compile ordered decisions, public exports and lifted closures into executable Ex.',
+    detail: fn === undefined ? 'Select a function to compare its decision graph and Ex blocks.' : 'View decisions and Ex for ' + fn + '.',
+  }));
+  g.stages().get('specialize').doc({ summary: 'Allow elimination of local tuple, cons and closure allocations.' });
+  g.stages().get('replacements').doc({ summary: 'Find constructors whose uses can all be replaced without skipping operands.' });
+  g.stages().get('heap').doc({ summary: 'Semispace size in bytes and collection stress policy.' });
+  g.stages().get('midPlan').doc({ summary: 'Select the optional Mid passes applied after root insertion.' });
+  g.stages().get('mid').output('Elixir Mid').doc({ summary: 'Emit the runtime, lower procedures and verify a fresh program for Mid, Wasm or native sessions.' });
+  return g;
 }
 
 export function lower(source: Source, options: LowerOptions = {}) {
-  const ex = compile(source), atoms = new Atoms(), p = heap(options);
+  return compiler(source, options).get('mid');
+}
+
+function emit(ex: ExProgram, scalar: Set<V>, policy: HeapOptions, strategy: MidPlan) {
+  const { exported } = ex;
+  const atoms = new Atoms(), p = heap(policy);
   integers(p);
   equality(p);
   define(p, '$shape', 2, (c, x, h) => {
     c.returnIf(c.b['i32.ne'](c.tag(x), c.i(1)), c.i(0));
     c.ret(c.b['i32.eq'](c.load(c.ptr(x)), h));
   });
-  const scalar = new Set<V>();
-  if (options.specialize !== false)
-    for (const f of ex.module.fns) for (const v of f.values()) if (local(v)) scalar.add(v);
   const arities = new Set<number>();
   for (const f of ex.module.fns) {
     p.declare(f.name, f.params.map(() => 'i32'), ['i32']);
@@ -154,18 +190,13 @@ export function lower(source: Source, options: LowerOptions = {}) {
   for (const f of ex.module.fns) {
     p.define(p.index(f.name), (b, ...args) => body(new Emit(b, p), f, args, atoms, scalar));
   }
-  const exported = new Set(source.clauses.filter(row => row.visibility === 'def').map(row => row.name + '/' + row.patterns.length));
   for (const name of exported) p.exportFunction(name, p.index(name));
   const program = p.finish();
-  program.ir.apply(verifyMid);
+  program.ir.apply(tk.std.verifySSA).apply(verifyMid);
   const roots = keepGcRoots(program.ir, { mode: 'precise', rootStack, collectors: ['$alloc'] });
   program.ir.apply(verifyMid);
-  // As in the Wasm frontend, inlining a tail transfer into a caller with
-  // a continuation would bypass that continuation.
-  for (const f of program.ir.fns)
-    if (f.values().some(v => v.kind === 'tail.call')) f.meta.noinline = true;
-  optimizeMid(program.ir);
-  program.ir.apply(verifyMid);
+  strategy.run(program.ir);
+  program.ir.apply(tk.std.verifySSA).apply(verifyMid);
   return { ex, program, atoms, roots, exported, eliminated: scalar.size };
 }
 

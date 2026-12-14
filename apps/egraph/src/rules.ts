@@ -18,7 +18,7 @@ export type Equation = ReturnType<typeof equation>;
 export function equation(name: string, lhs: string, build: Recipe) {
   const rules = tk.rules(name, Expr).rule(name).match(lhs)
     .to((env, b) => build(variable => env[variable], b, attr => env[attr]));
-  return { name, rules, pattern: rules.ruleNamed(name).pattern!, build, pass: tk.pass(name).rules(rules) };
+  return { name, rules, pattern: rules.rules().get(name).pattern!, build, pass: tk.pass(name).rules(rules) };
 }
 
 const factor = equation('factor', 'add(twice(x), twice(y))', (get, b) => b.twice(b.add(get('x'), get('y'))));

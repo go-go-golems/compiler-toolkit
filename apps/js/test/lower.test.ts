@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { optimizeMid, verifyMid } from '@go-go-golems/ctk-mid';
+import { verifyMid, mid } from '@go-go-golems/ctk-mid';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
 import { compileMid } from '@go-go-golems/ctk-backend';
 import { HostRuntime, NO_NATIVE, importProgram, lowerIntegers, nativeInstance, translate } from '../src/index.ts';
@@ -38,7 +38,7 @@ for (const optimize of [false, true])
       const { module } = translate(importProgram(fixture(program).listing, fixture(program).source));
       const low = lowerIntegers(module);
       assert.ok(low.names.includes(name), `${name}: ${low.rejected.get(name)}`);
-      if (optimize) optimizeMid(low.ir);
+      if (optimize) mid.standard.run(low.ir);
       low.ir.apply(tk.std.verifySSA);
       low.ir.apply(verifyMid);
       const ctx: { call(f: number, args: unknown[]): unknown[] } = { call: (f, args) => low.ir.run(low.names[f], args, ctx) as unknown[] };
@@ -116,7 +116,7 @@ test('integer functions as native code: the same numbers, the same traps', { ski
 
 test('x86-64 branches on an overflow check with jo; with overflowBranches off, the sign test instead', () => {
   const low = lowerIntegers(translate(importProgram(fixture('overflow.js').listing)).module);
-  optimizeMid(low.ir);
+  mid.standard.run(low.ir);
   const jumps = (overflowBranches: boolean) =>
     compileMid(low.module, low.ir.clone(), { target: 'x64', overflowBranches })
       .asm.split('\n')

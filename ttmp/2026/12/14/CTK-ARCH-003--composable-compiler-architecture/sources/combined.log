@@ -1,0 +1,221 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk-arch/integration for compiler-toolkit on tree 7d7dea61057d24a4 (HEAD 3cc2f0b + changes): 87 demands, 87 items before listing
+  required    test/packages/toolkit               x64
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    test/packages/mid                   x64
+  required    test/packages/backend               x64
+  required    test/apps/c                         x64
+  required    test/apps/automata                  x64
+  required    test/apps/automata                  arm64
+  required    test/apps/query                     x64
+  required    test/apps/minikanren                x64
+  required    test/apps/minikanren                arm64
+  required    test/apps/egraph                    x64
+  required    test/apps/egraph                    arm64
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/scheme                    x64
+  required    test/apps/scheme                    arm64
+  required    test/apps/jvm                       x64
+  required    test/packages/jvm                   x64
+  required    test/apps/scx                       x64
+  required    test/apps/elixir                    x64
+  required    test/apps/elixir                    arm64
+  required    test/apps/halide                    x64
+  required    test/apps/halide                    arm64
+  required    test/apps/tensor                    x64
+  required    test/apps/typed                     x64
+  required    test/apps/gb                        x64
+  required    test/apps/wasm                      x64
+  required    test/apps/wasm                      arm64
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    test/apps/qjs                       x64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    test/tools/bench                    x64
+  required    test/tools/bench-js                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/automata             x64
+  required    typecheck/apps/query                x64
+  required    typecheck/apps/minikanren           x64
+  required    typecheck/apps/egraph               x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/scheme               x64
+  required    typecheck/apps/jvm                  x64
+  required    typecheck/packages/jvm              x64
+  required    typecheck/apps/scx                  x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/halide               x64
+  required    typecheck/apps/tensor               x64
+  required    typecheck/apps/typed                x64
+  required    typecheck/apps/gb                   x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/qjs                  x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  required    typecheck/tools/gate                x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    spec/native                         x64
+  required    spec/native                         arm64
+  required    spec/native-checked                 x64
+  required    spec/native-checked                 arm64
+  required    corpus/c-testsuite/native           x64
+  required    corpus/torture/native               x64
+  required    libc-test/native                    x64
+  required    bench                               x64
+  required    bench                               arm64
+  required    bench-js                            x64
+  required    bench-js                            arm64
+  required    realworld/doom/native               x64
+  required    realworld/lua/native                x64
+  required    realworld/sqlite/native             x64
+  required    realworld/zstd/native               x64
+  required    stress/js-gc                        x64
+  required    stress/js-gc                        arm64
+  required    bench-js-programs                   x64
+  required    bench-js-programs                   arm64
+  required    jvm/jtreg                           x64
+  required    jvm/openjdk                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 7d7dea61057d24a4 in 32.8 s
+uu: copied tree 7d7dea61057d24a4 in 40.1 s
+submitted r6452: checkpoint ctk-arch/integration: 4933 items, expected about 25 min (measured times; some of its jobs have run past their estimates)
+  listed 41 of 41 suites' items on uu in 8.1 s
+  supersedes r6441 (compiler-toolkit, ctk-arch/integration, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)
+[1:00] r6452: 1350 of 4933 items have an outcome; 9 jobs running, 21 queued, 490 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+[2:07] r6452: 1379 of 4933 items have an outcome; 9 jobs running, 20 queued, 1150 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+[3:02] r6452: 1385 of 4933 items have an outcome; 9 jobs running, 19 queued, 1539 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[4:07] r6452: 1606 of 4933 items have an outcome; 8 jobs running, 18 queued, 1594 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[5:00] r6452: 3250 of 4933 items have an outcome; 7 jobs running, 18 queued, 95 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[6:03] r6452: 3370 of 4933 items have an outcome; 6 jobs running, 15 queued, 61 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[7:01] r6452: 3424 of 4933 items have an outcome; 7 jobs running, 13 queued, 15 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[8:00] r6452: 3424 of 4933 items have an outcome; 7 jobs running, 13 queued, 71 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[9:00] r6452: 3430 of 4933 items have an outcome; 6 jobs running, 13 queued, 156 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[10:00] r6452: 3599 of 4933 items have an outcome; 6 jobs running, 12 queued, 106 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[11:00] r6452: 3698 of 4933 items have an outcome; 5 jobs running, 12 queued, 255 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[12:00] r6452: 3927 of 4933 items have an outcome; 5 jobs running, 11 queued, 155 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[13:02] r6452: 4156 of 4933 items have an outcome; 4 jobs running, 11 queued, 79 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[14:00] r6452: 4156 of 4933 items have an outcome; 4 jobs running, 11 queued, 87 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[15:00] r6452: 4207 of 4933 items have an outcome; 3 jobs running, 11 queued, 72 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[16:00] r6452: 4249 of 4933 items have an outcome; 3 jobs running, 10 queued, 39 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[17:00] r6452: 4249 of 4933 items have an outcome; 3 jobs running, 10 queued, 45 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[18:00] r6452: 4249 of 4933 items have an outcome; 3 jobs running, 10 queued, 49 provisional item reports in running jobs; about 9 min more (measured times; some of its jobs have run past their estimates)
+[19:00] r6452: 4249 of 4933 items have an outcome; 3 jobs running, 10 queued, 59 provisional item reports in running jobs; about 8 min more (measured times; some of its jobs have run past their estimates)
+[20:01] r6452: 4249 of 4933 items have an outcome; 3 jobs running, 10 queued, 71 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[21:01] r6452: 4249 of 4933 items have an outcome; 3 jobs running, 10 queued, 81 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[22:01] r6452: 4324 of 4933 items have an outcome; 3 jobs running, 9 queued, 22 provisional item reports in running jobs; about 20 min more (measured times)
+[23:01] r6452: 4324 of 4933 items have an outcome; 3 jobs running, 9 queued, 29 provisional item reports in running jobs; about 15 min more (measured times)
+[24:01] r6452: 4324 of 4933 items have an outcome; 3 jobs running, 9 queued, 37 provisional item reports in running jobs; about 15 min more (measured times)
+[25:01] r6452: 4324 of 4933 items have an outcome; 3 jobs running, 9 queued, 45 provisional item reports in running jobs; about 15 min more (measured times)
+[26:01] r6452: 4324 of 4933 items have an outcome; 3 jobs running, 9 queued, 55 provisional item reports in running jobs; about 15 min more (measured times)
+[27:03] r6452: 4324 of 4933 items have an outcome; 3 jobs running, 9 queued, 64 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[28:01] r6452: 4533 of 4933 items have an outcome; 2 jobs running, 2 queued, 79 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[29:01] r6452: 4533 of 4933 items have an outcome; 2 jobs running, 2 queued, 98 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[30:06] r6452: 4584 of 4933 items have an outcome; 2 jobs running, 1 queued, 88 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[31:01] r6452: 4650 of 4933 items have an outcome; 2 jobs running, 0 queued, 105 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[32:01] r6452: 4650 of 4933 items have an outcome; 2 jobs running, 0 queued, 178 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[33:01] r6452: 4650 of 4933 items have an outcome; 2 jobs running, 0 queued, 186 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[34:01] r6452: 4650 of 4933 items have an outcome; 2 jobs running, 0 queued, 197 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[35:01] r6452: 4821 of 4933 items have an outcome; 1 job running, 0 queued, 37 provisional item reports in running jobs; about 10 min more (measured times)
+[36:01] r6452: 4821 of 4933 items have an outcome; 1 job running, 0 queued, 51 provisional item reports in running jobs; about 9 min more (measured times)
+[37:02] r6452: 4821 of 4933 items have an outcome; 1 job running, 0 queued, 72 provisional item reports in running jobs; about 8 min more (measured times)
+PASS  checkpoint ctk-arch/integration (r6452) on tree 7d7dea61057d24a4 after 37:27: 4933 items, 1948 run, 1635 shared, 1350 already proven
+  (judged by the expectations it was submitted with, config 53d40f80fb97; this checkout is tree c637e6a43d7c5680)
+pass  test/packages/toolkit @x64           uu        checks-on 80, checks-off 80
+pass  test/packages/run @x64               uu        checks-off 10, checks-on 10
+pass  test/packages/run @arm64             bling     checks-off 10, checks-on 10
+pass  test/packages/mid @x64               uu        checks-on 100, checks-off 100
+pass  test/packages/backend @x64           uu        checks-off 32, checks-on 32
+pass  test/apps/c @x64                     uu        checks-off 228 (1 skipped), checks-on 228 (1 skipped)
+pass  test/apps/automata @x64              uu        checks-off 9, checks-on 9
+pass  test/apps/automata @arm64            bling     checks-off 9, checks-on 9
+pass  test/apps/query @x64                 uu        checks-off 37, checks-on 5
+pass  test/apps/minikanren @x64            uu        checks-off 51, checks-on 51
+pass  test/apps/minikanren @arm64          bling     checks-off 51, checks-on 51
+pass  test/apps/egraph @x64                uu        checks-on 16, checks-off 16
+pass  test/apps/egraph @arm64              bling     checks-on 16, checks-off 16
+pass  test/apps/common-lisp @x64           uu        checks-on 113, checks-off 113
+pass  test/apps/common-lisp @arm64         bling     checks-on 113, checks-off 113
+pass  test/apps/scheme @x64                uu        checks-on 103, checks-off 103
+pass  test/apps/scheme @arm64              bling     checks-on 103, checks-off 103
+pass  test/apps/jvm @x64                   uu        checks-on 5, checks-off 5
+pass  test/packages/jvm @x64               uu        checks-off 7, checks-on 7
+pass  test/apps/scx @x64                   uu        checks-on 4, checks-off 4
+pass  test/apps/elixir @x64                uu        checks-on 28, checks-off 28
+pass  test/apps/elixir @arm64              bling     checks-on 28, checks-off 28
+pass  test/apps/halide @x64                uu        checks-on 18, checks-off 18
+pass  test/apps/halide @arm64              bling     checks-on 18, checks-off 18
+pass  test/apps/tensor @x64                uu        checks-on 31
+pass  test/apps/typed @x64                 uu        checks-off 40
+pass  test/apps/gb @x64                    uu        checks-on 13, checks-off 13
+pass  test/apps/wasm @x64                  uu        checks-off 289 (2 skipped), checks-on 289 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-off 291, checks-on 291
+pass  test/apps/js @x64                    uu        checks-on 665 (14 skipped), checks-off 772
+pass  test/apps/js @arm64                  bling     checks-on 663 (16 skipped), checks-off 770 (2 skipped)
+pass  test/apps/qjs @x64                   uu        checks-off 7
+pass  test/packages/workbench @x64         uu        checks-off 31, checks-on 31
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  test/tools/bench @x64                uu        checks-off 6
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 285 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/automata @x64         uu        ok 1
+pass  typecheck/apps/query @x64            uu        ok 1
+pass  typecheck/apps/minikanren @x64       uu        ok 1
+pass  typecheck/apps/egraph @x64           uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/jvm @x64              uu        ok 1
+pass  typecheck/packages/jvm @x64          uu        ok 1
+pass  typecheck/apps/scx @x64              uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/apps/tensor @x64           uu        ok 1
+pass  typecheck/apps/typed @x64            uu        ok 1
+pass  typecheck/apps/gb @x64               uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native-checked @x64             uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native-checked @arm64           bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  corpus/c-testsuite/native @x64       uu        native 219 (1 known failures)
+pass  corpus/torture/native @x64           uu        native 1518 (126 known failures)
+pass  libc-test/native @x64                uu        native 120
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  realworld/doom/native @x64           uu        doom/native 8, doom/ref 9
+pass  realworld/lua/native @x64            uu        lua/native 8, lua/ref 35
+pass  realworld/sqlite/native @x64         uu        sqlite/native 4, sqlite/ref 5
+pass  realworld/zstd/native @x64           uu        zstd/native 14, zstd/ref 14
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  jvm/jtreg @x64                       uu        ok 1
+pass  jvm/openjdk @x64                     uu        ok 1

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { compile, compileSource } from '../src/project.ts';
 import { readProject } from '../src/read-project.ts';
-import { optimize } from '../src/passes/pipelines.ts';
+import { optimize, sequence } from '../src/passes/pipelines.ts';
 import { checkTrees } from '../src/passes/pass.ts';
 import { lower } from '../src/backend/index.ts';
 import { imageAgrees, programAgrees } from '../src/check.ts';
@@ -23,7 +23,7 @@ const r0 = (id: string) => {
 
 /** run the passes on a project's r0 and check everything; the optimized module and whether the last pass changed it */
 function keeps(before: TypedModule, passes: string[]) {
-  const { module: after, steps } = optimize(before, passes);
+  const { module: after, steps } = optimize(before, sequence(...passes));
   assert.deepEqual(checkTrees(after), [], `${passes} trees`);
   const prog = programAgrees(before, after);
   assert.deepEqual(prog.failures, [], `${passes} against r0`);
@@ -71,7 +71,7 @@ test('pe: the bytecode VM on its code image, per entry, is the workbench residua
   // the residual reads no bytecode: the code buffer's loads were all run at specialization time
   assert.doesNotMatch(String(after.fn('runVm__entry_0')), /load16u|caddr/);
   // a second pe changes nothing
-  assert.equal(optimize(after, ['pe']).steps[0].changed, false);
+  assert.equal(optimize(after, sequence('pe')).steps[0].changed, false);
 });
 
 test('pe refuses where a store could write the bound buffer, and then makes no variant', () => {
@@ -106,7 +106,7 @@ test('promote: after pe every frame access of the VM residuals has a constant ad
   }
   // the general VM indexes its stack dynamically: untouched
   assert.equal(metaOf(after.fn('runVm')).sig.arrayBytes, 32);
-  assert.equal(optimize(r0('bytecode-vm'), ['promote']).steps[0].changed, false);
+  assert.equal(optimize(r0('bytecode-vm'), sequence('promote')).steps[0].changed, false);
 });
 
 test('webs: reused locals split into their webs', () => {
@@ -129,11 +129,11 @@ test('bcm: checked text addresses on one receiver share their checks', () => {
 
 test('dfe: the functions no entry reaches go; without entries nothing does', () => {
   const mod = r0('call-chain').clone() as TypedModule;
-  assert.equal(optimize(mod, ['dfe']).steps[0].changed, false);
+  assert.equal(optimize(mod, sequence('dfe')).steps[0].changed, false);
   mod.meta.entries = ['g'];
   const { after, changed } = keeps(mod, ['dfe']);
   assert.ok(changed);
   assert.deepEqual(after.fns.map(f => f.name).sort(), ['g', 'h']);
   // every function of these programs is reachable from their entries
-  assert.equal(optimize(r0('regex-nfa'), ['dfe']).steps[0].changed, false);
+  assert.equal(optimize(r0('regex-nfa'), sequence('dfe')).steps[0].changed, false);
 });

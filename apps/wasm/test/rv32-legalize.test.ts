@@ -179,9 +179,9 @@ test('every op of wasm-rv32 is legal, or legalized by a pass', () => {
     // mid's own ops (pointers, symbols, frames): legalizeMid removes them before the RV32 pipeline starts
     ...MID_ONLY_OPS,
   ]);
-  const forgotten = WasmRv32.opNames.filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
+  const forgotten = WasmRv32.complete().map(op => op.name).filter(n => !LEGAL_OPS.has(n) && !replaced.has(n));
   assert.deepEqual(forgotten, []);
-  for (const op of LEGAL_OPS) assert.ok(WasmRv32.ops.has(op), `legal op ${op} is not in wasm-rv32`);
+  for (const op of LEGAL_OPS) assert.ok(WasmRv32.ops().has(op), `legal op ${op} is not in wasm-rv32`);
 });
 
 test('every helper the passes call is in the helper table', () => {

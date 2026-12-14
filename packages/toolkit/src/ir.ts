@@ -5,6 +5,7 @@ import { Fn, Module } from './function.ts';
 import { makeBuilder } from './cursor.ts';
 import { Builder } from './builder.ts';
 import type { AttrDecl, BaseShape, BuilderOf, FragShape, OpDef, OpNames, OpSpec, NoReservedAttrs, Shape, WithFragments, WithMembers, WithOp } from './types.ts';
+import { Collection } from './collection.ts';
 import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 
@@ -102,7 +103,7 @@ export class Op extends Documented {
       });
   }
   /** Completion reads the declared arity and attributes, never the documentation lambda. */
-  signature() {
+  describe() {
     return { name: this.name, args: this.args, attrs: this.attrNames, rep: typeof this.spec.rep === 'string' ? this.spec.rep : undefined };
   }
   get args(): number | '*' {
@@ -131,7 +132,8 @@ export class Op extends Documented {
  */
 export class IR<S extends Shape = BaseShape> extends Documented {
   declare name: string;
-  declare ops: Map<string, Op>;
+  declare private readonly registry: Map<string, Op>;
+  declare private readonly operations: Collection<string, Op>;
   declare fragments: Fragment<any>[];
   declare valueProto: any;
   declare opsProto: any;
@@ -142,7 +144,8 @@ export class IR<S extends Shape = BaseShape> extends Documented {
   constructor(name: string) {
     super();
     this.name = name;
-    this.ops = new Map();
+    this.registry = new Map();
+    this.operations = new Collection(`${name} has no op`, this.registry, op => op.name);
     this.fragments = [];
     this.valueProto = Object.create(Value.prototype);
     // a builder's methods: Builder's, then one per op (opsProto), then the fragments' (builderProto), each layer
@@ -164,7 +167,7 @@ export class IR<S extends Shape = BaseShape> extends Documented {
   ): IR<WithOp<S, N, { args: C; attrs: A }>> {
     if (typeof name !== 'string' || !/^[A-Za-z_][\w.]*$/.test(name))
       throw new TypeError(`op name ${describe(name)} is not an identifier`);
-    if (this.ops.has(name)) throw new TypeError(`${this.name} already has op '${name}': use .extend('${name}', { … })`);
+    if (this.registry.has(name)) throw new TypeError(`${this.name} already has op '${name}': use .extend('${name}', { … })`);
     this._defineOp(name, spec as OpSpec);
     return this as any;
   }
@@ -184,7 +187,7 @@ export class IR<S extends Shape = BaseShape> extends Documented {
     if (spec.eval !== undefined && typeof spec.eval !== 'function')
       throw new TypeError(`op ${name}: eval is a function (args, attrs, ctx) => value, got ${describe(spec.eval)}`);
     const op = new Op(this, name, spec);
-    this.ops.set(name, op);
+    this.registry.set(name, op);
     if (name !== 'param' && !(name in Builder.prototype))
       this.opsProto[name] = function (this: Builder<any>, ...a: unknown[]) {
         return this._make(op, a);
@@ -192,19 +195,9 @@ export class IR<S extends Shape = BaseShape> extends Documented {
     if (!this.constOp && (spec.constant || name === 'const') && args === 0 && op.attrNames.length === 1)
       this.constOp = op;
   }
+  ops(): Collection<string, Op> { return this.operations; }
   complete(prefix = '') {
-    return this.opNames.filter(name => name.startsWith(prefix)).map(name => this.opNamed(name).signature());
-  }
-  get opNames(): string[] {
-    return [...this.ops.keys()].filter(n => n !== 'param');
-  }
-  opNamed(name: string): Op {
-    const op = this.ops.get(name);
-    if (!op)
-      throw new TypeError(
-        `${this.name} has no op '${name}'${didYouMean(name, this.opNames)} (ops: ${this.opNames.join(', ')})`,
-      );
-    return op;
+    return this.ops().filter(op => op.name !== 'param' && op.name.startsWith(prefix)).describe();
   }
   /** apply fragments to every op of the IR */
   use<const Fs extends readonly Fragment<any>[]>(...frags: Fs): IR<WithFragments<S, Fs>> {
@@ -223,7 +216,7 @@ export class IR<S extends Shape = BaseShape> extends Documented {
   extend<K extends OpNames<S>>(names: K | readonly K[], x: OpSpec<any, any>): IR<S>;
   extend(names: string | readonly string[], x: unknown): unknown {
     for (const n of ([] as string[]).concat(names)) {
-      const op = this.opNamed(n);
+      const op = this.ops().get(n);
       if (x instanceof Fragment) x._installOn(op);
       else if (isPlain(x)) Object.assign(op.spec, x);
       else throw new TypeError(`extend('${n}', …) takes a fragment or a plain object, got ${describe(x)}`);

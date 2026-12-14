@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree c0c2f2d2a083b16d (HEAD 410bcef + changes): 4 demands, 4 items before listing
+  required    test/packages/toolkit               x64
+  required    typecheck/packages/toolkit          x64
+  required    definitions/dist                    x64
+  required    definitions/quickjs                 x64
+  --suites leaves out test/apps/common-lisp, test/apps/egraph, test/apps/elixir, test/apps/halide, test/apps/js, test/apps/minikanren, and 8 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 19 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+PASS  test ctk-arch/integration (r1) on tree c0c2f2d2a083b16d after 0:11: 19 items, 19 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/toolkit,typecheck/packages/toolkit,definitions/quickjs,definitions/dist: part of test's plan
+  (judged by the expectations it was submitted with, config 4096323fcc3e; this checkout is tree 1a3ff84234fda8fd)
+pass  test/packages/toolkit @x64           laptop    checks-off 81, checks-on 81
+pass  typecheck/packages/toolkit @x64      laptop    ok 1
+pass  definitions/dist @x64                laptop    ok 1
+pass  definitions/quickjs @x64             laptop    ok 1

@@ -1,7 +1,7 @@
 import { cons, tuple } from '../terms.ts';
 import type { Term } from '../terms.ts';
 import type { Lowered } from './lower.ts';
-import { BASE, CONS, EMPTY, G, MASK, MAX, MIN, NEG, PAGE, POS, SHIFT, TUPLE, WORD, digits, failures, header } from './layout.ts';
+import { Atoms, BASE, CONS, EMPTY, G, MASK, MAX, MIN, NEG, PAGE, POS, SHIFT, TUPLE, WORD, digits, failures, header } from './layout.ts';
 
 type Invoke = (name: string, ...args: number[]) => number;
 export type Statistics = Record<keyof typeof G, number>;
@@ -10,7 +10,10 @@ export type Statistics = Record<keyof typeof G, number>;
 // Function terms stay inside the compiled module. The host exchanges ordinary
 // Elixir data, retaining object identity when it decodes a shared tail.
 export function session(compiled: Lowered, invoke: Invoke) {
-  const { atoms, exported } = compiled;
+  const { exported } = compiled;
+  // Runtime input atoms extend this session's table after the literal IDs.
+  const atoms = new Atoms();
+  for (const name of compiled.atoms.names) atoms.intern(name);
 
   function run(name: string, ...args: Term[]): Term {
     const id = name + '/' + args.length;

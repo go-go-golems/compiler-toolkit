@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compile, execute } from '../src/index.ts';
+import { compile, execute } from '@go-go-golems/ctk-halide/browser';
+import { withAssembly } from '@go-go-golems/ctk-halide';
 import type { Pipeline, Schedule } from '../src/index.ts';
 import { oracle, sample } from './fixtures.ts';
 
@@ -87,4 +88,54 @@ test('Mid is cached by plan and rebuilt after shape and schedule edits', () => {
   assert.equal(g.runs('mid'),3);
   assert.equal(g.runs('domain'),2);
   assert.equal(g.get('plan').groups.length,1);
+});
+
+test('direct execution follows schedule and kernel edits while both assembly targets stay cold', () => {
+  const f = sample('directional');
+  const bytes = Uint8Array.from(f.input);
+  const graph = withAssembly(compile(f, { kind: 'inline' }, f.pipeline));
+  const stages = graph.stages();
+  assert.deepEqual(stages.filter(s => s.label !== undefined).map(s => s.name), ['plan', 'direct', 'mid', 'x64', 'a64']);
+  assert.ok(stages.every(s => s.help().summary && s.runs === 0));
+  const inline = graph.get('direct');
+  assert.equal(inline, graph.get('direct'));
+  const first = inline(bytes);
+  assert.deepEqual([...first.output], f.output);
+  assert.deepEqual([...inline(new Uint8Array(bytes.length)).output], f.output.map(() => 0));
+  assert.deepEqual([...first.output], f.output);
+  const next: Schedule = { kind: 'rolling' };
+  const rolling = graph.set('schedule', next).get('direct');
+  const actual = rolling(bytes);
+  assert.deepEqual(actual, compile(f, next, f.pipeline).get('direct')(bytes));
+  assert.deepEqual([...actual.output], f.output);
+  assert.ok(actual.producerEvaluations < first.producerEvaluations);
+  assert.equal(graph.runs('domain'), 1);
+  assert.equal(graph.runs('direct'), 2);
+  const changed = sample('asymmetric');
+  const direct = graph.set('kernel', changed.pipeline).set('shape', changed).get('direct');
+  const input = Uint8Array.from(changed.input);
+  assert.deepEqual([...direct(input).output], changed.output);
+  assert.deepEqual(direct(input), compile(changed, next, changed.pipeline).get('direct')(input));
+  assert.equal(graph.runs('algorithm'), 2);
+  assert.equal(graph.runs('domain'), 2);
+  for (const name of ['mid', 'x64', 'a64'] as const) assert.equal(graph.runs(name), 0);
+});
+
+test('each native target consumes a private copy of one cached Mid program', () => {
+  const f = sample('impulse');
+  const graph = withAssembly(compile(f, { kind: 'root' }, f.pipeline));
+  const program = graph.get('mid');
+  const source = String(program.ir);
+  assert.ok(graph.get('x64').length > 0);
+  assert.equal(graph.runs('a64'), 0);
+  assert.equal(String(program.ir), source);
+  assert.ok(graph.get('a64').length > 0);
+  assert.equal(graph.get('mid'), program);
+  assert.equal(graph.runs('mid'), 1);
+  assert.equal(String(program.ir), source);
+  graph.set('schedule', { kind: 'rolling' }).get('a64');
+  assert.equal(graph.runs('mid'), 2);
+  assert.equal(graph.runs('a64'), 2);
+  assert.equal(graph.runs('x64'), 1);
+  assert.equal(graph.runs('direct'), 0);
 });

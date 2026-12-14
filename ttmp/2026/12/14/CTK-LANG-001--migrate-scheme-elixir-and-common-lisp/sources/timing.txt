@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-language-costs.local.ts -> ttmp/2026/12/14/CTK-LANG-001--migrate-scheme-elixir-and-common-lisp/gate/55-language-costs.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ctk-lang-001 for ctk-arch-languages on tree c25e9a3afd19dc7d (HEAD bd5e8eb + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree c25e9a3afd19dc7d in 9.5 s
+submitted r6315: timing timing/ctk-lang-001: 1 items, expected about 1 min (measured times)
+[1:00] r6315: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  timing timing/ctk-lang-001 (r6315) on tree c25e9a3afd19dc7d after 2:02: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 28a0d4762108; this checkout is tree 76c91300650ec9a9)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6316: at its start 11 cores of other work (j6204 test/apps/scheme; j6246 test/apps/js; j6298 bench-js-programs; j6279 ladder/js; j6323 test/apps/query), load 14.69 9.59 5.10
+timed job j6316: at its end 11 cores of other work (j6204 test/apps/scheme; j6246 test/apps/js; j6298 bench-js-programs; j6279 ladder/js; j6323 test/apps/query), load 14.49 9.72 5.19
+results: /tmp/ctk-arch-languages/ttmp/2026/12/14/CTK-LANG-001--migrate-scheme-elixir-and-common-lisp/sources/ctk-lang-001.jsonl, ctk-lang-001.state.txt

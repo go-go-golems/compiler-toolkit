@@ -1,4 +1,4 @@
-// The optimizer's passes (opt/: simplify, inline, tre, gvn, licm, and optimizeMid in order): each transformation
+// The optimizer's passes (opt/: simplify, inline, tre, gvn, licm, and mid.standard.run in order): each transformation
 // happens where it should, does not where it would be wrong, and what a function computes is the same before and
 // after on the interpreter (results, traps; a UBError before may become anything, never the other way round), on
 // hand-made functions and on random ones.
@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { COLD, Mid, MidControl, mid, readMid, writeMid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
-import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
+import { COLD, Mid, MidControl, mid, readMid, writeMid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidObservation, MidPlan, MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
 
@@ -410,7 +410,7 @@ test('dead functions: what no export, table or live call reaches goes, and the r
 
 // ------------------------------------------------------------------ provenance
 
-test('provenance: optimizeMid\'s changes name their passes (inline, simplify, gvn, licm), never "user"', () => {
+function inlineLoop() {
   // f(x, n): s = 0; for (i = 0; i < n; i++) s += k(x) * 2 + k(x) * 2 (k(x) = x + 7: inlined; the two products one
   // value after gvn; x + 7 invariant: hoisted by licm)
   const f: FnSpec = {
@@ -427,7 +427,33 @@ test('provenance: optimizeMid\'s changes name their passes (inline, simplify, gv
     },
   };
   const k: FnSpec = { name: 'k', params: ['i32'], results: ['i32'], body: (b, x) => b.ret(b['i32.add'](x, b['i32.const'](7))) };
-  const mod = differential(module(f, k), [[1, 0], [3, 4], [-5, 9]], m => optimizeMid(m as any, { memoryUB: true }));
+  return module(f, k);
+}
+
+const loopCalls = [[1, 0], [3, 4], [-5, 9]];
+
+test('mid.standard.run: cleanup is nested callee-first or falls back to module order, each function finishes before the next', () => {
+  for (const inline of [true, false]) {
+    const events: string[] = [];
+    differential(inlineLoop(), loopCalls, ir => tk.instrument([
+      tk.instruments.skip(inline ? [] : ['inline']),
+      { after(e) {
+        const fn = e.target && 'name' in e.target ? e.target.name : 'module';
+        events.push((e.parent?.name ?? '-') + '/' + fn + '/' + e.name + (e.name === 'licm' && e.changed ? '+' : ''));
+      } },
+    ], () => mid.standard.run(ir)));
+    assert.deepEqual(events.slice(0, inline ? 5 : 4), inline ? [
+      'inline/k/simplify', 'inline/k/tre', 'inline/f/simplify', 'inline/f/tre', '-/module/inline',
+    ] : ['-/f/simplify', '-/f/tre', '-/k/simplify', '-/k/tre']);
+    if (inline) assert.deepEqual(events.slice(5), [
+      '-/f/gvn', '-/f/licm+', '-/f/gvn', '-/f/idiom', '-/f/promote', '-/f/unswitch', '-/f/sr', '-/f/simplify',
+      '-/k/gvn', '-/k/licm', '-/k/idiom', '-/k/promote', '-/k/unswitch', '-/k/sr', '-/k/simplify',
+    ]);
+  }
+});
+
+test('provenance: mid.standard.run\'s changes name their passes (inline, simplify, gvn, licm), never "user"', () => {
+  const mod = differential(inlineLoop(), loopCalls, m => mid.standard.run(m as any, { memoryUB: true }));
   const by = new Set(mod.log.filter(e => e.fn === 'f').map(e => e.by));
   for (const p of ['inline', 'simplify', 'gvn', 'licm']) assert.ok(by.has(p), `the log names ${p}: ${[...by].join(', ')}`);
   assert.ok(!by.has('user'), `nothing is the user's: ${[...by].join(', ')}`);
@@ -649,7 +675,7 @@ test('whole program: a load of a static object whose address does not escape lea
   };
   for (const [name, escape] of [['f', false], ['g', true]] as const) {
     const opt = mods[name].clone() as ReturnType<typeof module>;
-    optimizeMid(opt as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } });
+    mid.standard.run(opt as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } });
     opt.apply(tk.seq(tk.std.verifySSA, verifyMid));
     assert.equal(loadsOfGInLoop(opt.fn(name)), escape ? 1 : 0, `${name}: the load of G[1] ${escape ? 'stays' : 'leaves'}`);
     if (escape) for (const n of [0, 1, 2, 5]) assert.deepEqual(run(opt, name, n), run(mods.g, name, n), `g(&G, ${n})`);
@@ -657,7 +683,7 @@ test('whole program: a load of a static object whose address does not escape lea
   // without the whole-program rule, or with G's address in static data, it stays
   for (const opts of [{ memoryUB: true }, { memoryUB: true, wholeProgram: { addressedInData: new Set(['G']) } }]) {
     const opt = mod.clone() as ReturnType<typeof module>;
-    optimizeMid(opt as any, opts);
+    mid.standard.run(opt as any, opts);
     assert.equal(loadsOfGInLoop(opt.fn('f')), 1);
   }
 });
@@ -678,7 +704,7 @@ test('whole program: a call reaches a static object only when the callee (or its
   );
   for (const k of ['k0', 'k1', 'k2']) (mod.fn(k) as any).meta.noinline = true;
   const opt = mod.clone() as ReturnType<typeof module>;
-  optimizeMid(opt as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } });
+  mid.standard.run(opt as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } });
   opt.apply(tk.seq(tk.std.verifySSA, verifyMid));
   assert.equal(loadsOfGInLoop(opt.fn('f')), 0, 'f: k0 stores only to H');
   assert.equal(loadsOfGInLoop(opt.fn('g')), 1, 'g: k1 calls k2, which stores to G');
@@ -734,7 +760,7 @@ test('promote: a word of a static object a loop loads and stores stays in a valu
   const want: Record<string, number> = { f: 0, g: 0, h: 2, e: 2 };
   const optimized = (m: ReturnType<typeof module>) => {
     const o = m.clone() as ReturnType<typeof module>;
-    optimizeMid(o as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } });
+    mid.standard.run(o as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } });
     o.apply(tk.seq(tk.std.verifySSA, verifyMid));
     return o;
   };
@@ -742,7 +768,7 @@ test('promote: a word of a static object a loop loads and stores stays in a valu
   for (const [name, n] of Object.entries(want)) assert.equal(accessesOfGInLoop((name === 'e' ? optE : opt).fn(name)), n, `${name}: G's accesses in the loop`);
   // without the whole-program rule nothing is promoted
   const plain = mod.clone() as ReturnType<typeof module>;
-  optimizeMid(plain as any, { memoryUB: true });
+  mid.standard.run(plain as any, { memoryUB: true });
   assert.equal(accessesOfGInLoop(plain.fn('f')), 2);
   const run = (m: ReturnType<typeof module>, name: string, n: number) => {
     const ctx = runtime(m as any);
@@ -776,7 +802,7 @@ test('idiom: a loop that stores one value at consecutive addresses becomes memor
   }));
   const mod = module(...specs);
   const opt = mod.clone() as ReturnType<typeof module>;
-  tk.instrument(tk.instruments.skip(['inline']), () => optimizeMid(opt as any, { memoryUB: true }));
+  tk.instrument(tk.instruments.skip(['inline']), () => mid.standard.run(opt as any, { memoryUB: true }));
   opt.apply(tk.seq(tk.std.verifySSA, verifyMid));
   const fills = (name: string) => (opt.fn(name).values() as V[]).filter(v => v.kind === 'memory.fill').length;
   for (const [name, want] of [['b8', 1], ['z32', 1], ['s32', 1], ['n32', 0], ['rd', 0]] as const) assert.equal(fills(name), want, `${name}: memory.fill`);
@@ -790,7 +816,7 @@ test('idiom: a loop that stores one value at consecutive addresses becomes memor
     for (const [a, n] of [[0, 5], [2, 9], [3, 3], [4, 1], [0, 1]]) assert.deepEqual(run(opt, name, a, n), run(mod, name, a, n), `${name}(p, ${a}, ${n})`);
   // without memoryUB (a fill checks its range before it writes; the loop stores up to the fault) nothing changes
   const plain = mod.clone() as ReturnType<typeof module>;
-  tk.instrument(tk.instruments.skip(['inline']), () => optimizeMid(plain as any, {}));
+  tk.instrument(tk.instruments.skip(['inline']), () => mid.standard.run(plain as any, {}));
   assert.equal((plain.fn('b8').values() as V[]).filter(v => v.kind === 'memory.fill').length, 0);
 });
 
@@ -1135,7 +1161,7 @@ test('the optimizer on random functions: the same results, traps and stores', ()
     const mod = randomModule(seed * 7919);
     const calls = Array.from({ length: 8 }, () => [ints[r(ints.length)], ints[r(ints.length)], r(64) - 8]);
     // a whole program (as ctk-c's): G's address escapes only where the function lets it
-    const opt = differential(mod, calls, m => optimizeMid(m as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } }));
+    const opt = differential(mod, calls, m => mid.standard.run(m as any, { memoryUB: true, wholeProgram: { addressedInData: new Set() } }));
     if (opt.fn('f').values().length < mod.fn('f').values().length) changed++;
   }
   assert.ok(changed > n / 2, `the optimizer shrank ${changed} of ${n}`);
@@ -1174,4 +1200,178 @@ test('program declarations survive renumbering and serialization with an import 
     assert.deepEqual(outcome(p.ir, [41], 'entry'), [42]);
     assert.deepEqual(outcome(p.ir, [41], 'identity'), [41]);
   }
+});
+
+// ------------------------------------------- editable strategies and replay
+
+test('Mid strategy: custom documented passes follow the enclosing condition and replacements run', () => {
+  const visited: string[] = [], observed: MidObservation[] = [];
+  const audit = tk.pass('audit').run(fn => { visited.push(fn.name); })
+    .doc(({ fn }) => ({ summary: `inspect ${fn}` }));
+  const fragment = (s: MidPlan) => s.steps().get('function/after-licm/gvn').before(audit);
+  const plan = mid.standard.derive('inspect').use(fragment)
+    .doc(({ params }) => ({ summary: String(params.maxCallee) }))
+    .observe(e => observed.push(e));
+  plan.steps().get('function/initial-gvn').replace('simplify').after('first', 'gvn');
+  plan.steps().get('function/after-licm/gvn').disable();
+  assert.equal(plan.steps().get('audit').help({ fn: 'f' }).summary, 'inspect f');
+  assert.equal(plan.steps().get('audit').whenChanged, 'function/licm');
+  assert.equal(plan.help().summary, String(plan.controls()[0].value));
+  assert.equal(plan.steps().describe().find(s => s.id === 'audit')?.whenChanged, 'function/licm');
+  assert.deepEqual(visited, []);
+  differential(inlineLoop(), loopCalls, ir => plan.run(ir));
+  assert.deepEqual(visited, ['f']);
+  const event = (slot: string, fn = 'f') => observed.find(e => e.slot === slot && e.fn === fn)!;
+  assert.equal(event('function/initial-gvn').name, 'simplify');
+  assert.equal(event('first').name, 'gvn');
+  assert.equal(event('function/licm').changed, true);
+  assert.equal(event('audit', 'k').status, 'unchanged');
+  assert.equal(event('function/after-licm/gvn').status, 'disabled');
+  assert.equal(event('function/after-licm/gvn').changed, undefined);
+  assert.throws(() => plan.steps().get('module/inline').after(audit), /cannot accept function passes/);
+  assert.throws(() => plan.steps().get('function/licm').before(tk.pass('bad').module(() => {})), /function pass/);
+  assert.throws(() => plan.steps().get('function/licm').after(audit), /duplicate step/);
+  assert.throws(() => plan.steps().get('missing'), /no step/);
+  assert.throws(() => plan.configure({ maxCallee: -1 }), /at least 0/);
+});
+
+test('Mid strategy: disabled and instrument-skipped parents differ from a false predicate', () => {
+  for (const skip of [true, false]) {
+    const events: MidObservation[] = [];
+    const plan = mid.standard.derive('no-licm').doc({ summary: 'Keep entry numbering' });
+    if (!skip) {
+      plan.steps().get('function/licm').disable();
+      plan.steps().get('module/inline').disable();
+    }
+    plan.observe(e => events.push(e));
+    differential(inlineLoop(), loopCalls, ir => tk.instrument(tk.instruments.skip(skip ? ['inline', 'licm'] : []),
+      () => plan.run(ir)));
+    const states = (id: string) => events.filter(e => e.slot === id).map(e => e.status);
+    const status = skip ? 'instrument-skipped' : 'disabled';
+    assert.deepEqual(states('module/inline'), [status]);
+    assert.deepEqual(states('cleanup/tre'), ['executed', 'executed']);
+    assert.deepEqual(states('function/initial-gvn'), ['executed', 'executed']);
+    assert.deepEqual(states('function/licm'), [status, status]);
+    assert.deepEqual(states('function/after-licm/gvn'), ['parent-disabled', 'parent-disabled']);
+  }
+});
+
+test('Mid replay: late edits reuse only cleanup, early edits invalidate it, every returned module is private', () => {
+  const input = inlineLoop();
+  let copies = 0;
+  const owner = mid.replay(input, { wholeProgram: { addressedInData: new Set() } }, m => { copies++; return m.clone(); });
+  const first = owner.run();
+  assert.equal(first.executed, 2);
+  assert.equal(copies, 2);
+  assert.ok(Object.isFrozen(first.steps[0].evidence[0]));
+  first.module.remove('f');
+  const plan = mid.standard.derive('edit');
+  plan.steps().get('function/after-licm/gvn').disable();
+  const late = owner.run(plan);
+  assert.equal(late.reused, 1);
+  assert.equal(copies, 3);
+  assert.equal(late.steps[0].evidence, first.steps[0].evidence);
+  assert.equal(late.steps[1].evidence.find(e => e.slot === 'function/after-licm/gvn')?.status, 'disabled');
+  const fresh = differential(input, loopCalls, m => plan.run(m));
+  for (const args of loopCalls) assert.deepEqual(outcome(late.module, args), outcome(fresh, args));
+  const early = owner.run(plan.configure({ maxCallee: 0 }));
+  assert.equal(early.reused, 0);
+  assert.equal(count(fnOf(early.module), 'call'), 2);
+  const baseline = owner.run(mid.baseline);
+  assert.equal(baseline.executed, 0);
+  assert.equal(count(fnOf(baseline.module), 'call'), 2);
+  assert.equal(count(fnOf(input), 'call'), 2);
+  assert.equal(mid.replay(inlineLoop()).run(plan).reused, 0);
+});
+
+test('Mid observations attribute toolkit self time to individual occurrences, excluding nested cleanup', () => {
+  const events: MidObservation[] = [];
+  const timed: { name: string; ms: number }[] = [];
+  const plan = mid.standard.derive('measure').observe(e => events.push(e));
+  plan.steps().get('function/after-licm/gvn').disable();
+  const input = inlineLoop();
+  const costs = tk.instruments.time().groupBy(e => e.slot ?? e.name);
+  tk.instrument([costs, { after(e) { timed.push({ name: e.name, ms: e.self }); } }], () => plan.run(input));
+  assert.equal(costs.passes.get('module/inline')?.runs, 1);
+  assert.equal(costs.passes.get('cleanup/simplify')?.runs, input.fns.length);
+  const plain = tk.instruments.time().groupBy(e => e.slot ?? e.name);
+  const copy = inlineLoop();
+  tk.instrument(plain, () => mid.standard.run(copy));
+  assert.ok(plain.passes.has('function/initial-gvn'));
+  assert.ok(plain.passes.has('function/after-licm/gvn'));
+  const executed = events.filter(e => e.status === 'executed');
+  assert.ok(executed.some(e => e.slot === 'module/inline'));
+  assert.ok(executed.some(e => e.slot === 'cleanup/simplify'));
+  // Nested passes complete before their parent. Compare against the exact
+  // clock readings of those invocations, without a wall-time tolerance.
+  assert.deepEqual(executed.map(e => ({ name: e.name, ms: e.selfMs })), timed);
+  for (const e of events) if (e.status !== 'executed') assert.equal(e.selfMs, undefined);
+});
+
+test('Mid replay: changing memory permissions creates a different owner and preserves Wasm traps', () => {
+  const input = module({
+    name: 'f', params: ['i32'], results: ['i32'],
+    body: (b, a) => {
+      b['i32.load'](b['ptr.fromint'](a), { offset: 0, align: 2 });
+      b.ret(a);
+    },
+  });
+  const wasm = mid.replay(input), c = mid.replay(input, { memoryUB: true });
+  assert.equal(count(fnOf(c.run().module), 'i32.load'), 0);
+  const late = mid.standard.derive('skip');
+  late.steps().get('function/licm').disable();
+  wasm.run();
+  const edited = wasm.run(late);
+  assert.equal(edited.reused, 1);
+  assert.equal(count(fnOf(edited.module), 'i32.load'), 1);
+  assert.match(String(outcome(edited.module, [65536])), /^trap:/);
+});
+
+test('the same occurrence fragment edits a plain pipeline and Mid without editing the presets', () => {
+  const omit = (id: string) => (plan: { steps(): { get(id: string): { disable(): unknown } } }) =>
+    plan.steps().get(id).disable();
+  const id = 'function/licm';
+  const plain = tk.pipeline('plain').step(id, tk.std.dce).seal();
+  const edited = plain.derive('plain trial').use(omit(id));
+  const plan = mid.standard.derive('Mid trial').use(omit(id)).configure({ maxCallee: 0 });
+  assert.equal(edited.active().length, 0);
+  assert.equal(plain.active().length, 1);
+  assert.equal(plan.steps().get(id).enabled, false);
+  assert.equal(mid.standard.steps().get(id).enabled, true);
+  assert.throws(() => mid.standard.steps().get(id).disable());
+  assert.throws(() => mid.standard.observe(() => {}));
+  const next = plan.derive('restore');
+  next.steps().get(id).enable().after('outside', 'gvn');
+  const steps = next.steps().describe();
+  const start = steps.findIndex(s => s.id === id);
+  assert.deepEqual(steps.slice(start, start + 3).map(s => [s.id, s.whenChanged]), [
+    [id, undefined], ['function/after-licm/gvn', id], ['outside', undefined],
+  ]);
+  assert.equal(next.controls()[0].value, 0);
+  assert.equal(plan.steps().has('outside'), false);
+  assert.equal(plan.steps().get(id).enabled, false);
+  differential(inlineLoop(), loopCalls, ir => next.run(ir));
+});
+
+test('Mid binds guards once to frontend facts and invalidates replay on a changed cleanup guard', () => {
+  const input = inlineLoop();
+  let allow = false;
+  const observed: MidObservation[] = [];
+  const plan = mid.standard.derive('guarded').observe(e => observed.push(e));
+  let guards = 0;
+  plan.steps().get('cleanup/tre').when(facts => { guards++; return !!facts.memoryUB && allow; });
+  const owner = mid.replay(input, { memoryUB: true });
+  const first = owner.run(plan);
+  assert.equal(first.reused, 0);
+  assert.equal(guards, 1);
+  assert.ok(observed.some(e => e.slot === 'cleanup/tre' && e.status === 'disabled'));
+  assert.equal(owner.run(plan).reused, 1);
+  allow = true;
+  observed.length = 0;
+  const next = owner.run(plan);
+  assert.equal(guards, 3);
+  assert.equal(next.reused, 0);
+  assert.ok(observed.some(e => e.slot === 'cleanup/tre' && e.status === 'executed'));
+  const fresh = differential(input, loopCalls, ir => plan.run(ir, { memoryUB: true }));
+  for (const args of loopCalls) assert.deepEqual(outcome(next.module, args), outcome(fresh, args));
 });

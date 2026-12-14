@@ -1,3 +1,4 @@
+import { graphSnapshot } from '@go-go-golems/ctk-workbench';
 import { allocationRows, listing, RA, REGS } from '@go-go-golems/ctk-typed/browser';
 import { identify, printFunction } from '@go-go-golems/ctk-workbench/trace';
 import type { CompileTrace, Experiment, OutputResult } from '@go-go-golems/ctk-workbench';
@@ -56,7 +57,7 @@ export function nativeOutput(graph: TypedGraph, front: CompileTrace, experiment:
     };
   }
   return {
-    target: 'rv32', text, binary: image.code, index, code, symbols, notes, trace, program: files,
+    target: 'rv32', graph: graphSnapshot(graph), text, binary: image.code, index, code, symbols, notes, trace, program: files,
     experiment: { ...experiment, allocations: { registers } }, ms: performance.now() - start,
   };
 }

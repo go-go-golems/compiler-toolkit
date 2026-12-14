@@ -148,6 +148,7 @@ export class Tracer {
       (functions[s.fn] ??= []).push({
         seq: s.seq,
         stage: s.pass,
+        ...(s.slot === undefined ? {} : { occurrence: s.slot }),
         group: this.group(s.pass),
         changed: s.changed,
         ...(s.ir ? { ir: s.ir } : {}),

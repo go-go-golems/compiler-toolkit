@@ -24,7 +24,7 @@ import { dirname } from 'node:path';
 import { CompileError, frontEnd } from './project.ts';
 import { readProject } from './read-project.ts';
 import { compiler } from './compiler.ts';
-import { PASSES, PIPELINES } from './passes/pipelines.ts';
+import { PASSES, PIPELINES, sequence } from './passes/pipelines.ts';
 import { evaluate, Memory } from './eval.ts';
 import { allocationText, runImage, type Rv32Image } from './backend/index.ts';
 import { ssa, type SsaView } from './passes/analyses.ts';
@@ -49,11 +49,11 @@ function main(argv: string[]): number {
     else path = a;
   }
   if (opts.pipelines) {
-    for (const [k, v] of Object.entries(PIPELINES)) console.log(`${k.padEnd(10)} ${v.steps.map(p => p.name).join(' ') || '(no passes)'}`);
+    for (const [k, v] of PIPELINES) console.log(`${k.padEnd(10)} ${v.steps().map(p => p.name).join(' ') || '(no passes)'}`);
     return 0;
   }
   if (opts.passes) {
-    for (const [k, p] of Object.entries(PASSES)) console.log(`${k.padEnd(12)} ${p.help().summary}`);
+    for (const [k, p] of PASSES) console.log(`${k.padEnd(12)} ${p.help().summary}`);
     return 0;
   }
   if (!path) {
@@ -65,13 +65,14 @@ function main(argv: string[]): number {
   }
   const project = readProject(path);
   const pipeline = String(opts.pipeline ?? project.meta.pipeline ?? 'r0');
-  const passes = PIPELINES[pipeline] ? pipeline : pipeline.split(',');
-  for (const p of typeof passes === 'string' ? [] : passes)
-    if (!PASSES[p]) {
-      console.error(`no pipeline or pass "${p}"; pipelines: ${Object.keys(PIPELINES).join(', ')}; passes: ${Object.keys(PASSES).join(', ')}`);
-      return 2;
-    }
-  const build = compiler(project, passes, { trace: !!opts.stages, keep: 0 });
+  let plan;
+  try {
+    plan = PIPELINES.get(pipeline) ?? sequence(...pipeline.split(','));
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    return 2;
+  }
+  const build = compiler(project, plan, { trace: !!opts.stages, keep: 0 });
   try {
     build.get('r0');
   } catch (e) {

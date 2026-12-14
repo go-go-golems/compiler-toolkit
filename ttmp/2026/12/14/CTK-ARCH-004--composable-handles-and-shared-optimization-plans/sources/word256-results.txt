@@ -1,0 +1,4 @@
+{ expressions: 8, before: 36, after: 16, reused: 8 }
+Premature truncation of addmod and mulmod gives 0n 0n instead of 1n 2n
+{ expressions: 8, before: 36, after: 16, reused: 8 }
+Premature truncation of addmod and mulmod gives 0n 0n instead of 1n 2n

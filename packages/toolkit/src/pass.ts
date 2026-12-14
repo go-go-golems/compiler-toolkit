@@ -2,12 +2,14 @@
 // (run), or a set of rewrite rules (rules). Anything with applyTo(target) composes: seq, fixpoint, when, choose, and
 // lowerings. A target is a module, a function or an expression graph.
 
+import { Plan } from './plan.ts';
+import type { Step } from './plan.ts';
 import { Documented } from './docs.ts';
 import type { ParamMap, Settings, Selection, ParamControl } from './docs.ts';
 import { TkError, strict, checks, didYouMean, describe } from './diag.ts';
 import { Module, Fn } from './function.ts';
 import { withBy } from './context.ts';
-import { step, changedBy } from './instrument.ts';
+import { step, changedBy, withSlot } from './instrument.ts';
 import { RuleSet, rewriteGreedy } from './rules.ts';
 import type { AnalysisLike, AnyValue, Applicable, Results } from './types.ts';
 
@@ -190,19 +192,12 @@ const check = (p: Applicable, where: string): Applicable => {
 
 export type ObserveStep = (pass: Applicable, changed: boolean) => void;
 
-function inOrder<T extends Module<any> | Fn<any>>(passes: readonly Applicable[], target: T, observe?: ObserveStep): T {
-  for (const pass of passes) {
-    if (observe) observe(pass, changes(pass, target));
-    else pass.applyTo(target);
-  }
-  return target;
-}
-
 /** passes in order */
 export const seq = (...passes: Applicable[]): Combinator => {
   passes.forEach(p => check(p, 'tk.seq(…)'));
   return new Combinator(`seq(${passes.map(p => p.name).join(', ')})`, target => {
-    return inOrder(passes, target);
+    for (const p of passes) p.applyTo(target);
+    return target;
   });
 };
 
@@ -245,7 +240,8 @@ export const ifChanged = (pass: Applicable, then: Applicable): Combinator => {
 };
 
 /** apply a pass; whether it changed the target */
-export function changes(pass: Applicable, target: Module<any> | Fn<any>): boolean {
+export function changes(pass: Applicable, target: Module<any> | Fn<any>, slot?: string): boolean {
+  if (slot !== undefined) return withSlot(slot, () => changes(pass, target));
   if (pass instanceof Pass) return pass._apply(target);
   const rev0 = revisionOf(target);
   pass.applyTo(target);
@@ -290,44 +286,63 @@ export function choose(
   });
 }
 
-/** A named order over existing passes. Definition edits copy the order. */
-export class Pipeline extends Documented implements Applicable {
-  declare name: string;
-  declare ir: Module<any>['ir'] | undefined;
-  declare steps: readonly Applicable[];
-  constructor(name: string, ir?: Module<any>['ir'], steps: readonly Applicable[] = []) {
-    super();
-    this.name = name;
+/** Ordinary sequential execution. Occurrence identity belongs to the definition. */
+export class Pipeline<C = undefined> extends Plan<Applicable, C, 'pipeline'> implements Applicable {
+  declare readonly ir: Module<any>['ir'] | undefined;
+  declare private readonly defaults: C;
+  private next = 0;
+  constructor(name: string, ir: Module<any>['ir'] | undefined, defaults: C) {
+    super(name);
     this.ir = ir;
-    this.steps = steps;
+    this.defaults = defaults;
     return strict(this, t => `pipeline ${t.name}`);
   }
-  private copy(name: string, steps: readonly Applicable[]): Pipeline {
-    const result = new Pipeline(name, this.ir, steps);
-    result._doc = this._doc;
+  protected check(_anchor: Step<Applicable, C, 'pipeline'>, pass: Applicable) { check(pass, 'pipeline edit'); }
+  protected passHelp(pass: Applicable, selection?: Selection) {
+    return pass instanceof Documented ? pass.help(selection) : { summary: pass.name };
+  }
+  step(id: string, pass: Applicable): this {
+    this.add(id, check(pass, 'pipeline.step(…)'), 'pipeline');
+    this.next++;
+    return this;
+  }
+  use(...items: (Applicable | ((plan: this) => void))[]): this {
+    for (const item of items) {
+      if (typeof item === 'function') super.use(item);
+      else this.step(`${this.next}:${check(item, 'pipeline.use(…)').name}`, item);
+    }
+    return this;
+  }
+  derive(name: string): Pipeline<C> {
+    const result = new Pipeline(name, this.ir, this.defaults);
+    this.copyTo(result, p => p instanceof Pipeline ? p.derive(p.name) : p);
+    result.next = this.next;
     return result;
   }
-  use(...passes: Applicable[]): Pipeline {
-    for (const p of passes) check(p, 'pipeline.use(…)');
-    return this.copy(this.name, [...this.steps, ...passes]);
+  seal(): this {
+    for (const step of this.steps()) {
+      const p = step.pass;
+      if (p instanceof Pipeline && !Object.isFrozen(p)) step.replace(p.derive(p.name).seal());
+    }
+    return super.seal();
   }
-  derive(name: string): Pipeline {
-    return this.copy(name, this.steps);
-  }
-  private edit(name: string, replacement: Applicable[]): Pipeline {
-    const names = this.steps.map(p => p.name);
-    if (!names.includes(name)) throw new TypeError(`pipeline ${this.name} has no pass '${name}'${didYouMean(name, names)}`);
-    return this.copy(this.name, this.steps.flatMap(p => p.name === name ? replacement : [p]));
-  }
-  remove(name: string): Pipeline {
-    return this.edit(name, []);
-  }
-  replace(name: string, pass: Applicable): Pipeline {
-    return this.edit(name, [check(pass, 'pipeline.replace(…)')]);
-  }
-  applyTo<T extends Module<any> | Fn<any>>(target: T, observe?: ObserveStep): T {
+  active(context: C = this.defaults) { return this.bind(context).filter(s => s.enabled); }
+  run<T extends Module<any> | Fn<any>>(target: T, context: C = this.defaults, observe?: ObserveStep): T {
     if (this.ir && target.ir !== this.ir)
       throw new TypeError(`pipeline ${this.name} expects ${this.ir.name}, got ${target.ir.name}`);
-    return inOrder(this.steps, target, observe);
+    for (const { id, pass } of this.active(context)) withSlot(id, () => {
+      if (observe) observe(pass, changes(pass, target));
+      else pass.applyTo(target);
+    }, true);
+    return target;
   }
+  applyTo<T extends Module<any> | Fn<any>>(target: T, observe?: ObserveStep): T {
+    return this.run(target, this.defaults, observe);
+  }
+}
+
+export function pipeline(name: string, ir?: Module<any>['ir']): Pipeline;
+export function pipeline<C>(name: string, ir: Module<any>['ir'] | undefined, defaults: C): Pipeline<C>;
+export function pipeline<C>(name: string, ir?: Module<any>['ir'], defaults?: C) {
+  return new Pipeline(name, ir, defaults);
 }

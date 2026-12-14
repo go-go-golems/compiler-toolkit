@@ -1,0 +1,5 @@
+Typed CLI compiled constants with O1
+Typed CLI compiled constants with cfg,fold,dce
+ok   constants        1 fns  0.0 s
+O1: 1 projects, 40 cases agree, 0 inconclusive, of 40; 28 image bytes, 280 instructions run
+cfg:fold:dce: 1 projects, 40 cases agree, 0 inconclusive, of 40; 44 image bytes, 440 instructions run

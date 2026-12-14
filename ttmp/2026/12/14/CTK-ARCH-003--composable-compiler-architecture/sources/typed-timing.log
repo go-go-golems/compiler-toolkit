@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-api-guides.local.ts -> ttmp/2026/12/14/CTK-ARCH-003--composable-compiler-architecture/gate/79-api-guides.ts, 80-typed-study.local.ts -> ttmp/2026/12/14/CTK-ARCH-003--composable-compiler-architecture/gate/80-typed-study.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/ctk-arch-typed-fold-v1 for compiler-toolkit on tree e018753b5e723e18 (HEAD 21f12fa + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree e018753b5e723e18 in 11.3 s
+submitted r6449: timing timing/ctk-arch-typed-fold-v1: 1 items, expected about 4 min (measured times)
+[1:00] r6449: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[2:00] r6449: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[3:01] r6449: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[4:02] r6449: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[5:00] r6449: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[6:01] r6449: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[7:13] r6449: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  timing timing/ctk-arch-typed-fold-v1 (r6449) on tree e018753b5e723e18 after 7:29: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config fd451b1ad06b; this checkout is tree decb7ffa0ff51966)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6450: at its start 11 cores of other work (j6437 bench-js-programs; j6435 stress/js-gc; j6445 test/apps/workbench; j6451 ladder/js; j6359 test/packages/backend; j6377 test/apps/halide), load 20.08 19.73 18.50
+timed job j6450: at its end 11 cores of other work (j6437 bench-js-programs; j6435 stress/js-gc; j6445 test/apps/workbench; j6451 ladder/js; j6384 test/apps/js), load 18.76 19.41 18.44
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-ARCH-003--composable-compiler-architecture/sources/ctk-arch-typed-fold-v1.jsonl, ctk-arch-typed-fold-v1.state.txt

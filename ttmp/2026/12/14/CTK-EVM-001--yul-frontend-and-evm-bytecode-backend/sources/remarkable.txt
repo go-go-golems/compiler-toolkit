@@ -1,0 +1,4 @@
+Cached tree found; checking for remote changes (a full resync may still be needed).
+Synchronizing cloud tree… 0s | 0 HTTP responses, 0 active requests
+Cloud tree synchronized. 2s | 53 HTTP responses
+OK: uploaded CTK-EVM-001 Compiling Yul to EVM Bytecode.pdf -> /ai/2026/12/14/CTK-EVM-001

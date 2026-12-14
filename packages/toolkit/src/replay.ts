@@ -2,8 +2,7 @@
 // sealed by continuing on a clone. Only the current plan's prefix is retained.
 import type { Module } from './function.ts';
 import type { Applicable } from './types.ts';
-import { changes } from './pass.ts';
-import type { Pipeline } from './pass.ts';
+import { changes, Pipeline } from './pass.ts';
 
 export interface ReplayOptions<M, E> {
   /** Copy any mutable side data as well as the module. Defaults to Module.clone. */
@@ -11,9 +10,9 @@ export interface ReplayOptions<M, E> {
   /** Call run once synchronously. Return immutable observations, never live IR. */
   capture?: (module: M, pass: Applicable, index: number, run: () => boolean) => E;
 }
-export interface ReplayPlan {
-  /** Stable names of enabled occurrences. Defaults to their positions. */
-  slots?: readonly string[];
+export interface ReplayPlan<C = undefined> {
+  /** Select enabled steps with this context. */
+  context?: C;
   /** Stop after this many enabled steps. */
   stop?: number;
   /** Retain one boundary or every boundary of this run (default: final). */
@@ -55,21 +54,18 @@ export class Replay<M extends Module<any>, E> {
     this.records = [];
   }
 
-  run(plan: Pipeline, options: ReplayPlan = {}): ReplayResult<M, E> {
-    const { steps } = plan;
-    const { slots, stop = steps.length, keep = stop } = options;
+  run<C>(plan: Pipeline<C>, options: ReplayPlan<C> = {}): ReplayResult<M, E> {
+    const steps = plan.active(options.context);
+    const { stop = steps.length, keep = stop } = options;
     if (plan.ir && plan.ir !== this.input.ir)
       throw new TypeError(`pipeline ${plan.name} expects ${plan.ir.name}, got ${this.input.ir.name}`);
-    if (slots && (slots.length !== steps.length || new Set(slots).size !== slots.length))
-      throw new TypeError('replay needs a distinct slot for each step');
     if (!Number.isInteger(stop) || stop < 0 || stop > steps.length ||
         (keep !== 'all' && (!Number.isInteger(keep) || keep < 0 || keep > stop)))
       throw new TypeError('replay expects 0 <= keep <= stop <= pipeline length');
-    const slot = (i: number) => slots ? slots[i] : String(i);
     const saved = new Map<number, M>();
     let reused = 0;
     for (let i = 0; i < stop; i++) {
-      if (this.passes[i] !== steps[i] || this.records[i].slot !== slot(i)) break;
+      if (this.passes[i] !== steps[i].pass || this.records[i].slot !== steps[i].id || steps[i].pass instanceof Pipeline) break;
       const checkpoint = this.saved.get(i + 1);
       if (checkpoint && (keep === 'all' || i + 1 <= keep)) {
         if (keep === 'all' || keep === i + 1) saved.set(i + 1, checkpoint);
@@ -80,11 +76,11 @@ export class Replay<M extends Module<any>, E> {
     let module = this.copy(this.saved.get(reused) ?? this.input);
     const records = this.records.slice(0, reused);
     for (let i = reused; i < stop; i++) {
-      const pass = steps[i];
+      const { pass, id } = steps[i];
       let changed: boolean | undefined;
       const run = () => {
         if (changed !== undefined) throw new TypeError('capture must call run once');
-        return changed = changes(pass, module);
+        return changed = changes(pass, module, id);
       };
       let evidence: E;
       if (this.capture) evidence = this.capture(module, pass, i, run);
@@ -93,14 +89,14 @@ export class Replay<M extends Module<any>, E> {
         evidence = undefined as E;
       }
       if (changed === undefined) throw new TypeError('capture must call run once');
-      records.push(Object.freeze({ slot: slot(i), name: pass.name, changed, evidence }));
+      records.push(Object.freeze({ slot: id, name: pass.name, changed, evidence }));
       if (keep === 'all' || keep === i + 1) {
         saved.set(i + 1, module);
         module = this.copy(module);
       }
     }
     this.saved = saved;
-    this.passes = steps.slice(0, stop);
+    this.passes = steps.slice(0, stop).map(s => s.pass);
     this.records = Object.freeze(records);
     return { module, steps: this.records, reused, executed: stop - reused };
   }

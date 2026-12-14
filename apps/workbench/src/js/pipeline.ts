@@ -1,9 +1,10 @@
+import { graphSnapshot } from '@go-go-golems/ctk-workbench';
 // The picker follows source functions. A direct entry contains the body when
 // present. Its #call entry then only unpacks the uniform arguments.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { callName, directName } from '@go-go-golems/ctk-js/pipeline';
 import type { inspection } from './experiment.ts';
-import { optimizeMid } from '@go-go-golems/ctk-mid';
+import { mid } from '@go-go-golems/ctk-mid';
 import { identify, printFunction, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompileSpec, CompileTrace, FnStep, IRSnapshot, OutputResult, Stage } from '@go-go-golems/ctk-workbench';
 import { backends } from '../backends.ts';
@@ -70,11 +71,39 @@ export function prepare(session: ReturnType<typeof inspection>, functions: strin
   if (spec.optimize !== false) {
     progress('optimizing Mid');
     const tracer = new Tracer(traceNames, () => 'mid', () => 'mid', locate, true);
-    tk.instrument(tracer.instruments(), () => optimizeMid(ir));
+    const strategy = mid.standard.derive('workbench');
+    const disabled = spec.options.disabled;
+    for (const s of strategy.steps()) {
+      if (Array.isArray(disabled) && disabled.includes('mid/' + s.id)) s.disable();
+    }
+    const budget = spec.options.midMaxCallee;
+    if (typeof budget === 'number') strategy.configure({ maxCallee: budget });
+    const visits = new Map<string, { runs: number; changes: number; ms: number }>();
+    strategy.observe(e => {
+      if (e.status !== 'executed') return;
+      const v = visits.get(e.slot) ?? { runs: 0, changes: 0, ms: 0 };
+      v.ms += e.selfMs!;
+      v.runs++;
+      if (e.changed) v.changes++;
+      visits.set(e.slot, v);
+    });
+    tk.instrument(tracer.instruments(), () => strategy.run(ir));
+    for (const s of strategy.steps()) {
+      const v = visits.get(s.id);
+      const help = s.help();
+      const controls = s.region === 'inline' ? strategy.controls().map(c => ({ ...c, name: 'midMaxCallee' })) : undefined;
+      experiment.passes.push({
+        id: 'mid/' + s.id, name: 'Mid · ' + s.name, controls,
+        status: !s.enabled ? 'disabled' : v ? 'executed' : 'skipped',
+        changed: v && v.changes > 0, ms: v?.ms,
+        help: { ...help, detail: [s.id, s.whenChanged && 'Requires a change at ' + s.whenChanged,
+          `${v?.runs ?? 0} executions, ${v?.changes ?? 0} changed`].filter(Boolean).join(' · ') },
+      });
+    }
     const optimized = tracer.result();
     stages.push(...optimized.stages);
     for (const [id, body] of bodies) {
-      for (const s of optimized.functions[body] ?? []) if (s.stage !== 'input') front[id].push(s);
+      for (const s of optimized.functions[body] ?? []) if (s.stage !== 'input') front[id].push({ ...s, occurrence: s.occurrence && 'mid/' + s.occurrence });
     }
   }
   // Retain the backend inputs and the snapshots. Each target legalizes its own copy.
@@ -99,7 +128,7 @@ export function prepare(session: ReturnType<typeof inspection>, functions: strin
       trace.functions[id] = [...steps, ...tail.filter(s => s.stage !== 'input')].map((s, seq) => ({ ...s, seq }));
     }
     return {
-      target, text: result.asm, index, trace,
+      target, graph: graphSnapshot(graph), text: result.asm, index, trace,
       experiment: { ...experiment, allocations: { ...experiment.allocations, registers: result.stats.flatMap(s => {
         const fn = sourceName.get(s.name);
         if (!fn) return [];

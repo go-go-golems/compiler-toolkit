@@ -7,7 +7,7 @@ import { IR, Fragment } from './ir.ts';
 import type { Fn, GraphView } from './function.ts';
 import { cfg, ssa, edges, machine, REGS } from './frag.ts';
 import { RuleSet } from './rules.ts';
-import { Pass, Analysis, Pipeline, changes, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
+import { Pass, Analysis, pipeline, changes, seq, fixpoint, when, choose, ifChanged } from './pass.ts';
 import { instrument, stage, trace, time, verify, skip, only, fuel } from './instrument.ts';
 import { Lowering } from './lower.ts';
 import { attr } from './data.ts';
@@ -41,7 +41,7 @@ const tkObject = {
   changes,
   replay,
   param,
-  pipeline: (name: string, ir?: IR<any>): Pipeline => new Pipeline(name, ir),
+  pipeline,
   seq,
   fixpoint,
   when,
@@ -77,13 +77,16 @@ export { Builder } from './builder.ts';
 export type { GraphView, LogEvent, Diff } from './function.ts';
 export type { Loc } from './cursor.ts';
 export type { SideTable } from './attributes.ts';
-export type { Documentation, Help, Selection, Parameter, ParamControl, ParamMap, Settings, Documented } from './docs.ts';
+export { Documented } from './docs.ts';
+export type { Documentation, Help, Selection, Parameter, ParamControl, ParamMap, Settings } from './docs.ts';
 export type { Pass, Analysis, Pipeline, Combinator, ObserveStep } from './pass.ts';
 export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
 export type { Lowering, LowerCase } from './lower.ts';
 export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';
 export type { Replay, ReplayOptions, ReplayPlan, ReplayStep, ReplayResult } from './replay.ts';
-export type { StageGraph } from './stages.ts';
+export type { Collection } from './collection.ts';
+export type { Op } from './ir.ts';
+export type { StageGraph, Stages, Stage } from './stages.ts';
 export type { Dominators, Loop, Loops, DepthFirst } from './std/graph.ts';
 export type { Liveness, LivenessOptions } from './std/liveness.ts';
 export type { Problem, Solution } from './std/dataflow.ts';
@@ -93,3 +96,5 @@ export type { Asm, AsmLine } from './std/asm.ts';
 export type { CfgShape, SsaShape, EdgesShape, MachineShape, ValueOfBuilder } from './frag.ts';
 export type * from './types.ts';
 export type { FragShape, Shape };
+export { Plan } from './plan.ts';
+export type { Step, BoundStep } from './plan.ts';

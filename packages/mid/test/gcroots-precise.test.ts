@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { GC_ROOT, Mid, mid, keepCollectorsCalled, keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { GC_ROOT, Mid, MidControl, emitTraceRange, mid, keepCollectorsCalled, keepGcRoots, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -24,7 +24,8 @@ const POISON = 0xdeadn;
 // 4 stale: words below the top a collection found neither zero nor in the current half (the contract says none)
 const G = { top: 0, sp: 1, limit: 2, overflows: 3, stale: 4 };
 
-function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta: ModuleMeta }, limit = ROOT_LIMIT): MidRuntime & { globals: MidGlobal[] } {
+function runtime(mod: ReturnType<typeof module>, limit = ROOT_LIMIT): MidRuntime & { globals: MidGlobal[] } {
+  const { fnNames } = mod.meta as ModuleMeta;
   const buf = new ArrayBuffer(65536);
   const u8 = new Uint8Array(buf);
   const dv = new DataView(buf);
@@ -39,7 +40,7 @@ function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta:
     stackPointer: null,
     tables: [],
     funcs: [],
-    call: (f: number, args: unknown[]) => mod.run(mod.meta.fnNames[f]!, args, ctx) as unknown[],
+    call: (f: number, args: unknown[]) => mod.run(fnNames[f]!, args, ctx) as unknown[],
     callIndirect: fail,
     memoryInit: fail,
     dataDrop: fail,
@@ -158,7 +159,7 @@ const root = (v: V): V => (GC_ROOT.set(v, true), v);
 const precise = (mod: ReturnType<typeof module>) =>
   keepGcRoots(mod as never, { mode: 'precise', collectors: ['collect'], rootStack: { sp: G.sp, limit: G.limit, overflow: 'overflow' } });
 const run = (mod: ReturnType<typeof module>, fn: string, args: unknown[], limit?: number) => {
-  const ctx = runtime(mod as never, limit);
+  const ctx = runtime(mod, limit);
   const r = mod.run(fn, args, ctx) as unknown[];
   return { r: r[0], ctx };
 };
@@ -211,7 +212,7 @@ test('precise: roots kept across collections in a loop, missed without the pass'
   assert.equal(ctx.globals[G.sp]!.value, ROOT_STACK, 'every root-stack word is given back');
   // and after mid's optimizer, which must keep the reloads (volatile) and not merge old and new addresses
   keepCollectorsCalled(mod as never, ['collect']);
-  optimizeMid(mod as never);
+  mid.standard.run(mod as never);
   verified(mod);
   assert.equal(run(mod, 'f', [5]).r, 150n);
 });
@@ -311,7 +312,7 @@ test('precise: an inlined callee keeps its own reservation, saves and reloads', 
   verified(mod);
   assert.equal(run(mod, 'f', []).r, 56n, 'before inlining');
   keepCollectorsCalled(mod as never, ['collect']);
-  optimizeMid(mod as never);
+  mid.standard.run(mod as never);
   verified(mod);
   const f = mod.fn('f') as any;
   assert.ok(!(f.values() as V[]).some(v => v.kind === 'call' && v.attrs.func === index('g', ...INLINE)), 'g was inlined into f');
@@ -347,7 +348,7 @@ test('precise: recursion holds a word per frame, and an overflow calls the overf
   precise(mod);
   verified(mod);
   assert.equal(run(mod, 'f', [10]).r, 55n);
-  const ctx = runtime(mod as never, ROOT_STACK + 8 * 4);
+  const ctx = runtime(mod, ROOT_STACK + 8 * 4);
   assert.throws(() => mod.run('f', [10], ctx), /unreachable/);
   assert.equal(ctx.globals[G.overflows]!.value, 1);
 });
@@ -513,4 +514,31 @@ for (const indirect of [false, true]) test(`a caller keeps roots when a callee t
   ir.apply(verifyMid);
   assert.equal(stats.stores, 1);
   assert.equal(stats.reloads, 1);
+});
+
+test('trace precise roots, packed fields and an empty range without touching padding', () => {
+  const p = mid.program({ mems: [{ limits: { min: 1 } }] });
+  p.define(p.declare('trace', [], []), b => {
+    const c = new MidControl(b);
+    const at = (n: number) => b['i32.const'](n);
+    const narrow = (x: V) => b['i32.add'](x, b['i32.const'](1));
+    const wide = (x: V) => b['i64.add'](x, b['i64.const'](1n));
+    emitTraceRange(c, at(0), at(16), { slots: 'roots', type: 'i32', forward: narrow });
+    emitTraceRange(c, at(16), at(24), { slots: 'fields', type: 'i32', forward: narrow });
+    emitTraceRange(c, at(24), at(32), { slots: 'roots', type: 'i64', forward: wide });
+    emitTraceRange(c, at(32), at(48), { slots: 'fields', type: 'i64', forward: wide });
+    emitTraceRange(c, at(48), at(48), { slots: 'fields', type: 'i64', forward: wide });
+    c.ret();
+  });
+  const { ir } = p.finish();
+  ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  const ctx = runtime(ir);
+  const { dv } = ctx.mem0();
+  [11, 101, 22, 102, 33, 44].forEach((n, i) => dv.setUint32(i * 4, n, true));
+  // Carry across the low 32 bits tests both halves of each wide word.
+  for (let pos = 24; pos < 48; pos += 8) dv.setBigUint64(pos, 0x1ffffffffn, true);
+  ir.run('trace', [], ctx);
+  assert.deepEqual([0, 4, 8, 12, 16, 20].map(pos => dv.getUint32(pos, true)), [12, 101, 23, 102, 34, 45]);
+  for (let pos = 24; pos < 48; pos += 8) assert.equal(dv.getBigUint64(pos, true), 0x200000000n);
+  assert.equal(dv.getBigUint64(48, true), 0n);
 });

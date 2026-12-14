@@ -110,6 +110,11 @@ test('a hot call changes across budget edits while the worker reuses the same so
     const links = Object.values(output.code!).flatMap(line => line.values ?? []);
     assert.ok(links.length && links.every(id => live.has(id)));
     const experiment = output.experiment!;
+    assert.equal(summary.graph?.stages.find(s => s.name === 'profile')?.runs, messages.includes('reusing bytecode and Ign') ? 1 : 0);
+    assert.equal(output.graph?.stages.find(s => s.name === 'profile')?.runs, 1);
+    const mid = experiment.passes.find(p => p.id === 'mid/function/initial-gvn')!;
+    assert.equal(mid.status, Array.isArray(settings.disabled) && settings.disabled.includes(mid.id) ? 'disabled' : 'executed');
+    assert.equal(output.trace.functions.sum.some(s => s.occurrence === mid.id), mid.status === 'executed');
     const inline = experiment.passes.find(p => p.id === 'tjs.inline')!;
     assert.equal(inline.controls![0].name, 'maxCallee');
     const decision = experiment.decisions!.find(d => d.fn === 'sum' && d.occurrence === inline.id)!;
@@ -117,11 +122,12 @@ test('a hot call changes across budget edits while the worker reuses the same so
     assert.equal(decision.outcome, settings.maxCallee === 0 ? 'Kept call' : 'Inlined');
     assert.ok(experiment.allocations!.registers!.some(r => r.fn === 'sum' && r.stats.values > 0));
     if (settings.eliminateLoads === false && settings.maxCallee === undefined)
-      assert.deepEqual(experiment.passes.map(p => p.status), ['reused', 'reused', 'reused', 'disabled', 'executed']);
+      assert.deepEqual(experiment.passes.filter(p => p.id.startsWith('tjs.')).map(p => p.status), ['reused', 'reused', 'reused', 'disabled', 'executed']);
     const steps = output.trace.functions.sum.filter(s => s.group === 'tjs');
     return steps;
   }
   const base = await inspect({});
+  await inspect({ disabled: ['mid/function/initial-gvn'] });
   const afterInline = (steps: typeof base) => {
     const i = steps.findIndex(s => s.stage === 'tjs.inline');
     assert.ok(i > 0);

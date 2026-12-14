@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "0.3.0",
+    "@go-go-golems/ctk-backend": "0.1.0",
     "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/ctk-run": "0.1.0"
   },
@@ -23,6 +24,7 @@
     "typescript": "7.0.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts"
   }
 }

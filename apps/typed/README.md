@@ -1,5 +1,7 @@
 # Typed: a statically typed language compiled to RV32 on the compiler toolkit
 
+[Run a project](#running-it) · [Language](#the-language) · [Pipeline](#how-the-compiler-works) · [Browser experiments](../workbench/README.md#experiment-with-a-pass) · [Source map](#source-layout)
+
 Typed is a small language with TypeScript's syntax and a static type system: 32-bit integers, single-precision floats,
 booleans, records, enums, buffers of 16-bit cells and fixed-size arrays. This package compiles a Typed project to an
 **RV32IMF image** (the base integer instructions with multiplication and single-precision floats, under the ilp32f
@@ -10,8 +12,6 @@ rewrite rules, analyses, dataflow solver, lowering and stage graph.
 The compiler is a port of the compiler workbench's Typed compiler. It keeps the workbench's language, intermediate
 form, optimization passes and pipelines, backend design and corpus of 51 projects. The largest of these are a chess
 search (50 functions) and Candela, a path tracer of 332 functions.
-
-Here is Euclid's algorithm, `corpus/gcd/main.typed`:
 
 <!-- code: corpus/gcd/main.typed /^function gcd/ 10 -->
 `corpus/gcd/main.typed`:
@@ -214,17 +214,18 @@ words. Every `typed` op also carries its meaning as an `eval` function, so the t
 `src/compiler.ts` writes these stages as a toolkit **stage graph**. Each stage is a node that names the stages it
 reads. A node is computed when it is first asked for, and it is recomputed only when a stage it depends on changes:
 
-<!-- code: src/compiler.ts /^export function compiler/ 17 -->
+<!-- code: src/compiler.ts /^export function compiler/ 36 -->
 `src/compiler.ts`:
 
 ```ts
 export function compiler<E = undefined>(
   project: Project,
-  pipeline: TypedPipeline = 'r0',
+  pipeline: Pipeline = r0,
   opts: OptimizeOptions<E> & { inspect?: boolean } = {},
 ) {
-  return tk
+  const graph = tk
     .graph('typed -> rv32')
+    .doc({ summary: 'Optimize a Typed project and compile its functions for RV32.' })
     .node('project', () => project)
     .node('pipeline', () => pipeline)
     .node('r0', ['project'], (p: Project) => compile(p))
@@ -234,20 +235,45 @@ export function compiler<E = undefined>(
     .node('machine', ['rv32'], rv => emit(rv, opts.inspect))
     .node('image', ['rv32', 'machine'], image)
     .node('listing', ['image'], img => listing(img));
+
+  graph.stages().get('project').doc({ summary: 'Source files, entries and input ranges for one compilation.' });
+  graph.stages().get('pipeline').doc(() => ({
+    summary: 'Supply a pipeline. Derive a preset to edit individual occurrences.',
+    detail: 'Named pipelines: ' + [...PIPELINES.keys()].join(', '),
+    examples: ["O1.derive('trial').use(p => p.steps().get('4:fold').disable())"],
+  }));
+  graph.stages().get('r0').output('Initial Typed IR').doc({ summary: 'Parse, type-check and lift the project before optimization.' });
+  graph.stages().get('optimizer').doc({ summary: 'Keep pass checkpoints for this initial module across pipeline edits.' });
+  graph.stages().get('optimized').output('Optimized Typed IR').doc({
+    summary: 'Replay the unchanged pass prefix and run the remaining passes on a copy.',
+    detail: 'Inspect module, steps, reused and executed together.',
+  });
+  graph.stages().get('rv32').output('RV32 IR').doc({ summary: 'Select instructions with virtual registers.' });
+  graph.stages().get('machine').doc({ summary: 'Allocate registers and emit machine instructions per function.' });
+  graph.stages().get('image').output('RV32 image').doc({ summary: 'Assemble emitted functions with their call signatures.' });
+  graph.stages().get('listing').output('Disassembly').doc({ summary: 'Disassemble the image into annotated instructions.' });
+  return graph;
 }
 ```
 <!-- /code -->
 
+Call `graph.stages().filter(s => s.label !== undefined)` to discover the initial and optimized modules, RV32 IR,
+image and listing. Each handle provides `help()`, `dependencies`, `assigned` and `runs`. No compilation is needed
+to read this information. The browser entry exports `r0`, `O1`, `O2` and the `PIPELINES` map. The compiler takes a toolkit `Pipeline`. Only the command line and Workbench decode user selections.
+
 A graph keeps the checkpoints of its most recent pipeline. Each occurrence has a zero-based slot.
-The list of disabled slots applies after numbering, so the two occurrences of `fold` can be edited independently.
+Disabling a step preserves the original ID, so the two occurrences of `fold` can be edited independently.
 
 ```ts
 import { compiler, projectFrom } from '@go-go-golems/ctk-typed/browser';
 
 const project = projectFrom('example', { 'main.typed': 'function add(x: i32): i32 { return x + 3 * 4; }' });
-const graph = compiler(project, 'O1', { inspect: true });
+const graph = compiler(project, O1, { inspect: true });
 const original = graph.get('optimized');
-const edit = graph.set('pipeline', { name: 'O1', disabled: ['4:fold'] }).get('optimized');
+// O1 is exported by src/browser.ts. Each preset is sealed.
+const variant = O1.derive('without the second fold');
+variant.steps().get('4:fold').disable();
+const edit = graph.set('pipeline', variant).get('optimized');
 // original.executed === 8, edit.reused === 4, edit.executed === 3
 const listing = graph.get('listing');
 ```

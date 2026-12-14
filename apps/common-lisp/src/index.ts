@@ -5,7 +5,7 @@ import { allocate } from './cons.ts';
 import { Atoms, PAGE } from './atoms.ts';
 import { resolve } from './resolve.ts';
 import { integer, layout } from './forms.ts';
-import type { Source } from './forms.ts';
+import type { Layout, Source } from './forms.ts';
 import { field, lower, word } from './lower.ts';
 import type { Target } from './lower.ts';
 
@@ -22,13 +22,35 @@ export interface Compilation {
   decode(results: readonly unknown[]): Observation;
 }
 
-/** Compile the resolved integer and control subset. Each run starts with the declared special bindings. */
-export function compile(source: Source): Compilation {
-  return compileProgram(source, new Atoms());
+interface Resolved {
+  readonly source: Source;
+  readonly atoms: Atoms;
 }
 
-function compileProgram(source: Source, atoms: Atoms): Compilation {
-  const plan = layout(source);
+const planLayout = ({ source }: Resolved) => layout(source);
+const layoutHelp = { summary: 'Plan result capacity, special cells, transfer tags and the invocation arena.' };
+
+/** Trusted resolved forms already use raw i64 values. */
+export function resolvedCompiler(source: Source) {
+  const g = tk.graph('common-lisp-resolved')
+    .doc({ summary: 'Compile resolved integer and control forms to the raw calling convention.' })
+    .node('source', () => source)
+    .node('resolved', ['source'], forms => ({ source: forms, atoms: new Atoms() }))
+    .node('layout', ['resolved'], planLayout)
+    .node('mid', ['resolved', 'layout'], emit);
+  g.stages().get('source').doc({ summary: 'Trusted resolved forms, special initializers and entry name.' });
+  g.stages().get('resolved').doc({ summary: 'Pair the resolved program with an empty literal image.' });
+  g.stages().get('layout').doc(layoutHelp);
+  g.stages().get('mid').output('Raw Mid').doc({ summary: 'Return verified code and a decoder for the count, i64 values and special cells.' });
+  return g;
+}
+
+/** Each run starts with the declared special bindings. */
+export function compile(source: Source): Compilation {
+  return resolvedCompiler(source).get('mid');
+}
+
+function emit({ source, atoms }: Resolved, plan: Layout): Compilation {
   const { bytes: image, table } = atoms.image(plan.symbolNames);
   const start = PAGE + image.length;
   // Keep the first page for the bounded shadow stack. Literal pairs, text and referenced symbol names follow it.
@@ -95,10 +117,38 @@ function compileProgram(source: Source, atoms: Atoms): Compilation {
 
 export type { Atom, Pair, Value } from './atoms.ts';
 
+export interface CompilerOptions {
+  file?: string;
+  entry?: string;
+}
+
+/** Source literals, the layout and the host decoder belong to one resolution. */
+export function compiler(text: string, { file = '<input>', entry = 'main' }: CompilerOptions = {}) {
+  const g = tk.graph('common-lisp')
+    .doc({ summary: 'Resolve trusted Common Lisp source and observe all returned values and special cells.' })
+    .node('source', () => text)
+    .node('file', () => file)
+    .node('entry', () => entry)
+    .node('resolved', ['source', 'file', 'entry'], (s, f, name) => resolve(s, f, name.toUpperCase()))
+    .node('layout', ['resolved'], planLayout)
+    .node('raw', ['resolved', 'layout'], emit)
+    .node('mid', ['resolved', 'raw'], observe);
+  g.stages().get('source').doc({ summary: 'A module of definitions or an expression in the supported source subset.' });
+  g.stages().get('file').doc({ summary: 'File name for reader and resolution diagnostics.' });
+  g.stages().get('entry').doc({ summary: 'Function name for a module. A final expression supplies its own entry.' });
+  g.stages().get('resolved').doc({ summary: 'Resolve lexical variables, transfer targets, symbols and quoted literals together.' });
+  g.stages().get('layout').doc(layoutHelp);
+  g.stages().get('raw').doc({ summary: 'Emit and verify the program with its fixed-capacity host observation vector.' });
+  g.stages().get('mid').output('Common Lisp Mid').doc({ summary: 'Pair the program with argument encoding and decoding for all values and specials.' });
+  return g;
+}
+
 /** Compile a source module or one expression. Host arguments are signed 63-bit integers. */
-export function compileSource(text: string, options: { file?: string; entry?: string } = {}) {
-  const { source, atoms } = resolve(text, options.file ?? '<input>', (options.entry ?? 'main').toUpperCase());
-  const { program, decode } = compileProgram(source, atoms);
+export function compileSource(text: string, options: CompilerOptions = {}) {
+  return compiler(text, options).get('mid');
+}
+
+function observe({ atoms }: Resolved, { program, decode }: Compilation) {
   return {
     program,
     encode: (...args: bigint[]) => args.map(n => atoms.integer(n)),

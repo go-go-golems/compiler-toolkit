@@ -1,0 +1,7 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r6354: 0 of 4830 items have an outcome; 8 jobs running, 78 queued, 45 provisional item reports in running jobs; about 35 min more (measured times)
+[2:00] r6354: 0 of 4830 items have an outcome; 8 jobs running, 78 queued, 161 provisional item reports in running jobs; about 35 min more (measured times)
+[3:06] r6354: 169 of 4830 items have an outcome; 9 jobs running, 76 queued, 18 provisional item reports in running jobs; about 45 min more (measured times)
+[4:03] r6354: 169 of 4830 items have an outcome; 9 jobs running, 76 queued, 19 provisional item reports in running jobs; about 45 min more (measured times)
+SUPERSEDED by r6441  checkpoint ctk-arch/integration (r6354) on tree 15df69a5a7326f3f after 5:16: 4830 items, 169 run, 0 shared, 0 already proven, 4661 not run
+  its verdict is r6441's: npm run gate -- wait r6441

@@ -1,6 +1,8 @@
 // compile.ts — the compiler: source text to a physical module, as a toolkit stage graph.
 //
 //   source ─ syntax ─ logical ─ rewritten ─ chosen ─ physical
+//                     ↑                     ↑
+//                    file                 policy
 //
 //   syntax     parseQuery                         CREATE TABLE, STATS and QUERY statements
 //   logical    bindQuery                          the catalog, and one function of the logical IR per query
@@ -16,7 +18,7 @@
 //
 // `choice: 'module'` makes one choice for the whole module instead (the sum of its queries' costs).
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Module, Settings } from '@go-go-golems/compiler-toolkit';
 import { bindQuery } from './bind.ts';
 import { planCost } from './cost.ts';
 import { sampleDatabase, seededRandom } from './generate.ts';
@@ -30,11 +32,20 @@ import type { PhysicalModule } from './physical.ts';
 import { joinOrder } from './planner.ts';
 import { rewrites, sequence } from './rules.ts';
 
-export interface CompileOptions {
-  /** what the strategy ranks by: the cost model (default), or work counted on the sample database */
-  readonly cost?: 'estimate' | 'work';
-  /** one strategy per query (default), or one for the whole module */
-  readonly choice?: 'query' | 'module';
+/** The same controls validate command-line input and supply defaults and help to a strategy editor. */
+export const policyParams = {
+  cost: tk.param('cost').choice({
+    estimate: { summary: 'Estimate physical work using catalog statistics.' },
+    work: { summary: 'Count work on a deterministic sample of the catalog.' },
+  }).default('estimate').doc({ summary: 'Choose how to rank candidate plans.' }),
+  choice: tk.param('choice').choice({
+    query: { summary: 'Pick a separate winner for each query.' },
+    module: { summary: 'Pick one strategy by its total cost over the module.' },
+  }).default('query').doc({ summary: 'Decide which queries must share a strategy.' }),
+} as const;
+
+export type QueryPolicy = Partial<Settings<typeof policyParams>>;
+export interface CompileOptions extends QueryPolicy {
   /** the file name in source positions */
   readonly file?: string;
 }
@@ -68,7 +79,7 @@ export function countedWork(mod: PhysicalModule, query: string, db: Database): n
 export const sample = (origin: LogicalModule) => sampleDatabase(origin, seededRandom(1));
 
 /** A cost of a logical query whose operators are decided: its lowering's estimated cost, or its counted work. */
-function queryCost(cost: 'estimate' | 'work', origin: LogicalModule) {
+function queryCost(cost: Settings<typeof policyParams>['cost'], origin: LogicalModule) {
   const lowered = new WeakMap<object, PhysicalModule>();
   const physical = (m: Module<any>) => {
     let p = lowered.get(m);
@@ -84,23 +95,42 @@ function queryCost(cost: 'estimate' | 'work', origin: LogicalModule) {
 }
 
 /** The strategy: per query (or for the module), the cheapest alternative. */
-export function strategy(origin: LogicalModule, options: CompileOptions = {}) {
-  const cost = queryCost(options.cost ?? 'estimate', origin);
-  if (options.choice === 'module')
+export function strategy(origin: LogicalModule, policy: QueryPolicy = {}) {
+  const cost = queryCost(policyParams.cost.read(policy.cost), origin);
+  if (policyParams.choice.read(policy.choice) === 'module')
     return tk.choose(alternatives(), m => m.fns.reduce((total, f) => total + cost(m, f.name), 0));
   return tk.choose(alternatives(), (f: Fn<any>) => cost(f.module!, f.name), { per: 'fn' });
 }
 
 /** The compiler's stages for one source text. */
 export function compiler(source: string, options: CompileOptions = {}) {
-  return tk
+  const { file, cost, choice } = options;
+  const graph = tk
     .graph('q1')
+    .doc({ summary: 'Bind SQL queries, compare strategy costs and lower the winning plans.' })
     .node('source', () => source)
+    .node('file', () => file)
+    .node('policy', (): QueryPolicy => ({ cost, choice }))
     .node('syntax', ['source'], src => parseQuery(src))
-    .node('logical', ['syntax', 'source'], (syntax, src) => bindQuery(syntax, src, options.file))
+    .node('logical', ['syntax', 'source', 'file'], bindQuery)
     .node('rewritten', ['logical'], m => m.clone().apply(rewrites))
-    .node('chosen', ['rewritten', 'logical'], (m, origin) => m.clone().apply(strategy(origin, options)))
+    .node('chosen', ['rewritten', 'logical', 'policy'], (m, origin, p) => m.clone().apply(strategy(origin, p)))
     .node('physical', ['chosen'], m => lower(m));
+
+  graph.stageNamed('source').doc({ summary: 'Read a Q1 catalog, statistics and queries as one source text.' });
+  graph.stageNamed('file').doc({ summary: 'Name the source file when binding operator positions.' });
+  graph.stageNamed('policy').doc(() => ({
+    summary: policyParams.cost.help().summary + ' ' + policyParams.choice.help().summary,
+    examples: ["{ cost: 'work', choice: 'module' }"],
+  }));
+  graph.stageNamed('syntax').doc({ summary: 'Parse the declarations and SQL expressions.' });
+  graph.stageNamed('logical').output('Logical plans').doc({ summary: 'Bind names and types against the catalog.' });
+  graph.stageNamed('rewritten').output('Rewritten plans').doc({ summary: 'Normalize, push filters and prune unused columns.' });
+  graph.stageNamed('chosen').output('Winning strategies').doc({
+    summary: 'Rank optimizer, syntactic and naive plans in that order, using the first in a tie.',
+  });
+  graph.stageNamed('physical').output('Physical plans').doc({ summary: 'Lower chosen operators and insert required sorts.' });
+  return graph;
 }
 
 /** Compile a source text: every stage's value. */

@@ -10,7 +10,7 @@ import { cardinality, planCost } from '../src/cost.ts';
 import { compile } from '../src/compile.ts';
 import { planJoins } from '../src/planner.ts';
 import { rewrites } from '../src/rules.ts';
-import { SCHEMAS, corpus, reference, rowTexts } from './helpers.ts';
+import { SCHEMAS, scaled, corpus, reference, rowTexts } from './helpers.ts';
 import type { ReferenceQuery } from './helpers.ts';
 
 for (const schema of SCHEMAS) {
@@ -123,8 +123,7 @@ for (const schema of SCHEMAS) {
       assert.equal(printPlan(fn, cost.nodes, true), plan, `${fn.name}: physical plan`);
       assertCosts([{ name: 'total', cost: cost.total }], { total: Number(total) }, `${fn.name}: estimated work`);
     }
-    const scaled = source.replace(/\bROWS (\d+)/g, (_, rows) => `ROWS ${Math.ceil(Number(rows) / 200)}`);
-    const byWork = compile(scaled, { cost: 'work' }).chosen;
+    const byWork = compile(scaled(source), { cost: 'work' }).chosen;
     for (const expected of ref.queries.map(q => expectedOf(schema, q))) {
       const c = byWork.choices.find(c => c.fn === expected.name)!;
       assert.equal(c.picked, expected.work.chosen, `${expected.name}: strategy by work`);

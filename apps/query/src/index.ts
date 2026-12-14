@@ -11,8 +11,8 @@ export { joinOrder, planJoins, physicalChoice, fixedChoice } from './planner.ts'
 export { lower, plan, operator } from './lower.ts';
 export { Physical, execute } from './physical.ts';
 export type { PhysicalModule, PhysicalFn, PhysicalValue, Execution } from './physical.ts';
-export { compile, compiler, strategy, alternatives, countedWork } from './compile.ts';
-export type { CompileOptions } from './compile.ts';
+export { compile, compiler, strategy, alternatives, countedWork, policyParams } from './compile.ts';
+export type { CompileOptions, QueryPolicy } from './compile.ts';
 export { compareResult } from './compare.ts';
 export { printPlan } from './print.ts';
 export { normalForm, skeleton, exprText } from './normal-form.ts';

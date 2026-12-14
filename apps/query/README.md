@@ -508,9 +508,9 @@ export const alternatives = () => [
 
 <!-- code: src/compile.ts "export function strategy(" 6 -->
 ```ts
-export function strategy(origin: LogicalModule, options: CompileOptions = {}) {
-  const cost = queryCost(options.cost ?? 'estimate', origin);
-  if (options.choice === 'module')
+export function strategy(origin: LogicalModule, policy: QueryPolicy = {}) {
+  const cost = queryCost(policyParams.cost.read(policy.cost), origin);
+  if (policyParams.choice.read(policy.choice) === 'module')
     return tk.choose(alternatives(), m => m.fns.reduce((total, f) => total + cost(m, f.name), 0));
   return tk.choose(alternatives(), (f: Fn<any>) => cost(f.module!, f.name), { per: 'fn' });
 }
@@ -670,18 +670,50 @@ A merge join forces its inputs only when neither is empty, so that it does not s
 The stages form a toolkit stage graph. Each node is computed once from its dependencies when it is first read, and
 recomputed only when one of its dependencies changes. The CLI reads the stages it prints from this graph:
 
-<!-- code: src/compile.ts "export function compiler(" 10 -->
+<!-- code: src/compile.ts "export function compiler(" 29 -->
 ```ts
 export function compiler(source: string, options: CompileOptions = {}) {
-  return tk
+  const { file, cost, choice } = options;
+  const graph = tk
     .graph('q1')
+    .doc({ summary: 'Bind SQL queries, compare strategy costs and lower the winning plans.' })
     .node('source', () => source)
+    .node('file', () => file)
+    .node('policy', (): QueryPolicy => ({ cost, choice }))
     .node('syntax', ['source'], src => parseQuery(src))
-    .node('logical', ['syntax', 'source'], (syntax, src) => bindQuery(syntax, src, options.file))
+    .node('logical', ['syntax', 'source', 'file'], bindQuery)
     .node('rewritten', ['logical'], m => m.clone().apply(rewrites))
-    .node('chosen', ['rewritten', 'logical'], (m, origin) => m.clone().apply(strategy(origin, options)))
+    .node('chosen', ['rewritten', 'logical', 'policy'], (m, origin, p) => m.clone().apply(strategy(origin, p)))
     .node('physical', ['chosen'], m => lower(m));
+
+  graph.stageNamed('source').doc({ summary: 'Read a Q1 catalog, statistics and queries as one source text.' });
+  graph.stageNamed('file').doc({ summary: 'Name the source file when binding operator positions.' });
+  graph.stageNamed('policy').doc(() => ({
+    summary: policyParams.cost.help().summary + ' ' + policyParams.choice.help().summary,
+    examples: ["{ cost: 'work', choice: 'module' }"],
+  }));
+  graph.stageNamed('syntax').doc({ summary: 'Parse the declarations and SQL expressions.' });
+  graph.stageNamed('logical').output('Logical plans').doc({ summary: 'Bind names and types against the catalog.' });
+  graph.stageNamed('rewritten').output('Rewritten plans').doc({ summary: 'Normalize, push filters and prune unused columns.' });
+  graph.stageNamed('chosen').output('Winning strategies').doc({
+    summary: 'Rank optimizer, syntactic and naive plans in that order, using the first in a tie.',
+  });
+  graph.stageNamed('physical').output('Physical plans').doc({ summary: 'Lower chosen operators and insert required sorts.' });
+  return graph;
 }
+```
+
+Use `compiler(source, options)` to edit a graph or `compile(source, options)` for a single request of the four outputs.
+Enumerate `graph.stages()` and inspect each handle's `dependencies`, `label` and `help()` before evaluating the graph.
+Editing `file` affects binding and downstream provenance. Editing `policy` preserves the parsed, bound and rewritten forms.
+The CLI and `strategy` use the same `policyParams.cost` and `policyParams.choice` parameters. Call `control()` on either
+parameter to obtain its choices and default. A policy supplied through `set` replaces the previous one.
+
+```ts
+const graph = compiler(source, { file: 'example.sql' });
+const estimated = graph.get('physical');
+graph.set('policy', { cost: 'work', choice: 'module' });
+const sampled = graph.get('physical');
 ```
 
 ### Provenance

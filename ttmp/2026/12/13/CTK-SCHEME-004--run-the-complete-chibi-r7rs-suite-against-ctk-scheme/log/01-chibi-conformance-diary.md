@@ -214,3 +214,53 @@ Use `npm run gate -- wait r5559`. For the local combined verdict see sources/fin
 ### Technical details
 
 Tree `578cf5d653998537`. This follow-up changes ticket documentation only.
+
+## Step 5. Audit the 964 rejected assertions
+
+After merge d80413c of #108 (diary commit 41b083e), I grouped the observations by section, source form and first diagnostic.
+
+### Prompt Context
+
+“1does it make sense to do a follow-up ticket to address the chibi coverage issue?”
+
+“what are the 964 compiler rejections”
+
+### What I did
+
+Counted unique outer forms and names. Checked each setup interval against upstream invocations and tightened the numeric helper interval to its last actual call. Added a control for L2465.
+
+### Why
+
+A rejection count includes failures in helper definitions. It overstates independent compiler defects.
+
+### What worked
+
+`npm run -s gate -- test --here --base d80413c --suites scheme/chibi,test/apps/scheme,typecheck/apps/scheme` passed 12/12. Comparing 16315f-j4 to the previous TSV changed only the diagnostic on 2465.1.
+
+### What didn't work
+
+The previous index pulled in the numeric helper before an unrelated string->number test. It reported `expected an identifier` instead of `unbound identifier string->number`.
+
+### What I learned
+
+700 unbound identifier diagnostics have 152 distinct spellings. 220 of 234 expected identifier diagnostics occur in two macro families.
+
+### What was tricky to build
+
+Count events separately from the 837 unique source forms rejected.
+
+### What warrants a second pair of eyes
+
+Check the actuals of the helpers before claiming how many tests will pass after adding ellipses.
+
+### What should be done in the future
+
+Target the ten executable failures and separately review helper dependencies.
+
+### Code review instructions
+
+Compare the regenerated TSV and the dashboard's new rejection analysis.
+
+### Technical details
+
+The table remains 263/10/964/3. Remote checkpoint r5559 tracks the pre-audit tree.

@@ -59,3 +59,9 @@ npm run gate -- unlink
 ```
 
 In the `scheme/chibi` job log, `sed -n 's/^CASE //p'` extracts the TSV and `sed -n 's/^TABLE //p'` extracts the Markdown table. Review changes before updating either. Changing the [vendored source](r7rs-tests.scm) requires reviewing the line index and rerunning the reference capture. The [Chibi license](COPYING) accompanies the corpus.
+
+## What accounts for 964 rejections?
+
+The 964 assertions come from 837 outer forms. The first diagnostic is an unbound identifier in 700 cases (152 distinct spellings), an expected identifier in 234 and a different diagnostic in 30. An identifier may denote a missing library binding, unsupported syntax or a literal CTK tokenized as a name.
+
+Section 6.13 includes 63 ordinary port operations, 94 read syntax assertions and 221 numeric syntax assertions. Of the latter, 220 hit the ellipsis in the two test helper macros before exercising any conversion. A separate `string->number` check at line 2465 hits an unbound procedure. Expanding the helpers would expose further dependencies on reading, writing, ports and numeric representation.

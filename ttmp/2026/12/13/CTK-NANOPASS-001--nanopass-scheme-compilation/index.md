@@ -22,6 +22,17 @@ Can the production Scheme front end support small, separately checkable transfor
 
 Start with [Building a Scheme compiler in small passes](./design-doc/01-building-a-scheme-compiler-in-small-passes.md). The optional compiler route is implemented in `apps/scheme` at `4c567b6`. The new Gate tests and timing family are in `bd4c984`. See the [implementation diary](log/02-implementation-diary.md) for validation outcomes and the distinction between the tested corpus and broader Scheme conformance.
 
+## With the copying collector on main
+
+Commit `2b309e6` passes `HeapOptions` through the common emitter. The same bounded tail-allocation scenario now covers both compiler routes in `apps/scheme/test/heap.test.ts`. Gate timing `r5761` on uu repeated the earlier protocol. See the [raw data](sources/scheme-np-2b309e6.jsonl) and [CPU state](sources/scheme-np-2b309e6.state.txt).
+
+| Order | Direct compile (ms) | Checked compile (ms) | Direct invoke and observe (ms) | Checked invoke and observe (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Direct first | 7923.9 | 8494.1 | 22658.9 | 23867.7 |
+| Checked first | 7866.5 | 8265.1 | 21669.7 | 21995.6 |
+
+Both routes passed 1,240 observations in each run. The checked path took an extra 570.1 and 398.6 ms to compile and 1208.8 and 325.9 ms to invoke and observe. The latter difference reversed direction since the earlier trial. Each route produced 392,389 Mid values and ended with 524,288 bytes of linear memory, down from 8,388,608 bytes before the collector landed. Linear memory size does not measure the live data or total process memory. The increased Mid size and runtime affect both routes. The timing experiment does not isolate the cost of root handling or copying.
+
 ## Review after the Scheme call planner landed
 
 The original proposal froze every operator and operand. At `9e689f1` the checked route preserves operator reads proven stable by `planCalls`. Computed operators and mutable bindings are still evaluated before the arguments. See `apps/scheme/test/engines.test.ts` for a re-entry check on Mid, Wasm and native. The historical counts below use the earlier lowerer.
@@ -37,7 +48,7 @@ The checked route took 735.3 and 1161.6 ms longer to compile, including language
 
 ## Reproduction
 
-Use `compileNanopass(source,file?,modules?)` as described in the [Scheme README](../../../../../apps/scheme/README.md). The production `compile` entry point remains the control. For the worktree that started at the common research base, run
+Use `compileNanopass(source,file?,modules?,heap?)` as described in the [Scheme README](../../../../../apps/scheme/README.md). The production `compile` entry point remains the control. For the worktree that started at the common research base, run
 
 ```sh
 npm run -s gate -- test --base 30aa102 --suites test/apps/scheme,typecheck/apps/scheme

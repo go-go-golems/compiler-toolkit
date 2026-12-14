@@ -412,3 +412,29 @@ Check the broad verdict for all 70 demands, with particular attention to the Gat
 `python3 ttmp/2026/12/13/CTK-REPRO-001--compiler-research-reproductions/scripts/02-verify.py` treated a section fragment as part of a filename and reported `AssertionError: (PosixPath('/tmp/ctk-repro-integration/ttmp/2026/12/13/CTK-REPRO-001--compiler-research-reproductions/index.md'), '../CTK-NANOPASS-001--nanopass-scheme-compilation/index.md#review-after-the-scheme-call-planner-landed')`. I linked the raw measurements directly so readers can check the arithmetic.
 
 The corrected links, source references, metadata and all six `docmgr doctor` checks passed on rerun.
+
+## Step 9 — Integrate the moving collector from main
+
+### Prompt Context
+
+See Step 7. The user authorized merging after review with no serious issues.
+
+### Evidence and commits
+
+Published `66485c0` in [PR 115](https://github.com/go-go-golems/compiler-toolkit/pull/115). The [automatic review](https://github.com/go-go-golems/compiler-toolkit/pull/115#issuecomment-7687454565) completed on that head with no findings. While the original checkpoint was running, main advanced through PRs 116–118 to `d13863c`. The new Scheme lowering accepts `HeapOptions`.
+
+### What changed and why
+
+`git merge --no-commit origin/main` reported `CONFLICT (content): Merge conflict in apps/scheme/src/index.ts`. In `2b309e6` I kept the common `emit` helper and passed heap options from both compiler entry points to the single call to `lower`. The heap configuration affects emission, so it does not belong in the form or L0–L3 nodes. Merging main into the published branch kept the reviewed commits reachable.
+
+### Code review instructions
+
+Review the two calls to `emit` in `apps/scheme/src/index.ts` and the pressure test in `apps/scheme/test/heap.test.ts`. The latter uses the same 4,096 iterations and 512-byte heap as main, invokes the program twice and checks copying, reclaiming and actual memory use. Passing default options by mistake would not trigger the same collections. Seven new tests from main plus the second compiler's pressure case raise the expected Scheme total from 92 to 100 per mode.
+
+### Remaining requirements
+
+A fresh plan with `--base origin/main` selected precisely the same suites. Submit them against the merged source and remeasure with the new collector. The prior verdict and timing cannot establish the final result.
+
+### Verification after integration
+
+Gate replaced `r5697` with `r5753` on tree `1f219ba2018fa2e7` with 1,000 items. Timing `r5761` passed all four Chibi runs on uu with `tools/bench/uu.sh scheme-np-2b309e6`. Each observed 1,240 events using 524,288 bytes of linear memory. Checked compilation took 570.1 and 398.6 ms longer. Execution with observation took 1208.8 and 325.9 ms more, reversing the earlier direction. The [loop probe](../sources/integration-gc.json) preserved 258 targets and 49 omissions for each path. Mid value counts increased to 8,629 on both paths. The timing link was removed.

@@ -70,3 +70,51 @@ Review apps/scheme/test/chibi and the ticket design together.
 Revision `3e5654a8226770679848c692fc14f228a8c57269`. Only the vendored file disables whitespace checks.
 
 `git diff --cached --check` reported `apps/scheme/test/chibi/ctk-r7rs-tests.scm:279: trailing whitespace.` and five further lines. Renamed the download to the intended upstream filename so the file-specific attribute applies without editing the data.
+
+## Step 2. Measure the reference with Chibi
+
+Commit `51b5bad` pinned the source. I built Chibi in the ticket gate and compared the unmodified upstream run with a run recording each assertion.
+
+### Prompt Context
+
+Continue “yes, do chibi suite. push to same PR”.
+
+### What I did
+
+Implemented scripts/fetch.sh, reference.sh and reporter.scm. Extracted `grep '^REF '` from job 605854-j2/log to reference.txt and added a direct comparison for subsequent verification.
+
+### Why
+
+A single numeric syntax invocation can produce two assertions. Preserve invocation order and repeat each outer line for its own events.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 0a52d74 --suites scheme/chibi-reference` produced 1,240/1,240 upstream, 18 groups and 1,240 logged events from 1,106 outer forms. See sources/ref3.txt and upstream.txt.
+
+### What didn't work
+
+First run of the same command reported `mv: cannot overwrite '/tmp/ctk-arch-workbench-data/ctk-chibi-3e5654a8226770679848c692fc14f228a8c57269': Directory not empty`. Reused the cached archive and kept the checksum verification. The next run failed with `ERROR: reference failure` at `729`, status `ERROR`. Reviewed continuation lines and excluded 729 as well as 1213.
+
+### What I learned
+
+The two apparent missing top-level tests at 604 and 613 are inside a block comment. The original file is the index for section titles.
+
+### What was tricky to build
+
+L1099 mutates a shared pair. Evaluate each prefix through the selected expression to observe its value before later mutation.
+
+### What warrants a second pair of eyes
+
+Review boundary exceptions, setup ranges and all event counts against the pinned source.
+
+### What should be done in the future
+
+Run the Mid comparison and verify the frozen oracle against a fresh generation.
+
+### Code review instructions
+
+Link gate/74-chibi.ts with gate link and use the test request above. The paths are relative to the worktree.
+
+### Technical details
+
+Reference SHA-256 `f6e5dbdb37269f0cd774df859f6d69ca41362beb1ba8b2e217caaa50f650b78c`. Synthetic PATH and library paths are the only process context supplied to Chibi.

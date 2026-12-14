@@ -7,9 +7,9 @@
 import { decode } from './binary.ts';
 import { validate } from './validate.ts';
 import { translate } from './translate.ts';
-import { WASM3 } from '@go-go-golems/ctk-mid';
+import { optimizeMid, WASM3 } from '@go-go-golems/ctk-mid';
 import type { TranslateOptions } from './translate.ts';
-import type { Features, MidProgram } from '@go-go-golems/ctk-mid';
+import type { Features, MidProgram, MidStrategy } from '@go-go-golems/ctk-mid';
 import { compileMid, stopwatch } from '@go-go-golems/ctk-backend';
 import type { CompileOptions, Compiled } from '@go-go-golems/ctk-backend';
 import { emitModule, encode } from '@go-go-golems/ctk-backend/wasm';
@@ -32,13 +32,20 @@ function lower(bytes: Uint8Array, features: Features, opts: TranslateOptions, la
 export interface WasmCompileOptions extends CompileOptions {
   /** false: no import can throw, and the runtime links only host functions to the module (TranslateOptions) */
   importsThrow?: boolean;
+  /** Opt in after validation and translation. Baseline goes directly to native target preparation. */
+  midStrategy?: MidStrategy;
 }
 
 /** a Wasm binary to assembler text (`opts.target`: x64, the default, or a64) */
 export function compileWasm(bytes: Uint8Array, opts: WasmCompileOptions = {}): Compiled {
   const features = opts.features ?? WASM3;
   const times: Record<string, number> = {};
-  const { module, ir } = lower(bytes, features, { importsThrow: opts.importsThrow }, stopwatch(times));
+  const lap = stopwatch(times);
+  const { module, ir } = lower(bytes, features, { importsThrow: opts.importsThrow }, lap);
+  if (opts.midStrategy && opts.midStrategy !== 'baseline') {
+    optimizeMid(ir, {}, opts.midStrategy);
+    lap('mid');
+  }
   return compileMid(module, ir, opts, times);
 }
 

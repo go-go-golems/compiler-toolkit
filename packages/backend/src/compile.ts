@@ -7,7 +7,7 @@
 
 import { WASM2, boundsChecks, checkOpt, duplicateReturns, legalizeMidWith, unrollLoops, vectorizeLoops, vectorizeLoopsTo } from '@go-go-golems/ctk-mid';
 import type { Features, MidIR, ModuleMeta, VectorizeDecision, WasmModule } from '@go-go-golems/ctk-mid';
-import type { AnyValue, ModuleOf } from '@go-go-golems/compiler-toolkit';
+import type { AnyValue, ModuleOf, Pipeline } from '@go-go-golems/compiler-toolkit';
 import { layout } from './abi.ts';
 import { NativeEntries } from './common/entries.ts';
 import { stopwatch } from './common/stopwatch.ts';
@@ -76,55 +76,47 @@ export interface Compiled {
 }
 
 /**
+ * The actual target preparation pipeline. Its steps are toolkit pipelines so callers can inspect each phase,
+ * including mandatory legalization and, for checked builds, explicit bounds checks. A fresh one is resolved
+ * for every compile. Mid strategy edits apply before this boundary.
+ */
+export function nativePreparation(opts: CompileOptions = {}): Pipeline {
+  const target = opts.target ?? 'x64';
+  const optimize = opts.opt !== false;
+  // x64 can select a branch on overflow. AArch64 expands overflow predicates. Both select high multiplies.
+  const keepOverflow = target === 'x64' && opts.overflowBranches !== false;
+  const legalize = legalizeMidWith({ overflow: keepOverflow ? 'branches' : 'expand', mulh: 'keep' });
+  const phases = [tk.pipeline('legalize').use(legalize)];
+  if (optimize) {
+    phases.push(tk.pipeline('hoist').use(hoistConstants));
+    if (opts.vectorize !== false)
+      phases.push(tk.pipeline('vectorize').use(opts.vectorizeLog ? vectorizeLoopsTo(opts.vectorizeLog) : vectorizeLoops));
+    phases.push(tk.pipeline('unroll').use(unrollLoops));
+    // x64 shrink-wrapping can return without a frame on paths without calls.
+    if (target === 'x64') phases.push(tk.pipeline('retdup').use(retdup));
+  }
+  if (opts.checked) {
+    phases.push(tk.pipeline('bounds').use(boundsChecks));
+    if (optimize) phases.push(tk.pipeline('optimize-checks').use(checkOpt));
+  }
+  if (opts.splitBranches ?? optimize) phases.push(tk.pipeline('branches').use(splitBranches));
+  return tk.pipeline('prepare-' + target).use(...phases)
+    .doc({ summary: 'Prepare private Mid functions for native instruction selection on ' + target });
+}
+
+/**
  * a module of mid (`m` describes everything around its code: types, imports, globals, memory, data, exports). Each step
  * is a toolkit pass, lowering or stage (retdup, the emitter), so the toolkit's instruments (tk.instrument) see them all.
  */
 export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOptions = {}, times: Record<string, number> = {}): Compiled {
   const features = opts.features ?? WASM2;
-  const timer = stopwatch(times);
-  const lap = (stage: string) => timer(stage);
+  const lap = stopwatch(times);
   const verify = () => void (opts.verify && ir.apply(tk.std.verifySSA));
   verify();
-  // x86-64 selects a branch on an overflow predicate (bro); AArch64 expands them for now. Both select the high
-  // multiplies (x86-64: mul and imul; AArch64: umulh and smulh)
-  const keepOverflow = opts.target !== 'a64' && opts.overflowBranches !== false;
-  ir.apply(legalizeMidWith({ overflow: keepOverflow ? 'branches' : 'expand', mulh: 'keep' }));
-  verify();
-  lap('legalize');
-  if (opts.opt !== false) {
-    ir.apply(hoistConstants);
+  nativePreparation(opts).applyTo(ir, phase => {
     verify();
-    lap('hoist');
-    if (opts.vectorize !== false) {
-      ir.apply(opts.vectorizeLog ? vectorizeLoopsTo(opts.vectorizeLog) : vectorizeLoops);
-      verify();
-      lap('vectorize');
-    }
-    ir.apply(unrollLoops);
-    verify();
-    lap('unroll');
-    // small return blocks once per incoming edge, so that a path without calls can return without the frame (x86-64's
-    // shrink-wrapping, x64/shrink.ts; RV32's prepare.ts runs the same pass)
-    if (opts.target !== 'a64') {
-      ir.apply(retdup);
-      verify();
-      lap('retdup');
-    }
-  }
-  if (opts.checked) {
-    ir.apply(boundsChecks);
-    verify();
-    if (opts.opt !== false) {
-      ir.apply(checkOpt);
-      verify();
-    }
-    lap('checks');
-  }
-  if (opts.splitBranches ?? opts.opt !== false) {
-    ir.apply(splitBranches);
-    verify();
-    lap('branches');
-  }
+    lap(phase.name === 'bounds' || phase.name === 'optimize-checks' ? 'checks' : phase.name);
+  });
   const lay = layout(m);
   const a64 = opts.target === 'a64';
   const entries = new NativeEntries(ir.meta as ModuleMeta);
@@ -150,7 +142,7 @@ export function streamX64(m: WasmModule, declarations: ModuleOf<MidIR>, write: (
   const sel = makeSelect({ entries, meta, layout: lay, sym: funcSymbol, fold: false }, declarations.ir);
   const emitter = startModule(m, lay, { entries, features: WASM2, importsThrow: meta.importsThrow }, write);
   const remaining = new Set(m.funcs.map((_, j) => j + meta.imports));
-  const legalize = legalizeMidWith({ overflow: 'branches', mulh: 'keep' });
+  const legalize = nativePreparation({ target: 'x64', opt: false });
   return {
     emit(ir: ModuleOf<MidIR>) {
       ir.apply(legalize);

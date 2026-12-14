@@ -1,6 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
+import { resolve } from './resolve.ts';
 import { integer, layout } from './forms.ts';
 import type { Source } from './forms.ts';
 import { field, lower, word } from './lower.ts';
@@ -75,6 +76,25 @@ export function compile(source: Source): Compilation {
       const specials = Object.fromEntries([...plan.specials.keys()].map((name, i) =>
         [name, results[1 + plan.capacity + i] as bigint]));
       return { values, specials };
+    },
+  };
+}
+
+export type { Atom } from './atoms.ts';
+
+/** Compile a source module or one expression. Host arguments are signed 63-bit integers. */
+export function compileSource(text: string, options: { file?: string; entry?: string } = {}) {
+  const { source, atoms } = resolve(text, options.file ?? '<input>', (options.entry ?? 'main').toUpperCase());
+  const { program, decode } = compile(source);
+  return {
+    program,
+    encode: (...args: bigint[]) => args.map(n => atoms.integer(n)),
+    decode(results: readonly unknown[]) {
+      const observation = decode(results);
+      return {
+        values: observation.values.map(n => atoms.decode(n)),
+        specials: Object.fromEntries(Object.entries(observation.specials).map(([name, n]) => [name, atoms.decode(n)])),
+      };
     },
   };
 }

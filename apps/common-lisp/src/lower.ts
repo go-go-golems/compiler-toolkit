@@ -22,19 +22,27 @@ export function lower(
   const i32 = (n: number) => b['i32.const'](n);
   const normal = i32(0);
   const join = (name: string) => ctl.label(name, ['i32']);
-  const params = new Map(fn.params.map((name, i) => [name, b['i64.load'](argv, word(i))]));
-  if (params.size !== fn.params.length) throw Error(fn.name + ': duplicate parameter');
-  for (const name of params.keys())
+  type Cell = { base: V; field: ReturnType<typeof word> };
+  let locals = new Map<string, Cell>();
+  fn.params.forEach((name, i) => {
+    if (locals.has(name)) throw Error(fn.name + ': duplicate parameter');
     if (layout.specials.has(name)) throw Error(fn.name + ': parameter is special: ' + name);
+    // Every call site owns its argument area. Mutating a parameter cannot alias a caller's lexical.
+    locals.set(name, { base: argv, field: word(i) });
+  });
 
-  function special(name: string) {
+  function location(name: string): Cell {
+    const local = locals.get(name);
+    if (local) return local;
     const offset = layout.specials.get(name);
-    if (offset === undefined) throw Error(fn.name + ': unknown special ' + name);
-    return { offset, align: 3 };
+    if (offset === undefined) throw Error(fn.name + ': unbound variable ' + name);
+    return { base: ctx, field: { offset, align: 3 } };
   }
+  const read = (cell: Cell) => b['i64.load'](cell.base, cell.field);
+  const store = (cell: Cell, value: V) => b['i64.store'](cell.base, value, cell.field);
 
   function scalar(x: Scalar): V {
-    if (typeof x === 'string') return params.get(x) ?? b['i64.load'](ctx, special(x));
+    if (typeof x === 'string') return read(location(x));
     if (typeof x === 'number' || typeof x === 'bigint') return b['i64.const'](integer(x));
     return b[x[0] === '+' ? 'i64.add' : 'i64.sub'](scalar(x[1]), scalar(x[2]));
   }
@@ -63,6 +71,34 @@ export function lower(
     ctl.goto(done, replacement);
   }
 
+  // The producer has finished before any binding becomes visible. Lexical
+  // scope is a compile-time map. Dynamic scope needs a runtime restoration edge.
+  function bindings(names: readonly string[], values: V[], body: Form, area: V, done: Label) {
+    const outer = locals;
+    locals = new Map(outer);
+    const saved = new Map<Cell, V>();
+    if (new Set(names).size !== names.length) throw Error(fn.name + ': duplicate binding');
+    names.forEach((name, i) => {
+      if (layout.specials.has(name)) {
+        const cell = location(name);
+        saved.set(cell, read(cell));
+        store(cell, values[i]);
+      } else {
+        const slot = b['stack.slot'](frame, { size: 8, align: 8 });
+        locals.set(name, { base: slot, field: word(0) });
+        b['i64.store'](slot, values[i], word(0));
+      }
+    });
+    const leave = saved.size ? join('unbind') : done;
+    emit(body, area, leave);
+    locals = outer;
+    if (saved.size) {
+      const [token] = ctl.bind(leave);
+      for (const [cell, old] of saved) store(cell, old);
+      ctl.goto(done, token);
+    }
+  }
+
   function emit(form: Form, area: V, done: Label): void {
     switch (form[0]) {
       case 'values':
@@ -71,7 +107,7 @@ export function lower(
         return;
       case 'setq': {
         const value = scalar(form[2]);
-        b['i64.store'](ctx, value, special(form[1]));
+        store(location(form[1]), value);
         write(area, [value]);
         ctl.goto(done, normal);
         return;
@@ -98,14 +134,20 @@ export function lower(
       }
       case 'let': {
         const [name, initial] = form[1];
-        const cell = special(name);
-        const old = b['i64.load'](ctx, cell);
-        b['i64.store'](ctx, scalar(initial), cell);
-        const leave = join('unbind');
-        emit(form[2], area, leave);
-        const [token] = ctl.bind(leave);
-        b['i64.store'](ctx, old, cell);
-        ctl.goto(done, token);
+        bindings([name], [scalar(initial)], form[2], area, done);
+        return;
+      }
+      case 'bind': {
+        const [, names, producer, body, missing] = form;
+        const complete = join('bind');
+        emit(producer, area, complete);
+        const [token] = ctl.bind(complete);
+        ctl.branchOut(token, done, token);
+        const count = b['i32.load'](area, field(0));
+        const empty = scalar(missing);
+        const values = names.map((_, i) => i >= layout.capacity ? empty :
+          b.select(b['i64.load'](area, word(i + 1)), empty, b['i32.gt_u'](count, i32(i))));
+        bindings(names, values, body, area, done);
         return;
       }
       case 'catch': {

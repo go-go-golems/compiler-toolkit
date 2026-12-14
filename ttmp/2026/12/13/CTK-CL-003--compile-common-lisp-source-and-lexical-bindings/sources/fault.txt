@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+test ctk-cl/core for ctk-cl-core on tree 0e9cc4e00f1f50e4 (HEAD ac4bf9a + changes): 2 demands, 2 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 45541a11bc1f: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied 5876 files of tree 0e9cc4e00f1f50e4 in 13.6 s
+submitted r5527: test ctk-cl/core: 7 items, expected about 20 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.5 s
+[1:01] r5527: 1 of 7 items have an outcome; about 20 min more (measured times)
+[2:05] r5527: 1 of 7 items have an outcome; about 20 min more (measured times)
+CANCELLED  test ctk-cl/core (r5527) on tree 0e9cc4e00f1f50e4 after 2:56: 7 items, 1 run, 0 shared, 0 already proven, 6 not run
+  before it ended:
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     typecheck/apps/common-lisp @x64  typecheck/apps/common-lisp  [j5529]
+  why they failed: npm run gate -- log r5527 (a job's log: --job J)
+exit=1

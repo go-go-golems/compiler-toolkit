@@ -1,4 +1,36 @@
-# Common Lisp calls on CTK
+# Common Lisp source on CTK
+
+Compile [a source file](examples/bindings.lisp) or an expression with `compileSource`. Run the following from a Node ES module with `--conditions=ctk-source`. The compiler uses the same Mid calling convention for both entry points.
+
+```ts
+import { compileSource } from '@go-go-golems/ctk-common-lisp';
+import { instantiate } from '@go-go-golems/ctk-run';
+
+const compiled = compileSource(`
+  (defun main (x)
+    (multiple-value-bind (a b c)
+        (values x (incf x))
+      (values a b c x)))`);
+const machine = instantiate(compiled.program);
+compiled.decode(machine.invoke('run', compiled.encode(9n)));
+// { values: [9n, 10n, 'NIL', 10n], specials: {} }
+```
+
+The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers and quoted atoms. Names fold to uppercase. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
+
+| Area | Supported source |
+|---|---|
+| Values | Integers, `nil`, `()`, `t`, quoted symbols and keywords, `values`, `multiple-value-bind` and `multiple-value-prog1` |
+| Integer operations | `+`, `-`, `1+`, `1-`, binary `=` on integers and `eql` on atoms |
+| Control | `if`, `cond`, `when`, `unless`, `and`, `or`, `not`, `null`, `progn`, `prog1` and `prog2` |
+| Variables | `let`, `let*`, `setq`, `setf`, `incf` and `decf` on ordinary variable places. A declared special uses its dynamic binding. Other variables are lexical. |
+| Transfers | Direct calls, `block`, `return`, `return-from`, `catch` and `throw` with literal symbol tags, and `unwind-protect` |
+
+Arguments supplied by the host are integers. Every integer and arithmetic intermediate must fit signed 63 bits. The low bit in each source word distinguishes integers from symbols interned by this program. The decoder returns integers as bigint and symbols as uppercase strings, including `'NIL'` and `':OK'`. Only NIL is false. Ordinary operands take a primary value, substituting NIL if the producer returned no values. The final form of a sequence can return any supported count. Every transfer must have a live destination. Use distinct parameters that are disjoint from declared specials. Reader macros, package qualifiers, declarations, general macros, strings and nonempty list data are outside this subset.
+
+The [source ticket](../../ttmp/2026/12/13/CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/index.md) documents the representation, control tests and evidence. The regular workspace tests require a Linux x86-64 or AArch64 host with a C compiler for the native check.
+
+## Working with resolved forms
 
 This private workspace implements the integer and control subset from [CTK-CL-002](../../ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/index.md). The input is a trusted, resolved program represented by [TypeScript forms](src/forms.ts). Each definition becomes a separate Mid function. The compiler returns its verified Mid program and a decoder for the exported observation vector.
 
@@ -22,15 +54,15 @@ decode(instance.invoke('run', [41n]));
 // { values: [41n, 42n], specials: { '*seen*': 41n } }
 ```
 
-## Domain
+## Resolved ABI domain
 
 - Declare an entry name, fixed-arity definitions with distinct lexical parameters, and integer initializers for every special. Names are resolved identities represented by strings. Parameters and specials must be disjoint. A tag is a keyword such as `:done`.
 - A scalar is an integer, a parameter or special reference, or binary `+` or `-` on scalars. Use safe integer literals or `bigint` and pass arguments as `bigint`. All intermediates must fit signed 64 bits.
-- Forms support `values`, direct `call`, `if` with an integer `=` test, single-special `let` and `setq`, `catch` and `throw`, and the two-form variants of `progn`, `multiple-value-prog1` and `unwind-protect`. Calls and assignments take scalar operands. Every transfer must target a live binding.
-- Execution is single-threaded. Frames, argument arrays, special and tag state, and result areas share one 64 KiB page. Programs must fit the shadow stack and host call depth. The reader, packages, closures, heap allocation, collector and other Common Lisp data types are outside this milestone.
+- Forms support `values`, direct `call`, `if` with an integer `=` test, single-variable `let`, `setq`, `bind` with an explicit missing-word default, `catch` and `throw`, and the two-form variants of `progn`, `multiple-value-prog1` and `unwind-protect`. Calls and assignments take scalar operands. Every transfer must target a live binding.
+- Execution is single-threaded. Frames, argument arrays, special and tag state, and result areas share one 64 KiB page. Programs must fit the shadow stack and host call depth. Packages, closures, heap allocation and a collector are outside this milestone.
 
 Each call to `run` starts with the declared initial bindings. The decoder reports all returned integers, including a possible empty sequence, plus the final values of the specials. The host vector contains a count, a payload padded to the largest producer in the program and the final specials in declaration order. Internal functions use a caller-owned area and return a single active destination token. A cleanup that completes normally leaves the pending area alone.
 
 See [the shared fixture](test/transfer.ts) and [tests](test/transfer.test.ts) for nested exits, recursive activations and observable cleanup effects. [The implementation report](../../ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/design-doc/01-a-common-lisp-calling-convention-for-values-and-transfers.md) gives gate commands for the regular workspace and the SBCL differential experiment.
 
-The [ANSI coverage notes](test/ANSI.md) identify 24 additional upstream cases translated to the typed ABI, the semantic substitutions made in each group, and the independent SBCL source audit.
+The [ANSI coverage notes](test/ANSI.md) distinguish the earlier 24 translations from the 127 original source expressions checked against SBCL. The two sets overlap.

@@ -1,0 +1,25 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/core for ctk-cl-core on tree 5c106a795c91cc85 (HEAD ac4bf9a + changes): 2 demands, 2 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/core: 7 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.3 s
+FAIL  test ctk-cl/core (r1) on tree 5c106a795c91cc85 after 0:03: 7 items, 7 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 6b55bd75cb15; this checkout is tree b03331eae1cc9a22)
+FAIL  test/apps/common-lisp @x64           laptop    checks-off 58 (4 failed), checks-on 58 (4 failed)
+      test/apps/common-lisp/checks-off on laptop: 4 failed (58 passed): checks-off/test/source.test.ts: fail: (values (values 4 5) (values) (values -9)): Expected values to be strictly deep-equal:
+      test/apps/common-lisp/checks-on on laptop: 4 failed (58 passed): checks-on/test/source.test.ts: fail: (values (values 4 5) (values) (values -9)): Expected values to be strictly deep-equal:
+FAIL  typecheck/apps/common-lisp @x64      laptop    ok 0 (1 failed)
+      typecheck/apps/common-lisp on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/d5f232-j3/log
+      typecheck/apps/common-lisp/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 7 required items: 4 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/source.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/source.test.ts  [j2]
+  fail     typecheck/apps/common-lisp @x64  typecheck/apps/common-lisp  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/common-lisp@x64
+  log: npm run gate -- log r1 typecheck/apps/common-lisp@x64
+exit=1

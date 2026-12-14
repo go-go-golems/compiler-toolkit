@@ -1,0 +1,206 @@
+import { Atoms } from './atoms.ts';
+import { fail, list, read, symbol } from './read.ts';
+import type { Datum } from './read.ts';
+import type { Definition, Form, Scalar, Source, Tag } from './forms.ts';
+
+const one = (x: Scalar): Form => ['values', x];
+
+function sequence(forms: Form[], empty: Form): Form {
+  return forms.length ? forms.reduceRight((rest, f) => ['progn', f, rest]) : empty;
+}
+
+/** Names with # cannot be spelled by the source reader. Every temporary has a unique identity. */
+export function resolve(text: string, file: string, entry: string) {
+  const atoms = new Atoms();
+  const specials: Record<string, bigint> = Object.create(null);
+  const functions: Definition[] = [];
+  const blocks = new Map<string, Tag>();
+  const empty = one(atoms.nil);
+  let id = 0;
+
+  function variable(d: Datum): string {
+    const name = symbol(d);
+    if (atoms.constant(name)) fail(d, 'expected a variable');
+    return name;
+  }
+
+  function bind(names: string[], producer: Form, body: Form): Form {
+    return ['bind', names, producer, body, atoms.nil];
+  }
+
+  // Save a primary before evaluating the next form. Even a variable reference
+  // needs this if a later operand assigns to the same binding.
+  function primary(form: Form, use: (x: Scalar) => Form): Form {
+    if (form[0] === 'values' && form.length === 2 && typeof form[1] === 'bigint') return use(form[1]);
+    const name = '#' + id++;
+    return bind([name], form, use(name));
+  }
+
+  function operands(args: Datum[], use: (xs: Scalar[]) => Form): Form {
+    const values: Scalar[] = [];
+    const step = (i: number): Form => i === args.length ? use(values) :
+      primary(expr(args[i]), x => { values.push(x); return step(i + 1); });
+    return step(0);
+  }
+
+  function block(name: string, forms: Datum[]): Form {
+    const previous = blocks.get(name);
+    const current: Tag = `:block:${id++}`;
+    blocks.set(name, current);
+    const result = body(forms);
+    if (previous) blocks.set(name, previous);
+    else blocks.delete(name);
+    return ['catch', current, result];
+  }
+
+  function body(forms: Datum[]): Form {
+    return sequence(forms.map(expr), empty);
+  }
+
+  function test(condition: Datum, yes: Form, no: Form): Form {
+    return primary(expr(condition), x => ['if', ['=', x, atoms.nil], no, yes]);
+  }
+
+  function binding(d: Datum): [string, Form] {
+    if (typeof d.value === 'string') return [variable(d), empty];
+    const xs = list(d);
+    if (!xs.length || xs.length > 2) fail(d, 'expected a binding');
+    return [variable(xs[0]), xs.length === 2 ? expr(xs[1]) : empty];
+  }
+
+  function expr(d: Datum): Form {
+    if (typeof d.value === 'string' && !atoms.constant(d.value)) return one(d.value);
+    if (!Array.isArray(d.value) || !d.value.length) return one(atoms.literal(d));
+    const [head, ...args] = d.value;
+    const op = symbol(head);
+    const [a, b, c] = args;
+    const arity = (min: number, max = min) => {
+      if (args.length < min || args.length > max) fail(d, 'wrong argument count for ' + op);
+    };
+    switch (op) {
+      case 'QUOTE': arity(1); return one(atoms.literal(a, true));
+      case 'VALUES': return operands(args, xs => ['values', ...xs]);
+      case 'PROGN': return body(args);
+      case 'PROG1':
+      case 'PROG2': {
+        const i = op === 'PROG1' ? 0 : 1;
+        arity(i + 1, Infinity);
+        const saved = primary(expr(args[i]), x => ['progn', body(args.slice(i + 1)), one(x)]);
+        return i ? ['progn', expr(a), saved] : saved;
+      }
+      case 'MULTIPLE-VALUE-PROG1':
+      case 'UNWIND-PROTECT':
+        arity(1, Infinity);
+        return [op === 'UNWIND-PROTECT' ? 'unwind-protect' : 'multiple-value-prog1', expr(a), body(args.slice(1))];
+      case 'MULTIPLE-VALUE-BIND':
+        arity(2, Infinity);
+        return bind(list(a).map(variable), expr(b), body(args.slice(2)));
+      case 'LET':
+      case 'LET*': {
+        arity(1, Infinity);
+        const bindings = list(a).map(binding);
+        const result = body(args.slice(1));
+        if (op === 'LET*') return bindings.reduceRight<Form>((tail, [name, init]) => bind([name], init, tail), result);
+        const names = bindings.map(([name]) => name);
+        const initialize = (i: number, values: Scalar[]): Form =>
+          i === bindings.length ? bind(names, ['values', ...values], result) :
+          primary(bindings[i][1], x => initialize(i + 1, [...values, x]));
+        return initialize(0, []);
+      }
+      case 'SETQ':
+      case 'SETF': {
+        if (args.length % 2) fail(d, 'expected variable and value pairs');
+        const forms: Form[] = [];
+        for (let i = 0; i < args.length; i += 2)
+          forms.push(primary(expr(args[i + 1]), x => ['setq', variable(args[i]), x]));
+        return sequence(forms, empty);
+      }
+      case 'INCF':
+      case 'DECF': {
+        arity(1, 2);
+        const name = variable(a);
+        return primary(b ? expr(b) : one(atoms.integer(1n)), x => ['setq', name, [op === 'INCF' ? '+' : '-', name, x]]);
+      }
+      case '+':
+      case '-':
+        if (op === '-') arity(1, Infinity);
+        return operands(args, xs => {
+          if (op === '+' && !xs.length) return one(0n);
+          if (op === '-' && xs.length === 1) return one(['-', 0n, xs[0]]);
+          return one(xs.slice(1).reduce<Scalar>((left, right) => [op, left, right], xs[0]));
+        });
+      case '1+':
+      case '1-':
+        arity(1);
+        return primary(expr(a), x => one([op === '1+' ? '+' : '-', x, atoms.integer(1n)]));
+      case 'EQL':
+      case '=':
+        arity(2);
+        return operands(args, ([x, y]) => ['if', ['=', x, y], one(atoms.t), empty]);
+      case 'NOT':
+      case 'NULL':
+        arity(1);
+        return test(a, empty, one(atoms.t));
+      case 'IF':
+        arity(2, 3);
+        return test(a, expr(b), c ? expr(c) : empty);
+      case 'WHEN':
+      case 'UNLESS': {
+        arity(1, Infinity);
+        const result = body(args.slice(1));
+        return op === 'WHEN' ? test(a, result, empty) : test(a, empty, result);
+      }
+      case 'AND':
+      case 'OR': {
+        if (!args.length) return op === 'AND' ? one(atoms.t) : empty;
+        return args.map(expr).reduceRight((tail, first) => primary(first, x =>
+          op === 'AND' ? ['if', ['=', x, atoms.nil], empty, tail] : ['if', ['=', x, atoms.nil], tail, one(x)]));
+      }
+      case 'COND':
+        return args.reduceRight<Form>((tail, clause) => {
+          const [condition, ...then] = list(clause);
+          if (!condition) fail(clause, 'empty COND clause');
+          return primary(expr(condition), x => ['if', ['=', x, atoms.nil], tail, then.length ? body(then) : one(x)]);
+        }, empty);
+      case 'CATCH':
+      case 'THROW': {
+        arity(op === 'THROW' ? 2 : 1, op === 'THROW' ? 2 : Infinity);
+        const word = atoms.literal(a);
+        if (!(word & 1n)) fail(a, 'expected a literal symbol tag');
+        const tag: Tag = `:catch:${word}`;
+        return op === 'CATCH' ? ['catch', tag, body(args.slice(1))] : ['throw', tag, expr(b)];
+      }
+      case 'BLOCK':
+        arity(1, Infinity);
+        return block(symbol(a), args.slice(1));
+      case 'RETURN':
+      case 'RETURN-FROM': {
+        const i = op === 'RETURN' ? 0 : 1;
+        arity(i, i + 1);
+        const name = i ? symbol(a) : 'NIL';
+        const tag = blocks.get(name);
+        if (!tag) fail(d, 'no lexical block ' + name);
+        return ['throw', tag, args[i] ? expr(args[i]) : empty];
+      }
+      default: return operands(args, xs => ['call', op, ...xs]);
+    }
+  }
+
+  const forms = read(text, file);
+  for (const [i, form] of forms.entries()) {
+    const xs = Array.isArray(form.value) ? form.value : [];
+    if (xs[0]?.value === 'DEFPARAMETER') {
+      if (xs.length !== 3) fail(form, 'expected a name and literal');
+      specials[variable(xs[1])] = atoms.literal(xs[2]);
+    } else if (xs[0]?.value === 'DEFUN') {
+      if (xs.length < 3) fail(form, 'expected function name and parameters');
+      const name = symbol(xs[1]);
+      functions.push({ name, params: list(xs[2]).map(variable), body: block(name, xs.slice(3)) });
+    } else {
+      if (i !== forms.length - 1) fail(form, 'expected a definition');
+      entry = '#ENTRY';
+      functions.push({ name: entry, params: [], body: expr(form) });
+    }
+  }
+  return { source: { functions, specials, entry } satisfies Source, atoms };
+}

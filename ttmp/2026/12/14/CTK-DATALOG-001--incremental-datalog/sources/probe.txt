@@ -1,0 +1,2 @@
+{ edges: 3, known: 6, naive: 14, delta: 6 }
+{ edges: 4, known: 10, naive: 30, delta: 10 }

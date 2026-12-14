@@ -1,0 +1,10 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-studies.local.ts -> ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/gate/85-studies.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/architecture-pressure-2 for compiler-toolkit on tree 6ac9dfc7da6f7d15 (HEAD a2ec1af + changes): 1 demands, 1 items before listing
+  required    task/design-studies                 x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/architecture-pressure-2: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/architecture-pressure-2 (r1) on tree 6ac9dfc7da6f7d15 after 0:00: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites task/design-studies: part of test's plan
+  (judged by the expectations it was submitted with, config 2b595cc6193a; this checkout is tree 07f61784a90ff1c2)
+pass  task/design-studies @x64             laptop    ok 1

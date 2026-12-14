@@ -1,0 +1,6 @@
+PASS  test ctk-depth/halide (r6007) on tree 25c3384b04482135 after 0:08: 13 items, 13 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/halide,typecheck/apps/halide: part of test's plan
+  (judged by the expectations it was submitted with, config 2af2cdc916f5; this checkout is tree 0d41f9abf82d6c66)
+pass  test/apps/halide @x64                uu        checks-on 16, checks-off 16
+pass  test/apps/halide @arm64              bling     checks-on 16, checks-off 16
+pass  typecheck/apps/halide @x64           uu        ok 1

@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/halide/src/algorithm.ts
+      Note: Definition ordering and bounds
+    - Path: repo://apps/halide/src/mid.ts
+      Note: Native loop lowering
+    - Path: repo://apps/halide/src/plan.ts
+      Note: Compact bands and row retention
+    - Path: repo://apps/halide/test/pipeline.test.ts
+      Note: Placement combinations and structural checks
+    - Path: repo://ttmp/2026/12/14/CTK-HALIDE-002--multi-stage-image-scheduling-and-native-mid-lowering/sources/work.json
+      Note: Comparison across placements
 ExternalSources: []
-Summary: "Shared image producers, memory bounds and native CPU lowering"
+Summary: Shared image producers, memory bounds and native CPU lowering
 LastUpdated: 2026-12-14T00:39:01.518701389-05:00
-WhatFor: "Understand and validate image scheduling"
-WhenToUse: "When modifying an image stage or its execution order"
+WhatFor: Understand and validate image scheduling
+WhenToUse: When modifying an image stage or its execution order
 ---
 
 # Image compiler implementation diary
@@ -180,3 +190,51 @@ The image layout rejects allocations beyond memory32 before generating code. Nat
 ### Second focused verdict and correction
 
 `npm run -s gate -- test --base 2543d3b --suites test/apps/halide,typecheck/apps/halide` gave `r6001`. All 16 tests per mode on each native architecture passed. `npm run -s gate -- log r6001` showed `src/mid.ts(66,59): error TS2739: Type '{ [name: string]: any; }' is missing the following properties from type 'Sample': from, dx, dy`. Testing a string tag did not narrow the toolkit's value. I changed Mid expression handling to the toolkit's `Value.is` type guard from the TypeScript chapter of its guide and submitted the same request.
+
+## Step 4: Verify the corrected image compiler
+
+The focused run now passes on both native targets. I linked the evidence and separated the tested source revision from later ticket-only changes.
+
+### Prompt Context
+
+See Step 1. `9abdcf6` corrected the missing delimiter and `9aec376` narrowed the Pixel read attributes with the toolkit guard. This step records the result. The coordinator owns the combined checkpoint and paired timings.
+
+### What I did
+
+Ran `npm run -s gate -- test --base 2543d3b --suites test/apps/halide,typecheck/apps/halide` in tmux session `ctk-hl2-typed`. Copied the [bounded Gate receipt](../sources/gate-r6007.txt) from the final verdict. Reviewed README and ticket links and the source diff against the base.
+
+### Why
+
+A successful typecheck on its own would leave the runtime change in the read predicate unverified. The focused test request covers the whole workspace on both configured architectures without rerunning unrelated tools.
+
+### What worked
+
+`r6007` on `25c3384b04482135` passed all 13 items. Gate reported eight seconds after submission. Each target ran 16 tests per mode. The x64 typecheck passed. The successful request includes first-band warmup, steady-state replacement, short final strips, output width, unaligned input views and repeated host use.
+
+### What didn't work
+
+An initial local relative-path inspection printed `../13/CTK-HALIDE-001--halide-algorithm-and-schedule-separation/index.md BROKEN`. I corrected the index link to traverse the ticket folder as well as its day, then repeated the inspection successfully on eight files.
+
+### What I learned
+
+The 227 full-image checks derive from one inline case plus eight materialization subsets times the sum of two whole/rolling schedules and H+1 strip choices per fixture. H takes values 7, 1 and 11. This includes strips crossing the halo length and strips larger than the output.
+
+### What was tricky to build
+
+Both a negative logical image origin and an unaligned host byte view can change the apparent base address. The local address translation accounts for the former. Transfer of the supplied byte span handles the latter. The native two-page output case checks the combination of packed buffers and system calls.
+
+### What warrants a second pair of eyes
+
+The implementation assumes finite graphs within compiler resources. Inlining can duplicate work along every path and produce large generated bodies. Review cardinality and storage separately before changing default placement.
+
+### What should be done in the future
+
+Read the coordinator's integrated results before estimating speed. Consider a cost model only once the measurements distinguish compiler work from native command startup.
+
+### Code review instructions
+
+Compare [the work measurement](../sources/work.json) and [Gate receipt](../sources/gate-r6007.txt). Then trace the asymmetric case through its two independent definitions in `scripts/02-pipelines.py` and `apps/halide/test/pipelines.json`.
+
+### Technical details
+
+The guide's upload precedes implementation. Its source describes prospective interfaces. Current runnable examples are in `apps/halide/README.md`.

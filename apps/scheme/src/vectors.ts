@@ -1,4 +1,5 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
+import { ATOMIC, INDEXED } from './heap.ts';
 import { BYTES, FALSE, TRUE, VECTOR, WORD } from './values.ts';
 
 const length = { offset: 0, align: 2 };
@@ -21,7 +22,9 @@ export function vectorPrimitive(b: AnyBuilder, alloc: number, require: (ok: V) =
     require(b['i64.le_u'](count, w(BigInt(max))));
     const n = ptr(count);
     const size = b['i32.and'](b['i32.add'](scale(n), i(2 * WORD - 1)), i(-WORD));
-    const address = b.call(size, { func: alloc, ty: 'i32' });
+    const address = b.call(size, i(bytes ? ATOMIC : INDEXED), { func: alloc, ty: 'i32' });
+    // Reused words may contain references from a previous collection.
+    b['memory.fill'](address, i(0), size);
     b['i32.store'](address, n, length);
     return b['i64.or'](b['i64.extend_i32_u'](address), w(kind | TRUE));
   }

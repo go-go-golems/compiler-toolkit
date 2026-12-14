@@ -1,7 +1,8 @@
 /** Reader for the ordinary, single-package Common Lisp subset. No read-time evaluation. */
+export type TextLiteral = { character: string } | { string: string };
 export interface Datum {
   at: string;
-  value: string | bigint | Datum[];
+  value: string | bigint | TextLiteral | Datum[];
 }
 
 export function fail(d: Datum, message: string): never {
@@ -19,16 +20,53 @@ export function list(d: Datum): Datum[] {
 
 export function read(text: string, file: string): Datum[] {
   const forms: Datum[] = [];
-  const tokens: { at: string; text: string }[] = [];
-  for (const [line, contents] of text.split(/\r\n?|\n/).entries()) {
-    for (const match of contents.matchAll(/;.*|[()']|[^\s();']+/g)) {
-      if (match[0].startsWith(';')) break;
-      tokens.push({ at: `${file}:${line + 1}:${match.index! + 1}`, text: match[0] });
+  const tokens: { at: string; text: string; literal?: TextLiteral }[] = [];
+  const input = [...text.replace(/\r\n?/g, '\n')];
+  let line = 1, column = 1, cursor = 0;
+  const take = () => {
+    const c = input[cursor++];
+    if (c === '\n') { line++; column = 1; }
+    else column++;
+    return c;
+  };
+  const names = new Map([['SPACE', ' '], ['NEWLINE', '\n'], ['LINEFEED', '\n'], ['TAB', '\t'],
+    ['RETURN', '\r'], ['PAGE', '\f'], ['BACKSPACE', '\b'], ['RUBOUT', '\x7f']]);
+  const more = () => cursor < input.length && !/[\s();"']/.test(input[cursor]);
+  while (cursor < input.length) {
+    const at = file + ':' + line + ':' + column;
+    const c = take();
+    if (/\s/.test(c)) continue;
+    if (c === ';') {
+      while (cursor < input.length && take() !== '\n') {}
+    } else if (c === '"') {
+      let value = '';
+      while (cursor < input.length && input[cursor] !== '"') {
+        if (input[cursor] === '\\') take();
+        if (cursor < input.length) value += take();
+      }
+      if (cursor === input.length) throw Error(at + ': expected closing quote');
+      take();
+      tokens.push({ at, text: '', literal: { string: value } });
+    } else if (c === '#' && input[cursor] === '\\') {
+      take();
+      if (cursor === input.length) throw Error(at + ': expected a character');
+      const start = cursor;
+      take();
+      if (!/[\s();"']/.test(input[start])) while (more()) take();
+      const name = input.slice(start, cursor).join('');
+      const value = cursor === start + 1 ? name : names.get(name.toUpperCase());
+      if (!value) throw Error(at + ': unsupported token #\\' + name);
+      tokens.push({ at, text: '', literal: { character: value } });
+    } else {
+      let token = c;
+      if (!/[()']/.test(c)) while (more()) token += take();
+      tokens.push({ at, text: token });
     }
   }
   let i = 0;
   function next(): Datum {
-    const { at, text } = tokens[i++];
+    const { at, text, literal } = tokens[i++];
+    if (literal) return { at, value: literal };
     if (text === '(') {
       const value: Datum[] = [];
       while (i < tokens.length && tokens[i].text !== ')') {

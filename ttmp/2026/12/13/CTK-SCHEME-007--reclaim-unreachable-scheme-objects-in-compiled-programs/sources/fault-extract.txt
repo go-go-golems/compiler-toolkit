@@ -1,0 +1,16 @@
+✖ copying through cyclic vectors, closures and atomic payloads on all engines (156.874857ms)
+✖ collection preserves a suspended caller, shared mutable cells, siblings and cycles (325.592044ms)
+✖ the weak intern chain retains live spellings and excludes discarded ones (379.064466ms)
+✖ ports retain their state across moves and host-constructed cycles survive (407.794746ms)
+✖ fixed cells and an escaped continuation remain rooted during full stress (803.763827ms)
+ℹ fail 5
+✖ failing tests:
+✖ copying through cyclic vectors, closures and atomic payloads on all engines (156.874857ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  false !== true
+✖ collection preserves a suspended caller, shared mutable cells, siblings and cycles (325.592044ms)
+✖ the weak intern chain retains live spellings and excludes discarded ones (379.064466ms)
+✖ ports retain their state across moves and host-constructed cycles survive (407.794746ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  false !== true
+✖ fixed cells and an escaped continuation remain rooted during full stress (803.763827ms)

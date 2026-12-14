@@ -2,7 +2,7 @@ import { Reader } from './reader.ts';
 import { character, type Objects } from './objects.ts';
 import { datum } from './datum.ts';
 import { write } from './write.ts';
-import { BYTES, EOF, FALSE, TRUE, WORD } from './values.ts';
+import { BYTES, EOF, FALSE, TRUE, WORD, wrappers } from './values.ts';
 
 interface Port {
   input: boolean;
@@ -76,14 +76,16 @@ function invoke(o: Objects, name: string, args: bigint[]) {
     const port: Port = { input, open: true, cursor: 0, text: '' };
     if (binary) port.bytes = input ? Array.from(byteView(o, x)) : [];
     else if (input) port.reader = new Reader(name.startsWith('open-') ? o.text(x) : '', '<port>');
-    const word = o.wrap('port', FALSE);
-    ports.set(word, port);
-    return word;
+    // The wrapper moves. Keep the host state under an immutable fixnum ID.
+    const id = integer(ports.size + 1);
+    ports.set(id, port);
+    return o.wrap('port', id);
   }
   const second = name.startsWith('write') || name === 'display' ||
     name === 'read-string' || name.startsWith('read-bytevector');
   const ref = second ? y : x;
-  const port = ports.get(ref);
+  const port = ref !== undefined && (ref & ~0xfffffff8n) === (wrappers.get('port')! | TRUE)
+    ? ports.get(o.field(ref)) : undefined;
   switch (name) {
     case 'port?': return truth(port);
     case 'input-port?': return truth(port?.input);

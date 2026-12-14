@@ -1,16 +1,19 @@
 import { fail } from './read.ts';
-import type { Datum } from './read.ts';
+import type { Datum, TextLiteral } from './read.ts';
 
-export type Atom = bigint | string;
+export type Atom = bigint | string | TextLiteral;
 export interface Pair { readonly car: Value; readonly cdr: Value }
 export type Value = Atom | Pair;
 
 export const PAGE = 65536;
 export const PAIR = 3n;
+export const STRING = 7n;
+export const CHARACTER = 11n;
+const character = (s: string) => (BigInt(s.codePointAt(0)!) << 4n) | CHARACTER;
 export const NIL = 1n;
 export const TRUE = 5n;
 
-/** The resolved ABI takes i64 words. Source integers use even words and the odd tags distinguish symbols from pairs. */
+/** The resolved ABI takes i64 words. Source integers use even words and the odd tags distinguish symbols, pairs, characters and strings. */
 export class Atoms {
   private readonly names: string[] = [];
   private readonly index = new Map<string, bigint>();
@@ -35,11 +38,27 @@ export class Atoms {
 
   private readonly words: bigint[] = [];
 
-  image(): Uint8Array {
+  private text(s: string): bigint {
+    const address = PAGE + this.words.length * 8;
+    const points = [...s];
+    this.words.push(this.integer(BigInt(points.length)));
+    for (const c of points) this.words.push(character(c));
+    if (this.words.length % 2) this.words.push(0n);
+    return BigInt(address) | STRING;
+  }
+
+  image(symbolNames: boolean) {
+    let table = 0;
+    if (symbolNames) {
+      const strings = this.names.map(name => this.text(name.replace(/^:/, '')));
+      table = PAGE + 8 * this.words.length;
+      for (const name of strings) this.words.push(name);
+      if (this.words.length % 2) this.words.push(0n);
+    }
     const bytes = new Uint8Array(8 * this.words.length);
     const view = new DataView(bytes.buffer);
     this.words.forEach((x, i) => view.setBigInt64(i * 8, x, true));
-    return bytes;
+    return { bytes, table };
   }
 
   private pair(car: bigint, cdr: bigint) {
@@ -53,6 +72,8 @@ export class Atoms {
     if (typeof d.value === 'string') {
       if (quoted || this.constant(d.value)) return this.intern(d.value);
     } else {
+      if (!Array.isArray(d.value)) return 'character' in d.value ?
+        character(d.value.character) : this.text(d.value.string);
       if (!d.value.length) return this.nil;
       if (quoted) {
         const dot = d.value.findIndex(x => x.value === '.');
@@ -71,12 +92,26 @@ export class Atoms {
   }
 
   decoder(memory?: DataView) {
+    const strings = new Map<bigint, { string: string }>();
     const pairs = new Map<bigint, { car: Value; cdr: Value }>();
     // Decode iteratively to preserve sharing between results without host recursion.
     const pending: bigint[] = [];
     const get = (x: bigint): Value => {
       if (!(x & 1n)) return x >> 1n;
       if ((x & 3n) !== PAIR) return this.names[Number(x >> 2n)];
+      if ((x & 15n) === CHARACTER) return { character: String.fromCodePoint(Number(x >> 4n)) };
+      if ((x & 15n) === STRING) {
+        if (!memory) throw Error('expected result memory for a string');
+        const known = strings.get(x);
+        if (known) return known;
+        const address = Number(x - STRING), length = Number(memory.getBigInt64(address, true) >> 1n);
+        let string = '';
+        for (let i = 0; i < length; i++)
+          string += String.fromCodePoint(Number(memory.getBigInt64(address + 8 * (i + 1), true) >> 4n));
+        const result = { string };
+        strings.set(x, result);
+        return result;
+      }
       let pair = pairs.get(x);
       if (!pair) {
         pair = { car: 'NIL', cdr: 'NIL' };

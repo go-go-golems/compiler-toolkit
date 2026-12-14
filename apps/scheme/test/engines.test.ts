@@ -94,3 +94,17 @@ test('rational division and large powers are freestanding on Wasm', () => {
   assert.equal(actual, '(1/3 1/1180591620717411303424 5/2)');
   assert.equal(app.run(), actual);
 });
+
+test('copying through cyclic vectors, closures and atomic payloads on all engines', () => {
+  checkReentry(compile(String.raw`(define (relay f) (f))
+    (let* ((p (cons 40 #f)) (v (vector p #u8(1 2 3 4) 2.0 #\x10400))
+           (f (lambda () (+ (car (vector-ref v 0)) (vector-ref v 2)))))
+      (set-cdr! p v)
+      (let loop ((n 64) (x #f))
+        (if (= n 0)
+            (and (eq? (cdr x) v) (= (relay f) 42.0)
+                 (eq? p (vector-ref (cdr p) 0))
+                 (= (bytevector-u8-ref (vector-ref v 1) 3) 4)
+                 (= (char->integer (vector-ref v 3)) #x10400))
+            (loop (- n 1) (cons n v)))))`, '<engines>', undefined, { heapBytes: 4096, stress: true }));
+});

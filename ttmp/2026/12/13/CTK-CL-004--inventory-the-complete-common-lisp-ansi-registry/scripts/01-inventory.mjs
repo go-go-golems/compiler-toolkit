@@ -30,7 +30,18 @@ const lists = readFileSync(join(import.meta.dirname, '05-reviewed-lists.txt'), '
 assert.equal(lists.length, 103); // inspected originals from the three CTK-CL-005 probes
 for (const name of lists) approved.add(name);
 assert.equal(approved.size, 146 + lists.length);
-const observe = x => typeof x === 'object' ? '(' + observe(x.car) + ',' + observe(x.cdr) + ')' : String(x);
+const text = readFileSync(join(import.meta.dirname, '06-reviewed-text.txt'), 'utf8').trim().split('\n');
+assert.equal(text.length, 186); // reviewed CTK-CL-006 originals
+for (const name of text) approved.add(name);
+assert.equal(approved.size, 146 + lists.length + text.length);
+// Use decimal scalar values for text, including whitespace and NUL, so each
+// result remains one wire token and cannot be confused with a symbol.
+function observe(x) {
+  if (typeof x !== 'object') return String(x);
+  if ('character' in x) return '#C' + x.character.codePointAt(0);
+  if ('string' in x) return '#S' + [...x.string].map(c => c.codePointAt(0)).join('.');
+  return '(' + observe(x.car) + ',' + observe(x.cdr) + ')';
+}
 const cwd = mkdtempSync(join(tmpdir(), 'ctk-cl-004-'));
 const lines = path => readFileSync(join(cwd, path), 'utf8').trimEnd().split('\n');
 const sbcl = (file, ...args) => execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit',
@@ -158,8 +169,8 @@ try {
   assert.deepEqual(checked, approved);
   assert.deepEqual(states, baseline.counts);
   for (const [name, group] of Object.entries(baseline.chapters)) assert.equal(chapters[name].total, group.registered);
-  assert.equal(statuses.verified, 232);
-  assert.equal(statuses['verified-with-helper'], 17);
+  assert.equal(statuses.verified, 408);
+  assert.equal(statuses['verified-with-helper'], 27);
   const summary = { revision: baseline.revision, registered: rows.length, states, origins, statuses,
     previous: old.size, classification: sorted(dimensions), helperNames: sorted(helperNames),
     originalBlockedHints: sorted(originalOnly), originalSingleHint: sorted(isolated), firstBlockers: sorted(diagnostics), blockedFeatureHints: sorted(cues), chapters };

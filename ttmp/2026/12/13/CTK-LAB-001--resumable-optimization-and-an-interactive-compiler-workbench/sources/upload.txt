@@ -1,0 +1,5 @@
+Cached tree found; checking for remote changes (a full resync may still be needed).
+Synchronizing cloud tree… 0s | 0 HTTP responses, 0 active requests
+Cloud tree synchronized. 3s | 5 HTTP responses
+OK: uploaded CTK-LAB-001 Resumable Optimization and the Compiler Workbench.pdf -> /ai/2026/12/13/CTK-LAB-001
+exit=0

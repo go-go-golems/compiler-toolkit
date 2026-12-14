@@ -1,6 +1,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
+import { ATOMIC } from './heap.ts';
 import { math } from './math.ts';
 import { FALSE, REAL, TRUE, WORD, word } from './values.ts';
 
@@ -9,7 +10,7 @@ const binary = new Map([['+', 'add'], ['-', 'sub'], ['*', 'mul'], ['/', 'div'], 
 const rounding = new Map([['floor', 'floor'], ['ceiling', 'ceil'], ['round', 'nearest'], ['truncate', 'trunc']]);
 
 export function box(b: AnyBuilder, alloc: number, v: V) {
-  const address = b.call(b['i32.const'](WORD), { func: alloc, ty: 'i32' });
+  const address = b.call(b['i32.const'](WORD), b['i32.const'](ATOMIC), { func: alloc, ty: 'i32' });
   b['f64.store'](address, v, word(0));
   return b['i64.or'](b['i64.extend_i32_u'](address), b['i64.const'](REAL));
 }

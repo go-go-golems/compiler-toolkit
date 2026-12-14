@@ -1,3 +1,4 @@
+import { ATOMIC, INDEXED } from './heap.ts';
 import { character, type Objects } from './objects.ts';
 import { parseNumber } from './numeric-syntax.ts';
 import { isDot, type Datum } from './reader.ts';
@@ -39,7 +40,7 @@ export function datum(o: Objects, root: Datum): bigint {
     }
     if (d.vector) {
       const bytes = d.vector === 'bytevector', n = d.items.length;
-      const at = o.allocate(WORD + n * (bytes ? 1 : WORD));
+      const at = o.allocate(WORD + n * (bytes ? 1 : WORD), bytes ? ATOMIC : INDEXED);
       const ref = remember((bytes ? BYTES : VECTOR) | BigInt(at) | TRUE);
       o.view.setUint32(at, n, true);
       d.items.forEach((item, i) => {

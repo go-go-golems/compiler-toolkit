@@ -22,6 +22,10 @@ When can a compiler omit a cycle check without dropping or inventing a solution?
 
 Start with [Compiling relational goals with safe specialization](./design-doc/01-compiling-relational-goals-with-safe-specialization.md). The [implemented compiler](../../../../../apps/minikanren/README.md) expands nonrecursive relations and specializes finite-tree unification. [Gate r5588](sources/gate-r5588.txt) passed 23 tests in each check mode on x64 and arm64, including comparisons with 14 hosted miniKanren cases. The open-tail control identifies queries where specialization leaves all dynamic checks in place.
 
+## On-call rotation
+
+[The three-week compiler example](../../../../../apps/minikanren/examples/roster.ts) uses a shared index for each of three physical fact tables. The [complete comparison](sources/roster.csv) covers one, two and three weeks. The largest horizon has 23,808 feasible rosters. Both CTK plans matched [Racket and direct enumeration](scripts/07-roster-reference.py). The [expanded local Gate run](sources/roster-gate.txt) passed 31 checks per mode and typechecking.
+
 ## Parent research program
 
 [CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)

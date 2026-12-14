@@ -421,3 +421,24 @@ Read `examples/roster.ts` with `test/roster.test.ts` and compare the generated R
 ### Technical details
 
 The two- and three-week plans have 54 and 82 instructions. Full scans examined 6,250,875 and 27,942,936 candidate rows respectively. The indexed versions examined 158,131 and 528,979 rows.
+
+## Step 9 — Handoff for integration
+
+`e9771a7` contains the roster builder, complete corpus comparison and measured candidate counts. The app guide now explains indexing and supplies the regeneration commands. I checked the README and ticket index links and verified `docmgr doctor --ticket CTK-MK-001`.
+
+### Prompt Context
+
+See Step 6. This milestone records the implementation and results for the parent report.
+
+### Evidence and commits
+
+- `a10fcde` added indexed physical relation calls. `e9771a7` added the scheduling workload.
+- The local Gate receipt and benchmark counters are under `sources/roster-gate.txt` and `sources/roster.csv`.
+
+### Noteworthy decisions or failures
+
+The row reduction factor concerns candidate work only. It should not be reported as a throughput measurement. The declared relation domain is a finite ordered bag of atomic tuples.
+
+### Remaining requirements and next action
+
+The parent integration owns the 31-per-mode minimum, combined Gate evidence and vault report.

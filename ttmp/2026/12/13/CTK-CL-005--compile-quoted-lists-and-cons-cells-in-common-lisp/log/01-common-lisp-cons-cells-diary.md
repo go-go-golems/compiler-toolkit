@@ -219,3 +219,51 @@ Read the report, then inspect scripts/01-transitions.py and sources/summary.json
 ### Technical details
 
 Branch ctk-cl/inventory, base 5490a1b. Both temporary links are removed. The older untracked CTK-CL-003 receipts remain untouched. The only new live receipt is CTK-CL-005/sources/checkpoint.txt in tmux session ctk-cl5-checkpoint.
+
+## Step 5. Close the ticket against the merged inventory and distributed receipts
+
+PR #112 merged at 5b1d2ad. The final receipts landed in #113 at 1f9552a. All tasks were checked before integration, but the ticket status was still active.
+
+### Prompt Context
+
+“merge all PRs as they go and you think is reasonable”
+
+### What I did
+
+Checked the merged name-by-name ledger, the edition of the report in go-go-parc and the final app results. Updated the ticket status and links.
+
+### Why
+
+Preserve the original baseline as well as the expanded result.
+
+### What worked
+
+The 232 verified originals and 17 helper-assisted matches are disjoint. Another printed form compiled without sufficient source evidence. The remaining 21,579 names have classified refusals.
+
+### What didn't work
+
+The status field still read active after the last checked task. Closed it with docmgr. No tests failed in r5659 or r5668.
+
+### What I learned
+
+The extra three workspace fixtures exercise gaps in upstream syntax observations and do not contribute to the ANSI total.
+
+### What was tricky to build
+
+CTK-CL-004 and CTK-CL-005 describe successive revisions. Never sum their verified counts.
+
+### What warrants a second pair of eyes
+
+A macro-generated acceptance without original source evidence remains separate.
+
+### What should be done in the future
+
+Future work can use the per-operation HyperSpec index to choose the next language feature.
+
+### Code review instructions
+
+Read CTK-COVERAGE-001/sources/cl-reference.md and cl-r5668.txt. The 88-case run r5659 is preserved in CTK-CL-005.
+
+### Technical details
+
+The go-go-parc reports were published in 2f708b4 and fcece53 with final checkpoint details in 94c137f. The final x64 and AArch64 checkpoint reported 91 passing tests per mode on each host, with 17 of 17 scheduled items passing.

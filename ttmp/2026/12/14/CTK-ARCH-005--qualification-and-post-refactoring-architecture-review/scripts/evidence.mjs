@@ -8,7 +8,8 @@ const f = await forward(deployment(await loadConfig(root),toolIn(root)));
 try {
  const c = await connect(f.path);
  try {
-  for(const id of ['r6620','r6700','r6702']) {
+  const ids = process.argv.slice(2);
+  for(const id of ids.length ? ids : ['r6620','r6700','r6702']) {
     const records = await c.records(id);
     if (!records) throw Error('No records '+id);
     for(const r of records.filter(r=>r.suite==='test/apps/js'||r.suite==='stress/js-gc')) {

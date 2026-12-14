@@ -28,9 +28,11 @@ WhenToUse: "During design, implementation and qualification."
 
 [Read the implementation guide](design-doc/01-close-the-gate-failures-and-review-the-compiler-core.md) · [Tasks](tasks.md) · [Diary](log/01-investigation-diary.md) · [Changelog](changelog.md)
 
-## Baseline
+## Results
 
-The guide targets merged main `a2ec1af`. Implementation and qualification remain open. The minimum shortfall is 35 per host. The isolated differences are 207 and 205. The native GC failure was a timeout. A cause for either issue remains to be established.
+Start with the [post-refactoring review](reference/01-post-refactoring-audit-and-qualification-results.md) and [six-compiler checkpoint](sources/clients.log). The three private workspaces are implemented. The HM [slot allocator](../../../../../apps/hm/examples/allocate.ts) exercises all three compilers on the same program.
+
+Two defects were reproduced and fixed. `34cd031` lets the test lister deliver buffered output and `1f9014f` preserves stage identity when a computation changes. [The manifest evidence](sources/diff.txt) accounts for the missing cases. The unchanged [GC stress suite](sources/stress.log) passed on both hosts after the original timeout.
 
 ## Evidence
 

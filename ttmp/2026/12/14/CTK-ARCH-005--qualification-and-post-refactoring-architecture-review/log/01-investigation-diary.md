@@ -230,3 +230,51 @@ Read the regression in packages/toolkit/test/definitions.test.ts and compare sou
 ### Technical details
 
 The edited node releases its cached value and assignment through the existing invalidate method. Its version advances on the next computation. Unrelated cached outputs remain valid.
+
+## Step 5 — Qualify all clients and close the three implementation tickets
+
+The three implementations now cooperate on an optional compiler stage that produces executable HM bytecode. The integration is in the HM application as a development example. It does not extend the toolkit runtime.
+
+### Prompt Context
+
+Continuation of Step 4. Use the new compilers together and record the execution evidence.
+
+### What I did
+
+The audit reproducers and traces landed in `e4ebb30`. Recorded the match study in `0812393`, added the allocator in `b106e37` and fixed conditional tail calls in `f0854cd`. Updated the gate fixture and counts. Submitted the narrowed checkpoint r6809. Closed the three application tickets with their evidence in `5c3b197`.
+
+### Why
+
+This example requires an exhaustive match over a real instruction set, recursive control-flow facts and a storage transformation that must preserve behavior. It can fail in each compiler independently.
+
+### What worked
+
+The final focused checkpoint passed all 130 items in 71 seconds. Counts on each architecture in each mode were HM 33, Datalog 20, match 15, miniKanren 51, EVM 27 and Halide 18. The x64 toolkit passed 86 per mode. Gate passed 286 with five skips. TypeScript passed for the toolkit, three new apps and Gate. The earlier r6789 passed 126 stress cases per host including all three in gc-native-3.
+
+### What didn't work
+
+The HM implementation diary records the TypeScript union narrowing issue and the failing branch-continuation regression. No failures occurred in r6809. `npm run -s gate -- log r6806 --job j6807 --tail 10` reported `j6807 is not a job of r6806: log shows the jobs whose outcomes r6806 has (j6785, j6786)` while j6807 was still running. Used the live host report to inspect progress.
+
+### What I learned
+
+An earlier qualification r6549 also had the same prefix on both hosts. Updated CTK-ARCH-004 with the actual r6620 rerun and filename evidence. Each missing item is a checks-on file.
+
+### What was tricky to build
+
+The workload has forward intra-procedure branches. A bind cannot overwrite another live local, even if its own destination will never be read. Including only live destinations would be unsound.
+
+### What warrants a second pair of eyes
+
+The optional analysis is defined only on freshly converted, single-assignment frame slots. The full PR event was not requested. The original architecture and current integration have separate verdicts.
+
+### What should be done in the future
+
+Keep the strategy comparisons alongside any proposed changes to default policies.
+
+### Code review instructions
+
+Read apps/hm/examples/allocate.ts with apps/hm/test/slots.test.ts. Check sources/clients.log and the implementation diaries in the individual tickets.
+
+### Technical details
+
+`npm run -s gate -- checkpoint --no-supersede --base 037f749 --suites test/apps/hm,typecheck/apps/hm,test/apps/datalog,typecheck/apps/datalog,test/apps/match,typecheck/apps/match,test/tools/gate,typecheck/tools/gate,test/packages/toolkit,typecheck/packages/toolkit,test/apps/minikanren,test/apps/evm,test/apps/halide`. The two detached worktrees were removed after reversing the experiment and checking the copies with cmp.

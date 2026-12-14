@@ -87,6 +87,8 @@
 
 (defun ctk-value (x)
   (cond ((consp x) (format nil "(~a,~a)" (ctk-value (car x)) (ctk-value (cdr x))))
+        ((characterp x) (format nil "#C~d" (char-code x)))
+        ((stringp x) (format nil "#S~{~d~^.~}" (map 'list #'char-code x)))
         ((or (integerp x) (symbolp x)) (prin1-to-string x))
         (t (error "Unexpected oracle result ~s" x))))
 

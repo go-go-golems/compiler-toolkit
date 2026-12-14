@@ -1,0 +1,41 @@
+{
+  "transitions": {
+    "blocked -> blocked": 21393,
+    "verified -> verified": 232,
+    "blocked -> verified": 176,
+    "verified-with-helper -> verified-with-helper": 17,
+    "blocked -> verified-with-helper": 10,
+    "compiled -> compiled": 1
+  },
+  "newDirectByChapter": {
+    "strings": 95,
+    "characters": 63,
+    "sequences": 14,
+    "numbers": 2,
+    "data-and-control-flow": 1,
+    "cons": 1
+  },
+  "newAssistedByChapter": {
+    "data-and-control-flow": 9,
+    "strings": 1
+  },
+  "firstBlockerBefore": {
+    "reader:string": 88,
+    "reader:character": 88,
+    "call:sequences": 4,
+    "call:other": 3,
+    "call:strings": 3
+  },
+  "isolatedTextOriginals": {
+    "blocked": 212,
+    "verified": 136
+  },
+  "remainingIsolatedBlockers": {
+    "call:other": 198,
+    "syntax:other": 6,
+    "reader:other": 3,
+    "reader:package": 2,
+    "variable:other": 2,
+    "reader:dispatch": 1
+  }
+}

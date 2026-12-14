@@ -16,7 +16,7 @@ compiled.decode(machine.invoke('run', compiled.encode(9n)));
 // { values: [9n, 10n, 'NIL', 10n], specials: {} }
 ```
 
-The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers and quoted atoms and nested or dotted lists. Names fold to uppercase. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
+The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers, quoted atoms, nested or dotted lists, characters and string literals. Names fold to uppercase. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
 
 | Area | Supported source |
 |---|---|
@@ -28,11 +28,34 @@ The source reader accepts trusted single-package input, semicolon comments, pare
 | Variables | `let`, `let*`, `setq`, `setf`, `incf` and `decf` on ordinary variable places. A declared special uses its dynamic binding. Other variables are lexical. |
 | Transfers | Direct calls, `block`, `return`, `return-from`, `catch` and `throw` with literal symbol tags, and `unwind-protect` |
 
-Arguments supplied by the host are integers. Every integer and arithmetic intermediate must fit signed 63 bits. Even source words denote integers. Odd words distinguish interned symbols and cons cells using the second low bit. The decoder returns integers as bigint and symbols as uppercase strings, including `'NIL'` and `':OK'`. Only NIL is false. Ordinary operands take a primary value, substituting NIL if the producer returned no values. The final form of a sequence can return any supported count. Every transfer must have a live destination. Use distinct parameters that are disjoint from declared specials. Reader macros, package qualifiers, declarations, general macros, strings and destructive changes to cells are outside this subset.
+Arguments supplied by the host are integers. Every integer and arithmetic intermediate must fit signed 63 bits. Even source words denote integers. Odd words distinguish interned symbols, cons cells, characters and strings by tag. The decoder returns integers as bigint and symbols as uppercase strings, including `'NIL'` and `':OK'`. Only NIL is false. Ordinary operands take a primary value, substituting NIL if the producer returned no values. The final form of a sequence can return any supported count. Every transfer must have a live destination. Use distinct parameters that are disjoint from declared specials. User-defined reader macros, package qualifiers, declarations, general macros and destructive changes to cons cells are outside this subset.
+
+## Characters and strings
+
+The [text example](examples/text.lisp) constructs a fresh string, changes a character, then compares the result with a copy. Character syntax includes single scalar values such as `#\x`, `#\;` and `#\🦉` and the names Space, Newline, Linefeed, Tab, Return, Page, Backspace and Rubout. In string literals a backslash quotes the next character literally. Newlines may occur inside the quotes. String indices count Unicode scalars.
+
+```ts
+const text = compileSource(String.raw`(values 'a #\a "a" (string/= "aBc" "abc"))`);
+const instance = instantiate(text.program);
+const output = instance.invoke('run', []);
+text.decode(output, instance.mem0().dv).values;
+// ['A', { character: 'a' }, { string: 'a' }, 1n]
+```
+
+| Operation | Supported domain |
+| --- | --- |
+| Character predicates and conversions | `characterp`, `character` on character designators, `code-char`, `char-code`, `char-int`, `digit-char` and `digit-char-p` with radix 2 through 36 |
+| ASCII classification and case | `alpha-char-p`, `alphanumericp`, `graphic-char-p`, `standard-char-p`, `upper-case-p`, `lower-case-p`, `both-case-p`, `char-upcase`, `char-downcase` |
+| Strings | `stringp`, `simple-string-p`, `string` on strings, symbols and characters, `symbol-name`, `make-string` with `:initial-element` and character `:element-type` declarations, `char` and `schar`, including `setf` on fresh strings |
+| Sequences | `length`, `reverse`, `copy-seq` and `subseq` on strings and proper lists |
+| ASCII transformations | `string-upcase`, `string-downcase`, `string-capitalize` with optional `:start` and `:end` |
+| Relations | Both `char` and `string` support the suffixes `=`, `/=`, `<`, `<=`, `>`, `>=` and the ASCII case-insensitive variants `-equal`, `-not-equal`, `-lessp`, `-not-greaterp`, `-greaterp` and `-not-lessp` |
+
+Character comparisons take one or more arguments. String comparisons take two string designators and optional `:start1`, `:end1`, `:start2` and `:end2`. End bounds are exclusive and NIL means the length. A successful string ordering or inequality predicate returns the index in the first string. `equal` compares string contents, `equalp` ignores ASCII case and default `tree-equal` uses `eql` on leaves. Use valid scalar codes, argument types and index ranges. Initialize character positions before reading them. This profile provides simple strings with a fixed length. Literal and symbol-name storage is read-only. The host supplies integer arguments and observes strings as objects with a `string` field and characters as objects with a `character` field.
 
 ## Observing list results
 
-Pass the memory view after invocation if a result or special contains a pair. The decoder copies the cells, preserving sharing across one observation. Decode before the next invocation resets the allocation pointer.
+Pass the memory view after invocation if a result or special contains a pair or string. The decoder copies the cells, preserving sharing across one observation. Decode before the next invocation resets the allocation pointer.
 
 ```ts
 const lists = compileSource("(let ((x '(a . b))) (values x (cons 1 x)))");
@@ -43,7 +66,7 @@ const { values } = lists.decode(raw, vm.mem0().dv);
 // The second cell's cdr is the first cell.
 ```
 
-Quoted lists live beyond the first memory page. New cells occupy two words each after the literal image. Calls may return shared tails, and every execution of `cons` allocates a distinct pair. In this subset `eq` and `eql` compare identity, while `equal`, `equalp` and default `tree-equal` compare recursively. `car` and `cdr` accept pairs and NIL. `length`, `reverse`, `endp` and all but the final argument to `append` require proper lists. A final `append` argument can be any supported value. `copy-list` preserves a dotted tail. Recursion, including list traversals, must fit the shadow stack. The [pairs example](examples/pairs.lisp) projects results into scalars for native hosts.
+Quoted lists live beyond the first memory page. New cells occupy two words each after the literal image. Calls may return shared tails, and every execution of `cons` allocates a distinct pair. In this subset `eq` and `eql` compare identity, while `equal`, `equalp` and default `tree-equal` compare recursively. `car` and `cdr` accept pairs and NIL. For list arguments, `length`, `reverse`, `endp` and all but the final argument to `append` require proper lists. A final `append` argument can be any supported value. `copy-list` preserves a dotted tail. Recursion, including list traversals, must fit the shadow stack. The [pairs example](examples/pairs.lisp) projects results into scalars for native hosts.
 
 The [source ticket](../../ttmp/2026/12/13/CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/index.md) documents the representation, control tests and evidence. The regular workspace tests require a Linux x86-64 or AArch64 host with a C compiler for the native check.
 

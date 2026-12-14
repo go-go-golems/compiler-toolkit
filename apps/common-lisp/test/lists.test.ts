@@ -68,7 +68,7 @@ test('identity survives decoding and each invocation starts at the same allocati
     const raw = vm.invoke('run', app.encode(n));
     const [x, y, z] = app.decode(raw, vm.mem0().dv).values;
     assert.deepEqual(x, pair(n));
-    assert.ok(typeof y === 'object');
+    assert.ok(typeof y === 'object' && 'cdr' in y);
     assert.equal(y.cdr, x);
     assert.notEqual(z, x);
   }

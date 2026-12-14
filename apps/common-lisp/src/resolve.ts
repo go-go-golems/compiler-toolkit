@@ -1,3 +1,4 @@
+import { textForm } from './text-forms.ts';
 import { listRoutine, selector } from './lists.ts';
 import { Atoms } from './atoms.ts';
 import { fail, list, read, symbol } from './read.ts';
@@ -83,6 +84,8 @@ export function resolve(text: string, file: string, entry: string) {
     const arity = (min: number, max = min) => {
       if (args.length < min || args.length > max) fail(d, 'wrong argument count for ' + op);
     };
+    const text = textForm(op, d, args, arity, operands, primary);
+    if (text) return text;
     const path = selector(op);
     if (path) {
       arity(1);
@@ -118,7 +121,12 @@ export function resolve(text: string, file: string, entry: string) {
       case 'TREE-EQUAL':
       case 'EQUALP':
         arity(2);
-        return operands(args, ([x, y]) => ['call', routine('EQUAL'), x, y]);
+        return operands(args, ([x, y]) => ['call', routine(op), x, y]);
+      case 'COPY-SEQ':
+      case 'SUBSEQ':
+        arity(op === 'COPY-SEQ' ? 1 : 2, op === 'COPY-SEQ' ? 1 : 3);
+        return operands(args, ([x, start = 0n, end = atoms.nil]) => primary(['text', 'STRINGP', x], flag =>
+          ['if', ['=', flag, atoms.nil], ['call', routine('SUBSEQ'), x, start, end], ['text', 'SUBSEQ', x, start, end]]));
       case 'COPY-LIST':
       case 'REVERSE':
       case 'LENGTH':
@@ -173,8 +181,13 @@ export function resolve(text: string, file: string, entry: string) {
       case 'SETF': {
         if (args.length % 2) fail(d, 'expected variable and value pairs');
         const forms: Form[] = [];
-        for (let i = 0; i < args.length; i += 2)
-          forms.push(primary(expr(args[i + 1]), x => ['setq', variable(args[i]), x]));
+        for (let i = 0; i < args.length; i += 2) {
+          const place = args[i].value;
+          if (op === 'SETF' && Array.isArray(place) && place.length === 3 &&
+              (place[0].value === 'CHAR' || place[0].value === 'SCHAR'))
+            forms.push(operands([place[1], place[2], args[i + 1]], xs => ['text', 'SET-CHAR', ...xs]));
+          else forms.push(primary(expr(args[i + 1]), x => ['setq', variable(args[i]), x]));
+        }
         return sequence(forms, empty);
       }
       case 'INCF':

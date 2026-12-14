@@ -1,3 +1,4 @@
+import { graphSnapshot } from '@go-go-golems/ctk-workbench';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { casesFrom, compile, compiler, CompileError, evaluate, observeDecisions, PIPELINES, projectFrom } from '@go-go-golems/ctk-typed/browser';
 import type { Project } from '@go-go-golems/ctk-typed/browser';
@@ -84,7 +85,7 @@ export function typedAdapter(): CompilerAdapter {
         build = () => nativeOutput(graph, trace, experiment, files);
         const functions = r0.fns.map(f => ({ name: f.name, size: f.size }));
         return {
-          ok: true, diagnostics: [], trace, functions, files: paths, ms: performance.now() - start,
+          ok: true, graph: graphSnapshot(graph), diagnostics: [], trace, functions, files: paths, ms: performance.now() - start,
           stats: { lines: project.files.reduce((n, f) => n + f.lines, 0), files: project.files.length, functions: functions.length },
         };
       } catch (e) {

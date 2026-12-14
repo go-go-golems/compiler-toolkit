@@ -96,3 +96,53 @@ The cloud upload succeeded. Physical synchronization was not checked. No product
 ### Remaining requirements and next action
 
 Begin with Typed and JS, then add language and research endpoints as their declarations become available. See [tasks](../tasks.md) for the planned implementation.
+
+## Step 3 — Send passive stage evidence to the existing Lab and edit Mid passes
+
+I followed the new public stage handles into the compiler workers, then used a real JavaScript function to test changing an individual Mid occurrence while its training profile stayed available.
+
+### Prompt Context
+
+> Ok, impement, parallelize if you want, and have the agents commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+The user requested dynamic docs on composable components and asked to keep inspection separate from computation.
+
+### What I did
+
+Added graphSnapshot next to the worker protocol and a Graph view with input lists, output labels, cumulative counts and expandable help. Typed and JS publish the graph before and after a target is requested. A thrown compile clears the old output. The existing pin and comparison paths already separate different run IDs.
+
+### Why
+
+Keeping the graph and all doc callbacks in the worker makes it possible to inspect a declaration without evaluating a node. A separate recipe for each page would duplicate compiler declarations.
+
+### What worked
+
+Gate `r6336` passed 50 items on `5e9f6547775ebe32`. Typed image demand moved the count from zero to one. Disabling `mid/function/initial-gvn` removed that occurrence from the actual JS trace and preserved the training profile.
+
+### What didn't work
+
+The original pass list had no way to express an enabled conditional pass with no executions. Added `skipped` so the view can distinguish it from a deliberate disable. No Gate failure in this step.
+
+### What I learned
+
+The JS source policy and the Mid inliner each have a threshold. They need distinct option names in a saved project.
+
+### What was tricky to build
+
+The tracer records per-function boundaries. An observer is called after a Mid pass. Associate only trace records appended for that invocation with its structural slot. Missing evidence must remain absent.
+
+### What warrants a second pair of eyes
+
+Review the status of conditional cleanup passes and the meaning of graph counts after reusing an editor session.
+
+### What should be done in the future
+
+Add the five language examples through the same protocol, then qualify the standalone pages and saved projects.
+
+### Code review instructions
+
+Read `packages/workbench/src/graph.ts`, `page/lab.ts`, `apps/workbench/src/js/pipeline.ts` and the Typed and JS worker tests.
+
+### Technical details
+
+`npm run -s gate -- test --base 207a9bd --suites test/apps/workbench,typecheck/apps/workbench,test/packages/workbench,typecheck/packages/workbench,test/packages/toolkit --detach`. The verdict is in `sources/r6336.txt`.

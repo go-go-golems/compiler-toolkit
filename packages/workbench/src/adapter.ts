@@ -7,6 +7,7 @@
 // are made when a view asks for one, with their own trace (the backend's stages).
 
 import type { CompileSpec } from './project.ts';
+import type { GraphSnapshot } from './graph.ts';
 import type { Experiment } from './experiment.ts';
 
 /** which value something is, across the snapshots of one compile (never between compiles) */
@@ -95,6 +96,7 @@ export interface TargetInfo {
 }
 
 export interface CompileSummary {
+  graph?: GraphSnapshot;
   ok: boolean;
   ms: number;
   diagnostics: Diagnostic[];
@@ -134,6 +136,7 @@ export interface CodeLine {
 }
 
 export interface OutputResult {
+  graph?: GraphSnapshot;
   experiment?: Experiment;
   target: string;
   /** the listing: Wasm text, or assembly */

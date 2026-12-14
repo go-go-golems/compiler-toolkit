@@ -1,3 +1,4 @@
+import { graphSnapshot } from '@go-go-golems/ctk-workbench';
 // The worker keeps the live Ign graph for inspection. A native request adds the whole-program pipeline to this revision.
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { compileModules, compileSource, FrontEndError, HostRuntime, jumpTarget, ModuleSession, printInstr, translate, verifyFunction } from '@go-go-golems/ctk-js/browser';
@@ -102,7 +103,7 @@ export function jsAdapter(): CompilerAdapter {
         progress('reusing bytecode and Ign');
         const { positions } = compiled;
         build = report => prepare(hit.graph, Object.keys(hit.summary.trace.functions), positions, spec, report);
-        return { ...hit.summary, ms: performance.now() - start };
+        return { ...hit.summary, graph: graphSnapshot(hit.graph.graph), ms: performance.now() - start };
       }
       compiled = null;
       previous = undefined;
@@ -146,12 +147,13 @@ export function jsAdapter(): CompilerAdapter {
       const paths = modules ? Object.keys(files) : [entry].filter(Boolean);
       const lines = paths.reduce((n, file) => n + (files[file]?.split('\n').length ?? 0), 0);
       const trace = tracer.result();
-      const summary = {
+      const summary: CompileSummary = {
         ok: !!compiled, diagnostics, functions, files: paths, trace,
         ms: performance.now() - start, stats: { lines, files: paths.length, functions: functions.length },
       };
       if (compiled && !modules) {
         const graph = inspection(compiled.module, Object.keys(trace.functions), positions);
+        summary.graph = graphSnapshot(graph.graph);
         previous = { entry, text: files[entry], mode: spec.options.mode, trace: traceKey, summary, graph };
         build = report => prepare(graph, Object.keys(trace.functions), positions, spec, report);
       }

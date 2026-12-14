@@ -1024,3 +1024,10 @@ svg.cfg .edge.dash path:first-child { stroke-dasharray: 4 3; }
 .lab-interval small { color: var(--ink-2); font-size: var(--fs-xs); }
 .source-links { flex-wrap: wrap; border-top: 1px solid var(--hair); }
 .source-links select { flex: 1; min-width: 0; }
+
+.graph-node {padding:.6rem 0; border-top:1px solid var(--line); overflow-wrap:anywhere}
+.graph-node summary {cursor:pointer}
+.graph-node summary small {float:right; opacity:.8}
+.graph-node summary span, .graph-node summary b {display:block; margin:.3rem 0 0 1rem; font-size:.9em}
+.graph-node summary span {opacity:.8}
+.graph-node pre {white-space:pre-wrap}

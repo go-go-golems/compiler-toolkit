@@ -1,4 +1,5 @@
 // A pass list edits project options. Selecting an occurrence only moves the existing IR comparison.
+import type { Help } from '@go-go-golems/compiler-toolkit';
 import type { FnStep } from '../adapter.ts';
 import type { PassOccurrence } from '../experiment.ts';
 import type { Workbench } from './app.ts';
@@ -13,7 +14,7 @@ export const labLayout: Layout = {
   title: 'Lab',
   about: 'Edit a pass, compare IR and follow decisions into native instructions',
   make: () => R([
-    T(['experiment', 'settings', 'projects', 'files'], 22),
+    T(['experiment', 'graph', 'settings', 'projects', 'files'], 22),
     C([T(['ir', 'cfg', 'passes'], 60), T(['output', 'run', 'console'], 40)], 54),
     C([T(['decisions', 'allocations', 'lineage'], 55), T(['source', 'editor', 'about'], 45)], 24),
   ]),
@@ -38,6 +39,50 @@ function passName(passes: PassOccurrence[], index: number): string {
   const name = passes[index].name;
   const same = passes.filter(p => p.name === name);
   return same.length === 1 ? name : `${name} · ${same.indexOf(passes[index]) + 1}`;
+}
+
+function documentation(help: Help): string {
+  return [help.summary, help.detail].filter(Boolean).map(s => `<p>${esc(s)}</p>`).join('') +
+    (help.examples ?? []).map(s => `<pre>${esc(s)}</pre>`).join('') +
+    (help.links ?? []).filter(l => /^https?:\/\//.test(l.href))
+      .map(l => `<a target="_blank" rel="noopener noreferrer" href="${esc(l.href)}">${esc(l.label)}</a>`).join(' ');
+}
+
+function graphView(wb: Workbench): View {
+  const S = wb.S;
+  const expanded = new Set<string>();
+  return {
+    title: 'Graph',
+    on: ['compile', 'output', 'project', 'settings', 'files', 'select'],
+    render(el) {
+      const graph = S.summary?.graph;
+      const target = wb.targets.find(t => t.id === S.target);
+      if (!graph) {
+        el.innerHTML = '<p class="lab-pad">Compile a project with a declared stage graph to inspect it here.</p>';
+        return;
+      }
+      const top = el.querySelector('.scroll')?.scrollTop ?? 0;
+      const rows = graph.stages.map((s, i) => {
+        const state = s.runs ? `${s.runs}×` : 'unrun';
+        const inputs = s.dependencies.length ? '← ' + s.dependencies.join(', ') : 'input';
+        return `<details class="graph-node" data-stage="${i}" ${expanded.has(s.name) ? 'open' : ''}>
+          <summary><strong>${esc(s.name)}</strong> <small>${s.assigned ? 'assigned · ' : ''}${state}</small>
+          <span>${esc(inputs)}</span>${s.label ? `<b>${esc(s.label)}</b>` : ''}</summary>
+          ${documentation(s.help) || '<p>No additional help for this stage.</p>'}</details>`;
+      });
+      el.innerHTML = `<div class="tabbody col"><div class="scroll lab-pad">
+        <h3>${esc(graph.name)}</h3>${documentation(graph.help)}
+        ${S.rev.stale ? '<p>Inputs changed. These counts belong to the last compile.</p>' : ''}
+        <p>${esc(target?.about ?? '')}</p>
+        <p class="note">Arrows list declared inputs. Counts are cumulative computations in this session. Expanding a stage only reads help.</p>
+        ${rows.join('')}</div></div>`;
+      el.querySelector('.scroll')!.scrollTop = top;
+      for (const node of el.querySelectorAll<HTMLDetailsElement>('details[data-stage]')) {
+        const name = graph.stages[Number(node.dataset.stage)].name;
+        node.ontoggle = () => { if (node.open) expanded.add(name); else expanded.delete(name); };
+      }
+    },
+  };
 }
 
 export function labViews(wb: Workbench): Record<string, View> {
@@ -187,5 +232,5 @@ export function labViews(wb: Workbench): Record<string, View> {
       });
     },
   };
-  return { experiment, decisions: decisionView(wb, selected, show), allocations: allocationView(wb) };
+  return { graph: graphView(wb), experiment, decisions: decisionView(wb, selected, show), allocations: allocationView(wb) };
 }

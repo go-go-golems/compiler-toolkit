@@ -760,3 +760,9 @@ The final CL checkpoint was `npm run -s gate -- checkpoint --base origin/main --
 ### Review and integration of the Scheme branch
 
 I pushed the corrected local evidence as `210442f` and updated #111 with its 82 cases per mode and the corrected r5672 submission. The local run passed 15/15. I verified that the reviewed head matched `210442f50f68dfbb52b3e63ecac05bed0eeceacc` and there were no unresolved current review findings. Merged as `05f5e6a` and fast-forwarded both main and the documentation branch. A repository query for open PRs returned an empty result after these merges. The subsequent documentation work records any delayed scheduler results separately.
+
+### Completed distributed receipts
+
+After `e4ff457` the CL r5668 checkpoint completed on tree `5119e9d689641575`. The earlier CL r5659 finished 17/17, with 88 tests per mode per host. The new 17/17 includes all 91 tests per mode on uu and bling plus successful typechecking. The CTK-CL-005 sources contain r5659.txt and CTK-COVERAGE-001 contains cl-r5668.txt. The original Chibi baseline r5559 and full implementation r5568 also passed on both hosts. CTK-SCHEME-004 now has its final integration task checked and both tickets have their receipts.
+
+`docmgr doctor --ticket CTK-SCHEME-004` reported `unknown topics value(s): frontend (3 docs)`. I registered this existing topic in ttmp/vocabulary.yaml with `docmgr vocab add --category topics --slug frontend --description 'Compiler frontends, source language semantics and translation to intermediate representations'`. Repeating the doctor command returned `All checks passed`.

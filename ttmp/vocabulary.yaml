@@ -13,6 +13,8 @@ topics:
       description: Continuous integration and gates
     - slug: js
       description: JavaScript compiler and runtimes
+    - slug: frontend
+      description: Compiler frontends, source language semantics and translation to intermediate representations
 docTypes:
     - slug: design-doc
       description: Structured rationale and architecture notes

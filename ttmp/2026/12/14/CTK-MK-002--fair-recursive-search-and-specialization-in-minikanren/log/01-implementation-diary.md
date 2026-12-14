@@ -201,3 +201,23 @@ Reproduce the reference outputs using Racket 8.10 and the pinned CTK-MK-001 coll
 ### Technical details
 
 The scheduler contains one executor shared by both strategies. Compiler-specific frames, suspended work and scan cursors live in the miniKanren app. SCC discovery, stage caching and monotone dataflow reuse the toolkit. No new public toolkit function or runtime dependency was needed.
+
+## Step 4 — Prepare a standalone pull request
+
+The user asked “open PRs”. I separated the integration changes so the two compilers can be reviewed independently against main.
+
+### Prompt Context
+
+The original implementation request is in Step 1. The publication request is “open PRs”.
+
+### Evidence and commits
+
+The miniKanren branch includes the 50-test minimum, recursive network timing script and measured search costs. The joint benchmark and its raw receipts live in the companion Halide ticket. The combined tree at `ab89e0e` passed checkpoint `r6080` with 1,028 items. The independent branch checkpoint is recorded on the PR.
+
+### Noteworthy decisions or failures
+
+The new main changes are confined to the JavaScript application. I retained the feature commits on their original base and checked the merge against main. No changes to the application implementation were needed.
+
+### Remaining requirements and next action
+
+Open the PR with its branch-specific verification and leave merging to a separate decision.

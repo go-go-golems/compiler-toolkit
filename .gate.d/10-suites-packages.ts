@@ -53,7 +53,7 @@ const TESTS: TestSpec[] = [
   { ws: 'apps/minikanren', expect: { 'checks-off': at(31), 'checks-on': at(31) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/egraph', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/common-lisp', expect: { 'checks-off': at(62), 'checks-on': at(62) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
-  { ws: 'apps/scheme', expect: { 'checks-off': at(83), 'checks-on': at(83) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
+  { ws: 'apps/scheme', expect: { 'checks-off': at(92), 'checks-on': at(92) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/jvm', expect: { 'checks-off': at(5), 'checks-on': at(5) } },
   { ws: 'packages/jvm', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
   { ws: 'apps/scx', expect: { 'checks-off': at(4), 'checks-on': at(4) }, inputs: { tools: ['node', 'cc'] } },

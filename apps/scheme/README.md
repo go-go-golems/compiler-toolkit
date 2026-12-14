@@ -59,7 +59,7 @@ console.log(app.run()); // 42
 | L2 | Each predicate is a literal, constant or binding read |
 | L3 | Call operators and all arguments are atomic |
 
-The stage graph caches a Core and its expression count at each boundary. Treat retrieved trees as read-only. They share original binding objects and closure layouts. Passes visit the main expression and every procedure body. L3 puts the operator and arguments in one group of fresh, nonrecursive bindings, evaluated from left to right before the call. In `(let ((x 1)) (cons x (begin (set! x 2) x)))`, the first read observes 1. Delaying that read until after the second argument would change the result from `(1 . 2)` to `(2 . 2)`.
+The stage graph caches a Core and its expression count at each boundary. Treat retrieved trees as read-only. They share original binding objects and closure layouts. Passes visit the main expression and every procedure body. L3 puts the operator and arguments in one group of fresh, nonrecursive bindings, evaluated from left to right before the call. It leaves an operator read in place when `planCalls` proves the binding always refers to the same lambda. This keeps direct calls and self-loop lowering available. In `(let ((x 1)) (cons x (begin (set! x 2) x)))`, the first read observes 1. Delaying that read until after the second argument would change the result from `(1 . 2)` to `(2 . 2)`.
 
 The [Nanopass tests](test/nanopass.test.ts) reject malformed intermediate forms and run the complete [pinned Chibi program](test/chibi/README.md) against the same ordered observations used by the direct route. Core expression counts include newly introduced names and binding reads. The tests report Mid values separately because those names need not generate instructions.
 

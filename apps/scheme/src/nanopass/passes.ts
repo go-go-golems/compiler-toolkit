@@ -1,3 +1,4 @@
+import { planCalls } from '../calls.ts';
 import type { Binding, Expr } from '../core.ts';
 import { atomic, verify } from './languages.ts';
 import type { Checked } from './languages.ts';
@@ -26,8 +27,16 @@ export function namePredicates(input: Checked<'L1'>) {
 }
 
 export function nameOperands(input: Checked<'L2'>) {
+  // A temporary read of a known callee looks like an escape to call planning.
+  // Only the planner's immutable lambda bindings can safely be reread after the arguments.
+  const stable = new Set<Binding>();
+  for (const call of planCalls(input.core).targets.keys())
+    if (call.operator.kind === 'get') stable.add(call.operator.binding);
+
   return verify('L3', rewrite(input.core, (e, fresh) => {
     // Even an atomic read can observe a cell that a later operand writes.
+    if (e.kind === 'call' && e.operator.kind === 'get' && stable.has(e.operator.binding))
+      return freeze(e.args, fresh, args => ({ ...e, args }));
     if (e.kind === 'call') return freeze([e.operator, ...e.args], fresh, ([operator, ...args]) => ({ ...e, operator, args }));
     if (e.kind === 'primitive') return freeze(e.args, fresh, args => ({ ...e, args }));
     return e;

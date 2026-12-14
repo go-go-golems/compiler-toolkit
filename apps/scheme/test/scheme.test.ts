@@ -65,3 +65,18 @@ test('reader and expansion diagnostics locate invalid source', () => {
   assert.throws(() => compile('(remainder 1)'), /expects 2 operands/);
   assert.throws(() => compile('2147483648'), /signed 32-bit/);
 });
+
+test('syntax patterns preserve empty rows, fixed suffixes, wildcards and lexical literals', () => {
+  assert.equal(run(`(define-syntax rows
+    (syntax-rules () ((_ (x ...) ... last) (list (list x ...) ... last))))
+    (rows (1 2) () (3) 4)`), '((1 2) () (3) 4)');
+  assert.equal(run(`(define-syntax choose
+    (syntax-rules (tag) ((_ tag _) 'literal) ((_ a b) 'other)))
+    (list (choose tag 42) (let ((tag 0)) (choose tag 42)))`), '(literal other)');
+  assert.equal(run(`(define-syntax split
+    (syntax-rules () ((_ (x ... last . rest)) '(last rest x ...))))
+    (split (1 2 3 . four))`), '(3 four 1 2)');
+  assert.throws(() => compile(`(define-syntax zip
+    (syntax-rules () ((_ (x ...) (y ...)) (list (list x y) ...))))
+    (zip (1 2) (3))`), /inconsistent repetition lengths/);
+});

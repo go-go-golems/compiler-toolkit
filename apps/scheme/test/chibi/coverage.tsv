@@ -4,7 +4,7 @@ id	section	status	detail
 50.1	4.1	unsupported	quote expects 1 operands
 51.1	4.1	pass	-
 53.1	4.1	pass	-
-54.1	4.1	unsupported	macro expects 2 operands
+54.1	4.1	unsupported	no matching syntax rule
 55.1	4.1	pass	-
 56.1	4.1	pass	-
 57.1	4.1	pass	-
@@ -82,7 +82,7 @@ id	section	status	detail
 344.1	4.2	pass	-
 345.1	4.2	pass	-
 346.1	4.2	pass	-
-347.1	4.2	unsupported	macro expects 2 operands
+347.1	4.2	unsupported	no matching syntax rule
 349.1	4.2	pass	-
 351.1	4.2	pass	-
 354.1	4.2	pass	-
@@ -100,32 +100,32 @@ id	section	status	detail
 390.1	4.2	unsupported	unbound identifier case-lambda
 391.1	4.2	unsupported	unbound identifier case-lambda
 392.1	4.2	unsupported	unbound identifier case-lambda
-398.1	4.3	unsupported	unbound identifier let-syntax
-408.1	4.3	unsupported	unbound identifier let-syntax
-413.1	4.3	unsupported	unbound identifier letrec-syntax
-440.1	4.3	unsupported	misplaced define-syntax
-450.1	4.3	unsupported	misplaced define-syntax
-460.1	4.3	unsupported	misplaced define-syntax
-472.1	4.3	unsupported	expected one syntax-rules clause with no literals
-473.1	4.3	unsupported	expected one syntax-rules clause with no literals
-474.1	4.3	unsupported	expected one syntax-rules clause with no literals
-482.1	4.3	unsupported	expected one syntax-rules clause with no literals
-491.1	4.3	unsupported	expected one syntax-rules clause with no literals
-493.1	4.3	unsupported	expected one syntax-rules clause with no literals
-500.1	4.3	fail	expected _, got foo
-502.1	4.3	unsupported	expected an identifier
-514.1	4.3	unsupported	expected one syntax-rules clause with no literals
-523.1	4.3	unsupported	expected one syntax-rules clause with no literals
-536.1	4.3	unsupported	misplaced define
+398.1	4.3	pass	-
+408.1	4.3	pass	-
+413.1	4.3	pass	-
+440.1	4.3	pass	-
+450.1	4.3	pass	-
+460.1	4.3	pass	-
+472.1	4.3	pass	-
+473.1	4.3	pass	-
+474.1	4.3	pass	-
+482.1	4.3	unsupported	no matching syntax rule
+491.1	4.3	unsupported	no matching syntax rule
+493.1	4.3	unsupported	no matching syntax rule
+500.1	4.3	pass	-
+502.1	4.3	pass	-
+514.1	4.3	pass	-
+523.1	4.3	pass	-
+536.1	4.3	pass	-
 538.1	4.3	pass	-
-540.1	4.3	unsupported	unbound identifier let-syntax
-547.1	4.3	unsupported	misplaced define-syntax
-557.1	4.3	unsupported	misplaced define-syntax
-569.1	4.3	unsupported	unbound identifier let-syntax
-575.1	4.3	unsupported	unbound identifier bar399
-585.1	4.3	unsupported	unbound identifier let-syntax
-595.1	4.3	unsupported	expected one syntax-rules clause with no literals
-623.1	4.3	unsupported	unbound identifier let-syntax
+540.1	4.3	pass	-
+547.1	4.3	pass	-
+557.1	4.3	pass	-
+569.1	4.3	unsupported	expected a pattern and template
+575.1	4.3	pass	-
+585.1	4.3	pass	-
+595.1	4.3	pass	-
+623.1	4.3	pass	-
 636.1	5	pass	-
 638.1	5	pass	-
 640.1	5	pass	-
@@ -703,7 +703,7 @@ id	section	status	detail
 1505.1	6.8	unsupported	unbound identifier vector?
 1507.1	6.8	unsupported	unbound identifier vector-length
 1508.1	6.8	unsupported	unbound identifier vector-length
-1510.1	6.8	unsupported	macro expects 2 operands
+1510.1	6.8	unsupported	no matching syntax rule
 1512.1	6.8	unsupported	unbound identifier vector
 1514.1	6.8	unsupported	unbound identifier vector-ref
 1515.1	6.8	unsupported	unbound identifier vector-ref
@@ -988,8 +988,8 @@ id	section	status	detail
 2275.1	6.13	unsupported	unbound identifier read
 2276.1	6.13	unsupported	unbound identifier char->integer
 2285.1	6.13	unsupported	unbound identifier open-output-string
-2286.1	6.13	unsupported	macro expects 2 operands
-2287.1	6.13	unsupported	macro expects 2 operands
+2286.1	6.13	unsupported	no matching syntax rule
+2287.1	6.13	unsupported	no matching syntax rule
 2288.1	6.13	unsupported	unterminated string
 2289.1	6.13	unsupported	unbound identifier open-output-string
 2290.1	6.13	unsupported	unbound identifier open-output-string
@@ -1005,227 +1005,227 @@ id	section	status	detail
 2301.1	6.13	unsupported	unbound identifier open-output-string
 2302.1	6.13	unsupported	unbound identifier open-output-string
 2303.1	6.13	unsupported	unbound identifier open-output-string
-2341.1	6.13	unsupported	expected an identifier
-2341.2	6.13	unsupported	expected an identifier
-2342.1	6.13	unsupported	expected an identifier
-2342.2	6.13	unsupported	expected an identifier
-2343.1	6.13	unsupported	expected an identifier
-2343.2	6.13	unsupported	expected an identifier
-2344.1	6.13	unsupported	expected an identifier
-2344.2	6.13	unsupported	expected an identifier
-2345.1	6.13	unsupported	expected an identifier
-2345.2	6.13	unsupported	expected an identifier
-2346.1	6.13	unsupported	expected an identifier
-2346.2	6.13	unsupported	expected an identifier
-2348.1	6.13	unsupported	expected an identifier
-2348.2	6.13	unsupported	expected an identifier
-2349.1	6.13	unsupported	expected an identifier
-2349.2	6.13	unsupported	expected an identifier
-2350.1	6.13	unsupported	expected an identifier
-2350.2	6.13	unsupported	expected an identifier
-2351.1	6.13	unsupported	expected an identifier
-2351.2	6.13	unsupported	expected an identifier
-2353.1	6.13	unsupported	expected an identifier
-2353.2	6.13	unsupported	expected an identifier
-2354.1	6.13	unsupported	expected an identifier
-2354.2	6.13	unsupported	expected an identifier
-2355.1	6.13	unsupported	expected an identifier
-2355.2	6.13	unsupported	expected an identifier
-2356.1	6.13	unsupported	expected an identifier
-2356.2	6.13	unsupported	expected an identifier
-2357.1	6.13	unsupported	expected an identifier
-2357.2	6.13	unsupported	expected an identifier
-2358.1	6.13	unsupported	expected an identifier
-2358.2	6.13	unsupported	expected an identifier
-2360.1	6.13	unsupported	expected an identifier
-2360.2	6.13	unsupported	expected an identifier
-2361.1	6.13	unsupported	expected an identifier
-2361.2	6.13	unsupported	expected an identifier
-2362.1	6.13	unsupported	expected an identifier
-2362.2	6.13	unsupported	expected an identifier
-2363.1	6.13	unsupported	expected an identifier
-2363.2	6.13	unsupported	expected an identifier
-2364.1	6.13	unsupported	expected an identifier
-2364.2	6.13	unsupported	expected an identifier
-2365.1	6.13	unsupported	expected an identifier
-2365.2	6.13	unsupported	expected an identifier
-2366.1	6.13	unsupported	expected an identifier
-2366.2	6.13	unsupported	expected an identifier
-2367.1	6.13	unsupported	expected an identifier
-2367.2	6.13	unsupported	expected an identifier
-2368.1	6.13	unsupported	expected an identifier
-2368.2	6.13	unsupported	expected an identifier
-2369.1	6.13	unsupported	expected an identifier
-2369.2	6.13	unsupported	expected an identifier
-2371.1	6.13	unsupported	expected an identifier
-2371.2	6.13	unsupported	expected an identifier
-2372.1	6.13	unsupported	expected an identifier
-2372.2	6.13	unsupported	expected an identifier
-2373.1	6.13	unsupported	expected an identifier
-2373.2	6.13	unsupported	expected an identifier
-2374.1	6.13	unsupported	expected an identifier
-2374.2	6.13	unsupported	expected an identifier
-2375.1	6.13	unsupported	expected an identifier
-2375.2	6.13	unsupported	expected an identifier
-2376.1	6.13	unsupported	expected an identifier
-2376.2	6.13	unsupported	expected an identifier
-2377.1	6.13	unsupported	expected an identifier
-2377.2	6.13	unsupported	expected an identifier
-2378.1	6.13	unsupported	expected an identifier
-2378.2	6.13	unsupported	expected an identifier
-2379.1	6.13	unsupported	expected an identifier
-2379.2	6.13	unsupported	expected an identifier
-2381.1	6.13	unsupported	expected an identifier
-2381.2	6.13	unsupported	expected an identifier
-2382.1	6.13	unsupported	expected an identifier
-2382.2	6.13	unsupported	expected an identifier
-2383.1	6.13	unsupported	expected an identifier
-2383.2	6.13	unsupported	expected an identifier
-2384.1	6.13	unsupported	expected an identifier
-2384.2	6.13	unsupported	expected an identifier
-2385.1	6.13	unsupported	expected an identifier
-2385.2	6.13	unsupported	expected an identifier
-2386.1	6.13	unsupported	expected an identifier
-2386.2	6.13	unsupported	expected an identifier
-2387.1	6.13	unsupported	expected an identifier
-2387.2	6.13	unsupported	expected an identifier
-2389.1	6.13	unsupported	expected an identifier
-2389.2	6.13	unsupported	expected an identifier
-2390.1	6.13	unsupported	expected an identifier
-2390.2	6.13	unsupported	expected an identifier
-2391.1	6.13	unsupported	expected an identifier
-2391.2	6.13	unsupported	expected an identifier
-2392.1	6.13	unsupported	expected an identifier
-2392.2	6.13	unsupported	expected an identifier
-2393.1	6.13	unsupported	expected an identifier
-2393.2	6.13	unsupported	expected an identifier
-2394.1	6.13	unsupported	expected an identifier
-2394.2	6.13	unsupported	expected an identifier
-2395.1	6.13	unsupported	expected an identifier
-2395.2	6.13	unsupported	expected an identifier
-2396.1	6.13	unsupported	expected an identifier
-2396.2	6.13	unsupported	expected an identifier
-2397.1	6.13	unsupported	expected an identifier
-2397.2	6.13	unsupported	expected an identifier
-2398.1	6.13	unsupported	expected an identifier
-2398.2	6.13	unsupported	expected an identifier
-2399.1	6.13	unsupported	expected an identifier
-2399.2	6.13	unsupported	expected an identifier
-2400.1	6.13	unsupported	expected an identifier
-2400.2	6.13	unsupported	expected an identifier
-2401.1	6.13	unsupported	expected an identifier
-2401.2	6.13	unsupported	expected an identifier
-2403.1	6.13	unsupported	expected an identifier
-2403.2	6.13	unsupported	expected an identifier
-2404.1	6.13	unsupported	expected an identifier
-2404.2	6.13	unsupported	expected an identifier
-2405.1	6.13	unsupported	expected an identifier
-2405.2	6.13	unsupported	expected an identifier
-2406.1	6.13	unsupported	expected an identifier
-2406.2	6.13	unsupported	expected an identifier
-2407.1	6.13	unsupported	expected an identifier
-2407.2	6.13	unsupported	expected an identifier
-2408.1	6.13	unsupported	expected an identifier
-2408.2	6.13	unsupported	expected an identifier
-2410.1	6.13	unsupported	expected an identifier
-2410.2	6.13	unsupported	expected an identifier
-2412.1	6.13	unsupported	expected an identifier
-2412.2	6.13	unsupported	expected an identifier
-2416.1	6.13	unsupported	expected an identifier
-2416.2	6.13	unsupported	expected an identifier
-2417.1	6.13	unsupported	expected an identifier
-2417.2	6.13	unsupported	expected an identifier
-2418.1	6.13	unsupported	expected an identifier
-2418.2	6.13	unsupported	expected an identifier
-2419.1	6.13	unsupported	expected an identifier
-2419.2	6.13	unsupported	expected an identifier
-2424.1	6.13	unsupported	expected an identifier
-2424.2	6.13	unsupported	expected an identifier
-2425.1	6.13	unsupported	expected an identifier
-2425.2	6.13	unsupported	expected an identifier
-2426.1	6.13	unsupported	expected an identifier
-2426.2	6.13	unsupported	expected an identifier
-2427.1	6.13	unsupported	expected an identifier
-2427.2	6.13	unsupported	expected an identifier
-2428.1	6.13	unsupported	expected an identifier
-2428.2	6.13	unsupported	expected an identifier
-2429.1	6.13	unsupported	expected an identifier
-2429.2	6.13	unsupported	expected an identifier
-2430.1	6.13	unsupported	expected an identifier
-2430.2	6.13	unsupported	expected an identifier
-2431.1	6.13	unsupported	expected an identifier
-2431.2	6.13	unsupported	expected an identifier
-2432.1	6.13	unsupported	expected an identifier
-2432.2	6.13	unsupported	expected an identifier
-2433.1	6.13	unsupported	expected an identifier
-2433.2	6.13	unsupported	expected an identifier
-2434.1	6.13	unsupported	expected an identifier
-2434.2	6.13	unsupported	expected an identifier
-2435.1	6.13	unsupported	expected an identifier
-2435.2	6.13	unsupported	expected an identifier
-2436.1	6.13	unsupported	expected an identifier
-2436.2	6.13	unsupported	expected an identifier
-2437.1	6.13	unsupported	expected an identifier
-2437.2	6.13	unsupported	expected an identifier
-2438.1	6.13	unsupported	expected an identifier
-2438.2	6.13	unsupported	expected an identifier
-2439.1	6.13	unsupported	expected an identifier
-2439.2	6.13	unsupported	expected an identifier
-2441.1	6.13	unsupported	expected an identifier
-2441.2	6.13	unsupported	expected an identifier
-2442.1	6.13	unsupported	expected an identifier
-2442.2	6.13	unsupported	expected an identifier
-2443.1	6.13	unsupported	expected an identifier
-2443.2	6.13	unsupported	expected an identifier
-2444.1	6.13	unsupported	expected an identifier
-2444.2	6.13	unsupported	expected an identifier
-2445.1	6.13	unsupported	expected an identifier
-2445.2	6.13	unsupported	expected an identifier
-2447.1	6.13	unsupported	expected an identifier
-2447.2	6.13	unsupported	expected an identifier
-2448.1	6.13	unsupported	expected an identifier
-2448.2	6.13	unsupported	expected an identifier
-2449.1	6.13	unsupported	expected an identifier
-2449.2	6.13	unsupported	expected an identifier
-2450.1	6.13	unsupported	expected an identifier
-2450.2	6.13	unsupported	expected an identifier
-2452.1	6.13	unsupported	expected an identifier
-2452.2	6.13	unsupported	expected an identifier
-2453.1	6.13	unsupported	expected an identifier
-2453.2	6.13	unsupported	expected an identifier
-2454.1	6.13	unsupported	expected an identifier
-2454.2	6.13	unsupported	expected an identifier
-2455.1	6.13	unsupported	expected an identifier
-2455.2	6.13	unsupported	expected an identifier
-2456.1	6.13	unsupported	expected an identifier
-2456.2	6.13	unsupported	expected an identifier
-2459.1	6.13	unsupported	expected an identifier
-2459.2	6.13	unsupported	expected an identifier
-2460.1	6.13	unsupported	expected an identifier
-2460.2	6.13	unsupported	expected an identifier
+2341.1	6.13	unsupported	unbound identifier read
+2341.2	6.13	unsupported	unbound identifier read
+2342.1	6.13	unsupported	unbound identifier read
+2342.2	6.13	unsupported	unbound identifier read
+2343.1	6.13	unsupported	unbound identifier read
+2343.2	6.13	unsupported	unbound identifier read
+2344.1	6.13	unsupported	unbound identifier read
+2344.2	6.13	unsupported	unbound identifier read
+2345.1	6.13	unsupported	unbound identifier read
+2345.2	6.13	unsupported	unbound identifier read
+2346.1	6.13	unsupported	unbound identifier read
+2346.2	6.13	unsupported	unbound identifier read
+2348.1	6.13	unsupported	unbound identifier read
+2348.2	6.13	unsupported	unbound identifier read
+2349.1	6.13	unsupported	unbound identifier read
+2349.2	6.13	unsupported	unbound identifier read
+2350.1	6.13	unsupported	unbound identifier read
+2350.2	6.13	unsupported	unbound identifier read
+2351.1	6.13	unsupported	unbound identifier read
+2351.2	6.13	unsupported	unbound identifier read
+2353.1	6.13	unsupported	unbound identifier read
+2353.2	6.13	unsupported	unbound identifier read
+2354.1	6.13	unsupported	unbound identifier read
+2354.2	6.13	unsupported	unbound identifier read
+2355.1	6.13	unsupported	unbound identifier read
+2355.2	6.13	unsupported	unbound identifier read
+2356.1	6.13	unsupported	unbound identifier read
+2356.2	6.13	unsupported	unbound identifier read
+2357.1	6.13	unsupported	unbound identifier read
+2357.2	6.13	unsupported	unbound identifier read
+2358.1	6.13	unsupported	unbound identifier read
+2358.2	6.13	unsupported	unbound identifier read
+2360.1	6.13	unsupported	unbound identifier read
+2360.2	6.13	unsupported	unbound identifier read
+2361.1	6.13	unsupported	unbound identifier read
+2361.2	6.13	unsupported	unbound identifier read
+2362.1	6.13	unsupported	unbound identifier read
+2362.2	6.13	unsupported	unbound identifier read
+2363.1	6.13	unsupported	unbound identifier read
+2363.2	6.13	unsupported	unbound identifier read
+2364.1	6.13	unsupported	unbound identifier read
+2364.2	6.13	unsupported	unbound identifier read
+2365.1	6.13	unsupported	unbound identifier read
+2365.2	6.13	unsupported	unbound identifier read
+2366.1	6.13	unsupported	unbound identifier read
+2366.2	6.13	unsupported	unbound identifier read
+2367.1	6.13	unsupported	unbound identifier read
+2367.2	6.13	unsupported	unbound identifier read
+2368.1	6.13	unsupported	unbound identifier read
+2368.2	6.13	unsupported	unbound identifier read
+2369.1	6.13	unsupported	unbound identifier read
+2369.2	6.13	unsupported	unbound identifier read
+2371.1	6.13	unsupported	unbound identifier read
+2371.2	6.13	unsupported	unbound identifier read
+2372.1	6.13	unsupported	unbound identifier read
+2372.2	6.13	unsupported	unbound identifier read
+2373.1	6.13	unsupported	unbound identifier read
+2373.2	6.13	unsupported	unbound identifier read
+2374.1	6.13	unsupported	unbound identifier read
+2374.2	6.13	unsupported	unbound identifier read
+2375.1	6.13	unsupported	unbound identifier read
+2375.2	6.13	unsupported	unbound identifier read
+2376.1	6.13	unsupported	unbound identifier read
+2376.2	6.13	unsupported	unbound identifier read
+2377.1	6.13	unsupported	unbound identifier read
+2377.2	6.13	unsupported	unbound identifier read
+2378.1	6.13	unsupported	unbound identifier read
+2378.2	6.13	unsupported	unbound identifier read
+2379.1	6.13	unsupported	unbound identifier read
+2379.2	6.13	unsupported	unbound identifier read
+2381.1	6.13	unsupported	unbound identifier read
+2381.2	6.13	unsupported	unbound identifier read
+2382.1	6.13	unsupported	unbound identifier read
+2382.2	6.13	unsupported	unbound identifier read
+2383.1	6.13	unsupported	unbound identifier read
+2383.2	6.13	unsupported	unbound identifier read
+2384.1	6.13	unsupported	unbound identifier read
+2384.2	6.13	unsupported	unbound identifier read
+2385.1	6.13	unsupported	unbound identifier read
+2385.2	6.13	unsupported	unbound identifier read
+2386.1	6.13	unsupported	unbound identifier read
+2386.2	6.13	unsupported	unbound identifier read
+2387.1	6.13	unsupported	unbound identifier read
+2387.2	6.13	unsupported	unbound identifier read
+2389.1	6.13	unsupported	unbound identifier read
+2389.2	6.13	unsupported	unbound identifier read
+2390.1	6.13	unsupported	unbound identifier read
+2390.2	6.13	unsupported	unbound identifier read
+2391.1	6.13	unsupported	unbound identifier read
+2391.2	6.13	unsupported	unbound identifier read
+2392.1	6.13	unsupported	unbound identifier read
+2392.2	6.13	unsupported	unbound identifier read
+2393.1	6.13	unsupported	unbound identifier read
+2393.2	6.13	unsupported	unbound identifier read
+2394.1	6.13	unsupported	unbound identifier read
+2394.2	6.13	unsupported	unbound identifier read
+2395.1	6.13	unsupported	unbound identifier read
+2395.2	6.13	unsupported	unbound identifier read
+2396.1	6.13	unsupported	unbound identifier read
+2396.2	6.13	unsupported	unbound identifier read
+2397.1	6.13	unsupported	unbound identifier read
+2397.2	6.13	unsupported	unbound identifier read
+2398.1	6.13	unsupported	unbound identifier read
+2398.2	6.13	unsupported	unbound identifier read
+2399.1	6.13	unsupported	unbound identifier read
+2399.2	6.13	unsupported	unbound identifier read
+2400.1	6.13	unsupported	unbound identifier read
+2400.2	6.13	unsupported	unbound identifier read
+2401.1	6.13	unsupported	unbound identifier read
+2401.2	6.13	unsupported	unbound identifier read
+2403.1	6.13	unsupported	unbound identifier read
+2403.2	6.13	unsupported	unbound identifier read
+2404.1	6.13	unsupported	unbound identifier read
+2404.2	6.13	unsupported	unbound identifier read
+2405.1	6.13	unsupported	unbound identifier read
+2405.2	6.13	unsupported	unbound identifier read
+2406.1	6.13	unsupported	unbound identifier read
+2406.2	6.13	unsupported	unbound identifier read
+2407.1	6.13	unsupported	unbound identifier read
+2407.2	6.13	unsupported	unbound identifier read
+2408.1	6.13	unsupported	unbound identifier read
+2408.2	6.13	unsupported	unbound identifier read
+2410.1	6.13	unsupported	unbound identifier read
+2410.2	6.13	unsupported	unbound identifier read
+2412.1	6.13	unsupported	unbound identifier read
+2412.2	6.13	unsupported	unbound identifier read
+2416.1	6.13	unsupported	unbound identifier read
+2416.2	6.13	unsupported	unbound identifier read
+2417.1	6.13	unsupported	unbound identifier read
+2417.2	6.13	unsupported	unbound identifier read
+2418.1	6.13	unsupported	unbound identifier read
+2418.2	6.13	unsupported	unbound identifier read
+2419.1	6.13	unsupported	unbound identifier read
+2419.2	6.13	unsupported	unbound identifier read
+2424.1	6.13	unsupported	unbound identifier read
+2424.2	6.13	unsupported	unbound identifier read
+2425.1	6.13	unsupported	unbound identifier read
+2425.2	6.13	unsupported	unbound identifier read
+2426.1	6.13	unsupported	unbound identifier read
+2426.2	6.13	unsupported	unbound identifier read
+2427.1	6.13	unsupported	unbound identifier read
+2427.2	6.13	unsupported	unbound identifier read
+2428.1	6.13	unsupported	unbound identifier read
+2428.2	6.13	unsupported	unbound identifier read
+2429.1	6.13	unsupported	unbound identifier read
+2429.2	6.13	unsupported	unbound identifier read
+2430.1	6.13	unsupported	unbound identifier read
+2430.2	6.13	unsupported	unbound identifier read
+2431.1	6.13	unsupported	unbound identifier read
+2431.2	6.13	unsupported	unbound identifier read
+2432.1	6.13	unsupported	unbound identifier read
+2432.2	6.13	unsupported	unbound identifier read
+2433.1	6.13	unsupported	unbound identifier read
+2433.2	6.13	unsupported	unbound identifier read
+2434.1	6.13	unsupported	unbound identifier read
+2434.2	6.13	unsupported	unbound identifier read
+2435.1	6.13	unsupported	unbound identifier read
+2435.2	6.13	unsupported	unbound identifier read
+2436.1	6.13	unsupported	unbound identifier read
+2436.2	6.13	unsupported	unbound identifier read
+2437.1	6.13	unsupported	unbound identifier read
+2437.2	6.13	unsupported	unbound identifier read
+2438.1	6.13	unsupported	unbound identifier read
+2438.2	6.13	unsupported	unbound identifier read
+2439.1	6.13	unsupported	unbound identifier read
+2439.2	6.13	unsupported	unbound identifier read
+2441.1	6.13	unsupported	unbound identifier read
+2441.2	6.13	unsupported	unbound identifier read
+2442.1	6.13	unsupported	unbound identifier read
+2442.2	6.13	unsupported	unbound identifier read
+2443.1	6.13	unsupported	unbound identifier read
+2443.2	6.13	unsupported	unbound identifier read
+2444.1	6.13	unsupported	unbound identifier read
+2444.2	6.13	unsupported	unbound identifier read
+2445.1	6.13	unsupported	unbound identifier read
+2445.2	6.13	unsupported	unbound identifier read
+2447.1	6.13	unsupported	unbound identifier read
+2447.2	6.13	unsupported	unbound identifier read
+2448.1	6.13	unsupported	unbound identifier read
+2448.2	6.13	unsupported	unbound identifier read
+2449.1	6.13	unsupported	unbound identifier read
+2449.2	6.13	unsupported	unbound identifier read
+2450.1	6.13	unsupported	unbound identifier read
+2450.2	6.13	unsupported	unbound identifier read
+2452.1	6.13	unsupported	unbound identifier read
+2452.2	6.13	unsupported	unbound identifier read
+2453.1	6.13	unsupported	unbound identifier read
+2453.2	6.13	unsupported	unbound identifier read
+2454.1	6.13	unsupported	unbound identifier read
+2454.2	6.13	unsupported	unbound identifier read
+2455.1	6.13	unsupported	unbound identifier read
+2455.2	6.13	unsupported	unbound identifier read
+2456.1	6.13	unsupported	unbound identifier read
+2456.2	6.13	unsupported	unbound identifier read
+2459.1	6.13	unsupported	unbound identifier read
+2459.2	6.13	unsupported	unbound identifier read
+2460.1	6.13	unsupported	unbound identifier read
+2460.2	6.13	unsupported	unbound identifier read
 2465.1	6.13	unsupported	unbound identifier string->number
-2484.1	6.13	unsupported	expected an identifier
-2484.2	6.13	unsupported	expected an identifier
-2485.1	6.13	unsupported	expected an identifier
-2485.2	6.13	unsupported	expected an identifier
-2486.1	6.13	unsupported	expected an identifier
-2486.2	6.13	unsupported	expected an identifier
-2487.1	6.13	unsupported	expected an identifier
-2487.2	6.13	unsupported	expected an identifier
-2488.1	6.13	unsupported	expected an identifier
-2488.2	6.13	unsupported	expected an identifier
-2489.1	6.13	unsupported	expected an identifier
-2489.2	6.13	unsupported	expected an identifier
-2490.1	6.13	unsupported	expected an identifier
-2490.2	6.13	unsupported	expected an identifier
-2491.1	6.13	unsupported	expected an identifier
-2491.2	6.13	unsupported	expected an identifier
-2492.1	6.13	unsupported	expected an identifier
-2492.2	6.13	unsupported	expected an identifier
-2493.1	6.13	unsupported	expected an identifier
-2493.2	6.13	unsupported	expected an identifier
-2494.1	6.13	unsupported	expected an identifier
-2494.2	6.13	unsupported	expected an identifier
+2484.1	6.13	unsupported	unbound identifier string->number
+2484.2	6.13	unsupported	unbound identifier string->number
+2485.1	6.13	unsupported	unbound identifier string->number
+2485.2	6.13	unsupported	unbound identifier string->number
+2486.1	6.13	unsupported	unbound identifier string->number
+2486.2	6.13	unsupported	unbound identifier string->number
+2487.1	6.13	unsupported	unbound identifier string->number
+2487.2	6.13	unsupported	unbound identifier string->number
+2488.1	6.13	unsupported	unbound identifier string->number
+2488.2	6.13	unsupported	unbound identifier string->number
+2489.1	6.13	unsupported	unbound identifier string->number
+2489.2	6.13	unsupported	unbound identifier string->number
+2490.1	6.13	unsupported	unbound identifier string->number
+2490.2	6.13	unsupported	unbound identifier string->number
+2491.1	6.13	unsupported	unbound identifier string->number
+2491.2	6.13	unsupported	unbound identifier string->number
+2492.1	6.13	unsupported	unbound identifier string->number
+2492.2	6.13	unsupported	unbound identifier string->number
+2493.1	6.13	unsupported	unbound identifier string->number
+2493.2	6.13	unsupported	unbound identifier string->number
+2494.1	6.13	unsupported	unbound identifier string->number
+2494.2	6.13	unsupported	unbound identifier string->number
 2506.1	6.14	unsupported	unbound identifier get-environment-variable
 2510.1	6.14	unsupported	unbound identifier get-environment-variables
 2510.2	6.14	unsupported	unbound identifier get-environment-variables

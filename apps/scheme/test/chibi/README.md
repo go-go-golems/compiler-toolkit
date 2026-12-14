@@ -1,12 +1,12 @@
 # Chibi R7RS-small coverage
 
-CTK Scheme matches **276 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
+CTK Scheme matches **297 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
 
 | R7RS section | Pass | Fail | Unsupported | Untested | Total |
 |---|---:|---:|---:|---:|---:|
 | 4.1 Primitive expression types | 25 | 0 | 2 | 0 | 27 |
 | 4.2 Derived expression types | 30 | 0 | 44 | 0 | 74 |
-| 4.3 Macros | 1 | 1 | 24 | 0 | 26 |
+| 4.3 Macros | 22 | 0 | 4 | 0 | 26 |
 | 5 Program structure | 4 | 0 | 11 | 0 | 15 |
 | 6.1 Equivalence Predicates | 23 | 0 | 2 | 0 | 25 |
 | 6.2 Numbers | 78 | 7 | 138 | 0 | 223 |
@@ -22,7 +22,7 @@ CTK Scheme matches **276 of 1,240** reference assertions on Mid. The pinned [Chi
 | 6.12 Environments and evaluation | 0 | 0 | 4 | 0 | 4 |
 | 6.13 Input and output | 0 | 0 | 378 | 0 | 378 |
 | 6.14 System interface | 0 | 0 | 13 | 0 | 13 |
-| **Total** | 276 | 8 | 953 | 3 | 1240 |
+| **Total** | 297 | 7 | 933 | 3 | 1240 |
 
 ## Reading the results
 
@@ -35,7 +35,6 @@ Each row in [coverage.tsv](coverage.tsv) identifies the enclosing [source form](
 
 | Source | Observation |
 |---|---|
-| [500](r7rs-tests.scm#L500) | The macro substitutes `foo` for the wildcard `_`. |
 | [916–917](r7rs-tests.scm#L916), [1044](r7rs-tests.scm#L1044) | Inexact quotients replace exact rational results. |
 | [956](r7rs-tests.scm#L956), [959](r7rs-tests.scm#L959) | Mixed remainder and zero-argument `gcd` trap. |
 | [1043](r7rs-tests.scm#L1043), [1045](r7rs-tests.scm#L1045) | Exponentiation traps with an inexact exponent and a large negative exponent. |

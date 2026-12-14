@@ -13,7 +13,7 @@ export function list(d: Datum): Datum[] {
 
 export function identifier(d: Datum): Atom {
   if ('text' in d && /^[a-z!$%&*+./:<=>?@^_~-][a-z0-9!$%&*+./:<=>?@^_~-]*$/i.test(d.text) &&
-      d.text !== '.' && d.text !== '...' && !/^[+-]?\d/.test(d.text)) return d;
+      d.text !== '.' && !/^[+-]?\d/.test(d.text)) return d;
   return fail(d.at, 'expected an identifier');
 }
 

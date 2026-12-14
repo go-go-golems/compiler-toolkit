@@ -1,3 +1,4 @@
+import { rules } from './syntax.ts';
 import { fail, identifier, list, read } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
 import { library } from './library.ts';
@@ -7,9 +8,9 @@ import type { Binding, Core, Expr, Initializer, Procedure } from './core.ts';
 
 type Entry = { kind: 'keyword' | 'primitive' | 'library'; name: string }
   | { kind: 'variable'; binding: Binding }
-  | { kind: 'macro'; expand: (operands: Datum[], at: string) => Datum };
+  | { kind: 'macro'; expand: (operands: Datum[], at: string, useSite: Scope) => Datum };
 type Scope = Map<string, Entry>;
-const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'syntax-rules'];
+const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
 
 const minimum = new Map([['string-append', 0], ['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
   ['min', 1], ['max', 1], ['=', 2], ['<', 2], ['<=', 2], ['>', 2], ['>=', 2]]);
@@ -65,33 +66,19 @@ export function expand(forms: Datum[]): Core {
     });
   }
 
-  // One flat positional rule. Pattern syntax retains the caller's keys. Each
-  // invocation introduces fresh keys for the template and remembers their
-  // definition-site entries, overridden by binders with the same fresh key.
-  function transformer(d: Datum, env: Scope): Entry {
+  // Keep the lexical scope itself so recursive syntax and later definitions
+  // in the same body are visible when the transformer is invoked.
+  function transformer(d: Datum, definition: Scope): Entry {
     const spec = list(d);
-    if (spec.length !== 3 || !key(env, spec[0], 'syntax-rules') || list(spec[1]).length)
-      fail(d.at, 'expected one syntax-rules clause with no literals');
-    const rule = list(spec[2]);
-    arity(rule, 2, d.at, 'syntax rule');
-    const pattern = list(rule[0]);
-    if (!pattern.length) fail(d.at, 'expected a macro pattern');
-    identifier(pattern[0]);
-    const vars = names(pattern.slice(1));
-    const definition = new Map(env);
-    return { kind: 'macro', expand(args, at) {
-      arity(args, vars.length, at, 'macro');
-      const actuals = new Map(vars.map((id, i) => [id.key, args[i]]));
+    if (!key(definition, spec[0], 'syntax-rules')) fail(d.at, 'expected syntax-rules');
+    const apply = rules(spec);
+    return { kind: 'macro', expand(args, at, useSite) {
       const prefix = ++generation + ':';
-      function substitute(t: Datum): Datum {
-        if ('items' in t) return { items: t.items.map(substitute), at };
-        const arg = actuals.get(t.key);
-        if (arg) return arg;
+      return apply(args, at, (a, b) => a.text === b.text && lookup(definition, a) === lookup(useSite, b), t => {
         const key = prefix + t.key, entry = lookup(definition, t);
         if (entry) introduced.set(key, entry);
         return { text: t.text, key, at };
-      }
-      return substitute(rule[1]);
+      });
     }};
   }
 
@@ -155,13 +142,24 @@ export function expand(forms: Datum[]): Core {
     const env = new Map(outer);
     const definitions: { id: Atom; parts: Datum[]; binding: Binding }[] = [];
     const seen = new Set<string>();
+    ds = ds.slice();
     let i = 0;
-    for (; i < ds.length; i++) {
+    while (i < ds.length) {
       const d = ds[i];
       if (!('items' in d)) break;
       const [op, target, ...rest] = d.items;
+      const entry = head(env, op);
+      if (entry?.kind === 'macro') {
+        ds[i] = entry.expand(d.items.slice(1), d.at, env);
+        continue;
+      }
+      if (key(env, op, 'begin')) {
+        ds.splice(i, 1, ...d.items.slice(1));
+        continue;
+      }
       const syntax = key(env, op, 'define-syntax');
       if (!syntax && !key(env, op, 'define')) break;
+      i++;
       if (!target || !rest.length) fail(d.at, 'incomplete definition');
       const parts = 'items' in target ? target.items : [target];
       if (!parts.length) fail(d.at, 'missing definition name');
@@ -253,7 +251,7 @@ export function expand(forms: Datum[]): Core {
     const [operator, ...args] = d.items;
     if (!operator) fail(at, 'empty application');
     const entry = head(env, operator);
-    if (entry?.kind === 'macro') return expression(entry.expand(args, at), env);
+    if (entry?.kind === 'macro') return expression(entry.expand(args, at, env), env);
     if (entry?.kind === 'primitive') {
       const min = minimum.get(entry.name);
       if (min === undefined) arity(args, primitives.get(entry.name)!, at, entry.name);
@@ -271,6 +269,16 @@ export function expand(forms: Datum[]): Core {
     if (entry?.kind !== 'keyword')
       return { kind: 'call', operator: expression(operator, env), args: args.map(a => expression(a, env)), at };
     switch (entry.name) {
+      case 'let-syntax': case 'letrec-syntax': {
+        if (!args.length) fail(at, 'expected syntax bindings');
+        const inner = new Map(env);
+        for (const pair of list(args[0])) {
+          const spec = list(pair);
+          arity(spec, 2, pair.at, 'syntax binding');
+          inner.set(identifier(spec[0]).key, transformer(spec[1], entry.name === 'let-syntax' ? env : inner));
+        }
+        return body(args.slice(1), inner, at);
+      }
       case 'delay': arity(args, 1, at, 'delay'); return delay(args[0], env);
       case 'cons-stream':
         arity(args, 2, at, 'cons-stream');

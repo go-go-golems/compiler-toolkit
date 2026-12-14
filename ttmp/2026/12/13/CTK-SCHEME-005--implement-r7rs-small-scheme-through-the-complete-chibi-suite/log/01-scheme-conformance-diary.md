@@ -168,3 +168,51 @@ Inspect data.test.ts and the 14 changed TSV rows. See sources/lists.txt and list
 ### Technical details
 
 Survey job 474617-j2 and test job 6fc8af-j2. No test corpus or expected values changed.
+
+## Step 4. Match nested syntax patterns and expand local definitions
+
+14f0346 landed list traversal. I then replaced the single positional transformer with ordered clauses and capture sequences.
+
+### Prompt Context
+
+Continue the implementation request in step 1.
+
+### What I did
+
+Added syntax.ts for ordered matching and template expansion. Reused lexical scope lookup for literal identities and introduced names. Flattened leading begin forms and allowed transformers to produce definitions. Added local recursive and nonrecursive syntax environments.
+
+### Why
+
+The original transformer treated a wildcard as a captured variable and rejected the ellipsis in both numeric I/O helpers.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` in 6ad6ee-j2 returned 297 matches, 7 failures, 933 unsupported and 3 unverified. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 51 per mode and typecheck.
+
+### What didn't work
+
+A Python replacement failed with `AssertionError: expand(operands: Datum[], at: string)` because the member was a function property. The partial edit ran the same survey in 8d7024-j2, yielding `TypeError: Cannot read properties of undefined (reading 'get')`. Supplied the use-site scope at both invocation points and reran.
+
+### What I learned
+
+21 new matches include 500. The 220 helper diagnostics moved to 198 missing read and 22 missing string->number. All four remaining macro cases involve vector syntax.
+
+### What was tricky to build
+
+Empty repeated groups need an empty capture even without a first input row. Nested definitions must see later bindings in the same scope.
+
+### What warrants a second pair of eyes
+
+Check variable identity in shadowed literal tests and nested macro generation. More general vector patterns still need the reader work.
+
+### What should be done in the future
+
+Extend the data representation and numerical behavior.
+
+### Code review instructions
+
+See scheme.test.ts for nested rows, literal identity, improper suffix and conflicting lengths. Check the changed event reasons in coverage.tsv.
+
+### Technical details
+
+The complete section table comes from job 6ad6ee-j2. Test jobs b933af-j2 and j3 are summarized in sources/macros-tests.txt.

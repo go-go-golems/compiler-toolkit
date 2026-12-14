@@ -2218,7 +2218,7 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 
 | Member | What it does |
 |---|---|
-| `node(name, deps, f)`, `node(name, f)` | defines a stage; throws for a dependency that does not exist |
+| `node(name, deps, f)`, `node(name, f)` | defines a stage. Redeclaring the same name with the same result type replaces the computation and dependencies, drops any assigned value, and preserves the live handle and run count. Consumers update on demand. Dependencies must already exist |
 | `get(name)` | the stage's value, computed if missing or out of date; throws for an unknown name and for a cycle |
 | `set(name, value)` | gives a stage a value of its own; the stages after it are recomputed when read |
 | `invalidate(name)` | releases the stage’s own reference to its value, including a value supplied by `set`. Consumers still hold their results until invalidated or recomputed |

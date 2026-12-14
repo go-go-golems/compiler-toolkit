@@ -129,3 +129,26 @@ test('filtered views constrain lookup and dependency order preserves repeated in
   assert.equal(ops.filter(op => op.name === 'read').get('read'), ops.get('read'));
   assert.deepEqual(ops.describe().map(o => o.name), ['param', 'read', 'other']);
 });
+
+test('redeclaring a stage preserves its handle and invalidates downstream cache entries', () => {
+  const g = tk.graph('replace')
+    .node('input', () => 3)
+    .node('x', () => 1)
+    .node('y', ['x'], x => x + 1)
+    .node('z', ['y'], y => y * 2);
+  const x = g.stages().get('x').output('Current x');
+  assert.equal(g.get('z'), 4);
+  g.node('x', ['input'], n => n * n);
+  assert.equal(g.get('z'), 20);
+  assert.equal(g.stages().get('x'), x);
+  assert.equal(x.label, 'Current x');
+  assert.deepEqual(x.describe().dependencies, ['input']);
+  assert.equal(x.runs, 2);
+  x.set(7);
+  assert.equal(g.get('z'), 16);
+  g.node('x', () => 2);
+  assert.equal(x.assigned, false);
+  assert.equal(g.get('z'), 6);
+  assert.equal(g.get('z'), 6);
+  assert.equal(g.runs('z'), 4);
+});

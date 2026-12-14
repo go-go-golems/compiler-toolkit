@@ -4,6 +4,9 @@ export type Scalar = Integer | string | readonly ['+' | '-', Scalar, Scalar];
 export type Tag = `:${string}`;
 export type Form =
   | readonly ['values', ...Scalar[]]
+  | readonly ['cons', Scalar, Scalar]
+  | readonly ['multiple-value-list', Form]
+  | readonly ['car' | 'cdr' | 'consp' | 'integerp' | 'symbolp', Scalar]
   | readonly ['call', string, ...Scalar[]]
   | readonly ['if', readonly ['=', Scalar, Scalar], Form, Form]
   | readonly ['let', readonly [string, Scalar], Form]
@@ -36,10 +39,13 @@ export function layout(source: Source) {
   const specials = new Map(Object.keys(source.specials).map((name, i) => [name, i * 8]));
   const depth = specials.size * 8;
   const tags = new Map<Tag, number>();
-  let capacity = 0;
+  let capacity = 0, allocates = false;
   function visit(form: Form) {
     switch (form[0]) {
       case 'values': capacity = Math.max(capacity, form.length - 1); break;
+      case 'multiple-value-list': visit(form[1]); allocates = true; capacity = Math.max(capacity, 1); break;
+      case 'cons': allocates = true; capacity = Math.max(capacity, 1); break;
+      case 'car': case 'cdr': case 'consp': case 'integerp': case 'symbolp':
       case 'setq': capacity = Math.max(capacity, 1); break;
       case 'catch':
       case 'throw':
@@ -58,7 +64,8 @@ export function layout(source: Source) {
   for (const fn of source.functions) visit(fn.body);
   return {
     specials, depth, tags, capacity,
-    contextBytes: depth + 4 * (1 + tags.size),
+    heap: allocates ? depth + 4 * (1 + tags.size) : undefined,
+    contextBytes: depth + 4 * ((allocates ? 2 : 1) + tags.size),
     resultBytes: 8 * (1 + capacity), // count, padding, aligned words
   };
 }

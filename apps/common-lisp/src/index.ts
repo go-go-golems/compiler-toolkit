@@ -1,6 +1,8 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
+import { allocate } from './cons.ts';
+import { PAGE } from './atoms.ts';
 import { resolve } from './resolve.ts';
 import { integer, layout } from './forms.ts';
 import type { Source } from './forms.ts';
@@ -22,12 +24,21 @@ export interface Compilation {
 
 /** Compile the resolved integer and control subset. Each run starts with the declared special bindings. */
 export function compile(source: Source): Compilation {
+  return compileProgram(source, new Uint8Array());
+}
+
+function compileProgram(source: Source, image: Uint8Array): Compilation {
   const plan = layout(source);
-  // A single Wasm page for the bounded shadow stack. No static data or heap in this profile.
+  const start = PAGE + image.length;
+  // Keep the first page for the bounded shadow stack. Literal pairs follow it.
   const p = mid.program({
-    mems: [{ limits: { min: 1 } }],
-    globals: [{ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: 65536 }] }],
+    exports: [{ name: 'memory', kind: 'memory', index: 0 }],
+    mems: [{ limits: { min: Math.ceil(start / PAGE) } }],
+    globals: [{ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value: PAGE }] }],
   });
+  if (image.length) p.datas.push({ at: PAGE, bytes: image });
+  const cons = plan.heap === undefined ? undefined : p.declare('cl$cons', ['ptr', 'i64', 'i64'], ['i64']);
+  if (cons !== undefined) p.define(cons, (b, ctx, car, cdr) => allocate(b, ctx, car, cdr, plan.heap!));
   const targets = new Map<string, Target>();
   for (const fn of source.functions) {
     if (targets.has(fn.name)) throw Error('duplicate function ' + fn.name);
@@ -37,7 +48,7 @@ export function compile(source: Source): Compilation {
   const entry = targets.get(source.entry);
   if (!entry) throw Error('unknown entry ' + source.entry);
   for (const fn of source.functions) {
-    p.define(targets.get(fn.name)!.index, (b, ctx, argv, out) => lower(fn, targets, plan, b, ctx, argv, out));
+    p.define(targets.get(fn.name)!.index, (b, ctx, argv, out) => lower(fn, targets, plan, cons, b, ctx, argv, out));
   }
 
   // Only the host observation boundary has a fixed vector. Internal calls return one destination.
@@ -52,6 +63,7 @@ export function compile(source: Source): Compilation {
     const argv = args.length ? slot(8 * args.length) : out;
     const zero = b['i32.const'](0);
     b['i32.store'](ctx, zero, field(plan.depth));
+    if (plan.heap !== undefined) b['i32.store'](ctx, b['i32.const'](start), field(plan.heap));
     for (const offset of plan.tags.values()) b['i32.store'](ctx, zero, field(offset));
     for (const [name, offset] of plan.specials) {
       b['i64.store'](ctx, b['i64.const'](integer(source.specials[name])), { offset, align: 3 });
@@ -80,20 +92,21 @@ export function compile(source: Source): Compilation {
   };
 }
 
-export type { Atom } from './atoms.ts';
+export type { Atom, Pair, Value } from './atoms.ts';
 
 /** Compile a source module or one expression. Host arguments are signed 63-bit integers. */
 export function compileSource(text: string, options: { file?: string; entry?: string } = {}) {
   const { source, atoms } = resolve(text, options.file ?? '<input>', (options.entry ?? 'main').toUpperCase());
-  const { program, decode } = compile(source);
+  const { program, decode } = compileProgram(source, atoms.image());
   return {
     program,
     encode: (...args: bigint[]) => args.map(n => atoms.integer(n)),
-    decode(results: readonly unknown[]) {
+    decode(results: readonly unknown[], memory?: DataView) {
+      const value = atoms.decoder(memory);
       const observation = decode(results);
       return {
-        values: observation.values.map(n => atoms.decode(n)),
-        specials: Object.fromEntries(Object.entries(observation.specials).map(([name, n]) => [name, atoms.decode(n)])),
+        values: observation.values.map(value),
+        specials: Object.fromEntries(Object.entries(observation.specials).map(([name, n]) => [name, value(n)])),
       };
     },
   };

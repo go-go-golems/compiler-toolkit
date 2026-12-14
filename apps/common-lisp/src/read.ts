@@ -31,7 +31,16 @@ export function read(text: string, file: string): Datum[] {
     const { at, text } = tokens[i++];
     if (text === '(') {
       const value: Datum[] = [];
-      while (i < tokens.length && tokens[i].text !== ')') value.push(next());
+      while (i < tokens.length && tokens[i].text !== ')') {
+        if (tokens[i].text !== '.') value.push(next());
+        else {
+          const marker = tokens[i++];
+          if (!value.length || i === tokens.length || tokens[i].text === ')')
+            throw Error(at + ': expected a dotted pair');
+          value.push({ at: marker.at, value: '.' }, next());
+          if (tokens[i]?.text !== ')') throw Error(at + ': expected a dotted pair');
+        }
+      }
       if (i === tokens.length) throw Error(at + ': missing )');
       i++;
       return { at, value };

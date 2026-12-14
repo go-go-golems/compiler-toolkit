@@ -44,8 +44,16 @@ for (const [text, expected] of cases) {
   });
 }
 
-test('recursive cleanup, lexical operands and missing results on Mid, WebAssembly and native', () => {
-  const text = readFileSync(new URL('../examples/bindings.lisp', import.meta.url), 'utf8');
+const programs: [string, string, (n: bigint) => { values: Atom[]; specials: Record<string, bigint> }][] = [
+  ['recursive cleanup', readFileSync(new URL('../examples/bindings.lisp', import.meta.url), 'utf8'),
+    n => ({ values: [42n, 'NIL', 10n, 11n, n + 1n], specials: { '*CLEANUPS*': n + 1n } })],
+  ['growing an empty heap and collecting multiple values',
+    '(defun main (n) (let ((xs (multiple-value-list (values n 1 2)))) (values (car xs) (length xs))))',
+    n => ({ values: [n, 3n], specials: {} })],
+  ['allocated and quoted cells', readFileSync(new URL('../examples/pairs.lisp', import.meta.url), 'utf8'),
+    n => ({ values: [n, 3n, 'T', 'T', 'NIL'], specials: {} })],
+];
+for (const [name, text, expected] of programs) test(name + ' on Mid, WebAssembly and native', () => {
   const { program, encode, decode } = compileSource(text);
   const instance = instantiate(program);
   const wasm = instantiateWeb(wasmBinary(program)).exports.run as (...args: bigint[]) => unknown[];
@@ -68,7 +76,7 @@ test('recursive cleanup, lexical operands and missing results on Mid, WebAssembl
     rmSync(dir, { recursive: true, force: true });
   }
   for (const n of depths) {
-    const result = { values: [42n, 'NIL', 10n, 11n, n + 1n], specials: { '*CLEANUPS*': n + 1n } };
+    const result = expected(n);
     assert.deepEqual(decode(instance.invoke('run', encode(n))), result);
     assert.deepEqual(decode(wasm(...encode(n))), result);
     const [ok, ...words] = replies.shift()!.split(' ');

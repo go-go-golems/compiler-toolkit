@@ -133,3 +133,51 @@ Trace the two `transfer` calls in `emitIO`. Follow the count at address 8 throug
 ### Technical details
 
 The input count for the unsigned test is 258 squared, exceeding one Wasm page by the halo around the 256 squared output. Its unsigned result fills two pages. The impulse's signed coefficient changes from 5 to −3 when the image is reversed.
+
+## Step 3 — Check the common layout and plan verification
+
+Commit `379ca5b` added the command and native tests. Commit `c05bfef` introduced the image compiler’s rectangle helpers. I replaced the initial host-side size calculation with `area` from that shared module.
+
+### Prompt Context
+
+See Step 1. The integration needs to use the same image contract throughout the host and compiler.
+
+### What I did
+
+Inspected the compiler’s use of `IO_BYTES` and the dependencies of the `mid` node, then checked the exports of a minimal compiled image.
+
+### Why
+
+Repeating the rectangle formula makes it easy to accidentally use an absolute endpoint for a size when the input has a negative origin.
+
+### What worked
+
+`node --conditions=ctk-source -e "import { compile } from '@go-go-golems/ctk-halide';const g=compile({width:1,height:1}); console.log(g.names, g.get('mid').module.exports)"` returned the expected program with `filter` at index 2, `_start` at 3 and memory 0. Both transfer imports come first.
+
+### What didn't work
+
+The first `npm run -s gate -- plan checkpoint --base 2543d3b` reported `error: unable to create temporary file: Read-only file system` followed by `error: apps/halide/package.json: failed to insert into database`. Gate needs the shared Git store to fingerprint uncommitted changes in a linked worktree. The same command with permission to access the shared store succeeded.
+
+### What I learned
+
+Gate attributed the lockfile change to `apps/halide`. The preliminary plan showed 68 demands, including workspace tests for other clients.
+
+### What was tricky to build
+
+The original documentation describes result type selection using a magnitude bound. The native session must use precisely the constructor the compiler selected even if all actual outputs happen to be positive and small.
+
+### What warrants a second pair of eyes
+
+A mixed schedule omits storage for the blur and derivative while retaining the producer. Check the scratch size representation and first and last output rows.
+
+### What should be done in the future
+
+Measure typed outputs with the CPU reservation and record the final plan on the integrated branch.
+
+### Code review instructions
+
+Inspect `layout`, `address` and the two calls to `area`. Compare `buffers.outputBytes` against the host's output size check.
+
+### Technical details
+
+Memory starts with the iovec, then a byte input and an aligned output. Each materialized non-output stage has its own scratch span. The element width comes from the absolute-sum analysis.

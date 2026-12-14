@@ -410,7 +410,7 @@ test('dead functions: what no export, table or live call reaches goes, and the r
 
 // ------------------------------------------------------------------ provenance
 
-test('provenance: optimizeMid\'s changes name their passes (inline, simplify, gvn, licm), never "user"', () => {
+function inlineLoop() {
   // f(x, n): s = 0; for (i = 0; i < n; i++) s += k(x) * 2 + k(x) * 2 (k(x) = x + 7: inlined; the two products one
   // value after gvn; x + 7 invariant: hoisted by licm)
   const f: FnSpec = {
@@ -427,7 +427,33 @@ test('provenance: optimizeMid\'s changes name their passes (inline, simplify, gv
     },
   };
   const k: FnSpec = { name: 'k', params: ['i32'], results: ['i32'], body: (b, x) => b.ret(b['i32.add'](x, b['i32.const'](7))) };
-  const mod = differential(module(f, k), [[1, 0], [3, 4], [-5, 9]], m => optimizeMid(m as any, { memoryUB: true }));
+  return module(f, k);
+}
+
+const loopCalls = [[1, 0], [3, 4], [-5, 9]];
+
+test('optimizeMid: cleanup is nested callee-first or falls back to module order, each function finishes before the next', () => {
+  for (const inline of [true, false]) {
+    const events: string[] = [];
+    differential(inlineLoop(), loopCalls, ir => tk.instrument([
+      tk.instruments.skip(inline ? [] : ['inline']),
+      { after(e) {
+        const fn = e.target && 'name' in e.target ? e.target.name : 'module';
+        events.push((e.parent?.name ?? '-') + '/' + fn + '/' + e.name + (e.name === 'licm' && e.changed ? '+' : ''));
+      } },
+    ], () => optimizeMid(ir)));
+    assert.deepEqual(events.slice(0, inline ? 5 : 4), inline ? [
+      'inline/k/simplify', 'inline/k/tre', 'inline/f/simplify', 'inline/f/tre', '-/module/inline',
+    ] : ['-/f/simplify', '-/f/tre', '-/k/simplify', '-/k/tre']);
+    if (inline) assert.deepEqual(events.slice(5), [
+      '-/f/gvn', '-/f/licm+', '-/f/gvn', '-/f/idiom', '-/f/promote', '-/f/unswitch', '-/f/sr', '-/f/simplify',
+      '-/k/gvn', '-/k/licm', '-/k/idiom', '-/k/promote', '-/k/unswitch', '-/k/sr', '-/k/simplify',
+    ]);
+  }
+});
+
+test('provenance: optimizeMid\'s changes name their passes (inline, simplify, gvn, licm), never "user"', () => {
+  const mod = differential(inlineLoop(), loopCalls, m => optimizeMid(m as any, { memoryUB: true }));
   const by = new Set(mod.log.filter(e => e.fn === 'f').map(e => e.by));
   for (const p of ['inline', 'simplify', 'gvn', 'licm']) assert.ok(by.has(p), `the log names ${p}: ${[...by].join(', ')}`);
   assert.ok(!by.has('user'), `nothing is the user's: ${[...by].join(', ')}`);

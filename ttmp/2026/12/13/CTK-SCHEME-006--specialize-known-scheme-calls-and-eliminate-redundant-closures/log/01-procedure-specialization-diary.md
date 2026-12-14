@@ -117,3 +117,51 @@ Start with `planCalls`, then inspect `entries`, `invoke` and `pack` in `src/lowe
 ### Technical details
 
 The general signature is a tagged procedure word, a 32-bit count, a list tail and the fixed prefix. Lifted procedures receive captured words followed by source parameters. Both produce a tagged 64-bit value.
+
+## Step 3. Reconcile the optimized corpus and both Chibi runs
+
+Implementation `1f643dc` passed the local workspace checks and the SICP comparison. Baseline `802c1f9` and the updated compiler compiled the same 3,695 Core procedures across the 55 programs.
+
+### Prompt Context
+
+Verify the approved optimization with the entire reference set.
+
+### What I did
+
+Saved the SICP measurements as direct.jsonl, the Guile comparison as chapters.jsonl and selected gate log lines from 28f84c-j2 as chibi.txt. Submitted the two-host Scheme selection after removing both worktree links.
+
+### Why
+
+Measure separately how many instructions are emitted, how many bytes are allocated and which behavior is observed.
+
+### What worked
+
+`npm run -s gate -- test --here --base 5490a1b --suites test/apps/scheme,typecheck/apps/scheme` passed 13/13 on b97d242d2868b9a8 in 12:17. Checks off and on each reported 81 passed. Both whole-program records contain 1,240 events and 4,927 procedures. Every isolated section matched. `npm run -s gate -- test --here --base 5490a1b --suites scheme/calls,typecheck/apps/scheme,scheme/sicp` passed all three items on 0bc8c7fc9842919a. `docmgr doctor --ticket CTK-SCHEME-006` was clean.
+
+### What didn't work
+
+One size result was negative. register grew by 184 Wasm bytes, from 2,748 to 2,932, with ten boxed procedures out of fifteen. Looking up the job timeout with `rg '"timeout"|timeLimit' .../job.json -o '.{0,10}timeout.{0,16}'` gave `rg: .{0,10}timeout.{0,16}: No such file or directory (os error 2)`. Put the pattern directly after -o.
+
+### What I learned
+
+The 14,073 statically known sites and 2,769 omitted bindings count repeated library code. The 1,570 indirect calls still implement higher-order behavior. Static counts cannot determine runtime frequency.
+
+### What was tricky to build
+
+A cursor delta excludes fixed storage and reserved capacity. All 55 deltas fell, from 303,544 to 157,224 bytes in total. Wasm decreased for 54 of 55 programs, from 1,349,655 to 979,553 bytes in total.
+
+### What warrants a second pair of eyes
+
+The merged native path uses a table for general calls. Check both architectures, especially mutual or indirect tail calls that use stack arguments.
+
+### What should be done in the future
+
+Collect r5651 for timing and r5655 for the distributed verdict.
+
+### Code review instructions
+
+Compare baseline.jsonl with direct.jsonl by name. Check that the expected scalar is identical before aggregating the measurements. Compare the SICP engine results independently.
+
+### Technical details
+
+`npm run -s gate -- plan checkpoint --base origin/main` identified only test/apps/scheme x64 and arm64 plus typechecking on x64. `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` submitted 25 items as r5655. `OUT=ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources tools/bench/uu.sh scm-after` is r5651.

@@ -1,0 +1,60 @@
+{"chapter":1,"name":"sum-of-squares","ranges":"60-72","guile":"136","mid":"136","wasm":"136","native":"136","wasmBytes":15420}
+{"chapter":1,"name":"absolute","ranges":"96-99","guile":"8","mid":"8","wasm":"8","native":"8","wasmBytes":16376}
+{"chapter":1,"name":"operator","ranges":"154-155","guile":"14","mid":"14","wasm":"14","native":"14","wasmBytes":17039}
+{"chapter":1,"name":"sqrt","ranges":"60 179-180 238-247","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":17228}
+{"chapter":1,"name":"factorial","ranges":"265-268","guile":"40320","mid":"40320","wasm":"40320","native":"40320","wasmBytes":15312}
+{"chapter":1,"name":"fact-iter","ranges":"273-281","guile":"40320","mid":"40320","wasm":"40320","native":"40320","wasmBytes":16317}
+{"chapter":1,"name":"fact-block","ranges":"284-290","guile":"40320","mid":"40320","wasm":"40320","native":"40320","wasmBytes":16317}
+{"chapter":1,"name":"ackermann","ranges":"305-310","guile":"16","mid":"16","wasm":"16","native":"16","wasmBytes":15577}
+{"chapter":1,"name":"fib","ranges":"331-335","guile":"55","mid":"55","wasm":"55","native":"55","wasmBytes":15485}
+{"chapter":1,"name":"fib-iter","ranges":"339-345","guile":"6765","mid":"6765","wasm":"6765","native":"6765","wasmBytes":15345}
+{"chapter":1,"name":"change","ranges":"350-367","guile":"13","mid":"13","wasm":"13","native":"13","wasmBytes":16394}
+{"chapter":1,"name":"expt","ranges":"388-391","guile":"4096","mid":"4096","wasm":"4096","native":"4096","wasmBytes":15316}
+{"chapter":1,"name":"expt-iter","ranges":"395-403","guile":"4096","mid":"4096","wasm":"4096","native":"4096","wasmBytes":15342}
+{"chapter":1,"name":"fast-expt","ranges":"60 406-412","guile":"4096","mid":"4096","wasm":"4096","native":"4096","wasmBytes":16934}
+{"chapter":1,"name":"gcd","ranges":"442-445","guile":"2","mid":"2","wasm":"2","native":"2","wasmBytes":15183}
+{"chapter":1,"name":"prime","ranges":"60 452-464","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":16282}
+{"chapter":1,"name":"modular","ranges":"60 411-412 469-476","guile":"1","mid":"1","wasm":"1","native":"1","wasmBytes":16960}
+{"chapter":1,"name":"higher-order-sum","ranges":"520 539-559","guile":"3080","mid":"3080","wasm":"3080","native":"3080","wasmBytes":17257}
+{"chapter":1,"name":"fixed-point","ranges":"697-707","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":17282}
+{"chapter":2,"name":"rational","ranges":"25-45 58-62","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":16601}
+{"chapter":2,"name":"list-ref","ranges":"217-220","guile":"16","mid":"16","wasm":"16","native":"16","wasmBytes":15395}
+{"chapter":2,"name":"length","ranges":"226-229","guile":"4","mid":"4","wasm":"4","native":"4","wasmBytes":15276}
+{"chapter":2,"name":"length-iter","ranges":"235-240","guile":"4","mid":"4","wasm":"4","native":"4","wasmBytes":15302}
+{"chapter":2,"name":"append","ranges":"246-249","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":17755}
+{"chapter":2,"name":"scale-list","ranges":"283-287","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":17941}
+{"chapter":2,"name":"map","ranges":"297-301","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":18042}
+{"chapter":2,"name":"leaves","ranges":"355-359","guile":"5","mid":"5","wasm":"5","native":"5","wasmBytes":15425}
+{"chapter":2,"name":"scale-tree","ranges":"410-414","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":18061}
+{"chapter":2,"name":"pipeline","ranges":"472-477 481-485 491-494 498-502","guile":"16","mid":"16","wasm":"16","native":"16","wasmBytes":18747}
+{"chapter":2,"name":"fold-left","ranges":"570-576","guile":"14","mid":"14","wasm":"14","native":"14","wasmBytes":15710}
+{"chapter":2,"name":"memq","ranges":"840-843","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":17881}
+{"chapter":2,"name":"deriv","ranges":"875-896 902-914 924-938","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":21641}
+{"chapter":2,"name":"binary-tree","ranges":"994-1021","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":18763}
+{"chapter":3,"name":"withdraw","ranges":"43-48","guile":"50","mid":"50","wasm":"50","native":"50","wasmBytes":16650}
+{"chapter":3,"name":"account","ranges":"59-73","guile":"45","mid":"45","wasm":"45","native":"45","wasmBytes":17669}
+{"chapter":3,"name":"destructive-append","ranges":"365-372","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":507}
+{"chapter":3,"name":"cycle","ranges":"369-372 386-388","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":504}
+{"chapter":3,"name":"reverse","ranges":"394-401","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":17641}
+{"chapter":3,"name":"queue","ranges":"474-503","guile":"9","mid":"9","wasm":"9","native":"9","wasmBytes":2951}
+{"chapter":3,"name":"stream-fibs","ranges":"1300-1303 1410-1413","guile":"144","mid":"144","wasm":"144","native":"144","wasmBytes":16596}
+{"chapter":3,"name":"prime-stream","ranges":"1300-1303 1343-1349 1397-1398 1402 1415-1423","guile":"31","mid":"31","wasm":"31","native":"31","wasmBytes":17734}
+{"chapter":4,"name":"definition","ranges":"99-102 115-135","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":19105}
+{"chapter":4,"name":"cond-expansion","ranges":"149-150 156-165 189-213","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":26568}
+{"chapter":4,"name":"procedure","ranges":"99-102 250-258","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":1478}
+{"chapter":4,"name":"environment","ranges":"261-323","guile":"42","mid":"42","wasm":"42","native":"42","wasmBytes":19900}
+{"chapter":4,"name":"metacircular","ranges":"23-83 87-173 187-213 244-334 338-357 361-363","guile":"42","mid":"42","wasm":"42","native":"42","wasmBytes":29866}
+{"chapter":4,"name":"analyzing","ranges":"87-173 187-213 244-334 338-357 361-363 509-597","guile":"42","mid":"42","wasm":"42","native":"42","wasmBytes":33274}
+{"chapter":5,"name":"register","ranges":"237-251","guile":"37","mid":"37","wasm":"37","native":"37","wasmBytes":2932}
+{"chapter":5,"name":"stack","ranges":"256-281","guile":"1","mid":"1","wasm":"1","native":"1","wasmBytes":19562}
+{"chapter":5,"name":"instruction","ranges":"405-415","guile":"3","mid":"3","wasm":"3","native":"3","wasmBytes":660}
+{"chapter":5,"name":"register-sets","ranges":"1434-1443","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":18053}
+{"chapter":5,"name":"instruction-sequence","ranges":"1116-1120 1402-1415","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":18155}
+{"chapter":5,"name":"append-sequences","ranges":"1116-1120 1402-1443","guile":"#t","mid":"#t","wasm":"#t","native":"#t","wasmBytes":19460}
+{"chapter":5,"name":"gcd-machine","ranges":"ch4 99-102 / 225-368 391-424 441-613 201-220","guile":"2","mid":"2","wasm":"2","native":"2","wasmBytes":48862}
+{"chapter":5,"name":"compile-factorial","ranges":"ch4 87-173 187-213 244-334 338-357 361-363 / 225-368 391-424 441-613 / 1093-1120 1139-1475","guile":"720","mid":"720","wasm":"720","native":"720","wasmBytes":81520}
+{"chapter":1,"definitions":107,"selected":37,"passed":37,"programs":19,"ok":19}
+{"chapter":2,"definitions":233,"selected":40,"passed":40,"programs":14,"ok":14}
+{"chapter":3,"definitions":184,"selected":23,"passed":23,"programs":8,"ok":8}
+{"chapter":4,"definitions":268,"selected":84,"passed":84,"programs":6,"ok":6}
+{"chapter":5,"definitions":125,"selected":88,"passed":88,"programs":8,"ok":8}

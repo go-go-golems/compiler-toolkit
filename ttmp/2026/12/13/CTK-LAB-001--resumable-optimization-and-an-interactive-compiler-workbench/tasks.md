@@ -3,7 +3,7 @@
 ## Investigation and delivery
 
 - [x] Trace the graph, pass, clone, inspection and worker APIs and probe Typed replay against a clean compile.
-- [ ] Deliver the combined intern guide, validate ticket links and send the guide to reMarkable.
+- [x] Deliver the combined intern guide, validate ticket links and send the guide to reMarkable.
 
 ## Implementation
 

@@ -11,10 +11,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "A measured design for reusing compiler passes and inspecting JS and Typed experiments."
 LastUpdated: 2026-12-13T23:12:20.076671127-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: "Plan pass replay, comparison, allocation profiles and source navigation."
+WhenToUse: "Before changing pipeline state ownership or the browser worker protocol."
 ---
 
 # Resumable optimization and an interactive compiler workbench

@@ -3,7 +3,7 @@ import { rewrite } from './derived.ts';
 import { rules } from './syntax.ts';
 import { fail, identifier, list, read } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
-import { library, indexArithmetic } from './library.ts';
+import { library, indexArithmetic, numberPrinter } from './library.ts';
 import { constants } from './data.ts';
 import { primitives } from './core.ts';
 import type { Binding, Core, Expr, Initializer, Procedure } from './core.ts';
@@ -352,6 +352,12 @@ export function expand(forms: Datum[]): Core {
   }
   const at = forms[0]?.at ?? '<input>:1:1';
   const result = body(input, base, at);
+  // A closed program with no source of inexact values can format integer
+  // labels on freestanding targets without importing a decimal printer.
+  const producesReal = new Set(['inexact', 'sqrt', 'angle', 'magnitude', 'make-polar', 'log', 'atan',
+    'exp', 'sin', 'cos', 'tan', 'acos', 'asin', 'read', 'eval', 'string->number', 'current-second']);
+  const mayFloat = data.hasReal() || [...requested.keys(), ...usedPrimitives].some(name =>
+    producesReal.has(name.replace(/^%wide-/, '')));
   const inits: Initializer[] = [];
   // Expansion of a requested procedure may request others, including itself.
   const internal = new Map(base);
@@ -360,7 +366,8 @@ export function expand(forms: Datum[]): Core {
   const machine = new Map(internal);
   for (const name of wide.keys()) machine.set(name, { kind: 'machine', name });
   for (const [name, binding] of requested) {
-    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], limbs.has(name) || indexArithmetic.has(name) ? machine : internal);
+    const source = name === 'number->string' ? numberPrinter(mayFloat) : library.get(name)!;
+    const value = expression(read(source, 'scheme/base/' + name)[0], limbs.has(name) || indexArithmetic.has(name) ? machine : internal);
     if (value.kind === 'lambda') procedures[value.code].name = name;
     inits.push({ binding, value });
   }

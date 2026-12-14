@@ -648,3 +648,51 @@ Read numeric-syntax.ts, complex.ts, integers.ts and test/chibi/survey.ts. Inspec
 ### Technical details
 
 597c44-j2 counted 799/0/438/3. 1c4783-j2 and j3 verified the workspace. fd4d82-j2 exercised reentry.
+
+## Step 14. Share literal and runtime conversion with the module arena
+
+02febd7 left four missing conversion assertions in the numeric section. This milestone covers all 223 numeric assertions in the pinned file.
+
+### Prompt Context
+
+Continue the ticket, retaining independent reference evidence.
+
+### What I did
+
+Introduced Objects, a host service registry, and module exports for reentrant allocation and text interning. Shared numeric parsing and construction between Core and runtime values. Added optional radix handling and finite decimal printing.
+
+### Why
+
+Reusing the arena prevents pointers into a separate host heap. Reentry requires obtaining the memory view after every potential growth. Keep exact integer label formatting available on the native host.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` reached 804. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 65 per mode and typecheck.
+
+### What didn't work
+
+No failed gate. Reference L2465 rejects an otherwise plausible hexadecimal ratio. Inspected /tmp/ctk-chibi-lib/sexp.c, include/chibi/sexp.h and bignum.c to determine the cause.
+
+### What I learned
+
+Chibi's one-bit signed fixnum on the reference host carries 62 positive magnitude bits. Above that boundary sexp_read_bignum reads the denominator as decimal. The conversion API rejects alphabetic digits there. Literal syntax continues to honor the radix.
+
+### What was tricky to build
+
+Avoid importing a real printer into programs whose observable numbers are all exact, including SICP generated labels. The expansion phase identifies real producers before expanding internal helpers.
+
+### What warrants a second pair of eyes
+
+Check the closed-program real producer inventory as new APIs are added. The Chibi conversion restriction is implementation-specific and documented.
+
+### What should be done in the future
+
+Use the runtime bridge for port data. Preserve the observer's ability to compare every event independently.
+
+### Code review instructions
+
+Read host.ts, objects.ts, numeric-syntax.ts and lower.ts. Follow the repeated main invocation in numbers.test.ts. No user environment is read.
+
+### Technical details
+
+dbd9c4-j2 counted 804/0/433/3. 007910-j2 and j3 verified both modes and types.

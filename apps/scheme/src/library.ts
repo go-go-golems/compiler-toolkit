@@ -149,14 +149,30 @@ library.set('#apply', `(lambda (f x . rest)
   (apply f (splice x rest)))`);
 library.set('#string-append', `(lambda xs
   (let loop ((xs xs) (s "")) (if (null? xs) s (loop (cdr xs) (string-append s (car xs))))))`);
-library.set('number->string', `(lambda (n)
-  (define digits '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))
-  (let loop ((v n) (s ""))
-    (let ((q (quotient v 10))
-          (next (string-append (list-ref digits (abs (remainder v 10))) s)))
-      (if (zero? q)
-          (if (< n 0) (string-append "-" next) next)
-          (loop q next)))))`);
+library.set('string->number', `(lambda (text . radix)
+  (%parse-number text (if (null? radix) 10 (car radix))))`);
+export function numberPrinter(mayFloat: boolean) {
+  return `(lambda (x . radix)
+  (define digits '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "a" "b" "c" "d" "e" "f"))
+  (define base (if (null? radix) 10 (car radix)))
+  (define (integer-text n)
+    (let loop ((v n) (s ""))
+      (let ((q (quotient v base))
+            (next (string-append (list-ref digits (abs (remainder v base))) s)))
+        (if (zero? q)
+            (if (< n 0) (string-append "-" next) next)
+            (loop q next)))))
+  (define (format n)
+    (cond ((%rect? n)
+           (let ((i (imag-part n)))
+             (string-append (format (real-part n))
+               (if (or (< i 0) (infinite? i) (nan? i)) "" "+") (format i) "i")))
+          ((%ratio? n) (string-append (integer-text (%num n)) "/" (integer-text (%den n))))
+          ((inexact? n) ${mayFloat ? '(%real-text n)' : '(error "expected exact number")'})
+          (else (integer-text n))))
+  (if (memv base '(2 8 10 16)) (format x) (error "invalid radix")))`;
+}
+library.set('number->string', numberPrinter(true));
 for (const op of ['+', '*', '-', '/', 'min', 'max']) {
   const identity = op === '+' ? '0' : '1';
   const unary = op === '-' || op === '/' ? `(${op} a)` : 'a';

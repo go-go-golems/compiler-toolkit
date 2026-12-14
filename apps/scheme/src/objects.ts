@@ -1,0 +1,59 @@
+import { materialize } from './numeric-syntax.ts';
+import type { Instance } from '@go-go-golems/ctk-run';
+import type { Numeric } from './numeric-syntax.ts';
+import { EMPTY, FALSE, MUTABLE_STRING, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, wrappers } from './values.ts';
+
+// Host calls allocate through the module's allocator. A call can replace
+// memory.buffer. Obtain a fresh view after every allocation or nested call.
+export class Objects {
+  declare readonly instance: Instance;
+  constructor(instance: Instance) { this.instance = instance; }
+
+  get view() { return this.instance.mem0().dv; }
+  allocate(bytes: number): number {
+    if (bytes > 0xffffffff - WORD) throw Error('Scheme object exceeds linear memory');
+    return (this.instance.invoke('__allocate', [Math.ceil(bytes / WORD) * WORD])[0] as number) >>> 0;
+  }
+  fields(tag: bigint, ...values: bigint[]) {
+    const at = this.allocate(WORD * values.length);
+    values.forEach((x, i) => this.view.setBigInt64(at + WORD * i, x, true));
+    return BigInt(at) | tag;
+  }
+  wrap(kind: string, payload: bigint) {
+    return this.fields(wrappers.get(kind)! | TRUE, payload);
+  }
+  pair(x: bigint, y: bigint) { return this.fields(PAIR, x, y); }
+  field(ref: bigint, index = 0) {
+    return this.view.getBigInt64(Number(ref & 0xfffffff8n) + WORD * index, true);
+  }
+  text(ref: bigint) {
+    if ((ref & 7n) !== STRING) throw Error('expected a string');
+    if (ref >= MUTABLE_STRING) ref = this.field(ref);
+    const at = Number(ref - STRING), len = this.view.getUint32(at + 4, true);
+    return new TextDecoder().decode(new Uint8Array(this.view.buffer, at + WORD, len));
+  }
+  spelling(text: string, symbol = false) {
+    const data = new TextEncoder().encode(text), at = this.allocate(WORD + data.length);
+    this.view.setUint32(at + 4, data.length, true);
+    new Uint8Array(this.view.buffer, at + WORD, data.length).set(data);
+    const interned = (this.instance.invoke('__intern', [at])[0] as number) >>> 0;
+    const word = BigInt(interned) | (symbol ? SYMBOL : STRING);
+    return symbol ? word : this.fields(MUTABLE_STRING, word);
+  }
+  number(n: Numeric): bigint {
+    const small = (n: number) => BigInt(n) << 2n;
+    return materialize<bigint>(n, {
+      small,
+      real: value => {
+        const at = this.allocate(WORD);
+        this.view.setFloat64(at, value, true);
+        return BigInt(at) | REAL;
+      },
+      big: (negative, parts) => {
+        const digits = parts.reduceRight((xs, d) => this.pair(small(d), xs), EMPTY);
+        return this.wrap('big', this.pair(negative ? TRUE : FALSE, digits));
+      },
+      parts: (kind, a, b) => this.wrap(kind, this.pair(a, b)),
+    });
+  }
+}

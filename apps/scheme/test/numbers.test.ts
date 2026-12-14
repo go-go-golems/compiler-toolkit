@@ -69,3 +69,14 @@ test('complex arithmetic preserves exact components and distinguishes inexact ze
     '(0 2 0+i 0.0+2.0i #f #t #t 5/4 16)');
   assert.equal(run('(= (square (sqrt 3+4i)) 3+4i)'), true);
 });
+
+test('runtime conversion shares literal syntax and keeps the module arena live', () => {
+  assert.equal(run(`(list (string->number "ff" 16) (string->number "#i#x1/10")
+    (string->number "3/2+2i") (string->number "1 2")
+    (number->string 255 16) (number->string 3/2) (number->string 0.125))`),
+    '(255 0.0625 3/2+2i #f "ff" "3/2" "0.125")');
+  const app = compile(`(let ((x (string->number "18446744073709551617")))
+    (eq? (string->symbol (number->string (+ x 1))) (string->symbol "18446744073709551618")))`);
+  const instance = app.instantiate();
+  for (let i = 0; i < 2; i++) assert.equal(instance.invoke('main', [])[0], 6n);
+});

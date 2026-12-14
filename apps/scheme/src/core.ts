@@ -1,4 +1,5 @@
 import { wide } from './integers.ts';
+import { services } from './host.ts';
 import { math } from './math.ts';
 import { wrappers } from './values.ts';
 import type { Atom } from './reader.ts';
@@ -41,6 +42,7 @@ export const primitives = new Map([
 ]);
 
 for (const name of wide.keys()) primitives.set('%small-' + name, primitives.get(name)!);
+for (const [name, op] of services) primitives.set(name, op.length - 1);
 for (const [name, op] of math) primitives.set('%' + name, op.length);
 for (const name of wrappers.keys()) {
   primitives.set('%' + name, 1);

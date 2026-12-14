@@ -385,10 +385,10 @@ id	section	status	detail
 1060.1	6.2	pass	-
 1061.1	6.2	pass	-
 1062.1	6.2	pass	-
-1064.1	6.2	unsupported	unbound identifier string->number
-1065.1	6.2	unsupported	unbound identifier string->number
-1066.1	6.2	unsupported	unbound identifier string->number
-1067.1	6.2	unsupported	unbound identifier string->number
+1064.1	6.2	pass	-
+1065.1	6.2	pass	-
+1066.1	6.2	pass	-
+1067.1	6.2	pass	-
 1073.1	6.3	pass	-
 1074.1	6.3	pass	-
 1075.1	6.3	pass	-
@@ -1203,29 +1203,29 @@ id	section	status	detail
 2459.2	6.13	unsupported	unbound identifier read
 2460.1	6.13	unsupported	unbound identifier read
 2460.2	6.13	unsupported	unbound identifier read
-2465.1	6.13	unsupported	unbound identifier string->number
-2484.1	6.13	unsupported	unbound identifier string->number
-2484.2	6.13	unsupported	unbound identifier string->number
-2485.1	6.13	unsupported	unbound identifier string->number
-2485.2	6.13	unsupported	unbound identifier string->number
-2486.1	6.13	unsupported	unbound identifier string->number
-2486.2	6.13	unsupported	unbound identifier string->number
-2487.1	6.13	unsupported	unbound identifier string->number
-2487.2	6.13	unsupported	unbound identifier string->number
-2488.1	6.13	unsupported	unbound identifier string->number
-2488.2	6.13	unsupported	unbound identifier string->number
-2489.1	6.13	unsupported	unbound identifier string->number
-2489.2	6.13	unsupported	unbound identifier string->number
-2490.1	6.13	unsupported	unbound identifier string->number
-2490.2	6.13	unsupported	unbound identifier string->number
-2491.1	6.13	unsupported	unbound identifier string->number
-2491.2	6.13	unsupported	unbound identifier string->number
-2492.1	6.13	unsupported	unbound identifier string->number
-2492.2	6.13	unsupported	unbound identifier string->number
-2493.1	6.13	unsupported	unbound identifier string->number
-2493.2	6.13	unsupported	unbound identifier string->number
-2494.1	6.13	unsupported	unbound identifier string->number
-2494.2	6.13	unsupported	unbound identifier string->number
+2465.1	6.13	pass	-
+2484.1	6.13	unsupported	unbound identifier when
+2484.2	6.13	unsupported	unbound identifier when
+2485.1	6.13	unsupported	unbound identifier when
+2485.2	6.13	unsupported	unbound identifier when
+2486.1	6.13	unsupported	unbound identifier when
+2486.2	6.13	unsupported	unbound identifier when
+2487.1	6.13	unsupported	unbound identifier when
+2487.2	6.13	unsupported	unbound identifier when
+2488.1	6.13	unsupported	unbound identifier when
+2488.2	6.13	unsupported	unbound identifier when
+2489.1	6.13	unsupported	unbound identifier when
+2489.2	6.13	unsupported	unbound identifier when
+2490.1	6.13	unsupported	unbound identifier when
+2490.2	6.13	unsupported	unbound identifier when
+2491.1	6.13	unsupported	unbound identifier when
+2491.2	6.13	unsupported	unbound identifier when
+2492.1	6.13	unsupported	unbound identifier when
+2492.2	6.13	unsupported	unbound identifier when
+2493.1	6.13	unsupported	unbound identifier when
+2493.2	6.13	unsupported	unbound identifier when
+2494.1	6.13	unsupported	unbound identifier when
+2494.2	6.13	unsupported	unbound identifier when
 2506.1	6.14	unsupported	unbound identifier get-environment-variable
 2510.1	6.14	unsupported	unbound identifier get-environment-variables
 2510.2	6.14	unsupported	unbound identifier get-environment-variables

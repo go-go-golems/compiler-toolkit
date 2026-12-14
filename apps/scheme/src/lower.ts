@@ -6,6 +6,7 @@ import type { Binding, Core, Expr } from './core.ts';
 import { concatenate, textImage } from './text.ts';
 import { characterImage, characterPrimitive } from './characters.ts';
 import { vectorPrimitive } from './vectors.ts';
+import { services } from './host.ts';
 import { math } from './math.ts';
 import { box, numbers } from './numbers.ts';
 import { BYTES, CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, MUTABLE_STRING, STRING, SYMBOL, TRUE, WORD, word, wrappers } from './values.ts';
@@ -52,6 +53,10 @@ export function lower(core: Core): MidProgram {
   const signature: MidType[] = ['i64', 'i32', 'i64', ...Array<MidType>(width).fill('i64')];
   for (const [name, op] of math)
     if (core.usedPrimitives.has('%' + name)) p.importFunction('math', name, Array(op.length).fill('f64'), ['f64']);
+  const imports = new Map<string, number>();
+  for (const [name, op] of services)
+    if (core.usedPrimitives.has(name))
+      imports.set(name, p.importFunction('scheme', name, Array(op.length - 1).fill('i64'), ['i64']));
   const alloc = p.declare('alloc', ['i32'], ['i32']);
   const dispatch = p.declare('apply', signature, ['i64']);
   const main = p.declare('main', [], ['i64']);
@@ -59,6 +64,15 @@ export function lower(core: Core): MidProgram {
   p.define(alloc, allocator);
   const numeric = numbers(p, alloc);
   let append: number | undefined;
+
+  if (imports.size) {
+    p.exportFunction('__allocate', alloc);
+    append = p.declare('text_append', ['i32', 'i32'], ['i32']);
+    const intern = p.declare('__intern', ['i32'], ['i32']);
+    p.exportFunction('__intern', intern);
+    p.define(intern, (b, x) => new MidControl(b).ret(
+      b.call(x, b['i32.const'](image.addresses[0]), { func: append!, ty: 'i32' })));
+  }
 
   function build(b: AnyBuilder, incoming?: V[]) {
     const c = new MidControl(b);
@@ -101,6 +115,8 @@ export function lower(core: Core): MidProgram {
       return b.call(a, z, { func: append, ty: 'i32' });
     }
     function primitive(name: string, args: V[]) {
+      const imported = imports.get(name);
+      if (imported !== undefined) return b.call(...args, { func: imported, ty: 'i64' });
       if (name.startsWith('%small-')) name = name.slice(7);
       const [x, y] = args;
       switch (name) {

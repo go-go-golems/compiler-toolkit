@@ -1,4 +1,4 @@
-import { parseNumber } from './numeric-syntax.ts';
+import { materialize, parseNumber } from './numeric-syntax.ts';
 import type { Numeric } from './numeric-syntax.ts';
 import { characterNames } from './values.ts';
 import { fail, identifier } from './reader.ts';
@@ -12,21 +12,16 @@ export function constants(derived: (name: string, at: string) => Expr) {
     return i < 0 ? pool.push(text) - 1 : i;
   }
 
+  let hasReal = false;
   function numeric(n: Numeric, at: string): Expr {
-    if (typeof n === 'number') return { kind: 'constant', tag: 'real', value: n, at };
-    if (typeof n === 'bigint') {
-      const value = Number(n);
-      if ((value | 0) === value) return { kind: 'literal', value, at };
-      const digits: Expr[] = [];
-      for (let m = n < 0n ? -n : n; m; m >>= 15n)
-        digits.push({ kind: 'literal', value: Number(m & 32767n), at });
-      const payload: Expr = { kind: 'primitive', name: 'list',
-        args: [{ kind: 'literal', value: n < 0n, at }, ...digits], at };
-      return { kind: 'primitive', name: '%big', args: [payload], at };
-    }
-    const [a, b] = 'real' in n ? [n.real, n.imag] : [n.numerator, n.denominator];
-    const pair: Expr = { kind: 'primitive', name: 'cons', args: [numeric(a, at), numeric(b, at)], at };
-    return { kind: 'primitive', name: 'real' in n ? '%rect' : '%ratio', args: [pair], at };
+    const small = (value: number | boolean): Expr => ({ kind: 'literal', value, at });
+    const op = (name: string, ...args: Expr[]): Expr => ({ kind: 'primitive', name, args, at });
+    return materialize<Expr>(n, {
+      small,
+      real(value) { hasReal = true; return { kind: 'constant', tag: 'real', value, at }; },
+      big: (negative, digits) => op('%big', op('list', small(negative), ...digits.map(small))),
+      parts: (kind, a, b) => op('%' + kind, op('cons', a, b)),
+    });
   }
 
   function literal({ text, at }: Atom): Expr | undefined {
@@ -84,5 +79,5 @@ export function constants(derived: (name: string, at: string) => Expr) {
     }
     return result;
   }
-  return { texts, literal, quote: (d: Datum) => template(d, 0), template };
+  return { texts, hasReal: () => hasReal, literal, quote: (d: Datum) => template(d, 0), template };
 }

@@ -10,7 +10,7 @@ function ratio(n: bigint, d: bigint): Scalar | undefined {
 
 // One external grammar for literals and string->number. Decimal #e reads
 // digits directly, so there is no intervening binary floating-point round.
-export function parseNumber(source: string, radix = 10): Numeric | undefined {
+export function parseNumber(source: string, radix = 10, conversion = false): Numeric | undefined {
   let text = source.toLowerCase(), exact: boolean | undefined, explicit = false;
   while (text.startsWith('#')) {
     const prefix = text[1];
@@ -37,6 +37,11 @@ export function parseNumber(source: string, radix = 10): Numeric | undefined {
       const n = sign * BigInt(base + top);
       if (bottom === undefined) return exact === false ? Number(sign) * Number(base + top) : n;
       if (!digits(bottom)) return;
+      // Chibi sexp.c switches to sexp_read_bignum after overflowing its
+      // signed fixnum (one tag bit on a 64-bit host). bignum.c reads a
+      // decimal denominator. Reject ambiguous nondecimal spellings at
+      // string conversion only. Literal syntax always honors its radix.
+      if (conversion && BigInt(base + top) >= 1n << 62n && !/^\d+$/.test(bottom)) return;
       const d = BigInt(base + bottom);
       return exact === false ? Number(n) / Number(d) : ratio(n, d);
     }
@@ -59,4 +64,23 @@ export function parseNumber(source: string, radix = 10): Numeric | undefined {
   const real = scalar(parts.slice(0, split) || '0'), imag = scalar(tail.length === 1 ? tail + '1' : tail);
   if (real === undefined || imag === undefined) return;
   return imag === 0n ? real : { real, imag };
+}
+
+// Both source literals (Core expressions) and runtime reads (tagged i64)
+// use the same digit ordering, promotion threshold and component layout.
+export function materialize<T>(n: Numeric, make: {
+  small: (n: number) => T;
+  real: (n: number) => T;
+  big: (negative: boolean, digits: number[]) => T;
+  parts: (kind: 'rect' | 'ratio', a: T, b: T) => T;
+}): T {
+  if (typeof n === 'number') return make.real(n);
+  if (typeof n === 'bigint') {
+    if (BigInt.asIntN(32, n) === n) return make.small(Number(n));
+    const digits: number[] = [];
+    for (let m = n < 0n ? -n : n; m; m >>= 15n) digits.push(Number(m & 32767n));
+    return make.big(n < 0n, digits);
+  }
+  if ('real' in n) return make.parts('rect', materialize(n.real, make), materialize(n.imag, make));
+  return make.parts('ratio', materialize(n.numerator, make), materialize(n.denominator, make));
 }

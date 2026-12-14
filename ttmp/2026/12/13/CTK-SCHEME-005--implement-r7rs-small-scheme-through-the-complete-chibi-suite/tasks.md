@@ -7,7 +7,7 @@
 - [x] Fix the executable macro and arithmetic discrepancies with focused regression cases <!-- t:ucg8 -->
 - [ ] Extend the reader, hygienic expander, derived forms and library imports <!-- t:ztae -->
 - [ ] Introduce structured observations, multiple values, case-lambda, records and promises <!-- t:802d -->
-- [ ] Implement numeric tower, conversions and external representations <!-- t:vg7g -->
+- [x] Implement numeric tower, conversions and external representations <!-- t:vg7g -->
 - [x] Implement characters, Unicode text, vectors and bytevectors <!-- t:sd6j -->
 - [ ] Implement reentrant continuations, dynamic extent and Scheme conditions <!-- t:osm4 -->
 - [ ] Implement ports, shared datum reading and writing, evaluation and controlled system bindings <!-- t:rzf2 -->

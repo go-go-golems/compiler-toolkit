@@ -63,57 +63,45 @@ declare graph         request selected output
 
 **Measured gap.** CTK-ARCH-003's `scripts/01-inspection.mjs` obtained nine Typed and seven image stage names with zero callback runs. No stage in those two instances supplied a nonempty summary. Two small graphs with identical public name, summary and run records returned different values after the same edit because their edges differed. Author help can be added today. Displaying exact edges needs a small public query.
 
-## 3. Proposed construction convention
+## 3. Constructing the compiler with stage handles
 
-Use ordinary typed functions to implement transformations. Declare the graph once in an application entry point. Name each output and strategy without repeating the dependency structure. For an initial implementation, return a graph and a typed record of public endpoint names. Add a helper only if the Typed and Halide implementations require the same validation or projection.
+Use typed functions to implement transformations. Declare the graph once in the application entry point. Mark its outputs directly on those stages. Each `Stage<K>` is a `Documented` definition with stable identity. Retrieve the same handle from `g.stageNamed(name)` or from `g.stages()`. The name type `K` is the union of the graph's keys, so a spelling error is visible at the call site. Direct demand via `g.get('optimized')` retains the concrete value type. Enumeration returns a heterogeneous list, so reading `g.get(s.name)` there gives a union of all possible results. A viewer must choose its projection accordingly.
 
-Proposed TypeScript surface for the missing inspection operation, in `packages/toolkit/src/stages.ts`.
+| Public operation | Result | Purpose |
+| --- | --- | --- |
+| `g.doc(spec)` | graph | Define contextual or fixed compiler help |
+| `g.stages()` | readonly list of `Stage<K>` | Enumerate in declaration order |
+| `g.stageNamed(name)` | `Stage<K>` | Select an existing stage |
+| `s.output(label)` | same stage | Add or replace its user-facing label |
+| `s.doc(spec)` | same stage | Supply static help or a callback |
+| `s.help(selection)` | `Help` | Invoke that callback on demand |
+| `s.name`, `s.dependencies` | key and copied ordered input keys | Inspect the actual declaration |
+| `s.assigned`, `s.runs` | boolean and completion count | Read live assignment and evaluation state |
+| `s.label` | string or undefined | Distinguish selectable outputs from internal stages |
 
-```ts
-type StageInfo = {
-  readonly name: string
-  readonly dependencies: readonly string[]
-  readonly assigned: boolean
-}
+The first prototype exported separate records for outputs and topology. Every application then had to correlate two lists with a third object for documentation. A single handle keeps those operations together and permits direct composition with `map`, `filter` and `find`. The collection and each dependency array are copies. The handles themselves stay live. Reading any of these fields does not execute a producer or a help callback. Convert observations into plain data explicitly before crossing a worker boundary or comparing two revisions. Keep `TargetInfo` in Workbench for runnable outputs.
 
-// member of StageGraph<N>
-describeStages(): readonly StageInfo[]
-```
-
-Return copied names and dependency arrays in declaration order and the current fixed flag. Do not publish callbacks, internal versions or IR. Reading this information should never call `get`. Keep `runs` separate because it describes observations. `assigned` describes an explicit override, not a claim that the computation has ever run.
-
-For an application declaration, try a simple typed projection. This is a design sketch, not an installed export.
-
-```ts
-type Endpoint<N> = {
-  stage: keyof N & string
-  label: string
-}
-
-type Language<N extends Record<string, unknown>> = {
-  graph: StageGraph<N>
-  outputs: readonly Endpoint<N>[]
-}
-```
-
-A direct TypeScript caller retains the precise graph type and reads `g.get('image')`. The description lets a generic browser enumerate labels and IDs. The application must still project a result to data a browser can display. Use existing `TargetInfo` in the Workbench for runnable outputs. Avoid a dependency from the core to browser types.
-
-A graph may expose multiple routes for the same input. An output that depends on every candidate will evaluate all of them before its own callback. Request the endpoint directly when the user chooses a route. When a strategy compares several candidates by cost, evaluating the alternatives is intentional. These are different operations.
+A graph may expose several routes for the same input. A node depending on every candidate evaluates them all before its own callback runs. Request an endpoint directly when a user chooses one route. When a strategy compares several candidates by cost, evaluating the alternatives is intentional.
 
 ### A declaration read by two clients
 
-Consider the following proposed helper call in Typed. In this example `describe` is a possible constructor for the small record above. The actual graph and pipeline resolver already exist.
+The following excerpt illustrates the actual graph methods, with shortened help text.
 
 ```ts
 const graph = compiler(project, 'O1')
-const language = describe(graph, [
-  {stage: 'optimized', label: 'Typed IR'},
-  {stage: 'image', label: 'RV32 image'}
-])
-const candidate = language.graph.get('optimized')
+graph.stageNamed('optimized')
+  .output('Typed IR')
+  .doc({ summary: 'Inspect the selected pipeline result.' })
+graph.stageNamed('image')
+  .output('RV32 image')
+  .doc(({ revision }) => ({ summary: 'Machine image', detail: String(revision) }))
+
+const menu = graph.stages().filter(s => s.label !== undefined)
+const help = graph.stageNamed('image').help({ revision: 2 })
+const candidate = graph.get('optimized')
 ```
 
-An editor can read the two labels without constructing an image. The command line can read `candidate.module` with its concrete type. The implementation test should reject an output spelling absent from the graph. Keep named strategy validation in the application's `resolvePlan`. Labels must not become a second source of pass order or legality. If an ordinary typed object provides the same checks, omit the constructor.
+An editor can read the labels and help without constructing an image. The command line reads `candidate.module` with its concrete type. Keep named strategy validation in `resolvePlan`. Labels cannot specify pass order or legality.
 
 ### Worked example with Query
 

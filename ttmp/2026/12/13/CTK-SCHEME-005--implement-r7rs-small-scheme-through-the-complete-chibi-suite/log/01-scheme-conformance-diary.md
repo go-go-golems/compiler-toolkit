@@ -312,3 +312,51 @@ Read the generator, characters.ts, data.ts and lower.ts together. Sources/chars-
 ### Technical details
 
 352636-j2 reported 457/7/773/3. dd41c1-j2 and j3 verified the workspace. The generator uses the local UCD only at regeneration time.
+
+## Step 7. Add variable-width string mutation and full case mapping
+
+After e76a795 the compiler could compare characters, but editing a string would also edit the corresponding symbol if both shared storage.
+
+### Prompt Context
+
+Continue the implementation and keep the diary with each milestone.
+
+### What I did
+
+Implemented UTF-8 encoding and decoding, scalar operations, string edits, conversions and comparisons. Extended character data lookup for full mappings. Added independent alias and non-BMP tests.
+
+### Why
+
+An immutable spelling can serve a symbol and many strings. A mutable string needs one additional indirection to replace its spelling without changing the other objects.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` gained 138 passes including 130/130 strings and 39/39 bytevectors. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 54 in each mode plus typecheck.
+
+### What didn't work
+
+The survey first reported `Error: scheme/base/%encode-text:1:1: missing )` (7da02a-j2). Closed the encoder definition. The workspace command then reported `Error: <input>:3:22: expected an identifier` in 49854f-j2. Doubled the backslash for the supplementary character in the TypeScript template literal.
+
+### What I learned
+
+A string index and a bytevector index have different units. The new test selects the same two scalars with [1,3) and [1,7).
+
+### What was tricky to build
+
+Copying a slice within one string must read the entire source before changing a destination byte. Edits use a temporary vector.
+
+### What warrants a second pair of eyes
+
+Indexing currently decodes the entire string. Repeated indexing allocates in the per-invocation arena.
+
+### What should be done in the future
+
+Keep the observation that one vector case needs acos separate from the representation work. Next implement binding and control forms.
+
+### Code review instructions
+
+Review src/strings.ts, spelling and mutable in lower.ts, and data.test.ts. Compare the reviewed TSV with the previous commit.
+
+### Technical details
+
+240aab-j2 yielded 595/7/635/3. No previous pass regressed. See sources/strings2.txt and sources/strings-tests2.txt, jobs 5ac74b-j2 and j3.

@@ -453,7 +453,7 @@ id	section	status	detail
 1166.1	6.4	pass	-
 1167.1	6.4	pass	-
 1168.1	6.4	pass	-
-1169.1	6.4	unsupported	unbound identifier string-ci=?
+1169.1	6.4	pass	-
 1170.1	6.4	pass	-
 1172.1	6.4	pass	-
 1172.2	6.4	pass	-
@@ -572,132 +572,132 @@ id	section	status	detail
 1320.1	6.7	pass	-
 1321.1	6.7	pass	-
 1322.1	6.7	pass	-
-1324.1	6.7	unsupported	unbound identifier string-length
-1325.1	6.7	unsupported	unbound identifier make-string
-1327.1	6.7	unsupported	unbound identifier string
-1328.1	6.7	unsupported	unbound identifier string
-1329.1	6.7	unsupported	unbound identifier string
-1331.1	6.7	unsupported	unbound identifier string-length
-1332.1	6.7	unsupported	unbound identifier string-length
-1333.1	6.7	unsupported	unbound identifier string-length
-1335.1	6.7	unsupported	unbound identifier string-ref
-1336.1	6.7	unsupported	unbound identifier string-ref
-1337.1	6.7	unsupported	unbound identifier string-ref
-1339.1	6.7	unsupported	unbound identifier string
-1341.1	6.7	unsupported	unbound identifier string
+1324.1	6.7	pass	-
+1325.1	6.7	pass	-
+1327.1	6.7	pass	-
+1328.1	6.7	pass	-
+1329.1	6.7	pass	-
+1331.1	6.7	pass	-
+1332.1	6.7	pass	-
+1333.1	6.7	pass	-
+1335.1	6.7	pass	-
+1336.1	6.7	pass	-
+1337.1	6.7	pass	-
+1339.1	6.7	pass	-
+1341.1	6.7	pass	-
 1346.1	6.7	pass	-
-1347.1	6.7	unsupported	string=? expects 2 operands
+1347.1	6.7	pass	-
 1348.1	6.7	pass	-
 1349.1	6.7	pass	-
-1351.1	6.7	unsupported	unbound identifier string<?
-1352.1	6.7	unsupported	unbound identifier string<?
-1353.1	6.7	unsupported	unbound identifier string<?
-1354.1	6.7	unsupported	unbound identifier string<?
-1355.1	6.7	unsupported	unbound identifier string<?
-1357.1	6.7	unsupported	unbound identifier string>?
-1358.1	6.7	unsupported	unbound identifier string>?
-1359.1	6.7	unsupported	unbound identifier string>?
-1360.1	6.7	unsupported	unbound identifier string>?
-1361.1	6.7	unsupported	unbound identifier string>?
-1363.1	6.7	unsupported	unbound identifier string<=?
-1364.1	6.7	unsupported	unbound identifier string<=?
-1365.1	6.7	unsupported	unbound identifier string<=?
-1366.1	6.7	unsupported	unbound identifier string<=?
-1367.1	6.7	unsupported	unbound identifier string<=?
-1369.1	6.7	unsupported	unbound identifier string>=?
-1370.1	6.7	unsupported	unbound identifier string>=?
-1371.1	6.7	unsupported	unbound identifier string>=?
-1372.1	6.7	unsupported	unbound identifier string>=?
-1373.1	6.7	unsupported	unbound identifier string>=?
-1375.1	6.7	unsupported	unbound identifier string-ci=?
-1376.1	6.7	unsupported	unbound identifier string-ci=?
-1377.1	6.7	unsupported	unbound identifier string-ci=?
-1378.1	6.7	unsupported	unbound identifier string-ci=?
-1379.1	6.7	unsupported	unbound identifier string-ci=?
-1381.1	6.7	unsupported	unbound identifier string-ci<?
-1382.1	6.7	unsupported	unbound identifier string-ci<?
-1383.1	6.7	unsupported	unbound identifier string-ci<?
-1385.1	6.7	unsupported	unbound identifier string-ci>?
-1386.1	6.7	unsupported	unbound identifier string-ci>?
-1387.1	6.7	unsupported	unbound identifier string-ci>?
-1389.1	6.7	unsupported	unbound identifier string-ci<=?
-1390.1	6.7	unsupported	unbound identifier string-ci<=?
-1391.1	6.7	unsupported	unbound identifier string-ci<=?
-1393.1	6.7	unsupported	unbound identifier string-ci>=?
-1394.1	6.7	unsupported	unbound identifier string-ci>=?
-1395.1	6.7	unsupported	unbound identifier string-ci>=?
-1397.1	6.7	unsupported	unbound identifier string-ci=?
-1398.1	6.7	unsupported	unbound identifier string-ci<?
-1399.1	6.7	unsupported	unbound identifier string-ci>?
-1400.1	6.7	unsupported	unbound identifier string-ci<=?
-1401.1	6.7	unsupported	unbound identifier string-ci>=?
-1404.1	6.7	unsupported	unbound identifier string-upcase
-1405.1	6.7	unsupported	unbound identifier string-upcase
-1406.1	6.7	unsupported	unbound identifier string-downcase
-1407.1	6.7	unsupported	unbound identifier string-downcase
-1408.1	6.7	unsupported	unbound identifier string-foldcase
-1409.1	6.7	unsupported	unbound identifier string-foldcase
-1412.1	6.7	unsupported	unbound identifier string-upcase
-1413.1	6.7	unsupported	unbound identifier string-upcase
-1414.1	6.7	unsupported	unbound identifier string-downcase
-1415.1	6.7	unsupported	unbound identifier string-downcase
-1416.1	6.7	unsupported	unbound identifier string-foldcase
-1417.1	6.7	unsupported	unbound identifier string-foldcase
-1420.1	6.7	unsupported	unbound identifier string-upcase
-1421.1	6.7	unsupported	unbound identifier string-downcase
-1422.1	6.7	unsupported	unbound identifier string-downcase
-1423.1	6.7	unsupported	unbound identifier string-downcase
-1424.1	6.7	unsupported	unbound identifier string-foldcase
-1425.1	6.7	unsupported	unbound identifier string-upcase
-1426.1	6.7	unsupported	unbound identifier string-downcase
-1427.1	6.7	unsupported	unbound identifier string-foldcase
-1428.1	6.7	unsupported	unbound identifier string-upcase
-1429.1	6.7	unsupported	unbound identifier string-downcase
-1430.1	6.7	unsupported	unbound identifier string-foldcase
-1433.1	6.7	unsupported	unbound identifier string-upcase
-1434.1	6.7	unsupported	unbound identifier string-downcase
-1435.1	6.7	unsupported	unbound identifier string-foldcase
-1436.1	6.7	unsupported	unbound identifier string-upcase
-1437.1	6.7	unsupported	unbound identifier string-downcase
-1438.1	6.7	unsupported	unbound identifier string-foldcase
-1439.1	6.7	unsupported	unbound identifier string-downcase
-1443.1	6.7	unsupported	unbound identifier substring
-1444.1	6.7	unsupported	unbound identifier substring
-1445.1	6.7	unsupported	unbound identifier substring
-1446.1	6.7	unsupported	unbound identifier substring
-1447.1	6.7	unsupported	unbound identifier substring
+1351.1	6.7	pass	-
+1352.1	6.7	pass	-
+1353.1	6.7	pass	-
+1354.1	6.7	pass	-
+1355.1	6.7	pass	-
+1357.1	6.7	pass	-
+1358.1	6.7	pass	-
+1359.1	6.7	pass	-
+1360.1	6.7	pass	-
+1361.1	6.7	pass	-
+1363.1	6.7	pass	-
+1364.1	6.7	pass	-
+1365.1	6.7	pass	-
+1366.1	6.7	pass	-
+1367.1	6.7	pass	-
+1369.1	6.7	pass	-
+1370.1	6.7	pass	-
+1371.1	6.7	pass	-
+1372.1	6.7	pass	-
+1373.1	6.7	pass	-
+1375.1	6.7	pass	-
+1376.1	6.7	pass	-
+1377.1	6.7	pass	-
+1378.1	6.7	pass	-
+1379.1	6.7	pass	-
+1381.1	6.7	pass	-
+1382.1	6.7	pass	-
+1383.1	6.7	pass	-
+1385.1	6.7	pass	-
+1386.1	6.7	pass	-
+1387.1	6.7	pass	-
+1389.1	6.7	pass	-
+1390.1	6.7	pass	-
+1391.1	6.7	pass	-
+1393.1	6.7	pass	-
+1394.1	6.7	pass	-
+1395.1	6.7	pass	-
+1397.1	6.7	pass	-
+1398.1	6.7	pass	-
+1399.1	6.7	pass	-
+1400.1	6.7	pass	-
+1401.1	6.7	pass	-
+1404.1	6.7	pass	-
+1405.1	6.7	pass	-
+1406.1	6.7	pass	-
+1407.1	6.7	pass	-
+1408.1	6.7	pass	-
+1409.1	6.7	pass	-
+1412.1	6.7	pass	-
+1413.1	6.7	pass	-
+1414.1	6.7	pass	-
+1415.1	6.7	pass	-
+1416.1	6.7	pass	-
+1417.1	6.7	pass	-
+1420.1	6.7	pass	-
+1421.1	6.7	pass	-
+1422.1	6.7	pass	-
+1423.1	6.7	pass	-
+1424.1	6.7	pass	-
+1425.1	6.7	pass	-
+1426.1	6.7	pass	-
+1427.1	6.7	pass	-
+1428.1	6.7	pass	-
+1429.1	6.7	pass	-
+1430.1	6.7	pass	-
+1433.1	6.7	pass	-
+1434.1	6.7	pass	-
+1435.1	6.7	pass	-
+1436.1	6.7	pass	-
+1437.1	6.7	pass	-
+1438.1	6.7	pass	-
+1439.1	6.7	pass	-
+1443.1	6.7	pass	-
+1444.1	6.7	pass	-
+1445.1	6.7	pass	-
+1446.1	6.7	pass	-
+1447.1	6.7	pass	-
 1449.1	6.7	pass	-
 1450.1	6.7	pass	-
 1451.1	6.7	pass	-
 1452.1	6.7	pass	-
 1453.1	6.7	pass	-
 1454.1	6.7	pass	-
-1456.1	6.7	unsupported	unbound identifier string->list
-1457.1	6.7	unsupported	unbound identifier string->list
-1458.1	6.7	unsupported	unbound identifier string->list
-1459.1	6.7	unsupported	unbound identifier string->list
-1460.1	6.7	unsupported	unbound identifier string->list
-1461.1	6.7	unsupported	unbound identifier string->list
-1463.1	6.7	unsupported	unbound identifier list->string
-1464.1	6.7	unsupported	unbound identifier list->string
-1466.1	6.7	unsupported	unbound identifier string-copy
-1467.1	6.7	unsupported	unbound identifier string-copy
-1468.1	6.7	unsupported	unbound identifier string-copy
-1469.1	6.7	unsupported	unbound identifier string-copy
-1470.1	6.7	unsupported	unbound identifier string-copy
-1471.1	6.7	unsupported	unbound identifier string-copy
-1472.1	6.7	unsupported	unbound identifier string-copy
-1473.1	6.7	unsupported	unbound identifier string-copy
-1475.1	6.7	unsupported	unbound identifier make-string
-1477.1	6.7	unsupported	unbound identifier make-string
-1479.1	6.7	unsupported	unbound identifier make-string
-1482.1	6.7	unsupported	unbound identifier string-copy
-1484.1	6.7	unsupported	unbound identifier make-string
-1486.1	6.7	unsupported	unbound identifier make-string
-1488.1	6.7	unsupported	unbound identifier make-string
-1490.1	6.7	unsupported	unbound identifier make-string
-1494.1	6.7	unsupported	unbound identifier string-copy
-1496.1	6.7	unsupported	unbound identifier string-copy
+1456.1	6.7	pass	-
+1457.1	6.7	pass	-
+1458.1	6.7	pass	-
+1459.1	6.7	pass	-
+1460.1	6.7	pass	-
+1461.1	6.7	pass	-
+1463.1	6.7	pass	-
+1464.1	6.7	pass	-
+1466.1	6.7	pass	-
+1467.1	6.7	pass	-
+1468.1	6.7	pass	-
+1469.1	6.7	pass	-
+1470.1	6.7	pass	-
+1471.1	6.7	pass	-
+1472.1	6.7	pass	-
+1473.1	6.7	pass	-
+1475.1	6.7	pass	-
+1477.1	6.7	pass	-
+1479.1	6.7	pass	-
+1482.1	6.7	pass	-
+1484.1	6.7	pass	-
+1486.1	6.7	pass	-
+1488.1	6.7	pass	-
+1490.1	6.7	pass	-
+1494.1	6.7	pass	-
+1496.1	6.7	pass	-
 1503.1	6.8	pass	-
 1504.1	6.8	pass	-
 1505.1	6.8	pass	-
@@ -712,14 +712,14 @@ id	section	status	detail
 1526.1	6.8	pass	-
 1527.1	6.8	pass	-
 1528.1	6.8	pass	-
-1530.1	6.8	unsupported	unbound identifier string->vector
-1531.1	6.8	unsupported	unbound identifier string->vector
-1532.1	6.8	unsupported	unbound identifier string->vector
-1533.1	6.8	unsupported	unbound identifier string->vector
-1535.1	6.8	unsupported	unbound identifier vector->string
-1536.1	6.8	unsupported	unbound identifier vector->string
-1537.1	6.8	unsupported	unbound identifier vector->string
-1538.1	6.8	unsupported	unbound identifier vector->string
+1530.1	6.8	pass	-
+1531.1	6.8	pass	-
+1532.1	6.8	pass	-
+1533.1	6.8	pass	-
+1535.1	6.8	pass	-
+1536.1	6.8	pass	-
+1537.1	6.8	pass	-
+1538.1	6.8	pass	-
 1540.1	6.8	pass	-
 1541.1	6.8	pass	-
 1542.1	6.8	pass	-
@@ -772,14 +772,14 @@ id	section	status	detail
 1641.1	6.9	pass	-
 1642.1	6.9	pass	-
 1643.1	6.9	pass	-
-1645.1	6.9	unsupported	unbound identifier utf8->string
-1646.1	6.9	unsupported	unbound identifier utf8->string
-1647.1	6.9	unsupported	unbound identifier utf8->string
-1648.1	6.9	unsupported	unbound identifier utf8->string
-1649.1	6.9	unsupported	unbound identifier string->utf8
-1650.1	6.9	unsupported	unbound identifier string->utf8
-1651.1	6.9	unsupported	unbound identifier string->utf8
-1652.1	6.9	unsupported	unbound identifier string->utf8
+1645.1	6.9	pass	-
+1646.1	6.9	pass	-
+1647.1	6.9	pass	-
+1648.1	6.9	pass	-
+1649.1	6.9	pass	-
+1650.1	6.9	pass	-
+1651.1	6.9	pass	-
+1652.1	6.9	pass	-
 1658.1	6.10	pass	-
 1659.1	6.10	pass	-
 1660.1	6.10	pass	-
@@ -797,16 +797,16 @@ id	section	status	detail
 1684.1	6.10	pass	-
 1686.1	6.10	pass	-
 1695.1	6.10	pass	-
-1701.1	6.10	unsupported	unbound identifier string-map
-1703.1	6.10	unsupported	unbound identifier string-map
-1708.1	6.10	unsupported	unbound identifier string-map
+1701.1	6.10	pass	-
+1703.1	6.10	pass	-
+1708.1	6.10	pass	-
 1714.1	6.10	pass	-
 1716.1	6.10	pass	-
 1720.1	6.10	pass	-
 1722.1	6.10	pass	-
 1732.1	6.10	pass	-
 1739.1	6.10	pass	-
-1747.1	6.10	unsupported	unbound identifier string-for-each
+1747.1	6.10	pass	-
 1754.1	6.10	pass	-
 1760.1	6.10	unsupported	unbound identifier call-with-current-continuation
 1779.1	6.10	unsupported	unbound identifier call-with-current-continuation
@@ -973,20 +973,20 @@ id	section	status	detail
 2260.1	6.13	unsupported	unbound identifier read
 2261.1	6.13	unsupported	unbound identifier read
 2262.1	6.13	unsupported	unbound identifier read
-2263.1	6.13	unsupported	unbound identifier string-ref
-2264.1	6.13	unsupported	unbound identifier string-ref
-2265.1	6.13	unsupported	unbound identifier string-ref
-2266.1	6.13	unsupported	unbound identifier string-ref
-2267.1	6.13	unsupported	unbound identifier string-ref
-2268.1	6.13	unsupported	unbound identifier string-ref
-2269.1	6.13	unsupported	unbound identifier string-ref
+2263.1	6.13	unsupported	unbound identifier read
+2264.1	6.13	unsupported	unbound identifier read
+2265.1	6.13	unsupported	unbound identifier read
+2266.1	6.13	unsupported	unbound identifier read
+2267.1	6.13	unsupported	unbound identifier read
+2268.1	6.13	unsupported	unbound identifier read
+2269.1	6.13	unsupported	unbound identifier read
 2270.1	6.13	unsupported	unbound identifier read
 2271.1	6.13	unsupported	unbound identifier read
 2272.1	6.13	unsupported	unbound identifier read
 2273.1	6.13	unsupported	unbound identifier read
 2274.1	6.13	unsupported	unbound identifier read
 2275.1	6.13	unsupported	unbound identifier read
-2276.1	6.13	unsupported	unbound identifier string-ref
+2276.1	6.13	unsupported	unbound identifier read
 2285.1	6.13	unsupported	unbound identifier open-output-string
 2286.1	6.13	unsupported	no matching syntax rule
 2287.1	6.13	unsupported	no matching syntax rule

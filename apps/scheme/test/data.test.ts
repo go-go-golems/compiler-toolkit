@@ -114,3 +114,15 @@ test('vectors and bytevectors retain their layout and support overlapping slices
   assert.throws(() => run('(make-vector 2147483647)'), /unreachable/);
   assert.throws(() => run('(let ((v (vector 0))) (vector-set! v 0 v) v)'), /cyclic vector/);
 });
+
+test('editing a scalar updates aliases and leaves interned symbols and copies intact', () => {
+  assert.equal(run(`(let* ((s (string-append "abc" "")) (alias s)
+                           (copy (string-copy s)) (sym (string->symbol s)))
+    (string-set! s 0 #\\😀)
+    (string-copy! s 1 s 0 2)
+    (list alias copy sym (string-length s) (equal? alias "😀😀b")))`), '("😀😀b" "abc" abc 3 #t)');
+  assert.equal(run('(string->list "Aλ😀B" 1 3)'), '(#\\λ #\\😀)');
+  assert.equal(run('(utf8->string (string->utf8 "Aλ😀B") 1 7)'), '"λ😀"');
+  assert.equal(run('(string-ci=? "Straße" "STRASSE" "strasse")'), true);
+  assert.throws(() => run('(string-ref "λ" 1)'), /unreachable/);
+});

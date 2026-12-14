@@ -1,8 +1,11 @@
 // Derived procedures are compiled as Scheme and resolved in the base scope.
 // Expansion requests only definitions reachable from the source.
+import { stringLibrary } from './strings.ts';
 export const library = new Map<string, string>([
+  ...stringLibrary,
   ['equal?', `(lambda (x y)
     (or (eqv? x y)
+        (and (string? x) (string? y) (%string=? x y))
         (and (pair? x) (pair? y) (equal? (car x) (car y)) (equal? (cdr x) (cdr y)))
         (and (vector? x) (vector? y) (= (vector-length x) (vector-length y))
              (let loop ((i (vector-length x)))

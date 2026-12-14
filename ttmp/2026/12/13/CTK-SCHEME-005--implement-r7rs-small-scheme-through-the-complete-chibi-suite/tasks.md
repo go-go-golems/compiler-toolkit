@@ -8,7 +8,7 @@
 - [ ] Extend the reader, hygienic expander, derived forms and library imports <!-- t:ztae -->
 - [ ] Introduce structured observations, multiple values, case-lambda, records and promises <!-- t:802d -->
 - [ ] Implement numeric tower, conversions and external representations <!-- t:vg7g -->
-- [ ] Implement characters, Unicode text, vectors and bytevectors <!-- t:sd6j -->
+- [x] Implement characters, Unicode text, vectors and bytevectors <!-- t:sd6j -->
 - [ ] Implement reentrant continuations, dynamic extent and Scheme conditions <!-- t:osm4 -->
 - [ ] Implement ports, shared datum reading and writing, evaluation and controlled system bindings <!-- t:rzf2 -->
 - [ ] Run the whole pinned source through CTK and reconcile every event against Chibi <!-- t:qpl6 -->

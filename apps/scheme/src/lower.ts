@@ -7,7 +7,7 @@ import { concatenate, textImage } from './text.ts';
 import { characterImage, characterPrimitive } from './characters.ts';
 import { vectorPrimitive } from './vectors.ts';
 import { box, numbers } from './numbers.ts';
-import { CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
+import { BYTES, CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, MUTABLE_STRING, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
 type Env = Map<Binding, V>;
 const code = { offset: 0, align: 2 };
@@ -79,6 +79,24 @@ export function lower(core: Core): MidProgram {
       b['i64.store'](address, d, word(1));
       return b['i64.or'](wide(address), w(PAIR));
     }
+    // A mutable string is a private cell containing an immutable interned
+    // spelling. Copies can share that spelling until either cell changes.
+    function spelling(v: V) {
+      require(tagged(v, 7n, STRING));
+      const done = c.label('spelling', ['i64']);
+      c.branchOut(b['i64.lt_u'](v, w(MUTABLE_STRING)), done, v);
+      c.goto(done, b['i64.load'](b['i32.sub'](ptr(v), i(Number(STRING))), word(0)));
+      return c.bind(done)[0];
+    }
+    function mutable(address: V) {
+      const cell = reserve(1);
+      b['i64.store'](cell, b['i64.or'](wide(address), w(STRING)), word(0));
+      return b['i64.or'](wide(cell), w(MUTABLE_STRING));
+    }
+    function intern(a: V, z: V) {
+      append ??= p.declare('text_append', ['i32', 'i32'], ['i32']);
+      return b.call(a, z, { func: append, ty: 'i32' });
+    }
     function primitive(name: string, args: V[]) {
       const [x, y] = args;
       switch (name) {
@@ -95,7 +113,8 @@ export function lower(core: Core): MidProgram {
           }
           return b['i64.load'](address, field);
         }
-        case 'string=?': case 'eq?': return boolean(b['i64.eq'](x, y));
+        case '%string=?': return boolean(b['i64.eq'](spelling(x), spelling(y)));
+        case 'eq?': return boolean(b['i64.eq'](x, y));
         case 'null?': return boolean(b['i64.eq'](x, w(EMPTY)));
         case 'pair?': return boolean(tagged(x, 7n, PAIR));
         case 'symbol?': return boolean(symbol(x));
@@ -104,27 +123,42 @@ export function lower(core: Core): MidProgram {
           require(symbol(x));
           return b['i64.add'](x, w(STRING - SYMBOL));
         case 'string->symbol':
-          require(tagged(x, 7n, STRING));
-          return b['i64.sub'](x, w(STRING - SYMBOL));
+          return b['i64.sub'](spelling(x), w(STRING - SYMBOL));
         case 'string-append': {
-          if (!args.length) return w(BigInt(image.addresses[0]) + STRING);
-          const addresses = args.map(arg => {
-            require(tagged(arg, 7n, STRING));
-            return b['i32.sub'](ptr(arg), i(Number(STRING)));
-          });
-          const address = addresses.reduce((a, z) => {
-            append ??= p.declare('text_append', ['i32', 'i32'], ['i32']);
-            return b.call(a, z, { func: append, ty: 'i32' });
-          });
-          return b['i64.or'](wide(address), w(STRING));
+          const addresses = args.map(arg => b['i32.sub'](ptr(spelling(arg)), i(Number(STRING))));
+          return mutable(addresses.length ? addresses.reduce(intern) : i(image.addresses[0]));
+        }
+        case '%string-assign!': {
+          require(b['i64.eq'](b['i64.and'](x, w(~0xfffffff8n)), w(MUTABLE_STRING)));
+          const address = b['i32.sub'](ptr(x), i(Number(STRING)));
+          b['i64.store'](address, spelling(y), word(0));
+          return w(FALSE);
+        }
+        case '%string-bytes': {
+          const address = b['i32.sub'](ptr(spelling(x)), i(Number(STRING)));
+          const n = b['i32.load'](address, { offset: 4, align: 2 });
+          const count = b['i64.shl'](wide(n), w(2n));
+          const bytes = vectorPrimitive(b, alloc, require, '%bytevector', [count]);
+          const payload = b['i32.add'](ptr(bytes), i(WORD - Number(TRUE)));
+          b['memory.copy'](payload, b['i32.add'](address, i(WORD)), n);
+          return bytes;
+        }
+        case '%string-from-bytes': {
+          require(b['i64.eq'](b['i64.and'](x, w(~0xfffffff8n)), w(BYTES | TRUE)));
+          const base = b['i32.sub'](ptr(x), i(Number(TRUE)));
+          // A bytevector has its count at +0 and unused padding at +4.
+          // Supply the text length there for the shared intern operation.
+          const n = b['i32.load'](base, { offset: 0, align: 2 });
+          b['i32.store'](base, n, { offset: 4, align: 2 });
+          return mutable(intern(base, i(image.addresses[0])));
         }
         case 'number?': return boolean(b['i32.or'](tagged(x, 3n, 0n), tagged(x, 7n, REAL)));
         case 'boolean?': return boolean(b['i32.or'](b['i64.eq'](x, w(FALSE)), b['i64.eq'](x, w(TRUE))));
         case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
         case 'error': require(i(0)); return w(FALSE);
       }
-      if (name.startsWith('char') || name === 'integer->char' || name === 'digit-value')
-        return characterPrimitive(b, require, name, x, unicode.tables.get(name));
+      if (name.startsWith('%full-') || name.startsWith('char') || name === 'integer->char' || name === 'digit-value')
+        return characterPrimitive(b, require, name, x, unicode.tables.get(name), y);
       if (name.includes('vector')) return vectorPrimitive(b, alloc, require, name, args);
       return numeric.primitive(b, name, args);
     }

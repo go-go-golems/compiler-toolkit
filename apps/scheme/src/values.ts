@@ -1,7 +1,7 @@
 // Integers use two low bits. Heap references can use three because the
 // allocator advances by whole 8-byte words. Remaining immediates end in 10.
 export const FALSE = 2n, TRUE = 6n, EMPTY = 10n;
-export const SYMBOL = 2n, STRING = 5n;
+export const SYMBOL = 2n, STRING = 5n, MUTABLE_STRING = (1n << 32n) | STRING;
 export const CLOSURE = 1n, PAIR = 3n, REAL = 7n;
 // Addresses fit in 32 bits. Extension objects share low bits 110 with
 // true, but have a nonzero kind in the upper half of the word.
@@ -26,6 +26,8 @@ export function decode(value: bigint, memory?: DataView): number | boolean | str
     if (!memory) throw Error('expected result memory');
     const tag = x & 7n;
     if (tag === SYMBOL || tag === STRING) {
+      if (tag === STRING && x >= MUTABLE_STRING)
+        return read(memory.getBigInt64(Number(x - MUTABLE_STRING), true));
       const address = Number(x - tag);
       const n = memory.getUint32(address + 4, true);
       const text = new TextDecoder().decode(new Uint8Array(memory.buffer, memory.byteOffset + address + WORD, n));

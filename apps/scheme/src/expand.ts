@@ -24,7 +24,7 @@ export function expand(forms: Datum[]): Core {
   const base: Scope = new Map();
   for (const name of keywords) base.set(name, { kind: 'keyword', name });
   for (const name of primitives.keys()) if (!name.startsWith('%')) base.set(name, { kind: 'primitive', name });
-  for (const name of library.keys()) if (!name.startsWith('#')) base.set(name, { kind: 'library', name });
+  for (const name of library.keys()) if (!name.startsWith('#') && !name.startsWith('%')) base.set(name, { kind: 'library', name });
   const data = constants(derived);
   const requested = new Map<string, Binding>();
   const procedures: Procedure[] = [], bindings: Binding[] = [];
@@ -327,6 +327,7 @@ export function expand(forms: Datum[]): Core {
   const inits: Initializer[] = [];
   // Expansion of a requested procedure may request others, including itself.
   const internal = new Map(base);
+  for (const name of library.keys()) if (name.startsWith('%')) internal.set(name, { kind: 'library', name });
   for (const name of primitives.keys()) if (name.startsWith('%')) internal.set(name, { kind: 'primitive', name });
   for (const [name, binding] of requested) {
     const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], internal);

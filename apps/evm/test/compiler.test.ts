@@ -23,3 +23,54 @@ test('word evaluators preserve precision until the opcode specifies truncation',
     assert.equal(op.evaluate!(...args), expected, name);
   }
 });
+
+import { parse } from '../src/parse.ts';
+import { check } from '../src/check.ts';
+
+test('lexical identities, comments, forward functions, strings and switch words', () => {
+  const ast = parse(String.raw`{
+    // Shorthand block syntax
+    { let x := f("A\x42") /* forward */ function f(v) -> r { r := v } }
+    { let x := hex"41_42" switch x case true {} case 2 {} }
+  }`);
+  const { code } = check(ast);
+  assert.equal(new Set(code.variables.values()).size, 4);
+  assert.deepEqual([...code.words.values()], [0x4142n << 240n, 0x4142n << 240n, 1n, 2n]);
+  assert.equal(code.calls.size, 1);
+});
+
+test('syntax errors are localized and numeric conversion is bounded', () => {
+  for (const [body, message] of [
+    ['/*', /unterminated comment/], ['let a := "bad', /unterminated string/],
+    ['pop(hex"0")', /hex digit/], ['pop(0xzz)', /word literal/],
+    ['pop(' + '9'.repeat(2000) + ')', /256 bits/], ['pop(' + (1n << 256n) + ')', /256 bits/],
+    ['pop("' + 'a'.repeat(33) + '")', /32 bytes/],
+    ['pop(1.0)', /word literal/], ['switch 0', /needs a case/], ['let x := add(0,)', /identifier/],
+    ['pop(' + 'not('.repeat(256) + '1' + ')'.repeat(257), /nesting/],
+  ] as const) {
+    assert.throws(() => check(parse('{\n' + body + '\n}')), message, body);
+  }
+  assert.throws(() => parse('{\n  % }'), /2:3/);
+  assert.throws(() => parse('{} trailing'), /after object/);
+});
+
+test('reject shadowing, invalid references, arities and misplaced control even in unreachable code', () => {
+  for (const [body, message] of [
+    ['let x := x', /unknown variable x/], ['let x { let x }', /shadowing/],
+    ['let x function f() { pop(x) }', /cannot capture/],
+    ['let add', /reserved builtin/], ['function f(x) -> x {}', /duplicate/],
+    ['let a, a', /repeated target/], ['let a a, a := f() function f() -> x, y {}', /repeated target/],
+    ['function f() -> a, b {} let x := f()', /yields 2/],
+    ['let a := mstore(1, 2)', /yields 0/], ['add(0, 1)', /expected 0/],
+    ['pop(add(1))', /expects 2/], ['f() function f(x) {}', /expects 1/],
+    ['stop() foo()', /unsupported.*foo/], ['pop(datasize("no"))', /unknown object/],
+    ['pop(memoryguard(true))', /numeric literal/], ['pop(memoryguard(add(1,2)))', /one literal/],
+    ['switch 1 case true {} case 0x01 {}', /duplicate switch/],
+    ['for { let x } true {} {} pop(x)', /unknown variable/],
+    ['for { function f() {} } 1 {} {}', /initialization/],
+    ['for {} 1 { break } {}', /outside a loop/],
+    ['for {} 1 {} { function f() { continue } }', /outside a loop/],
+    ['leave', /outside a function/],
+  ] as const) assert.throws(() => check(parse('{ ' + body + ' }')), message, body);
+  assert.throws(() => check(parse('object "X" { code {} data "a" "" object "a" { code {} } }')), /duplicate object/);
+});

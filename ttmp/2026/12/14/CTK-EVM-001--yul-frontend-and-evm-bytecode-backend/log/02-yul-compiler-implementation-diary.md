@@ -75,3 +75,51 @@ Inspect `packages/toolkit/src/std/ssa.ts`, `liveness.ts`, and `frag.ts`. The foc
 ```sh
 CTK_THIRD_PARTY=/tmp/ctk-evm-001-tools npm run -s gate -- test --here --base ac318f2 --suites test/apps/evm,typecheck/apps/evm
 ```
+
+## Step 2 — Check strict Yul before lowering it
+
+I implemented a token stream, recursive parser and separate name and arity checker. One test table exercises word arithmetic and three more cover lexical identities and diagnostics. This is a frontend checkpoint. It does not claim bytecode correctness.
+
+### Prompt Context
+
+See Step 1. The relevant code commit for the workspace and evaluators is 469f2f4.
+
+### What I did
+
+Read both generated Counter sources. Compared control, declaration and object handling with [the Yul grammar](https://docs.soliditylang.org/en/latest/yul.html) and [the EVM opcode list](https://ethereum.org/developers/docs/evm/opcodes/). Added the Cancun builtin table, a syntax tree carrying source positions, lexical lookup and reference maps. Replaced the temporary probe with the initial application tests.
+
+### Why
+
+Binding identity is needed for separate scopes using the same source name and for functions with forward references. A table keyed by tokens keeps syntax cached by the graph free of later writes. One word evaluator per pure operation supplies the constant folder.
+
+### What worked
+
+The Step 1 Gate command passed at bca9ea4639ce8821, four tests in each mode and the typecheck. Arithmetic samples include large modular intermediates, signed division and maximum shifts. Tests also cover malformed tokens, oversized literals, forbidden captures, result counts, duplicate switch cases and invalid transfers.
+
+### What didn't work
+
+The original `git add -- apps/evm .gate.d/10-suites-packages.ts package-lock.json ttmp/2026/12/14/CTK-EVM-001--yul-frontend-and-evm-bytecode-backend/log/02-yul-compiler-implementation-diary.md` returned `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/index.lock': Read-only file system`. The following path-limited commit reported `error: pathspec 'apps/evm' did not match any file(s) known to git`. Repeating the two commands with escalation succeeded.
+
+### What I learned
+
+Solidity's generated code includes comments at expression boundaries, empty metadata and numeric memoryguard calls. No private memory will be used by the stack scheduler, so memoryguard yields its literal operand.
+
+### What was tricky to build
+
+A for-loop shares its initialization scope with all later parts, while only the loop body accepts break and continue. A nested function needs access to outer functions while captures of outer variables must fail. Each variable records its owning function.
+
+### What warrants a second pair of eyes
+
+Review the binding tables and the resolution of object-local paths. Byte strings are left-aligned in a word, while values of numeric literals occupy its low bits.
+
+### What should be done in the future
+
+Check actual emitted stack layouts and execute compiled examples. Validate the parser nesting bound on supported Node versions.
+
+### Code review instructions
+
+Start in `apps/evm/src/parse.ts`, `check.ts`, then read the table cases in `test/compiler.test.ts`. Repeat the focused command in Step 1.
+
+### Technical details
+
+The lexer keeps one token of lookahead. At most 64 significant hex digits or 78 decimal digits reach BigInt, with a final 256-bit range check. Literal names used by the linker can be longer than a word.

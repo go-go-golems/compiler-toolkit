@@ -12,6 +12,7 @@ import { instrument, stage, trace, time, verify, skip, only, fuel } from './inst
 import { Lowering } from './lower.ts';
 import { attr } from './data.ts';
 import { param } from './docs.ts';
+import { replay } from './replay.ts';
 import { StageGraph } from './stages.ts';
 import { asGraph, depthFirst, dominators, loops, scc } from './std/graph.ts';
 import { dataflow } from './std/dataflow.ts';
@@ -38,6 +39,7 @@ const tkObject = {
   analysis: <R, F = Fn<any>>(name: string, compute: (fn: F) => R, opts?: { on?: 'all' | 'cfg' }): Analysis<R, F> =>
     new Analysis(name, compute, opts),
   changes,
+  replay,
   param,
   pipeline: (name: string, ir?: IR<any>): Pipeline => new Pipeline(name, ir),
   seq,
@@ -80,6 +82,7 @@ export type { Pass, Analysis, Pipeline, Combinator, ObserveStep } from './pass.t
 export type { RuleSet, Rule, Bindings, Pattern } from './rules.ts';
 export type { Lowering, LowerCase } from './lower.ts';
 export type { Instrument, PassEvent, PassDone, StepKind, TraceStep, TraceOptions, TraceInstrument, PassTime, TimeInstrument, FuelInstrument } from './instrument.ts';
+export type { Replay, ReplayOptions, ReplayPlan, ReplayStep, ReplayResult } from './replay.ts';
 export type { StageGraph } from './stages.ts';
 export type { Dominators, Loop, Loops, DepthFirst } from './std/graph.ts';
 export type { Liveness, LivenessOptions } from './std/liveness.ts';

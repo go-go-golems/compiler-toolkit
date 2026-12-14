@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-tail.local.ts -> ttmp/2026/12/13/CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/gate/79-tail.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/tail-pool for ctk-tail on tree 063868aa55c49b37 (HEAD d13863c + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 063868aa55c49b37 in 8.9 s
+submitted r5748: timing timing/tail-pool: 1 items, expected about 15 min (measured times)
+[1:04] r5748: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[2:02] r5748: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[3:00] r5748: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[4:02] r5748: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  timing timing/tail-pool (r5748) on tree 063868aa55c49b37 after 4:38: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config bb7e1afc6164; this checkout is tree dd41cd0132180099)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j5749: at its start 10 cores of other work (j5481 test/apps/js; j5726 test/apps/js; j5741 test/apps/scheme), load 19.31 20.71 21.44
+timed job j5749: at its end 8 cores of other work (j5481 test/apps/js; j5726 test/apps/js; j5752 bench/timed), load 15.71 19.19 20.84
+results: /tmp/ctk-tail/ttmp/2026/12/13/CTK-RUN-001--reduce-native-tail-transfer-overhead-while-preserving-roots-and-bounded-stack/sources/tail-pool.jsonl, tail-pool.state.txt
+exit=0

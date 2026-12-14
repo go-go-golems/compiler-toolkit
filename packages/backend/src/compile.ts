@@ -13,6 +13,8 @@ import { NativeEntries } from './common/entries.ts';
 import { stopwatch } from './common/stopwatch.ts';
 import { splitBranches } from './common/branches.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
+import { INT_ARGS as x64IntArgs, FLOAT_ARGS as x64FloatArgs } from './x64/ir.ts';
+import { INT_ARGS as a64IntArgs, FLOAT_ARGS as a64FloatArgs } from './a64/abi.ts';
 import { makeSelect } from './x64/select.ts';
 import { hoistConstants } from './x64/hoist.ts';
 import { emitModule, funcSymbol, startModule } from './x64/module.ts';
@@ -126,6 +128,7 @@ export function compileMid(m: WasmModule, ir: ModuleOf<MidIR>, opts: CompileOpti
   const lay = layout(m);
   const a64 = opts.target === 'a64';
   const entries = new NativeEntries(ir.meta as ModuleMeta);
+  entries.planJumps(m, ir, (a64 ? a64IntArgs : x64IntArgs).length, (a64 ? a64FloatArgs : x64FloatArgs).length);
   const sel = (a64 ? makeSelectA64 : makeSelect)({ entries, meta: ir.meta as ModuleMeta, layout: lay, sym: funcSymbol, fold: opts.opt !== false }, ir.ir);
   const mir = sel.run(ir);
   if (opts.verify) mir.apply(tk.std.verifySSA);

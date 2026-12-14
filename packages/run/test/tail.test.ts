@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { mid } from '@go-go-golems/ctk-mid';
 import { wasmBinary } from '@go-go-golems/ctk-backend/wasm';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import { nativeInstance } from '@go-go-golems/ctk-run/instance';
 import { streamX64 } from '@go-go-golems/ctk-backend';
-import { buildHost, buildRuntime, compileToSo, hostTarget, linkArgs } from '@go-go-golems/ctk-run/native';
+import { NATIVE_SRC, buildHost, buildRuntime, compileToSo, hostTarget, linkArgs } from '@go-go-golems/ctk-run/native';
 
 for (const indirect of [false, true]) test(`Mid ${indirect ? 'indirect' : 'direct'} tail call returns to an ordinary caller with a private target`, () => {
   const m = mid.program();
@@ -56,6 +57,117 @@ for (const indirect of [false, true]) test(`Mid ${indirect ? 'indirect' : 'direc
       execFileSync('cc', linkArgs(asm, streamed, dir));
       run(streamed);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('nested tail drivers restore suspended requests and preserve exception roots through a trap', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-tail-'));
+  try {
+    const binary = join(dir, 'driver');
+    const source = fileURLToPath(new URL('./tail-driver.c', import.meta.url));
+    execFileSync('cc', ['-O2', '-Wall', '-I' + NATIVE_SRC, source, '-o', binary]);
+    execFileSync(binary);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('tail jumps reuse the caller’s area for alternating widths and recheck an indirect signature after traps', () => {
+  const m = mid.program();
+  // Nine integers require stack arguments on both x64 and AArch64.
+  const args = Array<'i32'>(9).fill('i32');
+  const narrow = m.declare('narrow', ['i32', 'i32'], ['i32']);
+  const wide = m.declare('wide', args, ['i32']);
+  const run = m.declare('run', ['i32', 'i32'], ['i32']);
+  const first = m.tableIndex('wide');
+  const wrong = m.tableIndex('narrow');
+  const sig = m.typeIndex(args, ['i32']);
+  m.define(narrow, (b, index, n) => {
+    const fields = Array.from({ length: 7 }, (_, i) => b['i32.add'](n, b['i32.const'](i + 1)));
+    b['tail.call_indirect'](index, n, ...fields, index, { table: 0, sig });
+    b.ret(b['i32.const'](0));
+  });
+  m.define(wide, (b, index, n, ...fields) => {
+    const again = b.block('again'), done = b.block('done');
+    b.br(n, again.to(), done.to());
+    b.at(again);
+    b['tail.call'](index, b['i32.sub'](n, b['i32.const'](1)), { func: narrow });
+    b.ret(b['i32.const'](0));
+    b.at(done);
+    b.ret(fields.reduce((x, y) => b['i32.add'](x, y)));
+  });
+  m.define(run, (b, index, n) => {
+    // Keep the caller's own data live while the chain writes stack arguments.
+    const result = b.call(index, n, { func: narrow, ty: 'i32' });
+    b.ret(b['i32.add'](result, n));
+  });
+  m.exportFunction('run', run);
+  const program = m.finish();
+  const empty = program.module.tables[0].limits.min;
+  program.module.tables[0].limits = { min: empty + 1, max: empty + 1 };
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-tail-'));
+  try {
+    const vm = nativeInstance(program, dir);
+    try {
+      const invoke = (slot: number, n: number) => vm.invoke('run', [slot, n],
+        { params: ['i32', 'i32'], results: ['i32'] })[0];
+      assert.equal(invoke(first, 65537), 65537 + 28);
+      assert.throws(() => invoke(wrong, 2), /indirect call type mismatch/);
+      assert.throws(() => invoke(empty, 2), /uninitialized element/);
+      assert.throws(() => invoke(-1, 2), /undefined element/);
+      assert.equal(invoke(first, 14), 42);
+    } finally {
+      vm.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a ninth vector survives sibling jumps and multi-result imported transfers', () => {
+  const args = Array<'v128'>(9).fill('v128');
+  const m = mid.program();
+  const target = m.declare('last', args, ['v128']);
+  const forward = m.declare('forward', args, ['v128']);
+  m.define(target, (b, ...vs) => b.ret(vs[8]));
+  m.define(forward, (b, ...vs) => {
+    b['tail.call'](...vs.reverse(), { func: target });
+    b.ret(vs[0]);
+  });
+  m.exportFunction('forward', forward);
+
+  // Cross an instance boundary with four result words and an imported
+  // target. This requires the driver and preserves the hidden result area.
+  const provider = mid.program();
+  const pair = provider.declare('pair', args, ['v128', 'v128']);
+  provider.define(pair, (b, ...vs) => b.ret(vs[8], vs[0]));
+  provider.exportFunction('pair', pair);
+  const consumer = mid.program();
+  const imported = consumer.importFunction('provider', 'pair', args, ['v128', 'v128']);
+  const relay = consumer.declare('relay', args, ['v128', 'v128']);
+  consumer.define(relay, (b, ...vs) => {
+    b['tail.call'](...vs, { func: imported });
+    b.ret(vs[0], vs[0]);
+  });
+  consumer.exportFunction('relay', relay);
+
+  const dir = mkdtempSync(join(tmpdir(), 'ctk-tail-'));
+  try {
+    const host = buildHost(dir);
+    const paths = [m, provider, consumer].map((builder, i) => {
+      const so = join(dir, i + '.so');
+      compileToSo(builder.finish(), so, dir, { verify: true });
+      return so;
+    });
+    const bits = ['112233445566778899aabbccddeeff00', '2', '3', '4', '5', '6', '7', '8', 'fedcba98765432100123456789abcdef'];
+    const token = (name: string) => 'x' + Buffer.from(name).toString('hex');
+    const input = [`instantiate 0 ${paths[0]}`, `invoke 0 ${token('forward')} ${bits.join(' ')}`,
+      `instantiate 1 ${paths[1]}`, `register 1 ${token('provider')}`, `instantiate 2 ${paths[2]}`,
+      `invoke 2 ${token('relay')} ${bits.join(' ')}`, ''].join('\n');
+    assert.deepEqual(execFileSync(host, [], { input, encoding: 'utf8' }).trim().split('\n'),
+      ['ok', 'ok ' + bits[0], 'ok', 'ok', 'ok', 'ok ' + bits[8] + ' ' + bits[0]]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

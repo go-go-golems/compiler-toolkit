@@ -78,10 +78,14 @@ typedef struct tail_request {
   struct tail_request *outer;
   ctkw_func *func;
   ctkw_tail_adapter adapter;
-  size_t nslots;
+  size_t nslots, capacity;
   uint64_t slots[];
 } tail_request;
-static __thread tail_request *tail_pending, *tail_active;
+// Active requests and a pending successor are disjoint from the spare list.
+// Keep at most the simultaneous high-water demand across nested drivers.
+// Nothing in a spare is a root. A nonlocal trap restores the driver's depth.
+static __thread tail_request *tail_pending, *tail_active, *tail_spare;
+static __thread size_t tail_depth;
 
 enum { EXN_RETAINED = 1, EXN_HOST_ROOT = 2, EXN_MARKED = 4 };
 enum { COLLECT_MIN = 256 };
@@ -311,9 +315,23 @@ static uint64_t *prepare_tail(ctkw_func *func, ctkw_tail_adapter adapter) {
   size_t n = slot_count(type->nparams, type->params);
   size_t results = slot_count(type->nresults, type->results);
   if (results > n) n = results;
-  tail_request *request = calloc(1, sizeof *request + n * sizeof(uint64_t));
-  if (!request) ctkw_trap(CTKW_TRAP_ALLOCATION);
+  tail_request *request = tail_spare;
+  if (!request || request->capacity < n) {
+    // Preserve the spare on allocation failure. A trap can exit several drivers.
+    tail_request *larger = malloc(sizeof *larger + n * sizeof(uint64_t));
+    if (!larger) ctkw_trap(CTKW_TRAP_ALLOCATION);
+    if (request) {
+      tail_spare = request->outer;
+      free(request);
+    }
+    request = larger;
+    request->capacity = n;
+  } else {
+    tail_spare = request->outer;
+  }
+  request->outer = NULL;
   request->nslots = n;
+  memset(request->slots, 0, n * sizeof(uint64_t));
   request->func = func;
   request->adapter = adapter;
   tail_pending = request;
@@ -338,12 +356,22 @@ static void discard_tail_frames(tail_request *outer) {
   while (tail_active != outer) {
     tail_request *done = tail_active;
     tail_active = done->outer;
+    done->outer = tail_spare;
+    tail_spare = done;
+  }
+}
+
+static void release_tail_spares(void) {
+  while (tail_spare) {
+    tail_request *done = tail_spare;
+    tail_spare = done->outer;
     free(done);
   }
 }
 
 void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots) {
   tail_request *outer = tail_active;
+  tail_depth++;
   func->array(slots);
   while (tail_pending) {
     tail_request *next = tail_pending;
@@ -359,6 +387,7 @@ void ctkw_tail_invoke(ctkw_func *func, uint64_t *slots) {
     memcpy(slots, tail_active->slots, slot_count(type->nresults, type->results) * sizeof(uint64_t));
     discard_tail_frames(outer);
   }
+  if (!--tail_depth) release_tail_spares();
 }
 
 int ctkw_call(ctkw_func *f, uint64_t *slots) {
@@ -369,7 +398,13 @@ int ctkw_call(ctkw_func *f, uint64_t *slots) {
   sigjmp_buf *saved = current_jmp;
   ctkw_exception *saved_exception = pending_exception;
   tail_request *saved_tail = tail_active;
+  size_t saved_depth = tail_depth;
   tail_request *saved_request = tail_pending;
+  // A reentrant host call must keep the suspended request visible to GC.
+  if (saved_request) {
+    saved_request->outer = saved_tail;
+    tail_active = saved_request;
+  }
   tail_pending = NULL;
   pending_exception = NULL;
   int code = sigsetjmp(jb, 1);
@@ -380,7 +415,13 @@ int ctkw_call(ctkw_func *f, uint64_t *slots) {
   }
   free(tail_pending);
   tail_pending = saved_request;
-  discard_tail_frames(saved_tail);
+  discard_tail_frames(saved_request ? saved_request : saved_tail);
+  if (saved_request) {
+    tail_active = saved_tail;
+    saved_request->outer = NULL;
+  }
+  tail_depth = saved_depth;
+  if (!tail_depth && tail_spare) release_tail_spares();
   clear_exception(0);
   pending_exception = saved_exception;
   current_jmp = saved;

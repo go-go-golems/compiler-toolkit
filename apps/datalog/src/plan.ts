@@ -1,0 +1,101 @@
+import { Documented } from '@go-go-golems/compiler-toolkit';
+import type { Component } from './components.ts';
+import type { Bound, BoundAtom, Rule } from './resolve.ts';
+
+export type View = 'current' | 'delta' | 'old';
+export interface Candidate {
+  readonly atom: BoundAtom;
+  readonly view: View;
+  readonly key: readonly number[];
+}
+
+export class Strategy extends Documented {
+  declare readonly name: string;
+  declare readonly score: (candidate: Candidate) => number;
+  constructor(name: string, score: (candidate: Candidate) => number) {
+    super();
+    this.name = name;
+    this.score = score;
+  }
+}
+
+export const strategies = {
+  source: new Strategy('source', () => 0).doc({ summary: 'Visit each occurrence in source order.' }),
+  indexed: new Strategy('indexed', c => c.key.length).doc({
+    summary: 'Prefer the most bound columns. Source position breaks ties.',
+  }),
+};
+
+export interface JoinStep extends Candidate {
+  // Writes are first bindings in physical order. Other columns must agree.
+  readonly writes: readonly boolean[];
+}
+export interface Plan {
+  readonly rule: Rule;
+  readonly phase: 'seed' | 'insert' | 'round';
+  readonly pivot?: BoundAtom;
+  readonly steps: readonly JoinStep[];
+}
+export interface Schedule {
+  readonly component: Component;
+  readonly variants: readonly Plan[];
+}
+
+function variants(rule: Rule, component: Component, strategy: Strategy): Plan[] {
+  const internal = (a: BoundAtom) => component.predicates.includes(a.predicate);
+  function compile(pivot?: BoundAtom): Plan {
+    const phase = !pivot ? 'seed' : internal(pivot) ? 'round' : 'insert';
+    // Partition witnesses in logical order, before choosing a physical order.
+    function view(atom: BoundAtom): View {
+      if (!pivot || internal(atom) !== internal(pivot)) return 'current';
+      if (atom === pivot) return 'delta';
+      return atom.occurrence < pivot.occurrence ? 'old' : 'current';
+    }
+    const remaining = [...rule.body];
+    const bound = new Set<number>();
+    const steps: JoinStep[] = [];
+    while (remaining.length) {
+      const candidates = remaining.map(atom => {
+        const key = atom.args.flatMap((arg, i) =>
+          typeof arg !== 'number' || bound.has(arg) ? [i] : []);
+        const candidate = Object.freeze({ atom, view: view(atom), key: Object.freeze(key) });
+        return { candidate, score: strategy.score(candidate) };
+      });
+      const { candidate } = candidates.reduce((a, b) => a.score >= b.score ? a : b);
+      remaining.splice(remaining.indexOf(candidate.atom), 1);
+      const writes = candidate.atom.args.map(arg => {
+        if (typeof arg !== 'number' || bound.has(arg)) return false;
+        bound.add(arg);
+        return true;
+      });
+      steps.push(Object.freeze({ ...candidate, writes: Object.freeze(writes) }));
+    }
+    return Object.freeze({ rule, phase, pivot, steps: Object.freeze(steps) });
+  }
+  // Seed rules run once for initial builds and recomputations. Each body
+  // occurrence supplies a distinct insertion or recursive delta variant.
+  const plans = rule.body.map(compile);
+  if (!rule.body.some(internal)) plans.unshift(compile());
+  return plans;
+}
+
+export function plan(components: readonly Component[], strategy: Strategy): readonly Schedule[] {
+  return Object.freeze(components.filter(c => c.rules.length).map(component => Object.freeze({
+    component,
+    variants: Object.freeze(component.rules.flatMap(r => variants(r, component, strategy))),
+  })));
+}
+
+export interface Program {
+  readonly bound: Bound;
+  readonly plans: readonly Schedule[];
+  readonly consumers: readonly (readonly number[])[];
+}
+
+export function assemble(bound: Bound, plans: readonly Schedule[]): Program {
+  const consumers = bound.predicates.map((): number[] => []);
+  plans.forEach(({ component }, i) => {
+    for (const input of component.dependencies) consumers[input.id].push(i);
+  });
+  return Object.freeze({ bound, plans, consumers: Object.freeze(consumers.map(row => Object.freeze(row))) });
+}

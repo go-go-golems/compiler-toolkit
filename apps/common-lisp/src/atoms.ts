@@ -38,26 +38,28 @@ export class Atoms {
 
   private readonly words: bigint[] = [];
 
-  private text(s: string): bigint {
-    const address = PAGE + this.words.length * 8;
+  private text(s: string, words = this.words): bigint {
+    const address = PAGE + words.length * 8;
     const points = [...s];
-    this.words.push(this.integer(BigInt(points.length)));
-    for (const c of points) this.words.push(character(c));
-    if (this.words.length % 2) this.words.push(0n);
+    words.push(this.integer(BigInt(points.length)));
+    for (const c of points) words.push(character(c));
+    if (words.length % 2) words.push(0n);
     return BigInt(address) | STRING;
   }
 
   image(symbolNames: boolean) {
+    // Resolution owns the literals. Extra names belong to this image only.
+    const words = symbolNames ? this.words.slice() : this.words;
     let table = 0;
     if (symbolNames) {
-      const strings = this.names.map(name => this.text(name.replace(/^:/, '')));
-      table = PAGE + 8 * this.words.length;
-      for (const name of strings) this.words.push(name);
-      if (this.words.length % 2) this.words.push(0n);
+      const strings = this.names.map(name => this.text(name.replace(/^:/, ''), words));
+      table = PAGE + 8 * words.length;
+      for (const name of strings) words.push(name);
+      if (words.length % 2) words.push(0n);
     }
-    const bytes = new Uint8Array(8 * this.words.length);
+    const bytes = new Uint8Array(8 * words.length);
     const view = new DataView(bytes.buffer);
-    this.words.forEach((x, i) => view.setBigInt64(i * 8, x, true));
+    words.forEach((x, i) => view.setBigInt64(i * 8, x, true));
     return { bytes, table };
   }
 

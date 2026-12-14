@@ -106,3 +106,23 @@ Each call to `run` starts with the declared initial bindings. The decoder report
 See [the shared fixture](test/transfer.ts) and [tests](test/transfer.test.ts) for nested exits, recursive activations and observable cleanup effects. [The implementation report](../../ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/design-doc/01-a-common-lisp-calling-convention-for-values-and-transfers.md) gives gate commands for the regular workspace and the SBCL differential experiment.
 
 The [ANSI coverage notes](test/ANSI.md) explain how the full inventory distinguishes original source checks, specialized helper comparisons and the historic translated cases.
+
+## Inspect resolution and layout
+
+`compiler(text, { file, entry })` builds a demand graph for the source domain. `resolvedCompiler(forms)` accepts trusted resolved forms and produces a raw i64 decoder. Each uses the same layout calculation and verified emitter. The batch functions `compileSource` and `compile` demand the respective `mid` endpoints.
+
+```ts
+import { compiler } from '@go-go-golems/ctk-common-lisp';
+import { instantiate } from '@go-go-golems/ctk-run';
+
+const g = compiler('(defun main (x) (values x (list x)))');
+const plan = g.get('layout'); // capacity 2. No code has been emitted.
+const app = g.get('mid');
+const vm = instantiate(app.program);
+const raw = vm.invoke('run', app.encode(9n));
+const observed = app.decode(raw, vm.mem0().dv);
+```
+
+The `resolved` stage keeps each literal with its atom table. The source graph's `raw` stage returns the verified program and the decoder of its count, raw values and special cells. The `mid` stage adds the host codec. Retrieve the current memory view **after** invocation because allocation can grow memory. Decode before the next invocation reuses the arena. A single decoder preserves sharing across returned values and special cells.
+
+Use `g.set('entry', 'other')` to select another definition. Replacing `source`, `file` or `entry` triggers fresh resolution on the next demand. Keep cached values read-only. Rebuilding a literal image with symbol names leaves the cached literals unchanged.

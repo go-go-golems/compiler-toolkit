@@ -24,7 +24,8 @@ const POISON = 0xdeadn;
 // 4 stale: words below the top a collection found neither zero nor in the current half (the contract says none)
 const G = { top: 0, sp: 1, limit: 2, overflows: 3, stale: 4 };
 
-function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta: ModuleMeta }, limit = ROOT_LIMIT): MidRuntime & { globals: MidGlobal[] } {
+function runtime(mod: ReturnType<typeof module>, limit = ROOT_LIMIT): MidRuntime & { globals: MidGlobal[] } {
+  const { fnNames } = mod.meta as ModuleMeta;
   const buf = new ArrayBuffer(65536);
   const u8 = new Uint8Array(buf);
   const dv = new DataView(buf);
@@ -39,7 +40,7 @@ function runtime(mod: { run(n: string, a: unknown[], c: unknown): unknown; meta:
     stackPointer: null,
     tables: [],
     funcs: [],
-    call: (f: number, args: unknown[]) => mod.run(mod.meta.fnNames[f]!, args, ctx) as unknown[],
+    call: (f: number, args: unknown[]) => mod.run(fnNames[f]!, args, ctx) as unknown[],
     callIndirect: fail,
     memoryInit: fail,
     dataDrop: fail,
@@ -158,7 +159,7 @@ const root = (v: V): V => (GC_ROOT.set(v, true), v);
 const precise = (mod: ReturnType<typeof module>) =>
   keepGcRoots(mod as never, { mode: 'precise', collectors: ['collect'], rootStack: { sp: G.sp, limit: G.limit, overflow: 'overflow' } });
 const run = (mod: ReturnType<typeof module>, fn: string, args: unknown[], limit?: number) => {
-  const ctx = runtime(mod as never, limit);
+  const ctx = runtime(mod, limit);
   const r = mod.run(fn, args, ctx) as unknown[];
   return { r: r[0], ctx };
 };
@@ -347,7 +348,7 @@ test('precise: recursion holds a word per frame, and an overflow calls the overf
   precise(mod);
   verified(mod);
   assert.equal(run(mod, 'f', [10]).r, 55n);
-  const ctx = runtime(mod as never, ROOT_STACK + 8 * 4);
+  const ctx = runtime(mod, ROOT_STACK + 8 * 4);
   assert.throws(() => mod.run('f', [10], ctx), /unreachable/);
   assert.equal(ctx.globals[G.overflows]!.value, 1);
 });

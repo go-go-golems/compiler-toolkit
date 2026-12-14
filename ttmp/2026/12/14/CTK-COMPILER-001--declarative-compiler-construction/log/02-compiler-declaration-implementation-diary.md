@@ -78,3 +78,124 @@ Read `packages/toolkit/src/stages.ts` next to `packages/toolkit/test/definitions
 ### Technical details
 
 An output is a property of the existing definition. `g.stageNamed('opt').output('Optimized program').doc(spec)` returns the same handle on each chained call. The inspection methods expose no producer, cached value or version. `get` and `set` still use the original typed stage graph.
+
+## Step 2. Put two dissimilar compilation routes under real demand
+
+Typed needs replayable optimization and a custom RV32 backend. Halide needs one scheduled plan for repeated pixel buffers as well as a real lowering to Mid. Both have editable inputs and outputs with different owners. A cold declaration preserved the full computation graph in each case.
+
+### Prompt Context
+
+**User prompt.** See Step 1. The request for composable definitions guided the route choices.
+
+**Assistant interpretation.** Use the same graph handles to offer real outputs and explain exactly which computation each one triggers.
+
+**Inferred user intent.** A consumer can discover what a compiler provides and choose one result without paying for every other result.
+
+**Commits.** `4986535` for Typed and `7d58530` for Halide.
+
+### What I did
+
+- Added help to the Typed graph and all nine stages. Marked initial and optimized Typed IR, selected RV32 IR, image and listing as outputs. Exported the existing `resolvePlan` and `TypedPipeline` through the browser entry so editors can work with pre-filter occurrence IDs.
+- Split Halide into a host-independent `browser.ts` entry, an assembly extension and the existing native session. The callable `direct` endpoint closes over a plan and invokes `execute` for each input buffer.
+- Used typed chained declarations for `withAssembly`. Both `x64` and `a64` consume `mid` and each calls `compileMid` with a private IR clone and verification enabled.
+- Ran `npm install --offline --ignore-scripts --no-audit --no-fund` after declaring the direct backend dependency. The lockfile changed by one dependency line.
+
+### Why
+
+Putting backend imports into the browser entry would force the bundler to resolve both assembly targets when a caller only needs a pixel function. Adding the optional extension once at the main entry keeps both targets composable. Native execution remains an explicit host session with a closer.
+
+### What worked
+
+`npm run gate -- test --base 207a9bd --suites typecheck/apps/typed,typecheck/apps/halide,test/apps/typed,test/apps/halide --detach` and `npm run gate -- wait r6187` passed 21 items on tree `b4b10c60204c0e5d`. Typed reported 40 tests in its configured checks-off mode. Halide reported 18 in each mode on both uu and bling. Both type checks passed.
+
+- The existing Typed replay test still reused four passes after disabling `4:fold` and executed the remaining three. Reading optimized results left the RV32 stages cold. Replacing the project started a new optimizer session. The fresh and edited modules agreed in the evaluator and their machine images passed the established oracle.
+- The named Halide directional fixture produced its pinned output under inline and rolling schedules. Rolling reduced producer evaluations and reused the checked domain. Replacing the kernel and shape with the asymmetric fixture produced the expected output and agreed with a fresh graph. Both targets stayed cold.
+- The impulse case ran both native targets against one cached Mid object, then a schedule edit rebuilt just the requested target. Existing native execution tests compared pixels with independent Halide results on both architectures.
+
+### What didn't work
+
+No implementation failures occurred in this request. The exposed assembly endpoints generate text. The existing `nativeSession` remains the behavioral check for host execution and uses the same backend on a private copy.
+
+### What I learned
+
+The dependency between a plan and executable code does not include the frame buffer. Invoking a saved function twice made this visible. The second invocation did not alter the first result.
+
+### What was tricky to build
+
+The browser entry has to avoid static imports of `native.ts`. Deferring a graph callback would still leave that module in the bundler's dependency graph. The optional assembly extension preserves the inferred typed key set by keeping the result of each chained `node` call.
+
+### What warrants a second pair of eyes
+
+Review the native session lifecycle, the scope of the optional assembly imports and the distinction between a cached plan and one invocation's buffers. The IR comparison checks preservation of one borrowed input across backend calls. It makes no assumption about generated assembly identity.
+
+### What should be done in the future
+
+Integrate the browser entry into Workbench with the coordinator. Apply the same contract to Query strategy edits and miniKanren search limits.
+
+### Code review instructions
+
+Read `apps/typed/src/compiler.ts` with `test/replay.test.ts`, then `apps/halide/src/browser.ts` and `assembly.ts` with `test/pipeline.test.ts`. Read `apps/halide/src/index.ts` last to see the host boundary.
+
+### Technical details
+
+The optional extension mutates the supplied graph just as `node` does. Keep its return value for the TypeScript type that contains `x64` and `a64`. The original handle references still observe the same graph state.
+
+## Step 3. Edit the plan selection without recompiling unrelated stages
+
+A query planner may need to compare entire plans. A search client may want to run one plan repeatedly with different limits. I implemented these two cases using separate inputs and independent demand, then checked that the results stayed meaningful across actual edits.
+
+### Prompt Context
+
+**User prompt.** See Step 1. The user placed special emphasis on sound interfaces and requested substantive implementations.
+
+**Assistant interpretation.** Demonstrate a policy change that actually selects a different join plan. Compare independently compiled alternatives with real ordered results and test bounded recursive search.
+
+**Inferred user intent.** The stage contract should make the dependencies of a compiler edit observable while leaving each language in control of semantics.
+
+**Commits.** `ea100c7` retained literal handle keys. `f2158c4` migrated Query. `b465ccd` migrated miniKanren.
+
+### What I did
+
+- Tightened the type of `g.stageNamed('twice').name` to the literal `'twice'`. The type test checks that `g.get(handle.name)` still gives a number. Iteration correctly gives a union.
+- Replaced the captured Query file and option object with graph inputs `file` and `policy`. The constructor captures initial primitive values once. Shared `tk.param` controls now supply the CLI's validation, strategy defaults, descriptions and the compiler's policy type.
+- Consulted `apps/query/test/reference/uni.json` for a pair of queries with different winning strategies. Reused the established scaled corpus in all three Query test files and tested per-query and module scope on an explicit university database.
+- Added miniKanren help and checked/specialized labels to the actual compiler. Exercised a recursive duplicate-producing query, answer and step bounds, and replacement with a finite relation whose tuples are pinned by the hosted reference.
+
+### Why
+
+The first query experiment from CTK-ARCH-002 changed the measured work but did not distinguish a different plan. The scaled university schema includes two queries whose sampled costs prefer different orders. `names_by_course` favors the optimizer, while `department_load` favors the syntactic order. A module-wide winner has to trade these choices off.
+
+### What worked
+
+- `npm run gate -- test --base 207a9bd --suites typecheck/apps/query,typecheck/apps/minikanren,test/apps/query,test/apps/minikanren --detach` and `npm run gate -- wait r6307` passed 33 items. Query reported 37/4 and miniKanren 51/51 on both native architectures.
+- The first Query test landed in the differential file, which runs only with checks off. I moved it to the file the package explicitly exercises in both modes and added a source-position assertion. `npm run gate -- test --base 207a9bd --suites typecheck/packages/toolkit,test/packages/toolkit,typecheck/apps/query,test/apps/query,typecheck/apps/typed,test/apps/typed,typecheck/apps/halide,test/apps/halide,typecheck/apps/minikanren,test/apps/minikanren --detach` and `npm run gate -- wait r6321` passed all 71 items. Query now reported 37/5. Typed reported 40, the toolkit 77/77 and both architectures reported 51/51 for miniKanren and 18/18 for Halide. All five type checks passed.
+- In the university case, scope changed the plan for `names_by_course` and its measured work on the same sample. The edited and fresh plans returned Bert, Ann and Cleo in that order. `department_load` returned Math 2 and Arts 1. Changing the year condition excluded every offering.
+- The recursive search produced two occurrences of `again` with the same answer limit on both plans. A one-step budget stopped both after a single machine step. Changing to the split query rebuilt only the demanded plan until specialization was explicitly requested.
+
+### What didn't work
+
+No test failed during these requests. The first test location missed the checks-on invocation. Gate's per-mode counts exposed the gap and the second request confirmed the fix.
+
+### What I learned
+
+The `chosen` stage's evaluation of candidates can include temporary physical lowering even while the graph's `physical` node is cold. A cold final node alone cannot be interpreted as evidence that no candidate was ever lowered.
+
+### What was tricky to build
+
+File edits have a different invalidation boundary from cost edits. The test explicitly changes the file and reads an operator trace to make sure the new name appears. Parsing stays cached. Replacing the SQL then invalidates the syntax and all its demanded consumers.
+
+### What warrants a second pair of eyes
+
+The CLI now obtains its allowed values and default from `policyParams`. A supplied policy replaces the previous policy. If a caller needs partial updates it should merge its own known input first.
+
+### What should be done in the future
+
+Record the measured callbacks and the new declaration pattern in the implementation tutorial. Hand off final integrated verification to the coordinator.
+
+### Code review instructions
+
+Compare `apps/query/src/compile.ts` against `test/checks.test.ts` and the pinned costs in `test/reference/uni.json`. Then read `apps/minikanren/src/compile.ts` and `test/recursive.test.ts` together. The existing executor still owns search limits and answer order.
+
+### Technical details
+
+The two strategies remain `tk.choose` with function or module scope. Cost comparisons retain the seeded sample and existing alternative order. `QueryPolicy` is inferred as `Partial<Settings<typeof policyParams>>`, so callers can omit a setting and use the declaration's default.

@@ -1,7 +1,7 @@
 ---
 Title: Hindley-Milner language
 Ticket: CTK-HM-001
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -25,7 +25,7 @@ RelatedFiles:
       Note: Implementation boundary discussed in the guide
 ExternalSources: []
 Summary: From type inference to specialized executable functions.
-LastUpdated: 2026-12-14T18:03:52.942203415-05:00
+LastUpdated: 2026-12-14T18:52:40.629754019-05:00
 WhatFor: Plan and review the implementation.
 WhenToUse: During design, implementation and qualification.
 ---
@@ -36,7 +36,7 @@ WhenToUse: During design, implementation and qualification.
 
 ## Baseline
 
-The guide targets merged main `a2ec1af`. The [HM workspace](../../../../../../apps/hm/README.md) implements the language and interpreter. The local x64 checks passed in both modes. The integrating agent coordinates the cross-host verdict. A demand cache reduced nine body visits to four emitted versions for the example. Closed types identify code, while environments identify captured values.
+The guide targets merged main `a2ec1af`. The [HM workspace](../../../../../apps/hm/README.md) implements the language and interpreter. [r6809](../CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/sources/clients.log) passed 33 cases in each checks mode on uu and bling. The [slot allocator](../../../../../apps/hm/examples/allocate.ts) combines all three applications. See the [compiled example](../../../../../apps/hm/examples/slots.ts). A demand cache reduced nine body visits to four emitted versions for the example. Closed types identify code, while environments identify captured values.
 
 ## Implementation
 

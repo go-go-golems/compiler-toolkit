@@ -20,3 +20,7 @@ Opened the design and validation work against merged main a2ec1af.
 ## 2026-12-14
 
 Recorded the reserved-host decision builds and the dual-architecture checks. Retained leftmost as default.
+
+## 2026-12-14
+
+Implementation complete. Checkpoint r6809 passed both checks modes on uu and bling, plus TypeScript on uu. See CTK-ARCH-005 for integrated evidence.

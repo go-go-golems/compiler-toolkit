@@ -1,7 +1,7 @@
 ---
 Title: Pattern matching compiler
 Ticket: CTK-MATCH-001
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -29,7 +29,7 @@ RelatedFiles:
       Note: Implementation boundary discussed in the guide
 ExternalSources: []
 Summary: Check coverage and compile ordered pattern matrices.
-LastUpdated: 2026-12-14T18:04:06.994818283-05:00
+LastUpdated: 2026-12-14T18:52:42.181165889-05:00
 WhatFor: Plan and review the implementation.
 WhenToUse: During design, implementation and qualification.
 ---
@@ -40,15 +40,15 @@ WhenToUse: During design, implementation and qualification.
 
 ## Baseline
 
-The guide targets merged main `a2ec1af`. The implementation landed in `04deb77` and `99d999d`. Local validation passed. Cross-host qualification belongs to the parent integration checkpoint. Testing y before x used six comparisons instead of eight. All four results agree. This comparison excludes guard costs.
+The guide targets merged main `a2ec1af`. The implementation landed in `04deb77` and `99d999d`. Local validation passed. [r6809](../CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/sources/clients.log) passed 15 cases per mode on both native hosts. The [HM allocator](../../../../../apps/hm/examples/allocate.ts) uses a checked, exhaustive decision program for opcode dispatch. Testing y before x used six comparisons instead of eight. All four results agree. This comparison excludes guard costs.
 
 ## Implementation
 
-Start with [the workspace example](../../../../../../apps/match/README.md), [implementation diary](log/02-implementation-diary.md) and [x64 Gate verdict](sources/gate-verified.txt). The comparison includes the complete three-clause Boolean cube domain and bounded recursive lists.
+Start with [the workspace example](../../../../../apps/match/README.md), [implementation diary](log/02-implementation-diary.md) and [x64 Gate verdict](sources/gate-verified.txt). The comparison includes the complete three-clause Boolean cube domain and bounded recursive lists.
 
 ### Compilation experiment
 
-[measure.mjs](scripts/measure.mjs) measures decision compilation for 729 prechecked matrices per sample in flat and nested workloads. It runs a warmup for each policy and alternates their order. Result comparisons and work accounting happen outside the timed section. The script reports compiled graph sizes, projections, guard calls and structural tests. Record timing results only from the reserved CPU on uu.
+[measure.mjs](scripts/measure.mjs) measures decision compilation for 729 prechecked matrices per sample in flat and nested workloads. It runs a warmup for each policy and alternates their order. Result comparisons and work accounting happen outside the timed section. The script reports compiled graph sizes, projections, guard calls and structural tests. The [reserved-host measurements](sources/ctk-match-compile.jsonl) show 496 fewer switch tests on the flat workload and 244 fewer on the nested one. The build time samples were noisy for both strategies.
 
 Run the following from the repository root when no other ticket configuration is linked.
 

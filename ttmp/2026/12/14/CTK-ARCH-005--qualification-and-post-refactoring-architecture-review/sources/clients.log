@@ -1,0 +1,51 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/architecture-pressure-2 for compiler-toolkit on tree 357204ff9aad8e1c (HEAD f0854cd + changes): 19 demands, 19 items before listing
+  required    test/packages/toolkit               x64
+  required    test/apps/hm                        x64
+  required    test/apps/hm                        arm64
+  required    test/apps/datalog                   x64
+  required    test/apps/datalog                   arm64
+  required    test/apps/match                     x64
+  required    test/apps/match                     arm64
+  required    test/apps/minikanren                x64
+  required    test/apps/minikanren                arm64
+  required    test/apps/evm                       x64
+  required    test/apps/evm                       arm64
+  required    test/apps/halide                    x64
+  required    test/apps/halide                    arm64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/apps/hm                   x64
+  required    typecheck/apps/datalog              x64
+  required    typecheck/apps/match                x64
+  required    typecheck/tools/gate                x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 357204ff9aad8e1c in 25.3 s
+uu: copied tree 357204ff9aad8e1c in 33.7 s
+submitted r6809: checkpoint ctk/architecture-pressure-2: 130 items, expected about 15 min (measured times)
+  listed 8 of 8 suites' items on uu in 4.9 s
+  compiler-toolkit has 2 other active checkpoints (r6789 ctk/architecture-pressure-2, r6806 ctk/architecture-pressure-2: 466 items to go): each runs to its own end
+[1:01] r6809: 93 of 130 items have an outcome; 2 jobs running, 1 queued, 28 provisional item reports in running jobs; under a minute more (measured times)
+PASS  checkpoint ctk/architecture-pressure-2 (r6809) on tree 357204ff9aad8e1c after 1:11: 130 items, 130 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/hm,typecheck/apps/hm,test/apps/datalog,typecheck/apps/datalog,test/apps/match,typecheck/apps/match,test/tools/gate,typecheck/tools/gate,test/packages/toolkit,typecheck/packages/toolkit,test/apps/minikanren,test/apps/evm,test/apps/halide: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree c77f81ddf2d8af40)
+pass  test/packages/toolkit @x64           uu        checks-on 86, checks-off 86
+pass  test/apps/hm @x64                    uu        checks-off 33, checks-on 33
+pass  test/apps/hm @arm64                  bling     checks-off 33, checks-on 33
+pass  test/apps/datalog @x64               uu        checks-off 20, checks-on 20
+pass  test/apps/datalog @arm64             bling     checks-off 20, checks-on 20
+pass  test/apps/match @x64                 uu        checks-on 15, checks-off 15
+pass  test/apps/match @arm64               bling     checks-on 15, checks-off 15
+pass  test/apps/minikanren @x64            uu        checks-off 51, checks-on 51
+pass  test/apps/minikanren @arm64          bling     checks-off 51, checks-on 51
+pass  test/apps/evm @x64                   uu        checks-on 27, checks-off 27
+pass  test/apps/evm @arm64                 bling     checks-off 27, checks-on 27
+pass  test/apps/halide @x64                uu        checks-on 18, checks-off 18
+pass  test/apps/halide @arm64              bling     checks-on 18, checks-off 18
+pass  test/tools/gate @x64                 uu        checks-off 286 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/apps/hm @x64               uu        ok 1
+pass  typecheck/apps/datalog @x64          uu        ok 1
+pass  typecheck/apps/match @x64            uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1

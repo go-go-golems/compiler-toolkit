@@ -1,7 +1,7 @@
 ---
 Title: Incremental Datalog
 Ticket: CTK-DATALOG-001
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -27,7 +27,7 @@ RelatedFiles:
       Note: Implementation boundary discussed in the guide
 ExternalSources: []
 Summary: Compile recursive rules and maintain their results.
-LastUpdated: 2026-12-14T18:04:00.003503905-05:00
+LastUpdated: 2026-12-14T18:52:41.46164937-05:00
 WhatFor: Plan and review the implementation.
 WhenToUse: During design, implementation and qualification.
 ---
@@ -38,7 +38,7 @@ WhenToUse: During design, implementation and qualification.
 
 ## Baseline
 
-The guide targets merged main `a2ec1af`. Implementation landed in the private [Datalog workspace](../../../../../apps/datalog/README.md). Local x64 Gate checks and the uu timing study passed. Shared-host integration is tracked by the coordinator. The chain model needed six indexed probes instead of fourteen. Deletions require attention to cyclic self-support.
+The guide targets merged main `a2ec1af`. Implementation landed in the private [Datalog workspace](../../../../../apps/datalog/README.md). Local x64 Gate checks and the uu timing study passed. [r6809](../CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/sources/clients.log) passed 20 cases per mode on both native hosts. The [HM allocator](../../../../../apps/hm/examples/allocate.ts) uses the recursive planner for reachable reads. The chain model needed six indexed probes instead of fourteen. Deletions require attention to cyclic self-support.
 
 ## Implementation and verification
 

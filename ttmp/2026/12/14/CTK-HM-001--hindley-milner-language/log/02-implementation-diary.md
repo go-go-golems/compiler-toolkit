@@ -224,3 +224,99 @@ Start with `apps/hm/README.md`, `test/corpus.test.ts` and `src/core.ts`. Read th
 ### Technical details
 
 Use-site help snapshots the solved type and binder scheme from an existing Core. Labels and static stage descriptions are available on a cold graph. Dynamic explanations read detached strings without requesting another compilation.
+
+## Step 5 — Apply the other compilers to live HM code
+
+I extended the actual HM graph with an optional local storage optimization in b106e37.
+
+### Prompt Context
+
+> make sure they are not just toys, but substantive implementations. does tat make sense?
+
+### What I did
+
+Added a closed instruction classifier in examples/allocate.ts. The match compiler handles the opcodes and exposes coverage. Its callbacks feed the current program into an open Datalog database. A recursive backward query identifies reads reachable beyond a bind. Greedy coloring reuses a slot only when its earlier occupant has no reachable read. Reserved slots 0 and 1 retain their VM meaning. Regenerated the npm lock and Gate workspace closure.
+
+### Why
+
+An explicit extension keeps the base compiler independent. The toolkit already has SSA liveness for block IR. This use concerns a forward-only stack instruction stream and tests recursive query compilation directly.
+
+### What worked
+
+The new tests compare both branch outcomes, live data across a dead store, captures, recursive calls and graph edits. A three-local fixture tests every triple of reads. All 180 previously generated expressions run both versions against the arithmetic oracle. The example returns [15,17].
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 037f749 --suites test/apps/hm,typecheck/apps/hm` first failed at `test/slots.test.ts(20,92): error TS2339: Property 'index' does not exist on type 'Instruction'.` The union combines local and bind. Used a single narrowing flatMap. The rerun passed 32 in each mode and typecheck. The link script flagged untracked files before staging and passed after the commit, with 691 local links.
+
+### What I learned
+
+The Datalog needed relation can include uses of slots that have not been allocated yet. Filtering by the existing assignments at each bind handles these facts. A dead destination still conflicts with every earlier live slot.
+
+### What was tricky to build
+
+An instruction does not need to reconfigure the compiler. Each code body gets a fresh database and reuses one compiled plan. The VM can execute either artifact.
+
+### What warrants a second pair of eyes
+
+This transformation is for unallocated converted code. Loops in the same frame or stores that redefine a logical slot would invalidate the proof.
+
+### What should be done in the future
+
+If a VM introduces mutable locals, model kills before applying this optimization there.
+
+### Code review instructions
+
+Compare examples/allocate.ts with src/closures.ts. Then read test/slots.test.ts. Check that capture indices and jump targets are unchanged.
+
+### Technical details
+
+See CTK-ARCH-005/sources/slots.log and slots-checked.log. Gate includes both development workspaces when fingerprinting HM tests.
+
+## Step 6 — Preserve tail calls through conditionals
+
+The VM recognizes tail calls through the following return instruction. The compiler emitted a jump on the true branch, retaining a caller unnecessarily.
+
+### Prompt Context
+
+Continuation of the substantive implementation review.
+
+### What I did
+
+Added a recursive test covering both branches and an intervening let. In f0854cd threaded the return position through emit. Updated the workspace guide and the Gate count.
+
+### Why
+
+Emitting the return directly avoids a VM search through jumps and preserves the continuation on non-tail application.
+
+### What worked
+
+The same local Gate request as Step 5 passed 33 per mode, including the allocator corpus, and the typecheck.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 037f749 --suites test/apps/hm,typecheck/apps/hm` failed before the repair in both modes in runtime.test.ts. The assertion expected two return continuations and saw jump followed by return.
+
+### What I learned
+
+A source tail call need not have a direct return continuation in naive structured bytecode.
+
+### What was tricky to build
+
+The let initializer and the conditional test still need their current frames. Only their final expressions inherit tail position.
+
+### What warrants a second pair of eyes
+
+Review the shared operand stack across nested non-tail calls and the change in budget consumption.
+
+### What should be done in the future
+
+Measure allocation costs before optimizing the VM frame representation.
+
+### Code review instructions
+
+Start at the final runtime test. Follow emit(term,true) to the call case of execute.ts.
+
+### Technical details
+
+The VM instructions and calling convention are unchanged. See CTK-ARCH-005/sources/tail-before.log and tail-after.log.

@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/architecture-pressure-2 for compiler-toolkit on tree ac5e4915c6b432b7 (HEAD 5ca5c9e + changes): 2 demands, 2 items before listing
+  required    stress/js-gc                        x64
+  required    stress/js-gc                        arm64
+  --suites leaves out test/apps/datalog, test/apps/hm, test/apps/match, test/tools/gate: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree ac5e4915c6b432b7 in 35.8 s
+uu: copied tree ac5e4915c6b432b7 in 46.4 s
+submitted r6789: checkpoint ctk/architecture-pressure-2: 60 items, expected about 15 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.5 s
+  supersedes r6784 (compiler-toolkit, ctk/architecture-pressure-2, checkpoint): its queued jobs are cancelled and its running jobs stopped, unless this request shares them (--no-supersede keeps it)
+[1:11] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 2 provisional item reports in running jobs; about 10 min more (measured times)
+[2:07] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 8 provisional item reports in running jobs; about 10 min more (measured times)
+[3:21] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 11 provisional item reports in running jobs; about 9 min more (measured times)
+[4:09] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 18 provisional item reports in running jobs; about 9 min more (measured times)
+[5:00] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 24 provisional item reports in running jobs; about 8 min more (measured times)
+[6:03] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 30 provisional item reports in running jobs; about 7 min more (measured times)
+[7:03] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 36 provisional item reports in running jobs; about 6 min more (measured times)
+[8:00] r6789: 0 of 60 items have an outcome; 2 jobs running, 0 queued, 42 provisional item reports in running jobs; about 5 min more (measured times)
+[9:03] r6789: 30 of 60 items have an outcome; 1 job running, 0 queued, 20 provisional item reports in running jobs; about 4 min more (measured times)
+[10:03] r6789: 30 of 60 items have an outcome; 1 job running, 0 queued, 24 provisional item reports in running jobs; about 3 min more (measured times)
+PASS  checkpoint ctk/architecture-pressure-2 (r6789) on tree ac5e4915c6b432b7 after 10:50: 60 items, 60 run, 0 shared, 0 already proven
+  narrowed to --suites stress/js-gc: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 822108955a04; this checkout is tree 3cd66906c7304cd4)
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126

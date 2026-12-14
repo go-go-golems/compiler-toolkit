@@ -59,7 +59,7 @@ A team of six engineers covers a rotating set of four services. Each engineer ha
 node --conditions=ctk-source apps/minikanren/examples/schedule.ts
 ```
 
-The builder uses three *extensional relations*, meaning named relations whose definitions are the actual ordered rows of facts. Each has `params` for column names and `rows` containing immutable tuples of the declared arity. A table field may be a symbol, BigInt or nil. The same `call` syntax accepts a table or a user-defined relation body. A successful lookup unifies all arguments with one tuple. Two identical rows produce two answers. The example shares its data across all day assignments.
+The builder uses three *extensional relations*, meaning named relations whose definitions are the actual ordered rows of facts. The compiler checks arity and atomic fields once per referenced table before specializing any scans. Each has `params` for column names and `rows` containing immutable tuples of the declared arity. A table field may be a symbol, BigInt or nil. The same `call` syntax accepts a table or a user-defined relation body. A successful lookup unifies all arguments with one tuple. Two identical rows produce two answers. The example shares its data across all day assignments.
 
 ```text
 assign(day, service, engineer)

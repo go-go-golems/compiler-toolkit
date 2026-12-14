@@ -48,3 +48,9 @@ test('composite key filters matching tuples, including nil and empty relations',
   assert.deepEqual(evaluate([], goal).answers, []);
   assert.deepEqual(evaluate([[1n, 2n]], call('t', list(1n), y)).answers, []);
 });
+
+test('scan proofs require every argument to have a ground atomic field', () => {
+  for (const row of [['a'], ['a','b','c']])
+    assert.throws(() => evaluate([row], call('t', 'a', y)), /wrong row arity in t/);
+  assert.throws(() => evaluate([new Array(2)], call('t', x, y)), /expected atomic field in t/);
+});

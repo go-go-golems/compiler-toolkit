@@ -42,6 +42,7 @@ function lower({ names, body, relations }: Query): Plan {
   const allocate = (): Value => ({ variable: variables++ });
   const outputs = names.map(allocate);
   const active = new Set<string>();
+  const checkedTables = new Set<Table>();
 
   function build(goal: Goal, scope: Map<string, Value>, next: number, source: string): number {
     const resolve = (term: Term) => mapVars<string, number>(term, name => {
@@ -60,6 +61,16 @@ function lower({ names, body, relations }: Query): Plan {
         const def = relations?.get(goal.name);
         if (!def || def.params.length !== goal.args.length) throw new Error('unknown relation or arity: ' + goal.name);
         if ('rows' in def) {
+          // Scan specialization assumes every successful tuple grounds all arguments.
+          if (!checkedTables.has(def)) {
+            for (const row of def.rows) {
+              if (row.length !== def.params.length) throw new Error('wrong row arity in ' + goal.name);
+              for (const field of row)
+                if (field !== null && typeof field !== 'string' && typeof field !== 'bigint')
+                  throw new Error('expected atomic field in ' + goal.name);
+            }
+            checkedTables.add(def);
+          }
           return emit({ kind: 'scan', source: source + '.' + goal.name, table: def, args: goal.args.map(resolve), next });
         }
         if (active.has(goal.name)) throw new Error('recursive relation: ' + goal.name);

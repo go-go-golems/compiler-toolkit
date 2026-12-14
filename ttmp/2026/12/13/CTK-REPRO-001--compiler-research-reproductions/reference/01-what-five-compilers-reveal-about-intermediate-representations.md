@@ -328,6 +328,21 @@ Take the sequence of events labeled `1099.1` through `1099.6`. The program obser
 
 For the production baseline and how its events are captured, see [[PROJECT REPORT - CTK-SCHEME-005 - Compiling all 1,240 Chibi observations as one Scheme program]]. The distinctive result of this experiment is that a second, explicitly checked representation can be inserted before the same lowerer while keeping that observation protocol intact.
 
+### The cost of the intermediate languages
+
+The structural change raises a performance question. Gate request `r5653` ran the complete Chibi program on CPU 15 of uu with Node 24.18.0, using a fresh process for each row. The paths alternate which one goes first within a pair. The compiler interval starts immediately before calling `compile` or `compileNanopass` and ends on its return. The second interval includes the VM invocation and the comparison of each observation as it happens. Neither includes process startup, fixture loading, VM creation or counting the emitted values.
+
+| Order | Route | Compile in ms | Invoke and observe in ms |
+|---:|---|---:|---:|
+| 1 | Direct | 2,586.6 | 16,927.2 |
+| 2 | Checked | 3,310.6 | 16,540.9 |
+| 3 | Checked | 2,938.0 | 15,415.6 |
+| 4 | Direct | 3,183.0 | 19,040.3 |
+
+The checked compiler took 724.0 ms longer in the first pair and 245.0 ms less in the second. Invocation with observation was shorter for the checked route in both pairs, but the size of the difference varied from 386.3 to 3,624.7 ms. All four invocations matched all 1,240 events.
+
+The clock readings were 3,796 and 3,759 MHz at the two endpoints. The other CPUs sharing the cache group recorded between 3.5% and 10.4% activity. Two observations per route with that variation cannot resolve a stable speed difference. In particular, the increase in the number of expressions before lowering does not predict a proportional change in compilation time. The exact samples and host state are in `CTK-NANOPASS-001/sources/scheme-np-bd4c984.jsonl` and its companion `.state.txt`. The timed section took 83 seconds. Most of the roughly 52 minutes between submission and completion were spent waiting for the host.
+
 ### Making the evaluation point observable
 
 Conformance alone leaves a specific question about L3. Would the test suite notice if an operand were read twice, or if a compiler evaluated an operator after the operands? Additional cases in `apps/scheme/test/nanopass.test.ts` generate three positions with three choices at each position. One reads a cell. One writes the cell and replaces the function in the operator binding. One increments the cell through a closure. Three positions allow an effect between two reads. Enumerating all 27 triples also includes repeated effects. A small host computation derives the expected argument values and final cell for each triple.
@@ -900,3 +915,23 @@ From the research branch, the following commands show the planned dependency cov
 npm run gate -- plan test --base 532e962
 npm run gate -- test --base 532e962
 ```
+
+The original combined working request `r5606` passed 183 items. A focused checkpoint `r5663` passed 75. Both preceded the expanded workloads. A separate local run of Gate's own tests failed two timing assertions, one on CPU sampling and one on forecast latency. Repeating that suite in isolation passed all 29 items, with 285 passing tests and five skips. The thresholds remained unchanged. The observations are consistent with sensitivity to host load, although a passing repetition alone cannot establish the cause.
+
+The five expanded application suites passed in focused local x64 Gate runs with checks disabled and enabled. Each mode ran nine automata tests, 83 Scheme tests, 31 relational tests, seven image tests and 16 equality tests, a total of 146. The second shared checkpoint `r5676` covers the revised code in `6b9ca84`. Its scope includes the tests and typechecks for all five changed applications and Gate itself. No source under `packages/` changed. This distinction is important when reading a verdict. The broad test describes the earlier revision. The later checkpoint selects the affected applications explicitly. The parent ticket includes `scripts/06-jobs.sql` to inspect individual jobs and separate execution from queue time. A job serving two requests appears twice under the same job ID. Count the job once if measuring total machine use. For the shared verdict, consult the verification record in the parent ticket or run `npm run gate -- status r5676`. The local counts alone establish no Arm result.
+
+The following files give the shortest path from a numerical claim in this chapter to its inputs.
+
+| Observation | Reproduction path within its ticket |
+|---|---|
+| Independent box and weighted filter outputs | `CTK-HALIDE-001/scripts/02-reference.py` and `scripts/03-kernels.py` |
+| On-call schedule counts and work | `CTK-MK-001/scripts/07-roster-reference.py`, `sources/roster-reference.txt` and `sources/roster.csv` |
+| Per-support optimality checks and search work | `CTK-EGRAPH-001/scripts/05-bilinear.mjs` and `sources/bilinear.tsv` |
+| Scheme compile and invocation intervals | `CTK-NANOPASS-001/scripts/02-measure.sh` and `scripts/03-measure.mjs` |
+| Alphabet and minimization experiments | `CTK-AUTOMATA-001/scripts/02-reference.rkt` and the workspace's `test/lexer.test.ts` |
+
+### What to test next
+
+The next tests should attack assumptions that the current comparisons share. For a lexer, a long input with repeated failed lookahead would measure rescanning. For Scheme, running the same ordered observer through an independent native lowering would separate errors in the common Mid path from errors in the language transformations. For relational search, an answer prefix with a recursive branch would require an explicit scheduling contract before any comparison could be meaningful. For image scheduling, a second consumer would change the last use of each row. For expression optimization, an objective that charges a shared computation once would invalidate the tree recurrence.
+
+The resulting design recommendation is specific. Keep the stage graph, graph views, dataflow solver, operation builders and pattern parser shared. Preserve the domain facts that make each compiler correct in its application. A new common facility becomes justified when two implementations need the same operation under the same assumptions and can demonstrate the agreement on a failing example. The difference between a recognizer and a lexer shows why both parts of that test matter. They share subset construction and partition refinement. They differ in precisely what an observer can distinguish.

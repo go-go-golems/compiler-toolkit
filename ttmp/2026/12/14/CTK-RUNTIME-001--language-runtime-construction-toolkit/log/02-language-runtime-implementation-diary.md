@@ -205,3 +205,9 @@ Open [the raw JSON lines](../../CTK-LANG-001--migrate-scheme-elixir-and-common-l
 ### Technical details
 
 `npm run -s gate -- checkpoint --base 207a9bd --suites typecheck/apps/scheme,typecheck/apps/common-lisp,typecheck/apps/elixir,typecheck/packages/mid,test/packages/mid --no-supersede --detach` submitted r6342 with 26 items after the fixture correction. The full coordinator plan is separate. While r6342 queued behind another timing request, `npm run -s gate -- test --here --base 207a9bd --suites typecheck/packages/mid --no-supersede` passed the [corrected Mid typecheck](../sources/typecheck.txt) in two seconds. Local request IDs restart at r1. See the respective receipts to distinguish these runs.
+
+### Final checkpoint
+
+`npm run -s gate -- wait r6342` returned [a passing verdict](../sources/checkpoint.txt) after 17 minutes 23 seconds for all 26 requested items. The root test suite was part of 99 passing Mid tests per mode on x64, including other branches' recently merged Mid regressions. Scheme, Elixir, Common Lisp and Mid all passed typechecking. The elapsed time includes queuing. `npm run -s gate -- explain r6342` attributed the wait to the shared capacity limit while the timed job j6349 ran. This is a narrowed language and Mid checkpoint. The coordinator handles combined integration.
+
+Review the corrected test at `d33efb8`, the runtime diary and guide at `0ddd9ef` and the cross-language evidence at `756baf0`. A pre-commit `git diff --cached --check` reported `02-language-runtime-implementation-diary.md:208: new blank line at EOF.` I trimmed the diary and checked again before committing. `docmgr doctor --ticket CTK-RUNTIME-001` and `docmgr doctor --ticket CTK-LANG-001` both reported all checks passed.

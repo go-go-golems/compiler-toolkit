@@ -124,3 +124,56 @@ Start at `src/nanopass/pipeline.ts`. Follow `freeze` in `passes.ts` through the 
 ### Technical details
 
 L2 leaves atomic predicates unchanged. L3 names all operators and operands once, including an atomic cell read, so later writes cannot move ahead of earlier reads. The existing call fields `spread` and `small` survive reconstruction.
+
+## Step 3 — Prepare differential tests and isolate a fixture error
+
+The first implementation commit is `4c567b6`, “Scheme: add checked nanopasses between expansion and Mid lowering”. I gave the shared whole-file test a compiler parameter. The experimental and production routes now feed the same ordered reference checker in separate executions.
+
+### Prompt Context
+
+See Step 1. The parent requested structural metrics and independent whole-file observations on both architectures.
+
+### What I did
+
+- Added `apps/scheme/test/nanopass.test.ts` for all four grammar checks, binding identity, evaluation order, hygiene, recursion, rest arguments, continuations and the Chibi oracle.
+- Added a Mid-value count to `test/chibi/whole.ts`, alongside its existing event, procedure and memory counts.
+- Used `npm run -s gate -- plan test --base 532e962` and submitted `npm run -s gate -- test --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme`.
+- Prepared a ticket-local timing family based on the ELIXIR-002 replacement of `bench/timed`. The new scripts measure both paths inside the same reservation in opposite pair orders. Fresh processes isolate JIT state.
+
+### Why
+
+The plan listed 28 demands because changing the shared minimum affected the configuration read by other workspace typechecks. The Scheme implementation only affects the one application. The integration branch covers the final shared configuration.
+
+### What worked
+
+The plan selected both test architectures and x64 typechecking. `npm run -w tools/gate plans:update` reported 19 cases and 154 families without a fixture diff. `bash -n` and `node --check` accepted the two timing scripts. The public imports exposed the compiler and existing Chibi observer callback.
+
+### What didn't work
+
+The first sequence fixture was `(begin (begin 1 2) (if (not #t) 3 (cons 4 (cons 5 6))))`. Reading the expander showed it splices leading begins. A `node --conditions=ctk-source --input-type=module` probe calling `expand(read(source, 'language.scm'))` printed `begin [ 'literal', 'literal', 'if' ] undefined`. The case did not create the intended illegal L1 input. Moving the nested group to the predicate printed `if undefined [ 'begin', 'primitive' ]`.
+
+I ran `npm run -s gate -- cancel r5574` before any job started. The result read `CANCELLED  test ctk-repro/nanopass (r5574) on tree 454e5f91a26c331b after 2:24: 25 items, 0 run, 0 shared, 0 already proven, 25 not run`. The local follow-up is `npm run -s gate -- test --here --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme`.
+
+### What I learned
+
+Counting direct tests misses 18 generated Chibi section checks. The production minimum of 47 had fallen behind the 74 passing tests reported by CTK-SCHEME-005. The six added tests bring this to 80 per mode.
+
+### What was tricky to build
+
+A counterexample must reach the relevant stage in its intended shape. The three negative grammar checks now pass deliberately malformed inputs to their individual verifiers, including a nested sequence below expression level.
+
+### What warrants a second pair of eyes
+
+Confirm that introducing the callback preserves the same source digest check, virtual process settings and immediate decoding before subsequent mutations.
+
+### What should be done in the future
+
+Collect the final verdict, record actual stage counts and compare the timing measurements.
+
+### Code review instructions
+
+Inspect `test/nanopass.test.ts` beside `test/chibi/whole.ts`, then inspect the gate count and ticket scripts.
+
+### Technical details
+
+The timing experiment measures caller-visible compile time and separately the invocation including reference observation. Fixture generation, instance creation and structural accounting are outside those intervals.

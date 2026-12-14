@@ -37,6 +37,32 @@ const program = app.program; // MidProgram for the toolkit backends
 const bytes = app.wasm();
 ```
 
+## Checked Nanopass experiment
+
+Use `compileNanopass(source, file?, modules?)` to run the same expansion, Mid lowering and host with three extra transformations. The default `compile` still lowers expanded Core directly. Both routes support the same closed input programs. To inspect the intermediate languages before lowering, use `experiment(source, file?, modules?)` and request a stage by name.
+
+```js
+import { compileNanopass } from '@go-go-golems/ctk-scheme';
+
+const app = compileNanopass('(import (scheme base)) (let ((x 40)) ((lambda (y) (+ x y)) 2))');
+for (const name of ['L0', 'L1', 'L2', 'L3']) {
+  const { core, expressions } = app.stages.get(name);
+  console.log(name, expressions, core.bindings.length);
+}
+console.log(app.run()); // 42
+```
+
+| Stage | Property checked on top of the previous language |
+|---|---|
+| L0 | Resolved lexical references, closure captures and binding identity |
+| L1 | No singleton or directly nested sequences |
+| L2 | Each predicate is a literal, constant or binding read |
+| L3 | Call operators and all arguments are atomic |
+
+The stage graph caches a Core and its expression count at each boundary. Treat retrieved trees as read-only. They share original binding objects and closure layouts. Passes visit the main expression and every procedure body. L3 puts the operator and arguments in one group of fresh, nonrecursive bindings, evaluated from left to right before the call. In `(let ((x 1)) (cons x (begin (set! x 2) x)))`, the first read observes 1. Delaying that read until after the second argument would change the result from `(1 . 2)` to `(2 . 2)`.
+
+The [Nanopass tests](test/nanopass.test.ts) reject malformed intermediate forms and run the complete [pinned Chibi program](test/chibi/README.md) against the same ordered observations used by the direct route. Core expression counts include newly introduced names and binding reads. The tests report Mid values separately because those names need not generate instructions.
+
 ## Input
 
 Use an optional leading `import` followed by definitions and expressions. The last value is the result. Mid and Wasm expose a zero-argument `main` returning a tagged i64. `compile(...).run()` decodes numbers and Booleans directly, and returns Scheme display text for lists, symbols, strings and procedures. For a Wasm instance, use `decode(raw, new DataView(instance.exports.memory.buffer))` after invoking `main`. Small integers and Booleans need only the word. Larger integers require memory and decode as decimal text outside the JavaScript safe integer range.

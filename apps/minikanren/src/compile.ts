@@ -18,19 +18,57 @@ export const call = (name: string, ...args: Term[]): Goal => ({ kind: 'call', na
 export const succeed = both();
 export const fail = either();
 
-export type Relation = { params: string[]; body: Goal } | Table;
+interface Rule { params: string[]; body: Goal }
+export type Relation = Rule | Table;
 export interface Query { names: string[]; body: Goal; relations?: ReadonlyMap<string, Relation> }
 
 export type Instruction =
   | { kind: 'unify'; source: string; left: Value; right: Value; next: number; proof?: Proof }
   | { kind: 'scan'; source: string; table: Table; args: Value[]; next: number; proof?: 'right'; index?: Index }
   | { kind: 'choice'; targets: number[] }
-  | { kind: 'accept' | 'reject' };
+  | { kind: 'call'; name: string; args: Value[]; next: number }
+  | { kind: 'accept' | 'reject' | 'return' };
+
+// Static slots [first, end) start with the formals, followed by fresh locals.
+export interface Procedure { entry: number; first: number; end: number }
 export interface Plan {
   entry: number;
   nodes: Instruction[];
   outputs: Value[];
   variables: number;
+  procedures: ReadonlyMap<string, Procedure>;
+}
+
+// Table calls cannot form cycles. Only traverse rules reached from the query.
+function recursiveRules(body: Goal, relations?: Query['relations']) {
+  const rules = new Map<string, Rule>();
+  function callees(goal: Goal, names: string[] = []) {
+    if (goal.kind === 'call') {
+      const def = relations?.get(goal.name);
+      if (def && 'body' in def) {
+        names.push(goal.name);
+        rules.set(goal.name, def);
+      }
+    } else if (goal.kind === 'fresh') callees(goal.body, names);
+    else if ('goals' in goal) for (const g of goal.goals) callees(g, names);
+    return names;
+  }
+
+  callees(body);
+  const calls = new Map<string, string[]>();
+  // Iterating the map also visits definitions discovered in a callee.
+  for (const [name, def] of rules) calls.set(name, callees(def.body));
+  const nodes = [...rules.keys()];
+  const cyclic = new Map<string, Rule>();
+  if (nodes.length) {
+    const view = tk.view.graph({ nodes, entry: nodes[0], succ: name => calls.get(name)! });
+    for (const component of tk.std.scc(view)) {
+      for (const name of component) {
+        if (component.length > 1 || calls.get(name)!.includes(name)) cyclic.set(name, rules.get(name)!);
+      }
+    }
+  }
+  return cyclic;
 }
 
 // A goal is compiled with the instruction to execute on success. Each arm of a
@@ -41,7 +79,7 @@ function lower({ names, body, relations }: Query): Plan {
   let variables = 0;
   const allocate = (): Value => ({ variable: variables++ });
   const outputs = names.map(allocate);
-  const active = new Set<string>();
+  const cyclic = recursiveRules(body, relations);
   const checkedTables = new Set<Table>();
 
   function build(goal: Goal, scope: Map<string, Value>, next: number, source: string): number {
@@ -73,13 +111,12 @@ function lower({ names, body, relations }: Query): Plan {
           }
           return emit({ kind: 'scan', source: source + '.' + goal.name, table: def, args: goal.args.map(resolve), next });
         }
-        if (active.has(goal.name)) throw new Error('recursive relation: ' + goal.name);
-        // An actual can be any term. Its variables refer to the caller, never a same-named formal.
+        if (cyclic.has(goal.name)) {
+          return emit({ kind: 'call', name: goal.name, args: goal.args.map(resolve), next });
+        }
+        // Acyclic calls retain per-call-site specialization.
         const inner = new Map(def.params.map((param, i) => [param, resolve(goal.args[i])]));
-        active.add(goal.name);
-        const entry = build(def.body, inner, next, source + '.' + goal.name);
-        active.delete(goal.name);
-        return entry;
+        return build(def.body, inner, next, source + '.' + goal.name);
       }
       case 'both':
         return goal.goals.reduceRight((after, g, i) => build(g, scope, after, source + '.' + i), next);
@@ -91,7 +128,14 @@ function lower({ names, body, relations }: Query): Plan {
     }
   }
   const entry = build(body, new Map(names.map((name, i) => [name, outputs[i]])), emit({ kind: 'accept' }), 'query');
-  return { entry, nodes, outputs, variables };
+  const procedures = new Map<string, Procedure>();
+  for (const [name, def] of cyclic) {
+    const first = variables;
+    const formals = new Map(def.params.map(p => [p, allocate()]));
+    const pc = build(def.body, formals, emit({ kind: 'return' }), name);
+    procedures.set(name, { entry: pc, first, end: variables });
+  }
+  return { entry, nodes, outputs, variables, procedures };
 }
 
 export function compile(query: Query) {

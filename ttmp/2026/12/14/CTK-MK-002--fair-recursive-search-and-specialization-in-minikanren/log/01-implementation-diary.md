@@ -74,3 +74,54 @@ Review [the guide](../design-doc/01-compiling-recursive-relations-and-scheduling
 ### Technical details
 
 The guide's solver bound follows from the number of edges and static slots. The execution bound is separately caller-supplied. They protect different pieces of the implementation.
+## Step 2 — Compile and suspend calls
+
+The coordinator reported `OK: uploaded CTK-MK-002 Recursive Relations and Fair Search.pdf -> /ai/2026/12/14/CTK-MK-002` for guide revision `8144000`. I then implemented cyclic call lowering and execution while retaining finite inlining. The first probe of the unbounded walk produced a finite prefix with both derivations of D.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Implement the guided compiler change on this branch with the other study in a separate worktree.
+
+**Inferred user intent** Demonstrate real recursion with deterministic, observable fairness.
+
+### What I did
+
+Used `tk.std.scc` on a graph of reachable rules and emitted one procedure per member of a cyclic component. Introduced frames for actual parameters and fresh locals, explicit return addresses and a worklist split into current and suspended states. Added an optional answer limit, dispatch budget, counters and table cursors.
+
+### Why
+
+A call in a cyclic component must yield even before the first branch of the body. A pair of arrays can represent a queue of delayed applications while keeping the finite stack and the existing order of alternatives. A cursor for a scan lets a short prefix stop without constructing every matching substitution.
+
+### What worked
+
+`node --conditions=ctk-source "$ticket/scripts/01-baseline.mjs"` produced [B, C, D, D, A](../sources/first-prefix.txt) and retained the previous two-hop counts. The length comes from the number of input edges in the baseline script. Inspection of the toolkit found a graph SCC implementation and a worklist solver, but no relational execution state.
+
+### What didn't work
+
+No new failures observed. A successful prefix is preliminary evidence only. This intermediate commit has no argument translation in the optimizer and remains unqualified pending the integrated Gate run.
+
+### What I learned
+
+Tail calls can discard their current activation when only return remains. Substitutions still retain the bindings required to reify answers. Maximum pending states measures scheduling pressure only.
+
+### What was tricky to build
+
+The callee sees both the caller's already-resolved terms and the callee's static local slots. Resolving a formal must return its actual without looking up its numeric IDs a second time in the callee. A shared mutable frame would cross-contaminate siblings.
+
+### What warrants a second pair of eyes
+
+Review recursive tail calls, non-tail continuations, and table enumeration after a previous successful row has yielded. The scan resumes with the original substitution.
+
+### What should be done in the future
+
+Add interprocedural groundness, Racket differential checks, a network workload and full workspace validation.
+
+### Code review instructions
+
+Start with `recursiveRules` in `apps/minikanren/src/compile.ts` and the `call`, `return` and `scan` cases in `src/execute.ts`. Review `test/search.test.ts` for divergence and cursor boundaries.
+
+### Technical details
+
+`peakPending` counts state records in both arrays before each dispatch. A table dispatch scans to its next match or the end of its finite bucket. As a consequence the checked and indexed plans can have different dispatch counts for the same answer sequence.

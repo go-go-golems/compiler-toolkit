@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-minikanren",
   "version": "0.1.0",
   "private": true,
-  "description": "Compile finite relational queries with definite groundness and occurs-check specialization",
+  "description": "Compile recursive relational queries for fair bounded search with definite groundness and occurs-check specialization",
   "license": "MIT",
   "type": "module",
   "engines": {

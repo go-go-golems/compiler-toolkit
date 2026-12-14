@@ -11,3 +11,7 @@ Measured the recursive expansion failure and designed suspended calls with index
 ### Related Files
 
 - /tmp/ctk-depth-mk/ttmp/2026/12/14/CTK-MK-002--fair-recursive-search-and-specialization-in-minikanren/scripts/01-baseline.mjs — Reproduce finite and recursive walks
+
+## 2026-12-14
+
+Added recursive subprograms, fair suspended calls, bounded execution and incremental table cursors.

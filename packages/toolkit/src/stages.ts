@@ -6,7 +6,21 @@ import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { stageStep } from './instrument.ts';
 
+/** A detached description, independent of demand and the stored values. */
+export interface StageInfo<K extends string = string> {
+  readonly name: K;
+  readonly dependencies: readonly K[];
+  readonly assigned: boolean;
+}
+
+/** An existing stage the compiler offers to its clients. */
+export interface StageOutput<K extends string = string> {
+  readonly stage: K;
+  readonly label: string;
+}
+
 interface Node {
+  label?: string;
   info: Documented;
   name: string;
   deps: string[];
@@ -43,7 +57,7 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
     this._nodes.set(name, {
       name,
       info: new Documented(),
-      deps: deps as string[],
+      deps: (deps as string[]).slice(),
       f: f as (...a: any[]) => unknown,
       value: undefined,
       version: 0,
@@ -52,6 +66,26 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
       runs: 0,
     });
     return this;
+  }
+  /** Mark a stage as an output without computing it. */
+  output(name: keyof N & string, label: string): this {
+    this._get(name).label = label;
+    return this;
+  }
+  /** Public endpoints in node declaration order. */
+  get outputs(): readonly StageOutput<keyof N & string>[] {
+    const out: StageOutput<keyof N & string>[] = [];
+    for (const n of this._nodes.values())
+      if (n.label !== undefined) out.push({ stage: n.name as keyof N & string, label: n.label });
+    return out;
+  }
+  /** Read the topology without invoking stage computations or documentation callbacks. */
+  describeStages(): readonly StageInfo<keyof N & string>[] {
+    return [...this._nodes.values()].map(n => ({
+      name: n.name as keyof N & string,
+      dependencies: n.deps.slice() as (keyof N & string)[],
+      assigned: n.fixed,
+    }));
   }
   stageNamed(name: keyof N & string): Documented {
     return this._get(name).info;

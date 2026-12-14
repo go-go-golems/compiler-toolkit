@@ -1720,6 +1720,29 @@ build.get('rv').run('sum', [10]); // 45
 build.names; // ['step', 'mini', 'opt', 'rv', 'asm']
 ```
 
+### Declare and inspect compiler outputs
+
+Mark the stages that a client may want to request independently. This labels the existing nodes. A compiler can expose
+its own executable representation and a backend output without computing either one during discovery.
+
+```js
+build.output('opt', 'Optimized program').output('asm', 'Assembly');
+build.stageNamed('opt').doc({ summary: 'Run the O2 passes on a private copy.' });
+build.outputs; // [{stage: 'opt', label: 'Optimized program'}, {stage: 'asm', label: 'Assembly'}]
+const topology = build.describeStages();
+topology.find(s => s.name === 'opt'); // {name: 'opt', dependencies: ['mini'], assigned: false}
+```
+
+Both lists use node declaration order. The exported types `StageOutput<K>` and `StageInfo<K>` carry the union of
+stage names. Reading either list returns detached records, including fresh arrays for dependencies. Neither operation
+calls a producer or a documentation callback. Resolve `stageNamed(name).help({stage: name})` explicitly when needed.
+`assigned` is true from `set` until `invalidate`, independently of whether a callback has run. `runs(name)` counts
+completed producer calls. Descriptions and counts have different purposes.
+
+Use `get` on the endpoint selected by the caller. A node depending on every target would demand all of them.
+Unmarked nodes remain readable by the compiler. When a target mutates IR, make its own copy first. A stage graph
+tracks assignments, not edits inside cached objects.
+
 A dependency must exist when a stage names it, and a name read must exist:
 
 ```js
@@ -2152,6 +2175,10 @@ object). Entries are held weakly. Clones copy the entries of values and blocks; 
 | `invalidate(name)` | releases the stage’s own reference to its value, including a value supplied by `set`. Consumers still hold their results until invalidated or recomputed |
 | `runs(name)` | how often a stage was computed |
 | `names` | the stage names |
+| `output(name, label)` | labels a stage as a public output and returns the graph. A later label for that stage replaces the earlier one |
+| `outputs` | the marked stages and their labels in node order |
+| `describeStages()` | the names, dependency arrays and assignment flags in node order |
+| `stageNamed(name)` | the stage's documentation object |
 
 ### Instruments (`tk.instrument(inst, f)`, `tk.instruments`)
 

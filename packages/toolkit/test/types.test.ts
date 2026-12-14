@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import type { Fn, Module } from '@go-go-golems/compiler-toolkit';
+import type { Fn, Module, StageInfo, StageOutput } from '@go-go-golems/compiler-toolkit';
 import type { Combinator, Instrument, PassDone, PassEvent, PassTime, StepKind, TraceInstrument, TraceStep } from '@go-go-golems/compiler-toolkit';
 import type {
   AnyBuilder,
@@ -213,7 +213,16 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
     .graph('g')
     .node('src', () => 'x + 1')
     .node('len', ['src'], s => s.length)
-    .node('twice', ['len'], n => n * 2);
+    .node('twice', ['len'], n => n * 2)
+    .output('twice', 'Twice as long');
+  const descriptions = g.describeStages();
+  type Name = 'src' | 'len' | 'twice';
+  expect<Equal<typeof descriptions, readonly StageInfo<Name>[]>>();
+  expect<Equal<typeof g.outputs, readonly StageOutput<Name>[]>>();
+  const selected = g.get(g.outputs[0].stage);
+  expect<Equal<typeof selected, string | number>>();
+  // @ts-expect-error output names must refer to an existing node
+  assert.throws(() => g.output('size', 'Size'), /no node 'size'/);
   const t = g.get('twice');
   expect<Equal<typeof t, number>>();
   assert.equal(t, 10);

@@ -20,10 +20,10 @@ RelatedFiles:
     - Path: repo://ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/scripts/02-cost.mjs
       Note: Measurement method
 ExternalSources: []
-Summary: ""
+Summary: "Editable Mid strategies, replay, target preparation and client policy validation."
 LastUpdated: 2026-12-14T12:06:11.327118156-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: "Record implementation decisions, commits, failures and Gate evidence."
+WhenToUse: "When reviewing optimizer ownership or reproducing the performance experiments."
 ---
 
 # Mid implementation diary
@@ -198,3 +198,59 @@ Read the new test in `packages/backend/test/local-mid.test.ts`, then the two `mi
 The ticket's `gate/78-mid.ts` supplies `mid/policies` for a focused check of frontend choices. Its timing replacement only applies to a linked ticket worktree. Mid changes are qualified on the coordinator's full native integration plan.
 
 **Follow-up validation.** `npm run -s gate -- test --base 207a9bd --suites mid/policies,typecheck/apps/js --detach` submitted `r6317`. The initial `npm run -s gate -- wait r6317` reported `gate: no forwarded socket from manuel@uu.local after 15 s:`. Repeating the wait command confirmed the policy suite and JS type check both passed on tree `7e74e5ae0ea8deb0`.
+
+## Step 4 — Measure private copies, optimizer visits and native behavior
+
+The first timing job passed all native checks. It also exposed noisy single-call compiler measurements. The follow-up uses the same fixtures with repeated optimizer calls, leaving the native measurements intact.
+
+### Prompt Context
+
+Same implementation request as Step 1. The goal is to separate edit latency, the cost of copying IR and the performance of generated programs.
+
+**Commit (code)** `cadab8c` — `refactor(js): select Mid by strategy and remove the redundant optimizer switch`.
+
+### What I did
+
+- Added the isolated timing protocol to `gate/78-mid.ts`, `scripts/01-timing.sh` and `scripts/02-cost.mjs`. Reused `buildKernels`, `runHost` and `compileToSo`. A minimal Node probe with `--expose-gc` printed `function number function` for GC, heap-used bytes and the monotonic clock.
+- Ran the measurement under tmux with `OUT=ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources tools/bench/uu.sh mid-boundary-v1`. The ticket configuration uses the standard `tools/uu/timed.sh` slot reservation.
+- Repeated the optimizer-only portion with `OUT=ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources tools/bench/uu.sh mid-boundary-v2 --optimizer-only`.
+- Added `scripts/03-summarize.mjs` to generate the two tables in the design guide from retained JSONL. It uses the benchmark package's median and spread calculation.
+- Extended the original guide with a hands-on example, the implemented API, ownership rules, frontend choices and benchmark interpretation.
+
+### Why
+
+The first edit may be expensive because the owner seals a checkpoint. A late edit might recover that cost by avoiding callee traversal and cleanup. Measuring only the number of avoided visits would miss the cost of copying the whole module.
+
+### What worked
+
+Timing request `r6215` passed on uu, tree `306c22a9380e506a`, in 4 minutes 28 seconds. The program checksums matched Clang on all 27 rounds. Prefix reuse skipped 17 visits in ChaCha20, 14 in binary trees and 13 in SHA-256. Suppressing inline increased the median native duration of ChaCha20 from 731.59 to 2535.86 ms and of SHA-256 from 551.71 to 1405.13 ms.
+
+### What didn't work
+
+- `npm run -s gate -- explain r6215` briefly reported `gate: ssh to manuel@uu.local failed (exit 255): ssh: connect to host uu.local port 22: Connection timed out`. The original detached tmux client continued to wait and retrieved the results.
+- The first timing job measured one optimizer call per round. Its spread exceeded the benchmark's 10 percent noisy threshold for most cells. The follow-up uses nine calls per round, the native driver's default. It rotates the order of the three modes.
+- `git diff --check` reported `ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/design-doc/01-making-mid-optimization-editable-without-changing-its-assumptions.md:292: new blank line at EOF.` while the new section was being drafted. Completing the measurement section removed that trailing blank.
+
+### What I learned
+
+The optimizer's elapsed time and target execution time can move in opposite directions. Removing inlining shortens some compiler runs and makes two of these programs substantially slower.
+
+### What was tricky to build
+
+The experiment must isolate Mid transforms from C's index-renumbering completion pass. It lowers once with the outer C phase disabled and supplies the same semantic facts as the compiler. It uses the replay result for native generation, without applying the dead-function removal phase that would mutate the shared module descriptor.
+
+### What warrants a second pair of eyes
+
+The heap delta after `clear()` is an estimate from two garbage collections. It includes VM noise. The count of retained IR values and clone calls is a more direct structural measurement.
+
+### What should be done in the future
+
+The coordinator owns the combined Gate checkpoint, including native correctness on both architectures, workload coverage and the separate toolkit checks.
+
+### Code review instructions
+
+Read section 8 of the design document. Run `node ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/scripts/03-summarize.mjs` to regenerate its tables from saved results. Re-link the ticket setup before requesting a new timing run.
+
+### Technical details
+
+Three benchmark kernels cover scalar helper calls, recursion, and a load-heavy loop. Batch, fresh with observation, and replay process the same standard, late and early strategies. The source remains borrowed throughout. All timing artifacts are in the ticket's `sources` directory.

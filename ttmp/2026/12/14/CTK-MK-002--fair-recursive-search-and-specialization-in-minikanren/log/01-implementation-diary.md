@@ -221,3 +221,51 @@ The new main changes are confined to the JavaScript application. I retained the 
 ### Remaining requirements and next action
 
 Open the PR with its branch-specific verification and leave merging to a separate decision.
+
+## Step 5 — Refresh the standalone Gate fixture
+
+The combined checkout already contained the planner update. While separating the PRs I initially kept the generated file only on the Halide branch. Running the complete checkpoint separately exposed a baseline omission that affected the search PR.
+
+### Prompt Context
+
+The publication request is “open PRs”. See Step 1 for the compiler requirements.
+
+### What I did
+
+Inspected checkpoint `r6088` and regenerated `tools/gate/test/fixtures/plans.json` with `npm run -w tools/gate plans:update`.
+
+### Why
+
+The existing workbench application depends on the typed compiler. Its test and typecheck declarations must contain that workspace even when the Halide changes are absent. The other PR already carries the same twelve generated lines.
+
+### What worked
+
+Both hosts passed all 50 search tests in each mode and the x64 typecheck passed. The generator added only the existing workbench dependency in the two relevant records.
+
+### What didn't work
+
+`npm run -s gate -- checkpoint --base origin/main --suites "$(cat /tmp/depth-pr2-suites.txt)"` selected all suites from the plan. The planner reported `the plans differ from fixtures/plans.json in 2 places:`. The unrelated Game Boy suite reported `checks-off/tests/image/image.test.ts: fail: without compressed instructions too: Expected values to be strictly deep-equal:`. Its checks-on run passed. I left that application's code and assertions unchanged for the rerun.
+
+### What I learned
+
+The field change in the other PR had masked the missing baseline dependency by regenerating the entire file.
+
+### What was tricky to build
+
+The planner snapshots include transitive dependencies outside the edited workspace. Both snapshots must be valid separately and merge without introducing any change to the integrated application sources.
+
+### What warrants a second pair of eyes
+
+Verify that each added pattern belongs to the workbench and that the Game Boy test is rerun.
+
+### What should be done in the future
+
+Record the standalone verdict on #123. The integration evidence remains distinct.
+
+### Code review instructions
+
+Compare the generated file to the common base. Inspect `apps/workbench/package.json` for the typed compiler dependency.
+
+### Technical details
+
+The fixture contains 19 cases and 162 families. One workspace name and five input patterns are added twice.

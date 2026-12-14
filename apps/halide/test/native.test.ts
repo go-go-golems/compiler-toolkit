@@ -1,19 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { compile, nativeSession } from '../src/index.ts';
-import type { Pipeline, Schedule } from '../src/index.ts';
-
-interface Fixture {
-  name: string;
-  width: number;
-  height: number;
-  pipeline: Pipeline;
-  input: number[];
-  output: number[];
-}
-const { images }: { images: Fixture[] } =
-  JSON.parse(readFileSync(new URL('pipelines.json', import.meta.url), 'utf8'));
+import type { Schedule } from '../src/index.ts';
+import { sample } from './fixtures.ts';
 
 test('compiled image loops match Halide across placements and signed output widths', () => {
   // One kernel per distinct loop shape. Strips split the asymmetric case
@@ -26,7 +15,7 @@ test('compiled image loops match Halide across placements and signed output widt
     ['directional', { kind: 'rolling', inline: ['B', 'D'] }],
   ];
   for (const [name, schedule] of cases) {
-    const image = images.find(f => f.name === name)!;
+    const image = sample(name);
     const { width, height, pipeline, input, output } = image;
     const graph = compile({ width, height }, schedule, pipeline);
     const session = nativeSession(graph.get('plan'), graph.get('mid'));

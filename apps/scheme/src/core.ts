@@ -1,3 +1,4 @@
+import { wide } from './integers.ts';
 import { math } from './math.ts';
 import { wrappers } from './values.ts';
 import type { Atom } from './reader.ts';
@@ -36,9 +37,10 @@ export const primitives = new Map([
   ['%full-upcase', 2], ['%full-downcase', 2], ['%full-foldcase', 2],
   ['symbol->string', 1], ['string->symbol', 1], ['string-append', 2],
   ['eq?', 2], ['eqv?', 2], ['%string=?', 2], ['null?', 1], ['pair?', 1], ['symbol?', 1],
-  ['exact?', 1], ['inexact?', 1], ['inexact', 1], ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
+  ['%digit-int', 1], ['exact?', 1], ['inexact?', 1], ['inexact', 1], ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
 ]);
 
+for (const name of wide.keys()) primitives.set('%small-' + name, primitives.get(name)!);
 for (const [name, op] of math) primitives.set('%' + name, op.length);
 for (const name of wrappers.keys()) {
   primitives.set('%' + name, 1);

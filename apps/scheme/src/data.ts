@@ -25,11 +25,19 @@ export function constants(derived: (name: string, at: string) => Expr) {
     if (radix) {
       const base = ({ b: 2, o: 8, x: 16, d: 10 } as Record<string, number>)[radix[1].toLowerCase()];
       if ([...radix[3]].some(c => parseInt(c, 16) >= base)) fail(at, 'invalid radix digit');
-      text = String((radix[2] === '-' ? -1 : 1) * parseInt(radix[3], base));
+      const prefix = base === 10 ? '' : base === 16 ? '0x' : base === 8 ? '0o' : '0b';
+      text = String((radix[2] === '-' ? -1n : 1n) * BigInt(prefix + radix[3]));
     }
     if (/^[+-]?\d+$/.test(text)) {
       const value = Number(text);
-      if ((value | 0) !== value) fail(at, 'integer outside signed 32-bit range');
+      if ((value | 0) !== value) {
+        const digits: Expr[] = [];
+        for (let n = BigInt(text.replace(/^[+-]/, '')); n; n >>= 15n)
+          digits.push({ kind: 'literal', value: Number(n & 32767n), at });
+        const payload: Expr = { kind: 'primitive', name: 'list',
+          args: [{ kind: 'literal', value: text.startsWith('-'), at }, ...digits], at };
+        return { kind: 'primitive', name: '%big', args: [payload], at };
+      }
       return { kind: 'literal', value, at };
     }
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text))

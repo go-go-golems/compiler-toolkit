@@ -1,15 +1,15 @@
 # Chibi R7RS-small coverage
 
-CTK Scheme matches **727 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
+CTK Scheme matches **740 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
 
 | R7RS section | Pass | Fail | Unsupported | Untested | Total |
 |---|---:|---:|---:|---:|---:|
 | 4.1 Primitive expression types | 27 | 0 | 0 | 0 | 27 |
-| 4.2 Derived expression types | 62 | 9 | 3 | 0 | 74 |
+| 4.2 Derived expression types | 70 | 1 | 3 | 0 | 74 |
 | 4.3 Macros | 26 | 0 | 0 | 0 | 26 |
 | 5 Program structure | 15 | 0 | 0 | 0 | 15 |
 | 6.1 Equivalence Predicates | 25 | 0 | 0 | 0 | 25 |
-| 6.2 Numbers | 158 | 6 | 59 | 0 | 223 |
+| 6.2 Numbers | 163 | 5 | 55 | 0 | 223 |
 | 6.3 Booleans | 18 | 0 | 0 | 0 | 18 |
 | 6.4 Lists | 64 | 0 | 1 | 0 | 65 |
 | 6.5 Symbols | 17 | 0 | 0 | 0 | 17 |
@@ -22,7 +22,7 @@ CTK Scheme matches **727 of 1,240** reference assertions on Mid. The pinned [Chi
 | 6.12 Environments and evaluation | 0 | 0 | 4 | 0 | 4 |
 | 6.13 Input and output | 0 | 0 | 378 | 0 | 378 |
 | 6.14 System interface | 0 | 0 | 13 | 0 | 13 |
-| **Total** | 727 | 15 | 495 | 3 | 1240 |
+| **Total** | 740 | 6 | 491 | 3 | 1240 |
 
 ## Reading the results
 
@@ -36,8 +36,7 @@ Each row in [coverage.tsv](coverage.tsv) identifies the enclosing [source form](
 | Source | Observation |
 |---|---|
 | [199](r7rs-tests.scm#L199), [916–917](r7rs-tests.scm#L916), [1044](r7rs-tests.scm#L1044) | Inexact quotients replace exact rational results. |
-| [207–231](r7rs-tests.scm#L207), [834](r7rs-tests.scm#L834) | Large powers overflow before the root or comparison. |
-| [1033](r7rs-tests.scm#L1033), [1045](r7rs-tests.scm#L1045) | Negative square root yields NaN. A negative exponent needs a denominator outside the integer range. |
+| [1033](r7rs-tests.scm#L1033), [1045](r7rs-tests.scm#L1045) | Negative square root yields NaN. Negative powers still lose exactness. |
 
 ## What the gate checks
 

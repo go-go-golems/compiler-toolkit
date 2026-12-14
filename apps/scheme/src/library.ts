@@ -1,7 +1,9 @@
 // Derived procedures are compiled as Scheme and resolved in the base scope.
 // Expansion requests only definitions reachable from the source.
+import { limbs, wide } from './integers.ts';
 import { stringLibrary } from './strings.ts';
 export const library = new Map<string, string>([
+  ...limbs,
   ...stringLibrary,
   ['atan', '(case-lambda ((x) (%atan x)) ((y x) (%atan2 y x)))'],
   ['log', '(case-lambda ((x) (%log x)) ((x b) (/ (%log x) (%log b))))'],
@@ -84,7 +86,8 @@ export const library = new Map<string, string>([
             (loop (if (= 0 g) g (abs (* (quotient n g) x))) (cdr xs))))))`],
   ['exact-integer-sqrt', `(lambda (x)
     (if (= x 0) (values 0 0)
-        (let loop ((n x))
+        (let loop ((n (let bound ((xs (%digits x)) (guess 1))
+                        (if (null? xs) guess (bound (cdr xs) (* 256 guess))))))
           (let ((q (quotient x n)))
             (if (>= q n) (values n (- x (* n n)))
                 (loop (+ q (quotient (- n q) 2))))))))`],
@@ -98,6 +101,8 @@ export const library = new Map<string, string>([
 
 for (const name of ['exp', 'cos', 'sin', 'tan', 'acos', 'asin'])
   library.set(name, `(lambda (x) (%${name} x))`);
+
+for (const [name, code] of wide) library.set('%wide-' + name, code);
 
 // Boolean immediates and interned symbols both compare by identity.
 for (const name of ['boolean=?', 'symbol=?'])

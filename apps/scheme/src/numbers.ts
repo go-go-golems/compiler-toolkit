@@ -80,8 +80,8 @@ export function numbers(p: ProgramBuilder, alloc: number) {
     const require = (test: V) => c.branchOut(b['i32.eqz'](test), invalid);
     function checked(v: V) {
       // Products of two signed 32-bit inputs are exact in i64.
-      require(b['i64.eq'](v, b['i64.extend_i32_s'](b['i32.wrap_i64'](v))));
-      c.ret(b['i64.shl'](v, w(2n)));
+      const fits = b['i64.eq'](v, b['i64.extend_i32_s'](b['i32.wrap_i64'](v)));
+      c.ret(b.select(b['i64.shl'](v, w(2n)), w(FALSE), fits));
     }
     function asReal(v: V): V {
       const join = c.label('double', ['f64']);
@@ -114,6 +114,8 @@ export function numbers(p: ProgramBuilder, alloc: number) {
     } else if (name.startsWith('%') && math.has(name.slice(1))) {
       const args = y ? [asReal(x), asReal(y)] : [asReal(x)];
       c.ret(box(b, alloc, b.call(...args, { func: p.index(name.slice(1)), ty: 'f64' })));
+    } else if (name === '%digit-int') {
+      checked(b['i64.extend_i32_s'](b['i32.trunc_f64_s'](asReal(x))));
     } else if (name === 'inexact') {
       c.ret(box(b, alloc, asReal(x)));
     } else if (!y) {

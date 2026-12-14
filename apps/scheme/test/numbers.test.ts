@@ -19,8 +19,8 @@ test('division follows the signed quotient, remainder and modulo conventions', (
       `(${q} ${x - q * y} ${x - Math.floor(x / y) * y})`);
   }
   assert.equal(run('(list (/ 18 3 2) (/ 4) (/ 7 2) (gcd 206 40) (expt 2 10) (abs -7))'), '(3 0.25 3.5 2 1024 7)');
-  assert.throws(() => run('(* 65536 65536)'), /unreachable/);
-  assert.throws(() => run('(quotient -2147483648 -1)'), /unreachable/);
+  assert.equal(run('(* 65536 65536)'), 4294967296);
+  assert.equal(run('(quotient -2147483648 -1)'), 2147483648);
 });
 
 test('mixed numbers and boxed values retain their types under calls', () => {
@@ -39,4 +39,17 @@ test('mixed integer division retains exactness and both sign conventions', () =>
     (gcd) (gcd -12 18 27) (lcm) (lcm 0 0) (lcm 2 3 7))`), '(#t #t (-4 -1) (-3 1) 0 3 1 0 42)');
   assert.equal(run('(call-with-values (lambda () (exact-integer-sqrt 2147483647)) list)'), '(46340 88047)');
   assert.equal(run('(list (integer? +inf.0) (finite? +nan.0) (nan? -nan.0) (infinite? -inf.0))'), '(#f #f #t #t)');
+});
+
+test('large signed operations normalize back to immediates and agree with BigInt', () => {
+  const inputs = [[2n ** 119n + 317n, 2n ** 64n - 1n], [-(2n ** 80n), 2147483649n],
+    [2147483648n, -2147483648n], [-2147483649n, -32767n]];
+  for (const [x, y] of inputs) {
+    const expected = [x + y, x - y, x * y, x / y, x % y, (x % y + y) % y];
+    assert.equal(run(`(let ((x ${x}) (y ${y}))
+      (list (+ x y) (- x y) (* x y) (quotient x y) (remainder x y) (modulo x y)))`),
+      '(' + expected.join(' ') + ')');
+  }
+  assert.equal(run('(vector-ref #(41 42) (+ #x10000000000000001 -18446744073709551616))'), 42);
+  assert.equal(run('(eqv? (expt 2 80) 1208925819614629174706176)'), true);
 });

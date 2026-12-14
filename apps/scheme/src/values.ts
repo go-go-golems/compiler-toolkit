@@ -5,7 +5,7 @@ export const SYMBOL = 2n, STRING = 5n, MUTABLE_STRING = (1n << 32n) | STRING;
 export const CLOSURE = 1n, PAIR = 3n, REAL = 7n;
 // Addresses fit in 32 bits. Extension objects share low bits 110 with
 // true, but have a nonzero kind in the upper half of the word.
-export const wrappers = new Map([['record', 4n << 32n], ['multiple', 5n << 32n], ['promise', 6n << 32n]]);
+export const wrappers = new Map([['record', 4n << 32n], ['multiple', 5n << 32n], ['promise', 6n << 32n], ['big', 7n << 32n]]);
 export const CHARACTER = 3n << 32n;
 export const characterNames = new Map<string, number>([
   ['alarm', 7], ['backspace', 8], ['delete', 127], ['escape', 27], ['newline', 10],
@@ -36,6 +36,18 @@ export function decode(value: bigint, memory?: DataView, preserveInexact = false
     }
     if (tag === TRUE) {
       const kind = x & ~0xffffffffn;
+      if (kind === wrappers.get('big')) {
+        const field = (ref: bigint, offset: number) =>
+          memory!.getBigInt64(Number(ref & 0xfffffff8n) + offset * WORD, true);
+        const data = field(x, 0);
+        let n = 0n, place = 1n;
+        for (let xs = field(data, 1); xs !== EMPTY; xs = field(xs, 1)) {
+          n += (field(xs, 0) >> 2n) * place;
+          place <<= 15n;
+        }
+        if (field(data, 0) === TRUE) n = -n;
+        return Number.isSafeInteger(Number(n)) ? Number(n) : String(n);
+      }
       for (const [name, id] of wrappers) if (id === kind) return '#<' + name + '>';
       if (kind === CHARACTER) {
         const code = Number((x & 0xffffffffn) >> 3n);

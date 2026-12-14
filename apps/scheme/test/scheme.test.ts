@@ -52,7 +52,7 @@ test('only false takes the alternative, including after a conditional join', () 
   assert.equal(run('(not 0)'), false);
   assert.equal(run('(begin (if #true 0 1) (<= -2147483648 2147483647))'), true);
   assert.equal(run('(+ 2147483646 1)'), 2147483647);
-  assert.throws(() => run('(+ 2147483647 1)'), /unreachable/);
+  assert.equal(run('(+ 2147483647 1)'), 2147483648);
 });
 
 test('reader and expansion diagnostics locate invalid source', () => {
@@ -63,7 +63,7 @@ test('reader and expansion diagnostics locate invalid source', () => {
   assert.throws(() => compile('(lambda (x . y z) x)'), /expected one rest parameter/);
   assert.throws(() => compile('(import (other library)) 1'), /expected \(scheme base\)/);
   assert.throws(() => compile('(remainder 1)'), /expects 2 operands/);
-  assert.throws(() => compile('2147483648'), /signed 32-bit/);
+  assert.equal(run('2147483648'), 2147483648);
 });
 
 test('syntax patterns preserve empty rows, fixed suffixes, wildcards and lexical literals', () => {

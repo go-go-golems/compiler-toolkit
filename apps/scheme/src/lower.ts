@@ -101,6 +101,7 @@ export function lower(core: Core): MidProgram {
       return b.call(a, z, { func: append, ty: 'i32' });
     }
     function primitive(name: string, args: V[]) {
+      if (name.startsWith('%small-')) name = name.slice(7);
       const [x, y] = args;
       switch (name) {
         case 'not': return boolean(b['i64.eq'](x, w(FALSE)));

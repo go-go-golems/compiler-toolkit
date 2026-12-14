@@ -1,3 +1,4 @@
+import { limbs, wide } from './integers.ts';
 import { rewrite } from './derived.ts';
 import { rules } from './syntax.ts';
 import { fail, identifier, list, read } from './reader.ts';
@@ -7,7 +8,7 @@ import { constants } from './data.ts';
 import { primitives } from './core.ts';
 import type { Binding, Core, Expr, Initializer, Procedure } from './core.ts';
 
-type Entry = { kind: 'keyword' | 'primitive' | 'library'; name: string }
+type Entry = { kind: 'machine'; name: string } | { kind: 'keyword' | 'primitive' | 'library'; name: string }
   | { kind: 'variable'; binding: Binding }
   | { kind: 'macro'; expand: (operands: Datum[], at: string, useSite: Scope) => Datum };
 type Scope = Map<string, Entry>;
@@ -249,7 +250,9 @@ export function expand(forms: Datum[]): Core {
       const entry = lookup(env, identifier(d));
       if (entry?.kind === 'library') return derived(entry.name, at);
       if (entry?.kind === 'variable') return { kind: 'get', binding: use(entry.binding), at };
-      if (entry?.kind === 'primitive') return primitiveValue(entry.name, at);
+      if (entry?.kind === 'primitive' && wide.has(entry.name) && !library.has('#' + entry.name))
+        return derived('%wide-' + entry.name, at);
+      if (entry?.kind === 'primitive' || entry?.kind === 'machine') return primitiveValue(entry.name, at);
       return fail(at, (entry ? 'expected a value, found ' : 'unbound identifier ') + d.text);
     }
     if (d.vector) return data.quote(d);
@@ -257,11 +260,18 @@ export function expand(forms: Datum[]): Core {
     if (!operator) fail(at, 'empty application');
     const entry = head(env, operator);
     if (entry?.kind === 'macro') return expression(entry.expand(args, at, env), env);
-    if (entry?.kind === 'primitive') {
+    if (entry?.kind === 'primitive' || entry?.kind === 'machine') {
       usedPrimitives.add(entry.name);
       const min = minimum.get(entry.name);
       if (min === undefined) arity(args, primitives.get(entry.name)!, at, entry.name);
       else if (args.length < min) fail(at, entry.name + ' expects at least ' + min + ' operands');
+      if (entry.kind === 'primitive' && wide.has(entry.name)) {
+        const operands = args.map(a => expression(a, env));
+        if (operands.length === 1 && (entry.name === '-' || entry.name === '/'))
+          operands.unshift({ kind: 'literal', value: entry.name === '-' ? 0 : 1, at });
+        const proc = operands.length === primitives.get(entry.name) ? '%wide-' + entry.name : '#' + entry.name;
+        return { kind: 'call', operator: derived(proc, at), args: operands, at };
+      }
       if (entry.name === 'apply') {
         const actuals = args.slice(1).map(d => expression(d, env));
         // The called procedure can mutate its rest binding. Never expose
@@ -345,8 +355,10 @@ export function expand(forms: Datum[]): Core {
   const internal = new Map(base);
   for (const name of library.keys()) if (name.startsWith('%')) internal.set(name, { kind: 'library', name });
   for (const name of primitives.keys()) if (name.startsWith('%')) internal.set(name, { kind: 'primitive', name });
+  const machine = new Map(internal);
+  for (const name of wide.keys()) machine.set(name, { kind: 'machine', name });
   for (const [name, binding] of requested) {
-    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], internal);
+    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], limbs.has(name) ? machine : internal);
     if (value.kind === 'lambda') procedures[value.code].name = name;
     inits.push({ binding, value });
   }

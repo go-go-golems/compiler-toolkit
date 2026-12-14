@@ -504,3 +504,51 @@ See math.ts and the signed-zero Mid/Wasm cross-check in engines.test.ts. Verify 
 ### Technical details
 
 53b14f-j2 counted 727/15/495/3. 90df28-j2 and j3 were green.
+
+## Step 11. Promote exact integers and compare integral doubles without rounding the integer
+
+89543a0 left exact arithmetic bounded by signed 32-bit words. The new representation supports the large roots, division and comparison tests in the corpus.
+
+### Prompt Context
+
+Implement the numeric tower while retaining ordinary cross-engine programs.
+
+### What I did
+
+Added a compiled Scheme limb library with sign, normalization, add/subtract, digit products and long division. Added decimal and radix literal decomposition and result decoding. Replaced old overflow trap expectations with value tests and BigInt differential checks.
+
+### Why
+
+A separate machine scope prevents limb operations from recursively invoking their own generic versions. Each 15-bit digit product plus carry stays in a signed 32-bit immediate. Results fold back to immediates when possible.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` reached 740 matches. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 61 tests per mode and typecheck.
+
+### What didn't work
+
+The first survey reported `Error: scheme/base/%normalize:1:1: missing )` in efc8b6-j2. After correction 281282-j2 reported `expected #f, got #t` on L823 and `expected #t, got #f` on L834. The conversion edit first failed with `Error: scheme/base/%real-int:1:1: missing )` in 948eae-j2. Closed the form and reran.
+
+### What I learned
+
+Converting an integral double to digits preserves comparison transitivity. Converting the exact integer to double lost a unit at 2^53 and 2^1000.
+
+### What was tricky to build
+
+Start Newton iteration above the square root. For k base-32768 digits, 256^k exceeds the root since 256 squared exceeds the radix.
+
+### What warrants a second pair of eyes
+
+The local test log shows substantial work on the mutual recursion example. These are diagnostic durations, not isolated benchmark data. Inspect dispatch overhead.
+
+### What should be done in the future
+
+Emit a direct machine operation for common operands and branch to the same library on promotion. Represent reduced fractions.
+
+### Code review instructions
+
+Check src/integers.ts and the ordinary machine scope in expand.ts. Trace long division and signed normalization with the negative BigInt examples.
+
+### Technical details
+
+f9f1ef-j2 counted 740/6/491/3. The workspace was 1730bf-j2 and j3. Large exact results beyond Number safe range are decimal text at the JS API.

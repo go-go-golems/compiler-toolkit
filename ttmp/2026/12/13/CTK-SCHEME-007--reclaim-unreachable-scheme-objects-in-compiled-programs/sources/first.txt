@@ -1,0 +1,25 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-sicp.local.ts -> ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/gate/72-sicp.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-scheme/gc for ctk-scheme-gc on tree 28cef000210b3daf (HEAD 11cef68 + changes): 3 demands, 3 items before listing
+  required    test/apps/scheme                    x64
+  required    typecheck/apps/scheme               x64
+  required    scheme/sicp                         x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/scheme)
+submitted r1: test ctk-scheme/gc: 14 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+[1:00] r1: 0 of 14 items have an outcome; 2 jobs running, 1 queued, 4 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 2 of 14 items have an outcome; 1 job running, 0 queued, 6 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 2 of 14 items have an outcome; 1 job running, 0 queued, 6 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 2 of 14 items have an outcome; 1 job running, 0 queued, 9 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 2 of 14 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[6:00] r1: 2 of 14 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[7:00] r1: 2 of 14 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[8:00] r1: 2 of 14 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-scheme/gc (r1) on tree 28cef000210b3daf after 8:32: 14 items, 14 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/scheme,typecheck/apps/scheme,scheme/sicp: part of test's plan
+  (judged by the expectations it was submitted with, config 88aa05279e0e; this checkout is tree 6658415ec4e65816)
+pass  test/apps/scheme @x64                laptop    checks-off 82, checks-on 82
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+pass  scheme/sicp @x64                     laptop    ok 1
+exit=0

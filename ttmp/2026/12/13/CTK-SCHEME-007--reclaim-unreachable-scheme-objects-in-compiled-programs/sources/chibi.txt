@@ -1,0 +1,40 @@
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/chibi.test.ts
+{ events: 1240, procedures: 4927, bytes: 524288 }
+Chibi 4.1 Primitive expression types { pass: 27, fail: 0, unsupported: 0, untested: 0 }
+Chibi 4.2 Derived expression types { pass: 74, fail: 0, unsupported: 0, untested: 0 }
+Chibi 4.3 Macros { pass: 26, fail: 0, unsupported: 0, untested: 0 }
+Chibi 5 Program structure { pass: 15, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.1 Equivalence Predicates { pass: 25, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.2 Numbers { pass: 223, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.3 Booleans { pass: 18, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.4 Lists { pass: 65, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.5 Symbols { pass: 17, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.6 Characters { pass: 79, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.7 Strings { pass: 130, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.8 Vectors { pass: 43, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.9 Bytevectors { pass: 39, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.10 Control Features { pass: 34, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.11 Exceptions { pass: 30, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.12 Environments and evaluation { pass: 4, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.13 Input and output { pass: 378, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.14 System interface { pass: 13, fail: 0, unsupported: 0, untested: 0 }
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/chibi.test.ts
+{ events: 1240, procedures: 4927, bytes: 524288 }
+Chibi 4.1 Primitive expression types { pass: 27, fail: 0, unsupported: 0, untested: 0 }
+Chibi 4.2 Derived expression types { pass: 74, fail: 0, unsupported: 0, untested: 0 }
+Chibi 4.3 Macros { pass: 26, fail: 0, unsupported: 0, untested: 0 }
+Chibi 5 Program structure { pass: 15, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.1 Equivalence Predicates { pass: 25, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.2 Numbers { pass: 223, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.3 Booleans { pass: 18, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.4 Lists { pass: 65, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.5 Symbols { pass: 17, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.6 Characters { pass: 79, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.7 Strings { pass: 130, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.8 Vectors { pass: 43, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.9 Bytevectors { pass: 39, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.10 Control Features { pass: 34, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.11 Exceptions { pass: 30, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.12 Environments and evaluation { pass: 4, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.13 Input and output { pass: 378, fail: 0, unsupported: 0, untested: 0 }
+Chibi 6.14 System interface { pass: 13, fail: 0, unsupported: 0, untested: 0 }

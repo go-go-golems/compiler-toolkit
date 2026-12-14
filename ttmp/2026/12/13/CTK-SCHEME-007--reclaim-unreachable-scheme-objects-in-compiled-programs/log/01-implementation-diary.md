@@ -116,3 +116,53 @@ Read `heap.ts` first. Trace a pair from `reserve` in `lower.ts` to `forward` and
 ### Technical details
 
 Tier-one runs used ticket link `78-scheme-heap.local.ts` alongside the existing `72-sicp.local.ts`. Each was submitted from tmux with `npm run -s gate -- test --here --base 30aa102` and an explicit suite list. First full request used `test/apps/scheme,typecheck/apps/scheme,scheme/sicp`. The final focused request uses `scheme/heap,typecheck/apps/scheme,scheme/sicp`.
+
+## Step 3. Measure memory, compare programs and submit the checkpoint
+
+Implementation commit `7e27d67` includes the bounded heap, root-stack protocol, port IDs and permanent regression tests. The final focused suite combined the restored scan policy with a stronger bounded-spelling test. The full workspace request started earlier on the same collector before the copied-counter reset and additional tests.
+
+### Prompt Context
+
+Continue the Scheme runtime and garbage collection request from Step 1. The parent coordinator owns the pull request, checkpoint follow-up and vault publication.
+
+### What I did
+
+Linked `78-scheme-heap.local.ts` and `72-sicp.local.ts`. Ran `npm run -s gate -- test --here --base 30aa102 --suites scheme/heap,typecheck/apps/scheme,scheme/sicp`. Saved the per-example rows and compared the whole-file observation against CTK-SCHEME-006. Removed both links with `npm run -s gate -- unlink`. Wrote the textbook report and related the implementation files using docmgr.
+
+### Why
+
+Stress validates movement. The corpus measurements cover actual call graphs and raw memory use. The former Chibi run provides a consistent baseline because it used the same completed program and the same measurement boundary.
+
+### What worked
+
+Local tree `16790acc72531cc6` passed all three focused demands. The SICP log contains 55 program records and five summaries. The compiled factorial result was 720 in every engine. The 256-name stress case passed within 4,096 active bytes. Both Chibi whole-file observations reported 1,240 events, 4,927 procedures and 524,288 bytes.
+
+### What didn't work
+
+An evidence search using `rg 'size|bytes|procedures: 4927|events: 1240' ttmp/2026/12/13/CTK-SCHEME-00{5,6}*/{log,sources,analysis} --glob '*.md' --glob '*.txt'` stopped at `zsh:1: no matches found: ttmp/2026/12/13/CTK-SCHEME-005*/analysis`. Searching the two ticket roots directly located `CTK-SCHEME-006*/sources/chibi.txt`. No failure in the restored focused suite.
+
+### What I learned
+
+With the earlier 8,388,608-byte whole-file footprint, the new measurement represents a 93.75% reduction in linear memory. The pressure run used one 65,536-byte page containing the image, roots, live heap and scratch space.
+
+### What was tricky to build
+
+Local requests each identify themselves as r1. The tree, suite and local job directories distinguish the first workspace run (`31b181-j2`), the deliberate failure (`1b6cfe-j2`), the final focused heap request (`32feaa-j4`) and SICP comparison (`32feaa-j3`).
+
+### What warrants a second pair of eyes
+
+Review the distinction between occupied bytes and reserved linear capacity. Host port state is retained for the life of its instance. All work between polls must fit in the remaining heap.
+
+### What should be done in the future
+
+Review checkpoint `r5740` before recording its verdict. The coordinator will publish the project report and merge the branch.
+
+### Code review instructions
+
+Read `sources/finalheap.txt` alongside `sources/sicp.jsonl`. Compare `sources/pressure.txt` to the lower bound in `apps/scheme/test/heap.test.ts`. The report has the worked example and a forwarding trace.
+
+### Technical details
+
+`npm run -s gate -- plan checkpoint --base origin/main` reached the Scheme tests on both architectures and the x64 typecheck. `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` submitted `r5740` for tree `28ce8c435e946479`. This narrowed application-only request has 29 items. `docmgr doctor --ticket CTK-SCHEME-007 --stale-after 30` passed.
+
+The earlier workspace request on tree `28cef000210b3daf` finished successfully. The [local verdict](../sources/first.txt) reports 82 tests with checks off, 82 with checks on, the typecheck and SICP. The [Chibi extract](../sources/chibi.txt) shows the two complete whole-file executions and all isolated groups. The separate [final focused run](../sources/finalheap.txt) includes the seven new tests. The combined suite is the subject of `r5740`.

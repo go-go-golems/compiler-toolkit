@@ -265,3 +265,109 @@ The submitted tree differs from the documentation checkpoint because the latter 
 ### Remaining requirements and next action
 
 The parent integration will regenerate the plan snapshot, validate the combined worktree and retain its own upload receipt. The implementation tasks in this ticket are checked.
+
+## Step 6 — Design a multiweek staffing problem
+
+The earlier branch ended at `3dfb0b1`. The follow-up asked for a useful workload. I chose to enumerate on-call assignments constrained by eligibility, individual days off and rest between shifts. Repeated lookups should retain one physical relation, rather than expanding every row into a separate chain of instructions at each site.
+
+### Prompt Context
+
+**User request (verbatim)**
+
+> don't skimp on proper implementations either, btw, we don't want to just do toy studies.
+
+**Assistant interpretation** Strengthen this branch with a realistic workload, compiler support and independent results.
+
+**Inferred user intent** Determine whether the toolkit can support an actual change of physical access plan under constraints.
+
+### What I did
+
+- Probed candidate schedules with six staff members, four qualifications and one duty per day. Vary the horizon by calendar week to expose changes in the branching factor.
+- Node and Python both produced SHA-256 `c6836f7ad1c4da8a997c009a4b4b120c237b1993693239e194d6307d9d0b8c3a` for `roster`. The Racket compiler exports `=/=`, which can state the rest condition independently of the CTK table.
+- Added two docmgr tasks.
+
+### Why
+
+The shift queries select an engineer by service, verify availability and exclude both previous assignees. Many sites share these data, but their bound columns differ. A single table per relation and one index per binding pattern are enough.
+
+### What worked
+
+A preliminary enumeration found 136 schedules for the first week and 12,864 for the first two. A more constrained third week keeps the answer set tractable.
+
+### What didn't work
+
+The first calendar yielded 487,968 three-week schedules, which would make collecting independent complete outputs expensive during iteration. A planned third-week staff shortage adds a genuine bottleneck and reduces the number of retained schedules.
+
+### What I learned
+
+Counting feasible prefixes every day makes a mid-horizon capacity bottleneck visible even as the final number of answers grows.
+
+### What was tricky to build
+
+The Racket search can interleave equivalent branches in a different order. Canonical sorted rows retain multiplicity and permit a compact digest of a large answer set.
+
+### What warrants a second pair of eyes
+
+An index must preserve duplicate fact order and test all repeated variable constraints even when a matching key is found.
+
+### What should be done in the future
+
+Implement the access plans, comparison workloads and cost measurements. The parent integration owns updated minimum test counts.
+
+### Code review instructions
+
+Compare the independent predicates over the calendar with the declarative query and the compiled access paths.
+
+### Technical details
+
+The generated reference uses the pinned collections from Step 1. Plan data stays in the app folder, while regeneration scripts and measured evidence stay in the ticket.
+
+## Step 7 — Compile fact calls to shared indexes
+
+I added named relations backed by ordered ground tuples. One scan instruction now handles an entire relation at a call site. The checked plan scans rows, while the specialized plan uses the dataflow result to index all definitely bound columns.
+
+### Prompt Context
+
+See Step 6. The requirement for a practical workload motivates a compiled representation for data shared by multiple relation calls.
+
+### What I did
+
+- Reused the existing `call` constructor, resolver, unifier and dataflow solver. Table calls lower to a new instruction with the original table reference.
+- Implemented component-wise maps in `src/tables.ts`. A plan caches each index under the table object and its ordered column positions.
+- Added four checks covering mixed groundness, row multiplicity, repeated variables, nil, empty tables, indexed type identity, key reuse and equality against a full scan.
+
+### Why
+
+An indexed lookup can skip rows only when all keys are grounded. Successful matches constrain all argument variables, so their successors can often use more selective indexes. An unbound key keeps the same table on a less selective path.
+
+### What worked
+
+`npm run -s gate -- test --here --base 532e962 --suites test/apps/minikanren,typecheck/apps/minikanren` passed five items in three seconds on tree `e0d0f136de61f163`. Both x64 modes reported 27 passes and the typecheck passed.
+
+### What didn't work
+
+No checks failed. A completely open lookup offers no key and still scans the full table.
+
+### What I learned
+
+Posting lists retain row references in insertion order, so the executor can preserve duplicate answers even when two rows have equal keys.
+
+### What was tricky to build
+
+A key path alone cannot prove a repeated variable is consistent between unbound arguments. Each candidate row still has to unify with the complete argument vector before the continuation runs.
+
+### What warrants a second pair of eyes
+
+Review `src/ground.ts` and the test that checks object identity across repeated probes. The table contract requires immutable, same-arity, atomic rows.
+
+### What should be done in the future
+
+Exercise the new instruction on the complete scheduling problem.
+
+### Code review instructions
+
+Start at `test/tables.test.ts`, then inspect the table call case and shared `probe` helper.
+
+### Technical details
+
+Map keys retain the original JavaScript type. The integer 1, the symbol spelled 1 and nil are distinct keys, with no serialization ambiguity.

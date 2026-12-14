@@ -4,3 +4,4 @@ export { compile, eq, fresh, both, either, succeed, fail, call } from './compile
 export type { Query, Relation, Goal, Plan, Instruction } from './compile.ts';
 export { run } from './execute.ts';
 export type { Work } from './unify.ts';
+export type { Atom, Row, Table, Index } from './tables.ts';

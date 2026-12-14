@@ -2,6 +2,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { Term, Value } from './terms.ts';
 import { mapVars } from './terms.ts';
 import { specialize } from './ground.ts';
+import type { Table, Index } from './tables.ts';
 import type { Proof } from './unify.ts';
 
 export type Goal =
@@ -17,11 +18,12 @@ export const call = (name: string, ...args: Term[]): Goal => ({ kind: 'call', na
 export const succeed = both();
 export const fail = either();
 
-export interface Relation { params: string[]; body: Goal }
+export type Relation = { params: string[]; body: Goal } | Table;
 export interface Query { names: string[]; body: Goal; relations?: ReadonlyMap<string, Relation> }
 
 export type Instruction =
   | { kind: 'unify'; source: string; left: Value; right: Value; next: number; proof?: Proof }
+  | { kind: 'scan'; source: string; table: Table; args: Value[]; next: number; proof?: 'right'; index?: Index }
   | { kind: 'choice'; targets: number[] }
   | { kind: 'accept' | 'reject' };
 export interface Plan {
@@ -57,6 +59,9 @@ function lower({ names, body, relations }: Query): Plan {
       case 'call': {
         const def = relations?.get(goal.name);
         if (!def || def.params.length !== goal.args.length) throw new Error('unknown relation or arity: ' + goal.name);
+        if ('rows' in def) {
+          return emit({ kind: 'scan', source: source + '.' + goal.name, table: def, args: goal.args.map(resolve), next });
+        }
         if (active.has(goal.name)) throw new Error('recursive relation: ' + goal.name);
         // An actual can be any term. Its variables refer to the caller, never a same-named formal.
         const inner = new Map(def.params.map((param, i) => [param, resolve(goal.args[i])]));

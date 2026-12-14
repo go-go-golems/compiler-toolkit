@@ -8,9 +8,11 @@ export interface Work {
   checks: number;
   visits: number;
   lookups: number;
+  rows: number;
+  probes: number;
 }
 
-function walk(t: Value, s: Substitution, work: Work): Value {
+export function walk(t: Value, s: Substitution, work: Work): Value {
   // Older bindings never mention a newer *binding*, but their terms may
   // mention its variable. Start from the head again for each alias.
   while (t !== null && typeof t === 'object' && 'variable' in t) {

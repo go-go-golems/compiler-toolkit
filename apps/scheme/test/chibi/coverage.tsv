@@ -29,9 +29,9 @@ id	section	status	detail
 96.1	4.2	pass	-
 100.1	4.2	pass	-
 105.1	4.2	pass	-
-109.1	4.2	unsupported	unbound identifier case
-114.1	4.2	unsupported	unbound identifier case
-120.1	4.2	unsupported	unbound identifier case
+109.1	4.2	pass	-
+114.1	4.2	pass	-
+120.1	4.2	pass	-
 129.1	4.2	pass	-
 130.1	4.2	pass	-
 131.1	4.2	pass	-
@@ -45,61 +45,61 @@ id	section	status	detail
 148.1	4.2	pass	-
 153.1	4.2	pass	-
 166.1	4.2	pass	-
-199.1	4.2	unsupported	unbound identifier values
-199.2	4.2	unsupported	unbound identifier values
-199.3	4.2	unsupported	unbound identifier values
-204.1	4.2	unsupported	unbound identifier let*-values
-207.1	4.2	unsupported	unbound identifier let*-values
-211.1	4.2	unsupported	unbound identifier let*-values
-215.1	4.2	unsupported	unbound identifier let*-values
-219.1	4.2	unsupported	unbound identifier let*-values
-223.1	4.2	unsupported	unbound identifier let*-values
-227.1	4.2	unsupported	unbound identifier let*-values
-231.1	4.2	unsupported	unbound identifier let*-values
-231.2	4.2	unsupported	unbound identifier let*-values
-235.1	4.2	unsupported	unbound identifier let*-values
-240.1	4.2	unsupported	unbound identifier let-values
-242.1	4.2	unsupported	unbound identifier let*-values
+199.1	4.2	unsupported	unbound identifier exp
+199.2	4.2	unsupported	unbound identifier exp
+199.3	4.2	unsupported	unbound identifier exp
+204.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+207.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+211.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+215.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+219.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+223.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+227.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+231.1	4.2	unsupported	unbound identifier exact-integer-sqrt
+231.2	4.2	unsupported	unbound identifier exact-integer-sqrt
+235.1	4.2	pass	-
+240.1	4.2	pass	-
+242.1	4.2	pass	-
 248.1	4.2	pass	-
-253.1	4.2	unsupported	unbound identifier do
-258.1	4.2	unsupported	unbound identifier do
+253.1	4.2	pass	-
+258.1	4.2	pass	-
 263.1	4.2	pass	-
 277.1	4.2	pass	-
 279.1	4.2	pass	-
 293.1	4.2	pass	-
-305.1	4.2	unsupported	unbound identifier delay-force
+305.1	4.2	pass	-
 307.1	4.2	pass	-
 307.2	4.2	pass	-
-318.1	4.2	unsupported	unbound identifier promise?
-319.1	4.2	unsupported	unbound identifier promise?
-320.1	4.2	unsupported	unbound identifier promise?
-324.1	4.2	unsupported	unbound identifier make-promise
-328.1	4.2	unsupported	unbound identifier make-promise
-329.1	4.2	unsupported	unbound identifier make-promise
+318.1	4.2	pass	-
+319.1	4.2	pass	-
+320.1	4.2	pass	-
+324.1	4.2	pass	-
+328.1	4.2	pass	-
+329.1	4.2	pass	-
 339.1	4.2	unsupported	unbound identifier make-parameter
 340.1	4.2	unsupported	unbound identifier make-parameter
 342.1	4.2	unsupported	unbound identifier make-parameter
 344.1	4.2	pass	-
 345.1	4.2	pass	-
 346.1	4.2	pass	-
-347.1	4.2	unsupported	unbound identifier square
+347.1	4.2	pass	-
 349.1	4.2	pass	-
 351.1	4.2	pass	-
 354.1	4.2	pass	-
 355.1	4.2	pass	-
-365.1	4.2	unsupported	unbound identifier case-lambda
-366.1	4.2	unsupported	unbound identifier case-lambda
-367.1	4.2	unsupported	unbound identifier case-lambda
-368.1	4.2	unsupported	unbound identifier case-lambda
-369.1	4.2	unsupported	unbound identifier case-lambda
-378.1	4.2	unsupported	unbound identifier case-lambda
-379.1	4.2	unsupported	unbound identifier case-lambda
-380.1	4.2	unsupported	unbound identifier case-lambda
-381.1	4.2	unsupported	unbound identifier case-lambda
-389.1	4.2	unsupported	unbound identifier case-lambda
-390.1	4.2	unsupported	unbound identifier case-lambda
-391.1	4.2	unsupported	unbound identifier case-lambda
-392.1	4.2	unsupported	unbound identifier case-lambda
+365.1	4.2	pass	-
+366.1	4.2	pass	-
+367.1	4.2	pass	-
+368.1	4.2	pass	-
+369.1	4.2	pass	-
+378.1	4.2	pass	-
+379.1	4.2	pass	-
+380.1	4.2	pass	-
+381.1	4.2	pass	-
+389.1	4.2	pass	-
+390.1	4.2	pass	-
+391.1	4.2	pass	-
+392.1	4.2	pass	-
 398.1	4.3	pass	-
 408.1	4.3	pass	-
 413.1	4.3	pass	-
@@ -129,18 +129,18 @@ id	section	status	detail
 636.1	5	pass	-
 638.1	5	pass	-
 640.1	5	pass	-
-645.1	5	unsupported	unbound identifier define-values
-649.1	5	unsupported	unbound identifier define-values
-653.1	5	unsupported	unbound identifier define-values
-657.1	5	unsupported	unbound identifier define-values
-661.1	5	unsupported	unbound identifier define-values
-665.1	5	unsupported	unbound identifier define-values
+645.1	5	pass	-
+649.1	5	pass	-
+653.1	5	pass	-
+657.1	5	pass	-
+661.1	5	pass	-
+665.1	5	pass	-
 670.1	5	pass	-
-688.1	5	unsupported	unbound identifier define-record-type
-689.1	5	unsupported	unbound identifier define-record-type
-690.1	5	unsupported	unbound identifier define-record-type
-691.1	5	unsupported	unbound identifier define-record-type
-692.1	5	unsupported	unbound identifier define-record-type
+688.1	5	pass	-
+689.1	5	pass	-
+690.1	5	pass	-
+691.1	5	pass	-
+692.1	5	pass	-
 703.1	6.1	pass	-
 704.1	6.1	pass	-
 705.1	6.1	pass	-
@@ -222,7 +222,7 @@ id	section	status	detail
 822.1	6.2	pass	-
 823.1	6.2	unsupported	integer outside signed 32-bit range
 834.1	6.2	unsupported	unbound identifier inexact
-853.1	6.2	unsupported	unbound identifier do
+853.1	6.2	unsupported	unbound identifier exact
 859.1	6.2	pass	-
 860.1	6.2	pass	-
 861.1	6.2	unsupported	expected an identifier
@@ -287,15 +287,15 @@ id	section	status	detail
 929.1	6.2	unsupported	unbound identifier denominator
 931.1	6.2	pass	-
 932.1	6.2	pass	-
-934.1	6.2	unsupported	unbound identifier call-with-values
-935.1	6.2	unsupported	unbound identifier call-with-values
-936.1	6.2	unsupported	unbound identifier call-with-values
-937.1	6.2	unsupported	unbound identifier call-with-values
-938.1	6.2	unsupported	unbound identifier call-with-values
-939.1	6.2	unsupported	unbound identifier call-with-values
-940.1	6.2	unsupported	unbound identifier call-with-values
-941.1	6.2	unsupported	unbound identifier call-with-values
-942.1	6.2	unsupported	unbound identifier call-with-values
+934.1	6.2	unsupported	unbound identifier floor/
+935.1	6.2	unsupported	unbound identifier floor/
+936.1	6.2	unsupported	unbound identifier floor/
+937.1	6.2	unsupported	unbound identifier floor/
+938.1	6.2	unsupported	unbound identifier truncate/
+939.1	6.2	unsupported	unbound identifier truncate/
+940.1	6.2	unsupported	unbound identifier truncate/
+941.1	6.2	unsupported	unbound identifier truncate/
+942.1	6.2	unsupported	unbound identifier truncate/
 944.1	6.2	pass	-
 945.1	6.2	pass	-
 947.1	6.2	pass	-
@@ -360,14 +360,14 @@ id	section	status	detail
 1023.1	6.2	unsupported	unbound identifier atan
 1024.1	6.2	unsupported	unbound identifier atan
 1025.1	6.2	unsupported	unbound identifier atan
-1028.1	6.2	unsupported	unbound identifier square
-1029.1	6.2	unsupported	unbound identifier square
+1028.1	6.2	pass	-
+1029.1	6.2	pass	-
 1031.1	6.2	unsupported	unbound identifier inexact
 1032.1	6.2	pass	-
 1033.1	6.2	unsupported	unbound identifier inexact
 1034.1	6.2	unsupported	expected an identifier
-1036.1	6.2	unsupported	unbound identifier call-with-values
-1037.1	6.2	unsupported	unbound identifier call-with-values
+1036.1	6.2	unsupported	unbound identifier exact-integer-sqrt
+1037.1	6.2	unsupported	unbound identifier exact-integer-sqrt
 1039.1	6.2	pass	-
 1040.1	6.2	pass	-
 1041.1	6.2	pass	-
@@ -407,12 +407,12 @@ id	section	status	detail
 1091.1	6.3	pass	-
 1092.1	6.3	pass	-
 1093.1	6.3	pass	-
-1099.1	6.4	unsupported	unbound identifier values
-1099.2	6.4	unsupported	unbound identifier values
-1099.3	6.4	unsupported	unbound identifier values
-1099.4	6.4	unsupported	unbound identifier values
-1099.5	6.4	unsupported	unbound identifier values
-1099.6	6.4	unsupported	unbound identifier values
+1099.1	6.4	pass	-
+1099.2	6.4	pass	-
+1099.3	6.4	pass	-
+1099.4	6.4	pass	-
+1099.5	6.4	pass	-
+1099.6	6.4	pass	-
 1110.1	6.4	pass	-
 1111.1	6.4	pass	-
 1112.1	6.4	pass	-
@@ -791,7 +791,7 @@ id	section	status	detail
 1667.1	6.10	untested	untyped trap, cannot verify Scheme exception
 1668.1	6.10	untested	untyped trap, cannot verify Scheme exception
 1669.1	6.10	untested	untyped trap, cannot verify Scheme exception
-1676.1	6.10	unsupported	unbound identifier call-with-values
+1676.1	6.10	unsupported	unbound identifier exact-integer-sqrt
 1680.1	6.10	pass	-
 1682.1	6.10	pass	-
 1684.1	6.10	pass	-
@@ -811,8 +811,8 @@ id	section	status	detail
 1760.1	6.10	unsupported	unbound identifier call-with-current-continuation
 1779.1	6.10	unsupported	unbound identifier call-with-current-continuation
 1781.1	6.10	unsupported	unbound identifier call-with-current-continuation
-1783.1	6.10	unsupported	unbound identifier call-with-values
-1787.1	6.10	unsupported	unbound identifier call-with-values
+1783.1	6.10	pass	-
+1787.1	6.10	pass	-
 1789.1	6.10	unsupported	unbound identifier dynamic-wind
 1811.1	6.11	unsupported	unbound identifier with-exception-handler
 1818.1	6.11	unsupported	unbound identifier error-object?

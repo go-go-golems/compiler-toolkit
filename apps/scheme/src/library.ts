@@ -121,13 +121,29 @@ for (const op of ['=', '<', '>', '<=', '>='])
     (let loop ((a x) (b y) (more rest))
       (and (${op} a b) (or (null? more) (loop b (car more) (cdr more))))))`);
 
-library.set('#promise', `(lambda (thunk)
-  (let ((ready #f) (result #f))
-    (lambda ()
-      (if ready result
-          (let ((value (thunk)))
-            (if ready result (begin (set! result value) (set! ready #t) value)))))))`);
-library.set('force', '(lambda (promise) (promise))');
+library.set('square', '(lambda (x) (* x x))');
+library.set('values', `(lambda xs
+  (if (and (pair? xs) (null? (cdr xs))) (car xs) (%multiple xs)))`);
+library.set('call-with-values', `(lambda (producer consumer)
+  (let ((result (producer)))
+    (if (%multiple? result) (apply consumer (%multiple-data result)) (consumer result))))`);
+
+// A promise contains a shared state cell. A delayed computation yields
+// either a completed state or a link to another promise, followed in tail
+// position. Recheck the state after calling a possibly reentrant thunk.
+library.set('promise?', '(lambda (x) (%promise? x))');
+library.set('make-promise', '(lambda (x) (if (promise? x) x (%promise (cons #t x))))');
+library.set('#promise', '(lambda (thunk) (%promise (cons #f (lambda () (%promise (cons #t (thunk)))))))');
+library.set('#delay-force', '(lambda (thunk) (%promise (cons #f thunk)))');
+library.set('force', `(lambda (p)
+  (let loop ((state (%promise-data p)))
+    (cond ((eq? (car state) #t) (cdr state))
+          ((eq? (car state) #f)
+           (let ((next ((cdr state))))
+             (if (eq? (car state) #f)
+                 (begin (set-car! state 'link) (set-cdr! state (%promise-data next))))
+             (loop state)))
+          (else (loop (cdr state))))))`);
 
 // Both indexable containers use the same Scheme operations over distinct
 // layouts. A list snapshot before writes handles either direction of overlap.

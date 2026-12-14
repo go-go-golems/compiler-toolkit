@@ -1,3 +1,4 @@
+import { rewrite } from './derived.ts';
 import { rules } from './syntax.ts';
 import { fail, identifier, list, read } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
@@ -10,7 +11,7 @@ type Entry = { kind: 'keyword' | 'primitive' | 'library'; name: string }
   | { kind: 'variable'; binding: Binding }
   | { kind: 'macro'; expand: (operands: Datum[], at: string, useSite: Scope) => Datum };
 type Scope = Map<string, Entry>;
-const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
+const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'delay-force', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
 
 const minimum = new Map([['string-append', 0], ['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
   ['min', 1], ['max', 1], ['=', 2], ['<', 2], ['<=', 2], ['>', 2], ['>=', 2]]);
@@ -113,10 +114,10 @@ export function expand(forms: Datum[]): Core {
     return { kind: 'get', binding: use(requested.get(name)!), at };
   }
 
-  function delay(d: Datum, env: Scope): Expr {
+  function delay(d: Datum, env: Scope, chain = false): Expr {
     const at = d.at;
     const thunk = procedure('delay', at, [], env, inner => expression(d, inner));
-    return { kind: 'call', operator: derived('#promise', at), args: [thunk], at };
+    return { kind: 'call', operator: derived(chain ? '#delay-force' : '#promise', at), args: [thunk], at };
   }
 
   function primitiveValue(name: string, at: string): Expr {
@@ -284,7 +285,8 @@ export function expand(forms: Datum[]): Core {
         }
         return body(args.slice(1), inner, at);
       }
-      case 'delay': arity(args, 1, at, 'delay'); return delay(args[0], env);
+      case 'delay': case 'delay-force':
+        arity(args, 1, at, entry.name); return delay(args[0], env, entry.name === 'delay-force');
       case 'cons-stream':
         arity(args, 2, at, 'cons-stream');
         return { kind: 'primitive', name: 'cons', args: [expression(args[0], env), delay(args[1], env)], at };
@@ -311,6 +313,20 @@ export function expand(forms: Datum[]): Core {
       }
       default: return fail(at, 'misplaced ' + entry.name);
     }
+  }
+
+  // Derived syntax shares the same lexical-key discipline as syntax-rules.
+  for (const name of ['case', 'do', 'case-lambda', 'let-values', 'let*-values', 'define-values', 'define-record-type']) {
+    base.set(name, { kind: 'macro', expand(args, at, scope) {
+      const prefix = ++generation + ':';
+      return rewrite(name, args, at, text => {
+        const k = prefix + text;
+        const entry = base.get(text);
+        if (entry) introduced.set(k, entry);
+        else if (text.startsWith('%') && primitives.has(text)) introduced.set(k, { kind: 'primitive', name: text });
+        return { at, text, key: k };
+      }, (d, keyword) => key(scope, d, keyword));
+    }});
   }
 
   let input = forms;

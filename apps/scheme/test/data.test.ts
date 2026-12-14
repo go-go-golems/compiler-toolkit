@@ -126,3 +126,37 @@ test('editing a scalar updates aliases and leaves interned symbols and copies in
   assert.equal(run('(string-ci=? "Straße" "STRASSE" "strasse")'), true);
   assert.throws(() => run('(string-ref "λ" 1)'), /unreachable/);
 });
+
+test('multiple values preserve simultaneous scope and the ordinary single result', () => {
+  assert.equal(run(`(let ((x 1))
+    (list (let-values (((x) 2) ((y) x)) y)
+          (let*-values (((x) 2) ((y) x)) y)
+          (call-with-values (lambda () (values)) list)
+          (let-values (((a . tail) (values 1 2 3))) tail)))`), '(1 2 () (2 3))');
+  assert.equal(run(`(define n 0)
+    (define-values (a b) (begin (set! n (+ n 1)) (values 1 2)))
+    (list a b n)`), '(1 2 1)');
+  assert.throws(() => run('(let-values (((x y) (values 1))) x)'), /unreachable/);
+});
+
+test('case, do and case-lambda respect lexical keys and source order', () => {
+  assert.equal(run(`(let ((memv 0) (n 0))
+    (case (begin (set! n (+ 1 n)) n) ((1) => (lambda (x) (+ n x)))))`), 2);
+  assert.equal(run(`(do ((x 1 y) (y 2 x) (n 0 (+ n 1))) ((= n 3) (list x y)))`), '(2 1)');
+  assert.equal(run(`(let ((length #f) (apply #f))
+    ((case-lambda ((a . xs) xs) ((a b) a)) 1 2))`), '(2)');
+});
+
+test('record constructors select slots by name and type identity is generative', () => {
+  assert.equal(run(`(define (factory)
+    (define-record-type T (build b a) check? (a first) (b second set-second!))
+    (list build check? first second set-second!))
+    (let* ((ops (factory)) (v ((car ops) 2 1)))
+      ((list-ref ops 4) v 9)
+      (list ((cadr (factory)) v) (vector? v) ((caddr ops) v) ((cadddr ops) v)))`), '(#f #f 1 9)');
+});
+
+test('delay-force shares the result with the aliased promise', () => {
+  assert.equal(run(`(let* ((n 0) (q (delay (begin (set! n (+ n 1)) n))) (p (delay-force q)))
+    (list (force p) (force q) n (promise? (force (delay q))) (procedure? q)))`), '(1 1 1 #t #f)');
+});

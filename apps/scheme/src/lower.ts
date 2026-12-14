@@ -7,7 +7,7 @@ import { concatenate, textImage } from './text.ts';
 import { characterImage, characterPrimitive } from './characters.ts';
 import { vectorPrimitive } from './vectors.ts';
 import { box, numbers } from './numbers.ts';
-import { BYTES, CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, MUTABLE_STRING, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
+import { BYTES, CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, MUTABLE_STRING, STRING, SYMBOL, TRUE, WORD, word, wrappers } from './values.ts';
 
 type Env = Map<Binding, V>;
 const code = { offset: 0, align: 2 };
@@ -156,6 +156,19 @@ export function lower(core: Core): MidProgram {
         case 'boolean?': return boolean(b['i32.or'](b['i64.eq'](x, w(FALSE)), b['i64.eq'](x, w(TRUE))));
         case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
         case 'error': require(i(0)); return w(FALSE);
+      }
+      for (const [type, kind] of wrappers) {
+        const tag = kind | TRUE;
+        if (name === '%' + type) {
+          const cell = reserve(1);
+          b['i64.store'](cell, x, word(0));
+          return b['i64.or'](wide(cell), w(tag));
+        }
+        if (name === '%' + type + '?') return boolean(tagged(x, ~0xfffffff8n, tag));
+        if (name === '%' + type + '-data') {
+          require(tagged(x, ~0xfffffff8n, tag));
+          return b['i64.load'](b['i32.sub'](ptr(x), i(Number(TRUE))), word(0));
+        }
       }
       if (name.startsWith('%full-') || name.startsWith('char') || name === 'integer->char' || name === 'digit-value')
         return characterPrimitive(b, require, name, x, unicode.tables.get(name), y);

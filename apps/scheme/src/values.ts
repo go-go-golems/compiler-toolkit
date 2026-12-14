@@ -5,6 +5,7 @@ export const SYMBOL = 2n, STRING = 5n, MUTABLE_STRING = (1n << 32n) | STRING;
 export const CLOSURE = 1n, PAIR = 3n, REAL = 7n;
 // Addresses fit in 32 bits. Extension objects share low bits 110 with
 // true, but have a nonzero kind in the upper half of the word.
+export const wrappers = new Map([['record', 4n << 32n], ['multiple', 5n << 32n], ['promise', 6n << 32n]]);
 export const CHARACTER = 3n << 32n;
 export const characterNames = new Map<string, number>([
   ['alarm', 7], ['backspace', 8], ['delete', 127], ['escape', 27], ['newline', 10],
@@ -35,6 +36,7 @@ export function decode(value: bigint, memory?: DataView): number | boolean | str
     }
     if (tag === TRUE) {
       const kind = x & ~0xffffffffn;
+      for (const [name, id] of wrappers) if (id === kind) return '#<' + name + '>';
       if (kind === CHARACTER) {
         const code = Number((x & 0xffffffffn) >> 3n);
         const name = [...characterNames].find(([, value]) => value === code)?.[0];

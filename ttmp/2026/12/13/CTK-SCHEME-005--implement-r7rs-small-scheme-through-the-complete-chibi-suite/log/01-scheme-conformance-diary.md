@@ -360,3 +360,51 @@ Review src/strings.ts, spelling and mutable in lower.ts, and data.test.ts. Compa
 ### Technical details
 
 240aab-j2 yielded 595/7/635/3. No previous pass regressed. See sources/strings2.txt and sources/strings-tests2.txt, jobs 5ac74b-j2 and j3.
+
+## Step 8. Compile result arity, delayed evaluation and record definitions
+
+3532fe7 established the string baseline. The next group of rejections was dominated by forms whose execution can already be expressed with CTK procedures.
+
+### Prompt Context
+
+Continue implementation from the intern guide, preserving progressive commits.
+
+### What I did
+
+Added derived.ts for hygienic rewrites of case, do, case-lambda, let-values, let*-values, define-values and define-record-type. Added one checked layout for private payloads, then built promises, record payloads and non-singleton results on it.
+
+### Why
+
+Reusing the existing dispatch loop gives consumers the ordinary fixed and rest argument rules. An opaque tag prevents vectors from passing a record predicate.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` raised 595 to 645. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 58 per mode plus typecheck.
+
+### What didn't work
+
+No failed gate. The means example now reaches exp. Twelve other assertions need exact-integer-sqrt.
+
+### What I learned
+
+A definition of zero variables must still execute its producer. Arity checking can be delegated to an ordinary generated consumer.
+
+### What was tricky to build
+
+Simultaneous let-values closes all producers in the outer scope. Sequential producers close over previous answers. Promise forcing rechecks shared state after the thunk because the thunk can force the original promise.
+
+### What warrants a second pair of eyes
+
+Forwarded delay-force states are traversed in tail position. The arena still retains the chain. Review the record type token and private accessors.
+
+### What should be done in the future
+
+Finish typed event observation separately. Continue with exact and mixed numbers.
+
+### Code review instructions
+
+Inspect derived.ts together with the fresh-key callback in expand.ts. See the new generative, mutation, shadowing, delayed and arity regressions in data.test.ts.
+
+### Technical details
+
+c7da55-j2 reported 645/7/585/3. All 15 program structure and all 65 list events match. Sources/forms-tests.txt records 10ff1b-j2 and j3 results.

@@ -1,3 +1,4 @@
+import { wrappers } from './values.ts';
 import type { Atom } from './reader.ts';
 
 export interface Binding {
@@ -36,6 +37,12 @@ export const primitives = new Map([
   ['eq?', 2], ['eqv?', 2], ['%string=?', 2], ['null?', 1], ['pair?', 1], ['symbol?', 1],
   ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
 ]);
+
+for (const name of wrappers.keys()) {
+  primitives.set('%' + name, 1);
+  primitives.set('%' + name + '?', 1);
+  primitives.set('%' + name + '-data', 1);
+}
 
 export type Expr = { at: Atom['at'] } & (
   | { kind: 'literal'; value: number | boolean }

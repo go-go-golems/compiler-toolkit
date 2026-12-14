@@ -1,0 +1,13 @@
+{
+  "staff": [
+    {"id": "ada", "skills": ["api", "billing"], "off": [2, 5, 13, 16, 17]},
+    {"id": "ben", "skills": ["api", "cache"], "off": [1, 6, 7, 11, 15, 18]},
+    {"id": "cam", "skills": ["api", "data"], "off": [10, 15, 16]},
+    {"id": "dia", "skills": ["billing", "cache"], "off": [3, 14, 18, 20]},
+    {"id": "eli", "skills": ["billing", "data"], "off": [8, 19, 20, 21]},
+    {"id": "flo", "skills": ["cache", "data"], "off": [9, 12, 17, 21]}
+  ],
+  "week": ["api", "billing", "cache", "api", "data", "cache", "billing"],
+  "weeks": 3,
+  "restDays": 2
+}

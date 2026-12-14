@@ -14,4 +14,4 @@
 - [x] Solve definite groundness and label safe unifications.
 - [x] Compare checked and specialized results against pinned Racket answers.
 - [x] Compile named fact tables to shared, groundness-directed indexes. <!-- t:niby -->
-- [ ] Verify multiweek on-call rosters against independent Racket and direct enumeration. <!-- t:rdu7 -->
+- [x] Verify multiweek on-call rosters against independent Racket and direct enumeration. <!-- t:rdu7 -->

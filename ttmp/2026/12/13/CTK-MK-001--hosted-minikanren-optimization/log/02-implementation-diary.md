@@ -371,3 +371,53 @@ Start at `test/tables.test.ts`, then inspect the table call case and shared `pro
 ### Technical details
 
 Map keys retain the original JavaScript type. The integer 1, the symbol spelled 1 and nil are distinct keys, with no serialization ambiguity.
+
+## Step 8 — Verify all rosters for one, two and three weeks
+
+The index compiler landed in `a10fcde`. I compared the CTK plans with two independent generation procedures for the complete on-call calendar, including a third week with limited available staff. The checks compare full answer sets and multiplicity, including an empty-answer outage scenario tested directly on both CTK policies.
+
+### Prompt Context
+
+See Step 6 for the requested implementation depth.
+
+### What I did
+
+- Ran `python3 "$T/scripts/07-roster-reference.py" /tmp/ctk-mk-racket`. The generator built one Racket module with per-day candidate facts and native disequality constraints. It compared the sorted output of that module against direct Python enumeration over the leave calendar.
+- Ran `node --conditions=ctk-source apps/minikanren/examples/schedule.ts`, capturing the counts in `sources/roster.csv`.
+- Ran `npm run -s gate -- test --here --base 532e962 --suites test/apps/minikanren,typecheck/apps/minikanren` on the final source and tests.
+
+### Why
+
+One, two and three weeks align with the service rotation. The fixture covers every feasible assignment under these constraints. The Racket program checks rest by disequality, independent of CTK's table of ordered distinct pairs. Python checks membership directly in the recent prefix.
+
+### What worked
+
+Racket and Python agreed on 136, 12,864 and 23,808 complete schedules. Gate compared each SHA-256 digest against CTK's sorted rows and required exact ordered tuple equality across CTK plans. The local x64 request on tree `e400b143b96e78d7` passed all seven items in eight seconds, comprising 31 tests per mode across three files plus typechecking. See `sources/roster-gate.txt`.
+
+### What didn't work
+
+Indexing cannot remove the combinatorial enumeration of solutions. At 21 days both plans attempted 199,809 bindings. The specialized plan examined 528,979 candidate rows after 505,172 probes. It inspected 10,554,997 substitution records. Open scans still read all rows when no bound key is available. These structural counts do not establish elapsed speed.
+
+### What I learned
+
+The qualification call selects by service, making the worker ground before availability and rest. Compiling the corresponding key patterns once for each table gave three indexes for 81 scan sites. The final instruction accepts a complete roster.
+
+### What was tricky to build
+
+The in-memory index uses a separate map per component. This distinguishes symbols and integers even when their printed forms coincide. The fixture digest uses only ASCII staff names without spaces, one space between assignees and a final newline on every row. Sorting preserves duplicate schedules.
+
+### What warrants a second pair of eyes
+
+The demonstration assumes all available staff may be assigned for their certified skills and that no duties precede day one. The final day has no future obligations. Extending the same code to rolling windows would require an initial rest history.
+
+### What should be done in the future
+
+The integration branch will update the suite minimum and run the combined checkpoint. The earlier remote verdict r5588 covered the first 23 checks only.
+
+### Code review instructions
+
+Read `examples/roster.ts` with `test/roster.test.ts` and compare the generated Racket logic with `scripts/07-roster-reference.py`. Review `sources/roster.csv` for counts by horizon and policy.
+
+### Technical details
+
+The two- and three-week plans have 54 and 82 instructions. Full scans examined 6,250,875 and 27,942,936 candidate rows respectively. The indexed versions examined 158,131 and 528,979 rows.

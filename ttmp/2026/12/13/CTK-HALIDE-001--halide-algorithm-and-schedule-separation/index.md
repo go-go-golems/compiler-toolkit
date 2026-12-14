@@ -24,6 +24,10 @@ Start with [Scheduling a two stage image pipeline](./design-doc/01-scheduling-a-
 
 Added signed coefficient kernels, four placements, external fixtures and the 65,280-output Sobel case in `78446f8`.
 
+## Expanded checkpoint
+
+[Gate r5676](../CTK-REPRO-001--compiler-research-reproductions/sources/gate-r5676.txt) passed 7 tests per mode on both x64 and Arm64 for this application and the x64 typecheck. Earlier verdicts in this ticket refer to the indicated historical revisions.
+
 ## Parent research program
 
 [CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)

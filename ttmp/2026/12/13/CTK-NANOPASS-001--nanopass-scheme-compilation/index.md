@@ -81,6 +81,10 @@ npm run -s gate -- unlink
 
 The [launcher](scripts/02-measure.sh) alternates which implementation runs first in a pair. The [observer](scripts/03-measure.mjs) records the source-to-Mid interval and the separate invocation including reference comparisons. Two pairs balance the order, but they cannot estimate a stable distribution or resolve small differences. Report every sample and inspect the calibration state file.
 
+## Expanded checkpoint
+
+[Gate r5676](../CTK-REPRO-001--compiler-research-reproductions/sources/gate-r5676.txt) passed 83 tests per mode on both x64 and Arm64 for this application and the x64 typecheck. Earlier verdicts in this ticket refer to the indicated historical revisions.
+
 ## Parent research program
 
 [CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)

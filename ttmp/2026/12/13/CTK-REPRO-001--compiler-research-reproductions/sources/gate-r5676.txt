@@ -1,0 +1,20 @@
+PASS  checkpoint ctk-repro/integration (r5676) on tree ea45db6930053cbb after 64:42: 95 items, 94 run, 0 shared, 1 already proven
+  narrowed to --suites test/apps/automata,typecheck/apps/automata,test/apps/egraph,typecheck/apps/egraph,test/apps/halide,typecheck/apps/halide,test/apps/minikanren,typecheck/apps/minikanren,test/apps/scheme,typecheck/apps/scheme,test/tools/gate,typecheck/tools/gate: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 8135be101245; this checkout is tree e3622139d2bb513a)
+pass  test/apps/automata @x64              uu        checks-off 9, checks-on 9
+pass  test/apps/automata @arm64            bling     checks-off 9, checks-on 9
+pass  test/apps/minikanren @x64            uu        checks-off 31, checks-on 31
+pass  test/apps/minikanren @arm64          bling     checks-off 31, checks-on 31
+pass  test/apps/egraph @x64                uu        checks-off 16, checks-on 16
+pass  test/apps/egraph @arm64              bling     checks-off 16, checks-on 16
+pass  test/apps/scheme @x64                uu        checks-on 83, checks-off 83
+pass  test/apps/scheme @arm64              bling     checks-on 83, checks-off 83
+pass  test/apps/halide @x64                uu        checks-off 7, checks-on 7
+pass  test/apps/halide @arm64              bling     checks-on 7, checks-off 7
+pass  test/tools/gate @x64                 uu        checks-off 285 (5 skipped)
+pass  typecheck/apps/automata @x64         uu        ok 1
+pass  typecheck/apps/minikanren @x64       uu        ok 1
+pass  typecheck/apps/egraph @x64           uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1

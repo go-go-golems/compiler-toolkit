@@ -230,3 +230,107 @@ Read 0bd2c03, 5fe6d7b, a10fcde, e9771a7, 78446f8, c970789 and 41e4ecc by applica
 ### Technical details
 
 Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.
+
+## Step 5 — Publish the reproducible technical report
+
+I merged the measured Scheme evidence from 067b671 and added the results to the report in d0e4222. The corresponding vault commit is ae5ca7447c5bdb5f8e591c87ffabf6c4ede751c3.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Compiler research reproductions and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Ran scripts/02-verify.py on all six tickets and scripts/05-diagrams.mjs with Mermaid 11 and jsdom 24. Generated the note with scripts/07-vault.py, compared its body to the docmgr report and checked the scoped git diff. Pushed `git push origin ae5ca7447c5bdb5f8e591c87ffabf6c4ede751c3:refs/heads/main`.
+
+### Why
+
+The user requested a textbook-style technical deep dive and an actual push to go-go-parc. A single source for the text keeps both copies consistent.
+
+### What worked
+
+I confirmed identical Markdown bodies, six ticket identifiers, an existing wiki link destination and six parsed Mermaid diagrams. `git ls-remote --heads origin main` returned ae5ca7447c5bdb5f8e591c87ffabf6c4ede751c3 immediately after publication. The vault diff from 89f8f1f contains one file.
+
+### What didn’t work
+
+The timed run waited about 51 minutes and ran for 83 seconds. There was no failure. The host calibration and differing signs of the two paired compilation results preclude a stable speed claim. The final Arm Scheme job was still queued at publication, so the report points to the ticket and request r5676 for the final shared verdict.
+
+### What I learned
+
+The 27 generated effect triples, escaping sibling closures and continuation re-entry passed through both local Scheme routes. `npm run -s gate -- test --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme --here` returned 13 passing items with 83 tests per mode on 053911d93f0bb04b.
+
+### What was tricky to build
+
+Other vault reports were being committed concurrently. I checked the branch and its upstream, staged and committed only the intended path and pushed by exact object ID.
+
+### What warrants a second pair of eyes
+
+Review the distinction between the complete counts in r5606 for the original revision and the selected suites in r5676 for the expanded implementation.
+
+### What should be done in the future
+
+Use independent reservations and enough repeats to estimate variability before adopting a performance conclusion.
+
+### Code review instructions
+
+Compare scripts/07-vault.py with the reference frontmatter and `git show ae5ca74` in go-go-parc. See the Scheme ticket for raw samples, calibration and the paired measurement procedure.
+
+### Technical details
+
+Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.
+
+## Step 6 — Verify both architectures and close the measurements
+
+The final expanded checkpoint passed after 64:42. I linked it from every ticket and pushed the verified result paragraph to the vault.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Compiler research reproductions and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Saved the verdict summaries from Gate and the query result. Linked each child to the parent verification record. Updated the vault note in commit 90501bc after the original publication ae5ca74. No compiler repository push or merge to main was performed.
+
+### Why
+
+The published result must distinguish the 183-item baseline from the 95-item focused checkpoint and explain the long delay.
+
+### What worked
+
+All 95 required items passed, 94 run and one already proven. The applications passed 146 tests per mode on each architecture. Gate passed 285 with five skips. All six typechecks passed. `git ls-remote --heads origin main` in the vault confirmed 90501bc6a16725f6f066b49d1a600b4773c6a847.
+
+### What didn’t work
+
+No failure in the expanded checkpoint. The Arm estimate remained near four minutes after other scheduled jobs exceeded their estimates.
+
+### What I learned
+
+Last job j5684 spent 3,702,793 ms queued and 179,755 ms running. Timing job j5654 separately spent 3,038,302 ms queued and 88,771 ms running. The 83 s timed region is inside this latter interval.
+
+### What was tricky to build
+
+Other vault work was active. Pushing the specific report commit ensured only the intended change was delivered. `git show` piped into `cmp` verified the published Markdown.
+
+### What warrants a second pair of eyes
+
+Check the request scope in sources/gate-r5676.txt before comparing the overall counts to r5606.
+
+### What should be done in the future
+
+The future experiments in the report and ticket index identify what remains outside each supported domain.
+
+### Code review instructions
+
+Read the checkpoint receipt, compare scripts/06-jobs.sql with sources/jobs.txt and inspect the application tests at 6b9ca84. The report source and vault have different metadata and the same body.
+
+### Technical details
+
+Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.

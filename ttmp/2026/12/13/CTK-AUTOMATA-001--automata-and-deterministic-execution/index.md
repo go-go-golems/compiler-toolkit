@@ -24,6 +24,10 @@ Start with [Compiling regular languages to state machines](./design-doc/01-compi
 
 Added the public lexer API, priority-preserving minimization, complete two-level grammar and byte-history checks in `0bd2c03`.
 
+## Expanded checkpoint
+
+[Gate r5676](../CTK-REPRO-001--compiler-research-reproductions/sources/gate-r5676.txt) passed 9 tests per mode on both x64 and Arm64 for this application and the x64 typecheck. Earlier verdicts in this ticket refer to the indicated historical revisions.
+
 ## Parent research program
 
 [CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)

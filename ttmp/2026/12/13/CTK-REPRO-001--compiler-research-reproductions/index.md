@@ -22,6 +22,14 @@ Which compiler abstractions survive a change of architecture?
 
 Start with [Research program and coverage matrix](./design-doc/01-research-program-and-coverage-matrix.md). The five implementations and the cross-study replay are on `ctk-repro/integration`. The design matrix records the original hypotheses. The pinned table has 1,240 unique passing events from 1,106 enclosing forms. Six consecutive observations share form 1099.
 
+[Published Obsidian report](https://github.com/go-go-golems/go-go-parc/blob/90501bc6a16725f6f066b49d1a600b4773c6a847/Projects/2026/12/13/PROJECT%20REPORT%20-%20CTK-REPRO-001%20-%20What%20five%20compilers%20reveal%20about%20intermediate%20representations.md)
+
+## Final verification
+
+[Checkpoint r5676](sources/gate-r5676.txt) passed **95 of 95 items** on tree `ea45db6930053cbb`. Gate ran 94 and credited one previous result. This was a focused checkpoint of the five applications and Gate. Both x64 and Arm64 passed 146 tests in each check mode. All six typechecks passed on x64. Gate reported 285 passes and five skips. The final Arm Scheme job waited 3,702.793 seconds and ran for 179.755 seconds. The [job ledger](sources/jobs.txt) separates those intervals. Use `npm run -s gate -- db "$(cat scripts/06-jobs.sql)"` with the ticket's script path from the repository root.
+
+The [broad test r5606](sources/gate-r5606.txt) and [first focused checkpoint r5663](sources/gate-r5663.txt) cover the first implementation. The timed trial r5653 passed all four observations of the complete Chibi program. The compile differences were +724.0 and −245.0 ms. There is no reliable speed conclusion.
+
 ## Child tickets in reading order
 
 1. [CTK-AUTOMATA-001 · Automata and deterministic execution](../CTK-AUTOMATA-001--automata-and-deterministic-execution/index.md)

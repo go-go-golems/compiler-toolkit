@@ -22,6 +22,10 @@ Can a global equivalence search expose a cheaper term than greedy rewriting?
 
 Start with [Optimizing expressions with equality saturation](./design-doc/01-optimizing-expressions-with-equality-saturation.md). The private [e-graph workspace](../../../../../apps/egraph/README.md) implements the study. Joint greedy rewriting, equality saturation and Rust egg tied at 57 tree nodes across 17 fixtures. Greedy strength reduction first left two shifts. Factoring first left one. Both returned 42. The public toolkit has no installed tk.std.saturate.
 
+## Expanded checkpoint
+
+[Gate r5676](../CTK-REPRO-001--compiler-research-reproductions/sources/gate-r5676.txt) passed 16 tests per mode on both x64 and Arm64 for this application and the x64 typecheck. Earlier verdicts in this ticket refer to the indicated historical revisions.
+
 ## Parent research program
 
 [CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)

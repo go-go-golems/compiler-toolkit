@@ -10,6 +10,6 @@
 ## Implementation and evaluation
 
 - [x] Pin oracle versions and input manifests for each child.
-- [ ] Collect measured outcomes and Gate IDs for each row.
+- [x] Collect measured outcomes and Gate IDs for each row.
 - [x] Compare direct and normalized Scheme pipelines on the same fixtures.
 - [x] Review repeated missing operations before proposing shared APIs.

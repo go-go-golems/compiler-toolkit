@@ -68,38 +68,35 @@ test('invalidating a stage releases its own cached artifact and replays dependen
   assert.equal(graph.runs('view'), 2);
 });
 
-test('stage declarations expose independent outputs and detached topology without running code', () => {
+test('stage handles expose live observations and detached edges without running code', () => {
   const deps: ['source'] = ['source'];
   const g = tk.graph('routes')
+    .doc({ summary: 'Inspect a message.' })
     .node('source', () => 'abc')
     .node('length', deps, s => s.length)
-    .node('display', ['source', 'length'], (s, n) => s + ':' + n)
-    .output('display', 'Show')
-    .output('length', 'Count')
-    .output('display', 'Print');
-  g.stageNamed('length').doc(() => { throw Error('help was not requested'); });
+    .node('display', ['source', 'length'], (s, n) => s + ':' + n);
+  const display = g.stageNamed('display').output('Show').output('Print');
+  const length = g.stageNamed('length').output('Count').doc(() => { throw Error('help was not requested'); });
   deps.pop();
-  const stages = g.describeStages();
-  const outputs = g.outputs;
-  assert.deepEqual(stages, [
-    { name: 'source', dependencies: [], assigned: false },
-    { name: 'length', dependencies: ['source'], assigned: false },
-    { name: 'display', dependencies: ['source', 'length'], assigned: false },
-  ]);
-  assert.deepEqual(outputs, [{ stage: 'length', label: 'Count' }, { stage: 'display', label: 'Print' }]);
-  assert.deepEqual(stages.map(s => g.runs(s.name)), [0, 0, 0]);
-  // A JS caller can modify the returned data without altering the declaration.
-  (stages[2].dependencies as string[]).reverse();
-  Object.assign(outputs[0], { label: 'New label' });
-  assert.equal(g.outputs[0].label, 'Count');
+  const stages = g.stages();
+  assert.equal(g.help().summary, 'Inspect a message.');
+  assert.equal(stages[1], length);
+  assert.equal(stages[2], display);
+  assert.deepEqual(stages.map(s => s.name), ['source', 'length', 'display']);
+  assert.deepEqual(stages.map(s => s.dependencies), [[], ['source'], ['source', 'length']]);
+  assert.deepEqual(stages.filter(s => s.label !== undefined).map(s => s.label), ['Count', 'Print']);
+  assert.deepEqual(stages.map(s => s.runs), [0, 0, 0]);
+  (display.dependencies as string[]).reverse();
+  assert.deepEqual(display.dependencies, ['source', 'length']);
   assert.equal(g.get('length'), 3);
-  assert.equal(g.runs('display'), 0);
+  assert.equal(display.runs, 0);
+  assert.equal(length.assigned, false);
   g.set('length', 9);
-  assert.equal(stages[1].assigned, false);
-  assert.equal(g.describeStages()[1].assigned, true);
+  assert.equal(length.assigned, true);
   assert.equal(g.get('display'), 'abc:9');
   g.invalidate('length');
-  assert.equal(g.describeStages()[1].assigned, false);
-  assert.equal(g.runs('length'), 1);
+  assert.equal(length.assigned, false);
+  assert.equal(length.runs, 1);
   assert.equal(g.get('display'), 'abc:3');
+  assert.equal(length.runs, 2);
 });

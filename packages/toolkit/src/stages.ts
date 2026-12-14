@@ -6,30 +6,53 @@ import { Documented } from './docs.ts';
 import { TkError, strict, didYouMean, describe } from './diag.ts';
 import { stageStep } from './instrument.ts';
 
-/** A detached description, independent of demand and the stored values. */
-export interface StageInfo<K extends string = string> {
-  readonly name: K;
-  readonly dependencies: readonly K[];
-  readonly assigned: boolean;
+/** The public handle for a declaration. Reading it never demands the stage. */
+export class Stage<K extends string = string> extends Documented {
+  #node: Node;
+  #label?: string;
+  constructor(node: Node) {
+    super();
+    this.#node = node;
+  }
+  get name(): K {
+    return this.#node.name as K;
+  }
+  get dependencies(): readonly K[] {
+    return this.#node.deps.slice() as K[];
+  }
+  get assigned(): boolean {
+    return this.#node.fixed;
+  }
+  get runs(): number {
+    return this.#node.runs;
+  }
+  /** Mark this stage as an independently selectable compiler output. */
+  output(label: string): this {
+    this.#label = label;
+    return this;
+  }
+  get label(): string | undefined {
+    return this.#label;
+  }
 }
 
-/** An existing stage the compiler offers to its clients. */
-export interface StageOutput<K extends string = string> {
-  readonly stage: K;
-  readonly label: string;
-}
+class Node {
+  declare info: Stage;
+  declare name: string;
+  declare deps: string[];
+  declare f: (...a: any[]) => unknown;
+  declare value: unknown;
+  version = 0;
+  seen: number[] | null = null;
+  fixed = false;
+  runs = 0;
 
-interface Node {
-  label?: string;
-  info: Documented;
-  name: string;
-  deps: string[];
-  f: (...a: any[]) => unknown;
-  value: unknown;
-  version: number;
-  seen: number[] | null;
-  fixed: boolean;
-  runs: number;
+  constructor(name: string, deps: string[], f: (...a: any[]) => unknown) {
+    this.name = name;
+    this.deps = deps.slice();
+    this.f = f;
+    this.info = new Stage(this);
+  }
 }
 
 type DepValues<N, D extends readonly unknown[]> = { -readonly [I in keyof D]: D[I] extends keyof N ? N[D[I]] : never };
@@ -54,41 +77,15 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
     if (typeof deps === 'function') [f, deps] = [deps, []];
     if (typeof f !== 'function') throw new TypeError(`node('${name}', …) needs a function, got ${describe(f)}`);
     for (const d of deps as string[]) this._get(d, name);
-    this._nodes.set(name, {
-      name,
-      info: new Documented(),
-      deps: (deps as string[]).slice(),
-      f: f as (...a: any[]) => unknown,
-      value: undefined,
-      version: 0,
-      seen: null,
-      fixed: false,
-      runs: 0,
-    });
+    this._nodes.set(name, new Node(name, deps as string[], f as (...a: any[]) => unknown));
     return this;
   }
-  /** Mark a stage as an output without computing it. */
-  output(name: keyof N & string, label: string): this {
-    this._get(name).label = label;
-    return this;
+  /** Live handles in declaration order, without invoking computations or documentation callbacks. */
+  stages(): readonly Stage<keyof N & string>[] {
+    return [...this._nodes.values()].map(n => n.info as Stage<keyof N & string>);
   }
-  /** Public endpoints in node declaration order. */
-  get outputs(): readonly StageOutput<keyof N & string>[] {
-    const out: StageOutput<keyof N & string>[] = [];
-    for (const n of this._nodes.values())
-      if (n.label !== undefined) out.push({ stage: n.name as keyof N & string, label: n.label });
-    return out;
-  }
-  /** Read the topology without invoking stage computations or documentation callbacks. */
-  describeStages(): readonly StageInfo<keyof N & string>[] {
-    return [...this._nodes.values()].map(n => ({
-      name: n.name as keyof N & string,
-      dependencies: n.deps.slice() as (keyof N & string)[],
-      assigned: n.fixed,
-    }));
-  }
-  stageNamed(name: keyof N & string): Documented {
-    return this._get(name).info;
+  stageNamed(name: keyof N & string): Stage<keyof N & string> {
+    return this._get(name).info as Stage<keyof N & string>;
   }
   get<K extends keyof N & string>(name: K): N[K] {
     const n = this._get(name);

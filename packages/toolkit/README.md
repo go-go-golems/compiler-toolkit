@@ -526,7 +526,7 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 | `tk.instrument(inst, f)`, `tk.stage(name, f)` | `f()`, instrumented; `f()` as a named step | |
 | `tk.instruments` | the built-in instruments | `trace`, `time`, `verify`, `skip`, `only`, `fuel` |
 | `tk.attr(name, { follows })` | a side table | `set`, `get`, `has`, `delete` |
-| `tk.graph(name)` | a stage graph | `node`, `output`, `outputs`, `describeStages`, `get`, `set`, `invalidate`, `runs`, `names` |
+| `tk.graph(name)` | a stage graph | `node`, `stages`, `stageNamed`, `get`, `set`, `invalidate`, `runs`, `names` |
 | `tk.view.graph({ nodes, succ, entry })` | a graph view for `tk.std` | |
 | `tk.std` | the standard library | `fold`, `dce`, `verifySSA`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
 | `tk.lattice` | lattices for `dataflow` | `sets`, `constants`, `TOP` |

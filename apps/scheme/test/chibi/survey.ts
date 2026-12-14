@@ -1,5 +1,6 @@
 import { compile, decode } from '../../src/index.ts';
-import { REAL, show } from '../../src/values.ts';
+import { parseNumber } from '../../src/numeric-syntax.ts';
+import { REAL, TRUE, realText, wrappers, show } from '../../src/values.ts';
 import type { Case } from './cases.ts';
 
 const harness = `
@@ -48,6 +49,18 @@ export function survey({ program, expected }: Case): Outcome {
     const raw = instance.invoke('main', [])[0] as bigint;
     const value = decode(raw, instance.mem0().dv, true);
     const inexact = (raw & 7n) === REAL;
+    if ((raw & ~0xfffffff8n) === (wrappers.get('rect')! | TRUE)) {
+      const want = parseNumber(expected), got = parseNumber(String(value));
+      if (typeof want === 'object' && 'real' in want && typeof got === 'object' && 'real' in got) {
+        const same = (k: 'real' | 'imag') => {
+          const a = got[k], b = want[k];
+          if (typeof b === 'number') return typeof a === 'number' && matches(a, true, realText(b));
+          return typeof a === 'bigint' ? a === b : typeof a === 'object' && typeof b === 'object' &&
+            a.numerator === b.numerator && a.denominator === b.denominator;
+        };
+        if (same('real') && same('imag')) return { status: 'pass', detail: '' };
+      }
+    }
     if (matches(value, inexact, expected)) {
       return { status: 'pass', detail: '' };
     }

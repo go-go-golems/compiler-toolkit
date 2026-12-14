@@ -1,3 +1,5 @@
+import { parseNumber } from './numeric-syntax.ts';
+import type { Numeric } from './numeric-syntax.ts';
 import { characterNames } from './values.ts';
 import { fail, identifier } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
@@ -10,6 +12,23 @@ export function constants(derived: (name: string, at: string) => Expr) {
     return i < 0 ? pool.push(text) - 1 : i;
   }
 
+  function numeric(n: Numeric, at: string): Expr {
+    if (typeof n === 'number') return { kind: 'constant', tag: 'real', value: n, at };
+    if (typeof n === 'bigint') {
+      const value = Number(n);
+      if ((value | 0) === value) return { kind: 'literal', value, at };
+      const digits: Expr[] = [];
+      for (let m = n < 0n ? -n : n; m; m >>= 15n)
+        digits.push({ kind: 'literal', value: Number(m & 32767n), at });
+      const payload: Expr = { kind: 'primitive', name: 'list',
+        args: [{ kind: 'literal', value: n < 0n, at }, ...digits], at };
+      return { kind: 'primitive', name: '%big', args: [payload], at };
+    }
+    const [a, b] = 'real' in n ? [n.real, n.imag] : [n.numerator, n.denominator];
+    const pair: Expr = { kind: 'primitive', name: 'cons', args: [numeric(a, at), numeric(b, at)], at };
+    return { kind: 'primitive', name: 'real' in n ? '%rect' : '%ratio', args: [pair], at };
+  }
+
   function literal({ text, at }: Atom): Expr | undefined {
     if (text.startsWith('#\\')) {
       const name = text.slice(2);
@@ -19,32 +38,10 @@ export function constants(derived: (name: string, at: string) => Expr) {
         fail(at, 'expected a Unicode scalar character');
       return { kind: 'constant', tag: 'character', value, at };
     }
-    if (/^[+-](inf|nan)\.0$/i.test(text))
-      return { kind: 'constant', tag: 'real', value: /nan/i.test(text) ? NaN : text[0] === '-' ? -Infinity : Infinity, at };
-    const ratio = /^([+-]?\d+)\/(\d+)$/.exec(text);
-    if (ratio) return { kind: 'call', operator: derived('%fraction', at), at,
-      args: ratio.slice(1).map(text => literal({ text, at, key: text })!) };
-    const radix = /^#([boxd])([+-]?)([0-9a-f]+)$/i.exec(text);
-    if (radix) {
-      const base = ({ b: 2, o: 8, x: 16, d: 10 } as Record<string, number>)[radix[1].toLowerCase()];
-      if ([...radix[3]].some(c => parseInt(c, 16) >= base)) fail(at, 'invalid radix digit');
-      const prefix = base === 10 ? '' : base === 16 ? '0x' : base === 8 ? '0o' : '0b';
-      text = String((radix[2] === '-' ? -1n : 1n) * BigInt(prefix + radix[3]));
+    if (/^[+#.0-9-]/.test(text)) {
+      const value = parseNumber(text);
+      if (value !== undefined) return numeric(value, at);
     }
-    if (/^[+-]?\d+$/.test(text)) {
-      const value = Number(text);
-      if ((value | 0) !== value) {
-        const digits: Expr[] = [];
-        for (let n = BigInt(text.replace(/^[+-]/, '')); n; n >>= 15n)
-          digits.push({ kind: 'literal', value: Number(n & 32767n), at });
-        const payload: Expr = { kind: 'primitive', name: 'list',
-          args: [{ kind: 'literal', value: text.startsWith('-'), at }, ...digits], at };
-        return { kind: 'primitive', name: '%big', args: [payload], at };
-      }
-      return { kind: 'literal', value, at };
-    }
-    if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text))
-      return { kind: 'constant', tag: 'real', value: Number(text), at };
     if (/^#(t(rue)?|f(alse)?)$/i.test(text)) return { kind: 'literal', value: /^#t/i.test(text), at };
     if (text.startsWith('"')) {
       let s: string;

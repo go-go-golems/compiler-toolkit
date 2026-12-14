@@ -1,3 +1,4 @@
+import { rectangularOp } from './complex.ts';
 import { fractionOp } from './fractions.ts';
 
 // Compile limb operations in the machine arithmetic scope. Magnitudes are
@@ -89,13 +90,15 @@ export const limbs = new Map<string, string>([
 // Private machine operations reject non-numeric tags. Checked operations
 // return #f on signed overflow so the caller can recompute with limbs.
 export const wide = new Map<string, string>([
-  ['number?', '(lambda (x) (or (%small-number? x) (%big? x) (%ratio? x)))'],
-  ['exact?', '(lambda (x) (or (%small-exact? x) (%big? x) (%ratio? x)))'],
+  ['number?', '(lambda (x) (or (%small-number? x) (%big? x) (%ratio? x) (%rect? x)))'],
+  ['exact?', '(lambda (x) (or (%small-exact? x) (%big? x) (%ratio? x) (and (%rect? x) (exact? (real-part x)) (exact? (imag-part x)))))'],
   ['integer?', '(lambda (x) (or (%small-integer? x) (%big? x)))'],
-  ['inexact', '(lambda (x) (cond ((%big? x) (%big-real x)) ((%ratio? x) (%small-/ (inexact (%num x)) (inexact (%den x)))) (else (%small-inexact x))))'],
+  ['inexact?', '(lambda (x) (if (%rect? x) (not (exact? x)) (%small-inexact? x)))'],
+  ['inexact', '(lambda (x) (cond ((%rect? x) (make-rectangular (inexact (real-part x)) (inexact (imag-part x)))) ((%big? x) (%big-real x)) ((%ratio? x) (%small-/ (inexact (%num x)) (inexact (%den x)))) (else (%small-inexact x))))'],
   ['zero?', '(lambda (x) (= x 0))'],
   ['eqv?', `(lambda (x y)
-    (cond ((and (%big? x) (%big? y)) (%small-= (%compare x y) 0))
+    (cond ((and (%rect? x) (%rect? y)) (and (eqv? (real-part x) (real-part y)) (eqv? (imag-part x) (imag-part y))))
+          ((and (%big? x) (%big? y)) (%small-= (%compare x y) 0))
           ((and (%ratio? x) (%ratio? y)) (and (eqv? (%num x) (%num y)) (eqv? (%den x) (%den y))))
           (else (%small-eqv? x y))))`],
 ]);
@@ -104,7 +107,7 @@ for (const [op, ratio] of [
   ['ceiling', '(- (floor-quotient (- (%num x)) (%den x)))'],
   ['truncate', '(quotient (%num x) (%den x))'], ['round', '(%round-ratio x)'],
 ]) wide.set(op, `(lambda (x) (cond ((%big? x) x) ((%ratio? x) ${ratio}) (else (%small-${op} x))))`);
-wide.set('sqrt', '(lambda (x) (%small-sqrt (inexact x)))');
+wide.set('sqrt', '(lambda (x) (%root x))');
 for (const op of ['+', '-', '*', 'quotient', 'remainder', 'modulo', '/', '<', '<=', '=', '>=', '>', 'min', 'max']) {
   const small = `(%small-${op} x y)`;
   const checked = ['+', '-', '*', 'quotient', '/'].includes(op);
@@ -123,6 +126,7 @@ for (const op of ['+', '-', '*', 'quotient', 'remainder', 'modulo', '/', '<', '<
     : `(%small-${op} (inexact x) (inexact y))`;
   wide.set(op, `(lambda (x y)
     (cond ((and (%small-number? x) (%small-number? y)) ${checked ? `(or ${small} ${slow})` : small})
+          ((or (%rect? x) (%rect? y)) ${rectangularOp(op)})
           ((or (inexact? x) (inexact? y)) ${mixed})
           ((or (%ratio? x) (%ratio? y)) ${fractionOp(op)})
           (else ${slow})))`);

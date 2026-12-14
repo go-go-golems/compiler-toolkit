@@ -1,6 +1,6 @@
 # Chibi R7RS-small coverage
 
-CTK Scheme matches **772 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
+CTK Scheme matches **799 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
 
 | R7RS section | Pass | Fail | Unsupported | Untested | Total |
 |---|---:|---:|---:|---:|---:|
@@ -9,7 +9,7 @@ CTK Scheme matches **772 of 1,240** reference assertions on Mid. The pinned [Chi
 | 4.3 Macros | 26 | 0 | 0 | 0 | 26 |
 | 5 Program structure | 15 | 0 | 0 | 0 | 15 |
 | 6.1 Equivalence Predicates | 25 | 0 | 0 | 0 | 25 |
-| 6.2 Numbers | 192 | 1 | 30 | 0 | 223 |
+| 6.2 Numbers | 219 | 0 | 4 | 0 | 223 |
 | 6.3 Booleans | 18 | 0 | 0 | 0 | 18 |
 | 6.4 Lists | 65 | 0 | 0 | 0 | 65 |
 | 6.5 Symbols | 17 | 0 | 0 | 0 | 17 |
@@ -22,20 +22,16 @@ CTK Scheme matches **772 of 1,240** reference assertions on Mid. The pinned [Chi
 | 6.12 Environments and evaluation | 0 | 0 | 4 | 0 | 4 |
 | 6.13 Input and output | 0 | 0 | 378 | 0 | 378 |
 | 6.14 System interface | 0 | 0 | 13 | 0 | 13 |
-| **Total** | 772 | 1 | 464 | 3 | 1240 |
+| **Total** | 799 | 0 | 438 | 3 | 1240 |
 
 ## Reading the results
 
 Each row in [coverage.tsv](coverage.tsv) identifies the enclosing [source form](r7rs-tests.scm) by line number and the event within it, starting at one. For example, `1099.3` checks the value after changing a pair's tail to 4. [reference.txt](reference.txt) records Chibi's expected values in the same order. The 1,106 forms generate 1,240 events. Section 6.13 includes the read and numeric syntax subgroups.
 
 - **Pass** means CTK produced the expected observable result. This includes all 27 previously selected cases.
-- **Fail** means a mismatched result or unexpected runtime failure. Inspect the current failures below.
+- **Fail** means a mismatched result or unexpected runtime failure.
 - **Unsupported** records a source diagnostic during CTK compilation, including unsupported syntax in test helpers. The first diagnostic may obscure later problems or reflect a compiler bug.
 - **Untested** means an observation could not be verified. Lines 1667–1669 produce untyped traps for invalid `apply` calls. CTK cannot establish that a Scheme condition was raised.
-
-| Source | Observation |
-|---|---|
-| [1033](r7rs-tests.scm#L1033) | Negative square root yields NaN. |
 
 ## What the gate checks
 

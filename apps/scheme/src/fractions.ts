@@ -12,6 +12,7 @@ export const fractions = new Map<string, string>([
   ['%den', '(lambda (x) (if (%ratio? x) (cdr (%ratio-data x)) 1))'],
   ['exact', `(lambda (x)
     (cond ((exact? x) x)
+          ((%rect? x) (make-rectangular (exact (real-part x)) (exact (imag-part x))))
           ((not (finite? x)) (error "expected a finite number"))
           (else (let loop ((n x) (d 1))
                   (if (integer? n) (%fraction (%real-int n) d)

@@ -62,3 +62,10 @@ test('reduced fractions participate in arithmetic and ties round to even', () =>
   assert.equal(run('(rationalize (exact -0.3) 1/10)'), '-1/3');
   assert.equal(run('(let ((n 0)) (list (/ (begin (set! n (+ n 1)) n) 3) n))'), '(1/3 1)');
 });
+
+test('complex arithmetic preserves exact components and distinguishes inexact zero', () => {
+  assert.equal(run(`(list (+ 1+2i -1-2i) (* 1+i 1-i) (/ 1+i 1-i)
+      (sqrt -4) (real? 3+0.0i) (real? 3+0i) (exact? 3+1/2i) #e1.25 #x#i10)`),
+    '(0 2 0+i 0.0+2.0i #f #t #t 5/4 16)');
+  assert.equal(run('(= (square (sqrt 3+4i)) 3+4i)'), true);
+});

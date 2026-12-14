@@ -1,11 +1,13 @@
 // Derived procedures are compiled as Scheme and resolved in the base scope.
 // Expansion requests only definitions reachable from the source.
+import { complexLibrary } from './complex.ts';
 import { fractions } from './fractions.ts';
 import { limbs, wide } from './integers.ts';
 import { stringLibrary } from './strings.ts';
 export const library = new Map<string, string>([
   ...limbs,
   ...fractions,
+  ...complexLibrary,
   ...stringLibrary,
   ['atan', '(case-lambda ((x) (%atan (inexact x))) ((y x) (%atan2 (inexact y) (inexact x))))'],
   ['log', '(case-lambda ((x) (%log (inexact x))) ((x b) (/ (%log (inexact x)) (%log (inexact b)))))'],
@@ -61,11 +63,11 @@ export const library = new Map<string, string>([
   ['odd?', '(lambda (x) (not (even? x)))'],
   ['abs', '(lambda (x) (if (< x 0) (- x) x))'],
   ['complex?', '(lambda (x) (number? x))'],
-  ['real?', '(lambda (x) (number? x))'],
+  ['real?', '(lambda (x) (and (number? x) (not (%rect? x))))'],
   ['rational?', '(lambda (x) (and (real? x) (finite? x)))'],
   ['exact-integer?', '(lambda (x) (and (exact? x) (integer? x)))'],
-  ['finite?', '(lambda (x) (or (exact? x) (< (abs x) +inf.0)))'],
-  ['infinite?', '(lambda (x) (= (abs x) +inf.0))'],
+  ['finite?', '(lambda (x) (if (%rect? x) (and (finite? (real-part x)) (finite? (imag-part x))) (or (exact? x) (< (abs x) +inf.0))))'],
+  ['infinite?', '(lambda (x) (if (%rect? x) (or (infinite? (real-part x)) (infinite? (imag-part x))) (= (abs x) +inf.0)))'],
   ['nan?', '(lambda (x) (not (= x x)))'],
   ['truncate-quotient', '(lambda (x y) (quotient x y))'],
   ['truncate-remainder', '(lambda (x y) (remainder x y))'],

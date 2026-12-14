@@ -166,12 +166,12 @@ id	section	status	detail
 754.1	6.1	pass	-
 755.1	6.1	pass	-
 756.1	6.1	pass	-
-763.1	6.2	unsupported	expected an identifier
+763.1	6.2	pass	-
 764.1	6.2	pass	-
 765.1	6.2	pass	-
-766.1	6.2	unsupported	expected an identifier
-767.1	6.2	unsupported	expected an identifier
-768.1	6.2	unsupported	expected an identifier
+766.1	6.2	pass	-
+767.1	6.2	pass	-
+768.1	6.2	pass	-
 769.1	6.2	pass	-
 770.1	6.2	pass	-
 771.1	6.2	pass	-
@@ -180,33 +180,33 @@ id	section	status	detail
 774.1	6.2	pass	-
 775.1	6.2	pass	-
 776.1	6.2	pass	-
-777.1	6.2	unsupported	expected an identifier
+777.1	6.2	pass	-
 778.1	6.2	pass	-
 779.1	6.2	pass	-
 781.1	6.2	pass	-
-782.1	6.2	unsupported	expected an identifier
+782.1	6.2	pass	-
 783.1	6.2	pass	-
 785.1	6.2	pass	-
 786.1	6.2	pass	-
 787.1	6.2	pass	-
 789.1	6.2	pass	-
 790.1	6.2	pass	-
-791.1	6.2	unsupported	expected an identifier
+791.1	6.2	pass	-
 793.1	6.2	pass	-
 794.1	6.2	pass	-
 795.1	6.2	pass	-
-796.1	6.2	unsupported	expected an identifier
+796.1	6.2	pass	-
 798.1	6.2	pass	-
 799.1	6.2	pass	-
-800.1	6.2	unsupported	unbound identifier +nan.0+5.0i
-801.1	6.2	unsupported	expected an identifier
-802.1	6.2	unsupported	unbound identifier +nan.0i
-803.1	6.2	unsupported	unbound identifier +nan.0+nan.0i
-804.1	6.2	unsupported	unbound identifier +nan.0+inf.0i
-805.1	6.2	unsupported	unbound identifier +inf.0+nan.0i
-806.1	6.2	unsupported	expected an identifier
-808.1	6.2	unsupported	expected an identifier
-809.1	6.2	unsupported	expected an identifier
+800.1	6.2	pass	-
+801.1	6.2	pass	-
+802.1	6.2	pass	-
+803.1	6.2	pass	-
+804.1	6.2	pass	-
+805.1	6.2	pass	-
+806.1	6.2	pass	-
+808.1	6.2	pass	-
+809.1	6.2	pass	-
 810.1	6.2	pass	-
 811.1	6.2	pass	-
 812.1	6.2	pass	-
@@ -225,7 +225,7 @@ id	section	status	detail
 853.1	6.2	pass	-
 859.1	6.2	pass	-
 860.1	6.2	pass	-
-861.1	6.2	unsupported	expected an identifier
+861.1	6.2	pass	-
 862.1	6.2	pass	-
 863.1	6.2	pass	-
 865.1	6.2	pass	-
@@ -272,7 +272,7 @@ id	section	status	detail
 912.1	6.2	pass	-
 913.1	6.2	pass	-
 914.1	6.2	pass	-
-915.1	6.2	unsupported	expected an identifier
+915.1	6.2	pass	-
 916.1	6.2	pass	-
 917.1	6.2	pass	-
 919.1	6.2	pass	-
@@ -364,8 +364,8 @@ id	section	status	detail
 1029.1	6.2	pass	-
 1031.1	6.2	pass	-
 1032.1	6.2	pass	-
-1033.1	6.2	fail	expected 0.0+1.0i, got inexact NaN
-1034.1	6.2	unsupported	expected an identifier
+1033.1	6.2	pass	-
+1034.1	6.2	pass	-
 1036.1	6.2	pass	-
 1037.1	6.2	pass	-
 1039.1	6.2	pass	-
@@ -375,12 +375,12 @@ id	section	status	detail
 1043.1	6.2	pass	-
 1044.1	6.2	pass	-
 1045.1	6.2	pass	-
-1047.1	6.2	unsupported	unbound identifier make-rectangular
-1049.1	6.2	unsupported	unbound identifier make-polar
-1051.1	6.2	unsupported	unbound identifier real-part
-1053.1	6.2	unsupported	unbound identifier imag-part
-1055.1	6.2	unsupported	unbound identifier magnitude
-1057.1	6.2	unsupported	unbound identifier angle
+1047.1	6.2	pass	-
+1049.1	6.2	pass	-
+1051.1	6.2	pass	-
+1053.1	6.2	pass	-
+1055.1	6.2	pass	-
+1057.1	6.2	pass	-
 1059.1	6.2	pass	-
 1060.1	6.2	pass	-
 1061.1	6.2	pass	-

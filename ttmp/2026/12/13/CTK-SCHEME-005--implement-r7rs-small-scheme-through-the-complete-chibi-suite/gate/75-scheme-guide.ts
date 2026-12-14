@@ -19,4 +19,12 @@ export default (g: GateConfig) => {
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: ['scheme/import'], when: 'reached', strength: 'required', why: 'Verify numeric calls across the host boundary' });
+  g.suite({
+    name: 'scheme/reentry', what: 'Check memory growth through a reentrant host call',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/03-reentry.mjs'], report: 'exit',
+    arch: ['x64'], jobs: 1, minutes: 1, timeout: 5, workspaces: ['apps/scheme'],
+    inputs: { paths: [ticket + '/scripts/**'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['scheme/reentry'], when: 'reached', strength: 'required', why: 'Verify reentrant module allocation' });
 };

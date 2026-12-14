@@ -600,3 +600,51 @@ Review integer and ratio dispatch in integers.ts, checked Mid division in number
 ### Technical details
 
 3b50ec-j2 counted 772/1/464/3. 3182ef-j2 passed. See sources/rationals-types.txt for the corrected typecheck.
+
+## Step 13. Preserve exact components of rectangular numbers
+
+95e7365 reduced non-integral division. This change addresses the last executable discrepancy in that snapshot.
+
+### Prompt Context
+
+Continue implementation and check real and imaginary parts against independent expectations.
+
+### What I did
+
+Added the shared numeric grammar, complex arithmetic, predicates, roots, polar construction and separate component comparison. Probed reentrant allocation for the next runtime boundary.
+
+### Why
+
+An imaginary exact zero collapses to its real component. An inexact zero remains observable. A floating-point-only complex representation would lose this distinction.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` reached 799 passes with no remaining executed mismatch. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 64 per mode and typecheck.
+
+### What didn't work
+
+No gate failed. Four numeric assertions still stop at `unbound identifier string->number`. The other incomplete groups remain visible.
+
+### What I learned
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/reentry` reported 1n and 2n for both Mid and Wasm when calling memory.grow reentrantly. Reuse module allocation rather than introducing a host heap.
+
+### What was tricky to build
+
+The square root of a negative real must produce an imaginary result. Complex equality compares each component numerically. Exactness remains visible to eqv?.
+
+### What warrants a second pair of eyes
+
+Inspect large magnitudes for floating overflow and the treatment of signed zero. The real transcendental imports still accept real arguments only.
+
+### What should be done in the future
+
+Use the shared syntax at runtime and retain typed observations across writer tests.
+
+### Code review instructions
+
+Read numeric-syntax.ts, complex.ts, integers.ts and test/chibi/survey.ts. Inspect scripts/03-reentry.mjs and the separate host probe receipt.
+
+### Technical details
+
+597c44-j2 counted 799/0/438/3. 1c4783-j2 and j3 verified the workspace. fd4d82-j2 exercised reentry.

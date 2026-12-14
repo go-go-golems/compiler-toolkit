@@ -5,7 +5,7 @@ export const SYMBOL = 2n, STRING = 5n, MUTABLE_STRING = (1n << 32n) | STRING;
 export const CLOSURE = 1n, PAIR = 3n, REAL = 7n;
 // Addresses fit in 32 bits. Extension objects share low bits 110 with
 // true, but have a nonzero kind in the upper half of the word.
-export const wrappers = new Map([['record', 4n << 32n], ['multiple', 5n << 32n], ['promise', 6n << 32n], ['big', 7n << 32n], ['ratio', 8n << 32n]]);
+export const wrappers = new Map([['record', 4n << 32n], ['multiple', 5n << 32n], ['promise', 6n << 32n], ['big', 7n << 32n], ['ratio', 8n << 32n], ['rect', 9n << 32n]]);
 export const CHARACTER = 3n << 32n;
 export const characterNames = new Map<string, number>([
   ['alarm', 7], ['backspace', 8], ['delete', 127], ['escape', 27], ['newline', 10],
@@ -36,6 +36,17 @@ export function decode(value: bigint, memory?: DataView, preserveInexact = false
     }
     if (tag === TRUE) {
       const kind = x & ~0xffffffffn;
+      if (kind === wrappers.get('rect')) {
+        const parts = memory.getBigInt64(Number(x & 0xfffffff8n), true);
+        const base = Number(parts - PAIR);
+        const component = (offset: number) => {
+          const raw = memory!.getBigInt64(base + offset, true);
+          if ((raw & 7n) !== REAL) return show(read(raw));
+          return realText(memory!.getFloat64(Number(raw - REAL), true));
+        };
+        const a = component(0), b = component(WORD);
+        return a + (b === '1' ? '+' : b === '-1' ? '-' : /^[+-]/.test(b) ? b : '+' + b) + 'i';
+      }
       if (kind === wrappers.get('ratio')) {
         const parts = memory.getBigInt64(Number(x & 0xfffffff8n), true);
         const base = Number(parts - PAIR);
@@ -91,6 +102,14 @@ export function decode(value: bigint, memory?: DataView, preserveInexact = false
     return '(' + items.join(' ') + ')';
   }
   return read(value);
+}
+
+export function realText(value: number) {
+  if (Number.isNaN(value)) return '+nan.0';
+  if (!Number.isFinite(value)) return value < 0 ? '-inf.0' : '+inf.0';
+  if (Object.is(value, -0)) return '-0.0';
+  const [mantissa, exponent] = String(value).split('e');
+  return (mantissa.includes('.') ? mantissa : mantissa + '.0') + (exponent ? 'e' + exponent : '');
 }
 
 export function show(value: number | string | boolean) {

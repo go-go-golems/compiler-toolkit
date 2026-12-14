@@ -117,3 +117,114 @@ Start with `parser.ts`, `resolve.ts`, `components.ts` and `plan.ts` in that orde
 ### Technical details
 
 Values use bigint for program integers, strings for symbols and frozen objects for quoted text. This leaves number slots for variable references in bound code.
+
+## Step 3 — Maintain atomic changes across recursive components
+
+Commit `9e6290b` implements a database per plan consumer. The local Gate run passed the typecheck and both checks modes for the first functional slice.
+
+### Prompt Context
+
+See step 1. **Commit (code)** `9e6290b` — feat(datalog): maintain indexed fixed points through inserts and affected-component rebuilds.
+
+### What I did
+
+Introduced frozen rows and lazily maintained secondary indexes, one executor for all physical variants, a graph declaring policy and schema dependencies and a batch owner for input edits. Added source, planner and execution tests.
+
+### Why
+
+Build only selected indexes. Rebuild a whole affected strongly connected component on input loss to avoid retaining circular proofs. Publish net differences to downstream components only.
+
+### What worked
+
+`npm run -s gate -- test --here --base 037f749 --suites test/apps/datalog,typecheck/apps/datalog` passed on x64 tree `580c4d5274da8340`, five scheduled items. Both modes passed 15 tests. These include all subsets of the nine directed edges among three vertices, including self-loops. Each edge set was checked against BFS, two incremental join orders and a fresh instance for both linear and nonlinear rules.
+
+### What didn't work
+
+No local test failures. The narrowed x64 run excludes arm64. The coordinator will handle shared-host qualification.
+
+### What I learned
+
+The logical partition is independent of physical order. The old view can read the indexed current relation and exclude delta membership. Only the current and delta tables need storage.
+
+### What was tricky to build
+
+An external edge arriving after the prior fixed point must match old paths. The first pass through the component selects a pivot among external occurrences and reads previous internal rows. Subsequent rounds pivot on member occurrences against the new external state.
+
+### What warrants a second pair of eyes
+
+Review the distinction between mutation of the base set, immutable views for a round and activation of consumers after comparing prior and new sets.
+
+### What should be done in the future
+
+Publish the user guide and a runnable demonstration. Include further controls for work, dense data and separation between initial and incremental stages.
+
+### Code review instructions
+
+Read `apps/datalog/src/incremental.ts` at `#materialize`, then `execute.ts` at `evaluate` and `join`. See `test/incremental.test.ts` for the independent reachability oracle.
+
+### Technical details
+
+`report.rows` counts materialized tuples in all predicates after a batch. `report.peakLiveRows` includes old component rows while a deletion rebuild is pending. It excludes index references and shared frontier entries.
+
+## Step 4 — Exercise points-to analysis and measure incremental work
+
+I expanded the matrix of checks to include recursive allocation-site analysis, all six physical permutations of a three-way self join, dense recursion, multiple input deltas and snapshot ownership. The timing study measured both a favorable input and an inconclusive one.
+
+### Prompt Context
+
+See step 1. **Commit (code)** `fb51bcc` — bench(datalog): measure first materialization and updates across plan orders. **Commit (tests and guide)** `d9f2371` — test(datalog): verify points-to recursion, witness partitions and persistent snapshots.
+
+### What I did
+
+Added `test/analysis.test.ts`, the standalone `examples/paths.ts` and the package README. The coordinator linked `gate/86-datalog-timing.ts` and submitted `OUT=ttmp/2026/12/14/CTK-DATALOG-001--incremental-datalog/sources tools/bench/uu.sh ctk-datalog-001-v1`. Read `sources/ctk-datalog-001-v1.jsonl` for the exact work counters and measurements.
+
+### Why
+
+The points-to program contains a dependence cycle through loads and stores. Deleting the source allocation must remove field and alias conclusions even where a cyclic proof remains. A dense relation distinguishes duplicate derivations from repeated processing of one witness.
+
+### What worked
+
+`npm run -s gate -- test --here --base 037f749 --suites test/apps/datalog,typecheck/apps/datalog` passed on x64 tree `414806437f076411` with 20 cases in each checks mode and a passing typecheck. `sources/gate-2.txt` contains the verdict. Timed request r6787 on uu tree `0eb6fba484e11031` passed. The runner checked result cardinality for every phase. Dense insertion used 272 probes with indexed order and 17 with the delta-first score, visiting 289 and 34 candidates respectively. Both added 16 distinct tuples.
+
+### What didn't work
+
+No failed tests or timed jobs. The chain timings have large spreads, including 588% on indexed insertion. They do not establish a speed improvement. The recursive variants exercised here use a local Datalog executor. No native code emitter was involved.
+
+### What I learned
+
+A source-order tie led to scanning existing paths when a single new edge arrived. A user-supplied score can change the order without changing delta semantics. On the chain this reduced insertion probes from 136 to 17 but introduced an index build over existing paths. Preserve both policies and the original default.
+
+### What was tricky to build
+
+Time boundaries exclude plan compilation and result validation. Each program first runs through a warm-up. Rotating three policies through all three positions gives one observation at each position. The four-vertex example yields sixteen subsets, so a vertex per subset scales the chain to sixteen vertices. The dense comparison uses the same vertices with all non-reflexive edges.
+
+### What warrants a second pair of eyes
+
+Do not generalize these small measurements. Timing evidence uses the throughput server version named in `sources/timing.log`. The spread metric is (max minus min) divided by median from `tools/bench/stats.ts`.
+
+### What should be done in the future
+
+Review shared-host qualification with the coordinator. Investigate maintenance of very large components with frequent deletions only when a workload requires it.
+
+### Code review instructions
+
+Run the narrowed command from step 3 on an otherwise unlinked checkout. For timings, link the Datalog ticket gate alone, repeat the command above with a fresh label, then unlink. Check `test/analysis.test.ts` for the six physical orderings and the 80 tuple attempts on the dense four-vertex input.
+
+### Technical details
+
+All entries below are median milliseconds. A batch inserts an edge from vertex 15 to a new vertex 16 and the deletion removes that edge.
+
+| Input | Order | Open | Insert | Delete |
+| --- | --- | ---: | ---: | ---: |
+| Chain | Source | 0.3224 | 0.1237 | 0.3251 |
+| Chain | Indexed | 0.3648 | 0.2690 | 0.4725 |
+| Chain | Delta first | 0.4025 | 0.2458 | 0.5426 |
+| Dense | Source | 2.1952 | 0.1492 | 2.2258 |
+| Dense | Indexed | 2.0062 | 0.1492 | 2.2324 |
+| Dense | Delta first | 2.1396 | 0.1103 | 2.1970 |
+
+Dense initial materialization attempted 4,080 heads and inserted 256 rows with 496 total live rows. After insertion it retained 513 rows. Deletion's peak was 768 while the old component remained available for the difference. The chain attempted and inserted 120 initial path rows and restored its original 135 total rows after deletion.
+
+### Delivery note
+
+`git diff --cached --check -- ttmp/2026/12/14/CTK-DATALOG-001--incremental-datalog` identified `ctk-datalog-001-v1.state.txt:3: trailing whitespace.` I removed the trailing space at the end of the generated CPU utilization line. The measurements are unchanged. The ticket and workspace README relative links passed a local path check. `docmgr doctor --ticket CTK-DATALOG-001 --stale-after 30` reported all checks passed.

@@ -9,6 +9,14 @@ DocType: index
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/datalog/src/execute.ts
+      Note: Shared recursive evaluator
+    - Path: repo://apps/datalog/src/incremental.ts
+      Note: Net edits and component scheduling
+    - Path: repo://apps/datalog/src/plan.ts
+      Note: Physical plans with disjoint logical pivots
+    - Path: repo://apps/datalog/test/incremental.test.ts
+      Note: Exhaustive graph comparisons
     - Path: repo://apps/minikanren/src/tables.ts
       Note: Implementation boundary discussed in the guide
     - Path: repo://apps/query/src/dpccp.ts
@@ -18,10 +26,10 @@ RelatedFiles:
     - Path: repo://packages/toolkit/src/std/graph.ts
       Note: Implementation boundary discussed in the guide
 ExternalSources: []
-Summary: "Compile recursive rules and maintain their results."
+Summary: Compile recursive rules and maintain their results.
 LastUpdated: 2026-12-14T18:04:00.003503905-05:00
-WhatFor: "Plan and review the implementation."
-WhenToUse: "During design, implementation and qualification."
+WhatFor: Plan and review the implementation.
+WhenToUse: During design, implementation and qualification.
 ---
 
 # Incremental Datalog
@@ -30,7 +38,14 @@ WhenToUse: "During design, implementation and qualification."
 
 ## Baseline
 
-The guide targets merged main `a2ec1af`. Implementation and qualification remain open. The chain model needed six indexed probes instead of fourteen. Deletions require attention to cyclic self-support.
+The guide targets merged main `a2ec1af`. Implementation landed in the private [Datalog workspace](../../../../../apps/datalog/README.md). Local x64 Gate checks and the uu timing study passed. Shared-host integration is tracked by the coordinator. The chain model needed six indexed probes instead of fourteen. Deletions require attention to cyclic self-support.
+
+## Implementation and verification
+
+- [Implementation diary](log/02-implementation-diary.md) with commits, design decisions and timings
+- [Local x64 verdict](sources/gate-2.txt) for the typecheck and 20 tests in each checks mode
+- [Timing request r6787](sources/timing.log), [per-round measurements](sources/ctk-datalog-001-v1.jsonl) and [timing harness](scripts/measure.mjs)
+- [Parser](../../../../../apps/datalog/src/parser.ts), [join planning](../../../../../apps/datalog/src/plan.ts), [recursive executor](../../../../../apps/datalog/src/execute.ts) and [database](../../../../../apps/datalog/src/incremental.ts)
 
 ## Evidence
 

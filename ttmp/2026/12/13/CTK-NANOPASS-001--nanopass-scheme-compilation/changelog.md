@@ -16,3 +16,7 @@ r5597 passed the Scheme tests on uu and bling, 80 per mode, along with typecheck
 ## 2026-12-13
 
 5fe6d7b added all 27 triples of ordered effects, escaping sibling closures and continuation re-entry. The expected Scheme count increases to 83 per mode. The parent owns the updated Gate verification.
+
+## 2026-12-13
+
+Integrated x64 Gate passed 83 tests per mode. Timing job j5654 verified four full Chibi runs. The two pairs showed opposite compile differences under measured interference. Raw intervals and the CPU record are linked in the index.

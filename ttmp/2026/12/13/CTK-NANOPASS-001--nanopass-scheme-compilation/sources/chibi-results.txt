@@ -80,3 +80,9 @@ PASS  test ctk-repro/nanopass (r5597) on tree 6ed9ad87ba8c37f1 after 23:34: 25 i
 pass  test/apps/scheme @x64                uu        checks-off 80, checks-on 80
 pass  test/apps/scheme @arm64              bling     checks-off 80, checks-on 80
 pass  typecheck/apps/scheme @x64           uu        ok 1
+
+Integrated local Gate --here test r1, x64, with 5fe6d7b
+npm run -s gate -- test --here --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme
+PASS  test ctk-repro/integration (r1) on tree 053911d93f0bb04b after 4:33: 13 items, 13 run, 0 shared, 0 already proven
+pass  test/apps/scheme @x64                laptop    checks-off 83, checks-on 83
+pass  typecheck/apps/scheme @x64           laptop    ok 1

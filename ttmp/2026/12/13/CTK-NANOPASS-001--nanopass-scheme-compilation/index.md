@@ -45,13 +45,28 @@ Three grammatical restrictions are applied in order. Removing nested sequences d
 
 ## Where the current evidence stops
 
-Three additional tests in `5fe6d7b` raise the expected suite count to 83 per mode. The first builds a single closed program containing all 27 combinations of three argument positions with three operations per position. Each position can read a shared cell, change it while replacing the callee or increment it through a closure. A host state model predicts every returned argument and the final value. The other tests retain an escaping closure across updates to an independent activation and resume a continuation twice in the middle of an argument list. The r5597 count above predates these tests.
+Three additional tests in `5fe6d7b` raise the expected suite count to 83 per mode. The first builds a single closed program containing all 27 combinations of three argument positions with three operations per position. Each position can read a shared cell, change it while replacing the callee or increment it through a closure. A host state model predicts every returned argument and the final value. The other tests retain an escaping closure across updates to an independent activation and resume a continuation twice in the middle of an argument list. The r5597 count above predates these tests. A subsequent local x64 Gate run on integrated tree `053911d93f0bb04b` passed all 83 tests in both modes and the typecheck.
 
 Three deliberate limits matter for interpreting the results.
 
 - **Grammar checks.** Each stage retains the existing Core union. The verifier checks lexical identity, scope and stage grammar at pass boundaries. It cannot prove that a pass preserves meaning or ensure that later code never mutates a checked tree.
 - **Execution coverage.** The full pinned corpus runs through Mid on both host architectures. Both routes share the same reader, expander, lowerer and host. Existing independent reference outcomes and explicit expected results can expose many errors, but the comparison cannot cover all programs. Separate runs of the experimental route through Wasm and native code generation would test further assumptions.
 - **Cost.** Expression occurrences, bindings and Mid values quantify structural changes. The final linear memory capacity does not measure peak compiler memory. A memory profile and more timed samples are needed for large workload or performance claims.
+
+## Observed cost on uu
+
+Gate timing request r5653 ran job j5654 on x64 CPU 15 with Node v24.18.0. The timed command lasted 83 seconds. The full Gate request took 52:07 including scheduling. The label `bd4c984+` identifies the compiler and tests plus working tree changes to ticket material, with Gate tree `8ec93cc969c9c614`. The following table rounds the [raw measurements](sources/scheme-np-bd4c984.jsonl) to 0.1 ms.
+
+| Pair | Order | Route | Compile to Mid (ms) | Invoke with observation (ms) |
+|---|---|---|---:|---:|
+| 1 | first | Direct | 2,586.6 | 16,927.2 |
+| 1 | second | Nanopass | 3,310.6 | 16,540.9 |
+| 2 | first | Nanopass | 2,938.0 | 15,415.6 |
+| 2 | second | Direct | 3,183.0 | 19,040.3 |
+
+Each sample used a fresh Node process. The first interval includes reading Scheme source text into forms, expansion, any optional passes and Mid generation. The second includes invoking `main` and immediately judging every observation. Process launch, loading the fixture from disk, instantiating the VM and collecting stage counts are outside both intervals. All four runs verified all 1,240 observations.
+
+Subtracting the direct interval from its paired Nanopass interval gives +724.0 ms then −245.0 ms for compilation. Execution with observation changed by −386.3 ms and −3,624.7 ms. The [calibration record](sources/scheme-np-bd4c984.state.txt) shows a clock change from 3,796 to 3,759 MHz and 3.5–10.4 percent activity on the other logical CPUs in the same L3 group. Twelve cores of other work were charged on uu. The direction of the compile difference changed between pairs. Two samples per route under these conditions leave the speed effect unresolved, even though both observed execution intervals favored the checked route.
 
 ## Repeating the measurement on uu
 

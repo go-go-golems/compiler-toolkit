@@ -372,3 +372,74 @@ Review the three tests after the full Chibi test in `apps/scheme/test/nanopass.t
 ### Technical details
 
 The 27 cases run in one closed Scheme program to avoid 27 compiler startups per route. The integrated Gate trial will supply the runtime outcomes. The separate timing request uses only the unchanged Chibi fixture.
+
+## Step 8 — Confirm the expanded gate count
+
+The coordinator ran the expanded Scheme suite on the integrated tree. All 13 selected items ran and passed in 4:33 on local x64.
+
+### Prompt Context
+
+See the follow-up requests quoted in Step 7. My scope was the Scheme tests while the coordinator maintained the integrated Gate threshold.
+
+### Evidence and commits
+
+- `08b2f4f` recorded the three additional tests and their evidence limits.
+- `npm run -s gate -- test --here --base 532e962 --suites test/apps/scheme,typecheck/apps/scheme` on `053911d93f0bb04b` passed 83 tests with checks off and 83 with checks on, plus typechecking. I extracted the summary from `/tmp/ctk-repro-integration-test-effects.txt` into `sources/chibi-results.txt`.
+
+### Noteworthy decisions or failures
+
+The coordinator’s integrated checkpoint is r5676. `npm run -s gate -- log r5676 test/apps/scheme@arm64 --tail 400` did not yield a final batch log at this stage. The timing request was still queued at 43.7 minutes despite the scheduler reporting a reservation.
+
+### Remaining requirements and next action
+
+Record the measurements when the timing client returns. The coordinator tracks remote integrated results in the parent ticket.
+
+## Step 9 — Separate source-to-Mid time from observed execution
+
+Request r5653 completed after 52:07, including the queue. The timed command ran for 83 seconds on CPU 15. Both compiler routes matched all observations in both pairs.
+
+### Prompt Context
+
+See Steps 1 and 7. The calibrated comparison makes it possible to distinguish the structural cost of the stages from elapsed compilation and execution time.
+
+### What I did
+
+- Linked `npm run -s gate -- link "$T/gate"`, submitted `OUT="$T/sources" tools/bench/uu.sh scheme-np-bd4c984` and verified that `npm run -s gate -- unlink` removed the worktree configuration.
+- Stored the raw data in `sources/scheme-np-bd4c984.jsonl` and the calibration in `sources/scheme-np-bd4c984.state.txt`. Removed trailing whitespace in the state file for `git diff --check`.
+- Updated the index with a table in acquisition order and the execution assumptions.
+
+### Why
+
+Each pair places a different implementation first. Two pairs are the smallest arrangement that balances order for both routes. Independent processes prevent one route from inheriting runtime warmup from the other.
+
+### What worked
+
+All four observations reported 1,240 events, 4,927 procedures, 173,798 Mid values and 8,388,608 bytes of final linear memory capacity. Both experimental runs reproduced the complete stage counts from r5597.
+
+### What didn't work
+
+The timings did not resolve a stable cost. The Nanopass compilation interval exceeded the direct interval by 724.0 ms in the first pair and was 245.0 ms shorter in the second. The observed execution intervals were 386.3 and 3,624.7 ms shorter respectively. Two pairs do not establish a reliable speed change.
+
+### What I learned
+
+The clock probe recorded 3,796 MHz before and 3,759 MHz after the run. Other logical CPUs sharing the L3 were 3.5–10.4 percent busy. The 12 charged cores of other jobs and measured interference are material to interpreting the intervals.
+
+### What was tricky to build
+
+The observer is part of the invocation. If the reference checks were moved outside the interval, values referring to mutable memory could be decoded differently. Keeping immediate decoding preserves exactly the existing reference comparison.
+
+### What warrants a second pair of eyes
+
+The observed execution measurements include reference comparisons. They cannot isolate VM execution or imply that more intermediate expressions necessarily speed up or slow down the program.
+
+### What should be done in the future
+
+For a performance decision, repeat on several independent reservations with less measured interference, compare distributions and record peak compiler memory.
+
+### Code review instructions
+
+Compare `scripts/02-measure.sh` and `scripts/03-measure.mjs` with the four JSON records. The calibration file uses the same stem. See the index for the interval boundaries.
+
+### Technical details
+
+Gate tree `8ec93cc969c9c614`, configuration `4bff205c7090`, timing job j5654, Node v24.18.0. The label `bd4c984+` predates the later adversarial tests. The timed compiler and whole-file reference harness are unchanged.

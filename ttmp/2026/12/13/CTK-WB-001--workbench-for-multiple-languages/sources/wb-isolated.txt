@@ -1,0 +1,28 @@
+.gate.d/47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts
+.gate.d/51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts
+.gate.d/52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts
+.gate.d/57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-refactor/03-api-workbench for ctk-pr-stack.Pb8wsopg on tree 23e033d8f73983b5 (HEAD 9fbd6b1): 5 demands, 5 items before listing
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    browser/js                          x64
+  --suites leaves out test/apps/gb, test/apps/js, test/apps/query, test/apps/tensor, test/apps/typed, test/packages/backend, and 2 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-refactor/03-api-workbench: 31 items, expected about 6 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 1.0 s
+[1:00] r1: 0 of 31 items have an outcome; about 5 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 19 of 31 items have an outcome; about 4 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 19 of 31 items have an outcome; about 3 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-refactor/03-api-workbench (r1) on tree 23e033d8f73983b5 after 3:07: 31 items, 31 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/workbench,typecheck/apps/workbench,typecheck/packages/workbench,test/packages/workbench,browser/js: part of test's plan
+  (judged by the expectations it was submitted with, config 50af803bbfe0; this checkout is tree 821ff14ed7a77ca6)
+pass  test/packages/workbench @x64         laptop    checks-off 28, checks-on 28
+pass  test/apps/workbench @x64             laptop    checks-off 44, checks-on 44
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  browser/js @x64                      laptop    ok 1
+exit=0

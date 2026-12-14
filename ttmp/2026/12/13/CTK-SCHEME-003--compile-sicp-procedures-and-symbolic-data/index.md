@@ -1,7 +1,7 @@
 ---
 Title: Compile SICP procedures and symbolic data
 Ticket: CTK-SCHEME-003
-Status: active
+Status: complete
 Topics:
     - tooling
     - testing
@@ -10,8 +10,8 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Extend the lexical Scheme frontend to compile programs from all five chapters of SICP."
-LastUpdated: 2026-12-13T18:45:20.837113861-05:00
+Summary: Extend the lexical Scheme frontend to compile programs from all five chapters of SICP.
+LastUpdated: 2026-12-13T20:48:20.344280966-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

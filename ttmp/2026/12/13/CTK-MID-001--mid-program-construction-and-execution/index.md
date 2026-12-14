@@ -1,7 +1,7 @@
 ---
 Title: Mid program construction and execution
 Ticket: CTK-MID-001
-Status: active
+Status: complete
 Topics:
     - backend
     - tooling
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Give compilers one Mid program artifact and move common execution services out of the Wasm frontend."
-LastUpdated: 2026-12-13T10:32:20.381578886-05:00
-WhatFor: "Give compilers one Mid program artifact and move common execution services out of the Wasm frontend."
-WhenToUse: "Follow one imported function and one exported function from RuntimeModule.finish through removeDeadFunctions and compileNative."
+Summary: Give compilers one Mid program artifact and move common execution services out of the Wasm frontend.
+LastUpdated: 2026-12-13T21:20:19.292242327-05:00
+WhatFor: Give compilers one Mid program artifact and move common execution services out of the Wasm frontend.
+WhenToUse: Follow one imported function and one exported function from RuntimeModule.finish through removeDeadFunctions and compileNative.
 ---
 
 # Mid program construction and execution

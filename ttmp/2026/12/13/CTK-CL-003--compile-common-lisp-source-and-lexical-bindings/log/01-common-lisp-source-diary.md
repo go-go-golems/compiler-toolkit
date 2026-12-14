@@ -214,3 +214,51 @@ Compare the opening example of reference/01-compiling-common-lisp-source-and-pre
 ### Technical details
 
 The distributed test uses tmux session ctk-cl3-native for r5533. The final checkpoint is ctk-cl3-checkpoint for r5541. The coordinator owns PR publication and the vault push.
+
+## Step 5. Verify the final native checkpoint
+
+The implementation at c4b7ee2 landed in #105. This closes the handoff left by step 4.
+
+### Prompt Context
+
+“how is common lisp coming along?” and “what do we use for coverage?”
+
+### What I did
+
+Attached the completed r5541 receipt and compared the original-source comparison record to the published coverage description.
+
+### Why
+
+Source comparisons and compiler regression tests answer different questions. Counting the earlier translations again would inflate coverage.
+
+### What worked
+
+Checkpoint r5541 passed all 13 items. x64 and arm64 each passed 62 tests with checks off and on. The source job recorded 127 matches including the 24 earlier translations.
+
+### What didn't work
+
+No new discrepancy. The ANSI input is an explicit selection from 265 top-level forms read in the selected files.
+
+### What I learned
+
+The larger registry contains 21,829 names. The selection represents about 0.58% of registered names.
+
+### What was tricky to build
+
+Registering generated tests and reading literal deftest forms produce different counts.
+
+### What warrants a second pair of eyes
+
+Review the remaining unattempted names before claiming any percentage of language features.
+
+### What should be done in the future
+
+Track full-registry classification under CTK-COVERAGE-001.
+
+### Code review instructions
+
+Compare sources/checkpoint.txt and sources/ansi-output.txt to scripts/01-ansi.mjs. The project report was pushed to go-go-parc at 17d17d2.
+
+### Technical details
+
+`git diff --stat c4b7ee2..origin/main -- apps/common-lisp` was empty. Checkpoint tree cc37b5f441bc49cb includes the submitted changes.

@@ -1,7 +1,7 @@
 ---
 Title: JavaScript frontend and host execution
 Ticket: CTK-JS-RESTRUCTURE-001
-Status: active
+Status: complete
 Topics:
     - js
 DocType: index
@@ -9,10 +9,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Split source generation, listing recovery and host execution while maintaining one bytecode program contract."
-LastUpdated: 2026-12-13T10:32:08.708159058-05:00
-WhatFor: "Split source generation, listing recovery and host execution while maintaining one bytecode program contract."
-WhenToUse: "Begin at compileTree, FunctionGenerator and translateFunction. Agree on function identity and refusal reporting with item 03."
+Summary: Split source generation, listing recovery and host execution while maintaining one bytecode program contract.
+LastUpdated: 2026-12-13T21:20:09.497950794-05:00
+WhatFor: Split source generation, listing recovery and host execution while maintaining one bytecode program contract.
+WhenToUse: Begin at compileTree, FunctionGenerator and translateFunction. Agree on function identity and refusal reporting with item 03.
 ---
 
 # JavaScript frontend and host execution

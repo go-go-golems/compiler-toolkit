@@ -1,0 +1,84 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-emission.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-001--javascript-frontend-and-host-execution/gate/54-emission.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 61-program.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/61-program.ts, 62-hosts.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/62-hosts.ts, 62-rtq.local.ts -> ttmp/2026/12/13/CTK-RTQ-001--runtime-language-separation/gate/62-rtq.ts, 73-jvm.ts, 90-events.ts (6 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-refactor/landing-notes for ctk-landing-notes on tree dc4eb52a2fdb24f4 (HEAD 66c4e31 + changes): 19 demands, 19 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/mid                   x64
+  required    test/apps/elixir                    x64
+  required    test/apps/typed                     x64
+  required    test/packages/workbench             x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/typed                x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    js/emission                         x64
+  required    js/flow                             x64
+  required    js/link                             x64
+  required    definitions/session                 x64
+  required    task/program-js                     x64
+  required    task/hosts                          x64
+  required    rtq/terms                           x64
+  required    rtq/bindings                        x64
+  required    rtq/sources                         x64
+  required    rtq/collector                       x64
+  --suites leaves out qjs/corpus, test/apps/c, test/apps/common-lisp, test/apps/gb, test/apps/js, test/apps/jvm, and 13 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (test/packages/run, test/apps/elixir)
+submitted r1: test ctk-refactor/landing-notes: 73 items, expected about 6 min (configured times: no run of these suites measured yet)
+  listed 5 of 5 suites' items on laptop in 1.1 s
+[1:00] r1: 3 of 73 items have an outcome; 3 jobs running, 13 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 4 of 73 items have an outcome; 3 jobs running, 12 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 6 of 73 items have an outcome; 3 jobs running, 10 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 6 of 73 items have an outcome; 3 jobs running, 10 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 7 of 73 items have an outcome; 3 jobs running, 9 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[6:00] r1: 7 of 73 items have an outcome; 3 jobs running, 9 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[7:00] r1: 7 of 73 items have an outcome; 3 jobs running, 9 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[8:00] r1: 7 of 73 items have an outcome; 3 jobs running, 9 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[9:00] r1: 7 of 73 items have an outcome; 3 jobs running, 9 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[10:00] r1: 7 of 73 items have an outcome; 2 jobs running, 9 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[11:00] r1: 8 of 73 items have an outcome; 3 jobs running, 8 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[12:00] r1: 8 of 73 items have an outcome; 3 jobs running, 8 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[13:00] r1: 34 of 73 items have an outcome; 3 jobs running, 6 queued, 8 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[14:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[15:00] r1: 70 of 73 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[16:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[17:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[18:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[19:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[20:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[21:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[22:00] r1: 70 of 73 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[23:00] r1: 71 of 73 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[24:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[25:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[26:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[27:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[28:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[29:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[30:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[31:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[32:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[33:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[34:00] r1: 72 of 73 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-refactor/landing-notes (r1) on tree dc4eb52a2fdb24f4 after 34:50: 73 items, 73 run, 0 shared, 0 already proven
+  narrowed to --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config 4d9fa579286a; this checkout is tree a5c0eac8aefc83e8)
+pass  test/packages/run @x64               laptop    checks-off 5, checks-on 5
+pass  test/packages/mid @x64               laptop    checks-off 93, checks-on 93
+pass  test/apps/elixir @x64                laptop    checks-off 26, checks-on 26
+pass  test/apps/typed @x64                 laptop    checks-off 35
+pass  test/packages/workbench @x64         laptop    checks-off 28, checks-on 28
+pass  typecheck/apps/elixir @x64           laptop    ok 1
+pass  typecheck/apps/typed @x64            laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  js/emission @x64                     laptop    checks-off 32, checks-on 32
+pass  js/flow @x64                         laptop    checks-off 24, checks-on 24
+pass  js/link @x64                         laptop    checks-off 21, checks-on 21
+pass  definitions/session @x64             laptop    checks-off 2, checks-on 2
+pass  task/program-js @x64                 laptop    checks-off 35, checks-on 35
+pass  task/hosts @x64                      laptop    ok 1
+pass  rtq/terms @x64                       laptop    ok 1
+pass  rtq/bindings @x64                    laptop    checks-off 2, checks-on 2
+pass  rtq/sources @x64                     laptop    checks-off 23, checks-on 22 (1 skipped)
+pass  rtq/collector @x64                   laptop    checks-off 68, checks-on 68
+exit=0

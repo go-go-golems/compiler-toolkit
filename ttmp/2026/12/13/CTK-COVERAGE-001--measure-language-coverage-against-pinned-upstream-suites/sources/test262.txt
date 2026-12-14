@@ -1,0 +1,2 @@
+gate: 76-test262.local.ts: suite js/inventory: `timeout` is required
+exit=2

@@ -323,3 +323,51 @@ Compare the source suite definition against MID_SKIP and the receipts in sources
 ### Technical details
 
 The representation comparison landed in 82d5fd8. Remote checkpoint r5162 selected the run, backend, JS and Wasm workspaces, type checks and stress/js-gc. Its tree predates the new language frontend implementations.
+
+## Step 8. Verify the runtime boundary under collection
+
+The implementation is merged. This entry records the final scoped review on the integrated code at 5490a1b and distinguishes the older distributed results.
+
+### Prompt Context
+
+Complete consolidation and keep the implementation record with the ticket.
+
+### What I did
+
+Compare the marked live reference and the unmarked control in the representation experiment. Review the collector hooks and the separate Elixir runtime.
+
+### Why
+
+Confirm that the boundary still works after the native instance and tail-transfer work.
+
+### What worked
+
+The term probe passed. Bindings passed twice per mode, collector tests passed 68 per mode, and source tests passed 23 and 22 with one deliberate skip. r5162 completed 656 items including 126 GC stress tests per host.
+
+### What didn't work
+
+The first job limit interrupted js/link, rtq/sources and rtq/collector. The scheduler retried all three successfully. The separate r5385 checkpoint failed in test/apps/c, jvm/jtreg and jvm/openjdk. Its JS rows are individually green.
+
+### What I learned
+
+Separate suites report separate observations. The earlier two-host JS receipts predate the host move.
+
+### What was tricky to build
+
+An old timeout does not establish a failure of any individual outstanding case. r5572 tracks the full x64 JS suite on the merged implementation.
+
+### What warrants a second pair of eyes
+
+A new runtime must identify references across allocating calls. Keep term layouts local until another runtime needs the same representation.
+
+### What should be done in the future
+
+Record the outstanding distributed outcomes in CTK-ROADMAP-001.
+
+### Code review instructions
+
+Read the integration review at commit 0c16328 alongside the new handoffs.txt and public-api.txt receipts in the roadmap sources.
+
+### Technical details
+
+Local test requests with base 1aa481b passed 73/73 on dc4eb52a2fdb24f4 and 60/60 on 7ab023d98d833f0e. The parent diary records both selections.

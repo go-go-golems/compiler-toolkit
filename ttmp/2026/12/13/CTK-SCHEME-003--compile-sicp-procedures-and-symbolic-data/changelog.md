@@ -11,3 +11,7 @@ Compile Scheme data, mixed arithmetic, streams and generated instructions. The a
 ### Related Files
 
 - /tmp/ctk-sicp/apps/scheme/test/engines.test.ts — Repeat execution on both generated targets
+
+## 2026-12-13
+
+Compiled SICP procedures and templates. See the companion CTK-SICP-001 checkpoint and the project report in go-go-parc at e4bf727.

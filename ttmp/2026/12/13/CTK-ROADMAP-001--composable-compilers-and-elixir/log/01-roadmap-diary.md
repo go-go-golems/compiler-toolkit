@@ -522,3 +522,189 @@ The client sessions retain their own compiler snapshots. The gate request identi
 `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base bbaa365 --suites jvm/openjdk,jvm/jtreg,test/apps/jvm,typecheck/apps/jvm,test/packages/jvm,typecheck/packages/jvm,test/tools/gate,typecheck/tools/gate,test/apps/elixir,typecheck/apps/elixir` passed [49 of 49 items](../sources/review-final.txt) on x64. Gate units passed 279 with 5 skips. Both JVM checks, all three language workspaces in both modes, and the corresponding typechecks passed. The [live Elixir result](../../CTK-ELIXIR-002--native-elixir-compilation/sources/review-closures.txt) independently compared BEAM and Ex.
 
 The JVM changes were committed as `2b14d50`. The remaining changes in this checkpoint are the Elixir capture and dispatch corrections and the shared evidence.
+
+### Checkpoint heads and prior results
+
+The Elixir review fix landed locally as `b71f4bc`. I cherry-picked `2b14d50` and `b71f4bc` into the surviving language branch as `f8a04eb` and `e366ad4`. `git diff --exit-code b71f4bc -- ':!ttmp'` printed no differences there. `git push origin ctk-refactor/11-coverage` advanced #102. The [plan](../sources/pr102-plan.txt) includes both JVM suites with the ticket links removed. I submitted `npm run -s gate -- checkpoint --no-supersede --base 95e1bf4` as r5385 against tree 07bdb9d43c3ef4ba.
+
+| PR | Head | Checkpoint | Submitted tree |
+|---|---|---|---|
+| #92 | e4b7000305 | r5182 | 24f9ca9859b563c3 |
+| #93 | 90e3795415 | r5175 | 34af6831f9f4a0a0 |
+| #94 | 047cf46e00 | r5224 | e6c789c6e9f0071a |
+| #96 | afb2a923bc | r5287 | 8c6dd722c00cc237 |
+| #97 | 95e1bf4f71 | r5339 | 6f61bba57579236d |
+| #102 | e366ad44e0 | r5385 | 07bdb9d43c3ef4ba |
+
+All six compiler checkpoints and the GitHub workspace jobs were still running at this check. The firmware jobs passed. The earlier r5020 on 94b68f2 plus changes finished with 1,092 of 1,096 passing. Both architectures in both modes failed numbers-types.test.ts on the old snapshot. `git diff 94b68f2 ctk-refactor/02-js-compiler -- apps/js/test/numbers-types.test.ts` confirms the later mixed BigInt caller fix is present on the active head. I retained the [earlier failure receipt](../../CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/sources/js-optimizer-checkpoint.txt).
+
+I committed the coverage and correctness addenda for Elixir, Mid, Scheme, CL, JVM and eBPF in go-go-parc. `git push origin HEAD:main` and `git ls-remote origin refs/heads/main` confirmed `7a098209bda1aec20c62c0723e5cf5a4014a5c19`. The unrelated vault files remain untouched.
+
+## Step 12. Merge all six reviews on the explicit optimistic instruction
+
+> merge optimistically, since those will all run again anyway, and we want to move on.
+
+I checked each PR head against its submitted commit and changed each remaining child’s base to main after its predecessor landed. I used GitHub’s normal merge operation with the expected head SHA. The instruction above superseded waiting for the active checkpoints. I left the gate clients running. No gate or CI result is inferred from a successful merge.
+
+| Review | Commit on main |
+|---|---|
+| [#92](https://github.com/go-go-golems/compiler-toolkit/pull/92) | `8727b664a15e2be77a857d524d69a8209d3f67f7` |
+| [#93](https://github.com/go-go-golems/compiler-toolkit/pull/93) | `29672cfb754e6ea453a2ea14032c1403bcc30c64` |
+| [#94](https://github.com/go-go-golems/compiler-toolkit/pull/94) | `6b9c87734bffbf2e60b842c59d1566bfd787c5ef` |
+| [#96](https://github.com/go-go-golems/compiler-toolkit/pull/96) | `53ad03d0379bb8e06579877e2eeae80e93f65c48` |
+| [#97](https://github.com/go-go-golems/compiler-toolkit/pull/97) | `9936680ebd96139d0a986579095c79129b398b38` |
+| [#102](https://github.com/go-go-golems/compiler-toolkit/pull/102) | `f5dfe78036c04fd1433ab014996f08fc3d7f0a87` |
+
+`git fetch origin main` returned `f5dfe78036c04fd1433ab014996f08fc3d7f0a87`. I ran `git merge-base --is-ancestor` for all six submitted heads against origin/main. All succeeded. `git rev-parse 'origin/main^{tree}' 'e366ad4^{tree}'` printed `07bdb9d43c3ef4bab780876f2e0d2bd31cdcfdba` twice. This is also the tree submitted as r5385. [The post-merge GitHub run](https://github.com/go-go-golems/compiler-toolkit/actions/runs/49178461216) was queued at verification time. The change was merged before validation finished.
+
+The local integration history reached `764ab7a` via separate commits from the review stack. `git diff --shortstat origin/main HEAD -- ':!ttmp'` showed no tracked changes outside the ticket tree. I retained the original history under `ctk-refactor/integration-history` and based the local landing notes on the merged main tree. This keeps the earlier receipts accessible without bringing the duplicate implementation commits into future changes. The untracked native Elixir files and unrelated work remain in the checkout.
+
+## Step 13. Run the native Elixir and SICP systems, then merge the language updates
+
+The implementation continued on f5dfe78. The latest integrated tree is 0a52d74. This integration log records the shared evidence and the user’s change of priority.
+
+### Prompt Context
+
+“are you working on other thingsin parallel too?”
+
+“start scheme + lisp in parallel, might as well. in fact scheme would be cool to be serious about it, i would like to compile SICP with this”
+
+“is there a specification / validation suite to cover scheme spec coverage”
+
+### What I did
+
+Split Scheme and Common Lisp into separate branches with their own agents. I selected the [textbook inputs](../../CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/index.md), wrote the driver, verified source hashes, ran Guile comparisons and checked the Chibi denominator. Merged Elixir #104 (1a6f87b), Common Lisp #105 (b4ec399), the JVM and C verification repairs #106 (5adf90f) and Scheme #107 (0a52d74).
+
+### Why
+
+Broader program tests must coexist with a specification suite. Only a fraction of R7RS is exercised by the textbook.
+
+### What worked
+
+All 55 SICP programs agreed with Guile via Mid, Wasm and native x64. This includes both evaluators and the compiler generating a factorial program which the register simulator executed. Scheme passed 47 in each mode. 127 original ANSI expressions agreed with SBCL. The two groups of project reports were committed and pushed in go-go-parc as 17d17d2 and e4bf727.
+
+### What didn't work
+
+The shared clients printed `gate: the connection closed`. `npm run -s gate -- explain r5466` confirmed the request was still live. Reattached nine tmux clients with `npm run -s gate -- wait ID`. The repaired failures are described in the JVM and Mid logs. In the Scheme worktree `npm run -s gate -- plan checkpoint --base 5adf90f` failed with `unable to create temporary file: Read-only file system` until allowed to write Git objects. `git -C /tmp/ctk-landing-notes rebase origin/main` reported a content conflict in CTK-MID-001/log/01-design-diary.md. Kept both verification entries in 6e2803a.
+
+### What I learned
+
+The Chibi selection reproduces exactly from the full file with SHA-256 1d712e27d81f7a04c2efefb004d786db512c4855bc6028100990501564810be5. It covers 27 out of 986 plain sites, with 347 reviewed. Counts of specialized test forms are separate.
+
+### What was tricky to build
+
+The SICP publisher sources contain different versions of procedure definitions. The selected evaluator must bind the original host apply before defining its own apply. A chapter-wide load would also enter interactive loops.
+
+### What warrants a second pair of eyes
+
+Native AArch64 results remain pending. Do not infer a full-language pass from selected programs or treat a disconnected client as a failed test.
+
+### What should be done in the future
+
+Check r5551 for Scheme, r5541 for Common Lisp, r5538 and r5544 for repairs, and r5466 for the broader compiler tree. Earlier unrelated checkpoints still have their own clients.
+
+### Code review instructions
+
+See the final local Scheme [receipt](../../CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/sources/final.txt), the chapter counts in final.jsonl and the [Elixir timings](../../CTK-ELIXIR-002--native-elixir-compilation/sources/ctk-elixir1.jsonl).
+
+### Technical details
+
+`npm run -s gate -- checkpoint --base 5adf90f --suites test/apps/scheme,typecheck/apps/scheme,test/tools/gate,typecheck/tools/gate --no-supersede` submitted 51 items in r5551. The branch changes only the Scheme workspace, gate configuration and ticket evidence.
+
+## Step 14. Audit the merged clients and separate missing evidence from failed assertions
+
+Merged 5490a1b into the isolated integration worktree at 66c4e31. Commit f7db2f0 records the Lisp and Scheme handoffs.
+
+### Prompt Context
+
+“ok, how we are doing big picture?” and “ok, what do you suggest next?”
+
+### What I did
+
+Compared the current code with all ten roadmap rows. Followed JS from source and listings through Ign and TJS. Reviewed Typed graph and pipeline ownership, both browser adapters, the Mid program builder and the native Elixir session. Reviewed the runtime owner’s term experiment, native differential and allocation evidence. Wrote sources/integration-review.md.
+
+### Why
+
+The original design describes intent. The active source and client tests show which interfaces actually survived.
+
+### What worked
+
+`git diff --name-status origin/main..HEAD -- apps packages tools .gate.d` was empty. The cross-host receipts for r5541 and r5551 passed. Verified the publications on go-go-parc origin/main including 17d17d2, e4bf727, 23fc036 and 8517868.
+
+### What didn't work
+
+`npm run -s gate -- wait r5175` and `npm run -s gate -- wait r5182` ended with `timed out after 80.0 min on uu, attempt 2`. The outstanding x64 counts were 77 and 63. `npm run -s gate -- link --help` returned `gate: --help: no such file or directory`. Used the link example in the gate manual. `ls /tmp/_third_party/qjs-run` returned `No such file or directory`. Used the previously populated ticket data directory for the public API checks.
+
+### What I learned
+
+The JS suite on arm64 completed in both older checkpoints. The JS compiler run also passed the benchmark programs, GC stress and ladder on both hosts. The two timeouts cannot be reported as green.
+
+### What was tricky to build
+
+The older compiler and architecture PRs have distinct source trees. The new request tests the merged sources and cannot retroactively pass an old verdict.
+
+### What warrants a second pair of eyes
+
+Check the results of r5572 and r5568. The old integrated tree r5466 contains the JVM failure which led to #106. Keep the verification of that change separate.
+
+### What should be done in the future
+
+Collect the remaining distributed results. Prioritize direct-call analysis only after a measurement and a separate implementation decision.
+
+### Code review instructions
+
+Review the source paths in sources/integration-review.md. Cross-check the numeric cases in the local emission suite and the count in the final receipts.
+
+### Technical details
+
+Ran `npm run -s gate -- test --here --base 1aa481b --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench` and `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 1aa481b --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate` in tmux. These requests are independent of the 220-item x64 run. `npm run -s gate -- checkpoint --base 1aa481b --suites test/apps/js --arch x64 --no-supersede --detach` submitted r5572. A ticket-only override projects the observed throughput of 139 completed items over 120 minutes onto the current suite. The scheduler accepted it and the link was removed. The wait client runs in tmux ctk-r5572.
+
+The first `docmgr doctor --ticket CTK-ROADMAP-001` reported `missing_related_file — related file not found: repo://apps/js/src/whole.ts`. Updated seven document relations across five designs to the actual linking, specialization, inline cache and runtime files. Preserved the historical descriptions. `git diff --cached --check` flagged `sources/integration-review.md:45: new blank line at EOF.` Trimmed it and repeated the check. The remote JS request was listed with 220 items on tree 18d8309cdfd4de0f.
+
+## Step 15. Reconcile the two integrated checks with earlier remote checkpoints
+
+The final scoped checks were run on the merged implementation. Preserve the two older x64 timeouts alongside two independent remote checkpoints and keep the narrower merged-tree rerun identifiable.
+
+### Prompt Context
+
+Complete consolidation. The JS suite is also running independently on uu with the ticket timeout.
+
+### What I did
+
+Recorded the two local receipts, copied r5162 and r5385 into the parent, renamed the r5175 and r5182 receipts to keep the original worktree files intact, and closed the five remaining implementation tickets with the measured handoffs.
+
+### Why
+
+These requests cover different source trees. A successful suite inside a failed request is useful evidence for the covered change. The request retains its failure.
+
+### What worked
+
+The handoff run finished 73 of 73 after 34:50. The public API selection finished 60 of 60 including the distribution and QuickJS probes. r5162 passed 656 of 656. The r5385 results include successful JS tests across both hosts.
+
+### What didn't work
+
+`npm run -s gate -- wait r5385` reported `FAIL  checkpoint ctk-refactor/11-coverage (r5385)`. Failing suites were test/apps/c, jvm/jtreg and jvm/openjdk on x64. The JS link and RTQ source and collector jobs needed the scheduler's second attempt on the local handoff run.
+
+### What I learned
+
+The merged JS path now calls ctk-run/instance. Its intact client behavior therefore needs fresh evidence even with earlier JS suites passing.
+
+### What was tricky to build
+
+A count of completed gate items is different from the number of Node test cases inside a job. The handoff selection has 73 items, including a single job covering 68 collector tests per mode.
+
+### What warrants a second pair of eyes
+
+Review the timeout history and the remaining r5572 request. Earlier r5385 is a useful two-host comparison before native Elixir moved the JS host.
+
+### What should be done in the future
+
+Track r5544 for the separate C and JVM repairs and r5572 for the full x64 JS request.
+
+### Code review instructions
+
+Read sources/handoffs.txt and sources/public-api.txt before comparing the earlier remote summaries. The coverage inventory in 8f35828 explains the difference between paths and executed Test262 observations.
+
+### Technical details
+
+`npm run -s gate -- test --here --base 1aa481b --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench` and `npm run -s gate -- test --here --base 1aa481b --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate`. The JS results in r5385 include all 17 benchmark and 11 program comparisons in each listed mode.

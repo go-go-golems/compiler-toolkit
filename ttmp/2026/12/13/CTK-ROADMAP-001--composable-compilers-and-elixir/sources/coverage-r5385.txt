@@ -1,0 +1,211 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+  r5385 still active. jvm/jtreg@x64 failed by submitted rules. jvm/jtreg on uu: exited 1; log uu:gated/jobs/0cfb9f-j5442/log
+  npm run gate -- log r5385 jvm/jtreg@x64
+  r5385 still active. jvm/openjdk@x64 failed by submitted rules. jvm/openjdk on uu: exited 1; log uu:gated/jobs/0cfb9f-j5443/log
+  npm run gate -- log r5385 jvm/openjdk@x64
+[1:10] r5385: 1436 of 2357 items have an outcome; 5 jobs running, 4 queued, 21 provisional item reports in running jobs; about 2 h more (measured times)
+[2:08] r5385: 1436 of 2357 items have an outcome; 5 jobs running, 4 queued, 31 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+  r5385 still active. test/apps/c@x64 failed by submitted rules. test/apps/c/checks-off on uu: 1 failed (226 passed, 1 skipped): checks-off/test/wasi-fs.test.ts: fail: the in-memory file system refuses paths that leave it (interpreter and RV32 emulator): Expected values to be strictly equal:
+  npm run gate -- log r5385 test/apps/c@x64
+[3:07] r5385: 1476 of 2357 items have an outcome; 4 jobs running, 4 queued, 12 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[4:11] r5385: 1477 of 2357 items have an outcome; 4 jobs running, 4 queued, 26 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[5:03] r5385: 1706 of 2357 items have an outcome; 3 jobs running, 4 queued, 14 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[6:09] r5385: 1706 of 2357 items have an outcome; 3 jobs running, 4 queued, 15 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[7:08] r5385: 1706 of 2357 items have an outcome; 3 jobs running, 4 queued, 18 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[8:08] r5385: 1706 of 2357 items have an outcome; 3 jobs running, 4 queued, 19 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[9:09] r5385: 1706 of 2357 items have an outcome; 4 jobs running, 3 queued, 20 provisional item reports in running jobs; about 1 h 30 min more (measured times)
+[10:09] r5385: 1706 of 2357 items have an outcome; 4 jobs running, 3 queued, 26 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[11:09] r5385: 1706 of 2357 items have an outcome; 4 jobs running, 3 queued, 28 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[12:08] r5385: 1706 of 2357 items have an outcome; 4 jobs running, 3 queued, 35 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[13:09] r5385: 1706 of 2357 items have an outcome; 4 jobs running, 3 queued, 39 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[14:07] r5385: 1706 of 2357 items have an outcome; 4 jobs running, 3 queued, 48 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[15:09] r5385: 1706 of 2357 items have an outcome; 4 jobs running, 3 queued, 55 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[16:09] r5385: 1706 of 2357 items have an outcome; 5 jobs running, 2 queued, 62 provisional item reports in running jobs; about 1 h 45 min more (measured times)
+[17:12] r5385: 1706 of 2357 items have an outcome; 5 jobs running, 2 queued, 74 provisional item reports in running jobs; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[18:08] r5385: 1735 of 2357 items have an outcome; 4 jobs running, 2 queued, 52 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[19:06] r5385: 1735 of 2357 items have an outcome; 4 jobs running, 2 queued, 58 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[20:06] r5385: 1735 of 2357 items have an outcome; 4 jobs running, 2 queued, 67 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[21:10] r5385: 1843 of 2357 items have an outcome; 4 jobs running, 1 queued, 67 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[22:09] r5385: 1856 of 2357 items have an outcome; 3 jobs running, 1 queued, 61 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[23:14] r5385: 1856 of 2357 items have an outcome; 3 jobs running, 1 queued, 67 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[24:08] r5385: 1856 of 2357 items have an outcome; 3 jobs running, 1 queued, 73 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[25:10] r5385: 1856 of 2357 items have an outcome; 3 jobs running, 1 queued, 78 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[26:09] r5385: 1862 of 2357 items have an outcome; 2 jobs running, 1 queued, 85 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[27:08] r5385: 1862 of 2357 items have an outcome; 2 jobs running, 1 queued, 92 provisional item reports in running jobs; about 1 h 30 min more (measured times; some of its jobs have run past their estimates)
+[28:05] r5385: 1958 of 2357 items have an outcome; 2 jobs running, 1 queued, 2 provisional item reports in running jobs; about 1 h 30 min more (measured times)
+[29:13] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 2 provisional item reports in running jobs; about 1 h 30 min more (measured times)
+[30:12] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 3 provisional item reports in running jobs; about 1 h 30 min more (measured times)
+[31:08] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 3 provisional item reports in running jobs; about 1 h 30 min more (measured times)
+[32:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 3 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[33:12] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 4 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[34:07] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 5 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[35:09] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 8 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[36:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 8 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[37:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 8 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[38:03] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 8 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[39:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 11 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[40:09] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 11 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[41:07] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 11 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[42:09] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 12 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[43:13] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 14 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[44:13] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 14 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[45:09] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 15 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[46:08] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 15 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[47:08] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 17 provisional item reports in running jobs; about 1 h more (measured times)
+[48:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 17 provisional item reports in running jobs; about 1 h more (measured times)
+[49:11] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 19 provisional item reports in running jobs; about 1 h more (measured times)
+[50:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 20 provisional item reports in running jobs; about 1 h more (measured times)
+[51:13] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 22 provisional item reports in running jobs; about 1 h more (measured times)
+[52:07] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 22 provisional item reports in running jobs; about 1 h more (measured times)
+[53:11] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 23 provisional item reports in running jobs; about 1 h more (measured times)
+[54:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 25 provisional item reports in running jobs; about 1 h more (measured times)
+[55:05] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 26 provisional item reports in running jobs; about 1 h more (measured times)
+[56:05] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 26 provisional item reports in running jobs; about 1 h more (measured times)
+[57:06] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 27 provisional item reports in running jobs; about 55 min more (measured times)
+[58:09] r5385: 2022 of 2357 items have an outcome; 1 job running, 1 queued, 29 provisional item reports in running jobs; about 55 min more (measured times)
+[59:06] r5385: 2022 of 2357 items have an outcome; 2 jobs running, 0 queued, 32 provisional item reports in running jobs; about 55 min more (measured times)
+[60:07] r5385: 2022 of 2357 items have an outcome; 2 jobs running, 0 queued, 43 provisional item reports in running jobs; about 55 min more (measured times)
+[61:06] r5385: 2055 of 2357 items have an outcome; 1 job running, 1 queued, 24 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[62:12] r5385: 2055 of 2357 items have an outcome; 1 job running, 1 queued, 32 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[63:15] r5385: 2055 of 2357 items have an outcome; 1 job running, 1 queued, 43 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[64:08] r5385: 2055 of 2357 items have an outcome; 1 job running, 1 queued, 59 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[65:13] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[66:13] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[67:09] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[68:11] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[69:11] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[70:11] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[71:08] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[72:07] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[73:05] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[74:05] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[75:04] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h more (measured times)
+[76:13] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h 15 min more (measured times)
+[77:10] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h more (measured times)
+[78:07] r5385: 2179 of 2357 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 h more (measured times)
+[79:06] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 h more (measured times)
+[80:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 1 provisional item report in running jobs; about 1 h more (measured times)
+[81:11] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 1 provisional item report in running jobs; about 1 h more (measured times)
+[82:08] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 4 provisional item reports in running jobs; about 1 h more (measured times)
+[83:05] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 5 provisional item reports in running jobs; about 1 h more (measured times)
+[84:05] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 9 provisional item reports in running jobs; about 1 h more (measured times)
+[85:06] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 9 provisional item reports in running jobs; about 1 h more (measured times)
+[86:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 12 provisional item reports in running jobs; about 1 h more (measured times)
+[87:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 13 provisional item reports in running jobs; about 55 min more (measured times)
+[88:12] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 16 provisional item reports in running jobs; about 55 min more (measured times)
+[89:06] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 17 provisional item reports in running jobs; about 55 min more (measured times)
+[90:09] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 21 provisional item reports in running jobs; about 55 min more (measured times)
+[91:09] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 22 provisional item reports in running jobs; about 55 min more (measured times)
+[92:13] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 24 provisional item reports in running jobs; about 50 min more (measured times)
+[93:09] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 25 provisional item reports in running jobs; about 50 min more (measured times)
+[94:09] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 28 provisional item reports in running jobs; about 50 min more (measured times)
+[95:11] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 29 provisional item reports in running jobs; about 50 min more (measured times)
+[96:08] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 32 provisional item reports in running jobs; about 50 min more (measured times)
+[97:16] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 33 provisional item reports in running jobs; about 45 min more (measured times)
+[98:08] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 36 provisional item reports in running jobs; about 45 min more (measured times)
+[99:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 38 provisional item reports in running jobs; about 45 min more (measured times)
+[100:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 41 provisional item reports in running jobs; about 45 min more (measured times)
+[101:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 45 provisional item reports in running jobs; about 45 min more (measured times)
+[102:13] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 46 provisional item reports in running jobs; about 40 min more (measured times)
+[103:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 49 provisional item reports in running jobs; about 40 min more (measured times)
+[104:10] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 53 provisional item reports in running jobs; about 40 min more (measured times)
+[105:06] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 54 provisional item reports in running jobs; about 40 min more (measured times)
+[106:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 57 provisional item reports in running jobs; about 40 min more (measured times)
+[107:11] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 61 provisional item reports in running jobs; about 35 min more (measured times)
+[108:13] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 65 provisional item reports in running jobs; about 35 min more (measured times)
+[109:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 69 provisional item reports in running jobs; about 35 min more (measured times)
+[110:06] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 73 provisional item reports in running jobs; about 35 min more (measured times)
+[111:10] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 79 provisional item reports in running jobs; about 35 min more (measured times)
+[112:10] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 85 provisional item reports in running jobs; about 30 min more (measured times)
+[113:06] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 89 provisional item reports in running jobs; about 30 min more (measured times)
+[114:07] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 97 provisional item reports in running jobs; about 30 min more (measured times)
+[115:06] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 105 provisional item reports in running jobs; about 30 min more (measured times)
+[116:09] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 117 provisional item reports in running jobs; about 30 min more (measured times)
+[117:09] r5385: 2179 of 2357 items have an outcome; 1 job running, 0 queued, 145 provisional item reports in running jobs; about 25 min more (measured times)
+FAIL  checkpoint ctk-refactor/11-coverage (r5385) on tree 07bdb9d43c3ef4ba after 151:42: 2357 items, 1701 run, 652 shared, 4 already proven
+  (judged by the expectations it was submitted with, config 6b55bd75cb15; this checkout is tree 972e33b3d8b6e544)
+pass  test/packages/toolkit @x64           uu        checks-off 73, checks-on 73
+pass  test/packages/run @x64               uu        checks-off 5, checks-on 5
+pass  test/packages/run @arm64             bling     checks-off 5, checks-on 5
+pass  test/packages/mid @x64               uu        checks-on 91, checks-off 91
+pass  test/packages/rv32 @x64              uu        checks-off 43
+pass  test/packages/backend @x64           uu        checks-on 29, checks-off 29
+FAIL  test/apps/c @x64                     uu        checks-on 226 (1 failed) (1 skipped), checks-off 226 (1 failed) (1 skipped)
+      test/apps/c/checks-off on uu: 1 failed (226 passed, 1 skipped): checks-off/test/wasi-fs.test.ts: fail: the in-memory file system refuses paths that leave it (interpreter and RV32 emulator): Expected values to be strictly equal:
+      test/apps/c/checks-on on uu: 1 failed (226 passed, 1 skipped): checks-on/test/wasi-fs.test.ts: fail: the in-memory file system refuses paths that leave it (interpreter and RV32 emulator): Expected values to be strictly equal:
+pass  test/apps/query @x64                 uu        checks-off 36, checks-on 4
+pass  test/apps/common-lisp @x64           uu        checks-off 36, checks-on 36
+pass  test/apps/scheme @x64                uu        checks-off 35, checks-on 35
+pass  test/apps/jvm @x64                   uu        checks-off 5, checks-on 5
+pass  test/packages/jvm @x64               uu        checks-off 7, checks-on 7
+pass  test/apps/scx @x64                   uu        checks-off 4, checks-on 4
+pass  test/apps/elixir @x64                uu        checks-off 16, checks-on 16
+pass  test/apps/tensor @x64                uu        checks-on 31
+pass  test/apps/typed @x64                 uu        checks-off 35
+pass  test/apps/gb @x64                    uu        checks-on 13, checks-off 13
+pass  test/apps/wasm @x64                  uu        checks-on 288 (2 skipped), checks-off 288 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-on 290, checks-off 290
+pass  test/apps/js @x64                    uu        checks-off 769, checks-on 662 (14 skipped)
+pass  test/apps/js @arm64                  bling     checks-off 767 (2 skipped), checks-on 660 (16 skipped)
+pass  test/apps/qjs @x64                   uu        checks-off 7
+pass  test/packages/workbench @x64         uu        checks-off 28, checks-on 28
+pass  test/apps/workbench @x64             uu        checks-on 44, checks-off 44
+pass  test/tools/bench @x64                uu        checks-off 6
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 279 (5 skipped)
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/packages/rv32 @x64         uu        ok 1
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/query @x64            uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/jvm @x64              uu        ok 1
+pass  typecheck/packages/jvm @x64          uu        ok 1
+pass  typecheck/apps/scx @x64              uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/tensor @x64           uu        ok 1
+pass  typecheck/apps/typed @x64            uu        ok 1
+pass  typecheck/apps/gb @x64               uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/packages/workbench @x64    uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  typecheck/tools/gate @x64            uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  realworld/doom/native @x64           uu        doom/native 8, doom/ref 9
+pass  realworld/lua/native @x64            uu        lua/native 8, lua/ref 35
+pass  realworld/sqlite/native @x64         uu        sqlite/native 4, sqlite/ref 5
+pass  realworld/zstd/native @x64           uu        zstd/native 14, zstd/ref 14
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+FAIL  jvm/jtreg @x64                       uu        ok 0 (1 failed)
+      jvm/jtreg on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j5442/log
+      jvm/jtreg/ok on uu: 0 passed, expected at least 1; 1 failed
+FAIL  jvm/openjdk @x64                     uu        ok 0 (1 failed)
+      jvm/openjdk on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j5443/log
+      jvm/openjdk/ok on uu: 0 passed, expected at least 1; 1 failed
+ledger: 2357 required items: 2353 passed, 0 known failures (suites that allow them), 4 fail; 0 recommended or diagnostic
+  fail     test/apps/c @x64  checks-on/test/wasi-fs.test.ts  [j5389]
+  fail     test/apps/c @x64  checks-off/test/wasi-fs.test.ts  [j5389]
+  fail     jvm/jtreg @x64  jvm/jtreg  [j5442]
+  fail     jvm/openjdk @x64  jvm/openjdk  [j5443]
+  why they failed: npm run gate -- log r5385 (a job's log: --job J)
+  log: npm run gate -- log r5385 test/apps/c@x64
+  log: npm run gate -- log r5385 jvm/jtreg@x64
+  log: npm run gate -- log r5385 jvm/openjdk@x64
+exit=1

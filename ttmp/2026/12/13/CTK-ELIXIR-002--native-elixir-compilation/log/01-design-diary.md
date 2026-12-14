@@ -471,3 +471,51 @@ Inspect sources/ctk-elixir1.jsonl and scripts/02-measure.mjs. The initial call c
 ### Technical details
 
 The median of four observations each fell from 3.718313 to 2.178261 ms. The 32,767-step walk eliminated 98,301 allocations and 18 collections. Demo Wasm fell from 8,265 to 8,057 bytes with three aggregate spill slots unchanged. No BEAM timing or startup comparison.
+
+## Step 11. Check native Elixir with the integrated Mid and run packages
+
+The implementation is merged. This entry records the final scoped review on the integrated code at 5490a1b and distinguishes the older distributed results.
+
+### Prompt Context
+
+Complete consolidation and keep the implementation record with the ticket.
+
+### What I did
+
+Compare the session interface in apps/elixir/src/native.ts with the JS use of ctk-run/instance. Both preserve module state across calls.
+
+### Why
+
+Confirm that the boundary still works after the native instance and tail-transfer work.
+
+### What worked
+
+The integrated Elixir tests passed 26 per mode plus typechecking. The earlier r5464 measurements cover the tail and allocation experiments. The project report is published in go-go-parc.
+
+### What didn't work
+
+The first job limit interrupted js/link, rtq/sources and rtq/collector. The scheduler retried all three successfully. The separate r5385 checkpoint failed in test/apps/c, jvm/jtreg and jvm/openjdk. Its JS rows are individually green.
+
+### What I learned
+
+Separate suites report separate observations. The earlier two-host JS receipts predate the host move.
+
+### What was tricky to build
+
+An old timeout does not establish a failure of any individual outstanding case. r5572 tracks the full x64 JS suite on the merged implementation.
+
+### What warrants a second pair of eyes
+
+Preserve root coverage when changing allocation. A workload with scalar projections can eliminate every allocation even though the demo still allocates.
+
+### What should be done in the future
+
+Record the outstanding distributed outcomes in CTK-ROADMAP-001.
+
+### Code review instructions
+
+Read the integration review at commit 0c16328 alongside the new handoffs.txt and public-api.txt receipts in the roadmap sources.
+
+### Technical details
+
+Local test requests with base 1aa481b passed 73/73 on dc4eb52a2fdb24f4 and 60/60 on 7ab023d98d833f0e. The parent diary records both selections.

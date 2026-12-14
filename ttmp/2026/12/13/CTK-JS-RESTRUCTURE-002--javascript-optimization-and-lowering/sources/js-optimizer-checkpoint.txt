@@ -1,0 +1,232 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+checkpoint main for compiler-toolkit on tree 0c4c2d5beecf5236 (HEAD 94b68f2 + changes): 15 demands, 15 items before listing
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    test/apps/workbench                 x64
+  required    test/tools/bench-js                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench-js            x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    bench-js                            x64
+  required    bench-js                            arm64
+  required    stress/js-gc                        x64
+  required    stress/js-gc                        arm64
+  required    bench-js-programs                   x64
+  required    bench-js-programs                   arm64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied 5516 files of tree 0c4c2d5beecf5236 in 13.5 s
+uu: copied 5516 files of tree 0c4c2d5beecf5236 in 17.9 s
+submitted r5020: checkpoint main: 1096 items, expected about 8 h 45 min (measured times)
+  listed 7 of 7 suites' items on uu in 7.4 s
+  compiler-toolkit has 1 other active checkpoint (r5002 main: 885 items to go): each runs to its own end
+[1:03] r5020: 0 of 1096 items have an outcome; about 8 h 45 min more (measured times)
+[2:01] r5020: 0 of 1096 items have an outcome; about 10 h more (measured times)
+[3:05] r5020: 0 of 1096 items have an outcome; about 10 h more (measured times)
+[4:01] r5020: 0 of 1096 items have an outcome; about 8 h 45 min more (measured times)
+[5:03] r5020: 0 of 1096 items have an outcome; about 8 h 45 min more (measured times)
+[6:04] r5020: 42 of 1096 items have an outcome; about 8 h 45 min more (measured times)
+[7:03] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[8:00] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[9:02] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[10:04] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[11:01] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[12:06] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[13:00] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[14:14] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[15:03] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[16:03] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[17:04] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[18:01] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[19:04] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[20:01] r5020: 42 of 1096 items have an outcome; about 2 h 15 min more (measured times)
+[21:06] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[22:03] r5020: 42 of 1096 items have an outcome; about 2 h more (measured times)
+[23:02] r5020: 81 of 1096 items have an outcome; about 2 h more (measured times)
+[24:05] r5020: 81 of 1096 items have an outcome; about 2 h more (measured times)
+[25:01] r5020: 81 of 1096 items have an outcome; about 2 h more (measured times)
+[26:01] r5020: 81 of 1096 items have an outcome; about 2 h more (measured times)
+[27:03] r5020: 81 of 1096 items have an outcome; about 8 h 15 min more (measured times)
+[28:02] r5020: 81 of 1096 items have an outcome; about 8 h 15 min more (measured times)
+[29:01] r5020: 81 of 1096 items have an outcome; about 2 h more (measured times)
+[30:02] r5020: 81 of 1096 items have an outcome; about 8 h 15 min more (measured times; some of its jobs have run past their estimates)
+[31:06] r5020: 87 of 1096 items have an outcome; about 2 h more (measured times)
+[32:01] r5020: 87 of 1096 items have an outcome; about 2 h more (measured times)
+[33:06] r5020: 87 of 1096 items have an outcome; about 2 h more (measured times)
+[34:02] r5020: 87 of 1096 items have an outcome; about 2 h more (measured times)
+[35:03] r5020: 87 of 1096 items have an outcome; about 2 h more (measured times)
+[36:02] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[37:05] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[38:05] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[39:06] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[40:02] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[41:06] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[42:03] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[43:02] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[44:02] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[45:03] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[46:03] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[47:02] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[48:02] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[49:05] r5020: 87 of 1096 items have an outcome; about 1 h 45 min more (measured times; some of its jobs have run past their estimates)
+[50:07] r5020: 114 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[51:04] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[52:03] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[53:06] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[54:07] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[55:03] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[56:06] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[57:08] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[58:04] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[59:05] r5020: 114 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[60:03] r5020: 122 of 1096 items have an outcome; about 2 h more (measured times)
+[61:05] r5020: 122 of 1096 items have an outcome; about 2 h more (measured times)
+[62:07] r5020: 122 of 1096 items have an outcome; about 2 h more (measured times)
+[63:07] r5020: 122 of 1096 items have an outcome; about 2 h more (measured times; some of its jobs have run past their estimates)
+[64:05] r5020: 134 of 1096 items have an outcome; about 2 h more (measured times)
+[65:03] r5020: 134 of 1096 items have an outcome; about 2 h more (measured times)
+[66:04] r5020: 134 of 1096 items have an outcome; about 2 h more (measured times)
+[67:04] r5020: 134 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[68:04] r5020: 134 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[69:07] r5020: 287 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[70:04] r5020: 288 of 1096 items have an outcome; about 1 h 45 min more (measured times)
+[71:04] r5020: 387 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[72:04] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[73:04] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[74:08] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[75:04] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[76:05] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[77:06] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[78:07] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[79:06] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[80:06] r5020: 390 of 1096 items have an outcome; about 1 h 30 min more (measured times)
+[81:05] r5020: 390 of 1096 items have an outcome; about 1 h 15 min more (measured times; some of its jobs have run past their estimates)
+[82:04] r5020: 420 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[83:04] r5020: 420 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[84:07] r5020: 420 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[85:08] r5020: 420 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[86:07] r5020: 420 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[87:09] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[88:06] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[89:05] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[90:06] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[91:06] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[92:08] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[93:05] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[94:08] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[95:08] r5020: 573 of 1096 items have an outcome; about 1 h 15 min more (measured times)
+[96:09] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[97:05] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[98:07] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[99:10] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[100:10] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[101:09] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[102:06] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[103:10] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[104:06] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[105:08] r5020: 573 of 1096 items have an outcome; about 1 h more (measured times)
+[106:11] r5020: 573 of 1096 items have an outcome; about 55 min more (measured times)
+[107:07] r5020: 573 of 1096 items have an outcome; about 55 min more (measured times)
+[108:06] r5020: 573 of 1096 items have an outcome; about 55 min more (measured times)
+[109:06] r5020: 573 of 1096 items have an outcome; about 55 min more (measured times)
+[110:11] r5020: 573 of 1096 items have an outcome; about 55 min more (measured times)
+[111:10] r5020: 573 of 1096 items have an outcome; about 50 min more (measured times)
+[112:08] r5020: 573 of 1096 items have an outcome; about 50 min more (measured times)
+[113:08] r5020: 573 of 1096 items have an outcome; about 50 min more (measured times)
+[114:06] r5020: 573 of 1096 items have an outcome; about 50 min more (measured times)
+[115:08] r5020: 573 of 1096 items have an outcome; about 50 min more (measured times)
+[116:06] r5020: 573 of 1096 items have an outcome; about 45 min more (measured times)
+[117:06] r5020: 573 of 1096 items have an outcome; about 45 min more (measured times)
+[118:11] r5020: 573 of 1096 items have an outcome; about 45 min more (measured times)
+[119:10] r5020: 573 of 1096 items have an outcome; about 40 min more (measured times)
+[120:07] r5020: 573 of 1096 items have an outcome; about 40 min more (measured times)
+[121:10] r5020: 573 of 1096 items have an outcome; about 40 min more (measured times)
+[122:07] r5020: 573 of 1096 items have an outcome; about 40 min more (measured times)
+[123:11] r5020: 573 of 1096 items have an outcome; about 35 min more (measured times)
+[124:11] r5020: 573 of 1096 items have an outcome; about 35 min more (measured times)
+[125:07] r5020: 573 of 1096 items have an outcome; about 35 min more (measured times; some of its jobs have run past their estimates)
+[126:07] r5020: 573 of 1096 items have an outcome; about 35 min more (measured times; some of its jobs have run past their estimates)
+[127:08] r5020: 573 of 1096 items have an outcome; about 35 min more (measured times; some of its jobs have run past their estimates)
+[128:07] r5020: 573 of 1096 items have an outcome; about 30 min more (measured times; some of its jobs have run past their estimates)
+[129:09] r5020: 573 of 1096 items have an outcome; about 30 min more (measured times; some of its jobs have run past their estimates)
+[130:07] r5020: 573 of 1096 items have an outcome; about 30 min more (measured times; some of its jobs have run past their estimates)
+[131:07] r5020: 573 of 1096 items have an outcome; about 30 min more (measured times; some of its jobs have run past their estimates)
+[132:07] r5020: 573 of 1096 items have an outcome; about 30 min more (measured times; some of its jobs have run past their estimates)
+[133:08] r5020: 655 of 1096 items have an outcome; about 50 min more (measured times)
+[134:10] r5020: 655 of 1096 items have an outcome; about 50 min more (measured times)
+[135:07] r5020: 655 of 1096 items have an outcome; about 50 min more (measured times)
+[136:10] r5020: 655 of 1096 items have an outcome; about 50 min more (measured times)
+[137:09] r5020: 655 of 1096 items have an outcome; about 50 min more (measured times)
+[138:09] r5020: 655 of 1096 items have an outcome; about 45 min more (measured times)
+[139:10] r5020: 655 of 1096 items have an outcome; about 45 min more (measured times)
+[140:09] r5020: 655 of 1096 items have an outcome; about 45 min more (measured times)
+[141:11] r5020: 655 of 1096 items have an outcome; about 45 min more (measured times)
+[142:12] r5020: 655 of 1096 items have an outcome; about 20 min more (measured times)
+[143:11] r5020: 655 of 1096 items have an outcome; about 40 min more (measured times)
+[144:09] r5020: 655 of 1096 items have an outcome; about 20 min more (measured times)
+[145:10] r5020: 655 of 1096 items have an outcome; about 40 min more (measured times)
+[146:14] r5020: 655 of 1096 items have an outcome; about 40 min more (measured times)
+[147:08] r5020: 655 of 1096 items have an outcome; about 40 min more (measured times)
+[148:10] r5020: 655 of 1096 items have an outcome; about 35 min more (measured times)
+[149:11] r5020: 655 of 1096 items have an outcome; about 35 min more (measured times)
+[150:12] r5020: 655 of 1096 items have an outcome; about 35 min more (measured times)
+[151:09] r5020: 655 of 1096 items have an outcome; about 35 min more (measured times)
+[152:12] r5020: 655 of 1096 items have an outcome; about 35 min more (measured times)
+[153:13] r5020: 655 of 1096 items have an outcome; about 30 min more (measured times)
+[154:12] r5020: 655 of 1096 items have an outcome; about 30 min more (measured times)
+[155:11] r5020: 655 of 1096 items have an outcome; about 30 min more (measured times)
+[156:09] r5020: 655 of 1096 items have an outcome; about 20 min more (measured times)
+[157:09] r5020: 655 of 1096 items have an outcome; about 20 min more (measured times)
+[158:12] r5020: 655 of 1096 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[159:13] r5020: 655 of 1096 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[160:11] r5020: 863 of 1096 items have an outcome; about 25 min more (measured times; some of its jobs have run past their estimates)
+[161:09] r5020: 962 of 1096 items have an outcome; about 25 min more (measured times)
+[162:16] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[163:16] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[164:19] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[165:18] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[166:10] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[167:17] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[168:15] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[169:09] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[170:10] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[171:13] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[172:12] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[173:11] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[174:09] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[175:15] r5020: 962 of 1096 items have an outcome; about 20 min more (measured times)
+[176:17] r5020: 962 of 1096 items have an outcome; about 15 min more (measured times)
+[177:10] r5020: 962 of 1096 items have an outcome; about 15 min more (measured times)
+[178:15] r5020: 962 of 1096 items have an outcome; about 15 min more (measured times)
+[179:12] r5020: 962 of 1096 items have an outcome; about 15 min more (measured times)
+FAIL  checkpoint main (r5020) on tree 0c4c2d5beecf5236 after 179:37: 1096 items, 1096 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 526f31b5e94e; this checkout is tree c1987c8d2ea80c8b)
+FAIL  test/apps/js @x64                    uu        checks-on 656 (2 failed) (14 skipped), checks-off 763 (2 failed)
+      test/apps/js/checks-off on uu: 2 failed (763 passed): checks-off/test/numbers-types.test.ts: fail: the rules assume no BigInt: the runtime has no BigInt class (CTK-JS-006 must revisit numbers.ts when it adds one): Expected values to be strictly deep-equal:
+      test/apps/js/checks-on on uu: 2 failed (656 passed, 14 skipped): checks-on/test/numbers-types.test.ts: fail: the rules assume no BigInt: the runtime has no BigInt class (CTK-JS-006 must revisit numbers.ts when it adds one): Expected values to be strictly deep-equal:
+FAIL  test/apps/js @arm64                  bling     checks-on 654 (2 failed) (16 skipped), checks-off 761 (2 failed) (2 skipped)
+      test/apps/js/checks-off on bling: 2 failed (761 passed, 2 skipped): checks-off/test/numbers-types.test.ts: fail: the rules assume no BigInt: the runtime has no BigInt class (CTK-JS-006 must revisit numbers.ts when it adds one): Expected values to be strictly deep-equal:
+      test/apps/js/checks-on on bling: 2 failed (654 passed, 16 skipped): checks-on/test/numbers-types.test.ts: fail: the rules assume no BigInt: the runtime has no BigInt class (CTK-JS-006 must revisit numbers.ts when it adds one): Expected values to be strictly deep-equal:
+pass  test/apps/workbench @x64             uu        checks-on 42, checks-off 42
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+ledger: 1096 required items: 1092 passed, 0 known failures (suites that allow them), 4 fail; 0 recommended or diagnostic
+  fail     test/apps/js @x64  checks-on/test/numbers-types.test.ts  [j5094]
+  fail     test/apps/js @x64  checks-off/test/numbers-types.test.ts  [j5094]
+  fail     test/apps/js @arm64  checks-on/test/numbers-types.test.ts  [j5174]
+  fail     test/apps/js @arm64  checks-off/test/numbers-types.test.ts  [j5174]
+  why they failed: npm run gate -- log r5020 (a job's log: --job J)
+  log: npm run gate -- log r5020 test/apps/js@x64
+  log: npm run gate -- log r5020 test/apps/js@arm64
+exit=1

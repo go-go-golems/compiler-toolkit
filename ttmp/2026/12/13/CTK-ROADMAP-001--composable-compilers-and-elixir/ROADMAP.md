@@ -20,6 +20,21 @@ WhenToUse: "Read first after a context reset or before changing a shared boundar
 
 Read the [parent design](design-doc/01-component-boundaries-and-migration-decisions.md) for interface decisions and [parent tasks](tasks.md) for integration progress. For any row below, open its design, then use its sibling `tasks.md` and latest `log/` entry to determine the next action. Recheck the actual tree, especially when several tickets have landed since this snapshot.
 
+## Integrated tree at 5490a1b
+
+The [integration review](sources/integration-review.md) traces the ten workstreams through their current code, test clients and measurements. JS, Typed, the C and JS workbench adapters, Mid program execution and sequential Elixir are merged. The RTQ experiment selected direct Mid for Elixir. Use the review and current tasks before acting on the historical baseline below.
+
+- [Chibi](../CTK-SCHEME-005--implement-r7rs-small-scheme-through-the-complete-chibi-suite/index.md) matches all 1,240 observations in both local modes, in isolation and in one original-source Mid program. The separate [textbook run](../CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/index.md) compares 55 selected SICP programs on Mid, Wasm and native x64 with Guile.
+- [Common Lisp](../CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/index.md) matched SBCL on 127 original expressions, including the original 24 translations. The 21,829-name inventory is a separate count.
+- [r5182](sources/js-r5182.txt) and [r5175](sources/js-r5175.txt) timed out in x64 JS. The [merged-tree request](sources/js-integrated.txt) tracks all 220 x64 JS items. Review its verdict independently of the earlier runs. The [ticket-only configuration](gate/68-js-timeout.ts) preserves the test selection and requirements.
+- Scheme's remote checkpoint r5568 and the broad compiler checks are independent of these JS results. Follow the [integration diary](log/01-roadmap-diary.md) for scope and gate IDs.
+
+### Final integration evidence
+
+The [73-item handoff check](sources/handoffs.txt) covers JS emission, control flow and linking, both optimization clients, the host API, Mid, Elixir and runtime collection. The [60-item public API check](sources/public-api.txt) includes distribution, QuickJS, toolkit, workbench, C and scheduler checks. Both passed locally. The JS, Mid, RTQ and native Elixir child tickets contain the corresponding review entries.
+
+The earlier [r5162](sources/rtq-r5162.txt) passed 656 items. [r5385](sources/coverage-r5385.txt) passed both JS hosts, including program and collection checks, and failed C and JVM checks. Both requests predate the extraction of the persistent native instance used by Elixir and JS. The [Test262 inventory](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/sources/test262.md) records what the separate language selection covers.
+
 ## Language implementation handoff · 2026-12-13
 
 Consult [CTK-COVERAGE-001](../CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/index.md) for language references, upstream denominators and gaps. The first inventory distinguishes ANSI registry entries from the translated cases that exercise the Common Lisp calling convention.

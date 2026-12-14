@@ -196,9 +196,11 @@ Read `common/entries.ts` with both `select.ts` changes. Then follow the finish c
 
 The normal compiler and the stream each create a fresh NativeEntries. It retains numbers and signatures, never pointers to source functions. A module initializer still comes from the module description. An executable ref.func comes from the selector.
 
-### Verification before opening the shared infrastructure PR
+### Verification after the repair
 
 The isolated PR is based on `047cf46`. It includes the direct and indirect tail regression from `94542b6`. The minimum in each mode is now five in packages/run as measured in [the two-mode test](../sources/mid-tail-both.txt). The obsolete local function `edgesOf` was deleted here because its last use was replaced by shared liveness. This keeps the unused declaration out of the shared PR as well as the later eBPF tree. The integrated branch also verified 16 Scheme calls per lowering against Guile on x64 after this repair.
+
+Commit `94542b6` is the native change. The Scheme checkpoint preserved in `26ab355` reran both strategies against Guile on x64 with checks off and on. All sixteen results now agree in each strategy. The closed group also agrees in Wasm. See [the strict checkpoint](../../CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/sources/checkpoint.txt). The older distributed request r5095 excludes the repair. The integrated request recorded in [RTQ sources](../../CTK-RTQ-001--runtime-language-separation/sources/rtq-native-checkpoint.txt) includes both architecture jobs for packages/run.
 
 ## Step 5. Decode the remaining WASI test output
 
@@ -247,3 +249,51 @@ Compare apps/c/test/wasi-fs.test.ts with the adjacent native assertion. The loca
 ### Technical details
 
 This validation repair shares a PR with the JVM worker fix in `2214ba4`.
+
+## Step 6. Exercise program construction from three clients
+
+The implementation is merged. This entry records the final scoped review on the integrated code at 5490a1b and distinguishes the older distributed results.
+
+### Prompt Context
+
+Complete consolidation and keep the implementation record with the ticket.
+
+### What I did
+
+Follow the prepared Mid program into the runtime, the browser and the native host. The C client and JS client exercise separate entry points.
+
+### Why
+
+Confirm that the boundary still works after the native instance and tail-transfer work.
+
+### What worked
+
+Mid passed 93 cases per mode, run passed five, and task/hosts succeeded. The program clients passed 38 C and 35 JS cases per mode.
+
+### What didn't work
+
+The first job limit interrupted js/link, rtq/sources and rtq/collector. The scheduler retried all three successfully. The separate r5385 checkpoint failed in test/apps/c, jvm/jtreg and jvm/openjdk. Its JS rows are individually green.
+
+### What I learned
+
+Separate suites report separate observations. The earlier two-host JS receipts predate the host move.
+
+### What was tricky to build
+
+An old timeout does not establish a failure of any individual outstanding case. r5572 tracks the full x64 JS suite on the merged implementation.
+
+### What warrants a second pair of eyes
+
+When changing the host protocol, compare traps and repeated calls in addition to returned scalars.
+
+### What should be done in the future
+
+Record the outstanding distributed outcomes in CTK-ROADMAP-001.
+
+### Code review instructions
+
+Read the integration review at commit 0c16328 alongside the new handoffs.txt and public-api.txt receipts in the roadmap sources.
+
+### Technical details
+
+Local test requests with base 1aa481b passed 73/73 on dc4eb52a2fdb24f4 and 60/60 on 7ab023d98d833f0e. The parent diary records both selections.

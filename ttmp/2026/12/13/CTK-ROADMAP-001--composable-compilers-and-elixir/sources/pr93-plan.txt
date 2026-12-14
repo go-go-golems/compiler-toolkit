@@ -1,0 +1,29 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 90-events.ts
+plan checkpoint on tree 34af6831f9f4 against e4b7000: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/js, tools/bench-js; documents of apps/js, tools/bench-js
+  request 1: checkpoint worktree: 16 demands, 16 items, about 298 core-minutes; expected about 20 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/js                            x64        1 item   19.0 min on 4  b8aebbe7c786d756?
+    required    test/apps/js                            arm64      1 item   19.0 min on 4  feb36d22dc8b3044?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  2ace90b22a4d9a5a?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/tools/bench-js                     x64        1 item       18 s on 2  f092332645554657?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/tools/gate                         x64        1 item    1.0 min on 2  c4eabd763054e58e?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  5850b77d6a438377?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  a2fabefff8e94262?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  5e8e41dd0bd7c0b6?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item    5.5 min on 1  5fc42a09992bbc48?
+    required    ladder/js                               arm64      1 item    5.5 min on 1  a95fa20c9366e214?
+    why: the JS kernels' outputs against node 22's on every JS build (CTK-JS-008); at `test`, apps/js's own tests compile whole programs on every engine
+    required    bench-js                                x64        1 item    1.0 min on 2  f27e3f888c5598d0?
+    required    bench-js                                arm64      1 item    1.0 min on 2  be992d3d70f06bc3?
+    why: apps/js's programs under the collector's stress mode (CTK-JS-005) (g.join in 37-suites-js-gc.ts)
+    required    stress/js-gc                            x64        1 item    9.0 min on 2  f32af8f110a6bc5c?
+    required    stress/js-gc                            arm64      1 item    9.0 min on 2  14eac681d794b8cf?
+    why: the real programs' outputs against node 22's on every JS build (CTK-JS-016) (g.join in 45-bench-js-programs.ts)
+    required    bench-js-programs                       x64        1 item   20.0 min on 2  be3ace73635bb184?
+    required    bench-js-programs                       arm64      1 item   20.0 min on 2  cb40a1f483d36409?

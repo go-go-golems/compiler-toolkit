@@ -1,0 +1,25 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-emission.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-001--javascript-frontend-and-host-execution/gate/54-emission.ts, 60-inputs.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test main for compiler-toolkit on tree 65d62b33b9adab55 (HEAD bbaa365 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/js                   x64
+  required    js/emission                         x64
+  --suites leaves out qjs/corpus, test/apps/c, test/apps/gb, test/apps/js, test/apps/qjs, test/apps/query, and 13 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test main: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test main (r1) on tree 65d62b33b9adab55 after 0:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites js/emission,typecheck/apps/js: part of test's plan
+  (judged by the expectations it was submitted with, config 4dae3b136eb9; this checkout is tree 56e2fd2f0c608d5e)
+FAIL  typecheck/apps/js @x64               laptop    ok 0 (1 failed)
+      typecheck/apps/js on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/c97e91-j2/log
+      typecheck/apps/js/ok on laptop: 0 passed, expected at least 1; 1 failed
+FAIL  js/emission @x64                     laptop    checks-off 31 (1 failed)
+      js/emission on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/jobs/c97e91-j3/log
+      js/emission/checks-off on laptop: 31 passed, expected at least 32; 1 failed
+      js/emission/checks-on on laptop: no record with key "checks-on" (expected at least 32 passed); the records have keys: checks-off
+ledger: 2 required items: 0 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     typecheck/apps/js @x64  typecheck/apps/js  [j2]
+  fail     js/emission @x64  js/emission  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 typecheck/apps/js@x64
+  log: npm run gate -- log r1 js/emission@x64
+exit=1

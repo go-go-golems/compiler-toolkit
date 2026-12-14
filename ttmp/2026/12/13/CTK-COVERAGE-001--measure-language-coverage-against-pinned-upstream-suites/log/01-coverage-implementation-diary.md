@@ -129,3 +129,99 @@ Open sources/SPECS.md, follow the CTK-CL-001 guide to the transfer rules, then c
 ### Technical details
 
 The integration inventory is d319e66. The review version is 3ed4eba in [PR 102](https://github.com/go-go-golems/compiler-toolkit/pull/102). Reference restoration is a documentation operation outside the compiler test suites.
+
+## Step 3. Account for all Scheme events
+
+The Scheme baseline in #108 and implementation in #109 supersede the initial selection.
+
+### Prompt Context
+
+The user requested a complete Chibi run and asked how the language measures compare.
+
+### What I did
+
+Reviewed the independent capture, case index, dashboard and whole-source verifier. Checked the Common Lisp registry and actual source subset separately.
+
+### Why
+
+A reader can count forms while missing multiple observations inside one macro expansion.
+
+### What worked
+
+All 18 Scheme groups match, with 1,240 observations in both checks modes and zero unsupported or unverified cases. The reference job rebuilt the oracle at the pinned Chibi revision.
+
+### What didn't work
+
+The original baseline left 964 assertions rejected, 10 failing and three unverified. CTK-SCHEME-005 records the intervening fixes.
+
+### What I learned
+
+The complete file catches interactions across groups that the isolated mode cannot establish.
+
+### What was tricky to build
+
+The 24 CL translations are included in the later 127 original expressions. The legacy ANSI registry JSON accounts for translations only.
+
+### What warrants a second pair of eyes
+
+The rest of the ANSI registry still needs per-case classification.
+
+### What should be done in the future
+
+Next inventory the full JS discovery list and review live selections.
+
+### Code review instructions
+
+Inspect apps/scheme/test/chibi/cases.ts and whole.ts, and the independent capture in CTK-SCHEME-004/scripts/reference.sh.
+
+### Technical details
+
+The implementation at b6111f6 was tested in b9e9f9-j2. The rerun of Chibi and SICP is recorded in CTK-SCHEME-005/sources/reference.txt.
+
+## Step 4. Reconcile Test262 discovery and scheduled outcomes
+
+The integration review is committed at 0c16328. This step records the actual upstream denominators for the JS runner.
+
+### Prompt Context
+
+“what do we use for coverage?” and “yes, go ahead. make tickets or design docs if you think you need them.”
+
+### What I did
+
+Collected the Git tree by directory and exported r4990 with `npm run -s gate -- wait r4990 --json /tmp/ctk-r4990-ledger.json`. Verified one complete outcome per item and agreement by identity on both hosts. Reused test262.ts to validate the local sparse tree and actual engine lists.
+
+### Why
+
+The native selection includes parser negatives and cases blocked on Ign. Its aggregate count alone does not show how many reached the native path.
+
+### What worked
+
+`CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/compiler-toolkit-wt/_third_party npm run -s gate -- test --here --base 1aa481b --suites js/inventory` passed at fb338b-j2. It found 54,117 files, 18,229 eligible language paths, 2,279 sampled native items and 742 passes on the native path after excluding early negatives.
+
+### What didn't work
+
+`gh api "repos/tc39/test262/git/trees/a1dc3e9acde06ee34e630f3fb881d83d9a64177b?recursive=1"` returned `"truncated":true` at 55,217 tree entries. Read each of the six subtrees individually. The first inventory gate returned `gate: 76-test262.local.ts: suite js/inventory: `timeout` is required`. Used the same timeout as cl/inventory. The r4990 export exited 1 due to numbers-types.test.ts outside the two passing demands.
+
+### What I learned
+
+Comparing per-item results gave zero differences across the two host architectures. Only the failure IDs and selection digest need to be kept.
+
+### What was tricky to build
+
+The 117 harness tests under test/harness are separate from the runner helpers at repository root.
+
+### What warrants a second pair of eyes
+
+The recorded verdict belongs to the indicated tree. The inventory checks the selection independently of later execution.
+
+### What should be done in the future
+
+Compare later outcomes by ID. Keep historic and current trees distinct.
+
+### Code review instructions
+
+Read sources/test262.md and check the inventory against the decision order in apps/js/tools/test262.ts.
+
+### Technical details
+
+The timing and acceptance rules of the real Test262 suite were left unchanged. The inventory ticket runs offline after fetching the existing pinned data.

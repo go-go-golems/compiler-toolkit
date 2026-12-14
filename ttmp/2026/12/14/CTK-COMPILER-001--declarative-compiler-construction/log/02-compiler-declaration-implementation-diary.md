@@ -199,3 +199,63 @@ Compare `apps/query/src/compile.ts` against `test/checks.test.ts` and the pinned
 ### Technical details
 
 The two strategies remain `tk.choose` with function or module scope. Cost comparisons retain the seeded sample and existing alternative order. `QueryPolicy` is inferred as `Partial<Settings<typeof policyParams>>`, so callers can omit a setting and use the declaration's default.
+
+## Step 4. Reproduce the four edit sequences and publish the tutorial
+
+I recorded complete edit sequences using public graph methods. The tutorial connects those observations with the declarations in source. It explains why a repeated search may yield a different result even when no producer ran.
+
+### Prompt Context
+
+**User prompt.** See Step 1 and the original instruction to provide detailed intern-facing material.
+
+**Assistant interpretation.** Give a new contributor a repeatable, runnable way to observe all four graphs and explain the difference between compile-time decisions and runtime work.
+
+**Inferred user intent.** Validate composability on the actual compiler entry points and leave a reviewable record of what each edit did.
+
+**Commit.** `9641cb3` contains the demand study, Gate configuration and evidence. This final documentation change adds the tutorial and ticket handoff.
+
+### What I did
+
+- Added `scripts/01-demand.mjs` and `gate/78-declarations.ts` inside this ticket. The study checks each expected result and records the producers that completed during each demand.
+- Ran `npm run gate -- link ttmp/2026/12/14/CTK-COMPILER-001--declarative-compiler-construction/gate` and `npm run gate -- link ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate` to reuse the existing distribution and QuickJS job definitions alongside the tutorial.
+- Ran `CTK_THIRD_PARTY=/tmp/ctk-api-quickjs.ueeU113n npm run -s gate -- test --here --base 207a9bd --suites definitions/dist,definitions/quickjs,compiler/demand` in tmux. Saved the verdict as `log/gate-routes.log` and the demand job's application output as `log/01-demand.txt`. Removed both local links with `npm run gate -- unlink`.
+- Created the reference with `docmgr doc add --ticket CTK-COMPILER-001 --doc-type reference --title 'Building and editing compilers with live stages'`. Related the production files to the tutorial, linked it and this diary from the ticket index, updated the changelog and checked all four tasks.
+
+### Why
+
+The full tests verify behavior on real programs, images, relations and databases. The additional compact example exposes the exact stages rerun after a single edit. This makes the dependency boundaries easier to review.
+
+### What worked
+
+- Gate's local r1 on `46e5e9f81c246da0` passed all three jobs in 24 seconds. The demand study recorded no producer work during the repeated read in each compiler. Typed reran just `optimized` on the pipeline edit. Halide reran `plan` and `direct`. Query reran `chosen` and `physical`. miniKanren ran only `specialized` after the checked plan was already available.
+- Ran `npm run gate -- plan checkpoint --base 207a9bd --suites typecheck/packages/toolkit,test/packages/toolkit,typecheck/apps/query,test/apps/query,typecheck/apps/typed,test/apps/typed,typecheck/apps/halide,test/apps/halide,typecheck/apps/minikanren,test/apps/minikanren`. The scoped plan reached the five type checks and seven package and architecture combinations.
+- Ran `npm run gate -- checkpoint --base 207a9bd --suites typecheck/packages/toolkit,test/packages/toolkit,typecheck/apps/query,test/apps/query,typecheck/apps/typed,test/apps/typed,typecheck/apps/halide,test/apps/halide,typecheck/apps/minikanren,test/apps/minikanren --detach` and `npm run gate -- wait r6350`. The narrowed checkpoint passed on tree `a565f40e9374e88a`. All 71 items were already proven by r6321. No items ran again.
+- `docmgr doctor --ticket CTK-COMPILER-001 --stale-after 30` reported all checks passed. `git diff --check` was clean.
+
+### What didn't work
+
+There were no failures in this step. The individual worktree checkpoint deliberately covers only the modified workspaces. The coordinator will run integration against the combined tree.
+
+### What I learned
+
+A repeated miniKanren request with a larger answer limit returned a second identical solution without invoking a producer. The graph caches the compiled plan. Each search creates its own state. The measured update is a useful distinction for anyone building a viewer.
+
+### What was tricky to build
+
+The local and remote Gate requests have separate identifiers. Each local request was r1. I retained both tree hashes and their logs so the two local verdicts can be distinguished. The script lives under `ttmp`, so the ticket suite declares it as an additional input.
+
+### What warrants a second pair of eyes
+
+Check that the tutorial's result table matches the script log, especially the distinction between assigned inputs and rerun computations. Check that the browser bundle uses the Halide subpath.
+
+### What should be done in the future
+
+The coordinator owns final integration with the other branches and any repository-wide PR verdict. Keep the ticket active for integration review.
+
+### Code review instructions
+
+Start with `reference/01-building-and-editing-compilers-with-live-stages.md`. Compare its typed excerpts against `apps/halide/src/browser.ts` and `assembly.ts`. Use `scripts/01-demand.mjs` to reproduce the table through the ticket's Gate job.
+
+### Technical details
+
+The script snapshots `stage.runs` before a request and compares the values immediately afterward in declaration order. It records stage identities, with no claims about execution order or elapsed compiler time. The displayed run counts remain independent of target code timing.

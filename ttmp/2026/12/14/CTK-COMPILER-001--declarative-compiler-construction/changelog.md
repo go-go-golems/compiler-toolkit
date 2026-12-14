@@ -23,3 +23,7 @@ Typed replay and Halide direct, Mid and assembly outputs passed targeted Gate re
 ## 2026-12-14
 
 Shipped literal endpoint key typing and the Query and miniKanren migrations in ea100c7, f2158c4 and b465ccd. Targeted Gate r6321 passed all 71 items.
+
+## 2026-12-14
+
+Published the live stage tutorial and reproducible four-compiler demand study. Narrowed checkpoint r6350 reused all 71 proven items. QuickJS, distribution and tutorial Gate jobs passed locally.

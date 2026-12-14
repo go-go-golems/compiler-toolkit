@@ -28,7 +28,7 @@ Audit mutation, clone isolation, inlining, verification and pass preconditions, 
 
 ## Handoff
 
-Start on the integration base. Supply ownership rules to COMPILER, MID and RUNTIME. The guide describes the design at `6e5cf36`. Implementation is open. Check the live branch and record decisions that replace a proposed interface.
+The audit began at `6e5cf36`. For the implemented rules read the responsibility table at the end of the design guide. The [focused Gate results](../CTK-LAB-002--universal-compiler-workbench/sources/slots-01.log) cover the shared contracts in both checks modes, packaged declarations and QuickJS. The parent ticket records combined qualification.
 
 Parent program [CTK-ARCH-003](../CTK-ARCH-003--composable-compiler-architecture/index.md).
 

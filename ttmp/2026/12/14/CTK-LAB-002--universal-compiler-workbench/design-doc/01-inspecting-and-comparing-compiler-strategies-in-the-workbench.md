@@ -193,3 +193,51 @@ Acceptance means that an intern can explain why an edit invalidated a result, se
 - Remote native execution from a browser needs an explicit trusted service and lifetime policy.
 - Persistent cross-revision value identity requires a separate equivalence argument. Text comparison is available today.
 - A standalone visual programming environment would introduce its own authoring language beyond compiler inspection.
+
+## 8. Implemented browser contract
+
+Start at [the page manual](../../../../../../apps/workbench/README.md) for the build command, examples and required input formats. The existing C page remains available. The graph panel is a view of the current compiler invocation. A stage graph stays in the compiler worker. Only a snapshot of its declarations and evidence crosses the boundary. Unlike a compiler graph with repeated reads, the language page constructs a new graph when a user compiles a different option or source. Its counts refer to the current graph.
+
+```text
+trusted project files + options
+    │
+    ├── Compile worker ── graph.get(chosen) ── live compiler values
+    │                           │                       │
+    │                           │               printed IR and history
+    │                           │                       │
+    │                      graphSnapshot                │
+    │                           └──────────┬────────────┘
+    │                                compile summary ── Graph, IR, Experiment
+    │
+    └── Run worker ── build selected route again ── execute or inspect ── result
+```
+
+A single selected-output target is sufficient for the language page. Each graph already supplies its terminal labels. A second registry of output names in the UI would have to track changes to every compiler. In `apps/workbench/src/languages/compiler.ts`, `select` enumerates the graph's labeled stages, constructs a documented choice parameter and collects printed snapshots. A small language-specific branch knows how to run and display each result. It decodes values while the owning engine's memory still exists.
+
+| Project | Results reached from the page | Observed behavior |
+| --- | --- | --- |
+| Scheme | Direct and checked lowering | Both closure examples return 42. Only the checked path asks for L3. |
+| Common Lisp | Layout and a single Mid program | The result has three values, `42`, `:OK` and `21`. |
+| Elixir | Ex and Mid | An encoded integer 41 increments to 42 in both engines. Selecting Ex does not demand Mid. |
+| Halide | Plan, direct and Mid | Inspecting bounds leaves both program stages unrun. Serial and Wasm results agree on all nine pixels. |
+| miniKanren | Checked and specialized search | Both stop at the requested two answers in order. |
+| Typed | Optimized and RV32 outputs | The image can be inspected while the listing remains unrun. |
+| JavaScript | A trained native path and bytecode inspection | The native example constructs the linked stage. The browser checks its graph. Training remains explicit. |
+
+The browser driver uses real typed messages and Run buttons. It opens a project during an outstanding compilation, releases the prior worker response and verifies that the current project remains empty. It exercises invalid JSON and recovery, repeated output lookup, Enter on a focused disclosure and the dock's two layouts. The [driver](../scripts/01-graph-browser.ts), [receipt](../sources/layout-02.log) and [recorded counters](../sources/interaction.txt) are reproducible from this ticket's configuration.
+
+```sh
+npm run gate -- link ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate
+npm run gate -- test --here --base 207a9bd --suites browser/lab-graphs,task/languages,typecheck/apps/workbench
+npm run gate -- unlink
+```
+
+Use a worktree with no other local links. The local browser suite uses the same Chromium installation as the repository's other page checks. The [wide](../sources/graph-wide.png) and [narrow](../sources/graph-narrow.png) captures show the plan and Ex views.
+
+### Cost and limits
+
+I counted the UTF-8 bytes in JSON for the graph and IR trace separately. The 12-stage checked Scheme graph used 1,976 bytes and its trace used 3,402,420 bytes. The eight-stage Halide plan used 1,566 and 604 bytes respectively. Cheap inspection depends on the requested evidence. JSON size is a reproducible proxy. The browser uses structured cloning, and neither these sizes nor the count of rendered rows measures elapsed interaction latency.
+
+The initial Scheme comparison exhausted an array buffer. `packages/workbench/src/diff.ts` now bisects a shortest edit path using two reusable frontiers. Memory for those frontiers grows linearly with combined input length. Very different inputs may still take quadratic time. The Scheme printer writes compact Core expressions with binding identities, procedure entries and captures. This reduces the number of lines fed to the comparison. The shared diff tests check both reconstruction and shortest edit count against independent subsequence lengths.
+
+A read-only browser trace does not contain a live compiler, and a fresh execution worker cannot reuse its private memory. No capture schema change was needed. A future rendering study should record elapsed time separately from compiler execution and copying.

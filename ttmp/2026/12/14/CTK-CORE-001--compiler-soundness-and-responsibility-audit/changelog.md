@@ -15,3 +15,7 @@ Validated the guide and uploaded its individual PDF to /ai/2026/12/14/CTK-ARCH-0
 ## 2026-12-14
 
 Fixed the shared tail transfer bug in bec7bdb, executed moving-root tests and audited typed selectors, revision caches and replay.
+
+## 2026-12-14
+
+Completed the audit with tail-transfer and root regressions, selector typing and shared ownership checks. Both toolkit modes, packaged declarations and QuickJS passed.

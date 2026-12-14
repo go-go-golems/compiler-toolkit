@@ -150,3 +150,55 @@ Read `AGENTS.md` and `packages/toolkit/docs/api-design.md`. Follow the examples 
 ### Technical details
 
 The source baseline is `6e5cf36`. Branches `ctk-arch/{compiler,mid,languages}` start at `207a9bd`.
+
+## Step 4 — Observe a named occurrence on any toolkit IR
+
+I extended the existing instrumentation path so a caller can run the same experiment on an ordinary integer IR, Typed or Mid. The IR owns its legality rules. A driver chooses the workloads, observations, variants, references and decision criteria.
+
+### Prompt Context
+
+> also i noticed that a lot of passes don't see to change anything on the IR that i've seen, I guess that depends on the type of code and the type of optimization. Are there ways for use to run that kind of benchmarks on a codebase, and then be able to specialize the compiler setup to say "well all this module doesn't really benefit from this expensive pass so might as well skip it, it's however very relevant in this other module"?
+
+> ok, it's more about the methodology, right. and having the primitives / tools to make such workflows easy to specify and implement (if they would need implementation at all)
+
+> it should be more generic than mid, though, right? it could apply to any optimization pass. it just happens that I was looking at mid optimization passes
+
+### What I did
+
+Committed the API principles in `ab3f08b`. In `76eab64` I added an optional schedule slot to toolkit events and traces, configurable grouping to the existing timer and documentation for custom schedules. Typed supplies replay slots. Mid supplies structural names and attaches self time to completed observations. JS now reads slots from the trace. In `21f12fa` I added a full comparison of the two O1 folds across the 50 projects in the regular Typed frontend suite.
+
+### Why
+
+Grouping by name loses information whenever the same implementation appears twice. A trace filtered to a single function can also omit module operations. Assigning identity at the call site removes the need to reconstruct a schedule from execution order.
+
+### What worked
+
+Gate ran five JS examples in each of the design and study guides. One literal expression fell from four values to two with folding enabled. The argument case kept three either way. A replay reused two steps with no fresh executions. The local study qualification ran 50 × 4 fresh graphs through the existing Typed checks. See [API example output](../sources/api-examples.txt) and [corpus qualification](../sources/typed-qualify-01.log).
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 207a9bd --suites browser/lab-graphs,test/packages/workbench,typecheck/packages/workbench,typecheck/apps/workbench,test/packages/mid,typecheck/packages/mid` failed in both modes with `Mid observations attribute toolkit self time to individual occurrences, excluding nested cleanup: Expected values to be strictly deep-equal:`. Building the fixture inside instrumentation also captured its verifiers. I moved the fixture construction out of the observation window. The rerun passed all 51 required items in [the focused receipt](../../CTK-LAB-002--universal-compiler-workbench/sources/slots-01.log).
+
+### What I learned
+
+A missing event, a completed unchanged pass and a reused prefix mean three different things. Also, seeing a later change after an omission can mean work moved later. Keep end-to-end measurements separate.
+
+### What was tricky to build
+
+The callback can see nested passes and parent module applications. A schedule's explicit slot wins over an inherited one. A finally block restores the enclosing scope. The observer aggregates by any string key. Including the pass name avoids mixing nested operations. Elapsed time includes nested calls, self time excludes them.
+
+### What warrants a second pair of eyes
+
+Check the distinction between a printed difference and a pass's change decision. The trace compares snapshots. The timer aggregates the pass's own result or revision change. Also review where replay owners are replaced when mutable inputs change.
+
+### What should be done in the future
+
+Test a proposed module policy on held-out projects and targets before using it as a default. No default was changed by this experiment.
+
+### Code review instructions
+
+Read [the methodology](../../../../../../packages/toolkit/docs/optimization-studies.md), then `packages/toolkit/src/instrument.ts`, `packages/toolkit/src/pass.ts` and `packages/toolkit/src/replay.ts`. Compare `apps/typed/test/replay.test.ts` with `packages/mid/test/opt.test.ts`.
+
+### Technical details
+
+The local API guide suite is `task/api-guides` in `gate/79-api-guides.ts`. [The corpus script](../scripts/04-typed-corpus.mjs) uses a fresh graph per variant with retention disabled. The timing setup runs through `tools/bench/uu.sh` on uu. The timer callback is synchronous, as is the existing toolkit instrumentation context.

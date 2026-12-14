@@ -146,3 +146,99 @@ Read `packages/workbench/src/graph.ts`, `page/lab.ts`, `apps/workbench/src/js/pi
 ### Technical details
 
 `npm run -s gate -- test --base 207a9bd --suites test/apps/workbench,typecheck/apps/workbench,test/packages/workbench,typecheck/packages/workbench,test/packages/toolkit --detach`. The verdict is in `sources/r6336.txt`.
+
+## Step 4 — Run five language projects and repair long comparisons
+
+The new standalone language page uses the existing project store, worker protocol, graph, lab controls and fresh runner. All routes are ordinary compiler calls. The user can change source or route, pin evidence and run a selected output offline.
+
+### Prompt Context
+
+Continuing the implementation request in Step 3.
+
+### What I did
+
+Built the three stage views in `b05e815` and `9377e30` with common occurrence support from `76eab64`. Created the five projects and a page adapter. Kept the source of each route in the corresponding compiler. Added worker round trips, a failed compile, stale output and file requests, project storage and standalone bundle checks.
+
+### Why
+
+The compiler can return a value, a plan, source evidence or a program. A browser needs a printed representation of the chosen result plus an explicit way to execute it. A forced translation to one backend would hide the Ex, plan and search routes.
+
+### What worked
+
+Gate r6336 passed its 50 required items. The browser check in [browser-02.log](../sources/browser-02.log) passed alongside 31 shared Workbench tests per mode. The final focused [four-item check](../sources/final-lab-02.log) included 15 worker and project tests per mode and the Workbench typecheck. [Chromium](../sources/chromium.txt) confirmed ten route results plus Typed and JS graphs.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 207a9bd --suites browser/lab-graphs,definitions/quickjs` failed with `RangeError: Array buffer allocation failed` at `Int32Array.slice`. Comparing large Scheme snapshots retained every edit frontier. I replaced the storage algorithm and gave Scheme Core a compact printed form. After a cleanup, `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 207a9bd --suites task/api-guides,browser/lab-graphs,task/languages,typecheck/apps/workbench` reported `src/languages/compiler.ts(120,12): error TS2551: Property 'modules' does not exist`. Chromium and the worker both reported `TypeError: Cannot read properties of undefined (reading 'set')`. Returning the map to the Ex snapshot producer fixed the three failures.
+
+### What I learned
+
+Ex supplies both decision and IR snapshots. Registering its module for lineage must avoid printing a duplicate IR. A shared graph snapshot need not know that rule.
+
+### What was tricky to build
+
+A shortest line edit can be found by splitting at the point where forward and backward searches meet. Storing only the two frontiers limits temporary memory. The test computes a longest common subsequence independently for every pair of binary sequences up to length four. These 961 pairs include empty, repeated, reversed and interleaved lines.
+
+### What warrants a second pair of eyes
+
+Check the split when every line differs. Look at the cross-compilation comparison. Two different modules must never be matched by numeric value IDs alone.
+
+### What should be done in the future
+
+Measure selective capture for large runtime libraries before expanding their default browser trace. A fully printed function can cost much more than the compiler graph.
+
+### Code review instructions
+
+Start with `apps/workbench/build/language-projects.ts` and `apps/workbench/src/languages/compiler.ts`. Compare `apps/workbench/test/languages.test.ts` with the [Chromium driver](../scripts/01-graph-browser.ts). Review `packages/workbench/src/diff.ts` and `packages/workbench/test/diff.test.ts` as one change.
+
+### Technical details
+
+The page is built by `npm run build -w apps/workbench -- --languages`. The packed file was 439,724 bytes in the final run. Its nominal worker source was 490,528 bytes and its compressed payload 223,528 bytes. Each Run reconstructs the chosen route in a fresh worker.
+
+## Step 5 — Exercise a late reply, keyboard controls and both layouts
+
+I tested the actual standalone page in Chromium, including the transition between projects with a previous reply still pending. I also recorded the amount of evidence transported and rendered.
+
+### Prompt Context
+
+Continuing Step 4.
+
+### What I did
+
+Added a barrier around a real compile reply, switched projects, released the old response and checked the new project's state. Then I supplied invalid quoted JSON, restored it and checked output reuse. Captured the [Halide plan](../sources/graph-wide.png) and [Elixir graph](../sources/graph-narrow.png) after an Enter keystroke.
+
+### Why
+
+Unit checks of a worker alone cannot tell us whether a page has replaced its project while waiting for that worker. A deterministic barrier covers the race without relying on sleep durations.
+
+### What worked
+
+The second [browser run](../sources/layout-02.log) passed. All ten route results and their execution counters survived Run. The stale reply returned null, the diagnostic appeared, the project recovered and a repeated output used the stored result. Keyboard toggles worked on both sides of the layout boundary.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 207a9bd --suites browser/lab-graphs` initially reported `actual: [ true, true, true, true, false ]` from lifecycle. Elixir had saved the Mid route during the previous experiment. I requested the Ex route explicitly during recovery so the expected engine follows from the test inputs.
+
+### What I learned
+
+[The counts](../sources/interaction.txt) show graph JSON between 878 and 1,976 bytes. The checked Scheme trace took 3,402,420 bytes. The graph had 12 nodes. Use a separate measure for the IR payload.
+
+### What was tricky to build
+
+The keyboard action sends real keydown and keyup events and relies on native summary disclosure. The narrow viewport is one CSS pixel below the existing dock threshold. The wide one follows the existing lab test.
+
+### What warrants a second pair of eyes
+
+Inspect focus and help visibility on the screenshots. Check that the direct filter and Mid stages read unrun when only the plan is requested.
+
+### What should be done in the future
+
+Profile wall-clock rendering separately on a controlled host before claiming a latency improvement. The JSON byte counts are proxies for transport, not a measurement of the browser's structured clone implementation.
+
+### Code review instructions
+
+Read [the final browser transcript](../sources/interaction.txt) next to the two captures. The duplicate test log is retained as [the initial layout attempt](../sources/layout-01.log).
+
+### Technical details
+
+The script uses the existing Chromium DevTools client. The project switch is local and the malformed input lives only in the temporary page's in-memory project. No compiler source changed after `9377e30`.

@@ -28,10 +28,10 @@ Expose dependencies, pass occurrences, evidence and target comparisons through t
 
 ## Handoff
 
-Start with COMPILER and the existing Typed and JS integrations. Finish language integration with LANG. The guide describes the design at `6e5cf36`. Implementation is open. Check the live branch and record decisions that replace a proposed interface.
+The implementation adds passive graph inspection for Typed and JavaScript and a standalone page for five language projects. See the [user guide](../../../../../apps/workbench/README.md) for build commands and the end of this ticket's guide for the support matrix.
 
 Parent program [CTK-ARCH-003](../CTK-ARCH-003--composable-compiler-architecture/index.md).
 
-
+[Chromium procedure](scripts/01-graph-browser.ts) · [Recorded interactions](sources/interaction.txt) · [Wide layout](sources/graph-wide.png) · [Narrow layout](sources/graph-narrow.png) · [Browser diary](log/02-browser-smoke-implementation-diary.md)
 
 [Implementation tasks](tasks.md) · [Diary](log/01-design-and-implementation-diary.md) · [Changelog](changelog.md)

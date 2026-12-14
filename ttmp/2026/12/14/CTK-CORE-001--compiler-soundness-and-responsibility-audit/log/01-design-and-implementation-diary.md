@@ -194,3 +194,51 @@ Read the audit table in the design guide, then follow the new tests in blocks, r
 ### Technical details
 
 Step 3 commit `bec7bdb`. The API guide landed in `ab3f08b`. The Documented export conflict was resolved by keeping the compiler branch ordering, `bc9efba`.
+
+## Step 5 — Qualify the shared contracts against packaged declarations and QuickJS
+
+The combined toolkit tests now cover the two checks modes, distribution build and embedded JavaScript engine.
+
+### Prompt Context
+
+Continuing the implementation request in Step 3.
+
+### What I did
+
+Committed the selector and analysis changes in `2723d20`. Kept the replay alias check portable in `76eab64`. Collected the [focused Gate receipt](../../CTK-LAB-002--universal-compiler-workbench/sources/slots-01.log).
+
+### Why
+
+The compiler can run on a host with a deliberately small assertion library. Tests for independence must work there as well.
+
+### What worked
+
+The Gate test on tree `5131abd719078292` passed 51 of 51 items. It covered 80 toolkit tests and 100 Mid tests per mode, 40 Typed tests, four typechecks, distribution and QuickJS.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 207a9bd --suites task/languages,typecheck/apps/workbench,typecheck/packages/workbench,definitions/dist,definitions/quickjs,test/packages/toolkit` reported `definitions/quickjs on laptop: exited 1`. The job log said `FAIL a branch replaces side data on remapped keys and edits its own plain metadata` and `not a function`. Its assert shim lacks `notEqual`. The portable assertion is `assert.ok(result !== source)`.
+
+### What I learned
+
+The alias test needs two checks. Replacing side data in one branch must leave the source unchanged. Mutating a shared payload would still be visible across owners.
+
+### What was tricky to build
+
+A guarded result can be a proxy. Equality of a returned analysis object's identity says little about whether recomputation was necessary.
+
+### What warrants a second pair of eyes
+
+Review the ownership table at the end of the guide and the tail-transfer regression with a nontrivial continuation.
+
+### What should be done in the future
+
+Keep future selector naming casts at the generated key. Revisit the inlining restriction only with a specified translation of tail continuations.
+
+### Code review instructions
+
+Start at `packages/toolkit/test/replay.test.ts` and `packages/run/test/tail.test.ts`, then inspect the selectors in the backend and run the affected Gate event.
+
+### Technical details
+
+The [initial receipt](../../CTK-LAB-002--universal-compiler-workbench/sources/local-01.log) recorded 20 of 21 items passing. The parent owns the combined checkpoint.

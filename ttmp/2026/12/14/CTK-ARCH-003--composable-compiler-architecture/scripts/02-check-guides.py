@@ -36,7 +36,7 @@ for key in tickets:
             assert '### Later' in body
             print(key,len(body.split()),'body words',len(fences)//2,'blocks')
     todo=(directory/'tasks.md').read_text().count('- [ ]')
-    assert todo and (directory/'changelog.md').exists()
+    assert (todo or '- [x]' in (directory/'tasks.md').read_text()) and (directory/'changelog.md').exists()
     checks['open_tasks']+=todo
 
 observations=json.loads((parent/'sources/inspection.json').read_text())

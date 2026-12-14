@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:01] r6217: 669 of 4930 items have an outcome; 9 jobs running, 68 queued, 46 provisional item reports in running jobs; about 30 min more (measured times)
+[2:03] r6217: 669 of 4930 items have an outcome; 9 jobs running, 68 queued, 183 provisional item reports in running jobs; about 30 min more (measured times)
+[3:05] r6217: 898 of 4930 items have an outcome; 9 jobs running, 67 queued, 164 provisional item reports in running jobs; about 30 min more (measured times)
+[4:00] r6217: 1067 of 4930 items have an outcome; 9 jobs running, 66 queued, 50 provisional item reports in running jobs; about 30 min more (measured times)
+[5:04] r6217: 1067 of 4930 items have an outcome; 9 jobs running, 66 queued, 67 provisional item reports in running jobs; about 25 min more (measured times)
+[6:01] r6217: 1067 of 4930 items have an outcome; 9 jobs running, 66 queued, 85 provisional item reports in running jobs; about 25 min more (measured times)
+[7:02] r6217: 1067 of 4930 items have an outcome; 10 jobs running, 65 queued, 106 provisional item reports in running jobs; about 25 min more (measured times)
+[8:03] r6217: 1067 of 4930 items have an outcome; 10 jobs running, 65 queued, 126 provisional item reports in running jobs; about 25 min more (measured times)
+[9:02] r6217: 1067 of 4930 items have an outcome; 10 jobs running, 65 queued, 150 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+[10:02] r6217: 1187 of 4930 items have an outcome; 9 jobs running, 65 queued, 42 provisional item reports in running jobs; about 20 min more (measured times)
+[11:03] r6217: 1187 of 4930 items have an outcome; 9 jobs running, 65 queued, 44 provisional item reports in running jobs; about 20 min more (measured times)
+[12:00] r6217: 1223 of 4930 items have an outcome; 9 jobs running, 65 queued, 10 provisional item reports in running jobs; about 20 min more (measured times)
+[13:01] r6217: 1223 of 4930 items have an outcome; 9 jobs running, 65 queued, 13 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[14:01] r6217: 1223 of 4930 items have an outcome; 9 jobs running, 65 queued, 16 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[15:02] r6217: 1223 of 4930 items have an outcome; 9 jobs running, 65 queued, 26 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[16:03] r6217: 1322 of 4930 items have an outcome; 9 jobs running, 64 queued, 34 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[17:05] r6217: 1533 of 4930 items have an outcome; 9 jobs running, 60 queued, 35 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+SUPERSEDED by r6354  checkpoint ctk-arch/integration (r6217) on tree 24af561c310ff3be after 21:02: 4930 items, 1525 run, 0 shared, 8 already proven, 3397 not run
+  its verdict is r6354's: npm run gate -- wait r6354

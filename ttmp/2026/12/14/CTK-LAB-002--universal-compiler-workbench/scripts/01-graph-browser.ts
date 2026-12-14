@@ -1,6 +1,7 @@
 // Run from the repository root through the ticket's browser/lab-graphs Gate suite.
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Browser, type Page } from '../../../../../../apps/workbench/build/cdp.ts';
 
@@ -94,6 +95,56 @@ async function run(page: Page, project: string, route: string) {
   console.log(project, route, 'Run succeeded', execution.engine);
 }
 
+async function inspectLayout(page: Page, label: string) {
+  const selector = '.graph-node summary';
+  await page.eval(`document.querySelector('${selector}').focus()`);
+  const opened = () => page.eval('document.querySelector(".graph-node").open');
+  const before = await opened();
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', text: '\r', windowsVirtualKeyCode: 13 });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter' });
+  assert.equal(await opened(), !before, 'Enter toggles the focused stage');
+  await page.eval('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+  const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(new URL('../sources/graph-' + label + '.png', import.meta.url), Buffer.from(data, 'base64'));
+}
+
+// Delay the old reply deterministically so project switching can race with it
+// on both fast and slow machines. Use the real worker for both compiles.
+async function lifecycle(page: Page) {
+  const events = await page.eval(`(async () => {
+    const w = workbench, opts = { quiet: true, layout: false };
+    const c = (await w.connection()).client;
+    const compile = c.compile;
+    let entered, release;
+    const waiting = new Promise(done => { entered = done });
+    const barrier = new Promise(done => { release = done });
+    c.compile = async (...args) => {
+      const sum = await compile.apply(c, args);
+      entered();
+      await barrier;
+      return sum;
+    };
+    const previous = w.compile();
+    await waiting;
+    await w.openProject('elixir', opts);
+    c.compile = compile;
+    release();
+    const stale = await previous;
+    const cleared = !w.S.summary && !w.S.outputs.size;
+    const good = w.S.project.files.get('quoted.json');
+    w.S.project.files.set('quoted.json', '{');
+    const failed = await w.compile();
+    w.S.project.files.set('quoted.json', good);
+    const recovered = await w.compile({ route: 'ex' });
+    const first = await w.output('inspect');
+    const second = await w.output('inspect');
+    return [stale === null, cleared, !failed.ok && !!failed.diagnostics.length,
+            recovered.ok, first === second && first?.text.includes('Ex evaluator')];
+  })()`);
+  assert.deepEqual(events, [true, true, true, true, true]);
+  console.log('project replacement, diagnostic, recovery, repeated output', events);
+}
+
 async function languages(page: Page) {
   const routes = {
     scheme: ['direct', 'checked'],
@@ -114,6 +165,13 @@ async function languages(page: Page) {
       }
       if (project === 'halide' || project === 'elixir') assert.equal(runs.mid, route === 'mid' ? 1 : 0);
       if (project === 'minikanren') assert.equal(runs.specialized, route === 'specialized' ? 1 : 0);
+      const bytes = await page.eval(`(() => {
+        const bytes = x => new TextEncoder().encode(JSON.stringify(x)).byteLength;
+        const { graph, trace } = workbench.S.summary;
+        return [bytes(graph), bytes(trace), document.querySelectorAll('.graph-node').length];
+      })()`);
+      console.log(project, route, 'graph bytes, trace bytes, rendered stages', bytes);
+      if (project === 'halide' && route === 'plan') await inspectLayout(page, 'wide');
       await run(page, project, route);
       assert.deepEqual(await graph(page, route), runs, 'Run changed the compiler graph');
     }
@@ -127,7 +185,15 @@ try {
       await page.send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
       await page.goto(pathToFileURL(resolve('apps/workbench/dist/workbench-' + kind + '.html')).href);
       await page.waitFor('window.workbench?.S.project && workbench.targets.length', readyMs);
-      if (kind === 'languages') await languages(page);
+      if (kind === 'languages') {
+        await languages(page);
+        await lifecycle(page);
+        // One CSS pixel below Dock's 760px boundary exercises the single-tile layout.
+        await page.send('Emulation.setDeviceMetricsOverride', { width: 759, height: 950, deviceScaleFactor: 1, mobile: false });
+        await page.waitFor('workbench.dock.narrow', readyMs);
+        await graph(page, 'ex');
+        await inspectLayout(page, 'narrow');
+      }
       else {
         const typed = kind === 'typed';
         await inspect(page, typed ? 'constants' : 'twice', typed ? 'rv32' : 'x64');

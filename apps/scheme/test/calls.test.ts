@@ -36,6 +36,11 @@ test('each trip around a self-loop installs a new mutable parameter cell', () =>
   assert.equal(app.run(), 1);
 });
 
+test('an unused variadic initializer still has a rest binding in its body', () => {
+  assert.equal(compile('(let ((unused (lambda xs (car xs)))) 42)').run(), 42);
+  assert.equal(compile('(let ((unused (lambda (x . xs) (cons x xs)))) 42)').run(), 42);
+});
+
 test('known and computed operators agree on rest lists and apply', () => {
   const app = compile(`(define (g x . xs) (cons x xs))
     (define (forward f args) (apply f 1 args))

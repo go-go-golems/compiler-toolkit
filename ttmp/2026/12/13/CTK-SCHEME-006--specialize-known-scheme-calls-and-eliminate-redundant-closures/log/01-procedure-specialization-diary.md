@@ -165,3 +165,51 @@ Compare baseline.jsonl with direct.jsonl by name. Check that the expected scalar
 ### Technical details
 
 `npm run -s gate -- plan checkpoint --base origin/main` identified only test/apps/scheme x64 and arm64 plus typechecking on x64. `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` submitted 25 items as r5655. `OUT=ttmp/2026/12/13/CTK-SCHEME-006--specialize-known-scheme-calls-and-eliminate-redundant-closures/sources tools/bench/uu.sh scm-after` is r5651.
+
+## Step 4. Preserve the rest parameter when no call site exists
+
+The review on PR #111 identified an untested case after b09b007. Every Core procedure gets a body, even when the lexical binding is never read.
+
+### Prompt Context
+
+Follow up on review findings before merging the optimized compiler.
+
+### What I did
+
+Injected `(let ((unused (lambda xs (car xs)))) 42)` into the existing ticket probe, reproduced the failure, removed the temporary assertion and moved it into test/calls.test.ts alongside a dotted-parameter example. Seeded the boxed set with every procedure that declares a rest parameter.
+
+### Why
+
+The old test for a non-exact call did not run if the procedure was never invoked. The lifted signature then omitted the rest list but still attempted to lower a reference to it.
+
+### What worked
+
+The first batch of e858d2-j2 passed seven checks-off call tests, including both new source examples. The 55 records from e858d2-j5 agree with direct.jsonl including allocation and size. No SICP program in this measurement changes its plan counts.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 5490a1b --suites scheme/calls` failed in 763ce9-j2 with `TypeError: i64.and takes 2 args, got 0` in tagged, reached from car. sources/unused.txt is the failed verdict.
+
+### What I learned
+
+A use-based condition cannot supply a parameter on a body with no uses. The general convention constructs that rest list for all variadic definitions.
+
+### What was tricky to build
+
+Omitting the unused body instead would also need to account for nested lambda creation and every early declaration. The compiler already supports one general calling convention.
+
+### What warrants a second pair of eyes
+
+Review the distinction between ABI selection and escape. Variadic code can still have a known target even though it uses a closure.
+
+### What should be done in the future
+
+Keep the permanent probe in the workspace test suite. The distributed selection is repeated for the corrected tree.
+
+### Code review instructions
+
+Compare the initial boxed set in src/calls.ts and the installation of fn.rest in src/lower.ts. Review the saved whole-source comparison separately from the one-function test.
+
+### Technical details
+
+The corrected local request is `npm run -s gate -- test --here --base 5490a1b --suites scheme/calls,typecheck/apps/scheme,scheme/sicp,test/apps/scheme`. A diagnostic comparison of the 55 measurement records used `sed -n 's/^SICP //p' .../e858d2-j5/log`. No generated binary equality is required.

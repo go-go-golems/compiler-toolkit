@@ -8,7 +8,9 @@ export function planCalls(core: Core) {
   const known = new Map<Binding, Procedure>();
   const written = new Set<Binding>();
   const escapes = new Set<Binding>();
-  const boxed = new Set<Procedure>();
+  // Every body is lowered, including an unused initializer. The general
+  // calling convention supplies the rest list even when there are no calls.
+  const boxed = new Set(core.procedures.filter(fn => fn.rest));
   const sites = new Set<Procedure>();
   const calls = new Map<Call, Procedure | undefined>();
   const edges = new Map<Procedure, Set<Procedure>>();

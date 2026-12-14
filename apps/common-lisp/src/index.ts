@@ -31,7 +31,7 @@ function compileProgram(source: Source, atoms: Atoms): Compilation {
   const plan = layout(source);
   const { bytes: image, table } = atoms.image(plan.symbolNames);
   const start = PAGE + image.length;
-  // Keep the first page for the bounded shadow stack. Literal pairs follow it.
+  // Keep the first page for the bounded shadow stack. Literal pairs, text and referenced symbol names follow it.
   const p = mid.program({
     exports: [{ name: 'memory', kind: 'memory', index: 0 }],
     mems: [{ limits: { min: Math.ceil(start / PAGE) } }],

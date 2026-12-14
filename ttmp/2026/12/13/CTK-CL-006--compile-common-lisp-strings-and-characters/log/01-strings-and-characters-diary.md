@@ -117,3 +117,51 @@ Start at examples/text.lisp, then read text-forms.ts, text.ts, atoms.ts and the 
 ### Technical details
 
 One tagged length slot followed by one word per character is rounded to a multiple of 16 bytes. A test with 8,192 character slots plus its header guarantees the object crosses a 64 KiB page boundary.
+
+## Step 3. Check all 186 newly accepted original forms
+
+After the compiler commit `de31ec4`, I constrained the resolved operation names, updated the application documentation and saved the complete registry results. The compiler checks still use a separate allowlist for execution.
+
+### Prompt Context
+
+See step 1. Retain earlier cases and measure against original bodies and SBCL.
+
+### What I did
+
+I reviewed accepted source spans in the pinned files, grouping comparison cases with identical evaluation-order shapes. Checked character and string literal syntax, arithmetic cases with strings, per-slot mutation of newly created strings, comparison keyword order, multiple values and helper calls. Added the names to 06-reviewed-text.txt. Added character and string observations to the SBCL and JavaScript sides of the comparison. Joined the inventory by name against CTK-CL-005.
+
+### Why
+
+The old wire encoding used one token per observed value. Strings can contain spaces, control characters and literal delimiters. Encoding characters as #C followed by the decimal code and strings as #S with dot-separated codes keeps atom, character and string observations distinct.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 30aa102 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` passed c100739e0ce309a6 after constraining the text operation type. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- checkpoint --here --base 30aa102 --suites cl/coverage,test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` passed cdd0842a8ba95731, 111 tests in each checks mode, type checking and cl/coverage. The log contains 435 HEADS records. `python3 ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/04-save.py /home/manuel/.cache/ctk-gate/gated/local-jobs/8bf3f7-j4/log ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources` and `python3 ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/scripts/01-text-delta.py` produced the ledger and the name-based comparison.
+
+### What didn't work
+
+No gate failures at this step. CLASS-ACCESSORS-HAVE-GENERIC-SETF-FUNCTIONS remains a compiled printed-body gap without literal source evidence.
+
+### What I learned
+
+All 232 previous direct observations and 17 helper-assisted observations remained. Added 176 direct checks and ten specialized-helper observations. There are now 21,393 rejected bodies out of 21,829 registrations. Of the 348 earlier text-only candidates, 136 verified originals and 212 blocked bodies remain.
+
+### What was tricky to build
+
+The 186 new names include candidates outside the strings and characters chapters. In particular, four sequence cases exercise list behavior through shared sequence operations.
+
+### What warrants a second pair of eyes
+
+The new strict assertions on the two status totals should evolve only alongside additional reviewed expressions. Inspect the per-name transitions before altering them.
+
+### What should be done in the future
+
+Update the HyperSpec reference map requested by the coordinator, submit the dual-host checkpoint and write the project report.
+
+### Code review instructions
+
+Inspect scripts/06-reviewed-text.txt with the original pinned suite and the first-blocker changes in sources/transitions.json. The original observations and helper-assisted observations remain separate columns in the reference map.
+
+### Technical details
+
+`npm run -s gate -- unlink` removed the 74-inventory, 76-ansi and 76-test262 links. `npm run -s gate -- plan checkpoint --base 30aa102` reached workspace tests on x64 and arm64 plus x64 type checking.

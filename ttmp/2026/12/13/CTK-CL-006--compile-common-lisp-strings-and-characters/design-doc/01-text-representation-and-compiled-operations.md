@@ -8,12 +8,18 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/text-forms.ts
+      Note: Resolved operations and source evaluation order
+    - Path: repo://apps/common-lisp/src/text.ts
+      Note: Mid lowering and character comparisons
+    - Path: repo://apps/common-lisp/test/text.test.ts
+      Note: Reader, representation and page boundary checks
 ExternalSources: []
-Summary: "Compile text values and quantify the change against reviewed ANSI sources."
+Summary: Compile text values and quantify the change against reviewed ANSI sources.
 LastUpdated: 2026-12-13T23:12:05.532649565-05:00
-WhatFor: "Extend the source compiler with strings and characters."
-WhenToUse: "Reviewing CTK-CL-006."
+WhatFor: Extend the source compiler with strings and characters.
+WhenToUse: Reviewing CTK-CL-006.
 ---
 
 # Text representation and compiled operations

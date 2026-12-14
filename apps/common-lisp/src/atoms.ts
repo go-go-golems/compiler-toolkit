@@ -13,7 +13,7 @@ const character = (s: string) => (BigInt(s.codePointAt(0)!) << 4n) | CHARACTER;
 export const NIL = 1n;
 export const TRUE = 5n;
 
-/** The resolved ABI takes i64 words. Source integers use even words and the odd tags distinguish symbols from pairs. */
+/** The resolved ABI takes i64 words. Source integers use even words and the odd tags distinguish symbols, pairs, characters and strings. */
 export class Atoms {
   private readonly names: string[] = [];
   private readonly index = new Map<string, bigint>();

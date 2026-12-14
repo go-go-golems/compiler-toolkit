@@ -2,9 +2,10 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
 import { CHARACTER, NIL, STRING, TRUE } from './atoms.ts';
 import { reserve } from './cons.ts';
+import type { TextOperation } from './text-forms.ts';
 import { comparison } from './text-forms.ts';
 
-export function emitText(b: AnyBuilder, op: string, args: V[], ctx: V, heap: number | undefined,
+export function emitText(b: AnyBuilder, op: TextOperation, args: V[], ctx: V, heap: number | undefined,
                          image: { table: number; start: number }): V {
   const c = new MidControl(b);
   const i = (n: number) => b['i32.const'](n), w = (n: bigint) => b['i64.const'](n);

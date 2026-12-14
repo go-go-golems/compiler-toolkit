@@ -1,3 +1,5 @@
+import type { TextOperation } from './text-forms.ts';
+
 /** Already read, resolved forms. All scalar expressions are single-valued and free of effects. */
 export type Integer = number | bigint;
 export type Scalar = Integer | string | readonly ['+' | '-', Scalar, Scalar];
@@ -5,7 +7,7 @@ export type Tag = `:${string}`;
 export type Form =
   | readonly ['values', ...Scalar[]]
   | readonly ['cons', Scalar, Scalar]
-  | readonly ['text', string, ...Scalar[]]
+  | readonly ['text', TextOperation, ...Scalar[]]
   | readonly ['multiple-value-list', Form]
   | readonly ['car' | 'cdr' | 'consp' | 'integerp' | 'symbolp', Scalar]
   | readonly ['call', string, ...Scalar[]]

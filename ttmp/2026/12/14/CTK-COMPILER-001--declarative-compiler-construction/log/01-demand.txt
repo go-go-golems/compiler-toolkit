@@ -1,0 +1,20 @@
+typed -> rv32 outputs r0,optimized,rv32,image,listing
+first 13 ran project,pipeline,r0,optimizer,optimized
+repeat 13 ran none
+edit 13 ran optimized
+replace 16 ran r0,optimizer,optimized
+image pipeline outputs plan,direct,mid
+first 45 ran kernel,algorithm,shape,domain,schedule,plan,direct
+repeat 45 ran none
+edit 45 ran plan,direct
+replace 8 ran algorithm,domain,plan,direct
+q1 outputs logical,rewritten,chosen,physical
+first [2,3] ran source,file,policy,syntax,logical,rewritten,chosen,physical
+repeat [2,3] ran none
+edit [2,3] ran chosen,physical
+replace [3] ran syntax,logical,rewritten,chosen,physical
+minikanren outputs checked,specialized
+first [["x"]] ran query,checked
+repeat [["x"],["x"]] ran none
+specialize [["x"],["x"]] ran specialized
+replace [["y"]] ran checked,specialized

@@ -9,7 +9,7 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - Path: repo://apps/halide/src/index.ts
+    - Path: repo://apps/halide/src/browser.ts
       Note: Placement and lowering
     - Path: repo://apps/minikanren/src/compile.ts
       Note: Checked and specialized routes
@@ -38,7 +38,7 @@ A user changes the cost model of a SQL query. They expect the compiler to recons
 
 An **endpoint** is a named result a client may request. Examples include a query plan, a function that runs an image filter, and a machine image. A **strategy** selects legal transformations or their settings. A **representation** defines the data and invariants a transformation expects. These concepts need to be visible to an editor as well as to ordinary TypeScript callers.
 
-**Supported domain.** Start with the current synchronous, acyclic stage graphs in Typed, Halide, Query and miniKanren. Each graph instance has unique stage names, one owner for the current inputs, and ordinary application values at its boundaries. Execution input such as pixels and search limits can arrive after compilation. An endpoint may produce a function that accepts those inputs. The public names in the proposed API are provisional.
+**Supported domain.** Start with the current synchronous, acyclic stage graphs in Typed, Halide, Query and miniKanren. Each graph instance has unique stage names, one owner for the current inputs, and ordinary application values at its boundaries. Execution input such as pixels and search limits can arrive after compilation. An endpoint may produce a function that accepts those inputs. The [implementation tutorial](../reference/01-building-and-editing-compilers-with-live-stages.md) includes a measured edit sequence for each graph.
 
 ## 2. Existing facilities and the missing piece
 
@@ -61,11 +61,11 @@ declare graph         request selected output
 
 `tk.pipeline(name, ir)` describes an ordered set of transformations. `derive` and `use` return new definitions. `tk.replay` saves boundaries for one stable input. `tk.param` and `.doc(...).help()` supply author-written controls and help. These mechanisms already implement much of a compiler declaration. Another scheduler or duplicated stage list would introduce a second place to express invalidation.
 
-**Measured gap.** CTK-ARCH-003's `scripts/01-inspection.mjs` obtained nine Typed and seven image stage names with zero callback runs. No stage in those two instances supplied a nonempty summary. Two small graphs with identical public name, summary and run records returned different values after the same edit because their edges differed. Author help can be added today. Displaying exact edges needs a small public query.
+**Baseline measurement.** CTK-ARCH-003's `scripts/01-inspection.mjs` obtained nine Typed and seven image stage names with zero callback runs. No stage in those two instances supplied a nonempty summary. Two small graphs with identical public name, summary and run records returned different values after the same edit because their edges differed. The migrated graphs supply these summaries and expose their exact input edges through stage handles.
 
 ## 3. Constructing the compiler with stage handles
 
-Use typed functions to implement transformations. Declare the graph once in the application entry point. Mark its outputs directly on those stages. Each `Stage<K>` is a `Documented` definition with stable identity. Retrieve the same handle from `g.stageNamed(name)` or from `g.stages()`. The name type `K` is the union of the graph's keys, so a spelling error is visible at the call site. Direct demand via `g.get('optimized')` retains the concrete value type. Enumeration returns a heterogeneous list, so reading `g.get(s.name)` there gives a union of all possible results. A viewer must choose its projection accordingly.
+Use typed functions to implement transformations. Declare the graph once in the application entry point. Mark its outputs directly on those stages. Each `Stage<K>` is a `Documented` definition with stable identity. Retrieve the same handle from `g.stageNamed(name)` or from `g.stages()`. The name type `K` is the union of the graph's keys, so a spelling error is visible at the call site. Both `g.get('optimized')` and `g.get(g.stageNamed('optimized').name)` retain the concrete value type. Enumeration returns a heterogeneous list, so reading `g.get(s.name)` there gives a union of all possible results. A viewer must choose its projection accordingly.
 
 | Public operation | Result | Purpose |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ An editor can read the labels and help without constructing an image. The comman
 
 ### Worked example with Query
 
-`apps/query/src/compile.ts` currently captures `CompileOptions` at construction. The logical stage binds names and uses the file for positions. `rewritten` applies rules to a clone. `chosen` clones again and invokes `strategy`. `lower` in `apps/query/src/lower.ts` reads the selected physical operators and supplies required sorts. The following pseudocode is a proposed replacement of the relevant declarations.
+`apps/query/src/compile.ts` now separates the initial `CompileOptions` into editable graph inputs. The logical stage binds names and uses the file for positions. `rewritten` applies rules to a clone. `chosen` clones again and invokes `strategy`. `lower` in `apps/query/src/lower.ts` reads the selected physical operators and supplies required sorts. The following pseudocode shows the implemented input dependencies.
 
 ```text
 source ---> syntax --+
@@ -123,7 +123,7 @@ chosen(rewritten, original, policy):
 
 Keep one logical calculation. Its inputs are syntax, source and file. The policy input contains `cost` and `choice`. The current options include estimated or sampled work cost, and per-query or module-wide selection. Query owns the meaning of equivalent policies. Suppress redundant edits there if the editor has already established equality.
 
-In CTK-ARCH-002, `scripts/02-policy.mjs` attached a second output for comparison only. Four fresh compilations ran the four prefix callbacks 16 times. The edited graph ran those four callbacks once each. Ranking and physical lowering still ran four times, including after assigning an equivalent policy. Ordered result rows agreed. The small aggregate did not force a different join order. The production migration should replace the original path directly and add a multi-query fixture where the policy has a visible effect.
+In CTK-ARCH-002, `scripts/02-policy.mjs` attached a second output for comparison only. Four fresh compilations ran the four prefix callbacks 16 times. The edited graph ran those four callbacks once each. Ranking and physical lowering still ran four times, including after assigning an equivalent policy. Ordered result rows agreed. The small aggregate did not force a different join order. The migrated graph now exercises the scaled university corpus in `apps/query/test/checks.test.ts`. Its sampled strategy chooses `optimizer` for `names_by_course` when queries are independent. Module scope chooses `syntactic` for every query. The two plans do different amounts of work and agree with the same ordered result rows.
 
 ## 4. Four implementations that constrain the design
 
@@ -141,15 +141,15 @@ pipeline --------> optimized -> rv32 -> machine
                                      listing
 ```
 
-Read `apps/typed/src/passes/pipelines.ts`. `PASSES` is the catalog. `PIPELINES` stores named orders. `resolvePlan` numbers occurrences before filtering disabled ones. Disabling `4:fold` must leave `1:fold` active. Generic `Pipeline.remove('fold')` removes all matching names. It is the wrong operation for this edit. Preserve occurrence identity and display it in the proposal for CTK-LAB-002.
+Read `apps/typed/src/passes/pipelines.ts`. `PASSES` is the catalog. `PIPELINES` stores named orders. `resolvePlan` numbers occurrences before filtering disabled ones. Disabling `4:fold` must leave `1:fold` active. Generic `Pipeline.remove('fold')` removes all matching names. It is the wrong operation for this edit. The browser entry exports `resolvePlan` to let CTK-LAB-002 preserve these identities.
 
 The existing replay fixture in `apps/typed/test/replay.test.ts` expects four reused passes and three newly executed passes after disabling the second fold. Changing the input project creates another optimizer owner. Expose both reusable `optimized` and machine results. Inspecting the former must leave selection and emission cold.
 
 ### Halide separates the algorithm from storage
 
-Read `apps/halide/src/index.ts`, `plan.ts` and `mid.ts`. Kernel definitions and shape determine the domain. Schedule determines the placement of intermediates. A direct executor consumes a plan and pixels, while the native compiler consumes the same plan through Mid. A new frame of pixels of the same shape should require no compilation. A cold Mid stage means no lowering ran. It does not mean the browser bundler excluded the Mid package or any native imports. Check the package entry separately with LAB. A placement edit should change plan and demanded downstream results without reconstructing the algorithm.
+Read `apps/halide/src/browser.ts`, `plan.ts`, `mid.ts` and `assembly.ts`. Kernel definitions and shape determine the domain. Schedule determines the placement of intermediates. A direct executor consumes a plan and pixels, while the native compiler consumes the same plan through Mid. A new frame of pixels of the same shape should require no compilation. A cold Mid stage means no lowering ran. It does not mean the browser bundler excluded the Mid package or any native imports. The browser subpath imports the Mid package. It excludes both the native session and the assembler extension. A placement edit should change plan and demanded downstream results without reconstructing the algorithm.
 
-Proposed endpoint selection uses a callable for direct execution and distinct graph nodes for Mid and assembly. The CTK-ARCH-002 `05-routes.mjs` probe demonstrated shared lowering for two assembly targets. In TypeScript, keep literal target names through chained declarations. Avoid a loop that discards the widened return type. Pass a clone to each mutating backend.
+The `direct` stage returns a callable. `withAssembly` extends an existing graph with `x64` and `a64` outputs that both depend on `mid`. The CTK-ARCH-002 `05-routes.mjs` probe demonstrated shared lowering for two assembly targets. In TypeScript, keep literal target names through chained declarations. Avoid a loop that discards the widened return type. Pass a clone to each mutating backend.
 
 ### miniKanren separates compilation from search
 
@@ -173,16 +173,14 @@ Do not introduce a parser solely to satisfy a template. Changes to the answer li
 
 A single alternative selected for a whole module can differ from the alternatives selected independently for its functions. Retain both scopes. Verify the plan against known query results as well as against a newly constructed graph. Preserve the seeded sample policy and deterministic tie behavior in `strategy`. A change in cost counts alone cannot show that the correct rows were returned.
 
-## 5. Implementation order and tests
+## 5. Review sequence and evidence
 
-1. **Document and expose.** Add meaningful summaries to the important author-owned stages. Implement the copied graph description in the toolkit if the current base still lacks it. Export types through `packages/toolkit/src/index.ts`. Update `packages/toolkit/docs/guide.md` and add type cases in `packages/toolkit/test/types.test.ts`. Check cold reads, assignment, invalidation and independence of returned arrays.
-2. **Declare two dissimilar compilers.** Migrate Typed and Halide. Compare the simple output record to a helper that constrains keys. Keep the smaller solution that rejects a misspelled key and preserves the concrete result type. Remove redundant registries.
-3. **Finish the four clients.** Add the Query input split and miniKanren endpoint choice. For each client record a first demand, repeat read, one policy edit and a source replacement. Capture expected result, actual result, affected stages and which downstream stages stayed cold.
-4. **Integrate.** Give LAB a cold description and typed examples. Give LANG the route convention and the rules for private copies. Publish a tutorial that adds a custom endpoint and a Mid endpoint using the same plan. Include the supported input and how to run each result.
+1. **Read the shared definition.** `packages/toolkit/src/stages.ts` adds a `Documented` handle to the existing node. `packages/toolkit/test/definitions.test.ts` exercises passive enumeration, mutable JavaScript callers, assignment and invalidation. `types.test.ts` covers precise result keys and a misspelled endpoint. Section 15 in `packages/toolkit/docs/guide.md` contains the public contract.
+2. **Check unrelated compiler shapes.** Review Typed's replay and Halide's independent image outputs. Both need labels and author help. Only Typed needs pass occurrence identity. Only the image compiler needs a schedule and the optional native assembly extension. Keeping those choices in the applications avoids introducing a general `tk.compiler` layer.
+3. **Inspect policy edits and runtime limits.** Review Query's shared `tk.param` controls and the new checks-mode fixture. In miniKanren inspect the recursive test's repeated answers, exact stopping reasons and query replacement.
+4. **Reproduce the measurements.** Follow the tutorial's Gate commands. `scripts/01-demand.mjs` records which producers ran in each application. `log/01-demand.txt` contains the measured results. The implementation diary records type, distribution, QuickJS and native checks, including architecture coverage.
 
-Request Gate test and checkpoint events against the real branch base. A shared toolkit change requires both check modes, distribution declarations and the QuickJS-compatible source check. Preserve existing native coverage and coordinate the full PR verdict for shared code. Compare emitted behavior with the established oracle. Record actual compiler costs under the repository timing protocol if performance changes.
-
-**Revisit after the first pair.** If the only shared need is edge inspection, keep the remaining declarations as application code. If two clients independently repeat endpoint typing and metadata projection, extract that portion. A fluent `tk.compiler` facade is an option to evaluate after this evidence, not a prerequisite.
+The supported operation is synchronous demand on existing application values. A stage can return a callable that accepts execution data later. Labels select output capabilities. The graph never needs to serialize application-specific result objects. The next boundary for Workbench is the viewer's projection of a result into data its target protocol accepts.
 
 ### Later
 

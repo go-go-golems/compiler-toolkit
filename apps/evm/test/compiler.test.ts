@@ -74,3 +74,43 @@ test('reject shadowing, invalid references, arities and misplaced control even i
   ] as const) assert.throws(() => check(parse('{ ' + body + ' }')), message, body);
   assert.throws(() => check(parse('object "X" { code {} data "a" "" object "a" { code {} } }')), /duplicate object/);
 });
+
+import { tk } from '@go-go-golems/compiler-toolkit';
+import { lower } from '../src/ir.ts';
+
+test('sealed loop and switch edges preserve variables through continue, break and leave', () => {
+  const m = lower(check(parse(`{
+    function sum(n) -> total {
+      for { let i } lt(i, n) { i := add(i, 1) } {
+        switch i case 2 { continue } case 5 { break }
+        total := add(total, i)
+      }
+      if eq(total, 8) { leave }
+      total := add(total, 11)
+    }
+  }`)).code);
+  const key = m.fns[1].name;
+  for (const mod of [m, m.clone().apply(tk.std.fold).apply(tk.std.dce).apply(tk.std.verifySSA)]) {
+    assert.equal(mod.run(key, [10n]), 8n);
+    assert.equal(mod.run(key, [4n]), 15n);
+    assert.equal(mod.run(key, [0n]), 11n);
+  }
+});
+
+import { evm } from '../src/index.ts';
+
+test('inspect first, compile both variants and preserve the original SSA', () => {
+  const g = evm.compiler('{ mstore(0, add(40, 2)) return(0, 32) }');
+  assert.ok(g.stages().filter(s => !!s.label).describe().length);
+  assert.equal(g.runs('source'), 0);
+  const trial = evm.standard.derive('no folding').use(p => p.steps().get('fold').disable());
+  const raw = g.get('ir').code;
+  for (const p of [evm.standard, evm.baseline, trial, evm.standard]) {
+    g.set('plan', p);
+    assert.ok(g.get('bytecode') instanceof Uint8Array);
+    assert.equal(g.runs('listing'), g.runs('stack') - 1);
+    assert.equal(g.get('listing').includes('ADD '), p !== evm.standard);
+    assert.equal(g.get('ir').code, raw);
+    assert.equal(raw.fn('main').values().filter(v => String(v.kind) === 'evm.add').length, 1);
+  }
+});

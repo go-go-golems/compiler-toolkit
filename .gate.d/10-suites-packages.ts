@@ -58,7 +58,7 @@ const TESTS: TestSpec[] = [
   { ws: 'packages/jvm', expect: { 'checks-off': at(7), 'checks-on': at(7) } },
   { ws: 'apps/scx', expect: { 'checks-off': at(4), 'checks-on': at(4) }, inputs: { tools: ['node', 'cc'] } },
   { ws: 'apps/elixir', expect: { 'checks-off': at(26), 'checks-on': at(26) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
-  { ws: 'apps/evm', expect: { 'checks-off': at(4), 'checks-on': at(4) }, arch: ['x64', 'arm64'] },
+  { ws: 'apps/evm', expect: { 'checks-off': at(15), 'checks-on': at(15) }, arch: ['x64', 'arm64'] },
   { ws: 'apps/halide', expect: { 'checks-off': at(16), 'checks-on': at(16) }, arch: ['x64', 'arm64'], inputs: { tools: NATIVE_TOOLS } },
   { ws: 'apps/tensor', expect: { 'checks-on': at(31) }, minutes: 0.5 },
   { ws: 'apps/typed', expect: { 'checks-off': at(35) } },

@@ -123,3 +123,53 @@ Start in `apps/evm/src/parse.ts`, `check.ts`, then read the table cases in `test
 ### Technical details
 
 The lexer keeps one token of lookahead. At most 64 significant hex digits or 78 decimal digits reach BigInt, with a final 256-bit range check. Literal names used by the linker can be longer than a word.
+
+## Step 3 — Emit executable contracts
+
+I completed the path from checked declarations through actual machine bytes. The two compiler definitions share a frontend, run optional transformations on isolated module copies and use a common stack scheduler and assembler. Tests now exercise the emitted code and CLI in both modes.
+
+### Prompt Context
+
+See Step 1. The frontend code commit is 1ebbdf3.
+
+### What I did
+
+Added per-object toolkit modules with `tk.frag.edges`. Lowered each function independently using `tk.std.ssaBuilder` for declarations, loop-carried values, assignment and join parameters. Added an editable optimization pipeline, mandatory SSA and word validation, a liveness-driven stack backend and symbolic layout. Added the lazy graph API, CLI and an instruction subset for testing selected bytecode on hosts without Geth.
+
+### Why
+
+Block-argument SSA exposes assignments to ordinary toolkit passes. The stack scheduler uses `tk.std.liveness` for values that span whole blocks, plus local last-use positions. A callee stores its continuation on the stack. This preserves caller memory and avoids duplicating functions at each call site. Fixed-width PUSH2 references determine section sizes before addresses are known.
+
+### What worked
+
+The Step 1 command passed at d98b9f5c58b6cd3b after three seconds, 15 tests in both modes plus one typecheck. The tests cover multi-result return order with a dead projection, observable argument evaluation, large switch keys, parallel edge assignments, nested loops, recursion, nested data paths, deployment and CLI use. The coordinator reported 588 agreements in its first independent differential run.
+
+### What didn't work
+
+The Step 1 command at 0f95b1e27bc05462 passed the five tests in both modes but typecheck failed. Gate log 81e532-j3 reported `src/ir.ts(70,31): error TS2345`, including `Type 'AnyValue' is not assignable to type 'EdgesValue'.` Annotating the expression and argument vectors as `ValueOf<typeof ir>[]` keeps their fragment members.
+
+On e3533c2b1ee9b65e the same command passed the six tests in both modes but reported `src/stack.ts(48,6): error TS2322: Type 'symbol | AnyValue' is not assignable to type 'Slot'.` The same diagnostic at column 20 referred to the other destination of a destructuring swap. A temporary of type Slot preserves the unique marker types.
+
+### What I learned
+
+An edge needs both arguments bound to the destination's parameters and other SSA values live across the transfer. In the latter set, two paths can carry different input positions into the same stack slot. A permutation of word identities handles this correctly, including repetitions.
+
+### What was tricky to build
+
+The call result tuple occupies as many physical slots as declared results even if DCE deletes projections. Slots for unused projections must still be popped. The scheduler checks the projections used at a call and preserves the position of every result. Conditional transfers use their own shuffle sequences. Their saved pre-transfer stack excludes the consumed condition or selector.
+
+### What warrants a second pair of eyes
+
+Review the identity permutation, how the switch selector survives successive tests, and the static stack bound calculation. Runtime recursion depth still depends on the actual input and the VM.
+
+### What should be done in the future
+
+Probe the limits, check that a deliberate backend fault is detected, write the public usage guide and hand the final tree to the coordinator for independent verification.
+
+### Code review instructions
+
+Follow `src/index.ts` through `ir.ts`, `stack.ts` and `layout.ts` in apps/evm. Read `test/execution.test.ts` for how the focused suite executes emitted instructions with a bounded budget. The coordinator's differential harness is the full VM check.
+
+### Technical details
+
+Code calls use `[caller prefix, reversed arguments, continuation]` at entry and leave `[caller prefix, declared results]` after return. There are no private guest memory offsets. All named objects have an independent address origin, and the listing uses absolute byte offsets in the finished artifact.

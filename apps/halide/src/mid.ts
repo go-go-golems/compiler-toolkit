@@ -61,8 +61,9 @@ export function lower(plan: Plan) {
       return plus(times(index, slot.stage.buffer.BYTES_PER_ELEMENT), addresses.get(slot)!);
     }
     function pixel(slot: Slot, x: V, y: V, e: Expr = slot.stage.expr): V {
-      if (e.kind === 'scale') return times(pixel(slot,x,y,e.arg(0)),e.attrs.factor);
-      if (e.kind === 'add') return b['i32.add'](pixel(slot,x,y,e.arg(0)),pixel(slot,x,y,e.arg(1)));
+      if (e.is('scale')) return times(pixel(slot,x,y,e.arg(0)),e.attrs.factor);
+      if (e.is('add')) return b['i32.add'](pixel(slot,x,y,e.arg(0)),pixel(slot,x,y,e.arg(1)));
+      if (!e.is('read')) throw new Error('unknown pixel operation ' + e.kind);
       const {dx,dy} = local(plan.bounds, slot.stage.name, e.attrs);
       const xx = plus(x,dx), yy = plus(y,dy);
       if (e.attrs.from === 'input') {

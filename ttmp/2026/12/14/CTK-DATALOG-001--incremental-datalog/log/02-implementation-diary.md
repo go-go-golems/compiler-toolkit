@@ -69,3 +69,51 @@ Start at `apps/datalog/package.json`. Follow the current ticket guide for the pr
 ### Technical details
 
 Base `037f749` on `ctk/architecture-pressure-2`. Both test modes use the workspace sources.
+
+## Step 2 — Plan recursive joins by logical occurrence
+
+I implemented source parsing, binding, dependency analysis and physical planning. Commit `9d8df1a` contains the workspace manifest, frontend and plan representation. Execution and tests follow this structural checkpoint.
+
+### Prompt Context
+
+See step 1. **Commit (code)** `9d8df1a` — feat(datalog): bind positive Datalog and plan occurrence-specific delta joins.
+
+### What I did
+
+The scanner accepts signed decimal integers and JSON-quoted strings. The binder interns predicate IDs and per-rule variable slots. `tk.std.scc` determines evaluation order. Each body occurrence has its own physical plan with a pivot and named input views.
+
+### Why
+
+Partition recursion by logical occurrence before reordering. Otherwise a custom strategy could double-count or omit witnesses when it prefers a different indexed lookup.
+
+### What worked
+
+`git diff --cached --check` passed for the app and diary. The coordinator registered the package and its Gate suites.
+
+### What didn't work
+
+A first shell draft failed in the command generator before writing files with `ReferenceError: message is not defined`. I used plain string concatenation for the error message. No test verdict at this checkpoint.
+
+### What I learned
+
+The same plan representation works for external insertions and recursive rounds. The changed predicate selects the phase.
+
+### What was tricky to build
+
+In a repeated variable equality the first column binds and later columns compare. Only variables bound *before* an atom can supply an index key. The planner records both the key and writes.
+
+### What warrants a second pair of eyes
+
+Read `variants` in `src/plan.ts` for the boundary between source order and physical order.
+
+### What should be done in the future
+
+Implement the database owner, differential validation and examples.
+
+### Code review instructions
+
+Start with `parser.ts`, `resolve.ts`, `components.ts` and `plan.ts` in that order. Follow a self-join through the pivot-specific steps.
+
+### Technical details
+
+Values use bigint for program integers, strings for symbols and frozen objects for quoted text. This leaves number slots for variable references in bound code.

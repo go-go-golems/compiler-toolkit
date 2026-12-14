@@ -1,0 +1,22 @@
+{
+  "elixir": [
+    "Elixir 1.15.1 OTP 26: 33 outcomes agree",
+    "Six adapted Kernel examples agree with BEAM",
+    "Closure equality agrees with BEAM [ 'true', 'true', 'true', 'false', 'false', 'false' ]"
+  ],
+  "commonLisp": {
+    "source": [
+      "PASS 127 direct source expressions including all 24 previous translations"
+    ],
+    "revision": "b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b",
+    "statuses": {
+      "blocked": 21393,
+      "verified-with-helper": 27,
+      "verified": 408,
+      "compiled": 1
+    },
+    "before": 21829,
+    "after": 21829,
+    "differences": []
+  }
+}

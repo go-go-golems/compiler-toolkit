@@ -10990,7 +10990,9 @@
    "memoryHeavy": false,
    "inputs": {
     "workspaces": [
+     "apps/datalog",
      "apps/hm",
+     "apps/match",
      "packages/toolkit"
     ],
     "own": [
@@ -10999,6 +11001,16 @@
     "globs": [
      "package.json",
      "package-lock.json",
+     "apps/datalog/**",
+     "!apps/datalog/test/**",
+     "!apps/datalog/tests/**",
+     "!apps/datalog/docs/**",
+     "!apps/datalog/**/*.md",
+     "apps/match/**",
+     "!apps/match/test/**",
+     "!apps/match/tests/**",
+     "!apps/match/docs/**",
+     "!apps/match/**/*.md",
      "packages/toolkit/**",
      "!packages/toolkit/test/**",
      "!packages/toolkit/tests/**",
@@ -13044,7 +13056,9 @@
    "memoryHeavy": false,
    "inputs": {
     "workspaces": [
+     "apps/datalog",
      "apps/hm",
+     "apps/match",
      "packages/toolkit"
     ],
     "own": [
@@ -13053,6 +13067,16 @@
     "globs": [
      "package.json",
      "package-lock.json",
+     "apps/datalog/**",
+     "!apps/datalog/test/**",
+     "!apps/datalog/tests/**",
+     "!apps/datalog/docs/**",
+     "!apps/datalog/**/*.md",
+     "apps/match/**",
+     "!apps/match/test/**",
+     "!apps/match/tests/**",
+     "!apps/match/docs/**",
+     "!apps/match/**/*.md",
      "packages/toolkit/**",
      "!packages/toolkit/test/**",
      "!packages/toolkit/tests/**",

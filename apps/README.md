@@ -14,7 +14,7 @@ Each one prints the intermediate decisions. Open the source next to the output t
 | `npm run -s demo -w apps/egraph` | Compare `strengthFirst` and `cleanupFirst`. Shifting twice costs more in this model than shifting the sum once. | [Cost experiment](egraph/examples/cost.ts) |
 | `npm run -s example -w apps/halide` | Inline, root and strip schedules produce the same nine pixels. Compare producer evaluations and scratch space. | [Image schedules](halide/src/example.ts) |
 | `npm run -s example -w apps/minikanren` | Compare the checked and specialized query plans. A known ground argument can save a check during unification. | [Relational queries](minikanren/examples/queries.ts) |
-| `npm run -s example -w apps/hm` | Follow calls to a polymorphic function through unification, specialization and execution. | [Function instances](hm/src/example.ts) |
+| `npm run -s example -w apps/hm` | Follow calls to a polymorphic function through unification, specialization and execution. | [Function instances](hm/src/example.ts) · [Optimize the bytecode with match and Datalog](hm/README.md#reuse-local-slots-with-two-other-compilers) |
 | `npm run -s example -w apps/datalog` | Close a cycle in a graph and remove it. The number of reachable pairs goes from six to sixteen and back. | [Path maintenance](datalog/examples/paths.ts) |
 | `npm run -s example -w apps/match` | Compare the number of discriminant tests under two column choices on every Boolean input. | [Clause selection](match/src/example.ts) |
 

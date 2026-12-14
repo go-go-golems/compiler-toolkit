@@ -106,6 +106,24 @@ The example defines `f y = id (id y)` and applies f to 21, true and 22. The comp
 
 The specialized functions are syntactic lambdas. A strict initializer such as `if b then (fun x -> x) else (fun y -> y)` is evaluated once and shared in the VM's uniform value representation. Inspect `instances.uniform` for these generalized bindings. Private unconstrained variables are represented with Int after inference. This is safe here because parametric operations cannot inspect runtime tags or overload behavior by type.
 
+## Reuse local slots with two other compilers
+
+Run `npm run -s slots -w apps/hm`. The [slot allocator](examples/allocate.ts) adds an optional output to the same HM graph. It applies the [pattern compiler](../match/README.md) to the instruction set. A match on each opcode records a read, write, fallthrough or branch. The [Datalog compiler](../datalog/README.md) turns these facts into a recursive analysis. Neither workspace is required by the normal HM CLI.
+
+```text
+closures → decode opcodes → edge, reads, writes
+                                     ↓
+                 reachable reads and conflicts
+                                     ↓
+                    assign slots → execute on the same VM
+```
+
+A slot is needed at a program point if this instruction reads it or a successor needs it. At a bind of X, exclude the locations of earlier locals Y with reads reachable from any successor. A dead write still occupies a location during the store. It must not overwrite another live value. The first free location after the argument and self slots is safe. Each activation owns its frame.
+
+This rule depends on the [emitter](src/closures.ts). It binds each logical local once, emits only forward branches within a function and loads captured values before building a closure. The relation can include the current local and future definitions. The allocator uses only previously assigned locations. Apply the stage to freshly emitted code. Bytecode with reassignment or backward jumps would need a different analysis. The toolkit's SSA liveness utility expects a block IR. Here the recursive relations operate directly on bytecode positions.
+
+The [example](examples/slots.ts) computes a recursive sum and returns `[15,17]`. The table counts distinct bound locations per function, excluding the two reserved slots. A reduction does not predict elapsed time. The [tests](test/slots.test.ts) check both successors of a conditional, shadowing, dead stores, captured values, recursion and graph edits. The generated expression corpus runs before and after allocation.
+
 ## Verification
 
 See [inference and negative cases](test/inference.test.ts), [runtime and graph tests](test/runtime.test.ts) and [generated expressions and CLI checks](test/corpus.test.ts). Use [Gate](../../tools/gate/README.md) to request the workspace tests and typecheck.

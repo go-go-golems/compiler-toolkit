@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { hm } from '@go-go-golems/ctk-hm';
+import { withSlots } from '../examples/allocate.ts';
 
 test('compose every pair of type-preserving contexts around boundary and ordinary integers', () => {
   // Each context has an independent mathematical oracle. Two layers exhaust
@@ -22,6 +23,7 @@ test('compose every pair of type-preserving contexts around boundary and ordinar
       const g = hm.compiler(source);
       assert.equal(hm.display(g.get('schemes').result),'Int',source);
       assert.equal(hm.run(g.get('closures')),expected,source);
+      assert.equal(hm.run(withSlots(g).get('allocation').program),expected,source);
       evaluated++;
     }
   }

@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-run/native-tail for ctk-tail on tree e130f2c9998c12f4 (HEAD f9c3279 + changes): 4 demands, 4 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/backend               x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/backend          x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/packages/run)
+submitted r1: test ctk-run/native-tail: 26 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.6 s
+PASS  test ctk-run/native-tail (r1) on tree e130f2c9998c12f4 after 0:52: 26 items, 26 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run,test/packages/backend,typecheck/packages/backend,typecheck/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config 51d222a81dd8; this checkout is tree c48ec7945c2f0a85)
+pass  test/packages/run @x64               laptop    checks-off 8, checks-on 8
+pass  test/packages/backend @x64           laptop    checks-off 31, checks-on 31
+pass  typecheck/packages/run @x64          laptop    ok 1
+pass  typecheck/packages/backend @x64      laptop    ok 1
+exit=0

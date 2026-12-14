@@ -20,7 +20,7 @@ type AnyBlock = Block<any>;
 
 /** ops that use the frame: calls (they need an aligned stack), spill slots, stack arguments, result areas */
 const FRAME_KINDS: ReadonlySet<string> = new Set([
-  'call', 'calli', 'callr', 'rtcall', 'outarg', 'voutarg', 'resaddr', 'resload', 'vresload', 'spill', 'reload', 'ldarg', 'vldarg',
+  'call', 'calli', 'callr', 'rtcall', 'outarg', 'voutarg', 'tailarg', 'resaddr', 'resload', 'vresload', 'spill', 'reload', 'ldarg', 'vldarg',
 ]);
 const CALLS: ReadonlySet<string> = new Set(['call', 'calli', 'callr', 'rtcall']);
 /** at most this many blocks in an early exit */

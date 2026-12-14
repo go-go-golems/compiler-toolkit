@@ -192,6 +192,9 @@ export const OPS: Record<string, OpDesc> = {
   brtst: { args: '*', attrs: { w: 'int', cc: 'str', imm: 'any' }, cls: null, terminator: true }, // tst a, #bitmask; b.cc then
   brf: { args: '*', attrs: { w: 'int', cc: 'str' }, cls: null, terminator: true }, // float compare a, b
   brinb: { args: '*', attrs: { end: 'any', disp: 'int', scale: 'int' }, cls: null, terminator: true }, // in bounds: then
+  tailjmp: { args: '*', attrs: { sym: 'str' }, cls: null, terminator: true },
+  tailjmpr: { args: '*', attrs: { table: 'int', sig: 'int' }, cls: null, terminator: true },
+  tailarg: { args: 1, attrs: { k: 'int', words: 'int' }, cls: null, effect: true },
   trapc: { args: 0, attrs: { code: 'int' }, cls: null, terminator: true }, // trap with a code
 };
 

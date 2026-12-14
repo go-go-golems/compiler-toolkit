@@ -77,3 +77,50 @@ test('Nanopass runs every pinned Chibi observation in order on Mid', () => {
   });
   console.log('Nanopass Chibi', result);
 });
+
+test('Nanopass preserves all triples of reads, writes and captured increments in left-to-right calls', () => {
+  // Three positions expose a write between reads. Include repeats to catch
+  // duplicated effects. A write also replaces the already evaluated operator.
+  const actions = ['read', 'write', 'increment'] as const;
+  const expr = {
+    read: 'x',
+    write: '(begin (set! f (lambda (a b c) #f)) (set! x 8) x)',
+    increment: '(increment)',
+  };
+  const calls: string[] = [], expected: string[] = [];
+  for (const a of actions) for (const b of actions) for (const c of actions) {
+    calls.push(`(let ((x 0))
+      (let ((f (lambda (a b c) (list a b c x)))
+            (increment (lambda () (set! x (+ x 1)) x)))
+        ((begin (set! x 1) f) ${expr[a]} ${expr[b]} ${expr[c]})))`);
+    let x = 1;
+    const args = [a, b, c].map(action => {
+      if (action === 'write') x = 8;
+      if (action === 'increment') x++;
+      return x;
+    });
+    expected.push(`(${args.join(' ')} ${x})`);
+  }
+  compare(`(list ${calls.join('\n')})`, `(${expected.join(' ')})`);
+});
+
+test('Nanopass keeps sibling closures aliased through an escaping factory and separates activations', () => {
+  compare(`(define (make n)
+    (let ((read-cell (lambda () n))
+          (add! (lambda (amount) (set! n (+ n amount)) n)))
+      (lambda (write?) (if write? add! read-cell))))
+    (let ((a (make 10)) (b (make 30)))
+      (let ((read-a (a #f)) (add-a! (a #t)) (n 99))
+        (list (read-a) (add-a! 2) ((b #t) (read-a))
+              ((a #f)) ((b #f)) n)))`, '(10 12 42 12 42 99)');
+});
+
+test('Nanopass reuses earlier operands and repeats later ones after continuation re-entry', () => {
+  compare(`(let ((before 0) (after 0) (resume #f))
+    (let ((value (list (begin (set! before (+ before 1)) before)
+                       (call/cc (lambda (k) (set! resume k) 10))
+                       (begin (set! after (+ after 1)) after))))
+      (if (< (cadr value) 12)
+          (resume (+ (cadr value) 1))
+          (list before after value))))`, '(1 3 (1 12 3))');
+});

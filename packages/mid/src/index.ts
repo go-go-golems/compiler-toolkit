@@ -64,3 +64,4 @@ export * from './spec/specialize.ts';
 export * from './spec/check.ts';
 export * from './program.ts';
 export * from './control.ts';
+export * from './trace.ts';

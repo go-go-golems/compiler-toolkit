@@ -1,7 +1,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
-import { MidControl } from '@go-go-golems/ctk-mid';
+import { emitTraceRange, MidControl } from '@go-go-golems/ctk-mid';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
-import { CHARACTER, TRUE, WORD, word } from './values.ts';
+import { CHARACTER, TRUE, WORD } from './values.ts';
 
 const PAGE = 65536;
 export interface HeapOptions {
@@ -140,17 +140,7 @@ export function heapRuntime(p: ProgramBuilder, h: Layout) {
     b.call(c.add(old, used), { func: ensure, ty: '' });
     c.set(G.copied, c.i(0));
     c.set(G.head, c.i(h.head));
-    function trace(start: V, end: V) {
-      const loop = c.label('field', ['i32']), done = c.label('done');
-      c.goto(loop, start);
-      const [at] = c.bind(loop);
-      c.branchOut(b['i32.ge_u'](at, end), done);
-      const value = b['i64.load'](at, word(0));
-      b['i64.store'](at, b.call(value, { func: forward, ty: 'i64' }), word(0));
-      c.goto(loop, c.at(at, WORD));
-      c.bind(done);
-    }
-    trace(c.i(h.fixed), c.get(G.sp));
+    emitTraceRange(c, c.i(h.fixed), c.get(G.sp), { slots: 'roots', type: 'i64', forward: x => b.call(x, { func: forward, ty: 'i64' }) });
     const next = c.label('object', ['i32']), done = c.label('complete');
     c.goto(next, old);
     const [obj] = c.bind(next);
@@ -158,7 +148,7 @@ export function heapRuntime(p: ProgramBuilder, h: Layout) {
     const end = c.add(obj, b['i32.load'](obj, size));
     const first = b['i32.load'](obj, scan);
     c.branchOut(b['i32.lt_s'](first, c.i(0)), next, end);
-    trace(c.add(c.at(obj, WORD), first), end);
+    emitTraceRange(c, c.add(c.at(obj, WORD), first), end, { slots: 'fields', type: 'i64', forward: x => b.call(x, { func: forward, ty: 'i64' }) });
     c.goto(next, end);
     c.bind(done);
     const live = c.get(G.copied), top = c.at(live, h.base);

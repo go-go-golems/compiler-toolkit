@@ -219,3 +219,53 @@ Compare packages/mid/src/opt/pipeline.ts with packages/mid/test/opt.test.ts, the
 ### Technical details
 
 The experiment applies one fragment to either occurrence of fold, both, or neither. The saved results in sources/experiment.txt show an interaction in image size. The controlled comparison does not measure time.
+
+## Step 5 — Check the public examples, browser and independent plan edits
+
+The Mid and frontend migration landed in ac871fa. The new Gate suite executes both API guides and compares all combinations of the two Typed folds using the editable definitions.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The detailed measurements and migration table are in sections 6 and 7 of the design. The integrated checkpoint has been submitted separately.
+
+### What I did
+
+Linked `npm run -s gate -- link ttmp/2026/12/14/CTK-ARCH-004--composable-handles-and-shared-optimization-plans/gate` and `npm run -s gate -- link ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate`. Checked the browser, both guides and a representative compiler family. Copied the graph captures and saved sources/browser.txt.
+
+### Why
+
+Disabling an occurrence might save work in isolation while removing a useful simplification that another occurrence depends on. Compare the variants with a fresh O1 baseline for each project. Keep replay counts separate from image size and evaluator agreement.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites test/packages/mid,typecheck/packages/mid,typecheck/apps/js,typecheck/apps/wasm,task/editable-plans,browser/lab-graphs,task/languages` passed 28/28. Mid passed 102 checks in each mode, the language and Workbench group passed 15 in each mode, and Chromium exercised all three standalone pages. Both API guides ran five JavaScript blocks apiece.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites task/editable-plans` passed, but increasing the evaluator budget did not resolve four comparisons. The exact result was `step limit 200000` for both sides of my-analysis/f calls 2, 27, 37 and 39. Saved diagnostics in sources/comparison.txt and the verdict in sources/diagnose.txt.
+
+### What I learned
+
+A fresh derived control reused all 400 steps. Disabling only the late fold reused 200 and executed 150. Disabling both increased aggregate image size by 212 bytes, while individual edits increased size by 52 and 24. Eight projects grew only for the joint edit.
+
+### What was tricky to build
+
+The standard function checker skips missing functions. Added an explicit entry-presence assertion before comparing results. Each variant had 3,316 agreements and four unresolved calls. The latter all have negative loop increments and would need millions of iterations to wrap.
+
+### What warrants a second pair of eyes
+
+The evidence measures this corpus, seed and revision. It supports a decision to check interactions and provides no elapsed-time recommendation. The elapsed times in Gate logs include scheduling and unrelated checks.
+
+### What should be done in the future
+
+Collect the integrated checkpoint's final verdict. Use the timing scheduler if evaluating a production optimization policy later.
+
+### Code review instructions
+
+Compare scripts/06-compare-plans.mjs and sources/comparison.txt. The size arrays are ordered control, early off, late off, both off. Compare apps/typed/corpus/my-analysis/main.typed with the flagged arguments.
+
+### Technical details
+
+`npm run -s gate -- unlink` removed local links before `npm run -s gate -- checkpoint --base e592c86` submitted r6462. The follow-up experiment temporarily linked only the ticket suite, then unlinked it. No compiler files changed after ac871fa.

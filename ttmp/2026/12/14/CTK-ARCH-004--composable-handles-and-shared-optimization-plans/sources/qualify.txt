@@ -13,3 +13,14 @@ test ctk-arch/integration for compiler-toolkit on tree 8c34a55a15aba437 (HEAD 37
 submitted r1: test ctk-arch/integration: 28 items, expected about 3 min (configured times: no run of these suites measured yet)
   listed 1 of 1 suites' items on laptop in 0.2 s
 [1:00] r1: 27 of 28 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 27 of 28 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-arch/integration (r1) on tree 8c34a55a15aba437 after 2:34: 28 items, 28 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/mid,typecheck/packages/mid,typecheck/apps/js,typecheck/apps/wasm,task/editable-plans,browser/lab-graphs,task/languages: part of test's plan
+  (judged by the expectations it was submitted with, config 9b4dcbeebf39; this checkout is tree b0b15dfa49fb4277)
+pass  test/packages/mid @x64               laptop    checks-off 102, checks-on 102
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/apps/wasm @x64             laptop    ok 1
+pass  typecheck/apps/js @x64               laptop    ok 1
+pass  browser/lab-graphs @x64              laptop    ok 1
+pass  task/languages @x64                  laptop    checks-off 15, checks-on 15
+pass  task/editable-plans @x64             laptop    ok 1

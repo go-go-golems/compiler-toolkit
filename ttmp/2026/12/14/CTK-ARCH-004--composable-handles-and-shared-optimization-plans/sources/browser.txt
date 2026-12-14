@@ -1,0 +1,44 @@
+scheme direct graph bytes, trace bytes, rendered stages [ 1976, 3287304, 12 ]
+scheme direct Run succeeded Scheme · Mid interpreter
+scheme checked graph bytes, trace bytes, rendered stages [ 1976, 3402420, 12 ]
+scheme checked Run succeeded Scheme · Mid interpreter
+common-lisp mid graph bytes, trace bytes, rendered stages [ 1320, 33467, 7 ]
+common-lisp mid Run succeeded Common Lisp · Mid interpreter
+elixir ex graph bytes, trace bytes, rendered stages [ 1383, 42557, 7 ]
+elixir ex Run succeeded Elixir · Ex evaluator
+elixir mid graph bytes, trace bytes, rendered stages [ 1383, 1179020, 7 ]
+elixir mid Run succeeded Elixir · Mid interpreter
+halide direct graph bytes, trace bytes, rendered stages [ 1566, 621, 8 ]
+halide direct Run succeeded Serial filter
+halide plan graph bytes, trace bytes, rendered stages [ 1566, 619, 8 ]
+halide plan Run succeeded Schedule inspection · no pixel execution
+halide mid graph bytes, trace bytes, rendered stages [ 1566, 74200, 8 ]
+halide mid Run succeeded Mid → WebAssembly · WASI
+minikanren specialized graph bytes, trace bytes, rendered stages [ 878, 3275, 3 ]
+minikanren specialized Run succeeded Bounded relational search
+minikanren checked graph bytes, trace bytes, rendered stages [ 878, 1597, 3 ]
+minikanren checked Run succeeded Bounded relational search
+project replacement, diagnostic, recovery, repeated output [ true, true, true, true, true ]
+typed Graph {
+  project: 1,
+  pipeline: 0,
+  r0: 1,
+  optimizer: 1,
+  optimized: 1,
+  rv32: 1,
+  machine: 1,
+  image: 1,
+  listing: 0
+}
+js Graph {
+  source: 1,
+  ign: 1,
+  training: 1,
+  profile: 1,
+  specialized: 1,
+  settings: 1,
+  optimizer: 1,
+  experiment: 1,
+  optimized: 1,
+  linked: 1
+}

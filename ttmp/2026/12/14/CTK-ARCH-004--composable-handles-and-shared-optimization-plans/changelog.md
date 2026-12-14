@@ -15,3 +15,7 @@ Moved occurrence edits, guards and IDs into the shared plan. Migrated sequential
 ## 2026-12-14
 
 Replaced independent Mid scheduling edits with the shared Plan. Migrated frontend choices to midPlan, tested controls and facts, and recorded the Typed comparison.
+
+## 2026-12-14
+
+Qualified Mid, browser and guide examples. Compared 50 Typed projects under four plans and identified the four evaluator limits on both sides.

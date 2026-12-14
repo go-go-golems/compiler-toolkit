@@ -1,0 +1,31 @@
+packages/toolkit/docs/api-design.md 5 JS blocks
+two outputs, one raw build, two operand highlights
+packages/toolkit/docs/optimization-studies.md 5 JS blocks
+{"visits":[["literal","early","fold",1,1],["literal","cleanup","dce",1,1]],"values":2}
+{"visits":[["literal","cleanup","dce",1,0]],"values":4}
+{"visits":[["argument","early","fold",1,0],["argument","cleanup","dce",1,0]],"values":3}
+{"visits":[["argument","cleanup","dce",1,0]],"values":3}
+warm replay: 2 reused, 0 executed
+{"name":"my-analysis","removed":[],"limited":4,"extended":{"cases":40,"agree":36,"inconclusive":4,"failures":[]},"limits":[{"fn":"f","n":2,"args":[-6,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":27,"args":[-10,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":37,"args":[-194,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":39,"args":[-40,0],"before":"step limit 200000","after":"step limit 200000"}]}
+{"name":"my-analysis","removed":["1:fold"],"limited":4,"extended":{"cases":40,"agree":36,"inconclusive":4,"failures":[]},"limits":[{"fn":"f","n":2,"args":[-6,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":27,"args":[-10,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":37,"args":[-194,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":39,"args":[-40,0],"before":"step limit 200000","after":"step limit 200000"}]}
+{"name":"my-analysis","removed":["4:fold"],"limited":4,"extended":{"cases":40,"agree":36,"inconclusive":4,"failures":[]},"limits":[{"fn":"f","n":2,"args":[-6,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":27,"args":[-10,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":37,"args":[-194,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":39,"args":[-40,0],"before":"step limit 200000","after":"step limit 200000"}]}
+{"name":"my-analysis","removed":["1:fold","4:fold"],"limited":4,"extended":{"cases":40,"agree":36,"inconclusive":4,"failures":[]},"limits":[{"fn":"f","n":2,"args":[-6,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":27,"args":[-10,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":37,"args":[-194,0],"before":"step limit 200000","after":"step limit 200000"},{"fn":"f","n":39,"args":[-40,0],"before":"step limit 200000","after":"step limit 200000"}]}
+{"projects":50,"removed":[],"reused":400,"executed":0,"agreed":3316,"inconclusive":4,"remaining":4,"grows":0,"shrinks":0,"delta":0}
+{"projects":50,"removed":["1:fold"],"reused":50,"executed":300,"agreed":3316,"inconclusive":4,"remaining":4,"grows":6,"shrinks":0,"delta":52}
+{"projects":50,"removed":["4:fold"],"reused":200,"executed":150,"agreed":3316,"inconclusive":4,"remaining":4,"grows":1,"shrinks":0,"delta":24}
+{"projects":50,"removed":["1:fold","4:fold"],"reused":50,"executed":250,"agreed":3316,"inconclusive":4,"remaining":4,"grows":15,"shrinks":0,"delta":212}
+{"name":"blend","sizes":[0,4,0,8]}
+{"name":"bytecode-vm","sizes":[0,0,0,4]}
+{"name":"chess-search","sizes":[0,0,0,24]}
+{"name":"constants","sizes":[0,0,24,24]}
+{"name":"dead-code","sizes":[0,0,0,20]}
+{"name":"div-magic","sizes":[0,0,0,28]}
+{"name":"first-steps","sizes":[0,4,0,8]}
+{"name":"fixed-point","sizes":[0,0,0,4]}
+{"name":"fragments","sizes":[0,4,0,8]}
+{"name":"orders","sizes":[0,32,0,48]}
+{"name":"params-demo","sizes":[0,4,0,8]}
+{"name":"regex-nfa","sizes":[0,0,0,4]}
+{"name":"sha-chacha","sizes":[0,0,0,4]}
+{"name":"start-here","sizes":[0,0,0,8]}
+{"name":"ui-gallery","sizes":[0,4,0,12]}

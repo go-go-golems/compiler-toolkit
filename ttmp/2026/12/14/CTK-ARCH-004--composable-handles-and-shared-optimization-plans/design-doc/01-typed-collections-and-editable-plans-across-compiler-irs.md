@@ -257,3 +257,7 @@ npm run gate -- unlink
 ```
 
 The same suite executes the ten JavaScript blocks from the API design and optimization study guides in document order. The [focused verdict](../sources/qualify.txt) also includes the Workbench smoke tests, [Chromium observations](../sources/browser.txt) and Mid checks. See the [diary](../log/01-implementation-diary.md) for the full commands and qualification history.
+
+### Qualification after removing selector unions
+
+The compiler consumes a plan object throughout. The [client check](../scripts/08-typed-clients.mjs) requests the `constants` project through the Typed CLI by preset and by explicit pass sequence. It also drives the corpus command, which has different delimiters for multiple schedules. Both the O1 preset and `cfg:fold:dce` passed all 40 cases on that project. Inspect the [client output](../sources/typed-clients.txt), [final focused checks](../sources/values.txt) and [ticket suite](../sources/clients.txt). The corpus comparison yielded identical counts and size deltas after the compiler stopped accepting the external selection formats.

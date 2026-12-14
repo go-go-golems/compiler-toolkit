@@ -321,3 +321,53 @@ Read apps/typed/src/passes/pipelines.ts next to apps/workbench/src/typed/compile
 ### Technical details
 
 `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites test/packages/mid,typecheck/packages/mid,typecheck/packages/backend,typecheck/apps/js,typecheck/apps/workbench,typecheck/apps/wasm,typecheck/apps/elixir,typecheck/apps/c,typecheck/tools/bench-js,test/apps/typed,typecheck/apps/typed,task/languages,task/editable-plans,browser/lab-graphs` is the focused rerun. The previous suite links were active for this request and removed before the native checkpoint.
+
+## Step 7 — Qualify the caller boundaries
+
+The direct compiler inputs landed in 3d60087. The earlier integrated request was still running, so I submitted a new checkpoint on this revision.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+This step verifies the user-facing ways of defining a pipeline after removing the string and record unions.
+
+### What I did
+
+Added scripts/08-typed-clients.mjs to gate/82-plans.ts. It checks discovery, named selection, an explicit pass sequence and a corpus run with both styles. Captured the output in sources/typed-clients.txt.
+
+### Why
+
+Compiler tests that now construct a plan directly would miss a broken CLI parser or corpus driver.
+
+### What worked
+
+The focused request in Step 6 passed all 41 items including the browser and 102 Mid tests per mode. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites task/editable-plans` passed with the client check added. For constants both O1 and cfg:fold:dce gave 40 agreements out of 40.
+
+### What didn't work
+
+`npm run -s gate -- checkpoint --base e592c86` for ac871fa ended with `SUPERSEDED by r6549`. It had settled 2,805 items. This is a partial record only. The same command for 3d60087 submitted r6549 for 4,801 items.
+
+### What I learned
+
+A second run of the comparison after removing external selector formats reproduced every recorded project delta and evaluator result.
+
+### What was tricky to build
+
+The CLI separates names with commas. The corpus driver uses commas between configurations and colons within a configuration. Both now construct equivalent plan values.
+
+### What warrants a second pair of eyes
+
+Check the ticket's declared Gate inputs and ensure no imported project can provide a callback. The Workbench accepts a validated preset and declared step IDs.
+
+### What should be done in the future
+
+Use the final remote verdict for the release decision. The focused comparison is an experiment, not a gate threshold for image size.
+
+### Code review instructions
+
+Read apps/typed/src/cli.ts and apps/typed/scripts/corpus.ts. Compare the commands in scripts/08-typed-clients.mjs. The earlier integrated log is sources/combined.log.
+
+### Technical details
+
+Unlinked local Gate configuration after each focused request. `git diff --exit-code 3d60087 -- apps packages tools` showed no changes to the tested compiler files.

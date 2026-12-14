@@ -19,6 +19,8 @@ RelatedFiles:
       Note: Copy and compact
     - Path: repo://packages/mid/src/opt/gcroots.ts
       Note: Precise root insertion
+    - Path: repo://packages/mid/src/trace.ts
+      Note: Fixed range emitter and precise slot size
     - Path: repo://packages/mid/test/gcroots-precise.test.ts
       Note: Root rewriting tests
 ExternalSources: []
@@ -122,11 +124,11 @@ Scheme classifies its i64 words at the lowering boundary. Elixir marks its tagge
 
 Conservative root storage is insufficient for a moving collector because the pointer in the executing function must be updated. Retain the precise mode and its existing position in each frontend. Review this decision with CTK-MID-002 before moving any optimization across that point.
 
-### Worked example of the first shared helper
+### Worked example of a generated traversal
 
 Mid's precise root stack uses eight-byte slots even for Elixir's four-byte values. Elixir loads a four-byte word from each slot, then advances eight bytes. Its object fields usually advance four. Scheme loads eight-byte words and advances eight in its traced ranges. Confusing the width of a value with the distance between consecutive slots is a concrete source of incorrect scanning.
 
-Try a helper that **emits** a range loop over tagged locations. The following is proposed compiler pseudocode. The supplied read, forward and write operations generate Mid instructions.
+The shared `emitTraceRange` helper **emits** a range loop over tagged locations. Its caller selects a word type, slot layout and a callback that emits forwarding operations. The helper generates both memory accesses with the same width. The following pseudocode shows the resulting control flow.
 
 ```text
 emitTraceRange(control, start, end, stride, access):
@@ -142,11 +144,36 @@ emitTraceRange(control, start, end, stride, access):
 
 Use this only for a fixed end throughout the walk and for validated aligned ranges whose increment fits the address space. For Elixir roots call it with the root-slot stride. For Scheme call it for the fixed and root region with its existing start. The end of the copied-object queue grows during tracing. A fixed-end helper cannot implement that outer loop. Keep the queue scan local unless a later design explicitly models that behavior.
 
-Keep the helper at code generation time. Use `MidControl.label`, `goto`, `bind` and `branchOut` to build the loop once per requested range. In Elixir, pass the load and store methods of `Emit` from `apps/elixir/src/mid/emit.ts` and a callback that emits a call to `$forward`. In Scheme, use the existing i64 operations and the index of `forward` declared by `heapRuntime`. These callbacks run in TypeScript while the program is being built. The generated program should contain ordinary Mid operations with no runtime dispatch on language name.
+### Implemented API and review exercise
+
+The function in `packages/mid/src/trace.ts` takes an existing `MidControl`, two i32 values and a description of the walk. In the Elixir collector the invocation is
+
+```ts
+emitTraceRange(c, c.i(0), c.get(G.sp), {
+  slots: 'roots',
+  type: 'i32',
+  forward: x => c.call('$forward', x)
+})
+```
+
+This call immediately appends Mid blocks to the current body. The callback runs once while constructing the body. The generated `$forward` call runs once per root during collection. In Scheme the callback emits `b.call(x, { func: forward, ty: 'i64' })`. The code-generation test can instead emit an increment which provides a precise visit count. A second implementation in each runtime would duplicate control flow. A deferred loop builder would add a configuration lifetime to an operation with one immediate effect. This helper keeps `MidControl` responsible for labels, typed edges, loop sealing and subsequent construction.
+
+| Selection | Load and store | Step |
+|---|---|---|
+| `roots`, `i32` | four bytes | `ROOT_SLOT_BYTES` |
+| `fields`, `i32` | four bytes | four bytes |
+| `roots`, `i64` | eight bytes | `ROOT_SLOT_BYTES` |
+| `fields`, `i64` | eight bytes | eight bytes |
+
+The root pass imports the same eight-byte constant for reservation, initialization, stores, reloads and statistics. A narrow root update leaves its upper bytes untouched. The helper opens the loop header, emits the backedge, seals the header and leaves the builder at the range exit. It assumes an aligned, fixed, nonwrapping memory32 interval whose contents are all tagged values of the specified type.
+
+Use the enclosing compiler graph to configure policy or inspect help before emitting code. For example, in `@go-go-golems/ctk-elixir/mid` a tool can label a heap policy with `g.stageNamed('heap').doc({ summary: 'Move terms on every allocation.' })`, then select it with `g.set('heap', { stress: true }).get('mid')`. Reading `stage.help()` has no effects on the collector. For a callback whose response depends on the selected procedure, use `stage.doc(({ fn }) => ({ summary: fn ? 'Roots for ' + fn : 'Precise roots' }))`. These metadata callbacks operate independently of the forwarding callback.
 
 As a small check, two contiguous Elixir root slots beginning at zero have payload addresses zero and eight. Stepping by four visits padding at four and twelve as if they were terms. A load width of eight at a four-byte field would consume part of the next field. A fixture with distinct live objects in both slots plus raw padding distinguishes these mistakes.
 
 ## 5. What to share and where
+
+The implemented solution keeps the shared traversal in Mid. Only Scheme and Elixir currently request this operation. The runtime helpers use existing workspace imports, and no new package is necessary. The general API review criteria are in [the toolkit API design guide](../../../../../../packages/toolkit/docs/api-design.md).
 
 - **Layouts and allocation.** Compare Scheme's checked end and memory growth with Common Lisp's checked frontier. A shared emitted page-count operation is plausible. Scheme's optional growth policy and Common Lisp's exact growth differ. Keep them local unless the shared calculation has a measurable benefit. Do not weaken bounds validation at memory or host boundaries.
 - **Root and field traversal.** Implement the range helper in the lowest existing shared layer that owns generated Mid control and memory operations. Keep the root-slot size derived from the Mid contract. If exporting a named constant avoids a second copy of that rule, expose it there. Prefer a focused Mid module over a new workspace for one helper.
@@ -164,6 +191,12 @@ If the two moving runtimes justify a coherent family of reusable emitters beyond
 5. Request Gate tests and a checkpoint from the branch base. Shared Mid work needs the corresponding full integration coverage. Use isolated uu measurements to compare ordinary and stress modes independently. Publish the chosen helper contracts and the reasons other pieces stayed local.
 
 CTK-SCHEME-007 recorded 4,096 transient pair allocations in a 512-byte active heap, with 1,024 collections and 98,208 reclaimed bytes per invocation in its pressure fixture. These are historical observations for that exact program. A different valid collection policy can change the counts. The decisive observations are the returned result, live sharing, repeated execution and respect for the configured capacity.
+
+## 7. Evidence after adoption
+
+The [isolated pressure run](../../CTK-LANG-001--migrate-scheme-elixir-and-common-lisp/sources/ctk-lang-001.jsonl) measured 4,096 iterations per invocation. With ordinary Scheme collection, both generated programs collected 1,024 times and reclaimed 98,208 bytes. With forced movement both collected 4,097 times and reclaimed 98,280 bytes. The 328 copied bytes describe only the final copy. The collector does not export a peak counter.
+
+Elixir's unspecialized walk allocated 12,288 objects, reached 60 occupied bytes normally and 12 under stress, and returned with root top zero in every case. This particular loop holds no live heap object across collection. The separate shared-tail test asserts three moves and retained identity. The full set of [application tests](../../CTK-LANG-001--migrate-scheme-elixir-and-common-lisp/sources/apps.txt) passed on both CPU architectures and both checks modes. [The implementation diary](../log/02-language-runtime-implementation-diary.md) separates the runtime tests from the independent typecheck.
 
 ### Later
 

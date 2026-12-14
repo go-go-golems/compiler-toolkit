@@ -1,0 +1,57 @@
+import { instantiate } from '@go-go-golems/ctk-run';
+import { compile, decode } from '../../src/index.ts';
+import { REAL, show } from '../../src/values.ts';
+import type { Case } from './cases.ts';
+
+const harness = `
+(define-syntax test (syntax-rules () ((_ expected expr) expr)))
+(define-syntax test-error (syntax-rules () ((_ expr) expr)))
+(define-syntax test-values (syntax-rules () ((_ expected expr) (call-with-values (lambda () expr) list))))
+(define-syntax test-assert (syntax-rules () ((_ name expr) (if expr #t #f))))
+`;
+export type Status = 'pass' | 'fail' | 'unsupported' | 'untested';
+export interface Outcome { status: Status; detail: string }
+
+// Chibi lib/chibi/test.scm, test-equal? and approx-equal?. Only an
+// inexact expectation permits approximation. Zero uses absolute error.
+function matches(value: number | boolean | string, inexact: boolean, expected: string) {
+  if (typeof value !== 'number') return show(value) === expected;
+  if (/^-?\d+$/.test(expected)) return !inexact && String(value) === expected;
+  const target = Number(expected);
+  if (!Number.isFinite(target) || !Number.isFinite(value)) return false;
+  const scale = value === 0 || target === 0 ? 1 : Math.max(Math.abs(value), Math.abs(target));
+  return Math.abs(value - target) / scale < 1e-5;
+}
+
+export function survey({ program, expected }: Case): Outcome {
+  let compiled;
+  try {
+    compiled = compile(harness + program, 'chibi');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const diagnostic = /^chibi:\d+:\d+: (.*)$/.exec(message)?.[1];
+    if (!diagnostic) throw error;
+    return { status: 'unsupported', detail: diagnostic };
+  }
+  // A macro that generates multiple assertions needs distinct observations.
+  if (/^\(test-(numeric-syntax|precision) /m.test(program))
+    return { status: 'untested', detail: 'multiple generated values' };
+  try {
+    // compile().run() returns JS numbers for both exact and inexact results.
+    // Retain the Mid tag until the scalar comparison is complete.
+    const instance = instantiate(compiled.program);
+    const raw = instance.invoke('main', [])[0] as bigint;
+    const value = decode(raw, instance.mem0().dv);
+    const inexact = (raw & 7n) === REAL;
+    if (matches(value, inexact, expected)) {
+      return { status: 'pass', detail: '' };
+    }
+    const actual = (inexact ? 'inexact ' : '') + show(value);
+    return { status: 'fail', detail: 'expected ' + expected + ', got ' + actual };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    if (expected === '<error>' && /unreachable/.test(detail))
+      return { status: 'untested', detail: 'untyped trap, cannot verify Scheme exception' };
+    return { status: 'fail', detail };
+  }
+}

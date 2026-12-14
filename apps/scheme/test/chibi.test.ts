@@ -1,23 +1,77 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { compile } from '../src/index.ts';
+import { cases, fixture } from './chibi/cases.ts';
+import { survey } from './chibi/survey.ts';
 
-// Each original assertion has one literal oracle and one expression. Keep its
-// lexical context intact. Scheme expands the test form to the expression, while
-// Node independently reads the expected integer or Boolean from the fixture.
-const harness = '(define-syntax test (syntax-rules () ((_ expected expression) expression)))\n';
-const source = readFileSync(new URL('chibi/r7rs.scm', import.meta.url), 'utf8');
-const cases = source.split(/^;; L/m).slice(1);
-assert.equal(cases.length, 27, 'Chibi fixture count, see the pinned extraction manifest');
+const corpus = cases();
+const rows = fixture('coverage.tsv').trimEnd().split('\n').slice(1).map(s => s.split('\t'));
+const baseline = new Map(rows.map(([id, , status]) => [id, status]));
 
-for (const entry of cases) {
-  const line = entry.slice(0, entry.indexOf('\n'));
-  const program = entry.slice(entry.indexOf('\n') + 1);
-  test('Chibi R7RS L' + line, () => {
-    const literal = program.match(/^\s*\(test (#t|#f|-?\d+)\s/m)?.[1];
-    assert.ok(literal, 'expected an upstream integer or Boolean oracle');
-    const expected = literal === '#t' ? true : literal === '#f' ? false : Number(literal);
-    assert.equal(compile(harness + program, 'r7rs-tests.scm:L' + line).run(), expected);
+test('Chibi baseline accounts for every reference event in order', () => {
+  assert.equal(baseline.size, corpus.length);
+  assert.deepEqual(rows.map(([id, group]) => [id, group]), corpus.map(c => [c.id, c.section.split(' ')[0]]));
+});
+
+test('Chibi retains the former 27 literal checks, indexed by outer form', () => {
+  const lines = [45,63,65,67,68,70,73,77,85,88,140,143,148,166,248,636,640,859,862,863,905,911,1073,1074,1077,1078,1080];
+  for (const line of lines) assert.equal(baseline.get(line + '.1'), 'pass', 'L' + line);
+});
+
+test('Chibi captures the inline assertion but excludes the commented examples', () => {
+  assert.ok(baseline.has('345.1'));
+  assert.ok(!baseline.has('604.1') && !baseline.has('613.1'));
+});
+
+test('Chibi observes a pair before its next mutation', () => {
+  const sequence = corpus.filter(c => c.id.startsWith('1099.'));
+  assert.deepEqual(sequence.map(c => c.expected), ['(a b c)', '#t', '(a . 4)', '#t', '#f', '#f']);
+  assert.doesNotMatch(sequence[0].program, /set-cdr!/);
+  assert.match(sequence[2].program, /set-cdr! x 4/);
+  assert.doesNotMatch(sequence[2].program, /set-cdr! x x/);
+  assert.match(sequence[5].program, /set-cdr! x x/);
+});
+
+const check = (expected: string, expression: string) =>
+  survey({ id: 'probe', section: 'probe', expected, program: '(test ignored ' + expression + ')' }).status;
+
+test('Chibi never uses a CTK evaluation of the expectation as its oracle', () => {
+  assert.equal(check('42', '(+ 20 22)'), 'pass');
+  assert.equal(check('41', '(+ 20 22)'), 'fail');
+});
+
+test('Chibi permits inexact roundoff only when expected', () => {
+  assert.equal(check('1.4142135623731', '(sqrt 2)'), 'pass');
+  assert.equal(check('1.0', '2'), 'fail');
+  assert.equal(check('1', '1.0'), 'fail');
+  assert.equal(check('1.0', '1'), 'pass');
+});
+
+test('Chibi distinguishes a quoted symbol from a string', () => {
+  assert.equal(check('abc', '"abc"'), 'fail');
+  assert.equal(check('abc', "'abc"), 'pass');
+});
+
+test('Chibi distinguishes a missing binding from a runtime failure', () => {
+  assert.equal(check('1', '(missing-function)'), 'unsupported');
+  assert.equal(check('1', '(car 42)'), 'fail');
+});
+
+test('Chibi does not count an untyped trap as a Scheme exception', () => {
+  assert.equal(survey({ id: 'probe', section: 'probe', program: '(test-error (car 42))', expected: '<error>' }).status, 'untested');
+});
+
+for (const section of new Set(corpus.map(c => c.section))) {
+  test('Chibi R7RS baseline — ' + section, () => {
+    const changes: string[] = [];
+    const counts = { pass: 0, fail: 0, unsupported: 0, untested: 0 };
+    for (const c of corpus) {
+      if (c.section !== section) continue;
+      const { status, detail } = survey(c);
+      counts[status]++;
+      const previous = baseline.get(c.id);
+      if (previous !== status) changes.push('L' + c.id + ' ' + previous + ' -> ' + status + ' ' + detail);
+    }
+    console.log('Chibi ' + section, counts);
+    assert.deepEqual(changes, [], 'Review changed Chibi outcomes and update coverage.tsv\n' + changes.join('\n'));
   });
 }

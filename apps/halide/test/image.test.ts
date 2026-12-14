@@ -43,11 +43,11 @@ test('all schedules match Halide and direct sums, including the maximum and a co
 test('the short tail uses local scratch, global input and no extra output row', () => {
   const plan = compile({width:4,height:3}, {kind:'strip',rows:2}).get('plan');
   assert.deepEqual(plan.bounds.input, {x0:0,y0:0,x1:6,y1:5});
-  const strips = [...plan.strips()];
-  assert.equal(strips.length,2);
-  assert.deepEqual(strips[1], {
-    produce: {x0:0,y0:2,x1:4,y1:5}, consume: {x0:0,y0:2,x1:4,y1:3},
-  });
+  assert.equal(plan.groups.length,2);
+  const tail = plan.groups[1];
+  assert.equal(tail.start, 2);
+  assert.equal(tail.count, 1);
+  assert.deepEqual(tail.fills.map(f => [f.slot.stage.name, f.rows]), [['P',3], ['F',1]]);
 });
 
 test('replanning retains the checked domain and each invocation owns its pixels', () => {

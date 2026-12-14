@@ -1,81 +1,63 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { Pixel, separable, domain, inferRegion } from './algorithm.ts';
-import type { Shape, Region, Kernel } from './algorithm.ts';
+import { Pixel, algorithm, area, domain, local, width } from './algorithm.ts';
+import type { Shape, Kernel, Pipeline, Tap } from './algorithm.ts';
+import { schedulePlan } from './plan.ts';
+import type { Plan, Schedule, Slot } from './plan.ts';
+import { lower } from './mid.ts';
 
-export { Pixel, inferRegion } from './algorithm.ts';
-export type { Shape, Region, Kernel } from './algorithm.ts';
-export type Schedule = { kind: 'inline' } | { kind: 'root' } | { kind: 'rolling' } | { kind: 'strip'; rows: number };
-
-function lower(algorithm: ReturnType<typeof separable>, bounds: ReturnType<typeof domain>, schedule: Schedule) {
-  const { output } = bounds;
-  const rows = schedule.kind === 'strip' ? schedule.rows : schedule.kind === 'rolling' ? 1 : output.y1;
-  if (!Number.isSafeInteger(rows) || rows < 1) throw new RangeError('expected a positive strip height');
-  // One full-width loop nest per strip. Generate lazily, even for height-one strips.
-  function* strips() {
-    let ready = 0;
-    for (let y0=0; y0<output.y1; y0+=rows) {
-      const consume = { ...output, y0, y1: Math.min(output.y1, y0+rows) };
-      const produce = schedule.kind === 'inline' ? null : inferRegion(algorithm.consumer, consume);
-      if (produce && schedule.kind === 'rolling') {
-        // Only rows beyond the previous consumer's upper bound need to be filled.
-        produce.y0 = ready;
-        ready = produce.y1;
-      }
-      yield { produce, consume };
-    }
-  }
-  const liveRows = schedule.kind === 'inline' ? 0
-    : Math.min(rows,output.y1) + bounds.producer.y1 - output.y1;
-  return { algorithm, bounds, rows, liveRows, placement:schedule.kind, strips };
-}
-export type Plan = ReturnType<typeof lower>;
+export { Pixel } from './algorithm.ts';
+export type { Shape, Region, Kernel, Tap, Pipeline } from './algorithm.ts';
+export { describe } from './plan.ts';
+export type { Plan, Schedule } from './plan.ts';
+export { lower } from './mid.ts';
+export { nativeSession } from './native.ts';
 
 /** The stage graph captures descriptions, never a buffer from a particular run. */
-export function compile(shape: Shape, schedule: Schedule = { kind:'inline' }, kernel: Kernel = {horizontal:[1,1,1], vertical:[1,1,1]}) {
-  return tk.graph('separable filter')
+export function compile(shape: Shape, schedule: Schedule = { kind:'inline' },
+                        kernel: Kernel | Pipeline = {horizontal:[1,1,1], vertical:[1,1,1]}) {
+  return tk.graph('image pipeline')
     .node('kernel', () => kernel)
-    .node('algorithm', ['kernel'], separable)
+    .node('algorithm', ['kernel'], algorithm)
     .node('shape', () => shape)
     .node('domain', ['algorithm', 'shape'], domain)
     .node('schedule', () => schedule)
-    .node('plan', ['algorithm', 'domain', 'schedule'], lower);
-}
-
-function pixels(r: Region, store: (x: number, y: number) => void) {
-  for (let y=r.y0; y<r.y1; y++) for (let x=r.x0; x<r.x1; x++) store(x,y);
-}
-
-export function describe(plan: Plan) {
-  const rect = (r: Region) => `[${r.x0},${r.x1}) x [${r.y0},${r.y1})`;
-  return Array.from(plan.strips(), ({produce,consume}) =>
-    (produce ? 'fill P ' + rect(produce) : 'inline P') + ' -> write F ' + rect(consume)).join('\n');
+    .node('plan', ['algorithm', 'domain', 'schedule'], schedulePlan)
+    .node('mid', ['plan'], lower);
 }
 
 export function execute(plan: Plan, input: Uint8Array) {
-  const { input: source, output: target } = plan.bounds;
-  if (input.length !== source.x1 * source.y1) throw new RangeError('wrong number of input pixels');
-  const output = new plan.algorithm.output(target.x1 * target.y1);
-  let producerEvaluations = 0;
-  const width = plan.bounds.producer.x1;
-  const tmp = new plan.algorithm.scratch(width * plan.liveRows);
-  const peakScratchElements = tmp.length;
-  const horizontal = (x: number, y: number): number => {
-    producerEvaluations++;
-    return Pixel.eval(plan.algorithm.producer,
-      (dx: number, dy: number) => input[(y+dy)*source.x1+x+dx]);
-  };
-  for (const {produce,consume} of plan.strips()) {
-    // Ring rows use global y. Ordinary strips reuse storage after the last read.
-    let load = horizontal;
-    if (produce) {
-      const at = (x: number, y: number) => (y % plan.liveRows)*width + x;
-      pixels(produce, (x,y) => { tmp[at(x,y)] = horizontal(x,y); });
-      load = (x,y) => tmp[at(x,y)];
-    }
-    pixels(consume, (x,y) => {
-      output[y*target.x1+x] = Pixel.eval(plan.algorithm.consumer,
-        (dx: number, dy: number) => load(x+dx,y+dy));
+  const { bounds, slots, groups, peakScratchElements, scratchBytes } = plan;
+  if (!(input instanceof Uint8Array) || input.length !== area(bounds.input))
+    throw new RangeError('wrong number of input pixels');
+  const inputWidth = width(bounds.input);
+  const buffers = new Map<Slot, Uint16Array | Int32Array>();
+  const evaluations = new Map<string, number>();
+  for (const slot of slots.values()) {
+    if (slot.rows) buffers.set(slot, new slot.stage.buffer(slot.width * slot.rows));
+    evaluations.set(slot.stage.name, 0);
+  }
+  const index = (slot: Slot, x: number, y: number) => (y % slot.rows)*slot.width+x;
+  function pixel({stage}: Slot, x: number, y: number): number {
+    evaluations.set(stage.name, evaluations.get(stage.name)! + 1);
+    return Pixel.eval(stage.expr, (sample: Omit<Tap, 'factor'>) => {
+      const {dx,dy} = local(bounds, stage.name, sample);
+      const xx = x + dx, yy = y + dy;
+      if (sample.from === 'input') return input[yy*inputWidth + xx];
+      const source = slots.get(sample.from)!;
+      return source.rows ? buffers.get(source)![index(source,xx,yy)] : pixel(source,xx,yy);
     });
   }
-  return { output, producerEvaluations, peakScratchElements };
+  for (const {start, count, step, fills} of groups) {
+    for (let band=0; band<count; band++) {
+      const base = start + band*step;
+      for (const {slot, offset, rows} of fills) {
+        const target = buffers.get(slot)!;
+        for (let y=base+offset; y<base+offset+rows; y++)
+          for (let x=0; x<slot.width; x++) target[index(slot,x,y)] = pixel(slot,x,y);
+      }
+    }
+  }
+  const output = buffers.get(slots.get(plan.algorithm.result.name)!)!;
+  const producerEvaluations = [...evaluations.values()].reduce((a,b) => a+b) - output.length;
+  return { output, producerEvaluations, evaluations, peakScratchElements, scratchBytes };
 }

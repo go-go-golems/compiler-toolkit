@@ -24,7 +24,7 @@ Use a checkout without other local Gate links for this sequence. `unlink` remove
 - `sources/qualified.txt` records the combined local checks. `sources/upstream-regression.txt` is the follow-up with the per-source regression assertions enabled.
 - `sources/controls-results.txt` contains two annotated instruction listings, SSA dumps, graph evaluation counts and four detected mutations of copied images.
 - `sources/final-comparison.txt` records each named fixture and five plans. `scripts/04-corpus.mjs` generates the boundary matrix and expected answers. `scripts/07-compact.mjs` contains an optional experiment.
-- `sources/upstream-results.txt` is the reviewed per-file record. The upstream suite checks acceptance and rejection decisions where the compilers agreed, and preserves successful execution coverage. The report distinguishes different layout observations, excluded cases and resource limits. The test does not pin bytes.
+- `sources/upstream-results.txt` is the reviewed per-file record. The upstream suite checks acceptance and rejection decisions where the compilers agreed, and preserves successful execution coverage. `sources/resource-pairs.txt` records the paired limits per affected input. The report distinguishes different layout observations, excluded cases and resource limits. The test does not pin bytes.
 - `sources/upstream1-differences.txt` and `sources/upstream2-differences.txt` preserve early observations. The first harness called an empty image a failure. The final one classifies it as valid but unexecuted.
 - `sources/compare1*`, `sources/ablation*` and `sources/compact*` are intermediate experiments, each with its own plan set. `sources/oracle*` records validation and debugging of the reference-only path.
 

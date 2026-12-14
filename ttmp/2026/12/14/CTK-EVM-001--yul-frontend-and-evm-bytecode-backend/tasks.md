@@ -5,4 +5,4 @@
 - [x] Author the design and deliver the guide to reMarkable <!-- t:me4i -->
 - [x] Implement the Yul frontend, independent lowering, passes and EVM backend <!-- t:ymc5 -->
 - [ ] Compare against solc and Geth and qualify the workspace <!-- t:wg6a -->
-- [ ] Publish the reviewed technical report in the go-go-parc vault <!-- t:fz38 -->
+- [x] Publish the reviewed technical report in the go-go-parc vault <!-- t:fz38 -->

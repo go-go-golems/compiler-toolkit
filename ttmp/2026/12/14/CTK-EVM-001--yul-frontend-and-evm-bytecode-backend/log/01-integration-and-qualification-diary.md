@@ -271,3 +271,53 @@ Read `sources/qualified.txt`, `sources/upstream-results.txt`, `sources/final-com
 ### Technical details
 
 The independent controls changed SUB to ADD, REVERT to RETURN, SSTORE to TSTORE and LOG1 to LOG0. The app suite also detected a planted SUB fault. The agent restored that change before sign-off.
+
+## Step 6 — Account for bounded runs and publish the full technical report
+
+The qualification harness and per-file coverage check were committed as `4b70328`. The full report is in the ticket and in the go-go-parc vault. The vault main branch contains exactly the intended new article in commit `8e3493c973d000a6146724b629c5a7d840acea5e`.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The requested style is a standalone technical explanation, with a reproducible account of what the tests cover.
+
+### What I did
+
+Instrumented the 112 resource-limited runs by outcome pair. Reran `CTK_THIRD_PARTY=/tmp/ctk-evm-001-tools npm run -s gate -- test --here --base ac318f2 --suites task/evm-upstream`. Wrote the 12-section report, then reviewed it for prerequisites and reconciled the tables using `scripts/12-article.py`.
+
+### Why
+
+Knowledge of a VM error category can distinguish a skipped experiment from a real semantic difference. An article that describes a successful compiler must also say what remains uncertain.
+
+### What worked
+
+Both sides hit resource limits in all 112. 65 pairs ran out of gas, 11 overflowed the gas calculation and eight ran out of stack on both sides. The other 28 reached different limits. In the vault, `git push origin HEAD:main` and `git ls-remote origin refs/heads/main` agreed on the full hash above. `docmgr doctor --ticket CTK-EVM-001 --stale-after 30` passed.
+
+### What didn't work
+
+Before reviewing the article, the opening assumed the reader knew Yul and gas, and the main results did not distinguish the 28 different resource limits. Added those explanations. No execution checks failed on the final resource report.
+
+### What I learned
+
+The five plan comparison and the upstream run have different denominators. The article keeps them separate and labels the direct Solidity output as an additional control.
+
+### What was tricky to build
+
+Only the YAML metadata differs in the vault copy. `scripts/12-article.py` checks every coverage row and all compiler measurement rows against the files in sources/ before producing the article on standard output.
+
+### What warrants a second pair of eyes
+
+Interpret comparisons as isolated invocations in Geth’s default environment. A public chain, constructor state shared across transactions and complete fork-specific fixtures were not part of the run.
+
+### What should be done in the future
+
+Record the final checkpoint outcomes. Report any unrelated failure without turning a partial run into a complete pass.
+
+### Code review instructions
+
+Read the `design-doc/02-*` article and compare `sources/resource-pairs.txt`. The corresponding vault path is `Research/2026/12/14/ARTICLE - Compiling Yul to Ethereum bytecode with word SSA and stack scheduling.md`.
+
+### Technical details
+
+The vault file has 856 lines and 80,038 bytes. The prior vault head was `7990e64`. The two untracked items in Research/2026/11/26 were left untouched. Only the vault was pushed.

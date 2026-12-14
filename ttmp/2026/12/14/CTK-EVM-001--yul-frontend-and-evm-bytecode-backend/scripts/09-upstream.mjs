@@ -14,6 +14,7 @@ const reviewed = new Map(readFileSync(new URL('../sources/upstream-results.txt',
   }));
 const groups = {};
 const execution = {};
+const observations = {};
 const all = {};
 const tally = (obj,key)=>obj[key]=(obj[key]??0)+1;
 function compile(source) {
@@ -58,15 +59,22 @@ for (const [path,text] of Object.entries(files)) {
       const vm = bytes => {
         try { return observe(runner,bytes).observation; }
         catch(e) {
-          if (e.message.startsWith('unexpected VM outcome') && /out of gas|gas uint64 overflow|stack limit reached/.test(e.message))
-            return {outcome:'resource-limit'};
+          if (e.message.startsWith('unexpected VM outcome')) {
+            const limit = e.message.match(/out of gas|gas uint64 overflow|stack limit reached/);
+            if (limit) return {outcome:'resource-limit', limit:limit[0]};
+          }
           if (e.message==='unexpected VM outcome error: return data out of bounds')
             return {outcome:'returndata-bounds',data:'',storage:{}};
           return {outcome:'inconclusive', reason:e.message.slice(0,140)};
         }
       };
       const a = vm(refcode), b = vm(code);
-      if (a.outcome==='resource-limit' || b.outcome==='resource-limit') run='resource-limit';
+      const pair = (a.limit ?? a.outcome) + ' vs ' + (b.limit ?? b.outcome);
+      tally(observations,pair);
+      if (a.outcome==='resource-limit' || b.outcome==='resource-limit') {
+        run='resource-limit';
+        console.log('limit',pair,path);
+      }
       else if (a.outcome==='inconclusive' || b.outcome==='inconclusive') run='inconclusive';
       else {
         try { assert.deepEqual(a,b); run='equal'; } catch {
@@ -87,6 +95,7 @@ for (const [path,text] of Object.entries(files)) {
   }
 }
 console.log('groups',JSON.stringify(groups));
+console.log('pairs',JSON.stringify(observations));
 console.log('execution',JSON.stringify(execution));
 console.log('all',JSON.stringify(all));
 assert.equal(execution.different ?? 0,0);

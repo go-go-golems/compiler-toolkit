@@ -2,7 +2,7 @@ import { fail, identifier } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
 import type { Expr } from './core.ts';
 
-export function constants() {
+export function constants(derived: (name: string, at: string) => Expr) {
   const texts: string[] = [''];
   function intern(pool: string[], text: string) {
     const i = pool.indexOf(text);
@@ -10,6 +10,12 @@ export function constants() {
   }
 
   function literal({ text, at }: Atom): Expr | undefined {
+    const radix = /^#([boxd])([+-]?)([0-9a-f]+)$/i.exec(text);
+    if (radix) {
+      const base = ({ b: 2, o: 8, x: 16, d: 10 } as Record<string, number>)[radix[1].toLowerCase()];
+      if ([...radix[3]].some(c => parseInt(c, 16) >= base)) fail(at, 'invalid radix digit');
+      text = String((radix[2] === '-' ? -1 : 1) * parseInt(radix[3], base));
+    }
     if (/^[+-]?\d+$/.test(text)) {
       const value = Number(text);
       if ((value | 0) !== value) fail(at, 'integer outside signed 32-bit range');
@@ -31,6 +37,10 @@ export function constants() {
     const { at } = d;
     if ('text' in d)
       return literal(d) ?? { kind: 'constant', tag: 'symbol', value: intern(texts, identifier(d).text), at };
+    if (d.vector) {
+      const items = template({ at, items: d.items }, depth, expand, append);
+      return { kind: 'call', operator: derived('list->' + d.vector, at), args: [items], at };
+    }
     const xs = d.items;
     const head = xs.length && 'text' in xs[0] ? xs[0].text : '';
     if (depth && (head === 'unquote' || head === 'unquote-splicing' || head === 'quasiquote')) {

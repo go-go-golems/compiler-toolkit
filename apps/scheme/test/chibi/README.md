@@ -1,28 +1,28 @@
 # Chibi R7RS-small coverage
 
-CTK Scheme matches **297 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
+CTK Scheme matches **377 of 1,240** reference assertions on Mid. The pinned [Chibi suite](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/tests/r7rs-tests.scm) passed all 1,240 on Chibi. These totals measure this corpus. The [language standard](https://standards.scheme.org/) has no corresponding percentage score.
 
 | R7RS section | Pass | Fail | Unsupported | Untested | Total |
 |---|---:|---:|---:|---:|---:|
-| 4.1 Primitive expression types | 25 | 0 | 2 | 0 | 27 |
+| 4.1 Primitive expression types | 27 | 0 | 0 | 0 | 27 |
 | 4.2 Derived expression types | 30 | 0 | 44 | 0 | 74 |
-| 4.3 Macros | 22 | 0 | 4 | 0 | 26 |
+| 4.3 Macros | 26 | 0 | 0 | 0 | 26 |
 | 5 Program structure | 4 | 0 | 11 | 0 | 15 |
-| 6.1 Equivalence Predicates | 23 | 0 | 2 | 0 | 25 |
+| 6.1 Equivalence Predicates | 25 | 0 | 0 | 0 | 25 |
 | 6.2 Numbers | 78 | 7 | 138 | 0 | 223 |
 | 6.3 Booleans | 18 | 0 | 0 | 0 | 18 |
-| 6.4 Lists | 56 | 0 | 9 | 0 | 65 |
+| 6.4 Lists | 57 | 0 | 8 | 0 | 65 |
 | 6.5 Symbols | 17 | 0 | 0 | 0 | 17 |
 | 6.6 Characters | 0 | 0 | 79 | 0 | 79 |
 | 6.7 Strings | 12 | 0 | 118 | 0 | 130 |
-| 6.8 Vectors | 0 | 0 | 43 | 0 | 43 |
-| 6.9 Bytevectors | 0 | 0 | 39 | 0 | 39 |
-| 6.10 Control Features | 12 | 0 | 19 | 3 | 34 |
+| 6.8 Vectors | 34 | 0 | 9 | 0 | 43 |
+| 6.9 Bytevectors | 31 | 0 | 8 | 0 | 39 |
+| 6.10 Control Features | 18 | 0 | 13 | 3 | 34 |
 | 6.11 Exceptions | 0 | 0 | 30 | 0 | 30 |
 | 6.12 Environments and evaluation | 0 | 0 | 4 | 0 | 4 |
 | 6.13 Input and output | 0 | 0 | 378 | 0 | 378 |
 | 6.14 System interface | 0 | 0 | 13 | 0 | 13 |
-| **Total** | 297 | 7 | 933 | 3 | 1240 |
+| **Total** | 377 | 7 | 853 | 3 | 1240 |
 
 ## Reading the results
 
@@ -43,7 +43,7 @@ Each row in [coverage.tsv](coverage.tsv) identifies the enclosing [source form](
 
 The regular Scheme suite, in both checks modes, verifies the event list and the status of every case. A newly passing case also requires review. A green gate means the reviewed baseline holds. No Chibi installation or network access is needed for the regular suite.
 
-[The index](cases.ts) isolates each assertion with its setup, preserving earlier calls within a group. The runner discards the expected expression, removing vector prefixes from that operand where necessary for CTK's reader. It compiles the actual expression and compares its result with the independent Chibi record. [The comparator](survey.ts) retains the raw numeric tag for scalar exactness. For inexact expectations it uses Chibi's [relative or absolute tolerance](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/lib/chibi/test.scm#L394) of `1e-5`. Compound results use CTK's printed representation, which loses nested numeric exactness. The tests exercise isolated forms on Mid. They do not establish whole-library import behavior, Wasm or native conformance.
+[The index](cases.ts) isolates each assertion with its setup, preserving earlier calls within a group. The runner discards the expected expression. CTK reads vector literals directly. Bytevector comparisons normalize Chibi's hexadecimal bytes to decimal. It compiles the actual expression and compares its result with the independent Chibi record. [The comparator](survey.ts) retains the raw numeric tag for scalar exactness. For inexact expectations it uses Chibi's [relative or absolute tolerance](https://github.com/ashinn/chibi-scheme/blob/3e5654a8226770679848c692fc14f228a8c57269/lib/chibi/test.scm#L394) of `1e-5`. Compound results use CTK's printed representation, which loses nested numeric exactness. The tests exercise isolated forms on Mid. They do not establish whole-library import behavior, Wasm or native conformance.
 
 ## Reproducing the measurement
 

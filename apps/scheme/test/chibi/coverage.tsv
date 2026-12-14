@@ -1,10 +1,10 @@
 id	section	status	detail
 45.1	4.1	pass	-
 49.1	4.1	pass	-
-50.1	4.1	unsupported	quote expects 1 operands
+50.1	4.1	pass	-
 51.1	4.1	pass	-
 53.1	4.1	pass	-
-54.1	4.1	unsupported	no matching syntax rule
+54.1	4.1	pass	-
 55.1	4.1	pass	-
 56.1	4.1	pass	-
 57.1	4.1	pass	-
@@ -82,7 +82,7 @@ id	section	status	detail
 344.1	4.2	pass	-
 345.1	4.2	pass	-
 346.1	4.2	pass	-
-347.1	4.2	unsupported	no matching syntax rule
+347.1	4.2	unsupported	unbound identifier square
 349.1	4.2	pass	-
 351.1	4.2	pass	-
 354.1	4.2	pass	-
@@ -109,9 +109,9 @@ id	section	status	detail
 472.1	4.3	pass	-
 473.1	4.3	pass	-
 474.1	4.3	pass	-
-482.1	4.3	unsupported	no matching syntax rule
-491.1	4.3	unsupported	no matching syntax rule
-493.1	4.3	unsupported	no matching syntax rule
+482.1	4.3	pass	-
+491.1	4.3	pass	-
+493.1	4.3	pass	-
 500.1	4.3	pass	-
 502.1	4.3	pass	-
 514.1	4.3	pass	-
@@ -121,7 +121,7 @@ id	section	status	detail
 540.1	4.3	pass	-
 547.1	4.3	pass	-
 557.1	4.3	pass	-
-569.1	4.3	unsupported	expected a pattern and template
+569.1	4.3	pass	-
 575.1	4.3	pass	-
 585.1	4.3	pass	-
 595.1	4.3	pass	-
@@ -158,14 +158,14 @@ id	section	status	detail
 738.1	6.1	pass	-
 739.1	6.1	pass	-
 740.1	6.1	pass	-
-743.1	6.1	unsupported	binding expects 2 operands
+743.1	6.1	pass	-
 746.1	6.1	pass	-
 750.1	6.1	pass	-
 751.1	6.1	pass	-
 752.1	6.1	pass	-
 754.1	6.1	pass	-
 755.1	6.1	pass	-
-756.1	6.1	unsupported	unbound identifier make-vector
+756.1	6.1	pass	-
 763.1	6.2	unsupported	unbound identifier complex?
 764.1	6.2	unsupported	unbound identifier complex?
 765.1	6.2	unsupported	unbound identifier real?
@@ -416,7 +416,7 @@ id	section	status	detail
 1110.1	6.4	pass	-
 1111.1	6.4	pass	-
 1112.1	6.4	pass	-
-1113.1	6.4	unsupported	pair? expects 1 operands
+1113.1	6.4	pass	-
 1115.1	6.4	pass	-
 1116.1	6.4	pass	-
 1117.1	6.4	pass	-
@@ -698,20 +698,20 @@ id	section	status	detail
 1490.1	6.7	unsupported	unbound identifier make-string
 1494.1	6.7	unsupported	unbound identifier string-copy
 1496.1	6.7	unsupported	unbound identifier string-copy
-1503.1	6.8	unsupported	unbound identifier vector?
-1504.1	6.8	unsupported	unbound identifier vector?
-1505.1	6.8	unsupported	unbound identifier vector?
-1507.1	6.8	unsupported	unbound identifier vector-length
-1508.1	6.8	unsupported	unbound identifier vector-length
-1510.1	6.8	unsupported	no matching syntax rule
-1512.1	6.8	unsupported	unbound identifier vector
-1514.1	6.8	unsupported	unbound identifier vector-ref
-1515.1	6.8	unsupported	unbound identifier vector-ref
-1521.1	6.8	unsupported	unbound identifier vector
-1525.1	6.8	unsupported	unbound identifier vector->list
-1526.1	6.8	unsupported	unbound identifier vector->list
-1527.1	6.8	unsupported	unbound identifier vector->list
-1528.1	6.8	unsupported	unbound identifier list->vector
+1503.1	6.8	pass	-
+1504.1	6.8	pass	-
+1505.1	6.8	pass	-
+1507.1	6.8	pass	-
+1508.1	6.8	pass	-
+1510.1	6.8	pass	-
+1512.1	6.8	pass	-
+1514.1	6.8	pass	-
+1515.1	6.8	unsupported	unbound identifier acos
+1521.1	6.8	pass	-
+1525.1	6.8	pass	-
+1526.1	6.8	pass	-
+1527.1	6.8	pass	-
+1528.1	6.8	pass	-
 1530.1	6.8	unsupported	unbound identifier string->vector
 1531.1	6.8	unsupported	unbound identifier string->vector
 1532.1	6.8	unsupported	unbound identifier string->vector
@@ -720,58 +720,58 @@ id	section	status	detail
 1536.1	6.8	unsupported	unbound identifier vector->string
 1537.1	6.8	unsupported	unbound identifier vector->string
 1538.1	6.8	unsupported	unbound identifier vector->string
-1540.1	6.8	unsupported	unbound identifier vector-copy
-1541.1	6.8	unsupported	unbound identifier vector-copy
-1542.1	6.8	unsupported	unbound identifier vector-copy
-1543.1	6.8	unsupported	unbound identifier vector-copy
-1545.1	6.8	unsupported	unbound identifier vector-append
-1546.1	6.8	unsupported	unbound identifier vector-append
-1547.1	6.8	unsupported	unbound identifier vector-append
-1548.1	6.8	unsupported	unbound identifier vector-append
-1549.1	6.8	unsupported	unbound identifier vector-append
-1550.1	6.8	unsupported	unbound identifier vector-append
-1552.1	6.8	unsupported	unbound identifier vector
-1554.1	6.8	unsupported	unbound identifier vector
-1556.1	6.8	unsupported	unbound identifier vector
-1558.1	6.8	unsupported	unbound identifier vector
-1561.1	6.8	unsupported	unbound identifier vector
-1563.1	6.8	unsupported	unbound identifier vector
-1565.1	6.8	unsupported	unbound identifier vector
-1567.1	6.8	unsupported	unbound identifier vector
-1569.1	6.8	unsupported	unbound identifier vector
-1573.1	6.8	unsupported	unbound identifier vector
-1575.1	6.8	unsupported	unbound identifier vector
-1582.1	6.9	unsupported	unbound identifier bytevector?
-1583.1	6.9	unsupported	unbound identifier bytevector?
-1584.1	6.9	unsupported	unbound identifier bytevector?
-1585.1	6.9	unsupported	unbound identifier bytevector?
-1586.1	6.9	unsupported	unbound identifier bytevector?
-1587.1	6.9	unsupported	unbound identifier bytevector?
-1589.1	6.9	unsupported	unbound identifier bytevector-length
-1590.1	6.9	unsupported	unbound identifier bytevector-length
-1591.1	6.9	unsupported	unbound identifier bytevector-length
-1593.1	6.9	unsupported	unbound identifier bytevector-length
-1595.1	6.9	unsupported	unbound identifier bytevector-u8-ref
-1596.1	6.9	unsupported	unbound identifier bytevector-u8-ref
-1597.1	6.9	unsupported	unbound identifier bytevector-u8-ref
-1599.1	6.9	unsupported	unbound identifier bytevector
-1602.1	6.9	unsupported	unbound identifier bytevector-copy
-1603.1	6.9	unsupported	unbound identifier bytevector-copy
-1604.1	6.9	unsupported	unbound identifier bytevector-copy
-1605.1	6.9	unsupported	unbound identifier bytevector-copy
-1607.1	6.9	unsupported	unbound identifier bytevector
-1611.1	6.9	unsupported	unbound identifier bytevector
-1615.1	6.9	unsupported	unbound identifier bytevector
-1619.1	6.9	unsupported	unbound identifier bytevector
-1623.1	6.9	unsupported	unbound identifier bytevector
-1629.1	6.9	unsupported	unbound identifier bytevector
-1633.1	6.9	unsupported	unbound identifier bytevector
-1638.1	6.9	unsupported	unbound identifier bytevector-append
-1639.1	6.9	unsupported	unbound identifier bytevector-append
-1640.1	6.9	unsupported	unbound identifier bytevector-append
-1641.1	6.9	unsupported	unbound identifier bytevector-append
-1642.1	6.9	unsupported	unbound identifier bytevector-append
-1643.1	6.9	unsupported	unbound identifier bytevector-append
+1540.1	6.8	pass	-
+1541.1	6.8	pass	-
+1542.1	6.8	pass	-
+1543.1	6.8	pass	-
+1545.1	6.8	pass	-
+1546.1	6.8	pass	-
+1547.1	6.8	pass	-
+1548.1	6.8	pass	-
+1549.1	6.8	pass	-
+1550.1	6.8	pass	-
+1552.1	6.8	pass	-
+1554.1	6.8	pass	-
+1556.1	6.8	pass	-
+1558.1	6.8	pass	-
+1561.1	6.8	pass	-
+1563.1	6.8	pass	-
+1565.1	6.8	pass	-
+1567.1	6.8	pass	-
+1569.1	6.8	pass	-
+1573.1	6.8	pass	-
+1575.1	6.8	pass	-
+1582.1	6.9	pass	-
+1583.1	6.9	pass	-
+1584.1	6.9	pass	-
+1585.1	6.9	pass	-
+1586.1	6.9	pass	-
+1587.1	6.9	pass	-
+1589.1	6.9	pass	-
+1590.1	6.9	pass	-
+1591.1	6.9	pass	-
+1593.1	6.9	pass	-
+1595.1	6.9	pass	-
+1596.1	6.9	pass	-
+1597.1	6.9	pass	-
+1599.1	6.9	pass	-
+1602.1	6.9	pass	-
+1603.1	6.9	pass	-
+1604.1	6.9	pass	-
+1605.1	6.9	pass	-
+1607.1	6.9	pass	-
+1611.1	6.9	pass	-
+1615.1	6.9	pass	-
+1619.1	6.9	pass	-
+1623.1	6.9	pass	-
+1629.1	6.9	pass	-
+1633.1	6.9	pass	-
+1638.1	6.9	pass	-
+1639.1	6.9	pass	-
+1640.1	6.9	pass	-
+1641.1	6.9	pass	-
+1642.1	6.9	pass	-
+1643.1	6.9	pass	-
 1645.1	6.9	unsupported	unbound identifier utf8->string
 1646.1	6.9	unsupported	unbound identifier utf8->string
 1647.1	6.9	unsupported	unbound identifier utf8->string
@@ -800,14 +800,14 @@ id	section	status	detail
 1701.1	6.10	unsupported	unbound identifier string-map
 1703.1	6.10	unsupported	unbound identifier string-map
 1708.1	6.10	unsupported	unbound identifier string-map
-1714.1	6.10	unsupported	unbound identifier vector-map
-1716.1	6.10	unsupported	unbound identifier vector-map
-1720.1	6.10	unsupported	unbound identifier vector-map
-1722.1	6.10	unsupported	unbound identifier vector-map
-1732.1	6.10	unsupported	unbound identifier make-vector
+1714.1	6.10	pass	-
+1716.1	6.10	pass	-
+1720.1	6.10	pass	-
+1722.1	6.10	pass	-
+1732.1	6.10	pass	-
 1739.1	6.10	pass	-
 1747.1	6.10	unsupported	unbound identifier string-for-each
-1754.1	6.10	unsupported	unbound identifier vector-for-each
+1754.1	6.10	pass	-
 1760.1	6.10	unsupported	unbound identifier call-with-current-continuation
 1779.1	6.10	unsupported	unbound identifier call-with-current-continuation
 1781.1	6.10	unsupported	unbound identifier call-with-current-continuation
@@ -898,10 +898,10 @@ id	section	status	detail
 2097.1	6.13	unsupported	unbound identifier read-bytevector
 2098.1	6.13	unsupported	unbound identifier read-bytevector
 2099.1	6.13	unsupported	unbound identifier read-bytevector
-2101.1	6.13	unsupported	unbound identifier bytevector
-2105.1	6.13	unsupported	unbound identifier bytevector
-2110.1	6.13	unsupported	unbound identifier bytevector
-2115.1	6.13	unsupported	unbound identifier bytevector
+2101.1	6.13	unsupported	unbound identifier eof-object?
+2105.1	6.13	unsupported	unbound identifier read-bytevector!
+2110.1	6.13	unsupported	unbound identifier read-bytevector!
+2115.1	6.13	unsupported	unbound identifier read-bytevector!
 2120.1	6.13	unsupported	unbound identifier open-output-bytevector
 2127.1	6.13	unsupported	unbound identifier open-output-bytevector
 2132.1	6.13	unsupported	unbound identifier open-output-bytevector

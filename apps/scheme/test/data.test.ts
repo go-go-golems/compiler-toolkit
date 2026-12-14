@@ -101,3 +101,16 @@ test('map and for-each stop before reading past any exhausted list', () => {
     (for-each (lambda (x y) (set! n (+ n (* x y)))) xs '(1 2 3))
     n)`), 12);
 });
+
+test('vectors and bytevectors retain their layout and support overlapping slices', () => {
+  assert.equal(run("(let ((v (vector 1 2 3 4))) (vector-copy! v 0 v 1) v)"), '#(2 3 4 4)');
+  assert.equal(run("(let ((v (bytevector 0 255 4))) (bytevector-copy! v 1 v 0 2) v)"), '#u8(0 0 255)');
+  assert.equal(run("(equal? #(a #(1) #u8(#xFF)) (vector 'a (vector 1) (bytevector 255)))"), true);
+  assert.equal(run("(let ((v (vector 'a))) (list v v))"), '(#(a) #(a))');
+  assert.equal(run("(let ((x 2)) `#(1 ,x ,@'(3 4)))"), '#(1 2 3 4)');
+  assert.throws(() => run('(vector-ref #(1) -1)'), /unreachable/);
+  assert.throws(() => run('(vector-ref #u8(1) 0)'), /unreachable/);
+  assert.throws(() => run('(bytevector 256)'), /unreachable/);
+  assert.throws(() => run('(make-vector 2147483647)'), /unreachable/);
+  assert.throws(() => run('(let ((v (vector 0))) (vector-set! v 0 v) v)'), /cyclic vector/);
+});

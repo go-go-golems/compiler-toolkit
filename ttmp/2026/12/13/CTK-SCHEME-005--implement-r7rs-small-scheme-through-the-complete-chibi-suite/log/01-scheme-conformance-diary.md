@@ -216,3 +216,51 @@ See scheme.test.ts for nested rows, literal identity, improper suffix and confli
 ### Technical details
 
 The complete section table comes from job 6ad6ee-j2. Test jobs b933af-j2 and j3 are summarized in sources/macros-tests.txt.
+
+## Step 5. Execute vector and bytevector operations in Mid
+
+After 308640d the four remaining macro tests all involved vector data. Implementing vectors at this point exercises both the expander and indexed memory operations.
+
+### Prompt Context
+
+Continue the implementation request in step 1.
+
+### What I did
+
+Preserved container kind through reading, template expansion and quotation. Added vector and packed bytevector operations in vectors.ts, used derived procedures for traversal and snapshot copying, and removed the temporary test-harness rewrite of vector expectations.
+
+### Why
+
+Both containers need updates and alias preservation. A kind in the upper word leaves a 32-bit address plus the low extension tag. The raw allocators are private to library expansion.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` reached 377 pass, 7 failures, 853 unsupported and 3 unverified. All 26 macro cases match. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 52 tests per mode plus typecheck.
+
+### What didn't work
+
+The first survey (540e21-j2) had 17 new failures. At 1599 it printed `expected #u8(0 #xFF #x02), got #u8(0 255 2)`. Normalized the expected byte spellings. At 756 and 1722 it reported `expected #t, got #f`. Added structural vector and bytevector equality.
+
+### What I learned
+
+The second run (e30fe0-j2) gained 80 matches and no prior matches disappeared. The remaining vector cases involve text conversion and exact indices.
+
+### What was tricky to build
+
+Reject allocation sizes before truncation and scaling. Overlapping copies consume a snapshot. Negative indexes are rejected by the unsigned comparison.
+
+### What warrants a second pair of eyes
+
+The existing equal? implementation traverses finite trees. Cyclic graphs still need a visited-pair algorithm.
+
+### What should be done in the future
+
+Add scalar character values and Unicode operations before the remaining string and bytevector conversions.
+
+### Code review instructions
+
+Check the six changed diagnostic rows alongside the 80 matches. Inspect the tag checks and bounds in vectors.ts and the regression cases in data.test.ts.
+
+### Technical details
+
+Workspace results from fc7902-j2 and j3. No new external imports were needed.

@@ -60,10 +60,7 @@ export function cases(): Case[] {
   const result: Case[] = [];
   for (const [line, values] of events) {
     const prefix = setup.flatMap(([from, to, ...defs]) => line >= from && line <= to ? defs.map(form) : []);
-    // CTK reads a vector prefix and its parenthesized contents as two
-    // operands. Drop the prefix on the discarded expectation only, so the
-    // compiler reaches the actual expression. Chibi supplies the oracle.
-    const input = form(line).replace(/^\(test #(?:u8)?\(/, '(test (');
+    const input = form(line);
     // Within a sequence of tests, stop at the selected expression. Continuing
     // past it can mutate the reported object (L1099 eventually makes a cycle).
     const checks = [...input.matchAll(/^ +\(test .*$/gm)];

@@ -4,6 +4,7 @@ import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import type { Binding, Core, Expr } from './core.ts';
 import { concatenate, textImage } from './text.ts';
+import { vectorPrimitive } from './vectors.ts';
 import { box, numbers } from './numbers.ts';
 import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';
 
@@ -119,6 +120,7 @@ export function lower(core: Core): MidProgram {
         case 'procedure?': return boolean(tagged(x, 7n, CLOSURE));
         case 'error': require(i(0)); return w(FALSE);
       }
+      if (name.includes('vector')) return vectorPrimitive(b, alloc, require, name, args);
       return numeric.primitive(b, name, args);
     }
 

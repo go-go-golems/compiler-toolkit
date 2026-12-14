@@ -1,7 +1,17 @@
 // Derived procedures are compiled as Scheme and resolved in the base scope.
 // Expansion requests only definitions reachable from the source.
 export const library = new Map<string, string>([
-  ['equal?', '(lambda (x y) (or (eqv? x y) (and (pair? x) (pair? y) (equal? (car x) (car y)) (equal? (cdr x) (cdr y)))))'],
+  ['equal?', `(lambda (x y)
+    (or (eqv? x y)
+        (and (pair? x) (pair? y) (equal? (car x) (car y)) (equal? (cdr x) (cdr y)))
+        (and (vector? x) (vector? y) (= (vector-length x) (vector-length y))
+             (let loop ((i (vector-length x)))
+               (or (= i 0) (and (equal? (vector-ref x (- i 1)) (vector-ref y (- i 1)))
+                                (loop (- i 1))))))
+        (and (bytevector? x) (bytevector? y) (= (bytevector-length x) (bytevector-length y))
+             (let loop ((i (bytevector-length x)))
+               (or (= i 0) (and (= (bytevector-u8-ref x (- i 1)) (bytevector-u8-ref y (- i 1)))
+                                (loop (- i 1))))))))`],
   ['length', '(lambda (xs) (let loop ((xs xs) (n 0)) (if (null? xs) n (loop (cdr xs) (+ n 1)))))'],
   ['reverse', "(lambda (xs) (let loop ((xs xs) (ys '())) (if (null? xs) ys (loop (cdr xs) (cons (car xs) ys)))))"],
   ['append', `(lambda lists
@@ -115,3 +125,37 @@ library.set('#promise', `(lambda (thunk)
           (let ((value (thunk)))
             (if ready result (begin (set! result value) (set! ready #t) value)))))))`);
 library.set('force', '(lambda (promise) (promise))');
+
+// Both indexable containers use the same Scheme operations over distinct
+// layouts. A list snapshot before writes handles either direction of overlap.
+for (const type of ['vector', 'bytevector']) {
+  const access = type === 'vector' ? type : 'bytevector-u8';
+  library.set(type, `(lambda xs (list->${type} xs))`);
+  library.set('make-' + type, `(lambda (n . maybe)
+    (let ((v (%${type} n)) (fill (if (null? maybe) 0 (car maybe))))
+      (let loop ((i 0))
+        (if (= i n) v (begin (${access}-set! v i fill) (loop (+ i 1)))))))`);
+  library.set('list->' + type, `(lambda (xs)
+    (let ((v (%${type} (length xs))))
+      (let loop ((i 0) (rest xs))
+        (if (null? rest) v
+            (begin (${access}-set! v i (car rest)) (loop (+ i 1) (cdr rest)))))))`);
+  const start = '(if (null? range) 0 (car range))';
+  const end = `(if (or (null? range) (null? (cdr range))) (${type}-length v) (cadr range))`;
+  library.set(type + '->list', `(lambda (v . range)
+    (let ((start ${start}))
+      (let loop ((i ${end}) (xs '()))
+        (if (= i start) xs (loop (- i 1) (cons (${access}-ref v (- i 1)) xs))))))`);
+  library.set(type + '-copy', `(lambda (v . range) (list->${type} (apply ${type}->list v range)))`);
+  library.set(type + '-copy!', `(lambda (out pos v . range)
+    (let loop ((i pos) (xs (apply ${type}->list v range)))
+      (if (null? xs) out
+          (begin (${access}-set! out i (car xs)) (loop (+ i 1) (cdr xs))))))`);
+  library.set(type + '-append', `(lambda vs (list->${type} (apply append (map ${type}->list vs))))`);
+}
+library.set('vector-fill!', `(lambda (v x . range)
+  (let ((end (if (or (null? range) (null? (cdr range))) (vector-length v) (cadr range))))
+    (let loop ((i (if (null? range) 0 (car range))))
+      (if (= i end) v (begin (vector-set! v i x) (loop (+ i 1)))))))`);
+library.set('vector-map', '(lambda (f . vs) (list->vector (apply map f (map vector->list vs))))');
+library.set('vector-for-each', '(lambda (f . vs) (apply for-each f (map vector->list vs)))');

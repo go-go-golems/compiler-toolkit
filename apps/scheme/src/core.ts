@@ -24,6 +24,8 @@ export const primitives = new Map([
   ['+', 2], ['-', 2], ['*', 2], ['=', 2], ['<', 2], ['>', 2], ['<=', 2], ['>=', 2],
   ['zero?', 1], ['not', 1], ['/', 2], ['quotient', 2], ['remainder', 2], ['modulo', 2],
   ['min', 2], ['max', 2], ['sqrt', 1], ['floor', 1], ['ceiling', 1], ['round', 1], ['truncate', 1],
+  ['%vector', 1], ['vector?', 1], ['vector-length', 1], ['vector-ref', 2], ['vector-set!', 3],
+  ['%bytevector', 1], ['bytevector?', 1], ['bytevector-length', 1], ['bytevector-u8-ref', 2], ['bytevector-u8-set!', 3],
   ['apply', 2], ['cons', 2], ['car', 1], ['cdr', 1], ['set-car!', 2], ['set-cdr!', 2], ['list', 2],
   ['symbol->string', 1], ['string->symbol', 1], ['string-append', 2],
   ['eq?', 2], ['eqv?', 2], ['string=?', 2], ['null?', 1], ['pair?', 1], ['symbol?', 1],

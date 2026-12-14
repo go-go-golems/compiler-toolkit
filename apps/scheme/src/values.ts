@@ -3,6 +3,9 @@
 export const FALSE = 2n, TRUE = 6n, EMPTY = 10n;
 export const SYMBOL = 2n, STRING = 5n;
 export const CLOSURE = 1n, PAIR = 3n, REAL = 7n;
+// Addresses fit in 32 bits. Extension objects share low bits 110 with
+// true, but have a nonzero kind in the upper half of the word.
+export const VECTOR = 1n << 32n, BYTES = 2n << 32n;
 export const WORD = 8;
 export const word = (index: number) => ({ offset: index * WORD, align: 3 });
 
@@ -22,6 +25,19 @@ export function decode(value: bigint, memory?: DataView): number | boolean | str
       const n = memory.getUint32(address + 4, true);
       const text = new TextDecoder().decode(new Uint8Array(memory.buffer, memory.byteOffset + address + WORD, n));
       return tag === SYMBOL ? text : JSON.stringify(text);
+    }
+    if (tag === TRUE) {
+      const kind = x & ~0xffffffffn;
+      if (kind !== VECTOR && kind !== BYTES) throw Error('invalid Scheme object');
+      if (seen.has(x)) throw Error('cannot print a cyclic vector');
+      seen.add(x);
+      const address = Number((x - tag) & 0xffffffffn), n = memory.getUint32(address, true);
+      const items: string[] = [];
+      for (let j = 0; j < n; j++) items.push(kind === BYTES
+        ? String(memory.getUint8(address + WORD + j))
+        : show(read(memory.getBigInt64(address + WORD * (j + 1), true))));
+      seen.delete(x);
+      return (kind === BYTES ? '#u8(' : '#(') + items.join(' ') + ')';
     }
     if ((x & 7n) === REAL) return memory.getFloat64(Number(x - REAL), true);
     if ((x & 7n) !== PAIR) throw Error('invalid Scheme result');

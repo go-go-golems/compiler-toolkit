@@ -15,6 +15,9 @@ export interface Outcome { status: Status; detail: string }
 // Chibi lib/chibi/test.scm, test-equal? and approx-equal?. Only an
 // inexact expectation permits approximation. Zero uses absolute error.
 function matches(value: number | boolean | string, inexact: boolean, expected: string) {
+  // Chibi's writer mixes decimal and hexadecimal bytes in one datum.
+  if (expected.startsWith('#u8('))
+    return show(value) === expected.replace(/#x([0-9a-f]+)/gi, (_, digits) => String(parseInt(digits, 16)));
   if (typeof value !== 'number') return show(value) === expected;
   if (/^-?\d+$/.test(expected)) return !inexact && String(value) === expected;
   const target = Number(expected);

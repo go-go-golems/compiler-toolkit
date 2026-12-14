@@ -36,7 +36,7 @@ export function rules(spec: Datum[]) {
       vars.set(pattern.key, input);
       return true;
     }
-    if (!('items' in input)) return false;
+    if (!('items' in input) || pattern.vector !== input.vector) return false;
     const ps = pattern.items, vs = input.items;
     const dot = ps.findIndex(d => token(d, '.')), end = dot < 0 ? ps.length : dot;
     const tail = vs.findIndex(d => token(d, '.')), count = tail < 0 ? vs.length : tail;
@@ -92,7 +92,7 @@ export function rules(spec: Datum[]) {
       }
       i++;
     }
-    return { items, at };
+    return { ...d, items, at };
   }
 
   const clauses = spec.slice(start + 1).map(d => {

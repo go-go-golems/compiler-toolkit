@@ -1,6 +1,6 @@
 /** An identifier keeps its spelling and a lexical key. Expansion may introduce a new key. */
 export interface Atom { at: string; text: string; key: string }
-export interface Form { at: string; items: Datum[] }
+export interface Form { at: string; items: Datum[]; vector?: 'vector' | 'bytevector' }
 export type Datum = Atom | Form;
 
 export function fail(at: string, reason: string): never {
@@ -23,7 +23,7 @@ export function read(source: string, file = '<input>'): Datum[] {
   const quotes: { text: string; at: string }[] = [];
   const prefixes = new Map([["'", 'quote'], ['`', 'quasiquote'], [',', 'unquote'], [',@', 'unquote-splicing']]);
   for (const [line, text] of source.split(/\r\n?|\n/).entries()) {
-    for (const match of text.matchAll(/;.*|,@|[()'`,]|"(?:\\.|[^"\\])*"|["]|[^\s();'`,"]+/g)) {
+    for (const match of text.matchAll(/;.*|,@|#(?:u8)?\(|[()'`,]|"(?:\\.|[^"\\])*"|["]|[^\s();'`,"]+/g)) {
       const token = match[0], at = `${file}:${line + 1}:${match.index! + 1}`;
       if (token.startsWith(';')) break;
       if (token === '"') fail(at, 'unterminated string');
@@ -36,7 +36,9 @@ export function read(source: string, file = '<input>'): Datum[] {
         continue;
       }
       const parent = stack[stack.length - 1];
-      const datum: Datum = token === '(' ? { at, items: [] } : { text: token, key: token, at };
+      const datum: Datum = token === '(' ? { at, items: [] } :
+        token === '#(' || token === '#u8(' ? { at, items: [], vector: token === '#(' ? 'vector' : 'bytevector' } :
+        { text: token, key: token, at };
       if ('items' in datum) stack.push(datum);
       let quoted: Datum = datum;
       while (quotes.length) {

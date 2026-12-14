@@ -23,9 +23,9 @@ function arity(args: unknown[], n: number, at: string, name: string) {
 export function expand(forms: Datum[]): Core {
   const base: Scope = new Map();
   for (const name of keywords) base.set(name, { kind: 'keyword', name });
-  for (const name of primitives.keys()) base.set(name, { kind: 'primitive', name });
+  for (const name of primitives.keys()) if (!name.startsWith('%')) base.set(name, { kind: 'primitive', name });
   for (const name of library.keys()) if (!name.startsWith('#')) base.set(name, { kind: 'library', name });
-  const data = constants();
+  const data = constants(derived);
   const requested = new Map<string, Binding>();
   const procedures: Procedure[] = [], bindings: Binding[] = [];
   const active: Procedure[] = [];
@@ -147,6 +147,7 @@ export function expand(forms: Datum[]): Core {
     while (i < ds.length) {
       const d = ds[i];
       if (!('items' in d)) break;
+      if (d.vector) break;
       const [op, target, ...rest] = d.items;
       const entry = head(env, op);
       if (entry?.kind === 'macro') {
@@ -248,6 +249,7 @@ export function expand(forms: Datum[]): Core {
       if (entry?.kind === 'primitive') return primitiveValue(entry.name, at);
       return fail(at, (entry ? 'expected a value, found ' : 'unbound identifier ') + d.text);
     }
+    if (d.vector) return data.quote(d);
     const [operator, ...args] = d.items;
     if (!operator) fail(at, 'empty application');
     const entry = head(env, operator);
@@ -321,8 +323,10 @@ export function expand(forms: Datum[]): Core {
   const result = body(input, base, at);
   const inits: Initializer[] = [];
   // Expansion of a requested procedure may request others, including itself.
+  const internal = new Map(base);
+  for (const name of primitives.keys()) if (name.startsWith('%')) internal.set(name, { kind: 'primitive', name });
   for (const [name, binding] of requested) {
-    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], base);
+    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], internal);
     if (value.kind === 'lambda') procedures[value.code].name = name;
     inits.push({ binding, value });
   }

@@ -48,7 +48,7 @@ const expected = (link: boolean) =>
 test('the in-memory file system refuses paths that leave it (interpreter and RV32 emulator)', () => {
   for (const run of [runWasi, runRv32Emu]) {
     const fs = memFS({ 'inside.txt': 'in', 'sub/x': '' });
-    const r = run(prog, { args: ['escape'], fs });
+    const r = outputText(run(prog, { args: ['escape'], fs }), 'latin1');
     assert.equal(r.stdout, expected(false));
     assert.equal(r.code, 0);
     assert.deepEqual([...fs.files().keys()], ['inside.txt', 'sub/x']);

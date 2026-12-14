@@ -3,7 +3,7 @@ import { ALL, at, NODE, WASI_LIBC, NATIVE_TOOLS } from '#gate/lib.ts';
 
 export default (g: GateConfig) => {
   for (const [name, files, count] of [
-    ['c', ['compile', 'link'], 33],
+    ['c', ['compile', 'link', 'wasi-fs'], 38],
     ['js', ['rtq-compiler', 'stdin'], 35],
   ] as const) {
     const run = [...NODE, '--test', ...files.map(f => 'test/' + f + '.test.ts')].join(' ');

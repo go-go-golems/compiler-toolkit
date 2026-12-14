@@ -210,3 +210,51 @@ From the root run `node ttmp/2026/12/13/CTK-SCHEME-002--compile-the-scheme-lexic
 ### Technical details
 
 The feature branch is rebased as neighboring PRs land. The history before the final rebase recorded the chapter 5 example at 93561cd and the Scheme report at 885afe7.
+
+## Step 5. Reconcile workspace and textbook checks
+
+The Scheme corpus landed via #107. The report is in go-go-parc at e4bf727.
+
+### Prompt Context
+
+Verify the earlier SICP comparison after the Chibi work.
+
+### What I did
+
+Attached the completed distributed checkpoint for 0ad25ef plus changes. Reviewed the later SICP run against the new dispatcher.
+
+### Why
+
+The native part of the comparison caught the zero-based switch defect even though Mid and Wasm were correct.
+
+### What worked
+
+r5551 passed 51 of 51 items. Both hosts ran 47 Scheme tests in each mode. The later CTK-SCHEME-005 reference run ffab9d-j2 again matched Guile on 55 programs across all chapters.
+
+### What didn't work
+
+The first grouped dispatch implementation in the Chibi ticket trapped on 21 native programs. It was corrected in 0def2c7. See CTK-SCHEME-005 diary step 17.
+
+### What I learned
+
+The 55 selected programs cover 272 distinct definition sites across the five chapters.
+
+### What was tricky to build
+
+The checkpoint tests and the 55 comparisons use different inputs. Only the workspace tests have a distributed host pair in this receipt.
+
+### What warrants a second pair of eyes
+
+The full textbook differential uses x64 for native execution.
+
+### What should be done in the future
+
+Continue tracking expanded Scheme coverage under the Chibi tickets.
+
+### Code review instructions
+
+Compare sources/checkpoint.txt, sources/final.jsonl and the sibling CTK-SCHEME-005/sources/reference.txt.
+
+### Technical details
+
+`git diff --stat 0ad25ef..0a52d74 -- apps/scheme` was empty. The submitted checkpoint tree was e3440012361953b1.

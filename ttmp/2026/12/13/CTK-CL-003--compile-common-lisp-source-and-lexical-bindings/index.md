@@ -1,7 +1,7 @@
 ---
 Title: Compile Common Lisp source and lexical bindings
 Ticket: CTK-CL-003
-Status: active
+Status: complete
 Topics:
     - backend
     - testing
@@ -15,7 +15,7 @@ RelatedFiles:
       Note: Project report for publication
 ExternalSources: []
 Summary: Lower Common Lisp source and lexical binding through the multiple-value ABI.
-LastUpdated: 2026-12-13T18:45:12.906157609-05:00
+LastUpdated: 2026-12-13T20:48:16.164873496-05:00
 WhatFor: Replace manual case translations with executable input and comparable observations.
 WhenToUse: Extending the Common Lisp syntax or reproducing the SBCL comparison.
 ---

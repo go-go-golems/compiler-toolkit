@@ -129,3 +129,51 @@ Open sources/SPECS.md, follow the CTK-CL-001 guide to the transfer rules, then c
 ### Technical details
 
 The integration inventory is d319e66. The review version is 3ed4eba in [PR 102](https://github.com/go-go-golems/compiler-toolkit/pull/102). Reference restoration is a documentation operation outside the compiler test suites.
+
+## Step 3. Account for all Scheme events
+
+The Scheme baseline in #108 and implementation in #109 supersede the initial selection.
+
+### Prompt Context
+
+The user requested a complete Chibi run and asked how the language measures compare.
+
+### What I did
+
+Reviewed the independent capture, case index, dashboard and whole-source verifier. Checked the Common Lisp registry and actual source subset separately.
+
+### Why
+
+A reader can count forms while missing multiple observations inside one macro expansion.
+
+### What worked
+
+All 18 Scheme groups match, with 1,240 observations in both checks modes and zero unsupported or unverified cases. The reference job rebuilt the oracle at the pinned Chibi revision.
+
+### What didn't work
+
+The original baseline left 964 assertions rejected, 10 failing and three unverified. CTK-SCHEME-005 records the intervening fixes.
+
+### What I learned
+
+The complete file catches interactions across groups that the isolated mode cannot establish.
+
+### What was tricky to build
+
+The 24 CL translations are included in the later 127 original expressions. The legacy ANSI registry JSON accounts for translations only.
+
+### What warrants a second pair of eyes
+
+The rest of the ANSI registry still needs per-case classification.
+
+### What should be done in the future
+
+Next inventory the full JS discovery list and review live selections.
+
+### Code review instructions
+
+Inspect apps/scheme/test/chibi/cases.ts and whole.ts, and the independent capture in CTK-SCHEME-004/scripts/reference.sh.
+
+### Technical details
+
+The implementation at b6111f6 was tested in b9e9f9-j2. The rerun of Chibi and SICP is recorded in CTK-SCHEME-005/sources/reference.txt.

@@ -20,7 +20,9 @@ WhenToUse: ""
 
 ## Overview
 
-Track each language profile against its semantic reference and pinned test corpus. The first [inventory](sources/ansi-registry.json) records 21,829 registered Common Lisp cases. Of those, 24 have manually translated CTK forms.
+Track each language profile against its semantic reference and pinned test corpus. The first [inventory](sources/ansi-registry.json) records 21,829 registered Common Lisp cases. The [direct source audit](../CTK-CL-003--compile-common-lisp-source-and-lexical-bindings/sources/ansi-output.txt) now verifies 127 named expressions, including all 24 earlier translations. The inventory JSON counts the earlier translation experiment only.
+
+The [Scheme dashboard](../../../../../apps/scheme/test/chibi/README.md) accounts for all 1,240 events across 18 sections of the pinned Chibi program. See the [whole-program verification](../CTK-SCHEME-005--implement-r7rs-small-scheme-through-the-complete-chibi-suite/sources/full.txt) for both checks modes.
 
 ## Key Links
 

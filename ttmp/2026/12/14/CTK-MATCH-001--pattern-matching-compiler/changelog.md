@@ -12,3 +12,7 @@ Opened the design and validation work against merged main a2ec1af.
 ## 2026-12-14
 
 04deb77 introduced the typed pattern grammar, finite inhabitant analysis and coverage. Compiled decision programs and the independent oracle passed local Gate in both modes, with a detected planted fault.
+
+## 2026-12-14
+
+99d999d added executable decision programs, column policies, a runnable example and 15 tests per checks mode. Added an independently runnable timing study to the ticket.

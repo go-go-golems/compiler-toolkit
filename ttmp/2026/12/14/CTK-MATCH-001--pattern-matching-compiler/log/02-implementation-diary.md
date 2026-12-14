@@ -127,3 +127,52 @@ Follow `compile` in `decision.ts` and `run` in `run.ts`. Compare the guard fallt
 ### Technical details
 
 The Boolean sweep covers 729 matrices, four vectors per matrix and two built-in policies. The recursive comparison supplies 31 lists, two flags, two guard policies and three column strategies. This is a bounded corpus. The local Gate run leaves native arm64 qualification to the coordinator.
+
+## Step 3 — Document the public API and prepare a controlled measurement
+
+Commit `99d999d` added the decision compiler and its verification. I wrote the workspace guide and added a ticket-local timing protocol that compares compilation over flat and nested forms of the same Boolean corpus. The coordinator owns the shared worktree's link and timed request.
+
+### Prompt Context
+
+See Step 1. This milestone makes the supported language and experiment reproducible.
+
+### What I did
+
+- Added minimal, fragment-based and inspection callers to `apps/match/README.md` and linked them from the ticket.
+- Added `gate/87-match-timing.ts` and `scripts/measure.mjs` with the same host wrapper convention as CTK-DATALOG-001. The benchmark uses the repository's `summarize` helper.
+
+### Why
+
+The Boolean example isolates actual switch counts. A larger corpus is necessary to compare the compilation work required by policy scoring separately from execution.
+
+### What worked
+
+The direct source-order tests established matching results on the unwrapped Boolean matrices and bounded list examples. The timed script also checks nested matrices with guards.
+
+### What didn't work
+
+No documentation failure. No timed result is claimed at this checkpoint.
+
+### What I learned
+
+The first policy shares a C leaf between two branches. The alternate policy saves exactly two Boolean tests over the four inputs, including no improvement for inputs with a true second subject.
+
+### What was tricky to build
+
+The timing loop sets only the strategy between requests, checking that the matrix stays cached. Each policy runs in each position, with validation outside the timed region.
+
+### What warrants a second pair of eyes
+
+Interpret timing spread and saved projections independently. The score is a local heuristic and can cost more than it saves.
+
+### What should be done in the future
+
+Record the reserved-host measurement and any caveats alongside the integration results.
+
+### Code review instructions
+
+Follow the commands in the [ticket index](../index.md#compilation-experiment) for a timing reproduction. Use the direct app example for a small case.
+
+### Technical details
+
+Local Gate used the repository's linked sources. The timing run needs uu access, the named ticket configuration and no competing timing override in the worktree.

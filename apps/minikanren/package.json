@@ -1,0 +1,26 @@
+{
+  "name": "@go-go-golems/ctk-minikanren",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compile finite relational queries with definite groundness and occurs-check specialization",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts",
+    "example": "node --conditions=ctk-source examples/queries.ts"
+  },
+  "dependencies": {
+    "@go-go-golems/compiler-toolkit": "^0.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

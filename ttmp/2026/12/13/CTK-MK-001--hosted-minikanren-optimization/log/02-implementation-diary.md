@@ -1,0 +1,129 @@
+---
+Title: Implementation diary
+Ticket: CTK-MK-001
+Status: active
+Topics:
+    - tooling
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: ""
+LastUpdated: 2026-12-13T21:01:59.526735243-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# Implementation diary
+
+## Step 1 — Isolate the reference compiler
+
+I started from the shared design revision in a private worktree. The first dependency to establish was an independent generator of expected answers for finite relational programs.
+
+### Prompt Context
+
+**User request (verbatim)**
+
+```text
+then implement all 6 (in parallel i guess? in worktrees or so?), telling them to ccommit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill) and when finished,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+ Commit and push the bsidian vault when done (go-go-parc vault).
+```
+
+**Assistant interpretation** Implement the miniKanren child of the five reproductions. My parent agent integrates the six workstreams and writes the vault report.
+
+**Inferred user intent** Assess how far the existing toolkit can support compiled logic programs and identify where specialized runtime semantics are needed.
+
+### What I did
+
+- `git worktree add -b ctk-repro/minikanren /tmp/ctk-repro-minikanren 532e962` created the isolated worktree.
+- `docmgr doc add --ticket CTK-MK-001 --doc-type log --title 'Implementation diary'` created this file.
+- Read the ticket design and `packages/toolkit/src/std/{lattice,dataflow}.ts`. Read the public graph and query examples and surveyed the existing test runner contract.
+- `git ls-remote https://github.com/michaelballantyne/hosted-minikanren.git HEAD` returned `867755c61acd064a07dfcfd0849b01a70f315bed`. The checkout at that hash supplies the oracle. I pinned the transitive nonstandard Racket libraries using `raco pkg catalog-show syntax-spec-v2 threading-lib` and `raco pkg catalog-show version-case syntax-classes-lib`.
+
+### Why
+
+The original Racket compiler supplies an independent answer corpus. Storing expected observations lets Gate execute the cases offline on both architectures.
+
+### What worked
+
+Racket v8.10 accepts `-S` for temporary collection folders. Git resolved the pinned revisions. The ticket's earlier diamond probe tests the exact join behavior of interest.
+
+### What didn't work
+
+`racket -S /tmp/ctk-mk-racket -e '(require hosted-minikanren) (displayln (run* (q) (== q 42)))'` reported `collection not found` for `syntax-spec-v2/private/ee-lib/define`. I added the dependencies in `scripts/02-reference.sh`. Its first `sh "$T/scripts/02-reference.sh" /tmp/ctk-mk-racket` reported `collection not found` for `version-case`. Its package directory is itself a named collection, so I linked it to the collection name.
+
+### What I learned
+
+The toolkit already provides union on sets. Tracking possibly open variables at a join is the complement of intersecting definite groundness. This lets the optimizer share the existing lattice.
+
+### What was tricky to build
+
+Upstream packages mix single-collection and multiple-collection layouts. The oracle must make both visible without modifying the user's Racket installation.
+
+### What warrants a second pair of eyes
+
+Reference answers must distinguish unbound variables, repeated alias identities, symbols, exact integers and dotted pairs.
+
+### What should be done in the future
+
+Generate the answer corpus and add the shared executor before specializing checks.
+
+### Code review instructions
+
+Read the pinned package revisions in `scripts/02-reference.sh` and confirm the oracle does not depend on the CTK compiler.
+
+### Technical details
+
+All subsequent commands use `T=ttmp/2026/12/13/CTK-MK-001--hosted-minikanren-optimization` from this worktree root.
+
+## Step 2 — Pin the corpus and the finite-tree runtime
+
+The Racket smoke query returned `(42)` with the isolated dependencies. I generated 14 observations covering successful and failing unifications, repeated solutions, alias identities, shadowed binders and constructor mismatch. The CTK runtime now represents logic terms with typed variable IDs, exact BigInts, symbols, pairs and nil.
+
+### Prompt Context
+
+See Step 1. This milestone makes the independent comparison reproducible.
+
+### What I did
+
+- Ran `sh "$T/scripts/02-reference.sh" /tmp/ctk-mk-racket` on the final `03-fixtures.rkt`. It generated `apps/minikanren/test/answers.json` with an exit status of zero.
+- Used `npm install --offline --ignore-scripts --no-audit --no-fund` to resolve only existing dependencies. The new app's manifest and workspace link added 19 lines to the lockfile.
+- Implemented immutable substitution chains, dereferencing, finite-tree occurs checks and answer reification.
+
+### Why
+
+Use the same unification routine for every plan. A proof can disable a single expensive traversal. Instrument the operation separately from the binding attempt so fewer failures cannot be mistaken for a lower cost.
+
+### What worked
+
+The upstream relation with two fresh choices produced all four pair combinations. Duplicate answers survived in `duplicate`. The direct, indirect and branch-dependent cycles all yielded no solution.
+
+### What didn't work
+
+The fixture generator succeeded after the collection correction in Step 1. Gate execution of the TypeScript runtime awaits the compiler and test suite.
+
+### What I learned
+
+The upstream relation's interleaving yields a different sequence from a left-to-right stack. Compare multisets against Racket and compare complete ordered answers between the two CTK policies.
+
+### What was tricky to build
+
+Each dereference must restart at the original substitution head. An old variable alias may gain a binding in a newer branch extension. After unifying a pair's heads the tail must see that extension.
+
+### What warrants a second pair of eyes
+
+The Racket notation printer assumes a restricted fixture alphabet. Public reified terms retain the precise tag and variable ID.
+
+### What should be done in the future
+
+Build the instruction graph, specialize it and test the checked and specialized execution paths.
+
+### Code review instructions
+
+Compare `scripts/03-fixtures.rkt` and `test/answers.json` first, followed by `src/unify.ts`.
+
+### Technical details
+
+An empty substitution is `null`. A failed unification returns `undefined`. Reification assigns display IDs starting at zero per answer tuple.

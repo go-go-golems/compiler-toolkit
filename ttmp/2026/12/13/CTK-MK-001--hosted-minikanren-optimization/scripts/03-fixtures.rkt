@@ -1,0 +1,31 @@
+#lang racket
+;; The fixture alphabet uses only simple symbol names. Racket prints variables as _.0, _.1...
+(require hosted-minikanren json)
+(defrel (bit x) (conde [(== x 0)] [(== x 1)]))
+(defrel (choose result)
+  (fresh (x) (bit x) (== result (cons 'bit x))))
+(define samples
+  (list
+   (cons 'red
+         (run* (q)
+           (fresh (x)
+             (conde [(== x 'red)] [(== x 'blue)])
+             (== q (cons x '()))
+             (== x 'red))))
+   (cons 'duplicate (run* (q) (conde [(== q 1)] [(== q 1)] [(== q 0)])))
+   (cons 'cycle (run* (q) (== q (cons q '()))))
+   (cons 'alias-cycle (run* (q) (fresh (x) (== q x) (== x (cons q '())))))
+   (cons 'join-cycle (run* (q) (conde [(== q 'red)] [succeed]) (== q (cons q '()))))
+   (cons 'join-safe (run* (q) (fresh (x) (bit x) (== q (cons x x)))))
+   (cons 'alias (run* (q) (fresh (x y) (== q (list x y x)))))
+   (cons 'repeat-fail (run* (q) (== (cons q q) (cons 'red 'blue))))
+   (cons 'nested (run* (q)
+                   (fresh (x y) (choose x) (choose y) (== q (list x y)))))
+   (cons 'shadow (run* (q) (fresh (x) (== x 7) (fresh (x) (== x 3)) (== q x))))
+   (cons 'large (run* (q) (== q 9007199254740993)))
+   (cons 'open (run* (q) (== q q)))
+   (cons 'tail (run* (q) (fresh (x) (== q (cons 'head x)) (== x 'tail))))
+   (cons 'eager (run* (q) (conde [(== q 'red) (== q 'blue)] [(== q 'green)])))))
+(write-json (for/hash ([sample samples])
+              (values (car sample) (map (lambda (a) (format "~s" a)) (cdr sample)))))
+(newline)

@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk-scheme/sicp for ctk-sicp on tree 52b531958eb3b604 (HEAD b09b007 + changes): 3 demands, 3 items before listing
+  required    test/apps/scheme                    x64
+  required    test/apps/scheme                    arm64
+  required    typecheck/apps/scheme               x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 52b531958eb3b604 in 17.8 s
+uu: copied tree 52b531958eb3b604 in 22.9 s
+submitted r5672: checkpoint ctk-scheme/sicp: 25 items, expected about 35 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.5 s
+  ctk-sicp has 3 other active checkpoints (r5559 ctk-scheme/sicp, r5568 ctk-scheme/sicp, r5655 ctk-scheme/sicp: 44 items to go): each runs to its own end
+r5672
+npm run gate -- wait r5672   (explain ID: why one waits)
+exit=0

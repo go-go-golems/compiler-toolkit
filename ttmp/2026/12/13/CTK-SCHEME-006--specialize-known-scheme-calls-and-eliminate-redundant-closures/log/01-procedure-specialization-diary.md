@@ -213,3 +213,9 @@ Compare the initial boxed set in src/calls.ts and the installation of fn.rest in
 ### Technical details
 
 The corrected local request is `npm run -s gate -- test --here --base 5490a1b --suites scheme/calls,typecheck/apps/scheme,scheme/sicp,test/apps/scheme`. A diagnostic comparison of the 55 measurement records used `sed -n 's/^SICP //p' .../e858d2-j5/log`. No generated binary equality is required.
+
+### Review verification and merge decision
+
+“merge all PRs as they go and you think is reasonable”
+
+The corrected compiler in `f1d8ecf` passed all 15 items on tree `76bacd4c8151a167`. Job `e858d2-j2` reported 82 tests per mode including all Chibi sections and 1,240 events twice on the complete program. The Guile, Mid, Wasm and x64 comparison passed in `e858d2-j4`. The calls probe passed in `e858d2-j5`. I resolved the variadic review after both source probes passed. The final `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` is r5672 and includes the changed source and test on tree `52b531958eb3b604`. Keep the cross-host verdict separate from the successful local decision. The uu timing run is still waiting for capacity.

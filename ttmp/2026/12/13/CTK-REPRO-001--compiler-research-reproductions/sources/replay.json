@@ -103,7 +103,9 @@
         "attempts": 4,
         "checks": 4,
         "visits": 8,
-        "lookups": 11
+        "lookups": 11,
+        "rows": 0,
+        "probes": 0
       },
       {
         "answers": [
@@ -114,7 +116,9 @@
         "attempts": 4,
         "checks": 0,
         "visits": 0,
-        "lookups": 9
+        "lookups": 9,
+        "rows": 0,
+        "probes": 0
       }
     ],
     "changed": [
@@ -130,7 +134,9 @@
         "attempts": 4,
         "checks": 4,
         "visits": 8,
-        "lookups": 11
+        "lookups": 11,
+        "rows": 0,
+        "probes": 0
       },
       {
         "answers": [
@@ -144,7 +150,9 @@
         "attempts": 4,
         "checks": 2,
         "visits": 6,
-        "lookups": 11
+        "lookups": 11,
+        "rows": 0,
+        "probes": 0
       }
     ],
     "cold": {
@@ -242,6 +250,7 @@
     "cold": {
       "source": 1,
       "budget": 1,
+      "weight": 1,
       "input": 1,
       "factorFirst": 0,
       "strengthFirst": 0,
@@ -253,6 +262,7 @@
     "warm": {
       "source": 1,
       "budget": 1,
+      "weight": 1,
       "input": 1,
       "factorFirst": 0,
       "strengthFirst": 0,
@@ -264,6 +274,7 @@
     "edited": {
       "source": 1,
       "budget": 1,
+      "weight": 1,
       "input": 1,
       "factorFirst": 0,
       "strengthFirst": 0,

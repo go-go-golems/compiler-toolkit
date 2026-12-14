@@ -840,3 +840,51 @@ Read scripts/05-whole.mjs and sources/whole-evidence.txt. Compare sicp.txt and s
 ### Technical details
 
 The gate receipts for whole3 through whole6 record 5:18, 3:26, 2:31 and 0:30 under varying load. These are diagnostic wall times only. No controlled benchmark was run.
+
+## Step 18. Retain the whole-file check and address all three macro findings
+
+Commit 0def2c7 established the full corpus result. The PR review identified three cases outside it.
+
+### Prompt Context
+
+The earlier request to check Codex findings applies to PR 109. Keep the full corpus as a permanent acceptance test.
+
+### What I did
+
+Added verifyWholeFile in test/chibi/whole.ts, shared by the regular tests and ticket probe. The baseline test requires every row to say pass. Added forward definition lookup, dotted tail normalization and recursive template repetition. Wrote regressions for all three.
+
+### Why
+
+Without an all-pass assertion a changed snapshot alone could authorize a regression. The full-file run also exposes missing events and shared state lost by source extraction.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi-reference,scheme/sicp` passed both jobs ffab9d-j2 and j3. The pinned reference matched and the 55 differential programs passed. Initial workspace batches in b9e9f9-j2 passed the review cases and whole program.
+
+### What didn't work
+
+The reviewer reported `unbound identifier f`, `expected an identifier` and `missing ellipsis after x` on the three examples. The first `git diff --check` reported `apps/scheme/test/data.test.ts:224: new blank line at EOF.` Removed the extra trailing line and checked again.
+
+### What I learned
+
+Identifiers introduced before the end of definition discovery need the scope itself. Saving its current entry loses the forward reference.
+
+### What was tricky to build
+
+The innermost repeated rows can have different lengths. The emitter checks captures that traverse the same dimension together.
+
+### What warrants a second pair of eyes
+
+Inspect cases where a generated binding and a later definition use the same spelling. Confirm the use-site f cannot affect g.
+
+### What should be done in the future
+
+Keep extra language tests separate from the pinned source so they do not silently change the count.
+
+### Code review instructions
+
+Review expand.ts origins, syntax.ts repeat and the end of test/data.test.ts. Compare the isolated assertion index with verifyWholeFile, which takes no extracted forms.
+
+### Technical details
+
+After `npm run -s gate -- unlink`, `npm run -s gate -- plan checkpoint --base origin/main` reached only Scheme tests and typecheck. `npm run -s gate -- checkpoint --base origin/main --suites test/apps/scheme,typecheck/apps/scheme --no-supersede --detach` submitted r5568 for x64 and arm64. The wait client runs in tmux ctk-r5568. Submission is not a verdict.

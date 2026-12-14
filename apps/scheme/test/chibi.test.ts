@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cases, fixture } from './chibi/cases.ts';
+import { verifyWholeFile } from './chibi/whole.ts';
 import { survey } from './chibi/survey.ts';
 
 const corpus = cases();
@@ -9,7 +10,12 @@ const baseline = new Map(rows.map(([id, , status]) => [id, status]));
 
 test('Chibi baseline accounts for every reference event in order', () => {
   assert.equal(baseline.size, corpus.length);
+  for (const [id, status] of baseline) assert.equal(status, 'pass', id);
   assert.deepEqual(rows.map(([id, group]) => [id, group]), corpus.map(c => [c.id, c.section.split(' ')[0]]));
+});
+
+test('Chibi runs the entire pinned program with every observation in order', () => {
+  console.log(verifyWholeFile());
 });
 
 test('Chibi retains the former 27 literal checks, indexed by outer form', () => {

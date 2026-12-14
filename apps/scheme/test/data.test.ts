@@ -203,3 +203,21 @@ test('system data is supplied by the caller and quoted eval has no caller locals
   assert.throws(() => compile("(let ((private 42)) (eval 'private (environment '(scheme base))))"), /unbound identifier private/);
   assert.throws(() => compile("(eval '(+ 1 2) (null-environment 5))"), /unbound identifier/);
 });
+
+test('a macro-generated procedure can refer to a later sibling in its definition scope', () => {
+  assert.equal(run(`(define-syntax def (syntax-rules () ((_ name) (define (name) (f)))))
+    (def g) (define (f) 42) (let ((f (lambda () 1))) (g))`), 42);
+});
+
+test('syntax-rules splices proper tails and preserves improper lists', () => {
+  const forward = '(define-syntax forward (syntax-rules () ((_ . xs) (list . xs)))) ';
+  assert.equal(run(forward + '(forward 1 2 3)'), '(1 2 3)');
+  assert.equal(run(forward + '(forward)'), '()');
+  assert.equal(run(`(define-syntax cons-tail (syntax-rules () ((_ xs) '(a . xs))))
+    (cons-tail (b . c))`), '(a b . c)');
+});
+
+test('consecutive ellipses flatten ragged repetitions including empty rows', () => {
+  assert.equal(run(`(define-syntax flatten (syntax-rules () ((_ ((x ...) ...)) (list x ... ...))))
+    (flatten ((1 2) () (3) (4)))`), '(1 2 3 4)');
+});

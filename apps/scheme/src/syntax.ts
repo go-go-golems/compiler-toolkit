@@ -74,23 +74,34 @@ export function rules(spec: Datum[]) {
     if (!escaped && d.items.length === 2 && ellipsis(d.items[0]))
       return emit(d.items[1], vars, fresh, at, true);
     const items: Datum[] = [];
+    function repeat(item: Datum, row: Captures, depth: number) {
+      if (!depth) {
+        items.push(emit(item, row, fresh, at, escaped));
+        return;
+      }
+      const repeated = [...keys(item)].filter(k => Array.isArray(row.get(k)));
+      if (!repeated.length) fail(at, 'ellipsis needs a repeated pattern variable');
+      const size = (row.get(repeated[0]) as Capture[]).length;
+      for (const name of repeated)
+        if ((row.get(name) as Capture[]).length !== size) fail(at, 'inconsistent repetition lengths');
+      for (let n = 0; n < size; n++) {
+        const next = new Map(row);
+        for (const name of repeated) next.set(name, (row.get(name) as Capture[])[n]);
+        repeat(item, next, depth - 1);
+      }
+    }
     for (let i = 0; i < d.items.length; i++) {
       const item = d.items[i];
-      if (escaped || !ellipsis(d.items[i + 1])) {
-        items.push(emit(item, vars, fresh, at, escaped));
-        continue;
+      if (token(item, '.') && i === d.items.length - 2) {
+        const tail = emit(d.items[i + 1], vars, fresh, at, escaped);
+        if (!items.length) return tail;
+        if ('items' in tail && !tail.vector) items.push(...tail.items);
+        else items.push(item, tail);
+        break;
       }
-      const repeated = [...keys(item)].filter(k => Array.isArray(vars.get(k)));
-      if (!repeated.length) fail(at, 'ellipsis needs a repeated pattern variable');
-      const size = (vars.get(repeated[0]) as Capture[]).length;
-      for (const name of repeated)
-        if ((vars.get(name) as Capture[]).length !== size) fail(at, 'inconsistent repetition lengths');
-      for (let n = 0; n < size; n++) {
-        const row = new Map(vars);
-        for (const name of repeated) row.set(name, (vars.get(name) as Capture[])[n]);
-        items.push(emit(item, row, fresh, at));
-      }
-      i++;
+      let depth = 0;
+      while (!escaped && ellipsis(d.items[i + 1])) { i++; depth++; }
+      repeat(item, vars, depth);
     }
     return { ...d, items, at };
   }

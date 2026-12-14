@@ -37,7 +37,15 @@ export function expand(forms: Datum[], modules: ReadonlyMap<string, string> = ne
   const introduced: Scope = new Map();
   let generation = 0;
 
-  const lookup = (env: Scope, id: Atom) => env.get(id.key) ?? introduced.get(id.key);
+  // A macro may introduce a definition before the scan reaches a sibling
+  // it refers to. Follow the definition scope when the reference is used.
+  const origins = new Map<string, { scope: Scope; id: Atom }>();
+  function lookup(env: Scope, id: Atom): Entry | undefined {
+    const local = env.get(id.key) ?? introduced.get(id.key);
+    if (local) return local;
+    const origin = origins.get(id.key);
+    return origin && lookup(origin.scope, origin.id);
+  }
   function head(env: Scope, d: Datum | undefined) {
     return d && 'text' in d ? lookup(env, d) : undefined;
   }
@@ -79,8 +87,8 @@ export function expand(forms: Datum[], modules: ReadonlyMap<string, string> = ne
     return { kind: 'macro', expand(args, at, useSite) {
       const prefix = ++generation + ':';
       return apply(args, at, (a, b) => a.text === b.text && lookup(definition, a) === lookup(useSite, b), t => {
-        const key = prefix + t.key, entry = lookup(definition, t);
-        if (entry) introduced.set(key, entry);
+        const key = prefix + t.key;
+        origins.set(key, { scope: definition, id: t });
         return { text: t.text, key, at };
       });
     }};

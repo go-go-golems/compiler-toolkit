@@ -1,7 +1,7 @@
 import type { Pattern } from '@go-go-golems/compiler-toolkit';
 import { EGraph } from './classes.ts';
 import type { Classes, Id } from './classes.ts';
-import { result } from './expr.ts';
+import { result, symbolOf } from './expr.ts';
 import type { Program, V } from './expr.ts';
 import { equations } from './rules.ts';
 import type { Equation } from './rules.ts';
@@ -60,11 +60,7 @@ function importExpression(graph: EGraph, input: Program) {
   function visit(v: V): Id {
     const known = sources.get(v.id!);
     if (known !== undefined) return known;
-    const op = v.kind;
-    if (op !== 'mul' && op !== 'param' && op !== 'const' && op !== 'twice' && op !== 'shift' && op !== 'add')
-      throw new Error('unsupported expression ' + op);
-    const payload = op === 'param' ? v.attrs.index : op === 'const' ? v.attrs.value : undefined;
-    const id = graph.add({ op, payload, args: v.args.map(visit) });
+    const id = graph.add({ ...symbolOf(v), args: v.args.map(visit) });
     sources.set(v.id!, id);
     return id;
   }

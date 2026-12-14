@@ -3,16 +3,15 @@ import { parse } from './expr.ts';
 import { greedy } from './rules.ts';
 import { saturate } from './saturate.ts';
 import type { Budget } from './saturate.ts';
-import type { Weight } from './extract.ts';
+import type { Weight } from './classes.ts';
 import { extract } from './extract.ts';
 
 export { Expr, parse, describe } from './expr.ts';
 export type { Program } from './expr.ts';
 export { greedy, equation, equations, simplify } from './rules.ts';
 export { saturate } from './saturate.ts';
-export type { Weight } from './extract.ts';
 export type { Equation } from './rules.ts';
-export type { Op, Node } from './classes.ts';
+export type { Op, Node, Weight } from './classes.ts';
 export type { Budget, Search, SearchOptions } from './saturate.ts';
 export { extract } from './extract.ts';
 

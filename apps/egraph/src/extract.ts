@@ -1,5 +1,5 @@
-import { key } from './classes.ts';
-import type { Classes, Id, Node } from './classes.ts';
+import { key, weightOf } from './classes.ts';
+import type { Classes, Id, Node, Weight } from './classes.ts';
 import { Expr } from './expr.ts';
 import type { Program, V } from './expr.ts';
 import type { Search } from './saturate.ts';
@@ -7,8 +7,6 @@ import type { Search } from './saturate.ts';
 type Choice = { node: Node; cost: number };
 
 /** Additive weights per node occurrence. Pure positive integers preserve the finite-derivation proof. */
-export type Weight = (node: Readonly<Node>) => number;
-
 export function cheapest(classes: Classes, weight: Weight = () => 1) {
   const choices = new Map<Id, Choice>();
   let changed: boolean;
@@ -16,8 +14,7 @@ export function cheapest(classes: Classes, weight: Weight = () => 1) {
     changed = false;
     for (const [id, alternatives] of classes) {
       for (const node of alternatives) {
-        const local = weight(node);
-        if (!Number.isSafeInteger(local) || local <= 0) throw new Error('expected a positive integer node weight');
+        const local = weightOf(node, weight);
         const cost = node.args.reduce((sum, child) => sum + (choices.get(child)?.cost ?? Infinity), local);
         if (cost === Infinity) continue;
         if (!Number.isSafeInteger(cost)) throw new Error('tree cost exceeds integer precision');

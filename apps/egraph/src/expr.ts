@@ -1,5 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
+import { weightOf } from './classes.ts';
+import type { Node, Weight } from './classes.ts';
 
 export const Expr = tk.ir('i32-expr')
   .use(tk.frag.cfg)
@@ -47,16 +49,24 @@ export function parse(source: string): Program {
   return mod;
 }
 
+export function symbolOf(v: V): Pick<Node, 'op' | 'payload'> {
+  const op = v.kind;
+  if (op !== 'mul' && op !== 'param' && op !== 'const' && op !== 'twice' && op !== 'shift' && op !== 'add')
+    throw new Error('unsupported expression ' + op);
+  return { op, payload: op === 'param' ? v.attrs.index : op === 'const' ? v.attrs.value : undefined };
+}
+
 /** Cost counts syntax nodes, including repeated operands. Operations count materialized computations. */
-export function describe(mod: Program) {
+export function describe(mod: Program, weight: Weight = () => 1) {
   const operations = new Set<V>();
   function visit(v: V): { cost: number; text: string } {
-    if (v.kind === 'param') return { cost: 1, text: v.name! };
-    if (v.kind === 'const') return { cost: 1, text: String(v.attrs.value) };
+    const local = weightOf(symbolOf(v), weight);
+    if (v.kind === 'param') return { cost: local, text: v.name! };
+    if (v.kind === 'const') return { cost: local, text: String(v.attrs.value) };
     operations.add(v);
     const args = v.args.map(visit);
     return {
-      cost: 1 + args.reduce((n, a) => n + a.cost, 0),
+      cost: local + args.reduce((n, a) => n + a.cost, 0),
       text: `(${v.kind} ${args.map(a => a.text).join(' ')})`,
     };
   }

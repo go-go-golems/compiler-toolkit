@@ -3,6 +3,14 @@
 export type Id = number;
 export type Op = 'param' | 'const' | 'add' | 'mul' | 'twice' | 'shift';
 export type Node = { op: Op; args: Id[]; payload?: number };
+export type Weight = (node: Readonly<Pick<Node, 'op' | 'payload'>>) => number;
+
+export function weightOf(node: Pick<Node, 'op' | 'payload'>, weight: Weight) {
+  const cost = weight(node);
+  if (!Number.isSafeInteger(cost) || cost <= 0) throw new Error('expected a positive integer node weight');
+  return cost;
+}
+
 export type Merge = { left: Id; right: Id; reason: string };
 export type Classes = Map<Id, Node[]>;
 

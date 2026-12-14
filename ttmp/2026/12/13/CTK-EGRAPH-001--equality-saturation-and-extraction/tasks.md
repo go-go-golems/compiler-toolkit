@@ -9,7 +9,7 @@
 
 ## Implementation and evaluation
 
-- [ ] Build the expression language and preserve both greedy controls.
-- [ ] Implement interning, union and congruence restoration.
-- [ ] Search in rounds and extract a finite minimum-cost term.
-- [ ] Compare with egg, modular arithmetic and both greedy baselines.
+- [x] Build the expression language and preserve both greedy controls.
+- [x] Implement interning, union and congruence restoration.
+- [x] Search in rounds and extract a finite minimum-cost term.
+- [x] Compare with egg, modular arithmetic and both greedy baselines.

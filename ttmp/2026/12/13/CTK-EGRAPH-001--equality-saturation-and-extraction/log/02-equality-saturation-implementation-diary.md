@@ -8,7 +8,17 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/egraph/src/classes.ts
+      Note: Stable handles and congruence restoration
+    - Path: repo://apps/egraph/src/extract.ts
+      Note: Finite extraction with sharing
+    - Path: repo://apps/egraph/src/saturate.ts
+      Note: Match and batch complete equations
+    - Path: repo://apps/egraph/test/egraph.test.ts
+      Note: Independent arithmetic and structural checks
+    - Path: repo://ttmp/2026/12/13/CTK-EGRAPH-001--equality-saturation-and-extraction/sources/comparison.tsv
+      Note: Per expression measurements
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T21:02:20.376356882-05:00
@@ -76,3 +86,108 @@ The TSV records input, Rust AstSize and Rust extraction. The files in the ticket
 The first `npm install --offline --no-audit --no-fund` reported `Error: spawnSync /tmp/ctk-repro-egraph/node_modules/esbuild/bin/esbuild EPERM`. The same offline command with approval installed 33 packages and changed just the two workspace entries in the lockfile. A public import with `node --conditions=ctk-source --input-type=module` observed parameter name x at index 0, return operand kind add, interpreted value 42, and no installed `tk.std.saturate`. A parsed `add(x, const 0)` pattern exposed a variable and a literal child.
 
 I introduced a prefix reader for the exact fixture notation, a modular arithmetic IR and a single set of typed rewrite recipes. Their constructors can produce CTK values or equivalent class IDs. The first code milestone preserves both greedy orderings. Its compiler behavior is awaiting Gate.
+
+## Step 2 — Preserve alternatives, then measure them against stronger controls
+
+The first comparison showed a one-node improvement over the better of the two original greedy orders. That was enough to justify trying a simpler control. With both simplifications in a single greedy rule pass, the fixed-point control matched saturation on every case.
+
+### Prompt Context
+
+See Step 1 for the request. This step implements and measures the design.
+
+**Commits**
+
+- `0def26b` — define the i32 IR, greedy controls and Rust fixtures.
+- `f4ab500` — saturate canonical classes, extract finite trees and compare four greedy controls.
+
+### What I did
+
+- Implemented stable node handles, union and deferred canonicalization. A complete scan without a merge establishes the validity of the memo table.
+- Reused CTK's parsed patterns and the same right-hand recipes as the greedy controls. The match loop accumulates a full round before admitting additions. The optional allowance takes at most two new nodes per match, derived from the factor recipe.
+- Implemented extraction from finite child costs. Selected nodes and source-to-handle mappings remain available for inspection.
+- Ran `node --conditions=ctk-source "$D"/scripts/04-costs.mjs`, where D is this ticket's path, and recorded the comparison TSV. The initial 16 rows yielded totals 77, 65, 53 and 52 for input, strength first, factor first and saturation. Moving cleanup earlier matched all 16 results.
+- Added a final case in which factoring itself reveals a zero identity and generated all 17 rows with `CARGO_HOME=/tmp/ctk-egraph-cargo/home cargo run --locked --offline --manifest-path "$D/scripts/02-egg/Cargo.toml" --target-dir /tmp/ctk-egraph-cargo/target < "$D/scripts/02-egg/input.txt" > /tmp/ctk-egraph-cargo/egg17.tsv`. Copied the result into `apps/egraph/test/egg.tsv`.
+
+### Why
+
+A single fixed ordering is a weak control. The toolkit already supports a greedy pass with multiple rule sets. A small probe of `tk.pass('simple').rules(zero,fact)` produced cost 4 for the original hidden-factor input. Including it avoids overstating the benefit of the new representation.
+
+### What worked
+
+The final 17 rows in [comparison.tsv](../sources/comparison.tsv) sum to 87 input nodes, 75 for strength first, 59 for factor first, 58 with cleanup at both ends, and 57 for joint greedy, saturation and Rust egg. The searches interned 81 initial nodes and allocated 151 nodes in all, ending with 85 classes after 66 merges. The 46 rounds examined 199 matches. No row was limited. The default `npm run -s demo -w apps/egraph` reported 17 matches and cost 4.
+
+### What didn't work
+
+`npm run -s gate -- plan test --base 532e962` initially reported `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed` during the temporary Git index operation. With escalated Git access, the plan included 31 demands due to the workspace addition. The application check selected only the new suite and its typecheck. The following step records its results.
+
+### What I learned
+
+Even on the seventeenth case, the existing joint greedy solver reached the same minimum cost. These small examples support retaining the experiment in the application. They do not justify generalizing the e-graph into the toolkit.
+
+### What was tricky to build
+
+If a merge invalidates the key of an earlier node, a single forward scan leaves stale grandparents. The regression test deliberately inserts a grandparent before its child alternative. A later pass must merge it. The identity rule also introduces a self-cycle. Initializing unknown costs to infinity prevents choosing that cycle before a finite derivation exists.
+
+### What warrants a second pair of eyes
+
+Each equality is valid for signed wrapping arithmetic. Reusing any of these identities under a different arithmetic contract needs a new proof. The search records merge reasons, without claiming a minimum proof sequence.
+
+### What should be done in the future
+
+Before adding a new shared facility, compare its cost and explanations against strong greedy controls in a second domain.
+
+### Code review instructions
+
+Read `apps/egraph/src/rules.ts`, then `classes.ts`, `saturate.ts` and `extract.ts`. Inspect the source IDs and emitted class IDs attached to the result. The default example exposes the five merge reasons.
+
+### Technical details
+
+The Rust fixture and independent BigInt evaluation serve different roles. Rust supplies a reference minimum and candidate tree. The test uses exact arithmetic reduced to signed words for the 233 input assignments implied by the fixture arities and boundary set. This measures arithmetic behavior independently of which equal-cost tree was chosen.
+
+## Step 3 — Confirm detection of a planted fault and validate the clean implementation
+
+The two shared hosts lacked memory for an immediate fault-injection run. I used Gate's in-process scheduler for the small application checks and handed off the dual-host checkpoint to the integration coordinator.
+
+### Prompt Context
+
+See Step 1. This step supplies reproducible correctness evidence for the implementation and the requested report.
+
+### What I did
+
+Temporarily changed `x << 1` to `x << 2`. Submitted `npm run -s gate -- test --base 532e962 --suites test/apps/egraph,typecheck/apps/egraph --detach` as r5584 and restored the original shift after upload. The earlier clean local tree 846740ea77a37038 passed nine cases per mode and typechecking through the in-process Gate.
+
+### Why
+
+The planned fault changes arithmetic without changing the shape of the equivalence classes. A passing tree-cost comparison alone cannot detect it.
+
+### What worked
+
+The final `npm run -s gate -- test --base 532e962 --suites test/apps/egraph,typecheck/apps/egraph --here` returned `PASS  test ctk-repro/egraph (r1) on tree a0a5d54f5840899a after 0:05: 3 items, 3 run, 0 shared, 0 already proven` on f4ab500. Both modes of the single test file passed ten cases on x64. Typecheck reported ok 1. Gate records transient local request IDs, so use the tree hash to distinguish local runs.
+
+### What didn't work
+
+`npm run -s gate -- explain r5584` showed `waiting for memory on uu: 6.3 GiB predicted, 49.3 GiB of 50.2 GiB planned` and `waiting for memory on bling: 6.0 GiB free, 19.5 GiB predicted, 4.0 GiB kept free`. The request still had zero running jobs and three queued on the last check. I issued `npm run -s gate -- cancel r5584` for my own fault run, then repeated the planted change under `npm run -s gate -- test --base 532e962 --suites test/apps/egraph --here`. Tree 03a6f84d63081d58 returned `FAIL  test/apps/egraph @x64                laptop    checks-off 8 (2 failed), checks-on 8 (2 failed)` in three seconds. I restored the shift before the clean run.
+
+### What I learned
+
+The tests detect a realistic arithmetic error in both check modes. Local Gate validated typechecking and execution but provides no remote proof for arm64.
+
+### What was tricky to build
+
+Adding one workspace changed planning for other typechecks. Restricting this step to the application avoided occupying the shared hosts with unrelated jobs while the coordinator assembled all five workspace changes.
+
+### What warrants a second pair of eyes
+
+Review the integrated dual-host verdict and plan fixture changes in CTK-REPRO-001.
+
+### What should be done in the future
+
+Use the parent integration evidence for cross-architecture status. This ticket's local run covers x64 only.
+
+### Code review instructions
+
+Inspect `apps/egraph/test/egraph.test.ts`, the pinned TSV and `.gate.d/10-suites-packages.ts`. Use `scripts/04-costs.mjs` to reproduce the table.
+
+### Technical details
+
+The clean result measured the entire focused Gate request, not a compiler benchmark. All performance comparisons in the README are structural counts.

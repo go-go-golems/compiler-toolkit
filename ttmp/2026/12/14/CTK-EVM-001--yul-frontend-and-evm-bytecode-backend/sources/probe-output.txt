@@ -1,0 +1,4 @@
+solc, the solidity compiler commandline interface
+Version: 0.9.0+commit.e1c1dafd.Linux.g++
+evm version 1.17.11-stable
+object "Add" { code { mstore(0, add(calldataload(0), 2)) return(0, 32) } } 60025f35015f5260205ff3 0x000000000000000000000000000000000000000000000000000000000000002a

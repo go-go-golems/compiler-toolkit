@@ -128,3 +128,51 @@ Read `algorithm.ts` from source normalization through `domain` and then exercise
 Mixed schedules store any subset of reachable intermediates. The output occupies a complete buffer and never counts toward scratch. Integration tests wait for `mid.ts`.
 
 The initial `git diff --cached --check` reported `ttmp/2026/12/14/CTK-HALIDE-002--multi-stage-image-scheduling-and-native-mid-lowering/scripts/02-pipelines.py:64: new blank line at EOF.` I removed the trailing blank and repeated the check.
+
+## Step 3: Generate counted native loops and compare complete images
+
+In `c05bfef` I introduced the plan consumed by both paths. `e30404b` lowers that plan into Mid and adds the comparisons. The native host work in `379ca5b` and `28edd2b` runs those programs. The first Gate request showed the native checks succeeded on both architectures. The last test declaration failed to parse, requiring a test correction.
+
+### Prompt Context
+
+See Step 1 for the request. The design calls for a real CPU compiler operating on the same scheduled program as the serial path.
+
+### What I did
+
+I emitted nested counted loops using `MidControl` and fixed-width operations in `apps/halide/src/mid.ts`. The first rolling group fills the window, and the steady state stores one new row per band. `test/fixtures.ts` centralizes the shared test data after the first Gate snapshot. `test/pipeline.test.ts` enumerates inline subsets and strip heights.
+
+### Why
+
+A general lowering from a CFG with a block per source loop is unnecessary because the source has no CFG. `tk.lower` transfers existing blocks. This frontend creates new control flow from the compact plan, so it uses `MidControl` directly. Reusing `verifyMid` and `tk.std.verifySSA` checks the emitted program.
+
+### What worked
+
+`node --conditions=ctk-source ttmp/2026/12/14/CTK-HALIDE-002--multi-stage-image-scheduling-and-native-mid-lowering/scripts/03-work.mjs` produced [work.json](../sources/work.json). Sharing P and inlining B and D used 30 scratch bytes for the 5 × 7 case. Computing at root required 300. Both evaluated P 45 times versus 175 for inlining all stages. The mixed rolling body had 275 Mid values both before and after doubling image height.
+
+### What didn't work
+
+`npm run -s gate -- test --base 2543d3b --suites test/apps/halide,typecheck/apps/halide` submitted `r5993`. `npm run -s gate -- log r5993` showed `test/pipeline.test.ts(96,1): error TS1005: ')' expected.` The last test ended with a brace alone. I closed its call and repeated the same Gate command.
+
+### What I learned
+
+The host can run the original separable filters and new graph through the same command interface. The inline plan used fewer Mid values than either stored schedule on this input despite performing more arithmetic. Static node count does not predict dynamic work.
+
+### What was tricky to build
+
+The same instruction accesses a ring slot on a different row of each stage. Convert each read to that stage's local coordinates before taking its remainder. Align intermediate buffers to their element width independently of the preceding allocation.
+
+### What warrants a second pair of eyes
+
+Review the no-wrap case, where a full-height slot needs no modulo, and the `input` byte load, whose displacement accounts for the WASI header.
+
+### What should be done in the future
+
+Keep logical work, code size and time measurements separate when comparing placements.
+
+### Code review instructions
+
+Trace `lower` to `repeat`, `address` and `pixel`, then compare the same bands in `execute`. Check named sources in the asymmetric fixture, where the root reads P directly and indirectly.
+
+### Technical details
+
+The image layout rejects allocations beyond memory32 before generating code. Native filter invocation works on bulk bytes. The host checks its own output limit separately.

@@ -205,7 +205,7 @@ export function projectViews(wb: Workbench): Record<string, View> {
   let srcList: VList | null = null;
   V.source = {
     title: 'Source',
-    on: ['source', 'project', 'compile', 'select', 'loc', 'step', 'fn'],
+    on: ['source', 'project', 'compile', 'output', 'select', 'loc', 'step', 'fn'],
     count: () => (S.file ? S.file.replace(/^.*\//, '') : ''),
     render(el) {
       if (!needProject(wb, el)) return;

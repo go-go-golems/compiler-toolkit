@@ -189,6 +189,11 @@ export function irView(wb: Workbench): View {
     const same = A && B && pair && row.kind === 'same';
     const diff = A && B && cmp ? instructionChanges(A.text, B.text, cmp.renamed) : null;
     const why = same && !row.moved ? [] : reasons(v, path);
+    const occurrence = S.boundary?.fn === fn ? S.boundary.occurrence : steps[wb.stepIndex(fn)]?.occurrence;
+    const decisions = occurrence
+      ? S.outputs.get(S.target)?.experiment?.decisions?.filter(d => d.fn === fn && d.occurrence === occurrence
+        && d.values?.some(id => (v.before?.ours && id === A?.id) || id === B?.id))
+      : undefined;
     const line = B ?? A;
     const snap = B ? v.after.snap : v.before?.snap;
     const what = !line ? '<span class="dim">This value is not in the function here.</span>'
@@ -217,6 +222,7 @@ export function irView(wb: Workbench): View {
     }
     host.innerHTML = `<div class="ir-path" role="group" aria-label="The followed value, by step">${chips.join('<i>→</i>')}${button('unfollow', '×', 'Stop following this value')}</div>
       <p class="ir-what">${what}</p>
+      ${decisions?.map(d => `<p class="ir-why"><b>${esc(d.outcome)}</b> · ${esc(d.reason)}</p>`).join('') ?? ''}
       ${line?.help ? `<p class="ir-why">${esc(line.help)}</p>` : ''}
       <p class="ir-why">${why.length ? why.map(w => `<span>${esc(w)}</span>`).join('') : same || !line || (A && B && !row) ? '' : `<span class="dim">${recorded}</span>`}</p>
       <div class="ir-linkrow">${links}</div>`;
@@ -309,6 +315,13 @@ export function irView(wb: Workbench): View {
     render(el) {
       if (!needProject(wb, el)) return;
       const sum = S.summary;
+      if (!sum?.ok && S.baseline) {
+        const { fn, snap, label } = S.baseline;
+        const print = instructionListing(snap.lines.map(l => l.text));
+        el.innerHTML = `<div class="tabbody col"><div class="toolbar"><b>${esc(fn)}</b> · ${esc(label)} <span class="ir-pin">pinned</span></div><div class="vlhost"></div></div>`;
+        new VList(el.querySelector('.vlhost')!, { count: snap.lines.length, line: i => print(snap.lines[i].text) });
+        return;
+      }
       if (!sum) return empty(el, 'Compile to see the IR of the traced functions after every pass.');
       if (!sum.ok) return empty(el, 'The compile failed: see Source and Console.');
       const fn = S.fn;

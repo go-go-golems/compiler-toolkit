@@ -98,14 +98,16 @@ function facts(values?: Record<string, number | string | boolean>) {
 
 function timeline(intervals: RegisterInterval[], selected: number) {
   if (!intervals.length) return '';
-  const limit = intervals.reduce((max, r) => Math.max(max, r.end + 1), 1);
+  // Incoming parameters can start before instruction zero. Register allocation uses inclusive endpoints.
+  const start = intervals.reduce((min, r) => Math.min(min, r.start), 0);
+  const limit = intervals.reduce((max, r) => Math.max(max, r.end + 1), 1) - start;
   const picked = intervals[selected];
   return `<div class="lab-times">${intervals.map((r, i) => {
     const overlap = picked && picked.start <= r.end && r.start <= picked.end;
     const where = `${r.start}–${r.end}${r.crossesCall ? ' · across call' : ''}`;
     return `<button class="lab-interval${overlap ? ' overlap' : ''}" aria-pressed="${i === selected}" data-interval="${i}" title="${esc(r.name)} · ${where}">
       <span>${esc(r.name)}</span><b>${esc(r.location)}</b>
-      <i><i style="left:${100 * r.start / limit}%;width:${100 * (r.end + 1 - r.start) / limit}%"></i></i>
+      <i><i style="left:${100 * (r.start - start) / limit}%;width:${100 * (r.end + 1 - r.start) / limit}%"></i></i>
       <small>${where}</small></button>`;
   }).join('')}</div>`;
 }

@@ -45,14 +45,16 @@ export function labViews(wb: Workbench): Record<string, View> {
   let slot: string | undefined;
   let project = S.project;
   const result = () => S.outputs.get(S.target)?.experiment;
-  const selected = () => {
+  const selected = (): PassOccurrence | undefined => {
     if (project !== S.project) {
       project = S.project;
       slot = undefined;
     }
     const passes = result()?.passes ?? [];
     const traceSlot = wb.steps(S.fn)[wb.stepIndex(S.fn)]?.occurrence;
-    const current = S.boundary ? slot : traceSlot ?? slot;
+    const chosen = passes.find(p => p.id === slot);
+    if (chosen && !passBoundary(wb.steps(S.fn), passes, chosen)) return chosen;
+    const current = S.boundary?.fn === S.fn ? slot : traceSlot ?? slot;
     return passes.find(p => p.id === current) ?? passes[0];
   };
 
@@ -66,16 +68,17 @@ export function labViews(wb: Workbench): Record<string, View> {
       wb.emit('experiment');
       return;
     }
-    const name = passName(passes, passes.indexOf(p));
+    const params = p.controls?.map(c => `${c.name} ${c.value}`).join(', ');
+    const name = passName(passes, passes.indexOf(p)) + (params ? ' · ' + params : '');
     S.diff = true;
     wb.open('ir');
-    wb.goTo(fn, pair.step, { fn, ...pair, label: p.status === 'disabled' ? `${name} disabled` : `After ${name}` });
+    wb.goTo(fn, pair.step, { fn, occurrence: p.id, ...pair, label: p.status === 'disabled' ? `${name} disabled` : `After ${name}` });
     wb.emit('experiment');
   };
 
   const experiment: View = {
     title: 'Experiment',
-    on: ['compile', 'project', 'output', 'settings', 'fn', 'step', 'diff', 'files'],
+    on: ['compile', 'project', 'output', 'settings', 'fn', 'step', 'diff', 'files', 'experiment'],
     count: () => result()?.passes.length || '',
     render(el) {
       if (!needProject(wb, el)) return;
@@ -98,8 +101,11 @@ export function labViews(wb: Workbench): Record<string, View> {
         const sum = await wb.compile(train ? { train } : undefined);
         if (!sum?.ok || S.project !== current || S.target !== target || S.rev.stale) return;
         const out = await wb.output(target);
-        if (out && S.outputs.get(S.target) === out && selected()) show(selected());
+        if (!out || S.outputs.get(S.target) !== out) return;
+        const pass = out.experiment?.passes.find(item => item.id === slot) ?? selected();
+        if (pass) show(pass);
       };
+      const timing = [run?.copyMs !== undefined && 'Copy ' + ms(run.copyMs), run?.suffixMs !== undefined && 'Suffix ' + ms(run.suffixMs)].filter(Boolean).join(' · ');
       const top = el.querySelector('.scroll')?.scrollTop;
       const count = (status: PassOccurrence['status']) => passes.filter(pass => pass.status === status).length;
       const status = (pass: PassOccurrence) => pass.status === 'executed' && pass.ms !== undefined ? ms(pass.ms) : pass.status;
@@ -112,7 +118,7 @@ export function labViews(wb: Workbench): Record<string, View> {
         <div class="lab-pad">
           <div class="lab-label">Pipeline <span>${esc(target)}</span></div>
           ${passes.length ? `<div class="lab-totals">${['executed', 'reused', 'disabled'].map(s => `<span><b>${count(s as PassOccurrence['status'])}</b>${s}</span>`).join('')}</div>` : `<p>${esc(noRows)}</p>`}
-          ${run?.copyMs !== undefined || run?.suffixMs !== undefined ? `<div class="lab-timing">${run.copyMs !== undefined ? 'Copy ' + ms(run.copyMs) : ''} ${run.suffixMs !== undefined ? ' · Suffix ' + ms(run.suffixMs) : ''}</div>` : ''}
+          ${timing ? `<div class="lab-timing">${esc(timing)}</div>` : ''}
           ${stale ? '<p>Inputs changed. Compile again to edit this run.</p>' : ''}
           ${train && !S.captured ? '<button class="btn primary sm" data-train>Record profile</button><p class="note">Runs trusted input in the compiler worker.</p>' : ''}
         </div>
@@ -123,8 +129,8 @@ export function labViews(wb: Workbench): Record<string, View> {
           ${p.help?.detail ? `<p class="note">${esc(p.help.detail)}</p>` : ''}
           ${!boundary ? '<p class="note">No function boundary recorded here.</p>' : ''}
           ${!readOnly && p.editable !== false ? `<button type="button" class="btn sm" data-toggle>${p.status === 'disabled' ? 'Enable' : 'Disable'} ${esc(name)}</button>` : ''}
-          ${!readOnly && fields.length ? `<form class="saveform" data-options>${fields.map(f => controlField(f, current.spec.compile.options)).join('')}<button class="btn primary sm">Apply changes</button></form>` : ''}
         </div>` : ''}
+        ${!readOnly && fields.length ? `<form class="lab-pad saveform settings" data-options>${fields.map(f => controlField(f, current.spec.compile.options)).join('')}<button class="btn primary sm">Apply changes</button></form>` : ''}
         <div class="lab-pad">
           <div class="lab-label">Comparison</div>
           ${pinned ? `<p>${esc(pinned.fn)} · ${esc(pinned.label)}</p><button class="btn sm" data-unpin>Unpin</button>` : '<p class="note">Pin the displayed step to compare it with the next run.</p>'}
@@ -134,19 +140,21 @@ export function labViews(wb: Workbench): Record<string, View> {
       if (top) el.querySelector('.scroll')!.scrollTop = top;
 
       const edit = async (toggle: boolean) => {
-        if (!p || readOnly || S.project !== current || S.rev.stale || result() !== run) return;
+        if (readOnly || S.project !== current || S.rev.stale || result() !== run) return;
         if (S.busy || wb.compiling) return toast('Finish or cancel the current compile first.');
         const changes = toggle ? {} : controlValues(el, fields);
         if (!changes) return;
         const disabled = new Set(passes.filter(pass => pass.status === 'disabled').map(pass => pass.id));
-        if (toggle) {
+        if (toggle && p) {
           if (disabled.has(p.id)) disabled.delete(p.id);
           else disabled.add(p.id);
         }
         const c = current.spec.compile;
+        // A different plan has its own occurrence keys.
+        if (run?.controls?.some(f => f.kind === 'choice' && changes[f.name] !== undefined && changes[f.name] !== f.value)) disabled.clear();
         const options = { ...c.options, ...changes, disabled: [...disabled] };
         wb.cfg.syncPasses?.(options, disabled);
-        slot = p.id;
+        slot = p?.id;
         S.rev.edit();
         const revision = S.rev.now;
         await current.update({ compile: { ...c, options } });
@@ -164,7 +172,10 @@ export function labViews(wb: Workbench): Record<string, View> {
         if (!button) return;
         const next = passes.find(pass => pass.id === button.dataset.occurrence);
         if (next) return show(next);
-        if (button.hasAttribute('data-train')) return execute(true);
+        if (button.hasAttribute('data-train')) {
+          if (wb.compiling || S.busy) return toast('Finish or cancel the current compile first.');
+          return execute(true);
+        }
         if (button.hasAttribute('data-toggle')) return edit(true);
         if (button.hasAttribute('data-unpin')) S.baseline = null;
         else if (button.hasAttribute('data-lab-pin') && selectedFn) {

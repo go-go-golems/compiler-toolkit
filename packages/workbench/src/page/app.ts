@@ -115,8 +115,9 @@ export interface State {
   came: { fn: string; step: number } | null;
   /** Each new compiler graph supersedes the previous run, even for identical source. */
   runId: number;
-  /** Only the pinned snapshot survives recompilation. */
-  boundary: { fn: string; step: number; before: number; label: string } | null;
+  /** The selected pass and the input boundary for its comparison. */
+  boundary: { fn: string; occurrence: string; step: number; before: number; label: string } | null;
+  /** Retain only this snapshot through recompilation. */
   baseline: { fn: string; snap: IRSnapshot; step: number; label: string; runId: number; settings: string[] } | null;
   /** the spec of the last compile, one-shot options included */
   compiled: CompileSpec | null;
@@ -127,7 +128,7 @@ export interface State {
   lineage: LineageResult | null;
   lineageError: string | null;
   /** the selected source position */
-  loc: { file: string; line: number } | null;
+  loc: { file: string; line: number; col?: number } | null;
   /** the file the Source view shows, and the Editor's */
   file: string | null;
   edit: string | null;
@@ -330,6 +331,7 @@ export class Workbench {
     S.boundary = null;
     S.runId++;
     S.summary = summary;
+    S.compiled = null;
     S.outputs.clear();
     this.outputWait.clear();
     S.came = null;

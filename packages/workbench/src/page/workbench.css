@@ -999,7 +999,7 @@ svg.cfg .edge.dash path:first-child { stroke-dasharray: 4 3; }
 .lab-pad .note { padding: 0; color: var(--ink-2); font-size: var(--fs-s); }
 .lab-label { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-weight: bold; }
 .lab-label span, .lab-timing { font: 11px var(--font-code); color: var(--ink-2); }
-.lab-totals { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0 5px; color: var(--ink-2); font-size: var(--fs-xs); }
+.lab-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 8px 0 5px; color: var(--ink-2); font-size: var(--fs-xs); }
 .lab-totals b { display: block; font: 600 var(--fs-l) var(--font-code); color: var(--ink); }
 .lab-row, .lab-interval { display: grid; width: 100%; align-items: center; text-align: left; border-radius: 0; padding: 6px 14px; gap: 8px; background: none; border: 0; border-bottom: 1px solid var(--rule); }
 .lab-row { grid-template-columns: 2ch 1fr auto; }
@@ -1007,7 +1007,9 @@ svg.cfg .edge.dash path:first-child { stroke-dasharray: 4 3; }
 .lab-row small, .lab-num { font: var(--fs-xs) var(--font-code); color: var(--ink-2); }
 .lab-row:hover, .lab-interval:hover { background: var(--fill); }
 .lab-row[aria-current="step"], .lab-interval[aria-pressed="true"] { background: var(--sel); box-shadow: inset 3px 0 var(--accent); }
-.lab .saveform { display: grid; gap: 8px; }
+.lab .saveform { display: grid; gap: 6px; }
+.lab .saveform p { margin: 0; }
+.lab .saveform button { text-align: center; justify-content: center; }
 .lab .saveform label.inline { flex-direction: row; }
 .lab .saveform input[type=number] { background: var(--bg); color: var(--ink); }
 .lab-links { display: flex; gap: 6px; flex-wrap: wrap; }

@@ -46,6 +46,18 @@ All five use the same stage graph. Keep labelled transitions, Scheme language ch
 
 See the [delivery receipts](sources/remarkable.txt) for the six original design guides.
 
+## Beyond the initial fixtures
+
+The first broad test r5606 passed 183 items. The focused checkpoint r5663 passed 75. Additional workloads followed those runs. Use `6b9ca84` for their compiler sources, test counts and replay. See [the request query](scripts/06-jobs.sql) for shared jobs. The first two runs describe the baseline only.
+
+| Study and revision | Second workload | Remaining limitation and next discriminating test |
+|---|---|---|
+| Automata, `0bd2c03` | Maximal-munch scanner, priority-preserving quotient, 3,244 generated expression trees and a 256-state suffix machine | Failed lookahead can be quadratic. Measure rereads on a long run whose longer alternative fails at the end. |
+| Scheme, `5fe6d7b` | 27 effect triples, escaping sibling closures and two resumptions inside a call | The routes share lowering and the Mid engine. Compare native execution once the same observer is available. |
+| miniKanren, `e9771a7` | Three reusable physical indexes and complete rosters for 7, 14 and 21 days | Finite enumeration materializes all answers. Define prefix order and test recursive fair search before offering streaming queries. |
+| Halide, `78446f8` | Signed separable filters, six more external fixtures, 65,280 derivative outputs and rolling storage | Expression interpretation and two fixed stages. A producer used by two differently scheduled consumers would require new lifetime analysis. |
+| E-graph, `41e4ecc` | 126 sparse bilinear forms under two cost models. Saturation improves on one-sided grouping in 18 cases. | Full rebuild scans, trusted equations and tree cost. Compare materialized operations for shared row and column values. |
+
 ## Working material
 
 - [Implementation diary](log/02-implementation-diary.md)

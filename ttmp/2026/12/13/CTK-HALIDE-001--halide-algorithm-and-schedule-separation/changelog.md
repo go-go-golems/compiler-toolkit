@@ -7,3 +7,4 @@
 - Implemented the private `apps/halide` workspace and verified it with the focused x64 Gate test. See [implementation diary](log/02-implementation-diary.md).
 
 - Recorded [r5601](sources/gate-r5601.txt) across uu and bling and the integrated stage counts in the diary.
+- Added signed coefficient kernels, four placements, external fixtures and the 65,280-output Sobel case in `78446f8`.

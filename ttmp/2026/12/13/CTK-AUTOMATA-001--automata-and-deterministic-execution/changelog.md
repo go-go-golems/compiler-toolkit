@@ -7,3 +7,4 @@
 - Implemented the private `apps/automata` workspace and verified it with the focused x64 Gate test. See [implementation diary](log/02-implementation-diary.md).
 
 - Recorded [r5580](sources/gate-r5580.txt) across uu and bling and the integrated stage counts in the diary.
+- Added the public lexer API, priority-preserving minimization, complete two-level grammar and byte-history checks in `0bd2c03`.

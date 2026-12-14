@@ -41,7 +41,7 @@ We implemented five compiler studies in **compiler-toolkit**, a TypeScript repos
 > [!summary] Three results
 > - The stage graph supported all five experiments without a change to the toolkit package. It cached computations over very different kinds of intermediate data.
 > - The Scheme experiment introduced 29,907 expression occurrences in the full Chibi program. Both paths reached the same count of Mid values and matched all 1,240 ordered observations.
-> - Equality saturation reduced the original 87 expression nodes in the corpus to 57. A more carefully constructed greedy pass also reached 57, including a tie on every individual input. The comparison changed the case for a new shared optimizer.
+> - Equality saturation tied the strongest greedy pass at 57 nodes on the first 17 expressions. It then beat the better of two grouping strategies on 18 of 126 sparse bilinear forms. The choice of workload determined which optimization opportunities were visible.
 
 This report follows the implemented source from input to observation. Every study has an application, a reproducible example, a reference outside the new algorithm and at least one case on which a plausible simplification fails. The results apply to the domains described here. They do not establish general compatibility with Racket, Halide or Rust's egg library.
 
@@ -186,6 +186,20 @@ We also compared six expressions against Racket's `automata-lib` at revision `6a
 
 One test swaps the column labels without moving the cells. Another determinizes with the alphabet order reversed and moves the data accordingly. Only the first changes the language. This pair of tests demonstrates exactly which information is lost when a compiler exposes only a graph of successor IDs to a general algorithm. The graph view is sufficient for reachability, while the comparison must still read the original alphabet and labeled transitions.
 
+### A second client that observes more than acceptance
+
+Suppose we use the same compiler for lexical analysis. A rule for the keyword `let` and a rule for identifiers can both accept the same prefix. The client now needs the name of the winning rule and the end position. If it sees `letter2`, choosing the first accepting state of the keyword machine would emit a spurious keyword. If two accepting rows are equivalent for membership but have different actions, merging those rows would lose the distinction between the two token types.
+
+The `lexer(rules, alphabet)` pipeline in `apps/automata/src/lexer.ts` builds one graph with an entry shared by the rules. Each rule has a distinct exit. Subset construction retains those exits. The output of a row is the first rule whose exit occurs in the row's subset. The initial partition for minimization now distinguishes output IDs as well as acceptance. The refinement loop itself is unchanged. An ordinary recognizer simply omits the output array.
+
+The scanner keeps the most recent accepting offset while attempting to advance. A later acceptance always supersedes an earlier one because it represents a longer match. Rule priority resolves ties at a single offset. If an attempted continuation fails, scanning resumes from the last accepted offset. A nullable rule is rejected during determinization because a match must advance. Half-open spans refer to the indices of the supplied token array.
+
+The scanner test verifies the quotient directly. For every original row, the output must agree with the output of its quotient row. For every symbol, mapping the successor to its class must give the same result as following the quotient transition. Together these properties imply equal outputs after every prefix by induction on prefix length. A test of acceptance alone would miss a changed token classification.
+
+A separate generated test in `test/lexer.test.ts` enumerates all expression trees through two constructor levels. Four leaves give 4 + 4 + 2 × 4² = 40 expressions at depth at most one. Substituting 40 for the child count gives 3,244 at depth at most two. Every parent can now occur with every possible immediate child kind. A tree at this depth has at most four leaves. Comparing the generated machines with anchored JavaScript regular expressions on all 31 binary words through length four gives 100,564 finite comparisons. The independent product search checks the quotient of every generated DFA. A final family member must remember the eighth symbol from the end and retains all 256 bit histories.
+
+The column table is still dense, the alphabet is finite and the scanner retains its input for backtracking to a token boundary. Repeated failed lookahead can cause quadratic scanning time even though each table step takes constant time. The experiment establishes a reusable lexer for explicit token alphabets. It leaves arbitrary Racket predicates and bounded-memory streaming open.
+
 ## 3. Nanopass inside a production Scheme compiler
 
 The automata study could choose every representation from the beginning. The Scheme study starts with a working compiler and a much larger constraint. The checked-in implementation matches the 1,240 observations of a pinned Chibi R7RS-small program. An architectural experiment that immediately discarded the existing frontend, runtime and corpus would make it difficult to tell whether a changed result came from the new representation or an unrelated difference in language support.
@@ -314,6 +328,14 @@ Take the sequence of events labeled `1099.1` through `1099.6`. The program obser
 
 For the production baseline and how its events are captured, see [[PROJECT REPORT - CTK-SCHEME-005 - Compiling all 1,240 Chibi observations as one Scheme program]]. The distinctive result of this experiment is that a second, explicitly checked representation can be inserted before the same lowerer while keeping that observation protocol intact.
 
+### Making the evaluation point observable
+
+Conformance alone leaves a specific question about L3. Would the test suite notice if an operand were read twice, or if a compiler evaluated an operator after the operands? Additional cases in `apps/scheme/test/nanopass.test.ts` generate three positions with three choices at each position. One reads a cell. One writes the cell and replaces the function in the operator binding. One increments the cell through a closure. Three positions allow an effect between two reads. Enumerating all 27 triples also includes repeated effects. A small host computation derives the expected argument values and final cell for each triple.
+
+Two further cases concern lifetime. Sibling closures must observe the same cell after the factory returns, while a second factory invocation must allocate a distinct cell. Another test captures a continuation during the middle operand of a call and invokes it twice. The computation before capture must occur once. The computation after it must occur three times. The expected list `(1 3 (1 12 3))` exposes both counts and the values consumed by the final call.
+
+These tests distinguish several plausible ordering bugs that an expression count cannot detect. They compare both routes on the same Mid engine. Executing that engine on two CPU architectures leaves a common risk in the shared lowerer and host services. Independently generated native code would answer a further question.
+
 ## 4. Specializing relational search without changing its answers
 
 The Scheme compiler computes a value by executing a program. A relational language describes the relationships among possible values. Evaluating a query can produce no solution, one solution, or several solutions. An implementation has to represent the partial information that it knows at each step and how that information changes as it chooses a branch.
@@ -417,6 +439,24 @@ A separate controlled series compares lists whose tails are ground with lists wh
 
 The independent [hosted miniKanren implementation](https://github.com/michaelballantyne/hosted-minikanren/tree/867755c61acd064a07dfcfd0849b01a70f315bed) supplied fourteen query results. The Racket runtime interleaves a nested choice differently from this implementation's finite depth-first enumeration. The comparison sorts complete answers, retaining duplicates, to establish multiset equality with Racket. The CTK comparison between checked and specialized instructions additionally requires identical order. A client that requested only the first answer would need a stronger agreement with Racket's enumeration policy. Such a client lies outside this experiment.
 
+### Choosing physical indexes for an on-call roster
+
+The finite compiler has a second use for groundness. A relation can describe a table of facts, such as which engineers are qualified for a service. A lookup whose service argument is already bound can restrict the rows before attempting to unify the engineer. An unbound service argument might match any service, so using only the bucket for one service would lose valid answers.
+
+In `apps/minikanren/src/ground.ts` the compiler visits each scan instruction and collects the columns proven ground at its entry. The table and ordered set of columns uniquely identify a reusable index. The implementation in `src/tables.ts` stores successive column values in nested maps. Each terminal bucket retains the original order and multiplicity of rows. A scan with no bound columns still scans the table. Success against an atomic row establishes groundness for subsequent instructions.
+
+The calendar in `examples/on-call.json` assigns one of six engineers each day. Four services recur in a weekly pattern. A selected engineer must have the required skill, be available that day and differ from the engineers on the previous two days. In `examples/roster.ts` the compiler expands an assignment relation into a qualification lookup followed by an availability check. Each new binding supplies known arguments to the subsequent rest checks. Three physical indexes serve all 82 instructions of the three-week program, including repeated use of the same relation.
+
+| Days | Complete schedules | Rows inspected by scans | Rows inspected with indexes |
+|---:|---:|---:|---:|
+| 7 | 136 | 39,480 | 1,451 |
+| 14 | 12,864 | 6,250,875 | 158,131 |
+| 21 | 23,808 | 27,942,936 | 528,979 |
+
+The ticket's `scripts/07-roster-reference.py` obtains independent enumerations from hosted miniKanren and a direct Python search. The tests compare counts and SHA-256 digests of canonicalized complete results. In the longest case, the specialized execution made 505,172 probes and examined about one candidate row for every 53 examined by the baseline. Both made 199,809 binding attempts. The index reduced the work of finding candidate rows without pruning actual solutions.
+
+The table measures candidate inspection. Constructing the indexes takes time and memory, probes cost work, and this implementation retains all answers. Even a perfect lookup algorithm would still need to return 23,808 schedules. This finite enumeration leaves recursive relations, suspension, fairness and the order of a requested answer prefix unresolved.
+
 ## 5. Scheduling an image computation
 
 A pixel computation has two different kinds of dependence. The mathematical definition specifies which values a particular output requires. The schedule determines at what points those values exist and whether later outputs reuse them. An optimization that changes the second relation must still satisfy the first.
@@ -452,7 +492,7 @@ The first output needs 6, 21 and 36. The first output in the next row needs 21, 
 
 ### One expression language and two contexts
 
-The pixel IR in `apps/halide/src/algorithm.ts` has two operations. Addition is pure. A read carries integer offsets and obtains its value from the read function supplied during evaluation. The same expression language describes both stages.
+The pixel IR in `apps/halide/src/algorithm.ts` has three operations. Scaling multiplies a value by a fixed coefficient. Addition is pure. A read carries integer offsets and obtains its value from the read function supplied during evaluation. The same expression language describes both stages.
 
 ```ts
 const Pixel = tk.ir('pixel')
@@ -460,6 +500,8 @@ const Pixel = tk.ir('pixel')
     attrs: { dx: 'int', dy: 'int' },
     eval: (_, {dx,dy}, read: Load) => read(dx,dy),
   })
+  .op('scale', { args: 1, attrs: { factor: 'i32' },
+    eval: ([x], {factor}) => x*factor })
   .op('add', { args: 2, eval: ([a,b]) => a+b });
 ```
 
@@ -486,7 +528,7 @@ flowchart TD
   X --> V[Output and work counters]
 ```
 
-The compiler emits a generator of strip descriptions. Each contains a consumer rectangle and either a producer rectangle or an indication that reads are inline. A fully materialized root schedule is one strip spanning the whole output height. This design implements the two materialized schedules using the same producer and consumer loops. It avoids adding a general statement language for a problem that already has a fixed loop nesting order.
+The compiler emits a generator of strip descriptions. Each contains a consumer rectangle and either a producer rectangle or an indication that reads are inline. A fully materialized root schedule is one strip spanning the whole output height. This design implements the materialized schedules using the same producer and consumer loops. It avoids adding a general statement language for a problem that already has a fixed loop nesting order.
 
 ### Derive the work before running the code
 
@@ -500,11 +542,23 @@ For strips of B rows let K be the ceiling of H/B. The actual strip heights sum t
 | Root | 15 | 15 | 30 |
 | Strips of two rows | 21 | 12 | 24 |
 
-The strip schedule saves six bytes of logical intermediate storage relative to root in this example, at the price of six additional producer evaluations. The first strip computes rows zero through three. The last strip computes rows two through four. The final output row uses a local scratch origin of two. Reading that buffer with unadjusted global coordinates is a boundary error that the partial strip exposes.
+The strip schedule saves six bytes of logical intermediate storage relative to root in this example, at the price of six additional producer evaluations. The first strip computes rows zero through three. The last strip computes rows two through four. The scratch allocation has room for four rows. Global producer rows two, three and four map to slots two, three and zero by taking the remainder modulo four. Using the unadjusted global index for row four would exceed the allocation.
 
 The measured counter for peak scratch is the maximum number of live intermediate elements required by the algorithm. Node's allocator may retain buffers after the program stops referencing them. The counter therefore does not measure the resident memory size of the process. The number of producer evaluations is likewise a work count. It does not include all execution costs, especially the overhead of interpreting the operation graph in this prototype.
 
 The independent Halide 21 fixture contains an increasing square image, the maximum-value case, a corner impulse and a nonsquare increasing image. Every output is compared with the Halide image and a direct sum over each nine-element input region. The tests exercise every strip height from one through one more than the output height, as well as root and inline placement. They verify the work formulas for each case and check reuse of an existing plan with a different invocation buffer. That last observation tests a design boundary. A cached plan must never retain pixels from a previous run.
+
+### Extending the algorithm and its storage lifetime
+
+The fixed sum exercises placement but says little about whether a caller can specify a second algorithm. The third parameter of `compile(shape, schedule, kernel)` now accepts two arrays of signed 32-bit coefficients. Horizontal tap i reads column x+i. Vertical tap j reads row y+j. A balanced tree adds the scaled terms. The compiler retains zero taps in the declared domain. There is no implicit padding or normalization. A length M horizontal filter and length N vertical filter need an input of width W+M−1 and height H+N−1.
+
+Suppose every input has absolute value at most A. A stage with coefficients c has absolute output bounded by A times the sum of the absolute values of c. The same bound applies to every partial sum. The compiler checks this bound first with A = 255 and then with the proven horizontal bound. It conservatively rejects any stage whose bound exceeds the positive signed 32-bit maximum. It selects unsigned 16-bit storage for a proven nonnegative stage bounded by 65,535, and signed 32-bit storage otherwise. The decision is made separately for intermediate and final data.
+
+A horizontal Sobel derivative uses coefficients [−1, 0, 1] followed by vertical smoothing with [1, 2, 1]. The intermediate can be negative. Casting it to an unsigned 16-bit value would wrap a negative edge before smoothing. The compiler now handles this derivative and the transposed derivative with the same scheduling code.
+
+The `rolling` schedule exploits the last use of each intermediate row. Consumption of row y needs producer rows y through y+N−1. After the consumer finishes, producer row y is dead. Producer row y+N can therefore occupy its slot, since both have the same remainder modulo N. The first iteration fills the complete window. Every later iteration computes one new row. The schedule achieves the root computation count W(H+N−1) with WN scratch elements. For the original three-by-three example this means 15 producer evaluations and nine elements, fewer elements than the two-row strip.
+
+The larger derivative test uses a width of 255 and height of 256. A two-pixel halo makes the input stride 257, shifting a repeating byte ramp by one position per row. All phases of that ramp occur. The direct two-dimensional formula checks all 65,280 outputs after repeated buffer wraparound. The plan computes 65,790 producer values and reserves 765 scratch elements. Independent Halide fixtures in `test/kernels.json` also cover the identity, both derivatives, a binomial filter, asymmetric axes and a sum too large for 16 bits. This remains a serial two-stage compiler. General image graphs, automatic boundary extension and vectorized native execution would require further work.
 
 ## 6. Equality saturation and the importance of the control experiment
 
@@ -514,7 +568,7 @@ The original toolkit design explicitly considers the third option. Example 12 of
 
 ### Arithmetic and the definition of cost
 
-The source language in `apps/egraph` contains variables, signed 32-bit constants, addition, doubling and a one-bit left shift. Results are interpreted modulo 2 to the power 32 and then represented as signed integers. The operators are pure. Under those assumptions, the three equations in the study preserve every observable value.
+The source language in `apps/egraph` contains variables, signed 32-bit constants, addition, multiplication, doubling and a one-bit left shift. Results are interpreted modulo 2 to the power 32 and then represented as signed integers. The operators are pure. Under those assumptions, the three equations in the study preserve every observable value.
 
 ```text
 strength    twice(x)                 = shift(x)
@@ -563,17 +617,20 @@ The root F still contains the original addition. C and D both contain a doubling
 
 ### Sharing rule definitions without guessing what a callback means
 
-A toolkit rule's replacement function is ordinary JavaScript. It may inspect a matched value, query an analysis or construct a new expression. One cannot in general deduce an equation over equivalence classes from such a function. The solution in `apps/egraph/src/rules.ts` is to describe the right-hand side using only the constructors that the three equations actually require.
+A toolkit rule's replacement function is ordinary JavaScript. It may inspect a matched value, query an analysis or construct a new expression. One cannot in general deduce an equation over equivalence classes from such a function. The solution in `apps/egraph/src/rules.ts` is to describe the right-hand side using a small vocabulary of pure constructors and bindings for expressions and literal attributes.
 
 ```ts
 interface Constructors<T> {
+  mul(x: T, y: T): T;
+  const(value: number): T;
   add(x: T, y: T): T;
   twice(x: T): T;
   shift(x: T): T;
 }
 type Recipe = <T>(
   env: (name: string) => T,
-  b: Constructors<T>
+  b: Constructors<T>,
+  literal: (name: string) => number
 ) => T;
 ```
 
@@ -612,7 +669,7 @@ A search round reads the clean classes, collects matching actions, constructs th
 
 The equation `add(x,0) = x` can make an e-class contain an addition whose first operand points back to the same class. Recursively choosing the first member of every class could fail to terminate. The class also contains a finite term because it was constructed from a finite source expression. Extraction must find such a term even when cycles are present.
 
-The cost computation in `extract.ts` starts without a finite cost for any class. A leaf is immediately eligible with cost one. A parent is eligible when every child has a finite cost. Its candidate cost is one plus the sum of those child costs. Repeated relaxation of these choices propagates finite derivations from leaves to roots.
+The cost computation in `extract.ts` starts without a finite cost for any class. With the default unit weights, a leaf is immediately eligible with cost one. A parent is eligible when every child has a finite cost. Its candidate cost is one plus the sum of those child costs. Repeated relaxation of these choices propagates finite derivations from leaves to roots.
 
 Every selected child costs strictly less than its parent because operator costs are positive. Following a chain of selected children must therefore terminate. Equal-cost alternatives are resolved by a deterministic key. The emitter memoizes already emitted classes so the returned toolkit representation can share computed values. The cost still refers to the expanded tree.
 
@@ -662,6 +719,36 @@ The seventeen saturation runs started with 81 distinct interned nodes representi
 Both implementations of saturation agreed on the minimum costs found for the fixtures. The joint greedy strategy tied those costs case by case. A separate arithmetic comparison used 233 assignments and a BigInt calculation reduced to signed 32 bits. A deliberate change to shift by two instead of one caused two tests per mode to fail. That fault check matters because an optimizer and a reference extractor could agree about the size of a semantically incorrect expression.
 
 The appropriate conclusion is limited. This experiment implemented the equality machinery and found an inexpensive alternative with the same measured cost for this set of identities. It gives no evidence that a general e-graph driver should be added to the shared toolkit immediately. A stronger case would require a workload where the best available simple ordering loses, or a new client whose problem depends directly on preserving multiple equivalent derivations.
+
+### A workload where the order really matters
+
+A sparse bilinear form sums a set of products drawn from two vectors. Associate the row variables a, b, c with one vector and the column variables x, y, z with the other. A selected matrix entry (a,x) contributes the product ax. Consider the four entries ax + ay + bx + by. The original tree contains eight leaves, four multiplications and three additions, giving a cost of 15. Grouping by row gives a(x+y) + b(x+y), with cost 11. Factoring the common right operand gives (a+b)(x+y), with cost seven. Both directions of factoring matter.
+
+The implementation in `apps/egraph/examples/bilinear.ts` supplies equations for row and column factoring. It also gives the equality search rules that commute and reassociate addition. A destructive swap applied to a fixed point could alternate indefinitely. The e-graph can retain both orders in one class and detect when another application adds no new information. The ordinary greedy control receives the size-reducing rules. A stronger independent control groups all terms by row or all by column and takes the cheaper result.
+
+The corpus chooses four entries out of a three-by-three binary matrix. Four entries are the smallest complete two-by-two rectangle. The additional row and column admit partial rectangles and isolated entries. There are 126 choices. For every choice, the test checks all nine pairs of basis vectors and five rotations of signed boundary inputs. It compares each of the original, greedy, unit-cost and weighted programs with independent BigInt arithmetic reduced modulo 2³².
+
+A small dynamic program computes the exact minimum among disjoint rectangle partitions. A rectangle with r rows and c columns can be expressed as a product of two sums. If each row leaf costs w and each column leaf and operation costs one, the cost is (w+1)r + 2c − 1. This counts all leaves, r−1 and c−1 additions, and the final multiplication. An incomplete rectangle has no such direct representation. Its legal decompositions are obtained by splitting the selected entries into two nonempty parts.
+
+```text
+cost(S):
+    start with the rectangle cost if S is full, otherwise infinity
+    for each unordered split of S into nonempty A and B:
+        consider cost(A) + 1 + cost(B)
+    memoize and return the smallest candidate
+```
+
+| Method | Total unit cost over 126 forms |
+|---|---:|
+| Original expressions | 1,890 |
+| Greedy local factoring | 1,698 |
+| Better of full row and full column grouping | 1,476 |
+| Equality saturation followed by extraction | 1,422 |
+| Independent rectangle minimum | 1,422 |
+
+Saturation improved 99 expressions over the local greedy control and 18 over the stronger grouping control. This gain required 53,244 matches and 11,136 allocated nodes across the corpus. For four-entry supports the exact partition solver is itself an attractive solution. Its search space depends on subsets of products, and its recurrence assumes this specific algebra. The e-graph can accept new equations and costs without embedding that recurrence in the compiler.
+
+Changing a cost need not repeat saturation. Suppose a row input must be recomputed from two leaves and one addition. Give it weight three. Rescoring the original choices now costs 2,172. Running `extract(input, search, rowWeight)` on the same classes costs 2,124 and improves 24 cases. Both cost models matched the partition minimum on each input. This agreement is specific to the tested supports, rule set and additive costs. It proves neither global arithmetic optimality nor a runtime speedup. It does establish a use for preserving alternatives even after a first extraction.
 
 ## 7. A common experiment across all five compilers
 
@@ -736,15 +823,15 @@ One result deserves particular attention. The common library required no source 
 
 ### How much code remained specific to each application
 
-Git reports 1,137 added lines and two deleted lines across TypeScript files under the application source directories. To repeat this count, run `git diff --numstat 532e962 64fa475 -- 'apps/*/src/*.ts'` from the repository root. This convention includes comments, blank lines and two small demonstration files under `src`. It excludes test files, reference data and the surrounding experimental apparatus. The number measures the amount of code to inspect under this convention. It says little about engineering time.
+Git reports 1,408 added lines and two deleted lines across TypeScript files under the application source directories. To repeat this count, run `git diff --numstat 532e962 6b9ca84 -- 'apps/*/src/*.ts'` from the repository root. This convention includes comments, blank lines and two small demonstration files under `src`. It excludes test files, reference data and the surrounding experimental apparatus. The number measures the amount of code to inspect under this convention. It says little about engineering time.
 
 | Application | Added lines | Local vocabulary | Where traversal repeats |
 |---|---:|---|---|
-| Automata | 194 | Six regular expression constructors | Each refinement scans the reachable rows until no block splits. |
+| Automata | 273 | Six regular expression constructors | Each refinement scans the reachable rows until no block splits. |
 | Scheme | 188 | Three rewrites over the existing Core forms | The full route makes three rewriting passes and four verification passes after expansion. |
-| miniKanren | 286 | Five goal forms including relation calls | The compiler collects variables, solves facts, then visits reachable instructions to attach proofs. |
-| Image sums | 122 | Two pixel operations, read and add | Region inference revisits the consumer for every materialized strip. |
-| Equality saturation | 347 | Four defined operations including constants | Each search round scans the classes. Rebuilding can require multiple scans within a round. |
+| miniKanren | 381 | Five goal forms including relation calls | The compiler collects variables, solves facts, then visits reachable instructions to attach proofs. |
+| Image filters | 161 | Three pixel operations, read, scale and add | Region inference revisits the consumer for every materialized strip. |
+| Equality saturation | 405 | Five defined operations including constants | Each search round scans the classes. Rebuilding can require multiple scans within a round. |
 
 No public symbol was added to the toolkit. The Scheme case illustrates why the number of passes deserves separate attention. The verifier walks a language instance to establish facts about it. The subsequent rewrite consumes those facts and constructs the next instance. A combined traversal could reduce visits but would also need to account for every node introduced by a replacement. Here the separate traversal makes the postcondition independently inspectable, which was a central purpose of the study.
 
@@ -805,7 +892,7 @@ The workspaces keep executable fixtures close to the tests. The scripts that req
 
 ### Read a verification result
 
-The repository's Gate scheduler distinguishes a suite, an item and a test case. A suite can contribute several items on a host. An item can execute a file containing multiple assertions in a particular check mode. For example, the Scheme workspace has 80 tests per mode, including the case that checks the entire Chibi sequence. A line reporting 80 tests and a line reporting 1,240 observations can therefore describe the same successful run.
+The repository's Gate scheduler distinguishes a suite, an item and a test case. A suite can contribute several items on a host. An item can execute a file containing multiple assertions in a particular check mode. For example, the Scheme workspace has 83 tests per mode, including the case that checks the entire Chibi sequence. A line reporting 83 tests and a line reporting 1,240 observations can therefore describe the same successful run.
 
 From the research branch, the following commands show the planned dependency coverage and request the working verification run. The base excludes the original design material. Adding four workspaces changes the workspace list, so the complete run also includes checks for applications outside the five studies.
 

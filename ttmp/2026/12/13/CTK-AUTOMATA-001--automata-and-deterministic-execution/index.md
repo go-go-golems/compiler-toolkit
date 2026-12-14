@@ -22,6 +22,8 @@ Can a labeled transition system use toolkit graph algorithms without losing its 
 
 Start with [Compiling regular languages to state machines](./design-doc/01-compiling-regular-languages-to-state-machines.md). The [automata workspace](../../../../../apps/automata/README.md) passed Gate r5580 on both architectures. Exchanging transition labels preserved reverse postorder [0,1,2] but reversed the answers for ab and ba.
 
+Added the public lexer API, priority-preserving minimization, complete two-level grammar and byte-history checks in `0bd2c03`.
+
 ## Parent research program
 
 [CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)

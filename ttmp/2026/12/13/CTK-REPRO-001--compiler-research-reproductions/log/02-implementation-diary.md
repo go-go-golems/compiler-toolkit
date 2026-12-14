@@ -174,3 +174,59 @@ Start with scripts/04-replay.mjs, scripts/05-diagrams.mjs and scripts/06-jobs.sq
 ### Technical details
 
 Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.
+
+## Step 4 — Exercise a second client or workload in every application
+
+> don't skimp on proper implementations either, btw, we don't want to just do toy studies.
+
+> could eac example benefit from more testing, how many shortcuts did you take / what do you know needs to still be addressed?
+
+I identified five material scope limits and kept the original experiments for comparison. Each compiler now has a workload exposing information the first one could not observe.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Compiler research reproductions and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Merged the second set of changes and ran `npm run -w tools/gate plans:update`, then `node --conditions=ctk-source ttmp/2026/12/13/CTK-REPRO-001--compiler-research-reproductions/scripts/04-replay.mjs`. New relational counters and a weight stage did not change any prior outcome. Submitted `npm run -s gate -- checkpoint --base 532e962 --suites test/apps/automata,typecheck/apps/automata,test/apps/egraph,typecheck/apps/egraph,test/apps/halide,typecheck/apps/halide,test/apps/minikanren,typecheck/apps/minikanren,test/apps/scheme,typecheck/apps/scheme,test/tools/gate,typecheck/tools/gate` as r5676. Added a focused Scheme run through local Gate while the shared machines are busy.
+
+### Why
+
+The first algebra comparison ended in a tie, a single box sum did not prove algorithm independence and a membership-only quotient could lose token priority. The full Chibi program warranted targeted state tests. Groundness also needed to guide a physical plan.
+
+### What worked
+
+The first broad test r5606 passed 183 items in 36:13. Checkpoint r5663 passed 75 items in 14:13. Local checks passed 9 automata, 7 image, 31 relational and 16 equality cases per mode. Racket and Python agreed with the complete 36,808 schedules. Equality extraction improved on the stronger grouping control for 18 of 126 supports.
+
+### What didn’t work
+
+The new Halide test initially returned `src/algorithm.ts(37,9): error TS2322` from `npm run -s gate -- test --base 532e962 --suites test/apps/halide,typecheck/apps/halide --here`. Using Expr[] fixed the inferred two-operation union. Two local document editing helpers stopped with `SyntaxError: missing ) after argument list` and `TypeError: text is not a function`. I corrected the quoting and renamed a parameter hiding the output function, then checked the inserted headings to prevent duplicate sections.
+
+### What I learned
+
+The second algebra study demonstrates that cost can be changed without repeating search. With the initial equation set, the best greedy sequence still ties equality extraction.
+
+### What was tricky to build
+
+I retained the first run IDs and added r5676 for the expanded checkpoint because the older runs prove a different tree. Regenerating the planner snapshot changed no file after the count updates.
+
+### What warrants a second pair of eyes
+
+Review the difference between the original arithmetic corpus and the bilinear control. The first has an external egg comparison. The second uses a separate partition recurrence. Neither implies a speedup.
+
+### What should be done in the future
+
+Consider each next experiment in the second index matrix separately. No API has been added to packages/toolkit.
+
+### Code review instructions
+
+Read 0bd2c03, 5fe6d7b, a10fcde, e9771a7, 78446f8, c970789 and 41e4ecc by application. See 6b9ca84 for the enforced counts, and 3b45308 for the first project report.
+
+### Technical details
+
+Base commit `532e962`. CTK-REPRO-001 on `ctk-repro/integration`.

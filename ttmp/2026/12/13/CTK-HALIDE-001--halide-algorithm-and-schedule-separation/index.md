@@ -22,6 +22,8 @@ What changes when only the lifetime and placement of a producer change?
 
 Start with [Scheduling a two stage image pipeline](./design-doc/01-scheduling-a-two-stage-image-pipeline.md). The [image workspace](../../../../../apps/halide/README.md) passed Gate r5601 on both architectures. Inline, root and strip produced 27, 15 and 21 modeled evaluations. The checked domain was computed once for three plans.
 
+Added signed coefficient kernels, four placements, external fixtures and the 65,280-output Sobel case in `78446f8`.
+
 ## Parent research program
 
 [CTK-REPRO-001 · Compiler research reproductions](../CTK-REPRO-001--compiler-research-reproductions/index.md)

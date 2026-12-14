@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 73-jvm.ts, 81-lab-browser.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/81-lab-browser.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/experiments for ctk-experiments on tree 1b6e40802b92e6a9 (HEAD bd9ab7d + changes): 2 demands, 2 items before listing
+  required    test/packages/backend               x64
+  required    typecheck/packages/backend          x64
+  --suites leaves out test/apps/js, test/apps/typed, test/apps/workbench, test/packages/toolkit, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-lab/experiments: 19 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.7 s
+PASS  test ctk-lab/experiments (r1) on tree 1b6e40802b92e6a9 after 0:34: 19 items, 19 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/backend,typecheck/packages/backend: part of test's plan
+  (judged by the expectations it was submitted with, config cc4a00b5f770; this checkout is tree 8a1b6cb476026fa8)
+pass  test/packages/backend @x64           laptop    checks-off 29, checks-on 29
+pass  typecheck/packages/backend @x64      laptop    ok 1
+exit=0

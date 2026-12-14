@@ -1,23 +1,24 @@
 // The picker follows source functions. A direct entry contains the body when
 // present. Its #call entry then only unpacks the uniform arguments.
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { jsCompilation, optimizerOptions, callName, directName } from '@go-go-golems/ctk-js/pipeline';
-import type { Translation } from '@go-go-golems/ctk-js/browser';
+import { callName, directName } from '@go-go-golems/ctk-js/pipeline';
+import type { inspection } from './experiment.ts';
 import { optimizeMid } from '@go-go-golems/ctk-mid';
 import { identify, printFunction, Tracer } from '@go-go-golems/ctk-workbench/trace';
 import type { CompileSpec, CompileTrace, FnStep, IRSnapshot, OutputResult, Stage } from '@go-go-golems/ctk-workbench';
 import { backends } from '../backends.ts';
-import { assemblyIndex } from '../assembly.ts';
+import { assemblyIndex, instructionOrigins } from '../assembly.ts';
 import type { NativeTarget } from './targets.ts';
 
 type Progress = (note: string) => void;
-type Ign = Translation['module'];
+
 
 function step(ir: IRSnapshot, stage: string): FnStep {
   return { seq: 0, group: ir.ir, stage, changed: true, ir };
 }
 
-export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions: string[], positions: Map<string, string>, spec: CompileSpec, progress: Progress) {
+export function prepare(session: ReturnType<typeof inspection>, functions: string[], positions: Map<string, string>, spec: CompileSpec, progress: Progress) {
+  const { graph } = session;
   const locate = (key: string) => positions.get(key);
   const stages: Stage[] = [];
   function stage<T>(name: string, work: () => T) {
@@ -29,14 +30,13 @@ export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions:
   }
   const training = spec.options.train === true ? 'record' : undefined;
   const reuse = graph.get('training') === training;
-  if (!reuse) graph.set('training', training);
+  if (!reuse) {
+    session.resetTraining();
+    graph.set('training', training);
+  }
   if (training) stage(reuse ? 'reuse profile' : 'record profile', () => graph.get('profile'));
   stage('specialize', () => graph.get('specialized'));
-  // Capture every pass on the private TJS copy, even on a repeated request.
-  graph.set('settings', optimizerOptions(spec.options));
-  const tracer = new Tracer(functions, () => 'tjs', () => 'tjs', locate, true);
-  tk.instrument(tracer.instruments(), () => graph.get('optimized'));
-  const typedTrace = tracer.result();
+  const { trace: typedTrace, experiment } = session.optimize(spec.options);
   stages.push(...typedTrace.stages);
   const p = stage('lower', () => graph.get('linked'));
   const names = new Set(p.names);
@@ -62,6 +62,7 @@ export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions:
     steps.push(step(printFunction(mid, 'mid', locate, true), 'lower'));
   }
   const traceNames = [...bodies.values()];
+  const sourceName = new Map([...bodies].map(([fn, body]) => [body, fn]));
   // The graph no longer retains this program. We own the only Mid copy
   // until target selection, which always receives a clone.
   graph.invalidate('linked');
@@ -83,10 +84,11 @@ export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions:
     const start = performance.now();
     const copy = ir.clone();
     const tracer = new Tracer(traceNames, () => target, f => f.module === copy ? 'mid' : target, locate, true);
+    const origins = instructionOrigins(traceNames);
     type Native = ReturnType<typeof backends.compileMid> | ReturnType<typeof backends.compileRv32>;
     const result = tk.instrument(tracer.instruments(), (): Native => target === 'rv32'
       ? backends.compileRv32(shell, copy, { features })
-      : backends.compileMid(shell, copy, { target, features }));
+      : backends.compileMid(shell, copy, { target, features, onInstruction: origins.onInstruction }));
     const backend = tracer.result();
     const trace: CompileTrace = { stages: [...stages, ...backend.stages], functions: Object.create(null) };
     const index = assemblyIndex(result.asm, fnNames);
@@ -98,8 +100,15 @@ export function prepare(graph: ReturnType<typeof jsCompilation<Ign>>, functions:
     }
     return {
       target, text: result.asm, index, trace,
+      experiment: { ...experiment, allocations: { ...experiment.allocations, registers: result.stats.flatMap(s => {
+        const fn = sourceName.get(s.name);
+        if (!fn) return [];
+        const stats: Record<string, number> = { values: s.values, ...s.alloc, finalSlots: s.slots };
+        if ('frame' in s && typeof s.frame === 'number') stats.frameBytes = s.frame;
+        return [{ fn, stats }];
+      }) } },
       ms: performance.now() - start + stages.reduce((sum, s) => sum + s.ms, 0),
-      ...('inspect' in result ? { binary: result.image, ...result.inspect(index, { traced: f => traceNames.includes(f), identify }) } : {}),
+      ...('inspect' in result ? { binary: result.image, ...result.inspect(index, { traced: f => traceNames.includes(f), identify }) } : { code: origins.code }),
     };
   };
 }

@@ -1,0 +1,30 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 73-jvm.ts, 81-lab-browser.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/81-lab-browser.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/experiments for ctk-experiments on tree 4817d0b05679d2e3 (HEAD bd9ab7d + changes): 3 demands, 3 items before listing
+  required    test/packages/backend               x64
+  required    typecheck/apps/workbench            x64
+  required    task/parameters                     x64
+  --suites leaves out test/apps/js, test/apps/typed, test/apps/workbench, test/packages/toolkit, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-lab/experiments: 20 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.6 s
+  r1 still active. test/packages/backend@x64 failed by submitted rules. test/packages/backend/checks-off on laptop: 1 failed (28 passed): checks-off/test/local-mid.test.ts: fail: native selectors accept standard operations from a private Mid definition: The expression evaluated to a falsy value:
+  npm run gate -- log r1 test/packages/backend@x64
+[1:00] r1: 19 of 20 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 19 of 20 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 19 of 20 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 19 of 20 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test ctk-lab/experiments (r1) on tree 4817d0b05679d2e3 after 4:21: 20 items, 20 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/backend,typecheck/apps/workbench,task/parameters: part of test's plan
+  (judged by the expectations it was submitted with, config cc4a00b5f770; this checkout is tree 2fa224f43c45e124)
+FAIL  test/packages/backend @x64           laptop    checks-off 28 (1 failed), checks-on 28 (1 failed)
+      test/packages/backend/checks-off on laptop: 1 failed (28 passed): checks-off/test/local-mid.test.ts: fail: native selectors accept standard operations from a private Mid definition: The expression evaluated to a falsy value:
+      test/packages/backend/checks-on on laptop: 1 failed (28 passed): checks-on/test/local-mid.test.ts: fail: native selectors accept standard operations from a private Mid definition: The expression evaluated to a falsy value:
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  task/parameters @x64                 laptop    checks-off 3, checks-on 3
+ledger: 20 required items: 18 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/packages/backend @x64  checks-off/test/local-mid.test.ts  [j2]
+  fail     test/packages/backend @x64  checks-on/test/local-mid.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/packages/backend@x64
+exit=1

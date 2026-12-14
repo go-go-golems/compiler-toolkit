@@ -15,6 +15,14 @@ test('native selectors accept standard operations from a private Mid definition'
     Object.assign(ir.meta, { types: m.types, fnNames: ['answer'], funcTypes: [sig], imports: 0, globals: [], tables: [] });
     const f = ir.fn('answer', [], b => b.ret(b['i32.const'](42)));
     Object.assign(f.meta, { ...sig, index: 0, locals: [] });
-    assert.ok(compileMid(m, ir, { target, verify: true }).asm.length);
+    const recorded = new Map<number, string>();
+    const result = compileMid(m, ir, { target, verify: true, onInstruction(line, v) {
+      assert.equal(v.fn.name, 'answer');
+      recorded.set(line, v.kind);
+    } });
+    const lines = result.asm.split('\n');
+    assert.ok(recorded.size);
+    for (const line of recorded.keys()) assert.match(lines[line], /^  [a-z]/);
+    assert.ok([...recorded.keys()].some(line => /\b(42|0x2a)\b/i.test(lines[line])));
   }
 });

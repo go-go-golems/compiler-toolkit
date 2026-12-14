@@ -165,3 +165,51 @@ Read whole/optimize.ts and whole/session.ts with test/session.test.ts. The worke
 ### Technical details
 
 See sources/js-initial.txt, js-workbench.txt and js-client.txt. Removed trailing spaces from the gate's failure summary.
+
+## Step 4. Connect decisions and allocation sites to final native listings
+
+The JS pass owner landed in `417f72d`, building on `addb959`. A browser needs a portable trace, including the reason a transformation declined to run and the relationship between the printed code and the values that survived. The UI and Typed diaries track the independent consumer work.
+
+### Prompt Context
+
+Same request, items 2 and 3. Make replay, profiles and cross-language navigation usable from the workbench.
+
+### What I did
+
+Installed a JS inspection object per source revision. It observes inlining, object virtualization and redundant load removal at the actual decisions. Indexed literal sites by the attribute object the runtime returns to its recorder. Traced register allocations separately. Extended both full native emitters with an optional instruction callback and carried the origin through final AArch64 relaxation. Wired the listing to the existing workbench instruction map.
+
+### Why
+
+An opcode or an equal source line by itself cannot distinguish two instructions. RV32 already identifies the machine operation at emission. The smallest change to the other targets was to preserve that identity through line placement. This also serves C.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-api-quickjs.ueeU113n npm run -s gate -- test --here --base d13863c --suites test/packages/backend,typecheck/apps/workbench,task/parameters` passed the worker checks in both modes and the application typecheck. The focused repeat with `--suites test/packages/backend,typecheck/packages/backend` passed all 29 tests in each mode and typechecked. See `sources/native-links.txt` and `sources/native-recheck.txt`.
+
+### What didn't work
+
+That first command failed at `packages/backend/test/local-mid.test.ts:26:12` with `AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: assert.ok([...recorded.keys()].some(line => lines[line].includes('42')))`. AArch64 prints 0x2a. Matched either representation. The first `--suites task/parameters,typecheck/apps/workbench` allocation probe then reported `TS18048: 'allocations' is possibly 'undefined'` and `TypeError: Cannot read properties of undefined (reading 'status')` at test/pipeline.test.ts:160. Added the optional field assertions and included the hot numeric call in the sample.
+
+### What I learned
+
+Two equal-sized literals each produced a count of one. The shapes example alone did not specialize, so there was no virtualize pass to disable. This is an important distinction for the reader.
+
+### What was tricky to build
+
+Profile counts belong to a training run. Replaying any pass must leave the profile alone. The per-pass counters on the selected plan must instead reflect which passes ran.
+
+### What warrants a second pair of eyes
+
+Review the position adjustment when an AArch64 branch expands. Inspect a fallback function without debug locations. Verify that a fixed profile with two distinct literal sites does not collapse them by property count.
+
+### What should be done in the future
+
+Check the merged native tail paths against the callback. Publish a guide separating static register allocation from observed training events.
+
+### Code review instructions
+
+Begin with `apps/workbench/src/js/experiment.ts` and `packages/backend/src/compile.ts`. Trace `onInstruction` from the module emitters to `apps/workbench/src/assembly.ts`. Use the Hot call and Shapes reading guides in the browser.
+
+### Technical details
+
+The sparse origin association is opt-in. A line without an associated machine operation remains unlinked. Only the browser worker retains the IR, while page messages carry identifiers and observations.

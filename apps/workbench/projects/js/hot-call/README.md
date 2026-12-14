@@ -12,3 +12,7 @@
 ## Edit the workload
 
 Change `sum(10)` to `sum(9)`. The new answer is `72`. The call now executes below the inlining threshold. Recording a profile alone cannot make the caller eligible for every optimization.
+
+## Replay in the Lab
+
+Choose the Lab layout and **Record profile** for this trusted example. Select `sum` and `tjs.inline`. Pin the step, set the inline budget to zero and apply the change. Read the decision beside the IR and follow the source location to the listing. Changing this first pass reuses the trained input. Disabling a later pass such as `tjs.eliminate-loads` can also reuse earlier pass outputs.

@@ -3,14 +3,14 @@ Title: Implementation diary
 Ticket: CTK-SCHEME-003
 Status: active
 Topics:
-    - frontend
+    - tooling
     - testing
 DocType: log
 Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: "Compiler milestones, diagnostics, gate evidence and commit history."
 LastUpdated: 2026-12-13T18:45:26.598664676-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -308,3 +308,51 @@ Start in apps/scheme/README.md and inspect test/engines.test.ts, then compare th
 ### Technical details
 
 The direct regression exercises a closure generating fresh labels, quoted instruction lists, splice order and structural equality. It tests observable values without requiring identical binaries.
+
+## Step 7. Publish the engineering report and evidence links
+
+The engine test landed in `aa13f28`. The analysis follows the generation of one branch label through a compiled lexical closure, UTF-8 interning, a quoted instruction and the resulting register-machine execution.
+
+### Prompt Context
+
+See step 1 and the project’s request for a technical report at the end of each ticket.
+
+### What I did
+
+Added the analysis under this ticket, linked source and engine evidence, and checked off the remaining tasks with docmgr.
+
+### Why
+
+The corpus ticket owns the source ranges. This analysis explains what must hold inside the compiler for those results to be meaningful.
+
+### What worked
+
+`docmgr doctor --ticket CTK-SCHEME-003 --stale-after 30` reported `All checks passed` after topic correction. The report links the 55-program comparison and the 47-test workspace receipt.
+
+### What didn't work
+
+The first doctor run reported `unknown_topics — unknown topics value(s): frontend (4 docs)`. Selected the established tooling and testing topics in all four documents. `git diff --cached --check` then reported `new blank line at EOF.` for the analysis. Removed its extra trailing newline.
+
+### What I learned
+
+The count of 272 included definition sites across 917 recorded top-level locations measures which definitions occur in the selected source. It cannot identify unexecuted branches.
+
+### What was tricky to build
+
+The numerical limitations and the reset-on-entry arena constrain the supported domain even when the compiler example succeeds.
+
+### What warrants a second pair of eyes
+
+Verify the distinction between generated guest instructions and the CTK code executing the simulator.
+
+### What should be done in the future
+
+The coordinator handles the final host checkpoint, PR and vault publication.
+
+### Code review instructions
+
+Read the analysis alongside CTK-SICP-001/sources/compiler.jsonl.
+
+### Technical details
+
+The technical report is in analysis/01-compiling-scheme-procedures-and-symbolic-instructions-for-sicp.md. No performance claim is made.

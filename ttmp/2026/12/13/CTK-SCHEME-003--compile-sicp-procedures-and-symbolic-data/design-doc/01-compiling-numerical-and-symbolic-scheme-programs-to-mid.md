@@ -3,7 +3,7 @@ Title: Compiling numerical and symbolic Scheme programs to Mid
 Ticket: CTK-SCHEME-003
 Status: active
 Topics:
-    - frontend
+    - tooling
     - testing
 DocType: design-doc
 Intent: long-term
@@ -20,7 +20,7 @@ RelatedFiles:
     - Path: repo://apps/scheme/src/text.ts
       Note: Interning compiled and generated symbols
 ExternalSources: []
-Summary: ""
+Summary: "Representation, scope and execution decisions for SICP programs."
 LastUpdated: 2026-12-13T18:45:24.225211398-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -52,3 +52,11 @@ At reader and expansion level, check positions, shadowing and single evaluation.
 - Library import resolution and interactive redefinition need a program model beyond a closed file.
 
 See [the pinned Scheme reports](../../CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/sources/SPECS.md) and [implementation diary](../log/01-implementation-diary.md).
+
+## Implemented decisions
+
+Generated symbols in Chapter 5 required a runtime intern table. Static-only indexing cannot represent new names. Literal and dynamic records share the same linked list of immutable UTF-8 spellings. Integer printing uses the ordinary Scheme library. Quasiquotation expands to constructors with one lexical depth counter for nested templates.
+
+The simulator and evaluators also require `apply` from a list. The calling convention keeps the widest fixed parameter prefix in block arguments and carries a list for any surplus. This avoids allocating a complete argument list on every fixed-arity tail transfer. Rest bindings receive fresh list structure. A delayed stream uses a compiled closure with separate readiness and result cells.
+
+The [implementation report](../analysis/01-compiling-scheme-procedures-and-symbolic-instructions-for-sicp.md) follows one symbolic label through the representation and records the comparison with the pinned corpus.

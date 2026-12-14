@@ -5,6 +5,8 @@ toolkit and shows it in examples that run against the current code, and the last
 and option. For a short introduction, read [the README](../README.md) first. For the reasons behind the design, read
 [the design doc](design.md).
 
+For examples that combine these APIs into a compiler, see [API design](api-design.md). To measure the effect of a pass or compare a derived pipeline, see [Optimization studies](optimization-studies.md).
+
 ## Contents
 
 1. [Setting up](#1-setting-up)
@@ -41,6 +43,8 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 `tk` is the whole API. The module also exports `TkError`, the class of the toolkit's own errors, the classes `IR`,
 `Fragment`, `Module`, `Fn`, `Block`, `Value` and `Builder` (for `instanceof`; they are made through `tk`, never with
 `new`), and, for TypeScript, the types of section 18.
+
+To use the examples in a repository checkout, run `npm ci` once at the root with Node.js 22.18 or newer. Save the code in an `.mjs` file at the root and run `node --conditions=ctk-source example.mjs`, replacing `example.mjs` with your filename.
 
 The examples of this guide are JavaScript. In a TypeScript file most of them type-check as they are; section 18 shows
 the few places where TypeScript code is written differently.

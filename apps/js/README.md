@@ -1,6 +1,6 @@
 # ctk-js: a JavaScript engine on the compiler toolkit, in the shape of V8
 
-[Browser application roadmap](ROADMAP.md) · [Language tickets and designs](ROADMAP.md#tickets-and-designs) · [Command line](#running-the-cli)
+[Browser application roadmap](ROADMAP.md) · [Language tickets and designs](ROADMAP.md#tickets-and-designs) · [Command line](#running-the-cli) · [Browser examples](../workbench/projects/js/README.md) · [Compare passes](../workbench/README.md#compare-two-js-optimization-runs)
 
 CTK JavaScript lets you compile source, inspect the instructions and execute them in a JavaScript host.
 For browser applications, start with the example below. It uses the same source compiler and interpreter as the

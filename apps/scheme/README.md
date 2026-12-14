@@ -1,20 +1,12 @@
 # CTK Scheme
 
-## Run the SICP compiler
+Compile a closed Scheme program to [Mid](../../packages/mid/README.md). Run it with the Mid interpreter, inspect its resolved bindings or emit WebAssembly.
 
-[The SICP programs](../../ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/index.md) include both evaluators, the register machine and the compiler from Chapter 5. From the repository root after `npm install`, run
-
-```sh
-ticket=ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme
-node "$ticket/scripts/programs.mjs" compile-factorial > /tmp/sicp-compiler.scm
-npm run -s scheme -w apps/scheme -- /tmp/sicp-compiler.scm
-```
-
-The result is `720`. CTK compiles the Scheme implementation of the compiler and machine into Mid. That program compiles a factorial procedure, assembles its instruction sequence, starts the register machine and reads the result register. Run `node "$ticket/scripts/programs.mjs"` to list the other selections.
+[Small example](#start-with-a-small-example) · [SICP compiler](#run-the-sicp-compiler) · [Checked passes](#checked-nanopass-experiment) · [Supported input](#input) · [Upstream tests](#upstream-coverage)
 
 ## Start with a small example
 
-This private workspace compiles a closed Scheme program to CTK Mid. The command below evaluates a macro whose caller shadows both a local temporary and the template's addition operator. It prints `42`.
+Run `npm ci` once at the repository root. The command below evaluates a macro whose caller shadows both a local temporary and the template's addition operator. It prints `42`.
 
 ```sh
 cd apps/scheme
@@ -24,7 +16,7 @@ npm run -s scheme -- examples/03-hygiene.scm mid
 npm run -s scheme -- examples/03-hygiene.scm wasm > /tmp/hygiene.wasm
 ```
 
-Use `core` to inspect binding IDs, free variables and storage decisions. Use `mid` to follow direct calls, table calls and self-recursive loop edges. The default mode executes the verified Mid program through `@go-go-golems/ctk-run`. The `wasm` mode emits binary bytes on stdout. A Node caller can inspect the same program through the public API with `node --conditions=ctk-source`.
+Use `core` to inspect binding IDs, free variables and storage decisions. Use `mid` to follow direct calls, table calls and self-recursive loop edges. The default mode executes the verified Mid program through `@go-go-golems/ctk-run`. The `wasm` mode emits binary bytes on stdout. [Validate the resulting file with the Wasm frontend](../wasm/README.md#running-it). A Node caller can inspect the same program through the public API with `node --conditions=ctk-source`.
 
 ```js
 import { compile } from '@go-go-golems/ctk-scheme';
@@ -36,6 +28,18 @@ console.log(app.snapshots()); // workbench IR lines, source locations and edges
 const program = app.program; // MidProgram for the toolkit backends
 const bytes = app.wasm();
 ```
+
+## Run the SICP compiler
+
+[The SICP programs](../../ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/index.md) include both evaluators, the register machine and the compiler from Chapter 5. From the repository root after installing the workspaces, run the following commands.
+
+```sh
+ticket=ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme
+node "$ticket/scripts/programs.mjs" compile-factorial > /tmp/sicp-compiler.scm
+npm run -s scheme -w apps/scheme -- /tmp/sicp-compiler.scm
+```
+
+The result is `720`. CTK compiles the Scheme implementation of the compiler and machine into Mid. That program compiles a factorial procedure, assembles its instruction sequence, starts the register machine and reads the result register. Run `node "$ticket/scripts/programs.mjs"` to list the other selections.
 
 ## Checked Nanopass experiment
 

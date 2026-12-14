@@ -1,5 +1,7 @@
 # Q1: a SQL subset, compiled with the compiler toolkit
 
+[Run a query](#running-it) · [Language](#the-language) · [Query pipeline](#how-the-compiler-works) · [Stage graph](#the-stage-graph) · [Source map](#source-layout)
+
 Q1 is a subset of SQL: tables with keys and statistics, and named `SELECT` queries with joins, grouping, `DISTINCT`,
 ordering and limits, under SQL's bag semantics and three-valued logic. This package compiles a Q1 file the way a
 database's query compiler does. It binds each query to a logical plan, rewrites the plan, orders the joins by

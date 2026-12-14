@@ -1,10 +1,12 @@
 # Compiler workbenches
 
-Build a standalone page for C, JavaScript, Typed or the language laboratory. All four use the dock, project editor, workers and inspection views in `@go-go-golems/ctk-workbench`. They keep separate projects, saved targets and dock layouts. The C page keeps the original storage keys.
+[Experiment with a pass](#experiment-with-a-pass) · [JavaScript](#javascript) · [Language laboratory](#language-laboratory) · [Compare runs](#compare-two-js-optimization-runs) · [C](#c) · [Build an adapter](../../packages/workbench/README.md)
+
+Compile a program in the browser, inspect the IR before and after each pass and follow a value to its source. Each page is a standalone HTML file with its own projects, saved targets and layout. The compiler runs in a Web Worker.
 
 ## Experiment with a pass
 
-Build a page at the repository root and open it directly in a browser.
+Use Node.js 22.18 or newer and run `npm ci` once at the repository root. Pick **one** of the following builds, then open the corresponding file from `apps/workbench/dist/` directly in a browser. For the C page, see [its additional data requirements](#c).
 
 ```sh
 npm run build -w apps/workbench -- --typed
@@ -50,7 +52,7 @@ Try [Euclid’s loop](projects/js/gcd/README.md) for control flow, [Two independ
 5. **Run** uses Ign regardless of the displayed assembly. Twice returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
 6. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules link the project's source files. Markdown files stay out of compilation. **Diagnostics** is available through the dock's + menu or the workbench help in **Guide**. Refused functions appear there even if the rest of the file compiled.
 
-### Language laboratory
+## Language laboratory
 
 Open `workbench-languages.html` from the build directory and select a bundled project. Use **Experiment** for a declared output and **Run** for its result. The display worker keeps printable snapshots. Run rebuilds the selected route with the current inputs in a disposable worker. **Stop** terminates it. Use trusted, self-contained inputs. The worker provides no host filesystem or native execution.
 
@@ -61,6 +63,14 @@ Open `workbench-languages.html` from the build directory and select a bundled pr
 | Elixir | Normalized quoted JSON in `quoted.json` and an exported entry plus encoded arguments in `call.json` | The parser runs outside the browser. Compare the Ex evaluator with Mid. Switch specialization and inspect pattern decisions and heap statistics. |
 | Halide | `filter.json` with shape, schedule, separable kernel and byte pixels covering the full input region including its halo | Inspect the loop plan alone or compare a serial result with Mid lowered to WASI WebAssembly. The example's 3 × 3 output uses a 5 × 5 input because the kernel reads one neighbor on either side. |
 | miniKanren | `query.json` with names, structured body, optional named relations, finite nonnegative `limit` and `maxSteps` | Compare checked and specialized plans. Numeric terms use exact safe JSON integers converted to BigInt. Read the stop reason along with the answers. Exhausting the step budget leaves the search inconclusive. |
+
+### Inspect a loop plan
+
+Choose **Halide · image schedules** and **Layout → Lab**. In **Experiment**, request **Loop plan**, then open **Graph**. Expand `plan` to see its inputs and help. The graph shows which computations ran without asking the compiler for another result.
+
+![Halide filter data beside the stage graph, with the loop plan computed and the serial and Mid stages unrun](docs/halide-graph.png)
+
+Select **Serial filter** and **Run**, then repeat with **Mid program**. Compare the nine output pixels. The first is 63, the sum of the first three columns in each of the first three input rows. Change the schedule from `rolling` to `inline` in `filter.json` and compare scratch storage while keeping the pixels fixed.
 
 The authoritative project fixtures are in [language-projects.ts](build/language-projects.ts). The [worker adapter](src/languages/compiler.ts) maps each compiler's result to printable evidence. [The pass study](../../packages/toolkit/docs/optimization-studies.md) describes how to compare costs and outcomes outside the UI.
 

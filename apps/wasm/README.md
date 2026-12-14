@@ -1,14 +1,17 @@
-# apps/wasm: a WebAssembly compiler on the toolkit
+# WebAssembly to Mid and machine code
 
-The plan (ticket CTK-006) is a compiler from WebAssembly to native code, first x86-64 and later RV32, built on
-`@go-go-golems/compiler-toolkit`. This is **phase 1, the front end**: binary modules are decoded, validated and
-translated to an SSA IR in which every op has an `eval` with exact Wasm semantics. The toolkit's interpreter runs that
-IR, so the front end is also the reference interpreter that every later stage is checked against. Phase 1 passes the
-spec suite: all of Wasm 1.0, and Wasm 2.0 without SIMD. **Phase 2**
-adds the x86-64 backend (below), which passes the same suite natively. **SIMD** (ticket CTK-009, phase S1): the
-interpreter passes all of Wasm 2.0, the 57 `simd_*` scripts included; since phase S2 so does the x86-64 backend, in
-both builds (an SSE4.1 lowering). RV32 legalization still refuses SIMD modules, which its spec run counts as
-"unsupported".
+[Run a module](#running-it) · [Native code](#compiling-to-x86-64-and-running-natively) · [WASI](#running-a-program-as-a-wasi-command) · [RV32](#compiling-to-rv32-and-running-on-the-emulator) · [Source map](#the-pieces)
+
+The frontend [decodes](src/binary.ts) and [validates](src/validate.ts) a WebAssembly binary, then [translates](src/translate.ts) each function to [Mid](../../packages/mid/README.md). The interpreter executes the Mid operations directly. A backend can turn the program into x86-64 or AArch64 assembly, an RV32 code image or another WebAssembly binary.
+
+| Goal | Start here |
+| --- | --- |
+| Inspect a module or execute an export | [CLI](src/cli.ts) and [Mid runtime](../../packages/run/README.md) |
+| Generate native code or round-trip through Mid | [`compileWasm` and `roundTrip`](src/compile.ts) |
+| Build an RV32 image | [`compileRv32Image`](src/rv32/compile.ts) |
+| Emit Wasm from a program you built yourself | [Backend example](../../packages/backend/README.md#run-a-generated-webassembly-function) |
+
+**SIMD.** The interpreter implements vector operations in [Mid](../../packages/mid/src/simd.ts). The [x86-64 backend](../../packages/backend/src/x64/simd.ts) selects machine instructions. [RV32 legalization](../../packages/backend/src/rv32/legal/legalize.ts) splits a `v128` into four words and lowers vector operations to scalar operations.
 
 **Exception handling** (CTK-032): the decoder, the validator, the interpreter and both native backends implement the
 proposal as Wasm 3.0 standardized it (the tag section, tag imports and exports, `try_table` with its four catch
@@ -21,7 +24,18 @@ tag import with `{ kind: 'tag', value: tag }` and sees an uncaught exception as 
 
 ## Running it
 
-From this directory, or from the repository root (`npm test` there runs every workspace):
+Run `npm ci` once at the repository root. You can create a module with the [Scheme compiler](../scheme/README.md#start-with-a-small-example) and feed it to the Wasm frontend without downloading the spec data. Run both commands from the root.
+
+```sh
+npm run -s scheme -w apps/scheme -- examples/03-hygiene.scm wasm > /tmp/hygiene.wasm
+npm run -s wasm -w apps/wasm -- validate /tmp/hygiene.wasm
+```
+
+The validator prints the number of functions in the generated module. Replace `validate` with `decode` to see the imports and exports or `ir` to see the reconstructed Mid functions.
+
+### Workspace commands
+
+The commands below use `apps/wasm` as their working directory. For repository verification, [select tests through Gate](../../CONTRIBUTING.md#check-a-change).
 
 ```sh
 npm run spec:fetch          # once: the spec suite's test data (a pinned download, below)
@@ -42,9 +56,7 @@ takes them from wazero's source release v1.9.0, whose repository carries them, a
 and extracts only those two directories into `$CTK_THIRD_PARTY/wasm-spectest-wazero-1.9.0/{v1,v2}` (default third-party
 directory: `_third_party` beside the repository; `CTK_SPEC_DIR` names another directory with `v1/` and `v2/`). Nothing
 else of wazero is used, and nothing needs Go (`src/spec/data.ts`). v1 runs with the 1.0 features only, v2 with sign extension, the saturating float-to-int conversions,
-multi-value, bulk memory, reference types and SIMD. An engine that cannot run a module (`UnsupportedError`: SIMD on
-RV32, until CTK-009's later phases) has it and every command on its instance counted as "unsupported", a
-column of its own; the invalid SIMD modules are still refused by the front end and checked.
+multi-value, bulk memory, reference types and SIMD. The spec runner counts modules an engine cannot execute (`UnsupportedError`) and commands on their instances in a separate "unsupported" column. The frontend still checks invalid modules.
 
 The `eh` suite (`npm run spec -- eh`, not part of the default v1 and v2) is the exception-handling proposal's own
 scripts from the WebAssembly spec repository at one revision: the final form's `tag`, `throw`, `throw_ref` and

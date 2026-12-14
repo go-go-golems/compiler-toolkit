@@ -1,16 +1,10 @@
-# compiler-toolkit
+# Compiler Toolkit
 
-A composable compiler toolkit for TypeScript and JavaScript: `@go-go-golems/compiler-toolkit`.
+[Quick start](#quick-start) · [Concepts](#concepts) · [API overview](#api-overview) · [Manual](docs/guide.md) · [Reference](docs/guide.md#19-reference) · [Version notes](#status)
 
-The toolkit is a small library for writing compilers. An IR is a set of ops; a function is built with a
-builder whose methods are those ops; passes, rewrite rules and lowerings to other IRs then change it. An op can carry
-an `eval` lambda, which makes every stage of a compilation runnable. Every change records the pass or rule that made
-it, so any value, and any line of the assembly at the end, can be traced back to the source. The toolkit is written in
-TypeScript, and an IR defined with it is a type: its builders have one typed method per op, and its values have their
-op's attributes as typed fields. The package is JavaScript (ES modules) with type declarations and no dependencies; it
-runs under node and under QuickJS.
+`@go-go-golems/compiler-toolkit` is a dependency-free library for writing compilers in TypeScript and JavaScript. Define an intermediate representation (IR) by declaring its operations. Each declaration adds a typed builder method. Supply an `eval` function to interpret the operation, then compare the results of a program before and after a pass.
 
-See the [API design guide](docs/api-design.md) for examples of composing and inspecting new compiler APIs.
+Start with the example below to turn multiplication by eight into a shift and trace the shift back to its source. For larger compilers, see how to [connect stages](#the-stage-graph), [compose editable pipelines](docs/guide.md#8-combining-passes) and [compare optimizations](docs/optimization-studies.md).
 
 ## Install
 
@@ -18,12 +12,13 @@ See the [API design guide](docs/api-design.md) for examples of composing and ins
 npm install @go-go-golems/compiler-toolkit
 ```
 
-Node 22 or later. The package is ES modules only (`import`, not `require`), and includes its TypeScript
-declarations.
+The published package supports Node.js 22 or newer. It ships as ES modules with TypeScript declarations. Save the example below as `scale.mjs` and run `node scale.mjs`.
+
+**Working in the repository?** Use Node.js 22.18 or newer, run `npm ci` once at the repository root, save `scale.mjs` there and run `node --conditions=ctk-source scale.mjs`. This loads the workspace sources, including [unreleased API changes](#status).
 
 ## Quick start
 
-A script run with node 22 or later; the same code is a TypeScript program, with every builder call checked:
+The same code works in a TypeScript file with type checking on every builder call.
 
 ```js
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -78,7 +73,7 @@ change notes the pass that made it.
 
 ## Concepts
 
-The examples in this section continue from the quick start, and each builds on the ones before it.
+Append the JavaScript blocks to `scale.mjs` in order. Each one builds on the previous examples. Lines that deliberately trigger an error are commented out. Uncomment one at a time to see the diagnostic.
 
 ### IRs and ops
 
@@ -193,7 +188,7 @@ const add = f.values('add')[0];
 String(add); // '%3 = add %x, %x'
 add.history(); // ['created by double']
 add.origin()[0].history(); // ['created by build', 'double: replaced by %3']
-add.erase(); // TkError: cannot erase %3 (add): 1 use remains (ret in entry): replaceWith(…) first
+// add.erase(); // TkError: cannot erase %3 (add): 1 use remains (ret in entry): replaceWith(…) first
 ```
 
 ### Functions, blocks and modules
@@ -248,7 +243,7 @@ mod.fn('g', ['a'], (b, a) => b.ret(b.add(b.mul(a, b.const(8)), b.const(0))));
 const before = mod.snapshot();
 mod.apply(O1);
 mod.diff(before).print();
-before.fn('g').values()[0].erase(); // TkError: snapshot r47 is read-only: .clone() gives an editable copy
+// before.fn('g').values()[0].erase(); // A snapshot is read-only. Use .clone() to edit a copy.
 ```
 
 ```text
@@ -443,6 +438,11 @@ build.get('rv').run('scale', [5]); // 40
 build.set('k', 3);
 build.get('rv').run('scale', [5]); // 15
 build.runs('opt'); // 2
+
+// Inspect stages without computing a new output.
+const stage = build.stages().get('opt');
+stage.dependencies().map(dep => dep.name); // ['mini']
+stage.describe().runs; // 2
 ```
 
 ### Instrumentation
@@ -456,7 +456,7 @@ an actor:
 
 ```js
 const t = tk.instruments.time();
-const rv = tk.instrument([t, tk.instruments.verify(tk.std.verifySSA)], () => select.run(mod.clone().apply(O1)));
+const measured = tk.instrument([t, tk.instruments.verify(tk.std.verifySSA)], () => select.run(mod.clone().apply(O1)));
 t.print(); // peephole, fold, dce and select: runs, changes, time
 ```
 
@@ -480,8 +480,8 @@ tk.checks(true);
 const Checked = tk.ir('checked').op('const', { attrs: { value: 'i32' } }).op('add', { args: 2 });
 const cb = Checked.builder();
 const one = cb.const(1);
-cb.ad(one, one); // TypeError: checked has no op 'ad': did you mean 'add'? (ops: const, add)
-one.vlaue; // TypeError: checked value %0 (const) has no 'vlaue': did you mean 'value'?
+// cb.ad(one, one); // TypeError: checked has no op 'ad': did you mean 'add'? (ops: const, add)
+// one.vlaue; // TypeError: checked value %0 (const) has no 'vlaue': did you mean 'value'?
 tk.checks(false);
 ```
 
@@ -504,7 +504,7 @@ import type { ValueOf, ValueOfOp } from '@go-go-golems/compiler-toolkit';
 // a type guard: where it holds, v is a const and v.value a number
 const isConst = (v: ValueOf<typeof Mini>): v is ValueOfOp<typeof Mini, 'const'> => v.is('const');
 mod.fn('scale').values().filter(isConst).map(v => v.value); // [3]
-mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error: const's value is a number
+// mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error: const's value is a number
 ```
 
 [Section 18 of the guide](docs/guide.md#18-typescript) covers the rest: narrowing, fragments, and the types to name.
@@ -520,8 +520,10 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 | a builder call | a value | `kind`, `args`, `arg`, `attrs`, `uses`, `is`, `pure`, `ref`, `named`, the mutations, `history`, `origin`, `trace` |
 | `tk.fragment(name)` | a fragment | `op`, `builder`, `define` |
 | `tk.frag` | the built-in fragments | `cfg`, `ssa`, `edges`, `machine` |
-| `tk.rules(name, IR)` | a rule set | `rule`, `match`, `when`, `to`, `names`, `without`, `with` |
-| `tk.pass(name)` | a pass | `each`, `run`, `module`, `rules`, `needs`, `about` |
+| `tk.rules(name, IR)` | a rule set | `rule`, `match`, `when`, `to`, `rules().get`, `names`, `without`, `with` |
+| `tk.pass(name)` | a pass | `each`, `run`, `module`, `rules`, `needs`, `params`, `with`, `controls`, `doc`, `help` |
+| `tk.pipeline(name)` | an editable sequence of passes | `use`, `step`, `steps().get`, `derive`, `seal` |
+| `tk.replay(input)` | checkpoints for a module and its pipeline | `run`, `clear` |
 | `tk.analysis(name, f, { on })` | an analysis | used with `fn.get(analysis)` |
 | `tk.seq`, `tk.fixpoint`, `tk.when`, `tk.choose`, `tk.ifChanged` | a combined pass | `applyTo` |
 | `tk.lower(from, to, name?)` | a lowering | `op`, `run` |
@@ -530,7 +532,7 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 | `tk.attr(name, { follows })` | a side table | `set`, `get`, `has`, `delete` |
 | `tk.graph(name)` | a stage graph | `node`, `stages().get`, `stages().describe`, `get`, `set`, `invalidate`, `runs`, `names` |
 | `tk.view.graph({ nodes, succ, entry })` | a graph view for `tk.std` | |
-| `tk.std` | the standard library | `fold`, `dce`, `verifySSA`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
+| `tk.std` | the standard library | `fold`, `dce`, `verifySSA`, `ssaBuilder`, `liveness`, `depthFirst`, `dominators`, `loops`, `scc`, `dataflow`, `asm` |
 | `tk.lattice` | lattices for `dataflow` | `sets`, `constants`, `TOP` |
 | `tk.regs` | a `WeakMap` from values to physical registers, read by `v.reg` | |
 | `tk.checks(on?)` | the checks mode | |
@@ -540,15 +542,20 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 
 | File | What it holds |
 |---|---|
-| `src/index.ts` | the `tk` namespace, and the exported classes and types |
+| [`src/index.ts`](src/index.ts) | the `tk` namespace, and the exported classes and types |
 | `src/types.ts` | the types an IR carries: its shape, typed builders and values, op specs (nothing at run time) |
-| `src/ir.ts` | IRs, ops, values and their mutations, blocks, functions, modules, the builder, the analysis cache, traces |
+| [`src/ir.ts`](src/ir.ts) | IRs, operations and fragments |
+| [`src/builder.ts`](src/builder.ts), [`src/cursor.ts`](src/cursor.ts) | operand checking and insertion positions |
+| [`src/value.ts`](src/value.ts), [`src/function.ts`](src/function.ts) | values, mutations, provenance, blocks, functions, modules and cached analyses |
+| [`src/collection.ts`](src/collection.ts), [`src/docs.ts`](src/docs.ts) | ordered views, documentation and typed parameter controls |
 | `src/frag.ts` | the fragments `cfg`, `ssa`, `edges` and `machine` |
 | `src/rules.ts` | patterns, rule sets, the greedy driver |
 | `src/pass.ts` | passes, analyses, `seq`, `fixpoint`, `when`, `choose`, `ifChanged` |
 | `src/instrument.ts` | `tk.instrument`, `tk.stage`, the step every pass, lowering and stage runs through, and `tk.instruments` |
 | `src/lower.ts` | lowering between IRs |
-| `src/stages.ts` | `tk.graph` |
+| [`src/stages.ts`](src/stages.ts) | stage handles, lazy evaluation and invalidation |
+| [`src/plan.ts`](src/plan.ts), [`src/replay.ts`](src/replay.ts) | editable pass occurrences and checkpoint reuse |
+| [`src/std/ssa.ts`](src/std/ssa.ts), [`src/std/liveness.ts`](src/std/liveness.ts) | SSA construction and repair, live values at block boundaries |
 | `src/data.ts` | `tk.attr` |
 | `src/context.ts` | the current actor (the pass, rule or lowering running), which every mutation records |
 | `src/diag.ts` | errors, "did you mean", the checks switch (`tk.checks`, `TK_CHECKS`) and the strict proxy |
@@ -572,6 +579,8 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 
 ## Testing
 
+The commands below describe the package scripts, run from `packages/toolkit`. For a repository change, use Gate at the root. See which checks apply with `npm run -s gate -- plan test --base origin/main`.
+
 - **node:** `npm test`, with node 22.18 or later (the tests run the TypeScript sources with node's type stripping).
   It type-checks the sources, tests and scripts (`npm run check`), then runs every test twice on the sources: with
   checks off, then with `TK_CHECKS=1`. Both runs must end with `fail 0`. One file in one mode:
@@ -591,19 +600,15 @@ mod.fn('triple', ['x'], (b, x) => b.ret(b.mul(x, b.const('3')))); // type error:
 
 ## Status
 
-Version 0.3: the API may still change between minor versions. 0.2 is 0.1 written in TypeScript, with declarations;
-the run time is unchanged. 0.3 (CTK-JS-016) makes the queries a pass asks per value, block or edge cost no more than
-constant time: `Block.preds` kept as edges change, `dominates` in O(1), `loops` linear, use removal in O(1), and
-adds `Value.next`. What it
-breaks: **`Value.uses` is no longer in creation order, nor `Block.preds` in block order**, and `cfgRevision` no longer
-moves when only a terminator's operands or attributes change (guide sections 8 and 9). Its first real user is
-[gb-riscv32](https://github.com/wesen/2026-12-04--gb-riscv32)'s Game Boy compiler, which runs on the toolkit from its
-regions' IR to RV32 machine code and gives machine code identical to its original compiler's on all 1,728 regions of
-three games. Not in the toolkit yet: SSA construction from variables, register allocation (gb-riscv32 has its own),
-and an equality-saturation rule driver (see section 6 of the design doc).
+The API can change between 0.x minor versions. The [manual](docs/guide.md) describes the sources in this checkout.
 
-The toolkit started as `toolkit/` in
-[compiler-workbench](https://github.com/wesen/2026-11-24--compiler-workbench); this repository carries that history.
+**Unreleased changes.** Replace `pass.about(text)` with `pass.doc({ summary: text })` and read `pass.help().summary` in place of `pass.text`. Pipeline builders mutate. Derive a preset before editing it, assign IDs with `step(id, pass)` and select the occurrence to edit with `plan.steps().get(id)`. Replay uses those IDs. See [pipeline editing](docs/guide.md#8-combining-passes) and [API design](docs/api-design.md).
+
+**Version 0.3.** `Value.uses` can appear in any creation order and `Block.preds` can appear in any block order. Changing only a terminator's operands or attributes leaves `cfgRevision` unchanged. See [analysis caching](docs/guide.md#9-analyses-and-the-revision-cache).
+
+The standard library includes [SSA construction and repair](docs/guide.md#construct-and-repair-ssa-variables). Register allocation lives in individual backends. The equality saturation example is a separate application in the repository.
+
+The toolkit started in [compiler-workbench](https://github.com/wesen/2026-11-24--compiler-workbench). One of its first applications was the [Game Boy to RV32 compiler](https://github.com/wesen/2026-12-04--gb-riscv32), now in `apps/gb` in this repository.
 
 ## Releasing
 
@@ -615,14 +620,12 @@ The toolkit started as `toolkit/` in
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+[MIT license](LICENSE)
 
 ## Further reading
 
 - [The guide](docs/guide.md), the toolkit's manual: each part of the toolkit by task, with runnable examples, and a
   reference of every public function and option.
 - [The design doc](docs/design.md) presents the API in fourteen examples, from simple to complex, with the reasons for each decision.
-
-## Unreleased breaking change
-
-Replace `pass.about(text)` with `pass.doc({ summary: text })`. Read `pass.help().summary` in place of `pass.text`. Pipeline builders mutate. Derive before editing a preset, select an occurrence with `plan.steps().get(id)` and edit that handle. Assign IDs with `step(id, pass)`. Replay reads the plan's IDs directly. Parameters and derived pipelines are documented in [section 8 of the guide](docs/guide.md#8-combining-passes).
+- [API design](docs/api-design.md) demonstrates composing, documenting and inspecting a compiler.
+- [Optimization studies](docs/optimization-studies.md) explains how to compare pass activity and replay across modules.

@@ -1,5 +1,7 @@
 # Typed: a statically typed language compiled to RV32 on the compiler toolkit
 
+[Run a project](#running-it) · [Language](#the-language) · [Pipeline](#how-the-compiler-works) · [Browser experiments](../workbench/README.md#experiment-with-a-pass) · [Source map](#source-layout)
+
 Typed is a small language with TypeScript's syntax and a static type system: 32-bit integers, single-precision floats,
 booleans, records, enums, buffers of 16-bit cells and fixed-size arrays. This package compiles a Typed project to an
 **RV32IMF image** (the base integer instructions with multiplication and single-precision floats, under the ilp32f
@@ -10,8 +12,6 @@ rewrite rules, analyses, dataflow solver, lowering and stage graph.
 The compiler is a port of the compiler workbench's Typed compiler. It keeps the workbench's language, intermediate
 form, optimization passes and pipelines, backend design and corpus of 51 projects. The largest of these are a chess
 search (50 functions) and Candela, a path tracer of 332 functions.
-
-Here is Euclid's algorithm, `corpus/gcd/main.typed`:
 
 <!-- code: corpus/gcd/main.typed /^function gcd/ 10 -->
 `corpus/gcd/main.typed`:

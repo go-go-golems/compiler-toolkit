@@ -1,5 +1,7 @@
 # Construct a Mid program
 
+[Library map](../README.md) · [Edit the optimizer](#edit-the-optimizer) · [Generate code](../backend/README.md) · [Run an export](../run/README.md)
+
 `@go-go-golems/ctk-mid` describes a program in two parts. The `module` describes how to link it, including signatures, imports, globals, memory, tables and exports. The functions in `ir` contain executable SSA. `features` records the Wasm feature set. An optional `profile` describes instrumentation counters in memory. Language-specific information stays with the frontend. For example, a JS whole program stores its image builder in `runtime` and the outcome of matching its training data in `feedback`.
 
 ```ts

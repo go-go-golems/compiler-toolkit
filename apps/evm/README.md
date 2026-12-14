@@ -16,8 +16,16 @@ printf '%s\n' '{ mstore(0, add(40, 2)) return(0, 32) }' |
 ```
 
 The CLI prints hex. Executing those bytes returns the 32-byte word 42. Supply a filename in place
-of `-` to read a Yul file. Use `--listing` for byte offsets, instructions and one-based source
-locations. Use `--baseline` to disable the optional passes.
+of `-` to read a Yul file. Use `--baseline` to disable the optional passes.
+
+To see the instructions and the source positions for that same expression, add `--listing`.
+
+```sh
+printf '%s\n' '{ mstore(0, add(40, 2)) return(0, 32) }' |
+  node --conditions=ctk-source apps/evm/src/cli.ts --listing -
+```
+
+The first instruction pushes `0x2a`, the folded sum. Run again with `--baseline --listing` to see where the addition takes place without the optional passes. Follow the [compiler graph](src/index.ts) from [word operations](src/ir.ts) through [stack scheduling](src/stack.ts) and [bytecode layout](src/layout.ts).
 
 ## Drive the compiler
 

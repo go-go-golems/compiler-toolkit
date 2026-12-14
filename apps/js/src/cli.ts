@@ -320,7 +320,7 @@ if (cmd === 'bytecode') {
         const engines: [string, EngineName][] = [['mid interpreter', 'mid'], ["Wasm on node's engine", 'wasm']];
         if (!flag('--no-native') && !NO_NATIVE) engines.push([`native ${process.arch}`, 'native']);
         for (const [label, engine] of engines) {
-          const tier = compileProgram(module, { engine, optimize: flag('-O') });
+          const tier = compileProgram(module, { engine, midStrategy: flag('-O') ? 'standard' : 'baseline' });
           const declared = Array.from({ length: low.functions.get(name)!.arity }, (_, i) => args[i]);
           row(label, () => {
             const r = tier.compiled.get(name)!(declared);

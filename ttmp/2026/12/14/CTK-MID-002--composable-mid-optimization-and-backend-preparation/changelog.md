@@ -19,3 +19,7 @@ Recorded optimizer order, cleanup and four frontend policies. Gate test r6162 pa
 ## 2026-12-14
 
 Added the fluent Mid strategy with real toolkit passes, per-occurrence evidence and one replay checkpoint. Targeted Gate r6184 passed.
+
+## 2026-12-14
+
+Native preparation and frontend choices landed in a88dcbd plus coordinated Elixir work in bd8bec9. JS compileProgram and runWhole now take midStrategy instead of optimize. Select baseline for the old false setting and standard for true. The C outer switch still controls dead-function removal. Gate r6208 and r6317 passed.

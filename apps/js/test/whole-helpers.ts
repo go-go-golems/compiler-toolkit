@@ -116,7 +116,7 @@ export function wholeTests(engine: WholeEngine, k: number): void {
 export function otherTests(): void {
   test("whole programs without mid's optimizer print the same (mid's interpreter)", { skip: NARROWED && 'narrowed by CTK_JS_WHOLE_ENGINES or CTK_JS_WHOLE_PROGRAMS' }, () => {
     for (const name of KEPT) {
-      const r = runWhole(whole(name), 'mid', { optimize: false });
+      const r = runWhole(whole(name), 'mid', { midStrategy: 'baseline' });
       assert.equal(r.stdout, fixture(`${name}.js`).stdout, name);
     }
   });

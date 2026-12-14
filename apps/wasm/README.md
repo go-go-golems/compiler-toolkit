@@ -160,3 +160,7 @@ u64 BigInt), so neg, abs, copysign, reinterpret, loads, stores and moves keep Na
 that makes a NaN makes the canonical one. A v128 is a frozen array of its 16 bytes, little-endian lanes; the 236 SIMD
 instructions are 18 op kinds with attributes (`shape`, `operation`, `lane`, …), listed in CTK-009's reference document
 "SIMD in the IR". Traps are thrown `Trap` errors with the spec's messages.
+
+## Choose Mid and native optimization independently
+
+`compileWasm(bytes, { midStrategy: 'standard', opt: false, checked: true })` validates and translates the binary, opts into the [general Mid optimizer](../../packages/mid/README.md#edit-the-optimizer), and runs baseline native preparation with explicit bounds checks. The default `midStrategy` is `'baseline'`. The default native `opt` is on. Wasm grants no C memory permissions. `nativePreparation(options).steps` in `@go-go-golems/ctk-backend` lists the resolved phases before instruction selection.

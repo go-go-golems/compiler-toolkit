@@ -2,7 +2,7 @@
 
 ## TODO
 - [x] Reproduce the 1,240-event inventory, trace a closure and test the Boolean procedure in isolation <!-- t:n699 -->
-- [ ] Write the intern guide and deliver it to reMarkable <!-- t:v5x9 -->
+- [x] Write the intern guide and deliver it to reMarkable <!-- t:v5x9 -->
 - [ ] Implement Boolean and symbol equality, list operations and shortest-list iteration <!-- t:gtif -->
 - [ ] Fix the executable macro and arithmetic discrepancies with focused regression cases <!-- t:ucg8 -->
 - [ ] Extend the reader, hygienic expander, derived forms and library imports <!-- t:ztae -->

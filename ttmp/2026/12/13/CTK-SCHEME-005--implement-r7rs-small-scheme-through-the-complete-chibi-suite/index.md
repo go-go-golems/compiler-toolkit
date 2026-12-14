@@ -3,7 +3,7 @@ Title: Implement R7RS-small Scheme through the complete Chibi suite
 Ticket: CTK-SCHEME-005
 Status: active
 Topics:
-    - frontend
+    - tooling
     - testing
 DocType: index
 Intent: long-term

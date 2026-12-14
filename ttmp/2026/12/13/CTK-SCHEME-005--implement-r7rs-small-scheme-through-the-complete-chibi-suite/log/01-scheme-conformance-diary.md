@@ -3,7 +3,7 @@ Title: Scheme conformance diary
 Ticket: CTK-SCHEME-005
 Status: active
 Topics:
-    - frontend
+    - tooling
     - testing
 DocType: log
 Intent: long-term
@@ -72,3 +72,51 @@ Review scripts/01-trace.mjs, gate/75-scheme-guide.ts and sources/trace.jsonl.
 The local link was removed after the probe. No implementation change in this step.
 
 `git diff --cached --check` reported `01-from-the-chibi-baseline-to-full-scheme-execution.md:28: new blank line at EOF.` Removed the trailing placeholder blank before committing the ticket.
+
+## Step 2. Deliver the intern guide
+
+Commit 055999e established the scope and measured examples. The guide follows a closure from source to a decoded word and describes the transition to complete event capture.
+
+### Prompt Context
+
+Continue the request for a detailed guide and reMarkable delivery before implementation.
+
+### What I did
+
+Wrote eight chapters with source locations, diagrams, API examples, event analysis, design alternatives and gate instructions. Reviewed the reading sequence, clarified lookup versus comparison failures and added workspace setup.
+
+### Why
+
+An intern needs to connect each failed test to the relevant compiler phase.
+
+### What worked
+
+`docmgr doctor --ticket CTK-SCHEME-005` passed after metadata correction. `remarquee upload bundle /tmp/ctk-sicp/ttmp/2026/12/13/CTK-SCHEME-005--implement-r7rs-small-scheme-through-the-complete-chibi-suite/design-doc/01-from-the-chibi-baseline-to-full-scheme-execution.md --name "CTK-SCHEME-005 Implementing Scheme with Chibi" --remote-dir /ai/2026/12/13/CTK-SCHEME-005 --toc-depth 2 --non-interactive` reported `OK: uploaded CTK-SCHEME-005 Implementing Scheme with Chibi.pdf -> /ai/2026/12/13/CTK-SCHEME-005`.
+
+### What didn't work
+
+The initial doctor command warned `Unknown vocabulary value for Topics` for frontend. Used the repository's tooling and testing topics. `tmux list-panes -t ctk-chibi-upload -F '#{pane_current_command}'` returned `can't find window: ctk-chibi-upload` after the upload had exited successfully.
+
+### What I learned
+
+The guide distinguishes 220 macro-blocked checks from the rest of the 378 I/O assertions.
+
+### What was tricky to build
+
+The diagram and pseudocode must keep runtime observations separate from return values.
+
+### What warrants a second pair of eyes
+
+The proposed control and object representations require experiments. The delivery receipt covers cloud upload only.
+
+### What should be done in the future
+
+Install the demonstrated derived procedures in the real library.
+
+### Code review instructions
+
+Read design-doc/01 and sources/upload.txt. Probe evidence is in sources/trace.jsonl.
+
+### Technical details
+
+The documentation captures the audited 3963806 baseline before compiler changes.

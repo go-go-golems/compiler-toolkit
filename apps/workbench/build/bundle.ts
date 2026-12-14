@@ -70,3 +70,5 @@ export const bundleJSPage = (minify = true): Promise<Bundle> => bundle('src/js/p
 export const bundleJSWorker = (minify = true): Promise<Bundle> => bundle('src/js/worker.ts', [], minify);
 export const bundleTypedPage = (minify = true): Promise<Bundle> => bundle('src/typed/page.ts', [], minify);
 export const bundleTypedWorker = (minify = true): Promise<Bundle> => bundle('src/typed/worker.ts', [], minify);
+export const bundleLanguagesPage = (minify = true): Promise<Bundle> => bundle('src/languages/page.ts', [], minify);
+export const bundleLanguagesWorker = (minify = true): Promise<Bundle> => bundle('src/languages/worker.ts', [], minify);

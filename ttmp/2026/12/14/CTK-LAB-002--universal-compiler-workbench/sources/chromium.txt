@@ -1,0 +1,36 @@
+workbench: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/apps/workbench/dist/workbench-languages.html, 439724 bytes (worker 490528 bytes, packed 223528 bytes)
+workbench: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/apps/workbench/dist/workbench-typed.html, 317901 bytes (worker 224835 bytes, packed 104536 bytes)
+workbench: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/apps/workbench/dist/workbench-js.html, 902763 bytes (worker 1809359 bytes, packed 672212 bytes)
+scheme direct Run succeeded Scheme · Mid interpreter
+scheme checked Run succeeded Scheme · Mid interpreter
+common-lisp mid Run succeeded Common Lisp · Mid interpreter
+elixir ex Run succeeded Elixir · Ex evaluator
+elixir mid Run succeeded Elixir · Mid interpreter
+halide direct Run succeeded Serial filter
+halide plan Run succeeded Schedule inspection · no pixel execution
+halide mid Run succeeded Mid → WebAssembly · WASI
+minikanren specialized Run succeeded Bounded relational search
+minikanren checked Run succeeded Bounded relational search
+typed Graph {
+  project: 1,
+  pipeline: 0,
+  r0: 1,
+  optimizer: 1,
+  optimized: 1,
+  rv32: 1,
+  machine: 1,
+  image: 1,
+  listing: 0
+}
+js Graph {
+  source: 1,
+  ign: 1,
+  training: 1,
+  profile: 1,
+  specialized: 1,
+  settings: 1,
+  optimizer: 1,
+  experiment: 1,
+  optimized: 1,
+  linked: 1
+}

@@ -1,19 +1,20 @@
-// build/build.ts — `npm run build -w apps/workbench`: dist/workbench.html, the whole workbench in one file (design §6):
+// build/build.ts — `npm run build -w apps/workbench`: dist/workbench.html, the whole workbench in one file (design `6):
 // the page script inline, and as gzip+base64 blobs the compiler worker, the native backends' chunk, the runner worker,
 // the C library (build/libc-pack.ts), the project index and each project group's files (build/projects.ts, from the
 // pinned third-party cache). With --full, also dist/workbench-full.html, the same with Freedoom's WAD inside; with
 // --core, also dist/workbench-core.html: the compiler, the C library and the small examples only (no SQLite, no Doom).
 //
-//   node --conditions=ctk-source --stack-size=4000 build/build.ts [--js | --typed | --full] [--core] [--out DIR] [--no-minify]
+//   node --conditions=ctk-source --stack-size=4000 build/build.ts [--js | --typed | --languages | --full] [--core] [--out DIR] [--no-minify]
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packBlob, singleHtml } from '@go-go-golems/ctk-workbench/build';
+import { gatherLanguages } from './language-projects.ts';
 import { gatherJS } from './js-projects.ts';
 import { gatherTyped } from './typed-projects.ts';
-import { bundleJSPage, bundleJSWorker, bundleTypedPage, bundleTypedWorker, bundleNative, bundlePage, bundleRunner, bundleWorker } from './bundle.ts';
+import { bundleLanguagesPage, bundleLanguagesWorker, bundleJSPage, bundleJSWorker, bundleTypedPage, bundleTypedWorker, bundleNative, bundlePage, bundleRunner, bundleWorker } from './bundle.ts';
 import { buildLibcPack } from './libc-pack.ts';
 import { freedoomWad, gatherProjects } from './projects.ts';
 import type { PageIndex } from '../src/page.ts';
@@ -39,7 +40,7 @@ function commit(): string {
   }
 }
 
-export async function buildWorkbench(opts: { js?: boolean; typed?: boolean; out?: string; full?: boolean; core?: boolean; minify?: boolean; log?: (s: string) => void } = {}): Promise<BuildResult> {
+export async function buildWorkbench(opts: { js?: boolean; typed?: boolean; languages?: boolean; out?: string; full?: boolean; core?: boolean; minify?: boolean; log?: (s: string) => void } = {}): Promise<BuildResult> {
   const log = opts.log ?? ((s: string) => console.error(s));
   const out = resolve(opts.out ?? join(APP, 'dist'));
   const minify = opts.minify !== false;
@@ -53,18 +54,19 @@ export async function buildWorkbench(opts: { js?: boolean; typed?: boolean; out?
     sizes[id] = { bytes: typeof data === 'string' ? Buffer.byteLength(data) : data.length, packed: blobs[id].length };
     about[id] = what;
   };
-  if (opts.js || opts.typed) {
-    const language = opts.typed ? 'Typed' : 'JavaScript';
-    const [page, worker] = await Promise.all(opts.typed
-      ? [bundleTypedPage(minify), bundleTypedWorker(minify)]
-      : [bundleJSPage(minify), bundleJSWorker(minify)]);
+  const standalone = opts.languages ? ['Languages', 'languages', bundleLanguagesPage, bundleLanguagesWorker, gatherLanguages] as const
+    : opts.typed ? ['Typed', 'typed', bundleTypedPage, bundleTypedWorker, gatherTyped] as const
+    : opts.js ? ['JavaScript', 'js', bundleJSPage, bundleJSWorker, gatherJS] as const : null;
+  if (standalone) {
+    const [language, suffix, pageBundle, workerBundle, examples] = standalone;
+    const [page, worker] = await Promise.all([pageBundle(minify), workerBundle(minify)]);
     add('worker', worker.code, language + ' compiler and runner');
-    add('examples', JSON.stringify(opts.typed ? gatherTyped() : gatherJS()), language + ' examples and guides');
+    add('examples', JSON.stringify(examples()), language + ' examples and guides');
     sizes.page = { bytes: page.bytes, packed: page.bytes, inline: true };
     sizes.css = { bytes: Buffer.byteLength(css), packed: Buffer.byteLength(css), inline: true };
     const html = singleHtml({ title: `ctk ${language} workbench`, css, body: '<noscript>JavaScript required.</noscript>', blobs, scripts: [page.code] });
     mkdirSync(out, { recursive: true });
-    const file = join(out, opts.typed ? 'workbench-typed.html' : 'workbench-js.html');
+    const file = join(out, `workbench-${suffix}.html`);
     writeFileSync(file, html);
     log(`workbench: ${file}, ${Buffer.byteLength(html)} bytes (worker ${worker.bytes} bytes, packed ${blobs.worker.length} bytes)`);
     return { html: file, sizes };
@@ -140,5 +142,5 @@ export async function buildWorkbench(opts: { js?: boolean; typed?: boolean; out?
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf('--out');
-  await buildWorkbench({ js: argv.includes('--js'), typed: argv.includes('--typed'), full: argv.includes('--full'), core: argv.includes('--core'), minify: !argv.includes('--no-minify'), out: at >= 0 ? argv[at + 1] : undefined });
+  await buildWorkbench({ languages: argv.includes('--languages'), js: argv.includes('--js'), typed: argv.includes('--typed'), full: argv.includes('--full'), core: argv.includes('--core'), minify: !argv.includes('--no-minify'), out: at >= 0 ? argv[at + 1] : undefined });
 }

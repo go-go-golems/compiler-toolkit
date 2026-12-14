@@ -1,0 +1,32 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 79-api-guides.local.ts -> ttmp/2026/12/14/CTK-ARCH-003--composable-compiler-architecture/gate/79-api-guides.ts, 81-browser.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-browser.ts, 81-languages.local.ts -> ttmp/2026/12/14/CTK-LAB-002--universal-compiler-workbench/gate/81-languages.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-arch/integration for compiler-toolkit on tree e7d9cc59cb81ce17 (HEAD d06d207 + changes): 4 demands, 4 items before listing
+  required    typecheck/apps/workbench            x64
+  required    task/api-guides                     x64
+  required    browser/lab-graphs                  x64
+  required    task/languages                      x64
+  --suites leaves out test/apps/c, test/apps/common-lisp, test/apps/elixir, test/apps/halide, test/apps/js, test/apps/minikanren, and 10 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-arch/integration: 4 items, expected about 3 min (configured times: no run of these suites measured yet)
+FAIL  test ctk-arch/integration (r1) on tree e7d9cc59cb81ce17 after 0:50: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites task/api-guides,browser/lab-graphs,task/languages,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config 6fbe3ca2925b; this checkout is tree 9298ddbf80e05ef7)
+FAIL  typecheck/apps/workbench @x64        laptop    ok 0 (1 failed)
+      typecheck/apps/workbench on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/db75ac-j2/log
+      typecheck/apps/workbench/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  task/api-guides @x64                 laptop    ok 1
+FAIL  browser/lab-graphs @x64              laptop    ok 0 (1 failed)
+      browser/lab-graphs on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/db75ac-j4/log
+      browser/lab-graphs/ok on laptop: 0 passed, expected at least 1; 1 failed
+FAIL  task/languages @x64                  laptop    checks-off 14 (1 failed)
+      task/languages on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/db75ac-j5/log
+      task/languages/checks-off on laptop: 1 failed (14 passed)
+      task/languages/checks-on on laptop: no record with key "checks-on" (expected at least 7 passed); the records have keys: checks-off
+ledger: 4 required items: 1 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
+  fail     typecheck/apps/workbench @x64  typecheck/apps/workbench  [j2]
+  fail     browser/lab-graphs @x64  browser/lab-graphs  [j4]
+  fail     task/languages @x64  task/languages  [j5]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 typecheck/apps/workbench@x64
+  log: npm run gate -- log r1 browser/lab-graphs@x64
+  log: npm run gate -- log r1 task/languages@x64

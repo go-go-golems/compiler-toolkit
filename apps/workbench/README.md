@@ -1,6 +1,6 @@
-# C, JavaScript and Typed workbenches
+# Compiler workbenches
 
-Build a standalone page for each compiler. All three use the dock, project editor, workers and inspection views in `@go-go-golems/ctk-workbench`. They keep separate projects, saved targets and dock layouts. The C page keeps the original storage keys.
+Build a standalone page for C, JavaScript, Typed or the language laboratory. All four use the dock, project editor, workers and inspection views in `@go-go-golems/ctk-workbench`. They keep separate projects, saved targets and dock layouts. The C page keeps the original storage keys.
 
 ## Experiment with a pass
 
@@ -9,12 +9,16 @@ Build a page at the repository root and open it directly in a browser.
 ```sh
 npm run build -w apps/workbench -- --typed
 npm run build -w apps/workbench -- --js
+npm run build -w apps/workbench -- --languages
 ```
 
 | Page in `apps/workbench/dist` | Starting project | First experiment |
 | --- | --- | --- |
 | `workbench-typed.html#constants` | Constants | Compile O1 and open Output. In **Layout → Lab** choose the second `fold` for `poly`. Pin it and disable it. Four earlier occurrences are reused, three later occurrences run. |
 | `workbench-js.html#hot-call` | Inline a hot call | Select **RV32**, **Layout → Lab**, then **Record profile**. This executes the trusted example. Choose `sum` and `tjs.inline`, pin it, change **Inline budget** to `0` and apply. Compare the surviving call and its decision. |
+| `workbench-languages.html#scheme` | Closure capture | Select **Layout → Lab**. In **Experiment** switch from direct to checked lowering. Inspect the Core forms and open **Graph**. Both paths return 42. |
+
+**Graph** reads a snapshot of stage names, dependencies, output labels, help and computation counts. Reading a graph never requests a new output. Typed and JavaScript expose their compiler graphs here. When using the JavaScript native route, two occurrences of the same Mid pass can have different controls. The worker reads the occurrence identity from the trace.
 
 **Experiment** addresses an occurrence in the selected pipeline. Select a row to inspect its input and output. A pin keeps a snapshot for comparison after an edit. Replaying a pass can reuse the trained input and earlier optimizer checkpoints. Lowering and output generation still run for the changed program. Changing the source or restarting the worker discards that reuse. A saved capture is read-only.
 
@@ -46,7 +50,21 @@ Try [Euclid’s loop](projects/js/gcd/README.md) for control flow, [Two independ
 5. **Run** uses Ign regardless of the displayed assembly. Twice returns 42. Try **Linked modules**, which imports `add` from `math.js` and exports `total`. **Stop** terminates the execution worker and leaves the compiler available for inspection.
 6. **Settings** selects an entry file, how to parse it (function body, script or module package) and which functions to trace. Modules link the project's source files. Markdown files stay out of compilation. **Diagnostics** is available through the dock's + menu or the workbench help in **Guide**. Refused functions appear there even if the rest of the file compiled.
 
-### Compare two JS optimization runs
+### Language laboratory
+
+Open `workbench-languages.html` from the build directory and select a bundled project. Use **Experiment** for a declared output and **Run** for its result. The display worker keeps printable snapshots. Run rebuilds the selected route with the current inputs in a disposable worker. **Stop** terminates it. Use trusted, self-contained inputs. The worker provides no host filesystem or native execution.
+
+| Project | Supported input | Inspect and run |
+| --- | --- | --- |
+| Scheme | Closed program in `main.scm` | Direct lowering or checked L0–L3. Both execute through the Mid interpreter. Select Core to follow binding identities and captured variables. |
+| Common Lisp | Source in `main.lisp` with a nullary entry | Review layout and Mid. Return values and specials are decoded while the interpreter's memory is live. |
+| Elixir | Normalized quoted JSON in `quoted.json` and an exported entry plus encoded arguments in `call.json` | The parser runs outside the browser. Compare the Ex evaluator with Mid. Switch specialization and inspect pattern decisions and heap statistics. |
+| Halide | `filter.json` with shape, schedule, separable kernel and byte pixels covering the full input region including its halo | Inspect the loop plan alone or compare a serial result with Mid lowered to WASI WebAssembly. The example's 3 × 3 output uses a 5 × 5 input because the kernel reads one neighbor on either side. |
+| miniKanren | `query.json` with names, structured body, optional named relations, finite nonnegative `limit` and `maxSteps` | Compare checked and specialized plans. Numeric terms use exact safe JSON integers converted to BigInt. Read the stop reason along with the answers. Exhausting the step budget leaves the search inconclusive. |
+
+The authoritative project fixtures are in [language-projects.ts](build/language-projects.ts). The [worker adapter](src/languages/compiler.ts) maps each compiler's result to printable evidence. [The pass study](../../packages/toolkit/docs/optimization-studies.md) describes how to compare costs and outcomes outside the UI.
+
+## Compare two JS optimization runs
 
 Open [Inline a hot call](projects/js/hot-call/README.md) and select `sum`. Check **Profile once**, then inspect and pin a TJS step. Set **Inline budget** to zero and check **Profile once** again. With the same entry, source, mode and trace selection, the worker reuses the recorded observations. Look for **reuse profile** in the stages. Compare `tjs.inline` to the pinned result, then try disabling **Eliminate redundant loads**. The disabled step disappears. Neither control affects unprofiled compilation. **Optimize Mid** is independent.
 

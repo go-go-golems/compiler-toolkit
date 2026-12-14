@@ -219,6 +219,9 @@ test('analyses, passes, lowerings and stage graphs carry their types', () => {
   type Name = 'src' | 'len' | 'twice';
   expect<Equal<typeof stages, readonly Stage<Name>[]>>();
   expect<Equal<typeof length.dependencies, readonly Name[]>>();
+  expect<Equal<typeof length.name, 'twice'>>();
+  const count = g.get(length.name);
+  expect<Equal<typeof count, number>>();
   const selected = g.get(stages[0].name);
   expect<Equal<typeof selected, string | number>>();
   // @ts-expect-error output names must refer to an existing node

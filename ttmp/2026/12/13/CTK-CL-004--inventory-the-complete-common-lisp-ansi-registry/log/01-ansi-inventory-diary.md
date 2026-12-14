@@ -70,3 +70,51 @@ Read the design and compare its population against CTK-COVERAGE-001/sources/ansi
 ### Technical details
 
 The earlier CTK-CL-003 worktree receipts remain untouched.
+
+## Step 2. Check every registered body with the real compiler
+
+The design landed in `1ca313c`. A gated probe verified the loader, source matcher, transient NDJSON transport and compiler pass against the pinned population.
+
+### Prompt Context
+
+See step 1. The inventory must account for the generated cases even when no body can be extracted verbatim.
+
+### What I did
+
+Read the CTK-COVERAGE-001 registry script and its output, then walked RT entries in order and matched source by chapter, name and the printed body. Used the existing compiler API on all records. Counted raw diagnostic groups before introducing broader capability labels.
+
+### Why
+
+The registered expression can differ from the literal text because generating macros and reader syntax have already run. A printed expression still tells us which operation the compiler would refuse.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 5490a1b --suites cl/coverage --no-supersede` passed on tree 250fc35e910a068c in 22 seconds. The registry yielded 21,829 distinct names with the expected states. The probe matched 17,015 original source expressions and submitted 4,814 printed bodies. All 146 compile successes had original text. The previous 127 names were all included.
+
+### What didn't work
+
+The lookup `rg -n "(deftest|signals-error)" /tmp/ctk-ansi-count.kr18diYe/ansi-aux-macros.lsp` reported `No such file or directory`. Auxiliary definitions live in auxiliary/. No gate failure at this step.
+
+### What I learned
+
+12,923 rejections start in token recognition. Another 2,583 report that a literal atom was required. Neither observation implies that fixing this one error makes the body runnable.
+
+### What was tricky to build
+
+The scanner reads candidate forms with *read-eval* disabled and leaves candidates it cannot verify on the registered-form route.
+
+### What warrants a second pair of eyes
+
+Review the 19 newly accepted forms against their archived source before adding them to the oracle. Inspect double counting where a macro wrapper encloses an unsupported call.
+
+### What should be done in the future
+
+Add the SBCL differential, per-name ledger and overlapping feature counts.
+
+### Code review instructions
+
+Inspect the fixed pin and metadata assertions in 01-inventory.mjs, then ctk-source and ctk-scan in 02-register.lisp.
+
+### Technical details
+
+The first-probe-summary.txt file holds the most frequent refusals. This is an acceptance probe with no semantic passes yet.

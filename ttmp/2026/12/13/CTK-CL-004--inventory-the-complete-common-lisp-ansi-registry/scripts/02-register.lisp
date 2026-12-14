@@ -1,0 +1,67 @@
+;; SBCL receives the existing coverage loader, then the paths of the pinned source files.
+(load (second sb-ext:*posix-argv*))
+(in-package :cl-test)
+
+(defun ctk-print (x)
+  (let ((*print-circle* t) (*print-pretty* nil) (*print-level* nil) (*print-length* nil))
+    (write-to-string x)))
+
+;; Strings in the suite can contain arbitrary controls and newlines.
+(defun ctk-string (out text)
+  (write-char #\" out)
+  (loop for c across text
+        do (cond ((or (char= c #\") (char= c #\\))
+                  (write-char #\\ out) (write-char c out))
+                 ((< (char-code c) 32) (format out "\\u~4,'0X" (char-code c)))
+                 (t (write-char c out))))
+  (write-char #\" out))
+
+;; The conjunction of literal name, chapter and registered expression is the
+;; source evidence. Read safely even when a candidate refers to a reader macro.
+(defun ctk-source (text start path entries matches)
+  (let ((*read-eval* nil))
+    (flet ((next ()
+             (multiple-value-bind (value end) (read-from-string text t nil :start start)
+               (setf start end)
+               value)))
+      (when (eq (next) 'deftest)
+        (let* ((name (next)) (entry (gethash name entries)))
+          (when entry
+            (loop for begin = start for form = (next)
+                  if (keywordp form) do (next)
+                  else do
+                    (when (string= (ctk-print form) (ctk-print (rt::form entry)))
+                      (setf (gethash name matches) (cons path (subseq text begin start))))
+                    (return))))))))
+
+(defun ctk-scan (file entries matches)
+  (let ((text (with-open-file (in file :external-format :latin-1)
+                (let ((data (make-string (file-length in))))
+                  (read-sequence data in)
+                  data))))
+    (loop with at = 0
+          for found = (search "(deftest" text :start2 at :test #'char-equal)
+          while found do
+            (setf at (1+ found))
+            (when (loop for i downfrom (1- found) to 0
+                        for c = (char text i)
+                        when (char= c #\Newline) return t
+                        unless (member c '(#\Space #\Tab #\Return)) return nil
+                        finally (return t))
+              (ignore-errors (ctk-source text at file entries matches))))))
+
+(let ((entries (make-hash-table :test #'eq)) (matches (make-hash-table :test #'eq)))
+  (dolist (e (cdr rt::*entries*)) (setf (gethash (rt::name e) entries) e))
+  (with-open-file (in "files.txt")
+    (loop for path = (read-line in nil nil) while path do (ctk-scan path entries matches)))
+  (with-open-file (out "expressions.ndjson" :direction :output :if-exists :error)
+    (dolist (entry (cdr rt::*entries*))
+      (let* ((name (rt::name entry)) (direct (gethash name matches))
+             (body (rt::form entry)))
+        (write-char #\[ out)
+        (loop for value in (list (princ-to-string name) (or (car direct) "")
+                                 (or (cdr direct) "") (ctk-print body)
+                                 (ctk-print (rt::vals entry)))
+              for first = t then nil
+              do (unless first (write-char #\, out)) (ctk-string out value))
+        (write-line "]" out)))))

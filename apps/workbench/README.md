@@ -1,6 +1,26 @@
-# C and JavaScript workbenches
+# C, JavaScript and Typed workbenches
 
-Build a standalone page for either compiler. Both use the dock, project editor, workers and inspection views in `@go-go-golems/ctk-workbench`. They keep separate projects, saved targets and dock layouts. The C page keeps the original storage keys.
+Build a standalone page for each compiler. All three use the dock, project editor, workers and inspection views in `@go-go-golems/ctk-workbench`. They keep separate projects, saved targets and dock layouts. The C page keeps the original storage keys.
+
+## Experiment with a pass
+
+Build a page at the repository root and open it directly in a browser.
+
+```sh
+npm run build -w apps/workbench -- --typed
+npm run build -w apps/workbench -- --js
+```
+
+| Page in `apps/workbench/dist` | Starting project | First experiment |
+| --- | --- | --- |
+| `workbench-typed.html#constants` | Constants | Compile O1 and open Output. In **Layout → Lab** choose the second `fold` for `poly`. Pin it and disable it. Four earlier occurrences are reused, three later occurrences run. |
+| `workbench-js.html#hot-call` | Inline a hot call | Select **RV32**, **Layout → Lab**, then **Record profile**. This executes the trusted example. Choose `sum` and `tjs.inline`, pin it, change **Inline budget** to `0` and apply. Compare the surviving call and its decision. |
+
+**Experiment** addresses an occurrence in the selected pipeline. Select a row to inspect its input and output. A pin keeps a snapshot for comparison after an edit. Replaying a pass can reuse the trained input and earlier optimizer checkpoints. Lowering and output generation still run for the changed program. Changing the source or restarting the worker discards that reuse. A saved capture is read-only.
+
+**Decisions** reports facts collected by the optimizer. **Allocations** separates training counts from static object transformations and target register information. Try `shapes` for JS literal sites, `strength` for the Typed signed division proof, and `regalloc-lab` for intervals crossing a call. Select a source location to see recorded mappings. Some generated instructions have no source.
+
+The Typed page includes the three examples offline and emits RV32. **Run** evaluates Typed source on deterministic inputs. The JS page offers RV32, x86-64 and AArch64 listings. Profiling is opt-in for trusted inputs. A cold program can have allocation counts and no specialized pass sequence. JS module projects keep their existing bytecode workflow.
 
 ## JavaScript
 

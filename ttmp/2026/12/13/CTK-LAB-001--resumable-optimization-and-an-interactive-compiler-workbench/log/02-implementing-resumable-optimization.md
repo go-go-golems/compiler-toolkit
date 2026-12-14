@@ -213,3 +213,53 @@ Begin with `apps/workbench/src/js/experiment.ts` and `packages/backend/src/compi
 ### Technical details
 
 The sparse origin association is opt-in. A line without an associated machine operation remains unlinked. Only the browser worker retains the IR, while page messages carry identifiers and observations.
+
+## Step 5. Validate both clients against the merged native backend
+
+The worker and emission milestone is `33a6183`. Native changes were merged in PR #119 (`4fa6c85`) and integrated here with `949cf2a`. This round checks the combined tree and documents what an experiment can establish.
+
+### Prompt Context
+
+Same implementation request. Follow-up questions asked where the work stands and what lab and replay mean.
+
+### What I did
+
+Read the merged x64 and AArch64 epilogues, the pass records and browser evidence. Ran the combined gate and the full local application suite. Wrote the walkthrough in apps/workbench/README.md and a technical report in analysis. Unlinked 56-definitions and 57-parameters after submission. The other two ticket suites were unlinked by their authors.
+
+### Why
+
+Native work and inspection both changed the emitters. The user needs a reproducible comparison with real decisions and an honest account of which operations rerun.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-api-quickjs.ueeU113n npm run -s gate -- test --here --base d13863c --suites task/parameters,typecheck/apps/workbench` passed four tests per mode and type checking. The combined command using `--suites test/packages/run,test/packages/backend,typecheck/packages/backend,typecheck/packages/run,test/apps/typed,test/packages/workbench,typecheck/apps/workbench,definitions/session,task/parameters` passed 54/54 on tree 1fb28c214b36afa3. `docmgr doctor --ticket CTK-LAB-001` passed.
+
+### What didn't work
+
+The initial local workbench request lacked data assets. Used the existing populated /tmp/ctk-arch-workbench-data store for the complete application suite. After a separate contributor merged #115 upstream, automatic review rejected `git merge --no-edit origin/main` into the laboratory branch because it would import unrelated work. Kept the branch scoped to #119 and the lab. Only package-lock.json overlaps with that upstream change and those edits touch distinct entries. Unlinked only the test definitions separately.
+
+### What I learned
+
+The JS profile counted the two literal sites independently. Chromium found 216 RV32 and 99 each x64 and AArch64 matches for one source location. These counts are diagnostics only. The process peak was 1,619,160 KiB for the multi-target JS exercise.
+
+### What was tricky to build
+
+Keep the timing of new pass executions separate from the time to regenerate output. A page pin and a retained compiler module have different lifetimes. Browser cancellation can leave the pin without any warm compiler state.
+
+### What warrants a second pair of eyes
+
+Review `sources/ui-verification.txt` and both edited screenshots. Check that changing the inline budget reuses training, then disabling virtualize removes its counters. Confirm that a new project clears the old comparison.
+
+### What should be done in the future
+
+Measure the cost of retaining selected boundaries versus every one on large inputs. Keep distributed PR results separate from local scoped receipts.
+
+### Code review instructions
+
+Follow the report starting from `constants`. For the implementation, compare `packages/toolkit/src/replay.ts` with the graph nodes in apps/js and apps/typed, then read `packages/workbench/src/page/lab.ts`. See diaries 03 and 04 for the independent browser and Typed commits.
+
+### Technical details
+
+Native timing and retention results are recorded under CTK-RUN-001. Its full PR request is r5810. The workbench suite command was `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base d13863c --suites test/apps/workbench --no-supersede`. See `sources/workbench-integrated.txt` for its detailed verdict.
+
+The complete application suite passed all 14 gate items, 49 tests with checks off and 49 with checks on (254d858d6fef2ddf). The earlier missing-data failure is resolved.

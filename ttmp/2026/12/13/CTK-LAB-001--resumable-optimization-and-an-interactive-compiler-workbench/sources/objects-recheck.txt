@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 73-jvm.ts, 81-lab-browser.local.ts -> ttmp/2026/12/13/CTK-LAB-001--resumable-optimization-and-an-interactive-compiler-workbench/gate/81-lab-browser.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-lab/experiments for ctk-experiments on tree 0adb4a96cb279c22 (HEAD 3d361a9 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/workbench            x64
+  required    task/parameters                     x64
+  --suites leaves out test/apps/js, test/apps/typed, test/apps/workbench, test/packages/backend, test/packages/toolkit, test/packages/workbench: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-lab/experiments: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+[1:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-lab/experiments (r1) on tree 0adb4a96cb279c22 after 2:24: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites task/parameters,typecheck/apps/workbench: part of test's plan
+  (judged by the expectations it was submitted with, config cc4a00b5f770; this checkout is tree 2eac63326958a82f)
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  task/parameters @x64                 laptop    checks-off 4, checks-on 4
+exit=0

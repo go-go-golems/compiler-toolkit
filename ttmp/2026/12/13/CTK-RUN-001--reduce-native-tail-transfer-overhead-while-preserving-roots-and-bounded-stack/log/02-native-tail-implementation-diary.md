@@ -167,3 +167,51 @@ Follow the proof in the design doc, then compare the new terminal instructions i
 The ticket's `scripts/prepare.sh` reconstructs the temporary d13863c runtime and finite-control variant for a repeat. Removed both generated inputs and unlinked the ticket suite before `npm run -s gate -- plan checkpoint --base d13863c`. Submitted all 46 demands in tmux using `npm run -s gate -- checkpoint --base d13863c --no-supersede --detach`.
 
 The checkpoint submitted successfully as `r5763`, 2,179 items across both hosts on tree `5f92a1f53aaf310b`. The recorded estimate was about one hour. Trimmed trailing spaces from the two machine-state text files. The JSON samples are unmodified.
+
+## Step 4. Record the ABI proof and the paired result
+
+The [project report](../analysis/01-compiling-native-tail-jumps-across-scheme-elixir-and-webassembly.md) follows the experiment from the original 6,079 allocations through the reusable driver to the selected native transfer. The report distinguishes measured x64 times from eligibility on other clients and architectures.
+
+### Prompt Context
+
+Complete the measurement and reporting work for item 1 in Step 1.
+
+### What I did
+
+Recorded implementation commit `78a423d`, the final focused verdict, paired samples, test limits and instructions to regenerate temporary comparison sources. Related the primary source files with docmgr.
+
+### Why
+
+The first design measured the frontend before the Scheme collector. A new paired run is necessary to attribute differences to the transfer path under the present compiler.
+
+### What worked
+
+R5751 matched Guile on each timed invocation. Medians for the three tail-heavy inputs fell by 52.3%, 62.9% and 65.0%. The final package gate passed 31 backend and eight runtime tests in each mode.
+
+### What didn't work
+
+The no-transfer Fibonacci input showed a 0.8% higher median with overlapping ranges. No improvement claim applies there. The historical 189.46 µs measurement for an older version of the Chapter 5 compiler remains lower than the GC-enabled 198.15 µs run.
+
+### What I learned
+
+The ordinary-call control under the current heap took 204.41 µs, so the protected implementation no longer has a residual penalty relative to that finite control on this workload.
+
+### What was tricky to build
+
+The earlier specializer and the current collector use different memory protocols. The report names the comparison boundary and states what is included in the timed interval.
+
+### What warrants a second pair of eyes
+
+Review the stack-area induction and the conservative module-wide exclusions before trying to extend the planner to partially open modules.
+
+### What should be done in the future
+
+The coordinator will publish the report, follow the shared checkpoint and run the PR gate. A component-level proof and architecture-specific timing beyond x64 remain future work.
+
+### Code review instructions
+
+Start with the report and the `sources/tail-jump.jsonl` rows. Cross-check the transfer counts with the preceding Scheme ticket's Mid profile.
+
+### Technical details
+
+Compute median microseconds as `1000 * median(ms) / n`. Both timing logs and their CPU state files were returned by the uu wrapper. The independent counter run used no elapsed-time measurements.

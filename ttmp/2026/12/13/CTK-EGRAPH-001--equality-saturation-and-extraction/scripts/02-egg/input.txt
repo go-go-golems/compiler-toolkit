@@ -14,3 +14,4 @@ x
 (add (twice (add x 0)) (twice (add (twice y) 0)))
 (add (twice 2147483647) (twice -2147483648))
 (add (twice (add x 0)) (twice (add y 0)))
+(add (add (twice (twice x)) (twice 0)) (twice (twice y)))

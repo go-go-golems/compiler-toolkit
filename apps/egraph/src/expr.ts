@@ -27,7 +27,7 @@ export function parse(source: string): Program {
       const token = tokens[cursor++];
       if (token === '(') {
         const op = tokens[cursor++];
-        if (op !== 'add' && op !== 'twice' && op !== 'shift') throw new Error(`unknown operator ` + op);
+        if (op !== 'add' && op !== 'twice' && op !== 'shift') throw new Error('unknown operator ' + op);
         const x = read();
         const value = op === 'add' ? b.add(x, read()) : b[op](x);
         if (tokens[cursor++] !== ')') throw new Error('expected closing parenthesis');

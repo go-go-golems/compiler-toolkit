@@ -1,0 +1,55 @@
+{
+  "name": "checked",
+  "edges": 40,
+  "answers": 4092,
+  "stopped": "limit",
+  "first": [
+    "CentralEast",
+    "(CentralEast)"
+  ],
+  "last": [
+    "Central",
+    "(CentralWest Harbor HarborWest Park ParkWest Museum MuseumWest Airport AirportWest Library LibraryWest University UniversityWest Market MarketWest Theater TheaterWest Stadium StadiumWest Central)"
+  ],
+  "instructions": 9,
+  "indexes": 0,
+  "work": {
+    "steps": 36825,
+    "calls": 4092,
+    "peakPending": 1026,
+    "attempts": 16366,
+    "checks": 16366,
+    "visits": 32732,
+    "lookups": 3843265,
+    "rows": 245480,
+    "probes": 0
+  }
+}
+{
+  "name": "specialized",
+  "edges": 40,
+  "answers": 4092,
+  "stopped": "limit",
+  "first": [
+    "CentralEast",
+    "(CentralEast)"
+  ],
+  "last": [
+    "Central",
+    "(CentralWest Harbor HarborWest Park ParkWest Museum MuseumWest Airport AirportWest Library LibraryWest University UniversityWest Market MarketWest Theater TheaterWest Stadium StadiumWest Central)"
+  ],
+  "instructions": 9,
+  "indexes": 1,
+  "solverVisits": 12,
+  "work": {
+    "steps": 31711,
+    "calls": 4092,
+    "peakPending": 1025,
+    "attempts": 16366,
+    "checks": 4091,
+    "visits": 12273,
+    "lookups": 3377001,
+    "rows": 8183,
+    "probes": 6137
+  }
+}

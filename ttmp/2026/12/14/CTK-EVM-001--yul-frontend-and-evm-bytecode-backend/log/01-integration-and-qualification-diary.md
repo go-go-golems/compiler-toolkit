@@ -121,3 +121,53 @@ Inspect `scripts/02-reference.mjs`, `scripts/03-generated.mjs`, `scripts/Counter
 ### Technical details
 
 The reference compiler is configured for Cancun, with viaIR and metadata CBOR disabled for the Solidity input. The first gas limit was a provisional probe. The qualification script will bind its limit to a documented execution budget.
+
+## Step 3 — Build a reference corpus with independent answers and trace checks
+
+After `31dc24a` I added a deterministic matrix, a second Solidity contract and observability checks. All 253 reference programs now pass. This run validates the test harness. It says nothing yet about our emitted code.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The requested solid coverage includes errors and side effects that return values alone would miss.
+
+### What I did
+
+Ran `CTK_THIRD_PARTY=/tmp/ctk-evm-001-tools npm run -s gate -- test --here --base ac318f2 --suites task/evm-differential` with `--reference` in the suite. Probed the trace using the same command with `task/evm-trace`. Removed the reference-only argument from the default Gate suite for end-to-end comparisons.
+
+### Why
+
+Exercise all pure operations, loop and call boundaries, dispatch, state rollback, logs, memory expansion, code/data layout, precompiles and malformed ABI calls. Keep literal and dynamic variants in the same return buffer to detect differences in folding.
+
+### What worked
+
+The final reference run executed 335 invocations including nine creation runs and a direct Solidity control for both forms of both contracts. The matrix has 225 programs with 25 operations per form. All 294 fixture calls passed. Saved the per-program report in `sources/reference-results.txt`.
+
+### What didn't work
+
+Three invocations of the differential command failed during trace setup. First `SyntaxError: Unexpected non-whitespace character after JSON at position 110 (line 2 column 1)` from splitting on an escaped newline. Then `ADDRESS absent from STOP` because solc removed dropped values. Finally `PREVRANDAO absent from ADDRESS,...` because Geth reports the old mnemonic DIFFICULTY. The preceding commit check `git diff --cached --check` also identified `Counter.yul:242: new blank line at EOF.`, removed before commit.
+
+### What I learned
+
+Write context values to a log to force their consumption. Inspect opcode numbers in the trace. The separate LOG0–LOG4 test checks actual topics, offsets and memory bytes. It cannot establish what a transaction receipt contains after a later revert.
+
+### What was tricky to build
+
+Select the third arithmetic operand by adding the two indexes modulo the set size. All operand pairs appear for all three positions. This is pair coverage, not a Cartesian product of triples.
+
+### What warrants a second pair of eyes
+
+Verify that the EVM budget is the EIP-7825 cap used as a test ceiling. Only the compiler selects Cancun. Geth run uses its default synthetic environment. Do not infer Cancun mainnet gas costs from these measurements.
+
+### What should be done in the future
+
+Execute baseline and standard on each program. Investigate any errors before comparing generated sizes. Retain a clean Gate verdict and the measured output.
+
+### Code review instructions
+
+Read `scripts/04-corpus.mjs`, `scripts/05-compare.mjs` and `scripts/06-trace.mjs`. The latter records the exact log representation and generates the Sum contract listings.
+
+### Technical details
+
+Inputs are local, trusted source files and finite generated programs. Each Geth invocation gets fresh state. The job timeout bounds the corpus. The VM gas cap and spawnSync output bound apply independently.

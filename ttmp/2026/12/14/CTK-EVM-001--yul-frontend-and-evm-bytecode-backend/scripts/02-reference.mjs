@@ -23,8 +23,8 @@ export function solcInput(solc, content, language = 'Yul', optimize = false) {
 }
 
 export function execute(evm, code, input = '', flags = []) {
-  // Bound all externally compiled invocations to one million gas for the small fixtures.
-  const args = ['run', '--gas', '1000000', '--input', input, ...flags, code];
+  // Use EIP-7825’s transaction cap as a finite test budget, independently of fork selection.
+  const args = ['run', '--gas', String(2 ** 24), '--input', input, ...flags, code];
   const result = spawnSync(evm, args, { encoding: 'utf8' });
   if (result.error) throw result.error;
   return { status: result.status, out: result.stdout.trim(), err: result.stderr.trim() };

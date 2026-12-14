@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { compile, execute } from '../src/index.ts';
-import type { Schedule, Shape } from '../src/index.ts';
+import type { Kernel, Schedule, Shape } from '../src/index.ts';
 
 interface Fixture extends Shape { input: number[]; output: number[] }
 const oracle: {halide: string; images: Fixture[]} =
@@ -67,4 +67,55 @@ test('input sizes and loop bounds are checked before execution', () => {
   assert.throws(() => compile({width:0,height:1}).get('plan'), /dimensions/);
   assert.throws(() => compile({width:1,height:1},{kind:'strip',rows:0}).get('plan'), /strip height/);
   assert.throws(() => execute(compile({width:1,height:1}).get('plan'),new Uint8Array(8)), /input pixels/);
+});
+
+const signed: {images:(Fixture & Kernel & {name:string})[]} =
+  JSON.parse(readFileSync(new URL('kernels.json', import.meta.url),'utf8'));
+
+test('custom signed filters agree with Halide across all strip tails and rolling windows', () => {
+  for (const f of signed.images) {
+    const {width,height,vertical} = f;
+    const g = compile({width,height},{kind:'rolling'},f);
+    const input = Uint8Array.from(f.input);
+    const result = execute(g.get('plan'),input);
+    assert.deepEqual([...result.output],f.output,f.name);
+    assert.equal(result.producerEvaluations,width*(height+vertical.length-1));
+    assert.equal(result.peakScratchElements,width*vertical.length);
+    if (f.name==='wide') assert.ok(result.output instanceof Int32Array);
+    const placements: Schedule[] = [{kind:'inline'}, {kind:'root'}];
+    for (let rows=1; rows<=height+1; rows++) placements.push({kind:'strip',rows});
+    for (const s of placements) {
+      g.set('schedule',s);
+      assert.deepEqual([...execute(g.get('plan'),input).output],f.output,f.name);
+    }
+    assert.equal(g.runs('algorithm'),1);
+    assert.equal(g.runs('domain'),1);
+  }
+});
+
+test('bound propagation accounts for each stage even if later coefficients cancel', () => {
+  const image = {width:1, height:1};
+  const plan = (horizontal:number[],vertical:number[]) =>
+    compile(image,{kind:'rolling'},{horizontal,vertical}).get('plan');
+  const max = Math.floor(0x7fffffff/255);
+  assert.equal(execute(plan([max],[1]),Uint8Array.of(255)).output[0],255*max);
+  assert.throws(() => plan([max+1],[0]),/32-bit/);
+  assert.throws(() => plan([max],[1,-1]),/32-bit/);
+  assert.throws(() => plan([],[1]),/nonempty/);
+  assert.throws(() => plan([1],[0.5]),/i32/);
+});
+
+test('rolling convolution agrees with a direct two-dimensional derivative after repeated wraps', () => {
+  // A full byte ramp per row, with one extra sample to shift the wrap on successive rows.
+  const width=255, height=256;
+  const input = Uint8Array.from({length:(width+2)*(height+2)},(_,i)=>i%256);
+  const g = compile({width,height},{kind:'rolling'},{horizontal:[-1,0,1],vertical:[1,2,1]});
+  const {output,producerEvaluations,peakScratchElements} = execute(g.get('plan'),input);
+  const diff = (i:number) => input[i+2]-input[i];
+  for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
+    const i=y*(width+2)+x;
+    assert.equal(output[y*width+x], diff(i)+2*diff(i+width+2)+diff(i+2*(width+2)));
+  }
+  assert.equal(producerEvaluations,width*(height+2));
+  assert.equal(peakScratchElements,3*width);
 });

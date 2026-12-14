@@ -226,3 +226,59 @@ Read apps/halide/README.md, scripts/02-reference.py and sources/gate-r5601.txt. 
 ### Technical details
 
 Base commit `532e962`. CTK-HALIDE-001 integrated from `ctk-repro/halide`.
+
+## Step 5 — Lower signed filters
+
+> don't skimp on proper implementations either, btw, we don't want to just do toy studies.
+
+> could eac example benefit from more testing, how many shortcuts did you take / what do you know needs to still be addressed?
+
+I extended the image compiler to separable signed integer filters.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Halide algorithm and schedule separation and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Ran `npm run -s gate -- test --base 532e962 --suites test/apps/halide,typecheck/apps/halide --here`.
+
+### Why
+
+A fixed sum hides sign and window width bugs.
+
+### What worked
+
+Scale probe -10, Halide signed probe -2 and rolling output [5,-4]. Gate r1 on 5ada56c45436fddc passed seven tests in both modes plus typechecking.
+
+### What didn’t work
+
+`npm run -s gate -- test --base 532e962 --suites test/apps/halide,typecheck/apps/halide --here` on 2d0c624920b5d58a gave `src/algorithm.ts(37,9): error TS2322` and `Property 'factor' is missing in type '{}' but required in type '{ factor: number; }'.` I typed the array as Expr[].
+
+### What I learned
+
+Balance the expression trees and infer bounds before narrowing storage.
+
+### What was tricky to build
+
+Overwrite a row only after its last read.
+
+### What warrants a second pair of eyes
+
+Check vertical and horizontal signs separately.
+
+### What should be done in the future
+
+Evaluate native code if speed becomes the question.
+
+### Code review instructions
+
+Read scripts/03-kernels.py and the Sobel wrap test.
+
+### Technical details
+
+Base commit `532e962`. CTK-HALIDE-001 on `ctk-repro/halide`.

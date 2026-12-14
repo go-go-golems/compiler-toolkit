@@ -1,0 +1,23 @@
+ccdd0f-j2
+compiled 7200 procedures
+events 1240 failures 0 next undefined
+df6871-j2
+compiled 7200 procedures
+events 1240 failures 0 next undefined
+ee64d4-j2
+compiled 4927 procedures
+1240 2531.1 8388608
+events 1240 failures 0 next undefined
+ee7200-j2
+compiled 4927 procedures
+1240 2531.1 8388608
+events 1240 failures 0 next undefined
+89cd3f-j2
+TABLE | R7RS section | Pass | Fail | Unsupported | Untested | Total |
+TABLE | **Total** | 1240 | 0 | 0 | 0 | 1240 |
+cfea3d-j2
+{"chapter":1,"definitions":107,"selected":37,"passed":37,"programs":19,"ok":19}
+{"chapter":2,"definitions":233,"selected":40,"passed":40,"programs":14,"ok":14}
+{"chapter":3,"definitions":184,"selected":23,"passed":23,"programs":8,"ok":8}
+{"chapter":4,"definitions":268,"selected":84,"passed":84,"programs":6,"ok":6}
+{"chapter":5,"definitions":125,"selected":88,"passed":88,"programs":8,"ok":8}

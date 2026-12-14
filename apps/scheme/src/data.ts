@@ -1,22 +1,43 @@
-import { fail, identifier } from './reader.ts';
+import { materialize, parseNumber } from './numeric-syntax.ts';
+import type { Numeric } from './numeric-syntax.ts';
+import { characterNames } from './values.ts';
+import { fail, identifier, isDot } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
 import type { Expr } from './core.ts';
 
-export function constants() {
+export function constants(derived: (name: string, at: string) => Expr) {
   const texts: string[] = [''];
   function intern(pool: string[], text: string) {
     const i = pool.indexOf(text);
     return i < 0 ? pool.push(text) - 1 : i;
   }
 
-  function literal({ text, at }: Atom): Expr | undefined {
-    if (/^[+-]?\d+$/.test(text)) {
-      const value = Number(text);
-      if ((value | 0) !== value) fail(at, 'integer outside signed 32-bit range');
-      return { kind: 'literal', value, at };
+  let hasReal = false;
+  function numeric(n: Numeric, at: string): Expr {
+    const small = (value: number | boolean): Expr => ({ kind: 'literal', value, at });
+    const op = (name: string, ...args: Expr[]): Expr => ({ kind: 'primitive', name, args, at });
+    return materialize<Expr>(n, {
+      small,
+      real(value) { hasReal = true; return { kind: 'constant', tag: 'real', value, at }; },
+      big: (negative, digits) => op('%big', op('list', small(negative), ...digits.map(small))),
+      parts: (kind, a, b) => op('%' + kind, op('cons', a, b)),
+    });
+  }
+
+  function literal({ text, at, escaped }: Atom): Expr | undefined {
+    if (escaped) return;
+    if (text.startsWith('#\\')) {
+      const name = text.slice(2);
+      const value = [...name].length === 1 ? name.codePointAt(0) :
+        /^x[0-9a-f]+$/i.test(name) ? parseInt(name.slice(1), 16) : characterNames.get(name);
+      if (value === undefined || value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff))
+        fail(at, 'expected a Unicode scalar character');
+      return { kind: 'constant', tag: 'character', value, at };
     }
-    if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text))
-      return { kind: 'constant', tag: 'real', value: Number(text), at };
+    if (/^[+#.0-9-]/.test(text)) {
+      const value = parseNumber(text);
+      if (value !== undefined) return numeric(value, at);
+    }
     if (/^#(t(rue)?|f(alse)?)$/i.test(text)) return { kind: 'literal', value: /^#t/i.test(text), at };
     if (text.startsWith('"')) {
       let s: string;
@@ -31,6 +52,10 @@ export function constants() {
     const { at } = d;
     if ('text' in d)
       return literal(d) ?? { kind: 'constant', tag: 'symbol', value: intern(texts, identifier(d).text), at };
+    if (d.vector) {
+      const items = template({ at, items: d.items }, depth, expand, append);
+      return { kind: 'call', operator: derived('list->' + d.vector, at), args: [items], at };
+    }
     const xs = d.items;
     const head = xs.length && 'text' in xs[0] ? xs[0].text : '';
     if (depth && (head === 'unquote' || head === 'unquote-splicing' || head === 'quasiquote')) {
@@ -42,7 +67,7 @@ export function constants() {
       }
     }
     const visit = (x: Datum) => template(x, depth, expand, append);
-    const dot = xs.findIndex(x => 'text' in x && x.text === '.');
+    const dot = xs.findIndex(isDot);
     if (dot >= 0 && (!dot || dot !== xs.length - 2)) fail(at, 'expected one dotted tail');
     let result: Expr = dot >= 0 ? visit(xs[dot + 1]) : { kind: 'constant', tag: 'empty', value: 0, at };
     for (let i = (dot >= 0 ? dot : xs.length) - 1; i >= 0; --i) {
@@ -55,5 +80,5 @@ export function constants() {
     }
     return result;
   }
-  return { texts, literal, quote: (d: Datum) => template(d, 0), template };
+  return { texts, hasReal: () => hasReal, literal, quote: (d: Datum) => template(d, 0), template };
 }

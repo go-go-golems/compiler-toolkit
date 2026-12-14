@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-sicp.local.ts -> ttmp/2026/12/13/CTK-SICP-001--compile-the-mit-press-sicp-programs-with-ctk-scheme/gate/72-sicp.ts, 73-jvm.ts, 74-chibi.local.ts -> ttmp/2026/12/13/CTK-SCHEME-004--run-the-complete-chibi-r7rs-suite-against-ctk-scheme/gate/74-chibi.ts, 75-scheme-guide.local.ts -> ttmp/2026/12/13/CTK-SCHEME-005--implement-r7rs-small-scheme-through-the-complete-chibi-suite/gate/75-scheme-guide.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-scheme/sicp for ctk-sicp on tree f7a6d34222ad792e (HEAD 0def2c7 + changes): 2 demands, 2 items before listing
+  required    test/apps/scheme                    x64
+  required    typecheck/apps/scheme               x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/scheme)
+submitted r1: test ctk-scheme/sicp: 11 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+[1:00] r1: 1 of 11 items have an outcome; 1 job running, 0 queued, 5 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 1 of 11 items have an outcome; 1 job running, 0 queued, 8 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 1 of 11 items have an outcome; 1 job running, 0 queued, 9 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-scheme/sicp (r1) on tree f7a6d34222ad792e after 3:36: 11 items, 11 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/scheme,typecheck/apps/scheme: part of test's plan
+  (judged by the expectations it was submitted with, config 8858317903eb; this checkout is tree 66979ce29fc4453d)
+pass  test/apps/scheme @x64                laptop    checks-off 74, checks-on 74
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+exit=0

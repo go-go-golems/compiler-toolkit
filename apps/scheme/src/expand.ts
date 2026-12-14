@@ -1,17 +1,21 @@
+import { continuations } from './continuations.ts';
+import { limbs, wide } from './integers.ts';
+import { rewrite } from './derived.ts';
+import { rules } from './syntax.ts';
 import { fail, identifier, list, read } from './reader.ts';
 import type { Atom, Datum } from './reader.ts';
-import { library } from './library.ts';
+import { library, indexArithmetic, numberPrinter } from './library.ts';
 import { constants } from './data.ts';
 import { primitives } from './core.ts';
 import type { Binding, Core, Expr, Initializer, Procedure } from './core.ts';
 
-type Entry = { kind: 'keyword' | 'primitive' | 'library'; name: string }
+type Entry = { kind: 'machine'; name: string } | { kind: 'keyword' | 'primitive' | 'library'; name: string }
   | { kind: 'variable'; binding: Binding }
-  | { kind: 'macro'; expand: (operands: Datum[], at: string) => Datum };
+  | { kind: 'macro'; expand: (operands: Datum[], at: string, useSite: Scope) => Datum };
 type Scope = Map<string, Entry>;
-const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'syntax-rules'];
+const keywords = ['quasiquote', 'unquote', 'unquote-splicing', 'delay', 'delay-force', 'eval', 'environment', 'null-environment', 'when', 'unless', 'cons-stream', 'quote', 'cond', 'else', '=>', 'and', 'or', 'letrec', 'if', 'begin', 'lambda', 'let', 'let*', 'letrec*', 'set!', 'define', 'define-syntax', 'let-syntax', 'letrec-syntax', 'syntax-rules'];
 
-const minimum = new Map([['string-append', 0], ['apply', 2], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0], ['error', 1],
+const minimum = new Map([['string-append', 0], ['apply', 1], ['+', 0], ['*', 0], ['-', 1], ['/', 1], ['list', 0],
   ['min', 1], ['max', 1], ['=', 2], ['<', 2], ['<=', 2], ['>', 2], ['>=', 2]]);
 
 function arity(args: unknown[], n: number, at: string, name: string) {
@@ -19,20 +23,29 @@ function arity(args: unknown[], n: number, at: string, name: string) {
 }
 
 /** Names are resolved before any primitive, cell or tail call is lowered. */
-export function expand(forms: Datum[]): Core {
+export function expand(forms: Datum[], modules: ReadonlyMap<string, string> = new Map()): Core {
   const base: Scope = new Map();
   for (const name of keywords) base.set(name, { kind: 'keyword', name });
-  for (const name of primitives.keys()) base.set(name, { kind: 'primitive', name });
-  for (const name of library.keys()) if (!name.startsWith('#')) base.set(name, { kind: 'library', name });
-  const data = constants();
+  for (const name of primitives.keys()) if (!name.startsWith('%')) base.set(name, { kind: 'primitive', name });
+  for (const name of library.keys()) if (!name.startsWith('#') && !name.startsWith('%')) base.set(name, { kind: 'library', name });
+  const data = constants(derived);
   const requested = new Map<string, Binding>();
   const procedures: Procedure[] = [], bindings: Binding[] = [];
   const active: Procedure[] = [];
+  const usedPrimitives = new Set<string>();
   const primitiveCode = new Map<string, number>();
   const introduced: Scope = new Map();
   let generation = 0;
 
-  const lookup = (env: Scope, id: Atom) => env.get(id.key) ?? introduced.get(id.key);
+  // A macro may introduce a definition before the scan reaches a sibling
+  // it refers to. Follow the definition scope when the reference is used.
+  const origins = new Map<string, { scope: Scope; id: Atom }>();
+  function lookup(env: Scope, id: Atom): Entry | undefined {
+    const local = env.get(id.key) ?? introduced.get(id.key);
+    if (local) return local;
+    const origin = origins.get(id.key);
+    return origin && lookup(origin.scope, origin.id);
+  }
   function head(env: Scope, d: Datum | undefined) {
     return d && 'text' in d ? lookup(env, d) : undefined;
   }
@@ -65,33 +78,19 @@ export function expand(forms: Datum[]): Core {
     });
   }
 
-  // One flat positional rule. Pattern syntax retains the caller's keys. Each
-  // invocation introduces fresh keys for the template and remembers their
-  // definition-site entries, overridden by binders with the same fresh key.
-  function transformer(d: Datum, env: Scope): Entry {
+  // Keep the lexical scope itself so recursive syntax and later definitions
+  // in the same body are visible when the transformer is invoked.
+  function transformer(d: Datum, definition: Scope): Entry {
     const spec = list(d);
-    if (spec.length !== 3 || !key(env, spec[0], 'syntax-rules') || list(spec[1]).length)
-      fail(d.at, 'expected one syntax-rules clause with no literals');
-    const rule = list(spec[2]);
-    arity(rule, 2, d.at, 'syntax rule');
-    const pattern = list(rule[0]);
-    if (!pattern.length) fail(d.at, 'expected a macro pattern');
-    identifier(pattern[0]);
-    const vars = names(pattern.slice(1));
-    const definition = new Map(env);
-    return { kind: 'macro', expand(args, at) {
-      arity(args, vars.length, at, 'macro');
-      const actuals = new Map(vars.map((id, i) => [id.key, args[i]]));
+    if (!key(definition, spec[0], 'syntax-rules')) fail(d.at, 'expected syntax-rules');
+    const apply = rules(spec);
+    return { kind: 'macro', expand(args, at, useSite) {
       const prefix = ++generation + ':';
-      function substitute(t: Datum): Datum {
-        if ('items' in t) return { items: t.items.map(substitute), at };
-        const arg = actuals.get(t.key);
-        if (arg) return arg;
-        const key = prefix + t.key, entry = lookup(definition, t);
-        if (entry) introduced.set(key, entry);
+      return apply(args, at, (a, b) => a.text === b.text && lookup(definition, a) === lookup(useSite, b), t => {
+        const key = prefix + t.key;
+        origins.set(key, { scope: definition, id: t });
         return { text: t.text, key, at };
-      }
-      return substitute(rule[1]);
+      });
     }};
   }
 
@@ -125,13 +124,14 @@ export function expand(forms: Datum[]): Core {
     return { kind: 'get', binding: use(requested.get(name)!), at };
   }
 
-  function delay(d: Datum, env: Scope): Expr {
+  function delay(d: Datum, env: Scope, chain = false): Expr {
     const at = d.at;
     const thunk = procedure('delay', at, [], env, inner => expression(d, inner));
-    return { kind: 'call', operator: derived('#promise', at), args: [thunk], at };
+    return { kind: 'call', operator: derived(chain ? '#delay-force' : '#promise', at), args: [thunk], at };
   }
 
   function primitiveValue(name: string, at: string): Expr {
+    usedPrimitives.add(name);
     if (library.has('#' + name)) return derived('#' + name, at);
     const known = primitiveCode.get(name);
     if (known !== undefined) return { kind: 'lambda', code: known, at };
@@ -155,13 +155,25 @@ export function expand(forms: Datum[]): Core {
     const env = new Map(outer);
     const definitions: { id: Atom; parts: Datum[]; binding: Binding }[] = [];
     const seen = new Set<string>();
+    ds = ds.slice();
     let i = 0;
-    for (; i < ds.length; i++) {
+    while (i < ds.length) {
       const d = ds[i];
       if (!('items' in d)) break;
+      if (d.vector) break;
       const [op, target, ...rest] = d.items;
+      const entry = head(env, op);
+      if (entry?.kind === 'macro') {
+        ds[i] = entry.expand(d.items.slice(1), d.at, env);
+        continue;
+      }
+      if (key(env, op, 'begin')) {
+        ds.splice(i, 1, ...d.items.slice(1));
+        continue;
+      }
       const syntax = key(env, op, 'define-syntax');
       if (!syntax && !key(env, op, 'define')) break;
+      i++;
       if (!target || !rest.length) fail(d.at, 'incomplete definition');
       const parts = 'items' in target ? target.items : [target];
       if (!parts.length) fail(d.at, 'missing definition name');
@@ -180,7 +192,12 @@ export function expand(forms: Datum[]): Core {
       arity(rest, 1, id.at, 'define');
       return { binding, value: expression(rest[0], env) };
     });
-    const result = sequence(ds.slice(i), env, at);
+    const rest = ds.slice(i);
+    // A program may interleave expressions and groups of definitions.
+    const split = active.length ? -1 : rest.findIndex((d, j) => j > 0 && 'items' in d && !d.vector &&
+      ['begin', 'define', 'define-syntax', 'define-record-type', 'define-values'].some(k => head(env, d.items[0]) === base.get(k)));
+    const result: Expr = split < 0 ? sequence(rest, env, at) : { kind: 'begin', at,
+      items: [sequence(rest.slice(0, split), env, at), body(rest.slice(split), env, at)] };
     return inits.length ? { kind: 'let', recursive: true, inits, body: result, at } : result;
   }
 
@@ -239,6 +256,36 @@ export function expand(forms: Datum[]): Core {
       body: { kind: 'if', test: ref, yes, no: kind === 'and' ? ref : next, at } };
   }
 
+  // Quoted eval operands are compiled with a fresh lexical scope but
+  // share this module's code table, arena and procedure representation.
+  function evaluation(args: Datum[], env: Scope, at: string): Expr {
+    arity(args, 2, at, 'eval');
+    const quoted = list(args[0]), [op, ...specs] = list(args[1]);
+    if (!key(env, quoted[0], 'quote') || quoted.length !== 2) fail(at, 'expected a quoted eval operand');
+    const scope: Scope = new Map();
+    const syntax = () => {
+      for (const [id, entry] of base)
+        if (entry.kind === 'keyword' || entry.kind === 'macro') scope.set(id, entry);
+    };
+    if (key(env, op, 'null-environment')) {
+      if (specs.length !== 1 || !('text' in specs[0]) || specs[0].text !== '5') fail(at, 'expected version 5');
+      syntax();
+    } else if (key(env, op, 'environment')) {
+      for (const spec of specs) {
+        const [quote, module] = list(spec);
+        if (!key(env, quote, 'quote')) fail(at, 'expected a quoted library name');
+        const name = list(module).map(id => identifier(id).text).join(' ');
+        if (name === 'scheme base') {
+          syntax();
+          for (const [id, entry] of base) if (!inexact.has(id) && !extensionNames.has(id)) scope.set(id, entry);
+        } else if (name === 'scheme inexact') {
+          for (const id of inexact) scope.set(id, base.get(id)!);
+        } else fail(at, 'unsupported evaluation environment ' + name);
+      }
+    } else fail(at, 'expected an evaluation environment');
+    return expression(quoted[1], scope);
+  }
+
   function expression(d: Datum, env: Scope): Expr {
     const { at } = d;
     if ('text' in d) {
@@ -247,23 +294,38 @@ export function expand(forms: Datum[]): Core {
       const entry = lookup(env, identifier(d));
       if (entry?.kind === 'library') return derived(entry.name, at);
       if (entry?.kind === 'variable') return { kind: 'get', binding: use(entry.binding), at };
-      if (entry?.kind === 'primitive') return primitiveValue(entry.name, at);
+      if (entry?.kind === 'primitive' && wide.has(entry.name) && !library.has('#' + entry.name))
+        return derived('%wide-' + entry.name, at);
+      if (entry?.kind === 'primitive' || entry?.kind === 'machine') return primitiveValue(entry.name, at);
       return fail(at, (entry ? 'expected a value, found ' : 'unbound identifier ') + d.text);
     }
+    if (d.vector) return data.quote(d);
     const [operator, ...args] = d.items;
     if (!operator) fail(at, 'empty application');
     const entry = head(env, operator);
-    if (entry?.kind === 'macro') return expression(entry.expand(args, at), env);
-    if (entry?.kind === 'primitive') {
+    if (entry?.kind === 'macro') return expression(entry.expand(args, at, env), env);
+    if (entry?.kind === 'primitive' || entry?.kind === 'machine') {
+      usedPrimitives.add(entry.name);
       const min = minimum.get(entry.name);
       if (min === undefined) arity(args, primitives.get(entry.name)!, at, entry.name);
       else if (args.length < min) fail(at, entry.name + ' expects at least ' + min + ' operands');
+      if (entry.kind === 'primitive' && wide.has(entry.name)) {
+        const operands = args.map(a => expression(a, env));
+        if (operands.length === 1 && (entry.name === '-' || entry.name === '/'))
+          operands.unshift({ kind: 'literal', value: entry.name === '-' ? 0 : 1, at });
+        const proc = operands.length === primitives.get(entry.name) ? '%wide-' + entry.name : '#' + entry.name;
+        const small = operands.length === 2 && ['+', '-', '*', '/', '=', '<', '<=', '>', '>='].includes(entry.name)
+          ? entry.name : undefined;
+        return { kind: 'call', operator: derived(proc, at), args: operands, small, at };
+      }
       if (entry.name === 'apply') {
+        if (args.length === 1) return { kind: 'call', operator: derived('%missing-list', at),
+          args: [expression(args[0], env)], at };
         const actuals = args.slice(1).map(d => expression(d, env));
         // The called procedure can mutate its rest binding. Never expose
         // the caller's list spine as a fresh rest list.
         const tail = actuals.pop()!;
-        actuals.push({ kind: 'call', operator: derived('list-copy', at), args: [tail], at });
+        actuals.push({ kind: 'call', operator: derived('%apply-tail', at), args: [tail], at });
         return { kind: 'call', spread: true, operator: expression(args[0], env), args: actuals, at };
       }
       return { kind: 'primitive', name: entry.name, args: args.map(a => expression(a, env)), at };
@@ -271,7 +333,18 @@ export function expand(forms: Datum[]): Core {
     if (entry?.kind !== 'keyword')
       return { kind: 'call', operator: expression(operator, env), args: args.map(a => expression(a, env)), at };
     switch (entry.name) {
-      case 'delay': arity(args, 1, at, 'delay'); return delay(args[0], env);
+      case 'let-syntax': case 'letrec-syntax': {
+        if (!args.length) fail(at, 'expected syntax bindings');
+        const inner = new Map(env);
+        for (const pair of list(args[0])) {
+          const spec = list(pair);
+          arity(spec, 2, pair.at, 'syntax binding');
+          inner.set(identifier(spec[0]).key, transformer(spec[1], entry.name === 'let-syntax' ? env : inner));
+        }
+        return body(args.slice(1), inner, at);
+      }
+      case 'delay': case 'delay-force':
+        arity(args, 1, at, entry.name); return delay(args[0], env, entry.name === 'delay-force');
       case 'cons-stream':
         arity(args, 2, at, 'cons-stream');
         return { kind: 'primitive', name: 'cons', args: [expression(args[0], env), delay(args[1], env)], at };
@@ -280,6 +353,13 @@ export function expand(forms: Datum[]): Core {
         return data.template(args[0], 1, d => expression(d, env), loc => derived('append', loc));
       case 'quote': arity(args, 1, at, 'quote'); return data.quote(args[0]);
       case 'and': case 'or': case 'cond': return conditional(entry.name, args, env, at);
+      case 'eval': return evaluation(args, env, at);
+      case 'when': case 'unless': {
+        const test = expression(args[0], env), effect = sequence(args.slice(1), env, at);
+        const nothing: Expr = { kind: 'literal', value: false, at };
+        return entry.name === 'when' ? { kind: 'if', test, yes: effect, no: nothing, at }
+          : { kind: 'if', test, yes: nothing, no: effect, at };
+      }
       case 'if':
         if (args.length === 2) args.push({ at, text: '#f', key: '#f' });
         arity(args, 3, at, 'if');
@@ -300,24 +380,68 @@ export function expand(forms: Datum[]): Core {
     }
   }
 
-  let input = forms;
-  if (forms[0] && 'items' in forms[0] && 'text' in (forms[0].items[0] ?? {}) &&
-      (forms[0].items[0] as Atom).text === 'import') {
-    const imports = forms[0].items.slice(1);
-    arity(imports, 1, forms[0].at, 'import');
-    const library = list(imports[0]).map(id => identifier(id).text);
-    if (library.join(' ') !== 'scheme base') fail(imports[0].at, 'expected (scheme base)');
-    input = forms.slice(1);
+  // Derived syntax shares the same lexical-key discipline as syntax-rules.
+  for (const name of ['case', 'do', 'case-lambda', 'let-values', 'let*-values', 'define-values', 'define-record-type', 'parameterize', 'guard']) {
+    base.set(name, { kind: 'macro', expand(args, at, scope) {
+      const prefix = ++generation + ':';
+      return rewrite(name, args, at, text => {
+        const k = prefix + text;
+        const entry = base.get(text);
+        if (entry) introduced.set(k, entry);
+        else if (text.startsWith('%') && library.has(text)) introduced.set(k, { kind: 'library', name: text });
+        else if (text.startsWith('%') && primitives.has(text)) introduced.set(k, { kind: 'primitive', name: text });
+        return { at, text, key: k };
+      }, (d, keyword) => key(scope, d, keyword));
+    }});
   }
+
+  const inexact = new Set(['acos', 'asin', 'atan', 'cos', 'exp', 'finite?', 'infinite?', 'log', 'nan?', 'sin', 'sqrt', 'tan']);
+  const extensionNames = new Set(['eval', 'environment', 'null-environment', 'observe!', 'observe-condition!',
+    'make-polar', 'make-rectangular', 'real-part', 'imag-part', 'angle', 'magnitude', 'read', 'write', 'display']);
+  const standard = new Set(['base', 'char', 'lazy', 'inexact', 'complex', 'time', 'file', 'read', 'write',
+    'eval', 'process-context', 'case-lambda', 'r5rs', 'cxr']);
+  const prelude: Datum[] = [];
+  const imported = new Set<string>();
+  function imports(ds: Datum[]) {
+    const first = ds[0];
+    if (!first || !('items' in first) || headName(first.items[0]) !== 'import') return ds;
+    for (const spec of first.items.slice(1)) {
+      const module = list(spec).map(id => identifier(id).text).join(' ');
+      if (imported.has(module)) continue;
+      imported.add(module);
+      if (module === 'ctk observe') {
+        base.set('observe!', { kind: 'primitive', name: '%observe' });
+        base.set('observe-condition!', { kind: 'primitive', name: '%observe-condition' });
+      } else if (modules.has(module)) prelude.push(...imports(read(modules.get(module)!, module)));
+      else if (!module.startsWith('scheme ') || !standard.has(module.slice(7)))
+        fail(spec.at, 'expected (scheme base) or another supported library');
+    }
+    return ds.slice(1);
+  }
+  function headName(d: Datum | undefined) { return d && 'text' in d ? d.text : ''; }
+  const formsAfterImports = imports(forms);
+  const input = [...prelude, ...formsAfterImports];
   const at = forms[0]?.at ?? '<input>:1:1';
   const result = body(input, base, at);
+  // A closed program with no source of inexact values can format integer
+  // labels on freestanding targets without importing a decimal printer.
+  const producesReal = new Set(['inexact', 'sqrt', 'angle', 'magnitude', 'make-polar', 'log', 'atan',
+    'exp', 'sin', 'cos', 'tan', 'acos', 'asin', 'read', 'eval', 'string->number', 'current-second']);
+  const mayFloat = data.hasReal() || [...requested.keys(), ...usedPrimitives].some(name =>
+    producesReal.has(name.replace(/^%wide-/, '')));
   const inits: Initializer[] = [];
   // Expansion of a requested procedure may request others, including itself.
+  const internal = new Map(base);
+  for (const name of library.keys()) if (name.startsWith('%')) internal.set(name, { kind: 'library', name });
+  for (const name of primitives.keys()) if (name.startsWith('%')) internal.set(name, { kind: 'primitive', name });
+  const machine = new Map(internal);
+  for (const name of wide.keys()) machine.set(name, { kind: 'machine', name });
   for (const [name, binding] of requested) {
-    const value = expression(read(library.get(name)!, 'scheme/base/' + name)[0], base);
+    const source = name === 'number->string' ? numberPrinter(mayFloat) : library.get(name)!;
+    const value = expression(read(source, 'scheme/base/' + name)[0], limbs.has(name) || indexArithmetic.has(name) ? machine : internal);
     if (value.kind === 'lambda') procedures[value.code].name = name;
     inits.push({ binding, value });
   }
   const main: Expr = inits.length ? { kind: 'let', recursive: true, inits, body: result, at } : result;
-  return { main, procedures, bindings, texts: data.texts };
+  return continuations({ main, procedures, bindings, usedPrimitives, texts: data.texts });
 }

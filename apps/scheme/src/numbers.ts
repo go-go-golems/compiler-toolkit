@@ -1,6 +1,7 @@
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { MidControl } from '@go-go-golems/ctk-mid';
 import type { ProgramBuilder } from '@go-go-golems/ctk-mid';
+import { math } from './math.ts';
 import { FALSE, REAL, TRUE, WORD, word } from './values.ts';
 
 const comparisons = new Map([['=', 'eq'], ['<', 'lt'], ['<=', 'le'], ['>', 'gt'], ['>=', 'ge']]);
@@ -52,13 +53,18 @@ export function numbers(p: ProgramBuilder, alloc: number) {
     const unbox = (v: V) => b['f64.load'](b['i32.wrap_i64'](b['i64.sub'](v, w(REAL))), word(0));
     const integer = (v: V) => b['i64.shr_s'](v, w(2n));
 
+    if (name === 'exact?' || name === 'inexact?') {
+      c.ret(bool(name === 'exact?' ? exact(x) : real(x)));
+      return;
+    }
     if (name === 'integer?') {
       const test = c.label('real');
       c.branchOut(real(x), test);
       c.ret(bool(exact(x)));
       c.bind(test);
       const z = unbox(x);
-      c.ret(bool(b['f64.eq'](z, b['f64.trunc'](z))));
+      c.ret(bool(b['i32.and'](b['f64.eq'](z, b['f64.trunc'](z)),
+        b['f64.eq'](b['f64.sub'](z, z), b['f64.const'](0n)))));
       return;
     }
     if (name === 'eqv?') {
@@ -74,8 +80,8 @@ export function numbers(p: ProgramBuilder, alloc: number) {
     const require = (test: V) => c.branchOut(b['i32.eqz'](test), invalid);
     function checked(v: V) {
       // Products of two signed 32-bit inputs are exact in i64.
-      require(b['i64.eq'](v, b['i64.extend_i32_s'](b['i32.wrap_i64'](v))));
-      c.ret(b['i64.shl'](v, w(2n)));
+      const fits = b['i64.eq'](v, b['i64.extend_i32_s'](b['i32.wrap_i64'](v)));
+      c.ret(b.select(b['i64.shl'](v, w(2n)), w(FALSE), fits));
     }
     function asReal(v: V): V {
       const join = c.label('double', ['f64']);
@@ -87,7 +93,8 @@ export function numbers(p: ProgramBuilder, alloc: number) {
 
     const op = comparisons.get(name);
     if (name === 'quotient' || name === 'remainder' || name === 'modulo') {
-      require(b['i32.and'](exact(x), exact(y!)));
+      const mixed = c.label('mixed');
+      c.branchOut(b['i32.eqz'](b['i32.and'](exact(x), exact(y!))), mixed);
       const a = integer(x), d = integer(y!);
       if (name === 'quotient') checked(b['i64.div_s'](a, d));
       else {
@@ -100,6 +107,17 @@ export function numbers(p: ProgramBuilder, alloc: number) {
         }
         checked(r);
       }
+      c.bind(mixed);
+      const u = asReal(x), v = asReal(y!);
+      const q = b[name === 'modulo' ? 'f64.floor' : 'f64.trunc'](b['f64.div'](u, v));
+      c.ret(box(b, alloc, name === 'quotient' ? q : b['f64.sub'](u, b['f64.mul'](q, v))));
+    } else if (name.startsWith('%') && math.has(name.slice(1))) {
+      const args = y ? [asReal(x), asReal(y)] : [asReal(x)];
+      c.ret(box(b, alloc, b.call(...args, { func: p.index(name.slice(1)), ty: 'f64' })));
+    } else if (name === '%digit-int') {
+      checked(b['i64.extend_i32_s'](b['i32.trunc_f64_s'](asReal(x))));
+    } else if (name === 'inexact') {
+      c.ret(box(b, alloc, asReal(x)));
     } else if (!y) {
       if (name !== 'sqrt') {
         const convert = c.label('convert');
@@ -119,7 +137,10 @@ export function numbers(p: ProgramBuilder, alloc: number) {
       else {
         const a = integer(x), d = integer(y);
         if (name === '/') {
-          c.branchOut(b['i64.ne'](b['i64.rem_s'](a, d), w(0n)), mixed);
+          const integral = c.label('integral');
+          c.branchOut(b['i64.eqz'](b['i64.rem_s'](a, d)), integral);
+          c.ret(w(FALSE));
+          c.bind(integral);
           checked(b['i64.div_s'](a, d));
         } else checked(b['i64.' + binary.get(name)](a, d));
       }

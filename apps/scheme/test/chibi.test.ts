@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cases, fixture } from './chibi/cases.ts';
+import { verifyWholeFile } from './chibi/whole.ts';
 import { survey } from './chibi/survey.ts';
 
 const corpus = cases();
@@ -9,7 +10,12 @@ const baseline = new Map(rows.map(([id, , status]) => [id, status]));
 
 test('Chibi baseline accounts for every reference event in order', () => {
   assert.equal(baseline.size, corpus.length);
+  for (const [id, status] of baseline) assert.equal(status, 'pass', id);
   assert.deepEqual(rows.map(([id, group]) => [id, group]), corpus.map(c => [c.id, c.section.split(' ')[0]]));
+});
+
+test('Chibi runs the entire pinned program with every observation in order', () => {
+  console.log(verifyWholeFile());
 });
 
 test('Chibi retains the former 27 literal checks, indexed by outer form', () => {
@@ -45,6 +51,8 @@ test('Chibi permits inexact roundoff only when expected', () => {
   assert.equal(check('1.0', '2'), 'fail');
   assert.equal(check('1', '1.0'), 'fail');
   assert.equal(check('1.0', '1'), 'pass');
+  assert.equal(check('(1)', '(list 1.0)'), 'fail');
+  assert.equal(check('(1.0)', '(list 1.0)'), 'pass');
 });
 
 test('Chibi distinguishes a quoted symbol from a string', () => {
@@ -76,3 +84,11 @@ for (const section of new Set(corpus.map(c => c.section))) {
     assert.deepEqual(changes, [], 'Review changed Chibi outcomes and update coverage.tsv\n' + changes.join('\n'));
   });
 }
+
+test('each generated numeric observation is checked against its own reference', () => {
+  const [a, b] = corpus.filter(c => c.id.startsWith('2342.'));
+  assert.equal(survey(a).status, 'pass');
+  assert.equal(survey(b).status, 'pass');
+  assert.equal(survey({ ...b, expected: '#f' }).status, 'fail');
+  assert.equal(survey({ ...b, id: '2342.3' }).status, 'fail');
+});

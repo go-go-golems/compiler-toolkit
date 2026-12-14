@@ -1,7 +1,7 @@
 ---
 Title: Native Elixir compilation
 Ticket: CTK-ELIXIR-002
-Status: active
+Status: complete
 Topics:
     - backend
     - testing
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Compile the executable Elixir subset to native code through Mid with exact terms, bounded tail-call stack use and precise roots."
-LastUpdated: 2026-12-13T10:32:25.152167849-05:00
-WhatFor: "Compile the executable Elixir subset to native code through Mid with exact terms, bounded tail-call stack use and precise roots."
-WhenToUse: "Take the reference cases from 08, Mid artifact from 07 and the runtime decision from 09. Start with a direct call and the guarded list sum."
+Summary: Compile the executable Elixir subset to native code through Mid with exact terms, bounded tail-call stack use and precise roots.
+LastUpdated: 2026-12-13T21:20:26.208555332-05:00
+WhatFor: Compile the executable Elixir subset to native code through Mid with exact terms, bounded tail-call stack use and precise roots.
+WhenToUse: Take the reference cases from 08, Mid artifact from 07 and the runtime decision from 09. Start with a direct call and the guarded list sum.
 ---
 
 # Native Elixir compilation

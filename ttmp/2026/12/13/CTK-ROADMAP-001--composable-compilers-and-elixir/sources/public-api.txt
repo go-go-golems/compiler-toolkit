@@ -1,0 +1,36 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-emission.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-001--javascript-frontend-and-host-execution/gate/54-emission.ts, 55-flow.local.ts -> ttmp/2026/12/13/CTK-JS-RESTRUCTURE-002--javascript-optimization-and-lowering/gate/55-flow.ts, 56-definitions.local.ts -> ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate/56-definitions.ts, 60-inputs.ts, 61-program.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/61-program.ts, 62-hosts.local.ts -> ttmp/2026/12/13/CTK-MID-001--mid-program-construction-and-execution/gate/62-hosts.ts, 62-rtq.local.ts -> ttmp/2026/12/13/CTK-RTQ-001--runtime-language-separation/gate/62-rtq.ts, 73-jvm.ts, 90-events.ts (6 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-refactor/landing-notes for ctk-landing-notes on tree 7ab023d98d833f0e (HEAD 66c4e31 + changes): 8 demands, 8 items before listing
+  required    test/packages/toolkit               x64
+  required    test/apps/workbench                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/tools/gate                x64
+  required    definitions/dist                    x64
+  required    definitions/quickjs                 x64
+  required    task/program-c                      x64
+  --suites leaves out qjs/corpus, test/apps/c, test/apps/common-lisp, test/apps/elixir, test/apps/gb, test/apps/js, and 15 more: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-refactor/landing-notes: 60 items, expected about 6 min (configured times: no run of these suites measured yet)
+  listed 3 of 3 suites' items on laptop in 0.7 s
+[1:00] r1: 0 of 60 items have an outcome; 2 jobs running, 6 queued, 22 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 0 of 60 items have an outcome; 2 jobs running, 6 queued, 30 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 0 of 60 items have an outcome; 2 jobs running, 6 queued, 36 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 29 of 60 items have an outcome; 2 jobs running, 5 queued, 8 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[5:00] r1: 30 of 60 items have an outcome; 2 jobs running, 4 queued, 10 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet)
+[6:00] r1: 31 of 60 items have an outcome; 2 jobs running, 3 queued, 10 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[7:00] r1: 31 of 60 items have an outcome; 2 jobs running, 3 queued, 10 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[8:00] r1: 48 of 60 items have an outcome; 1 job running, 0 queued, 10 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[9:00] r1: 48 of 60 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-refactor/landing-notes (r1) on tree 7ab023d98d833f0e after 9:41: 60 items, 60 run, 0 shared, 0 already proven
+  narrowed to --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate: part of test's plan
+  (judged by the expectations it was submitted with, config 4d9fa579286a; this checkout is tree 3bec330603ef5f2e)
+pass  test/packages/toolkit @x64           laptop    checks-off 73, checks-on 73
+pass  test/apps/workbench @x64             laptop    checks-off 44, checks-on 44
+pass  test/tools/gate @x64                 laptop    checks-off 285 (5 skipped)
+pass  typecheck/packages/toolkit @x64      laptop    ok 1
+pass  typecheck/tools/gate @x64            laptop    ok 1
+pass  definitions/dist @x64                laptop    ok 1
+pass  definitions/quickjs @x64             laptop    ok 1
+pass  task/program-c @x64                  laptop    checks-off 38, checks-on 38
+exit=0

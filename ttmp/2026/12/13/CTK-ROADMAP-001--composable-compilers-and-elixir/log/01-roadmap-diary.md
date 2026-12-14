@@ -660,3 +660,51 @@ Review the source paths in sources/integration-review.md. Cross-check the numeri
 Ran `npm run -s gate -- test --here --base 1aa481b --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench` and `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 1aa481b --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate` in tmux. These requests are independent of the 220-item x64 run. `npm run -s gate -- checkpoint --base 1aa481b --suites test/apps/js --arch x64 --no-supersede --detach` submitted r5572. A ticket-only override projects the observed throughput of 139 completed items over 120 minutes onto the current suite. The scheduler accepted it and the link was removed. The wait client runs in tmux ctk-r5572.
 
 The first `docmgr doctor --ticket CTK-ROADMAP-001` reported `missing_related_file — related file not found: repo://apps/js/src/whole.ts`. Updated seven document relations across five designs to the actual linking, specialization, inline cache and runtime files. Preserved the historical descriptions. `git diff --cached --check` flagged `sources/integration-review.md:45: new blank line at EOF.` Trimmed it and repeated the check. The remote JS request was listed with 220 items on tree 18d8309cdfd4de0f.
+
+## Step 15. Reconcile the two integrated checks with earlier remote checkpoints
+
+The final scoped checks were run on the merged implementation. Preserve the two older x64 timeouts alongside two independent remote checkpoints and keep the narrower merged-tree rerun identifiable.
+
+### Prompt Context
+
+Complete consolidation. The JS suite is also running independently on uu with the ticket timeout.
+
+### What I did
+
+Recorded the two local receipts, copied r5162 and r5385 into the parent, renamed the r5175 and r5182 receipts to keep the original worktree files intact, and closed the five remaining implementation tickets with the measured handoffs.
+
+### Why
+
+These requests cover different source trees. A successful suite inside a failed request is useful evidence for the covered change. The request retains its failure.
+
+### What worked
+
+The handoff run finished 73 of 73 after 34:50. The public API selection finished 60 of 60 including the distribution and QuickJS probes. r5162 passed 656 of 656. The r5385 results include successful JS tests across both hosts.
+
+### What didn't work
+
+`npm run -s gate -- wait r5385` reported `FAIL  checkpoint ctk-refactor/11-coverage (r5385)`. Failing suites were test/apps/c, jvm/jtreg and jvm/openjdk on x64. The JS link and RTQ source and collector jobs needed the scheduler's second attempt on the local handoff run.
+
+### What I learned
+
+The merged JS path now calls ctk-run/instance. Its intact client behavior therefore needs fresh evidence even with earlier JS suites passing.
+
+### What was tricky to build
+
+A count of completed gate items is different from the number of Node test cases inside a job. The handoff selection has 73 items, including a single job covering 68 collector tests per mode.
+
+### What warrants a second pair of eyes
+
+Review the timeout history and the remaining r5572 request. Earlier r5385 is a useful two-host comparison before native Elixir moved the JS host.
+
+### What should be done in the future
+
+Track r5544 for the separate C and JVM repairs and r5572 for the full x64 JS request.
+
+### Code review instructions
+
+Read sources/handoffs.txt and sources/public-api.txt before comparing the earlier remote summaries. The coverage inventory in 8f35828 explains the difference between paths and executed Test262 observations.
+
+### Technical details
+
+`npm run -s gate -- test --here --base 1aa481b --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench` and `npm run -s gate -- test --here --base 1aa481b --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate`. The JS results in r5385 include all 17 benchmark and 11 program comparisons in each listed mode.

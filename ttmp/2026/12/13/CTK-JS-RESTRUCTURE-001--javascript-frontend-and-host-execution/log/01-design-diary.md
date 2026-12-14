@@ -238,3 +238,51 @@ No production number analysis changed. The extra six cases bring the ticket suit
 ### Cross-host and CI follow-up
 
 The worktree repair is `b3b68fe`. The [test request](../sources/js-front-test.txt) r4990 finished with 35,871 passing items, 5,892 allowed known failures and four failures in numbers-types.test.ts on the older snapshot. The previous checkpoint r5002 had the same four failures. GitHub's test jobs on #92 through #94 all identified the same two stale assertions. The isolated local correction for #92, `e4b7000`, includes the assertion changes and the Elixir review repair. Its focused run passed. A merge-tree calculation against both published downstream heads reported no conflicts. Publishing and remote validation remain separate.
+
+## Step 6. Check emission and host behavior after the shared host migration
+
+The implementation is merged. This entry records the final scoped review on the integrated code at 5490a1b and distinguishes the older distributed results.
+
+### Prompt Context
+
+Complete consolidation and keep the implementation record with the ticket.
+
+### What I did
+
+Trace the two inputs to Program and the browser entry, then review the session probe. The JS host moved to ctk-run/instance after the previous two-host check.
+
+### Why
+
+Confirm that the boundary still works after the native instance and tail-transfer work.
+
+### What worked
+
+js/emission passed 32 cases per mode. The JS program and session suites passed 35 and two per mode. JS and workbench typechecking succeeded.
+
+### What didn't work
+
+The first job limit interrupted js/link, rtq/sources and rtq/collector. The scheduler retried all three successfully. The separate r5385 checkpoint failed in test/apps/c, jvm/jtreg and jvm/openjdk. Its JS rows are individually green.
+
+### What I learned
+
+Separate suites report separate observations. The earlier two-host JS receipts predate the host move.
+
+### What was tricky to build
+
+An old timeout does not establish a failure of any individual outstanding case. r5572 tracks the full x64 JS suite on the merged implementation.
+
+### What warrants a second pair of eyes
+
+Check module identity and source offsets on a second module. Compare observable behavior to the host when changing bytecode generation.
+
+### What should be done in the future
+
+Record the outstanding distributed outcomes in CTK-ROADMAP-001.
+
+### Code review instructions
+
+Read the integration review at commit 0c16328 alongside the new handoffs.txt and public-api.txt receipts in the roadmap sources.
+
+### Technical details
+
+Local test requests with base 1aa481b passed 73/73 on dc4eb52a2fdb24f4 and 60/60 on 7ab023d98d833f0e. The parent diary records both selections.

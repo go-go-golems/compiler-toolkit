@@ -19,6 +19,7 @@ test('Chibi retains the former 27 literal checks, indexed by outer form', () => 
 
 test('Chibi captures the inline assertion but excludes the commented examples', () => {
   assert.ok(baseline.has('345.1'));
+  assert.ok(corpus.find(c => c.id === '2465.1')!.program.startsWith('(test #f (string->number'));
   assert.ok(!baseline.has('604.1') && !baseline.has('613.1'));
 });
 

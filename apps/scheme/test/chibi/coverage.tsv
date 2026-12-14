@@ -1203,7 +1203,7 @@ id	section	status	detail
 2459.2	6.13	unsupported	expected an identifier
 2460.1	6.13	unsupported	expected an identifier
 2460.2	6.13	unsupported	expected an identifier
-2465.1	6.13	unsupported	expected an identifier
+2465.1	6.13	unsupported	unbound identifier string->number
 2484.1	6.13	unsupported	expected an identifier
 2484.2	6.13	unsupported	expected an identifier
 2485.1	6.13	unsupported	expected an identifier

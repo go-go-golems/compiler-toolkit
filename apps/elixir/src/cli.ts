@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { compile, decode, encode } from './index.ts';
+import { decode, encode } from './index.ts';
+import { compiler } from './mid/lower.ts';
 import { parse } from './node.ts';
 
 const { positionals: [file, name, ...args], values } = parseArgs({
@@ -15,13 +16,14 @@ if (!file) throw Error('usage: npm run ex -- [--engine ex|mid|wasm|native] [--st
 if (!['ex', 'mid', 'wasm', 'native'].includes(values.engine)) throw Error('expected engine ex, mid, wasm or native');
 const source = parse(readFileSync(file, 'utf8'), file);
 const input = args.map(arg => decode(JSON.parse(arg)));
+const g = compiler(source, { stress: values['stress-gc'] });
 if (values.engine === 'ex') {
-  const program = compile(source);
+  const program = g.get('ex');
   if (name) console.log(JSON.stringify(encode(program.run(name, ...input))));
   else console.log(program.module.print());
 } else {
-  const { lower, midSession, wasmSession } = await import('./mid/index.ts');
-  const program = lower(source, { stress: values['stress-gc'] });
+  const { midSession, wasmSession } = await import('./mid/index.ts');
+  const program = g.get('mid');
   if (!name) console.log(program.program.ir.print());
   else {
     const instance = values.engine === 'mid' ? midSession(program)

@@ -96,3 +96,53 @@ The cloud upload succeeded. Physical synchronization was not checked. No product
 ### Remaining requirements and next action
 
 Reproduce the two tail-transfer cases against the current inliner and audit callers of noinline. See [tasks](../tasks.md) for the planned implementation.
+
+## Step 3 — Reproduce a lost continuation and put the guard in Mid
+
+I requested both possible tail transfers through a normal call with a visible addition after it. The result distinguishes returning to the caller from returning out of it.
+
+### Prompt Context
+
+> Ok, impement, parallelize if you want, and have the agents commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+
+This is the legality check assigned to CORE in the parent plan.
+
+### What I did
+
+Built a Mid program directly and forced an inline request. Moved the guard to the callee body used by the inliner. Removed the Wasm frontend workaround. Added execution coverage for a relocated root across a forwarding call.
+
+### Why
+
+A copied tail transfer cannot reach the new continuation. Only the inliner knows which body will be copied.
+
+### What worked
+
+Gate `r6175` ran 8 run tests per mode on both hosts and 93 Mid tests per mode on x64. The relocation test was added after this run.
+
+### What didn't work
+
+`npm run -s gate -- test --base 207a9bd --suites test/packages/run,test/packages/backend --detach` followed by `npm run -s gate -- wait r6165` produced `4 !== 104` on the direct and indirect tests. `npm run -s gate -- wait r6175` also reported a separate selector issue. `npm run -s gate -- log r6175` showed `error TS2345: Argument of type 'string' is not assignable to parameter of type 'OpNames<…>'` in A64 and x64 selectors after I removed the casts.
+
+### What I learned
+
+A frontend annotation had protected some clients. Constructing a Mid program directly exposed the missing precondition. The existing collector reachability analysis already follows these transfers.
+
+### What was tricky to build
+
+Test the callee snapshot before copying any values. An unconditional always-inline request still cannot override this semantic restriction.
+
+### What warrants a second pair of eyes
+
+Verify both self-inlining and a forced nonrecursive copy. Check that a live root is reloaded from its updated slot.
+
+### What should be done in the future
+
+Complete the selector typing work and check downstream Wasm and Elixir suites.
+
+### Code review instructions
+
+Start in `packages/run/test/tail.test.ts` and follow the `candidate` test in `packages/mid/src/opt/inline.ts`.
+
+### Technical details
+
+Initial test snapshot `43e4618542871881`. Guarded test snapshot `6e9f694b998945c3`.

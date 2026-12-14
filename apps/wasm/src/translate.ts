@@ -156,7 +156,6 @@ function translateFunc(mod: ModuleOf<MidIR>, meta: ModuleMeta, index: number, co
   fn.meta.params = type.params;
   fn.meta.results = type.results;
   fn.meta.locals = code.locals.map(eraseRefinement);
-  if (code.body.some(i => i.op === 'return_call' || i.op === 'return_call_indirect')) fn.meta.noinline = true;
   return fn;
 }
 

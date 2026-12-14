@@ -6,6 +6,8 @@
 // cannot see through it (chacha20's `rotl`, called 32 times per double round, is one instruction once inlined). This
 // pass:
 //
+//   - leaves calls to bodies with a tail transfer intact. A copied tail call would return from the caller,
+//     skipping its continuation. This restriction also applies to always_inline and self copies.
 //   - replaces a call to a small function (at most `maxCallee` values, not counting its cold blocks: ir.ts, COLD) that
 //     is not recursive by a copy of the callee; never a call to a function marked `meta.noinline` (C's noinline and
 //     noipa attributes). The limits on a caller's growth count every value, cold or not: copied code is code;
@@ -241,7 +243,12 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
         if (self ? n > MAX_SELF : hot > maxCallee) continue;
         if (grown + n > maxCaller) continue;
       }
-      copies.push(copyCallee(f, c, g, self ? body : snapshot(g)));
+      const candidate = self ? body : snapshot(g);
+      if (candidate.blocks.some(b => candidate.values.get(b)!.some(v => v.kind === 'tail.call' || v.kind === 'tail.call_indirect'))) {
+        if (always) refuse(g, 'its body contains a tail call');
+        continue;
+      }
+      copies.push(copyCallee(f, c, g, candidate));
       grown += n;
       if (self) stats.self++;
       else stats.calls++;

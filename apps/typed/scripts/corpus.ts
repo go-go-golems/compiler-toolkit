@@ -12,7 +12,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compile } from '../src/project.ts';
 import { readProject } from '../src/read-project.ts';
-import { optimize, PIPELINES } from '../src/passes/pipelines.ts';
+import { optimize, PIPELINES, sequence } from '../src/passes/pipelines.ts';
 import { checkTrees } from '../src/passes/pass.ts';
 import { lower } from '../src/backend/index.ts';
 import { imageAgrees, programAgrees } from '../src/check.ts';
@@ -45,7 +45,7 @@ for (const id of readdirSync(corpus).sort()) {
   for (const p of pipelines) {
     const t = (totals[p] ??= { projects: 0, cases: 0, agree: 0, inconclusive: 0, instructions: 0, bytes: 0 });
     try {
-      const { module } = optimize(r0, PIPELINES[p] ? p : p.split(':'));
+      const { module } = optimize(r0, PIPELINES.get(p) ?? sequence(...p.split(':')));
       for (const x of checkTrees(module).slice(0, 3)) {
         bad++;
         notes.push(`${p} trees: ${x}`);

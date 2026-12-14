@@ -34,7 +34,7 @@ emitTraceRange(control, firstField, end, { slots: 'fields', type: 'i32', forward
 
 ## Edit the optimizer
 
-A plan operates on an owned Mid module. The shared toolkit supplies pass definitions, parameters, documentation, provenance, instrumentation and checkpoint storage. Mid supplies the order of its transforms, call graph cleanup, the point where a linker fact is usable, and names for each occurrence of a pass. A frontend can choose `'baseline'` (no optional Mid passes), `'standard'` or a derived `MidPlan`. Each preset is sealed. `mid.plan(choice)` resolves either a preset name or a plan. The same choice works in the `midPlan` option of C, JavaScript, Elixir and Wasm.
+A plan operates on an owned Mid module. The shared toolkit supplies pass definitions, parameters, documentation, provenance, instrumentation and checkpoint storage. Mid supplies the order of its transforms, call graph cleanup, the point where a linker fact is usable, and names for each occurrence of a pass. A frontend can choose `mid.baseline` (no optional Mid passes), `mid.standard` or a derived `MidPlan`. Each preset is sealed. Supply the plan directly in the `midPlan` option of C, JavaScript, Elixir and Wasm.
 
 ```ts
 import { tk } from '@go-go-golems/compiler-toolkit';
@@ -62,7 +62,7 @@ const b = edit.run(plan);
 console.log(b.reused, b.steps[1].evidence);
 ```
 
-`use` runs a fragment immediately. Editing a builder affects future runs. `steps()` traverses a stable view and `steps().get(slot)` retrieves one occurrence. `mid.plan(choice).steps().describe()` produces a passive description for any choice. Calling `help(selection)` evaluates dynamic documentation. `controls()` exposes the typed inline limit. Setting this limit to zero still honors forced inline rules. Disable `module/inline` to suppress inlining altogether. Cleanup then visits functions in declaration order.
+`use` runs a fragment immediately. Editing a builder affects future runs. `steps()` traverses a stable view and `steps().get(slot)` retrieves one occurrence. `plan.steps().describe()` produces a passive description for any choice. Calling `help(selection)` evaluates dynamic documentation. `controls()` exposes the typed inline limit. Setting this limit to zero still honors forced inline rules. Disable `module/inline` to suppress inlining altogether. Cleanup then visits functions in declaration order.
 
 `before` and `after` accept a toolkit function pass, or an explicit slot name and a built-in function pass name or object. `step.replace(pass)` preserves slot identity and the original conditional structure. An insertion after a predicate follows its entire continuation. An insertion beside a conditional child shares its predicate. Trusted custom passes must preserve Mid validity, declaration indices and linker assumptions. Module transformations and target preparation stay outside the function sequence.
 

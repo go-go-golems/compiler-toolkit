@@ -10,7 +10,6 @@ test('whole program: only standard preparation can share a cached result', () =>
   const input = m.finish();
   const standard = prepareWhole(input);
   assert.equal(prepareWhole(input), standard);
-  assert.equal(prepareWhole(input, 'baseline'), input);
   assert.equal(prepareWhole(input, mid.baseline), input);
   assert.equal(prepareWhole(input, mid.standard), standard);
   let visits = 0;

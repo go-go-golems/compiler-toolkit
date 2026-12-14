@@ -49,7 +49,6 @@ export const OPT_PASSES = ['inline', 'tre', 'simplify', 'gvn', 'licm', 'idiom', 
 type IR = ModuleOf<MidIR>;
 /** Frontend and linker facts. Escape information is derived from the working copy after inline. */
 export type MidFacts = Omit<OptOptions, 'globals'>;
-export type MidPlanChoice = 'standard' | 'baseline' | MidPlan;
 export type MidSettings = { maxCallee: number };
 
 const transforms = {
@@ -163,10 +162,6 @@ class MidPlan extends Plan<Operation, MidFacts, MidRegion, MidSettings> {
 
 export type { MidPlan };
 type Schedule = ReturnType<MidPlan['resolve']>;
-function select(choice: MidPlanChoice = 'standard'): MidPlan {
-  return typeof choice === 'string' ? MidPlan[choice] : choice;
-}
-
 // A skipped pass has no after event. In a nested pass the outer event arrives
 // last, and its self time excludes instrumented children such as inline cleanup.
 function observeStep(step: Visit, pass: Applicable, target: AnyFn | IR, emit: Observe,
@@ -276,8 +271,8 @@ function replay(input: IR, facts: MidFacts = {}, copy?: (ir: IR) => IR) {
   };
   return {
     clear() { owner.clear(); previous = prefix = undefined; evidence = []; },
-    run(strategy: MidPlanChoice = 'standard') {
-      const plan = select(strategy).resolve(context);
+    run(definition: MidPlan = MidPlan.standard) {
+      const plan = definition.resolve(context);
       const pipeline = tk.pipeline('mid', input.ir);
       if (revision !== input.revision) {
         revision = input.revision;
@@ -292,4 +287,4 @@ function replay(input: IR, facts: MidFacts = {}, copy?: (ir: IR) => IR) {
   };
 }
 
-export const optimization = { standard: MidPlan.standard, baseline: MidPlan.baseline, plan: select, replay };
+export const optimization = { standard: MidPlan.standard, baseline: MidPlan.baseline, replay };

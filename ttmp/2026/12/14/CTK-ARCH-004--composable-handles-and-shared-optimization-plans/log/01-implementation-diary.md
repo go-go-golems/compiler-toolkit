@@ -269,3 +269,55 @@ Compare scripts/06-compare-plans.mjs and sources/comparison.txt. The size arrays
 ### Technical details
 
 `npm run -s gate -- unlink` removed local links before `npm run -s gate -- checkpoint --base e592c86` submitted r6462. The follow-up experiment temporarily linked only the ticket suite, then unlinked it. No compiler files changed after ac871fa.
+
+## Step 6 — Accept plan values at compiler boundaries
+
+While the integrated checkpoint was running, the user clarified the priority of simplicity. The measurements and previous migration table are in fb185a7.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+> no  backwards compatibility btw, we can just cut shit off. simplicity, elegance, composability, strong cohesive core, that's the key
+
+I reconsidered the remaining ways to select a plan. Keeping parsing in the compiler had no technical benefit.
+
+### What I did
+
+Removed TypedPipeline, resolvePlan, MidPlanChoice and mid.plan. No aliases remain. The Typed compiler takes Pipeline. Mid frontends and replay take MidPlan. The graph input and its declared help now agree. CLI, corpus and browser clients resolve text and records before calling the compiler.
+
+### Why
+
+The original union joined four different caller representations. It let the graph carry either executable definitions or input that could only become a definition later. Separate decoding from evaluation. The compiler now has one input shape per scheduler.
+
+### What worked
+
+The ten guide examples and the four-way corpus study ran again. Comparing the diagnostic rows with sources/comparison.txt produced no differences. The rerun of the browser harness again exercised the standalone pages.
+
+### What didn't work
+
+The first attempt to generate the migration script failed before the shell ran with `ReferenceError: pipeline is not defined`. The JS template interpolated a TypeScript diagnostic. Rewrote the string replacement and saved the working migration as scripts/07-plan-values.py. The earlier probe `rg -n 'pipeline|passes' apps/typed/test/cli.test.ts` returned `rg: apps/typed/test/cli.test.ts: IO error for operation on apps/typed/test/cli.test.ts: No such file or directory (os error 2)`.
+
+### What I learned
+
+The Workbench already knows which plan it selected. It can enumerate that plan's occurrences itself. It no longer needs a second collection of live handles on the compiler result.
+
+### What was tricky to build
+
+An interactive compiler receives serialized names, while its replay owner must compare actual pass references. Derivation shares the implementation identities even when a browser creates a new variant every time.
+
+### What warrants a second pair of eyes
+
+Review the choice of baseline for Wasm and standard for C, JS and Elixir. Check the CLI and corpus delimiters and the browser setting boundary. Shared overrides must not mutate presets.
+
+### What should be done in the future
+
+Finish the focused rerun and submit a new full checkpoint because the original checkpoint covered the earlier compiler signatures.
+
+### Code review instructions
+
+Read apps/typed/src/passes/pipelines.ts next to apps/workbench/src/typed/compiler.ts. Inspect the JS cache by passing mid.standard, mid.baseline and an editable plan. Then read the simplified Mid replay call.
+
+### Technical details
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites test/packages/mid,typecheck/packages/mid,typecheck/packages/backend,typecheck/apps/js,typecheck/apps/workbench,typecheck/apps/wasm,typecheck/apps/elixir,typecheck/apps/c,typecheck/tools/bench-js,test/apps/typed,typecheck/apps/typed,task/languages,task/editable-plans,browser/lab-graphs` is the focused rerun. The previous suite links were active for this request and removed before the native checkpoint.

@@ -19,3 +19,7 @@ Replaced independent Mid scheduling edits with the shared Plan. Migrated fronten
 ## 2026-12-14
 
 Qualified Mid, browser and guide examples. Compared 50 Typed projects under four plans and identified the four evaluator limits on both sides.
+
+## 2026-12-14
+
+Removed configuration unions from Typed and Mid compiler inputs. Callers pass concrete plans. Decoding lives in the CLI, driver and Workbench.

@@ -109,7 +109,7 @@ test('inspect Ex, vary specialization and Mid policy, then replace the normalize
   assert.equal(second.run('walk', 12n, 0n), 78n);
   assert.equal(second.statistics().allocations, 0);
   assert.equal(g.runs('replacements'), 2);
-  const baseline = g.set('heap', { stress: true, space: 64 }).set('midPlan', 'baseline').get('mid');
+  const baseline = g.set('heap', { stress: true, space: 64 }).set('midPlan', mid.baseline).get('mid');
   assert.ok(baseline.roots.stores > 0);
   assert.equal(midSession(baseline).run('walk', 12n, 0n), 78n);
   const events: string[] = [];

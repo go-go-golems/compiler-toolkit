@@ -175,9 +175,12 @@ An execution result is evidence about a particular invocation. `result.steps` is
 | `pipeline.remove(name)` | `plan.steps().get(id).disable()` | Keep the occurrence available for inspection and reactivation |
 | `owner.run(plan, { slots })` | `owner.run(plan)` after declaring IDs | One source of identity |
 | `midStrategy(name)` | `mid.standard.derive(name)` | Isolate edits from the preset |
-| `optimizeMid(ir, facts, choice)` | `mid.plan(choice).run(ir, facts)` | Execute the selected plan |
+| `optimizeMid(ir, facts, choice)` | `plan.run(ir, facts)` | Execute the selected plan |
 | `midOptimizer(input, facts)` | `mid.replay(input, facts)` | Own a stable input at a reusable boundary |
-| `midStrategy` option or Elixir stage | `midPlan` | Select a preset or a derived plan |
+| `midStrategy` option or Elixir stage | `midPlan` | Pass a preset or a derived plan |
+| `compiler(project, 'O1')` | `compiler(project, O1)` | A Typed graph input is always a Pipeline |
+
+The final compiler interfaces accept plan values only. The Typed CLI decodes preset names and comma-separated pass lists. The corpus driver uses its own colon-separated format. The Workbench validates its selection, derives a named preset and disables the requested handles. The graph and replay engine never receive a settings record or interpret a string. Equivalently, use `mid.baseline` or `mid.standard` directly. These presets supply the same interface as any derived Mid plan.
 
 For a bulk change, explicitly select the set you intend to edit. This keeps the unit of mutation the same for one occurrence and many.
 

@@ -1277,7 +1277,7 @@ test('Mid replay: late edits reuse only cleanup, early edits invalidate it, ever
   const early = owner.run(plan.configure({ maxCallee: 0 }));
   assert.equal(early.reused, 0);
   assert.equal(count(fnOf(early.module), 'call'), 2);
-  const baseline = owner.run('baseline');
+  const baseline = owner.run(mid.baseline);
   assert.equal(baseline.executed, 0);
   assert.equal(count(fnOf(baseline.module), 'call'), 2);
   assert.equal(count(fnOf(input), 'call'), 2);

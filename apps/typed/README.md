@@ -220,7 +220,7 @@ reads. A node is computed when it is first asked for, and it is recomputed only 
 ```ts
 export function compiler<E = undefined>(
   project: Project,
-  pipeline: TypedPipeline = 'r0',
+  pipeline: Pipeline = r0,
   opts: OptimizeOptions<E> & { inspect?: boolean } = {},
 ) {
   const graph = tk
@@ -238,15 +238,15 @@ export function compiler<E = undefined>(
 
   graph.stages().get('project').doc({ summary: 'Source files, entries and input ranges for one compilation.' });
   graph.stages().get('pipeline').doc(() => ({
-    summary: 'Choose a pipeline or a list of passes. Disable occurrences by their original slot.',
-    detail: 'Named pipelines: ' + Object.keys(PIPELINES).join(', '),
-    examples: ["{ name: 'O1', disabled: ['4:fold'] }"],
+    summary: 'Supply a pipeline. Derive a preset to edit individual occurrences.',
+    detail: 'Named pipelines: ' + [...PIPELINES.keys()].join(', '),
+    examples: ["O1.derive('trial').use(p => p.steps().get('4:fold').disable())"],
   }));
   graph.stages().get('r0').output('Initial Typed IR').doc({ summary: 'Parse, type-check and lift the project before optimization.' });
   graph.stages().get('optimizer').doc({ summary: 'Keep pass checkpoints for this initial module across pipeline edits.' });
   graph.stages().get('optimized').output('Optimized Typed IR').doc({
     summary: 'Replay the unchanged pass prefix and run the remaining passes on a copy.',
-    detail: 'Inspect module, occurrences, steps, reused and executed together.',
+    detail: 'Inspect module, steps, reused and executed together.',
   });
   graph.stages().get('rv32').output('RV32 IR').doc({ summary: 'Select instructions with virtual registers.' });
   graph.stages().get('machine').doc({ summary: 'Allocate registers and emit machine instructions per function.' });
@@ -259,16 +259,16 @@ export function compiler<E = undefined>(
 
 Call `graph.stages().filter(s => s.label !== undefined)` to discover the initial and optimized modules, RV32 IR,
 image and listing. Each handle provides `help()`, `dependencies`, `assigned` and `runs`. No compilation is needed
-to read this information. The browser entry also exports `resolvePlan` and `TypedPipeline` for editing pass slots.
+to read this information. The browser entry exports `r0`, `O1`, `O2` and the `PIPELINES` map. The compiler takes a toolkit `Pipeline`. Only the command line and Workbench decode user selections.
 
 A graph keeps the checkpoints of its most recent pipeline. Each occurrence has a zero-based slot.
-The list of disabled slots applies after numbering, so the two occurrences of `fold` can be edited independently.
+Disabling a step preserves the original ID, so the two occurrences of `fold` can be edited independently.
 
 ```ts
 import { compiler, projectFrom } from '@go-go-golems/ctk-typed/browser';
 
 const project = projectFrom('example', { 'main.typed': 'function add(x: i32): i32 { return x + 3 * 4; }' });
-const graph = compiler(project, 'O1', { inspect: true });
+const graph = compiler(project, O1, { inspect: true });
 const original = graph.get('optimized');
 // O1 is exported by src/browser.ts. Each preset is sealed.
 const variant = O1.derive('without the second fold');

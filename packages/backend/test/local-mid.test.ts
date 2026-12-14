@@ -34,11 +34,11 @@ test('native preparation preserves legalization and checked memory for either ta
   m.exportFunction('read', read);
   const { ir, module } = m.finish();
   const owner = mid.replay(ir);
-  for (const strategy of ['baseline', mid.standard.derive('edited').use(p => p.steps().get('function/licm').disable())] as const) {
+  for (const strategy of [mid.baseline, mid.standard.derive('edited').use(p => p.steps().get('function/licm').disable())] as const) {
     const source = owner.run(strategy).module;
     for (const target of ['x64', 'a64', 'a64', 'x64'] as const) {
       const privateIR = source.clone();
-      const opts = { target, opt: strategy !== 'baseline', checked: true, verify: true };
+      const opts = { target, opt: strategy !== mid.baseline, checked: true, verify: true };
       const phases = nativePreparation(opts).steps().map(p => p.name);
       if (!opts.opt) assert.deepEqual(phases, ['legalize', 'bounds']);
       else {

@@ -163,4 +163,4 @@ instructions are 18 op kinds with attributes (`shape`, `operation`, `lane`, …)
 
 ## Choose Mid and native optimization independently
 
-`compileWasm(bytes, { midPlan: 'standard', opt: false, checked: true })` validates and translates the binary, opts into the [general Mid optimizer](../../packages/mid/README.md#edit-the-optimizer), and runs baseline native preparation with explicit bounds checks. The default `midPlan` is `'baseline'`. The default native `opt` is on. Wasm grants no C memory permissions. `nativePreparation(options).steps` in `@go-go-golems/ctk-backend` lists the resolved phases before instruction selection.
+`compileWasm(bytes, { midPlan: mid.standard, opt: false, checked: true })` validates and translates the binary, opts into the [general Mid optimizer](../../packages/mid/README.md#edit-the-optimizer), and runs baseline native preparation with explicit bounds checks. The default `midPlan` is `mid.baseline`. The default native `opt` is on. Wasm grants no C memory permissions. `nativePreparation(options).steps()` in `@go-go-golems/ctk-backend` lists the resolved phases before instruction selection.

@@ -49,7 +49,7 @@ export * from './opt/retdup.ts';
 export * from './opt/simplify.ts';
 export * from './opt/divide.ts';
 export { OPT_MAX_CALLEE, OPT_PASSES } from './opt/pipeline.ts';
-export type { OptOptions, MidFacts, MidPlanChoice, MidPlan, MidSettings, MidFunctionPass, MidObservation, MidRegion } from './opt/pipeline.ts';
+export type { OptOptions, MidFacts, MidPlan, MidSettings, MidFunctionPass, MidObservation, MidRegion } from './opt/pipeline.ts';
 export * from './opt/gvn.ts';
 export * from './opt/alias.ts';
 export * from './opt/licm.ts';

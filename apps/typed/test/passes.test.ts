@@ -8,7 +8,7 @@ import { compile, compileSource } from '../src/project.ts';
 import { readProject } from '../src/read-project.ts';
 import { lower } from '../src/backend/index.ts';
 import { imageAgrees, programAgrees } from '../src/check.ts';
-import { optimize, PIPELINES } from '../src/passes/pipelines.ts';
+import { O1, O2, optimize, PIPELINES, sequence } from '../src/passes/pipelines.ts';
 import { checkTrees } from '../src/passes/pass.ts';
 import { liveness, ranges, ssa, type LiveView, type RangeView, type SsaView } from '../src/passes/analyses.ts';
 import { stmtsOf, type TypedModule } from '../src/ir.ts';
@@ -29,7 +29,7 @@ test('each O2 pass alone keeps the trees and the meaning, and changes some proje
   for (const p of BASIC) {
     let changed = 0;
     for (const [id, r0] of r0s) {
-      const { module, steps } = optimize(r0, [p]);
+      const { module, steps } = optimize(r0, sequence(p));
       if (steps[0].changed) changed++;
       keeps(id, r0, module, p);
     }
@@ -38,27 +38,27 @@ test('each O2 pass alone keeps the trees and the meaning, and changes some proje
 });
 
 test('O1 and O2 keep the meaning and shrink the programs', () => {
-  for (const pipeline of ['O1', 'O2']) {
+  for (const pipeline of [O1, O2]) {
     let before = 0,
       after = 0;
     for (const [id, r0] of r0s) {
       const { module } = optimize(r0, pipeline);
-      keeps(id, r0, module, pipeline);
+      keeps(id, r0, module, pipeline.name);
       before += r0.fns.reduce((n, f) => n + f.size, 0);
       after += module.fns.reduce((n, f) => n + f.size, 0);
     }
-    assert.ok(after < before, `${pipeline}: ${after} values, r0 ${before}`);
+    assert.ok(after < before, `${pipeline.name}: ${after} values, r0 ${before}`);
   }
-  const prefix = PIPELINES.O1.steps().describe();
-  assert.deepEqual(PIPELINES.O2.steps().describe().slice(0, prefix.length), prefix);
+  const prefix = O1.steps().describe();
+  assert.deepEqual(O2.steps().describe().slice(0, prefix.length), prefix);
 });
 
 test('the pipeline leaves r0 unchanged and reports each step', () => {
   const r0 = r0s.get('strength')!;
   const text = String(r0);
-  const { steps } = optimize(r0, 'O2', { trace: true });
+  const { steps } = optimize(r0, O2, { trace: true });
   assert.equal(String(r0), text);
-  assert.deepEqual(steps.map(s => s.pass), PIPELINES.O2.steps().map(p => p.name));
+  assert.deepEqual(steps.map(s => s.pass), O2.steps().map(p => p.name));
   for (const s of steps) assert.equal(s.text !== undefined, s.changed);
 });
 
@@ -67,10 +67,10 @@ test('strength needs a proof; div-to-shift (the broken pipeline) is caught', () 
 function half(x: i32): i32 { return x / 2; }
 function halfUp(n: i32): i32 { let s = 0; let i = 0; while (i < n) { s = s + i / 4 + i % 8; i = i + 1; } return s; }`;
   const r0 = compileSource(src);
-  const s = optimize(r0, ['strength']).module;
+  const s = optimize(r0, sequence('strength')).module;
   assert.match(String(s.fn('half')), /div/);
   assert.doesNotMatch(String(s.fn('halfUp')), /div|rem/);
-  const broken = optimize(r0, 'broken').module;
+  const broken = optimize(r0, PIPELINES.get('broken')!).module;
   assert.ok(programAgrees(r0, broken).failures.length > 0);
 });
 
@@ -78,7 +78,7 @@ test('licm moves an invariant tree to a preheader it makes; lvn computes a repea
   const src = `
 function f(a: i32, b: i32, n: i32): i32 { let s = 0; let i = 0; while (i < n) { s = s + (a * b + 3) + (i * 5 + 1) * (i * 5 + 1); i = i + 1; } return s; }`;
   const r0 = compileSource(src);
-  const { module } = optimize(r0, ['licm', 'lvn']);
+  const { module } = optimize(r0, sequence('licm', 'lvn'));
   const text = String(module.fn('f'));
   assert.match(text, /set inv = /);
   assert.match(text, /set vn = /);
@@ -107,10 +107,10 @@ test('lvn: a cached tree is forgotten when a local its first occurrence read is 
   const r0 = compileSource(
     'function f(a: i32, b: i32): i32 { let c = a; let x = (c + b) + (c + b); c = c + 1; return (c + b) + (c + b) + x; }',
   );
-  for (const p of [['lvn'], 'O2', 'loops']) {
+  for (const p of [sequence('lvn'), O2, PIPELINES.get('loops')!]) {
     const { module } = optimize(r0, p);
-    assert.equal(evaluate(module, 'f', [1, 2], new Memory().bytes).result, 14, String(p));
-    keeps('lvn-reads', r0, module, String(p));
+    assert.equal(evaluate(module, 'f', [1, 2], new Memory().bytes).result, 14, p.name);
+    keeps('lvn-reads', r0, module, p.name);
   }
 });
 
@@ -125,11 +125,11 @@ function s(a: buffer): i32 { let t = 0; let i = 0; while (i < a.length) { t = t 
   const one = M.buffer([7], 'a');
   const trap = evaluate(r0, 'f', [one, 3], M.bytes).trap;
   assert.match(String(trap), /checked address out of range/);
-  for (const p of [['cfg', 'bce'], 'O2', 'speed', 'checks']) {
+  for (const p of [sequence('cfg', 'bce'), O2, PIPELINES.get('speed')!, PIPELINES.get('checks')!]) {
     const { module } = optimize(r0, p);
-    assert.equal(evaluate(module, 'f', [one, 3], M.bytes).trap, trap, `${p}: f(a of length 1, 3)`);
-    keeps('bce-edge', r0, module, String(p));
+    assert.equal(evaluate(module, 'f', [one, 3], M.bytes).trap, trap, `${p.name}: f(a of length 1, 3)`);
+    keeps('bce-edge', r0, module, p.name);
     // where the edge into the read is the proof, the check still goes
-    for (const fn of ['g', 's']) assert.doesNotMatch(String(module.fn(fn)), /caddr|geu/, `${p}: ${fn}`);
+    for (const fn of ['g', 's']) assert.doesNotMatch(String(module.fn(fn)), /caddr|geu/, `${p.name}: ${fn}`);
   }
 });

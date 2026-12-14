@@ -1,13 +1,13 @@
 import { graphSnapshot } from '@go-go-golems/ctk-workbench';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { casesFrom, compile, compiler, CompileError, evaluate, observeDecisions, PIPELINES, projectFrom } from '@go-go-golems/ctk-typed/browser';
+import { casesFrom, compile, compiler, CompileError, evaluate, observeDecisions, PIPELINES, projectFrom, r0 } from '@go-go-golems/ctk-typed/browser';
 import type { Project } from '@go-go-golems/ctk-typed/browser';
 import { capturePass, identify, lineage, replayTrace } from '@go-go-golems/ctk-workbench/trace';
 import type { CompilerAdapter, CompileSummary, CompileTrace, Decision, Experiment, OutputResult } from '@go-go-golems/ctk-workbench';
 import { nativeOutput } from './native.ts';
 
 const pipeline = tk.param('pipeline').choice(Object.fromEntries(
-  Object.keys(PIPELINES).filter(name => name !== 'broken').map(name => [name, { summary: name }]),
+  [...PIPELINES.keys()].filter(name => name !== 'broken').map(name => [name, { summary: name }]),
 )).doc({ summary: 'Typed pipeline' });
 
 interface Evidence {
@@ -16,7 +16,7 @@ interface Evidence {
 }
 
 function session(project: Project, names: string[]) {
-  return compiler<Evidence>(project, 'r0', {
+  return compiler<Evidence>(project, r0, {
     inspect: true,
     capture(m, _pass, _index, run) {
       const decisions: Evidence['decisions'] = [];
@@ -32,7 +32,10 @@ function session(project: Project, names: string[]) {
 export type TypedGraph = ReturnType<typeof session>;
 
 function inspect(graph: TypedGraph, name: string, disabled: string[], names: string[]) {
-  const { module, steps, occurrences, reused } = graph.set('pipeline', { name, disabled }).get('optimized');
+  const plan = PIPELINES.get(name)!.derive(name);
+  const occurrences = plan.steps();
+  for (const id of disabled) occurrences.get(id).disable();
+  const { module, steps, reused } = graph.set('pipeline', plan).get('optimized');
   const trace = steps.length
     ? replayTrace(steps.map(s => ({ slot: s.slot, name: s.pass, trace: s.evidence.trace })), reused)
     : capturePass(module, () => false, names, 'typed', s => s);

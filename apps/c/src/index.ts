@@ -19,7 +19,7 @@ import type { LinkInput } from './link/link.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Instrument, ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { keepCollectorsCalled, keepGcRoots, profileMid, removeDeadFunctions, specializeMid, verifyMid, mid } from '@go-go-golems/ctk-mid';
-import type { SpecializeReport, WasmModule, MidIR, MidPlanChoice, ProfileMode } from '@go-go-golems/ctk-mid';
+import type { SpecializeReport, WasmModule, MidIR, MidPlan, ProfileMode } from '@go-go-golems/ctk-mid';
 import { selectMembers } from './link/archive.ts';
 import type { Library } from './link/archive.ts';
 export type { Library, MemberIndex } from './link/archive.ts';
@@ -56,7 +56,7 @@ export interface CompileOptions {
    */
   optimize?: boolean;
   /** Optional transforms within the C optimization phase. The linker still removes dead functions afterward. */
-  midPlan?: MidPlanChoice;
+  midPlan?: MidPlan;
   /**
    * mid's interpreter specializer (@go-go-golems/ctk-mid's specializeMid, CTK-045): a call of an interpreter annotated
    * with <ctk/specialize.h> made with constant bytecode is replaced by the interpreter's work for that bytecode. Default
@@ -196,7 +196,7 @@ export function compileProgram(inputs: SourceFile[], opts: CompileOptions = {}):
     // C makes an access outside every object undefined, so an unused load may go; no object lies below the static
     // data (the stack and the heap are above it); the program is whole, so an object whose address the code never lets
     // escape is reached only at its own address (alias.ts)
-    mid.plan(opts.midPlan).run(program.ir, {
+    (opts.midPlan ?? mid.standard).run(program.ir, {
       memoryUB: true, lowestObject: DATA_BASE, wholeProgram: { addressedInData: program.addressedInData, tableFunctions: program.tableFunctions },
       log: m => warnings.push(`warning: ${m}`),
       onFact: opts.onFact,

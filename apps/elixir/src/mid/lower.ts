@@ -1,7 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue as V, Block, Fn } from '@go-go-golems/compiler-toolkit';
 import { keepGcRoots, typedParams, verifyMid, mid } from '@go-go-golems/ctk-mid';
-import type { MidPlanChoice, ProgramBuilder } from '@go-go-golems/ctk-mid';
+import type { MidPlan, ProgramBuilder } from '@go-go-golems/ctk-mid';
 import { compile } from '../compiler.ts';
 import type { Source } from '../ast.ts';
 import { Emit, define, term } from './emit.ts';
@@ -133,7 +133,7 @@ export interface LowerOptions extends HeapOptions {
   /** Disable to measure the same graph without local allocation elimination. */
   specialize?: boolean;
   /** Optional passes run on an owned Mid program after precise root insertion. */
-  midPlan?: MidPlanChoice;
+  midPlan?: MidPlan;
 }
 
 function replacements(ex: ExProgram, specialize: boolean) {
@@ -145,7 +145,7 @@ function replacements(ex: ExProgram, specialize: boolean) {
 
 /** Compile normalized clauses once. Inspect and execute Ex without building a runtime. */
 export function compiler(source: Source, options: LowerOptions = {}) {
-  const { specialize = true, midPlan = 'standard', ...policy } = options;
+  const { specialize = true, midPlan = mid.standard, ...policy } = options;
   const g = tk.graph('elixir')
     .doc({ summary: 'Execute sequential Elixir on Ex or lower it to a moving-heap Mid program.' })
     .node('source', () => source)
@@ -153,7 +153,7 @@ export function compiler(source: Source, options: LowerOptions = {}) {
     .node('specialize', () => specialize)
     .node('replacements', ['ex', 'specialize'], replacements)
     .node('heap', () => policy)
-    .node('midPlan', (): MidPlanChoice => midPlan)
+    .node('midPlan', (): MidPlan => midPlan)
     .node('mid', ['ex', 'replacements', 'heap', 'midPlan'], emit);
   g.stages().get('source').doc({ summary: 'Normalized clauses with source locations from the Elixir parser.' });
   g.stages().get('ex').output('Executable Ex').doc(({ fn }) => ({
@@ -172,7 +172,7 @@ export function lower(source: Source, options: LowerOptions = {}) {
   return compiler(source, options).get('mid');
 }
 
-function emit(ex: ExProgram, scalar: Set<V>, policy: HeapOptions, strategy: MidPlanChoice) {
+function emit(ex: ExProgram, scalar: Set<V>, policy: HeapOptions, strategy: MidPlan) {
   const { exported } = ex;
   const atoms = new Atoms(), p = heap(policy);
   integers(p);
@@ -195,7 +195,7 @@ function emit(ex: ExProgram, scalar: Set<V>, policy: HeapOptions, strategy: MidP
   program.ir.apply(tk.std.verifySSA).apply(verifyMid);
   const roots = keepGcRoots(program.ir, { mode: 'precise', rootStack, collectors: ['$alloc'] });
   program.ir.apply(verifyMid);
-  mid.plan(strategy).run(program.ir);
+  strategy.run(program.ir);
   program.ir.apply(tk.std.verifySSA).apply(verifyMid);
   return { ex, program, atoms, roots, exported, eliminated: scalar.size };
 }

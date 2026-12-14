@@ -3,7 +3,6 @@ import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
 import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
 import type { Binding, Core, Expr } from './core.ts';
-
 import { concatenate, textImage } from './text.ts';
 import { box, numbers } from './numbers.ts';
 import { CLOSURE, EMPTY, FALSE, PAIR, REAL, STRING, SYMBOL, TRUE, WORD, word } from './values.ts';

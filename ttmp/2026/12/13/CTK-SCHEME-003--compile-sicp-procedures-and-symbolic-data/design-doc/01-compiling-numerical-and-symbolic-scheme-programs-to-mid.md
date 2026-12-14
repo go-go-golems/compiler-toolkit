@@ -8,7 +8,17 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/scheme/src/expand.ts
+      Note: Lexical expansion
+    - Path: repo://apps/scheme/src/library.ts
+      Note: Compiled Scheme procedures
+    - Path: repo://apps/scheme/src/lower.ts
+      Note: Procedure dispatch and heap access
+    - Path: repo://apps/scheme/src/numbers.ts
+      Note: Exact and floating-point lowering
+    - Path: repo://apps/scheme/src/text.ts
+      Note: Interning compiled and generated symbols
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T18:45:24.225211398-05:00

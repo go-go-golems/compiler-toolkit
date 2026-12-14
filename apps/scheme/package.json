@@ -2,7 +2,7 @@
   "name": "@go-go-golems/ctk-scheme",
   "version": "0.1.0",
   "private": true,
-  "description": "A Scheme lexical core with binding-aware expansion, closures and proper tail calls lowered to Mid",
+  "description": "Compile Scheme procedures, symbolic data, numerical methods and SICP programs to Mid",
   "license": "MIT",
   "type": "module",
   "engines": {

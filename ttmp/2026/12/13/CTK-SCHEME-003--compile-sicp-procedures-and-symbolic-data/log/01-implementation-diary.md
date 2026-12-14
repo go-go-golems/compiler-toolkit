@@ -260,3 +260,51 @@ Inspect example 13 and src/text.ts in parallel. Review tests of nested unquote d
 ### Technical details
 
 The static header holds a link and payload length in bytes, followed by UTF-8 bytes padded to a whole number of words. Generated labels use exactly the same representation.
+
+## Step 6. Verify repeat entry on native and WebAssembly
+
+The source tree was rebased onto `1a6f87b` so Scheme can use the shared web executor introduced for Elixir. The sequence of Scheme code commits is now `d59b708`, `782e3fa`, `06e1e91`, `03e0146` and `a12680d`. The adjacent corpus result is `e7af516`.
+
+### Prompt Context
+
+See step 1. Add a lasting regression for generated labels and show how to run the textbook compiler from the repository root.
+
+### What I did
+
+Added test/engines.test.ts to run the compiler example twice with a single Wasm instance and twice with a single native module. Updated the public README, package description and design references.
+
+### Why
+
+A fresh boot alone misses stale heap state after a second invocation. Reusing the native spec host also preserves the entire tagged i64 result.
+
+### What worked
+
+`npm run -s gate -- test --here --base 1a6f87b --suites test/apps/scheme,typecheck/apps/scheme` passed all 11 items on tree b433002665c8ee4e after 13 s. The floor measured 47 passing cases per checks mode, with the new file included. The textbook run in CTK-SICP-001/sources/compiler.jsonl covers 55 programs on Guile, Mid, WebAssembly and x64.
+
+### What didn't work
+
+The pre-rebase intermediate request r5530 was still incomplete. `npm run -s gate -- cancel r5530` cancelled the obsolete request after 8:20 with one outcome and eight not run. See sources/numbers.txt. This request supplies no passing verdict.
+
+### What I learned
+
+Native host invocation and standalone Wasm use the same compiled Mid program. A scalar assertion inside the module lets the host compare results without decoding a remote pair.
+
+### What was tricky to build
+
+The shared synchronous native instance transports i32 and f64. The existing spec host protocol handles the tagged i64. No transport extension was necessary.
+
+### What warrants a second pair of eyes
+
+The coordinator owns the final remote checkpoint and gate count updates. The local test covers x64.
+
+### What should be done in the future
+
+Publish the textbook-style report with precise language and coverage limits.
+
+### Code review instructions
+
+Start in apps/scheme/README.md and inspect test/engines.test.ts, then compare the linked corpus runner with its receipts.
+
+### Technical details
+
+The direct regression exercises a closure generating fresh labels, quoted instruction lists, splice order and structural equality. It tests observable values without requiring identical binaries.

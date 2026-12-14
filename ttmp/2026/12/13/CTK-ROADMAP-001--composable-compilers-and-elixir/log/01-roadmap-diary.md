@@ -708,3 +708,55 @@ Read sources/handoffs.txt and sources/public-api.txt before comparing the earlie
 ### Technical details
 
 `npm run -s gate -- test --here --base 1aa481b --suites js/emission,js/flow,js/link,definitions/session,rtq/bindings,rtq/terms,rtq/sources,rtq/collector,task/hosts,task/program-js,test/apps/typed,test/apps/elixir,test/packages/mid,test/packages/run,test/packages/workbench,typecheck/apps/elixir,typecheck/apps/typed,typecheck/apps/js,typecheck/apps/workbench` and `npm run -s gate -- test --here --base 1aa481b --suites definitions/dist,definitions/quickjs,task/program-c,test/apps/workbench,test/packages/toolkit,typecheck/packages/toolkit,test/tools/gate,typecheck/tools/gate`. The JS results in r5385 include all 17 benchmark and 11 program comparisons in each listed mode.
+
+## Step 16. Merge consolidation and the Common Lisp inventory
+
+The implementation review and the two code workstreams now have separate branches. The time-consuming remote checks retain their own tmux clients.
+
+### Prompt Context
+
+“merge all PRs as they go and you think is reasonable”
+
+### What I did
+
+Opened #110 at 243340e and merged it as d244af5. The roadmap report was pushed to go-go-parc in 8f83d13. Opened #112 at c2fd0f8 and merged it as 5b1d2ad. Verified each merge as an ancestor of origin/main and advanced the local checkout by fast-forward.
+
+### Why
+
+The user wants to integrate finished work while repeated cross-host checks run. Verified local behavior and looked for review findings before merging.
+
+### What worked
+
+The #110 planner reported zero demands. The CL full inventory and 91 tests per checks mode passed on x64 in the final local run. The CL-004 and CL-005 reports were pushed as 2f708b4 and fcece53. No outstanding review threads on either PR at merge.
+
+### What didn't work
+
+The first `npm run -s gate -- plan checkpoint --base origin/main` for #110 failed at `git -C /tmp/ctk-landing-notes add -A` with `error: unable to create temporary file: Read-only file system`. Running the same planner with permission to create the Git snapshot succeeded.
+
+### What I learned
+
+The Common Lisp inventory distinguishes 232 directly matched original bodies, 17 matches depending on specialized helpers, one unverified printed acceptance and 21,579 source refusals. The 97-form index is syntactic evidence.
+
+### What was tricky to build
+
+The restored HyperSpec lives in the primary checkout. Used its symbol map to resolve all 97 local reference links from the isolated CL worktree.
+
+### What warrants a second pair of eyes
+
+The Scheme PR review found an unused variadic procedure whose rest argument was missing. See 763ce9-j2 and fix f1d8ecf. The review thread was resolved after the regression passed.
+
+### What should be done in the future
+
+Collect the corrected Scheme gate r5672, the CL gate r5668, the timing lane r5651 and the full JS selection r5572.
+
+### Code review instructions
+
+Compare the per-name ledger to the HyperSpec index in CTK-COVERAGE-001. The three CTK fixtures for 32 missing operations are separate from ANSI successes.
+
+### Technical details
+
+The final CL checkpoint was `npm run -s gate -- checkpoint --base origin/main --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede --detach`. Its pre-selector predecessor was r5659. The JS deadline change is still a ticket-only setting.
+
+### Review and integration of the Scheme branch
+
+I pushed the corrected local evidence as `210442f` and updated #111 with its 82 cases per mode and the corrected r5672 submission. The local run passed 15/15. I verified that the reviewed head matched `210442f50f68dfbb52b3e63ecac05bed0eeceacc` and there were no unresolved current review findings. Merged as `05f5e6a` and fast-forwarded both main and the documentation branch. A repository query for open PRs returned an empty result after these merges. The subsequent documentation work records any delayed scheduler results separately.

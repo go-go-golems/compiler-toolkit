@@ -9,7 +9,7 @@
 
 ## Implementation and evaluation
 
-- [ ] Define the pixel algorithm and infer required regions.
-- [ ] Lower the three placements into one serial plan representation.
-- [ ] Measure evaluations and live scratch in the executor.
-- [ ] Compare all pixels with direct sums and pinned Halide results.
+- [x] Define the pixel algorithm and infer required regions.
+- [x] Lower the three placements into one serial plan representation.
+- [x] Measure evaluations and live scratch in the executor.
+- [x] Compare all pixels with direct sums and pinned Halide results.

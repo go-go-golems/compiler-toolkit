@@ -122,3 +122,55 @@ Begin with algorithm.ts, then read the strips generator and executor in index.ts
 ### Technical details
 
 Base commit `532e962`. CTK-HALIDE-001 on `ctk-repro/halide`.
+
+## Step 3 — Compare all placements and fix the typed builder
+
+The pixel checks passed before typechecking revealed a mismatch between the runtime builder and the typed signature.
+
+### Prompt Context
+
+See Step 1 for the user request.
+
+**Assistant interpretation** Implement Halide algorithm and schedule separation and record reproducible evidence.
+
+**Inferred user intent** Evaluate the toolkit on actual compiler architectures.
+
+### What I did
+
+Invoked the focused Gate test on both hosts (pre-fix r5592) and resubmitted the correction. The local `--here` runs did not replace shared-host evidence.
+
+### Why
+
+The builder must be usable in typed code under the repository TypeScript configuration.
+
+### What worked
+
+The corrected local Gate r1 on e478ec41d5b7a544 passed four tests in each mode and typechecking.
+
+### What didn’t work
+
+`npm run -s gate -- test --base 532e962 --here --suites test/apps/halide,typecheck/apps/halide` on 83edb01e053f5fc9 gave `src/algorithm.ts(16,33): error TS2554: Expected 1 arguments, but got 2.` The same diagnostic pointed to columns 47 and 65.
+
+### What I learned
+
+Use a single named attribute object for operations with two attributes.
+
+### What was tricky to build
+
+The runtime positional call worked, so an example alone could not catch the error.
+
+### What warrants a second pair of eyes
+
+Check the shape bounds, independent direct sums and every placement in the image suite.
+
+### What should be done in the future
+
+Add the shared-host checkpoint result to the parent.
+
+### Code review instructions
+
+Read the named read arguments after 8fab980 and the fixture generator.
+
+### Technical details
+
+Base commit `532e962`. CTK-HALIDE-001 on `ctk-repro/halide`.

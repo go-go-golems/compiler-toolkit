@@ -13,7 +13,7 @@ export interface Region { x0: number; y0: number; x1: number; y1: number }
 export function boxSum() {
   const b = Pixel.builder();
   function sum(dx: number, dy: number) {
-    return b.add(b.add(b.read(0,0), b.read(dx,dy)), b.read(2*dx,2*dy));
+    return b.add(b.add(b.read({dx:0,dy:0}), b.read({dx,dy})), b.read({dx:2*dx,dy:2*dy}));
   }
   return { producer: sum(1,0), consumer: sum(0,1) };
 }

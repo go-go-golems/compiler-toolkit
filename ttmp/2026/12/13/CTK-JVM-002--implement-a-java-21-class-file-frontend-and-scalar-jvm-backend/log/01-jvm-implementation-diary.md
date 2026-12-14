@@ -273,3 +273,51 @@ Start with packages/jvm/test/backend.test.ts and the single change in packages/j
 ### Technical details
 
 The earlier scripts and gate links in the diary describe historical paths. The current entry points are [the driver](../../../../../../apps/jvm/conformance/01-openjdk.mjs), [manifest](../../../../../../apps/jvm/conformance/jtreg.json), [fetcher](../../../../../../apps/jvm/conformance/02-fetch.mjs), [comparison](../../../../../../apps/jvm/conformance/03-jtreg.mjs) and [gate](../../../../../../.gate.d/73-jvm.ts).
+
+## Step 6. Provide OpenJDK on clean gate workers
+
+The coverage PR merged while the two OpenJDK comparisons were queued. I reattached the interrupted clients with `npm run -s gate -- wait r5385` and investigated the first reports.
+
+### Prompt Context
+
+“merge optimistically, since those will all run again anyway, and we want to move on.”
+
+### What I did
+
+Fetched the Adoptium metadata for Eclipse Temurin 21.0.13.1+2 Linux x64. Added a digest-pinned, atomic third-party fetch for both JVM comparisons and updated the plan fixture.
+
+### Why
+
+The prior local checks relied on installed tools. The remote host required a declared toolchain input.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 1a6f87b --suites jvm/openjdk,jvm/jtreg,test/apps/jvm,typecheck/apps/jvm` passed all five items including 5 tests per checks mode and both JVM oracles. The first run successfully handled simultaneous fetches.
+
+### What didn't work
+
+`npm run -s gate -- log r5385 jvm/jtreg@x64` reported `spawnSync javac ENOENT`. `npm run -s gate -- log r5385 jvm/openjdk@x64` reported `spawnSync java ENOENT`.
+
+### What I learned
+
+The scheduler can provision the JDK through g.fetch and fingerprint it via g.dataPins, the same model used by Node 22.
+
+### What was tricky to build
+
+The source archive helper for libc removes symlinks and shares one partial filename. For the binary JDK, I followed the Node installer’s separate staging directories and rename step instead.
+
+### What warrants a second pair of eyes
+
+Review the SHA-256 from the [release API](https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse). Both launchers are checked before use.
+
+### What should be done in the future
+
+Watch r5538 and r5544 on uu. The latter includes the C fixture repair.
+
+### Code review instructions
+
+Read apps/jvm/conformance/04-jdk.mjs and .gate.d/73-jvm.ts, then inspect sources/jdk-local.txt.
+
+### Technical details
+
+`npm run -s gate -- test --base 1a6f87b --suites jvm/openjdk,jvm/jtreg --no-supersede` submitted r5538. R5544 used `npm run -s gate -- checkpoint --base 1a6f87b --suites test/apps/c,typecheck/apps/c,test/tools/gate,typecheck/tools/gate,test/apps/jvm,typecheck/apps/jvm,jvm/jtreg,jvm/openjdk --no-supersede`. Neither result is inferred from the successful local run.

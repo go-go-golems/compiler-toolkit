@@ -162,3 +162,51 @@ Use the reproduction commands in index.md and compare sources/systems.jsonl with
 ### Technical details
 
 Counts per chapter are 37, 40, 23, 84 and 88 distinct sites among 107, 233, 184, 268 and 125. A reused selector counts once, even if several programs include it.
+
+## Step 4. Separate conformance sites from system programs
+
+The final x64 run covered both the textbook selection and the offline Scheme tests after the new execution host and Common Lisp changes landed.
+
+### Prompt Context
+
+“is there a specification / validation suite to cover scheme spec coverage”
+
+### What I did
+
+Verified the SHA of the complete Chibi R7RS source at 3e5654a8226770679848c692fc14f228a8c57269, reproduced the fixture and made the full denominator visible in the Scheme README. Raised the workspace minimum to the 47 passing tests observed in each mode and selected both native architectures.
+
+### Why
+
+A compiler can pass a large program while still missing individual language facilities. Keep the two measures separate.
+
+### What worked
+
+`npm run -s gate -- test --here --base b4ec399 --suites scheme/sicp,test/apps/scheme,typecheck/apps/scheme` passed all 12 selected items. See sources/final.txt and sources/final.jsonl. The Chibi extractor produced the same fixture as the one in apps/scheme/test/chibi.
+
+### What didn't work
+
+No failed comparisons. The Scheme tests exercise 27 of the 986 plain assertion sites. Specialized harness macros are counted separately by upstream.
+
+### What I learned
+
+The 347 reviewed sites contain 320 excluded sites. A further 639 are in unreviewed sections. These are source counts.
+
+### What was tricky to build
+
+Definitions from chapter 4 reused in the simulator count once in chapter 4. The chapter 5 selection now includes 88 sites.
+
+### What warrants a second pair of eyes
+
+A suite of compiler-generated outputs cannot by itself establish full Scheme compliance.
+
+### What should be done in the future
+
+Classify remaining Chibi tests by their setup requirements and expected result forms.
+
+### Code review instructions
+
+From the root run `node ttmp/2026/12/13/CTK-SCHEME-002--compile-the-scheme-lexical-core-to-mid/scripts/02-extract-chibi.mjs /tmp/ctk-r7rs-tests.scm` on the pinned file. Compare the totals with sources/chibi-count.txt.
+
+### Technical details
+
+The feature branch is rebased as neighboring PRs land. The history before the final rebase recorded the chapter 5 example at 93561cd and the Scheme report at 885afe7.

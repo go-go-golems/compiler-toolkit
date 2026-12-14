@@ -20,6 +20,10 @@ WhenToUse: ""
 
 The [published Scheme files](sources/README.md) supply 272 distinct definition sites to 55 independent programs. All passed on Guile, Mid, WebAssembly and Linux x86-64 in [the compiler run](sources/compiler.jsonl). The 645 remaining column-one definition sites have no coverage here. These counts describe source inclusion, not branch execution or exercise completion.
 
+## Separate Scheme specification coverage
+
+The [official and corrected R7RS reports](../CTK-SCHEME-001--research-a-scheme-frontend-for-compiler-toolkit/sources/SPECS.md) define the reference language. The [Chibi extractor](../CTK-SCHEME-002--compile-the-scheme-lexical-core-to-mid/scripts/02-extract-chibi.mjs) counts 986 lines beginning with a plain `(test ` after indentation. Of these, 347 fall within the five reviewed sections. Exactly 27 currently run in the offline suite. The [census](sources/chibi-count.txt) measures selected source sites. It does not count dynamic assertions, specialized test macros or features implemented.
+
 ## Run the chapter 5 compiler
 
 From the repository root with the workspace dependencies installed, extract the program and choose a view.

@@ -1,7 +1,7 @@
 ---
 Title: Compile the MIT Press SICP programs with CTK Scheme
 Ticket: CTK-SICP-001
-Status: active
+Status: complete
 Topics:
     - testing
     - frontend
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-13T18:45:18.358616157-05:00
+LastUpdated: 2026-12-13T20:48:18.241235105-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

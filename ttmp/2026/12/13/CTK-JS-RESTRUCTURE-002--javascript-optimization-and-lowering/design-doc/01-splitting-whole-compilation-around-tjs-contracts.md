@@ -8,7 +8,7 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - Path: repo://apps/js/src/ics.ts
+    - Path: repo://apps/js/src/ic/context.ts
       Note: Miss paths
     - Path: repo://apps/js/src/iteration.ts
       Note: Resume arguments
@@ -18,7 +18,7 @@ RelatedFiles:
       Note: Effect checks
     - Path: repo://apps/js/src/stages.ts
       Note: Trace consumer
-    - Path: repo://apps/js/src/whole.ts
+    - Path: repo://apps/js/src/whole/plan.ts
       Note: Versioning and lowering
 ExternalSources: []
 Summary: "Replace whole.ts with explicit JS planning, specialization, lowering and linking phases."

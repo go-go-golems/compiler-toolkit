@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 68-js-timeout.local.ts -> ttmp/2026/12/13/CTK-ROADMAP-001--composable-compilers-and-elixir/gate/68-js-timeout.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+checkpoint ctk-refactor/landing-notes for ctk-landing-notes on tree 18d8309cdfd4de0f (HEAD f7db2f0 + changes): 1 demands, 1 items before listing
+  required    test/apps/js                        x64
+  --suites leaves out corpus/c-testsuite/native, corpus/torture/native, libc-test/native, qjs/corpus, spec/native-checked, test/apps/c, and 22 more: the tests of what you changed; add them, or use --also
+  --arch x64 leaves out test/apps/js @arm64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 18d8309cdfd4de0f in 12.8 s
+submitted r5572: checkpoint ctk-refactor/landing-notes: 220 items, expected about 1 h 45 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.4 s
+r5572
+npm run gate -- wait r5572   (explain ID: why one waits)
+exit=0

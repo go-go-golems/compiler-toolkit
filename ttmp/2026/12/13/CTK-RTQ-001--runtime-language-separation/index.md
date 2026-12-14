@@ -1,7 +1,7 @@
 ---
 Title: Runtime language separation
 Ticket: CTK-RTQ-001
-Status: active
+Status: complete
 Topics:
     - js
     - backend
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Separate RTQ checking from JS runtime bindings and decide whether a second heap justifies a shared language package."
-LastUpdated: 2026-12-13T10:32:23.478423276-05:00
-WhatFor: "Separate RTQ checking from JS runtime bindings and decide whether a second heap justifies a shared language package."
-WhenToUse: "Use the import census and the cons and tuple fixtures from 08. Coordinate the term ABI with 10 and the builder with 07."
+Summary: Separate RTQ checking from JS runtime bindings and decide whether a second heap justifies a shared language package.
+LastUpdated: 2026-12-13T21:20:23.554937417-05:00
+WhatFor: Separate RTQ checking from JS runtime bindings and decide whether a second heap justifies a shared language package.
+WhenToUse: Use the import census and the cons and tuple fixtures from 08. Coordinate the term ABI with 10 and the builder with 07.
 ---
 
 # Runtime language separation

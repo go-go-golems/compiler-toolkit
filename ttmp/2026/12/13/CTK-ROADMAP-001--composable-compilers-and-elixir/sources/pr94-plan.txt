@@ -1,0 +1,72 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-browser.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/47-browser.ts, 47-qjs.ts, 50-campaigns.ts, 51-workbench.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/51-workbench.ts, 52-js-rv32.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/52-js-rv32.ts, 57-parameters.local.ts -> ttmp/2026/12/13/CTK-WB-001--workbench-for-multiple-languages/gate/57-parameters.ts, 60-inputs.ts, 90-events.ts (4 .local: this worktree's own)
+plan checkpoint on tree e6c789c6e9f0 against 90e3795: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/gb, apps/js, apps/query, apps/tensor, apps/typed, apps/workbench, packages/backend, packages/mid, packages/toolkit, packages/workbench; documents of apps/js, apps/query, apps/tensor, apps/workbench, packages/toolkit; outside the workspaces .gated-prepare.lock
+  request 1: checkpoint worktree: 50 demands, 50 items, about 359 core-minutes; expected about 20 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/packages/toolkit                   x64        1 item       18 s on 2  2e3889e639f887af?
+    required    test/packages/mid                       x64        1 item       18 s on 2  d9aadabbbb5c2d96?
+    required    test/packages/backend                   x64        1 item       18 s on 2  07c114a3c7a349fb?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/c                             x64        1 item    3.0 min on 4  22b8d7a5528e200a?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/query                         x64        1 item       18 s on 2  4428add1fcc1433d?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/elixir                        x64        1 item       18 s on 2  ce90d78ad085a696?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/tensor                        x64        1 item       30 s on 2  2a466797931831ad?
+    required    test/apps/typed                         x64        1 item       18 s on 2  731123f589d2d43d?
+    required    test/apps/gb                            x64        1 item       18 s on 2  7c7bac101569fdd5?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/wasm                          x64        1 item    1.0 min on 4  e39fd494447d118f?
+    required    test/apps/wasm                          arm64      1 item    1.0 min on 4  5973c0d69a34782c?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/js                            x64        1 item   19.0 min on 4  3e3342da848ca7e7?
+    required    test/apps/js                            arm64      1 item   19.0 min on 4  8ce7853a81f84c98?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/qjs                           x64        1 item    3.0 min on 2  296ed240c9c37e14?
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/packages/workbench                 x64        1 item       18 s on 2  181f64669dfa3b4e?
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  0cf75dd317b4dad5?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/tools/bench                        x64        1 item       18 s on 2  a6f43356ce552e90?
+    required    test/tools/bench-js                     x64        1 item       18 s on 2  8d0881127718ea6c?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/packages/toolkit              x64        1 item       12 s on 1  1b725c07d011bc94?
+    required    typecheck/packages/mid                  x64        1 item       12 s on 1  babb31e1cabe5dbe?
+    required    typecheck/packages/backend              x64        1 item       12 s on 1  f81b18350a2946fa?
+    required    typecheck/apps/c                        x64        1 item       12 s on 1  6fdb40ca41ad0b4a?
+    required    typecheck/apps/query                    x64        1 item       12 s on 1  1148da40e4bd653c?
+    required    typecheck/apps/elixir                   x64        1 item       12 s on 1  3b84d50d766e1c47?
+    required    typecheck/apps/tensor                   x64        1 item       12 s on 1  fc15206b29ac627f?
+    required    typecheck/apps/typed                    x64        1 item       12 s on 1  cdddb1aebabe1898?
+    required    typecheck/apps/gb                       x64        1 item       12 s on 1  fc35da5cfaaf820d?
+    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  d501654d721c5821?
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  66f35d521b208e22?
+    required    typecheck/apps/qjs                      x64        1 item       12 s on 1  ac4addb5cb2d2f70?
+    required    typecheck/packages/workbench            x64        1 item       12 s on 1  39449b1ed6abad45?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  544389eee0d1b6f8?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  97a9aa35300976a4?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  e827b40a6d26a34b?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item    5.5 min on 1  52d8d2cd46ced126?
+    required    ladder/js                               arm64      1 item    5.5 min on 1  fc67e6edde6fcbc9?
+    why: for a compiler change: the spec suites natively and the benchmarks' checksums
+    required    spec/native                             x64        1 item       36 s on 2  d12d3a73afb12b8c?
+    required    spec/native                             arm64      1 item       36 s on 2  d94bc25085e086d4?
+    required    bench                                   x64        1 item    1.6 min on 2  439eb90592e8a586?
+    required    bench                                   arm64      1 item    1.6 min on 2  777b9e5bbc6f719b?
+    why: the JS kernels' outputs against node 22's on every JS build (CTK-JS-008); at `test`, apps/js's own tests compile whole programs on every engine
+    required    bench-js                                x64        1 item    1.0 min on 2  0f7f35a4c691a17b?
+    required    bench-js                                arm64      1 item    1.0 min on 2  a5e505bc1dbf2557?
+    why: the representative real-world programs, natively, not round-tripped
+    required    realworld/doom engine=native            x64        1 item    1.0 min on 2  b1f44bc3f288ef7a?
+    required    realworld/lua engine=native             x64        1 item       36 s on 2  05c0464280100047?
+    required    realworld/sqlite engine=native          x64        1 item    1.0 min on 2  a15e57e88186b613?
+    required    realworld/zstd engine=native            x64        1 item    7.0 min on 2  4c3acd77bae65380?
+    why: apps/js's programs under the collector's stress mode (CTK-JS-005) (g.join in 37-suites-js-gc.ts)
+    required    stress/js-gc                            x64        1 item    9.0 min on 2  d53b3e5021c5c1fc?
+    required    stress/js-gc                            arm64      1 item    9.0 min on 2  cf54b56d7e8a5aeb?
+    why: the real programs' outputs against node 22's on every JS build (CTK-JS-016) (g.join in 45-bench-js-programs.ts)
+    required    bench-js-programs                       x64        1 item   20.0 min on 2  173314f0a02ca065?
+    required    bench-js-programs                       arm64      1 item   20.0 min on 2  06f8a3693805131c?
+  left out for their engine (--engines interp,rv32emu): 8 suites

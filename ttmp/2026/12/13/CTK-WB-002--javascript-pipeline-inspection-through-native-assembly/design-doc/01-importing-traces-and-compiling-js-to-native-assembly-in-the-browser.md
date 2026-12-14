@@ -9,7 +9,7 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - Path: repo://apps/js/src/whole.ts
+    - Path: repo://apps/js/src/whole/link.ts
       Note: Whole compilation
     - Path: repo://apps/workbench/src/js/compiler.ts
       Note: Existing JS adapter

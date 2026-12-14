@@ -1,7 +1,7 @@
 ---
 Title: JavaScript optimization and lowering
 Ticket: CTK-JS-RESTRUCTURE-002
-Status: active
+Status: complete
 Topics:
     - js
 DocType: index
@@ -9,10 +9,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Replace whole.ts with explicit JS planning, specialization, lowering and linking phases."
-LastUpdated: 2026-12-13T10:32:10.729255301-05:00
-WhatFor: "Replace whole.ts with explicit JS planning, specialization, lowering and linking phases."
-WhenToUse: "Trace a profiled named load from Ign to its miss path and compare it with an effect-free compiled function."
+Summary: Replace whole.ts with explicit JS planning, specialization, lowering and linking phases.
+LastUpdated: 2026-12-13T21:20:14.59194394-05:00
+WhatFor: Replace whole.ts with explicit JS planning, specialization, lowering and linking phases.
+WhenToUse: Trace a profiled named load from Ign to its miss path and compare it with an effect-free compiled function.
 ---
 
 # JavaScript optimization and lowering

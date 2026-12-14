@@ -240,3 +240,51 @@ Open [the timing summary](../sources/js-restructure2-native.md) and compare with
 ### Technical details
 
 The existing tool ran three rounds on CPU 15 of uu with Node 22.23.5. The correctness checkpoint and the timing job have different coverage.
+
+## Step 6. Check linking and optimized control flow against the integrated runtime
+
+The implementation is merged. This entry records the final scoped review on the integrated code at 5490a1b and distinguishes the older distributed results.
+
+### Prompt Context
+
+Complete consolidation and keep the implementation record with the ticket.
+
+### What I did
+
+Read whole/session.ts with whole/optimize.ts and whole/link.ts. The optimizer mutates its private TJS clone. Linking is a separate demand.
+
+### Why
+
+Confirm that the boundary still works after the native instance and tail-transfer work.
+
+### What worked
+
+js/flow passed 24 cases and js/link passed 21 in each mode. On both hosts r5385 passed the ladder, 17 benchmark and 11 program comparisons per listed execution path, and 126 stress cases per host.
+
+### What didn't work
+
+The first job limit interrupted js/link, rtq/sources and rtq/collector. The scheduler retried all three successfully. The separate r5385 checkpoint failed in test/apps/c, jvm/jtreg and jvm/openjdk. Its JS rows are individually green.
+
+### What I learned
+
+Separate suites report separate observations. The earlier two-host JS receipts predate the host move.
+
+### What was tricky to build
+
+An old timeout does not establish a failure of any individual outstanding case. r5572 tracks the full x64 JS suite on the merged implementation.
+
+### What warrants a second pair of eyes
+
+Preserve the specialized IR across settings changes. Recheck getter effects and guard exits when moving transformations.
+
+### What should be done in the future
+
+Record the outstanding distributed outcomes in CTK-ROADMAP-001.
+
+### Code review instructions
+
+Read the integration review at commit 0c16328 alongside the new handoffs.txt and public-api.txt receipts in the roadmap sources.
+
+### Technical details
+
+Local test requests with base 1aa481b passed 73/73 on dc4eb52a2fdb24f4 and 60/60 on 7ab023d98d833f0e. The parent diary records both selections.

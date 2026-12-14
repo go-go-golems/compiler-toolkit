@@ -13,10 +13,10 @@ RelatedFiles:
       Note: C artifact
     - Path: repo://apps/js/src/rtq/lib.ts
       Note: Module builder
-    - Path: repo://apps/wasm/src/run/native.ts
+    - Path: repo://packages/run/src/run/native.ts
       Note: Native execution
-    - Path: repo://apps/wasm/src/runtime.ts
-      Note: Current MidProgram and instantiation
+    - Path: repo://packages/run/src/runtime.ts
+      Note: Mid program instantiation
     - Path: repo://packages/mid/src/opt/dead.ts
       Note: Renumbering
 ExternalSources: []

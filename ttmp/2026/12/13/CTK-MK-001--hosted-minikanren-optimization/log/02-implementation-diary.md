@@ -243,3 +243,25 @@ Compare `sources/work.csv` with `scripts/05-measure.mjs`. Run the example and in
 ### Technical details
 
 `npm run -s gate -- explain r5588` at 2.9 minutes reported that both x64 jobs were waiting for memory and the arm64 job needed two cores on bling. At 4:03 all three jobs remained queued. The previously recorded five-second Gate result is the local run only.
+
+## Step 5 — Confirm both executor results
+
+The work study and API guide landed in `670cd82`. The shared service completed r5588 after 6:09. Both architectures passed every case. The queue dominated wall time, which is why the elapsed request time would be misleading as an estimate of compiler cost.
+
+### Prompt Context
+
+See Step 1. This is the validation handoff for the parent integration.
+
+### Evidence and commits
+
+- `npm run -s gate -- test --base 532e962 --suites test/apps/minikanren,typecheck/apps/minikanren` passed all five items on tree `e24d338dd5189efd`. Both x64 and arm64 reported 23 passing checks per mode. The x64 typecheck passed. The captured verdict is `sources/gate-r5588.txt`.
+- `npm run -s gate -- db "$(cat "$T"/scripts/06-jobs.sql)"` produced `sources/gate-jobs.txt`. The one test file ran in both modes in the same suite job per host. Job j5589 on uu waited 364,630 ms and ran 4,371 ms. Job j5590 on bling waited 313,250 ms and ran 5,707 ms. Typecheck j5591 waited 249,140 ms and ran 5,388 ms.
+- `git diff 532e962...HEAD --check` passed before attaching the receipt.
+
+### Noteworthy decisions or failures
+
+The submitted tree differs from the documentation checkpoint because the latter includes the README and ticket updates. The compiler, tests, fixture and Gate suite were unchanged. The targeted run covered this workspace. It does not qualify the combined workspace list.
+
+### Remaining requirements and next action
+
+The parent integration will regenerate the plan snapshot, validate the combined worktree and retain its own upload receipt. The implementation tasks in this ticket are checked.

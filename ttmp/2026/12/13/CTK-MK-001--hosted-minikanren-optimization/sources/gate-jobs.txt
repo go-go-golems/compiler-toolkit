@@ -1,0 +1,5 @@
+id     host   family                     state  queue_ms  run_ms
+-----  -----  -------------------------  -----  --------  ------
+j5589  uu     test/apps/minikanren       done   364630    4371
+j5590  bling  test/apps/minikanren       done   313250    5707
+j5591  uu     typecheck/apps/minikanren  done   249140    5388

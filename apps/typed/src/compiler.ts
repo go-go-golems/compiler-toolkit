@@ -8,7 +8,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { compile, type Project } from './project.ts';
-import { optimizer, type PassStep, type OptimizeOptions, type TypedPipeline } from './passes/pipelines.ts';
+import { optimizer, PIPELINES, type PassStep, type OptimizeOptions, type TypedPipeline } from './passes/pipelines.ts';
 import { emit, image, listing, select } from './backend/index.ts';
 
 /** A named pipeline, a list of passes or a named pipeline with specific slots disabled.
@@ -18,8 +18,9 @@ export function compiler<E = undefined>(
   pipeline: TypedPipeline = 'r0',
   opts: OptimizeOptions<E> & { inspect?: boolean } = {},
 ) {
-  return tk
+  const graph = tk
     .graph('typed -> rv32')
+    .doc({ summary: 'Optimize a Typed project and compile its functions for RV32.' })
     .node('project', () => project)
     .node('pipeline', () => pipeline)
     .node('r0', ['project'], (p: Project) => compile(p))
@@ -29,5 +30,23 @@ export function compiler<E = undefined>(
     .node('machine', ['rv32'], rv => emit(rv, opts.inspect))
     .node('image', ['rv32', 'machine'], image)
     .node('listing', ['image'], img => listing(img));
+
+  graph.stageNamed('project').doc({ summary: 'Source files, entries and input ranges for one compilation.' });
+  graph.stageNamed('pipeline').doc(() => ({
+    summary: 'Choose a pipeline or a list of passes. Disable occurrences by their original slot.',
+    detail: 'Named pipelines: ' + Object.keys(PIPELINES).join(', '),
+    examples: ["{ name: 'O1', disabled: ['4:fold'] }"],
+  }));
+  graph.stageNamed('r0').output('Initial Typed IR').doc({ summary: 'Parse, type-check and lift the project before optimization.' });
+  graph.stageNamed('optimizer').doc({ summary: 'Keep pass checkpoints for this initial module across pipeline edits.' });
+  graph.stageNamed('optimized').output('Optimized Typed IR').doc({
+    summary: 'Replay the unchanged pass prefix and run the remaining passes on a copy.',
+    detail: 'Inspect module, occurrences, steps, reused and executed together.',
+  });
+  graph.stageNamed('rv32').output('RV32 IR').doc({ summary: 'Select instructions with virtual registers.' });
+  graph.stageNamed('machine').doc({ summary: 'Allocate registers and emit machine instructions per function.' });
+  graph.stageNamed('image').output('RV32 image').doc({ summary: 'Assemble emitted functions with their call signatures.' });
+  graph.stageNamed('listing').output('Disassembly').doc({ summary: 'Disassemble the image into annotated instructions.' });
+  return graph;
 }
 export type { PassStep };

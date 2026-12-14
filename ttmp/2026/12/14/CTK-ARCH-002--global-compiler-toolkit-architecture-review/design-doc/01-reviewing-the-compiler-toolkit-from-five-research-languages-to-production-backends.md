@@ -30,7 +30,7 @@ WhenToUse: When onboarding, reviewing a compiler change or considering a toolkit
 
 # Reviewing the compiler toolkit from five research languages to production backends
 
-**CTK-ARCH-002 · Architecture review · 14 December 2026**  
+**CTK-ARCH-002 · Architecture review · 14 December 2026**
 Source revision `6e5cf36`. All source paths start at the repository root. Paths beginning with `scripts/` or `sources/` belong to this ticket.
 
 ## 1. What this review decides
@@ -716,4 +716,3 @@ The ticket index links to the exact source files. Historical records start under
 - **Memory and speed measurements** require representative editor workloads and reserved hosts. Callback counts cannot supply them.
 - **Automatic route selection** needs clients with comparable costs and expressible legality conditions. Explicit named routes currently suffice.
 - **Generalized tree, scheduling and equality libraries** need another independent consumer with the same invariants before extraction.
-

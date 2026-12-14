@@ -321,3 +321,53 @@ Read the `design-doc/02-*` article and compare `sources/resource-pairs.txt`. The
 ### Technical details
 
 The vault file has 856 lines and 80,038 bytes. The prior vault head was `7990e64`. The two untracked items in Research/2026/11/26 were left untouched. Only the vault was pushed.
+
+## Step 7 — Correct the Gate snapshot and prepare the integration PR
+
+The article and measurement checks are recorded in `81ea86b`. The cross-architecture run found a missing planner expectation. The corrected focused remote Gate verdict passed at `983275b`.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+The next request was “ok, open a PR”. The branch includes the architecture work preceding this ticket. The PR targets main and includes the integrated branch, not a second copy of the earlier Halide and miniKanren work already on main.
+
+### What I did
+
+Inspected `npm run -s gate -- log r6623 test/tools/gate@x64`. Regenerated with `npm run -w tools/gate plans:update` and compared the JSON to the previous revision. Removing just the new EVM strings and family keys yielded exactly the previous plan.
+
+### Why
+
+The planner keeps a fixture so changes in the tests scheduled for a compiler cannot pass unnoticed.
+
+### What worked
+
+`npm run -s gate -- test --task CTK-EVM-001 --base ac318f2 --suites test/tools/gate,test/apps/evm,typecheck/apps/evm` passed under r6698. Each EVM mode passed 27 tests on each host. The Gate suite passed 285 tests with five skipped. Type checking passed.
+
+### What didn't work
+
+`npm run -s gate -- checkpoint --base ac318f2 --task CTK-EVM-001` initially reported `the plans differ from fixtures/plans.json in 47 places` on r6623. After fixing the fixture the same command submitted r6700, superseding the earlier checkpoint. `git diff --check origin/main...HEAD` also found trailing whitespace on line 33 and a final blank line in the original architecture review, removed before submission.
+
+### What I learned
+
+The added families are `test/apps/evm` and `typecheck/apps/evm`. No existing family or test minimum changed in the fixture refresh.
+
+### What was tricky to build
+
+Keep the separate JS rerun, the workspace checks and the full PR verdict distinct. An in-progress checkpoint has no final verdict.
+
+### What warrants a second pair of eyes
+
+Review the new planner families, the compiler entry point and both EVM test files. Check the open coverage limits in the report.
+
+### What should be done in the future
+
+Use a clean worktree of the submitted commit for the PR event. Publish its actual status with the PR.
+
+### Code review instructions
+
+Read `sources/recheck.txt` for the focused pass, `sources/plan-failure.txt` for the diagnostic, and `sources/final-plan.txt` for the committed change scope.
+
+### Technical details
+
+The commit being prepared also records the focused result and these notes. Subsequent PR evidence can be added to the PR description without changing tested source files.

@@ -76,3 +76,54 @@ Read `inlineLoop` in `packages/mid/test/opt.test.ts`, then compare the expected 
 The three calls exercise zero iterations, positive inputs and negative inputs. Machine bytes are unrestricted. The expected traces describe the optimizer scheduling contract only.
 
 Gate via `npm run -s gate -- test --base 207a9bd --detach` and `npm run -s gate -- wait r6162` passed on tree `13257a73e7e79ba4`. Gate ran all 23 items. Mid reported 94 checks in each mode and a successful type check.
+## Step 2 — Make one editable schedule executable and replayable
+
+**Commit (baseline test)** `96b8287`. Gate confirms the same order under the rewritten implementation. The standard plan and the editor now share actual toolkit pass execution.
+
+### Prompt Context
+
+Same implementation request as Step 1. The coordinator relayed the additional direction to use fluent builders, build-time fragments, runtime callbacks and contextual documentation. A list of raw edit records would have prevented trusted callers from inserting real toolkit passes.
+
+### What I did
+
+- Built `midStrategy` around optional slot objects. It supports before, after, replace and disable, builds fragments with `use`, binds a validated numeric parameter with `configure` and records completion and skip events. Documentation and controls use toolkit facilities.
+- Exported the existing `Documented` class as a value in `packages/toolkit/src/index.ts` for the builder. A minimal source import probe checked that a documented pass was an instance and that an integer parameter returned its default. It printed `true 1`. The coordinator covers shared toolkit validation and the manual.
+- Reused `tk.changes` for conditional scheduling and `tk.replay` for the boundary between cleanup and function visits. Whole-program facts are copied into the owner. Global escapes are recomputed per working module.
+- Added an editable example to `packages/mid/README.md` and differential, skip, documentation, validation, replay and trap cases in the existing Mid test harness.
+
+### Why
+
+A pipeline edit by pass name would remove multiple GVN occurrences. The Mid schedule needs a slot per occurrence, a predicate per continuation and an inline fallback. Analyses, rewrites, parameter validation and replay already exist in the toolkit.
+
+### What worked
+
+`npm run -s gate -- test --base 207a9bd --suites test/packages/mid,typecheck/packages/mid --detach` and `npm run -s gate -- wait r6184` passed on tree `fe21337c561051b6`. Gate ran 23 items, 98 tests per mode, and a successful type check. The late edit avoided the inline region and used one clone instead of the initial run's two. A zero ordinary inline limit preserved both calls in the test module.
+
+### What didn't work
+
+No failures in this targeted run. The suite filter left toolkit and downstream checks for the milestone run.
+
+### What I learned
+
+A false result from `tk.changes` alone cannot distinguish skipped work. The observer also uses the toolkit's after hook. The batch path avoids instrumentation when nobody asks for evidence.
+
+### What was tricky to build
+
+A continuation can contain multiple passes. An inserted child must read the original head's change flag, even after intervening children did nothing. The insertion logic preserves this grouping. A disabled head suppresses its children. A skipped inline invokes fallback cleanup regardless.
+
+### What warrants a second pair of eyes
+
+Custom passes are trusted to preserve linker facts. Captured mutable state in a custom prefix pass is invisible to pass identity comparison. Use `clear()` after changes to that state.
+
+### What should be done in the future
+
+Measure the retained boundary with actual compilation and target costs on uu. Keep native preparation independent of the strategy.
+
+### Code review instructions
+
+Start with `schedule`, `sequence`, `inlineRegion` and `functionRegion` in `packages/mid/src/opt/pipeline.ts`. Follow the same region objects into `midOptimizer` and check the edited/module isolation tests in `packages/mid/test/opt.test.ts`.
+
+### Technical details
+
+The IR owner retains one checkpoint. A late edit runs the whole function region. A changed inline parameter or cleanup operation invalidates the prefix. Changes to the input's tracked revision clear retained checkpoints. Changes to metadata or heap policy require a new owner.
+

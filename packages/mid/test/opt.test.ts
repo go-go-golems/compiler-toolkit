@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { COLD, Mid, MidControl, mid, readMid, writeMid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
-import type { MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
+import { COLD, describeMidStrategy, midOptimizer, midStrategy, Mid, MidControl, mid, readMid, writeMid, Trap, f32bits, f64bits, UBError, gvnFunction, inlineCalls, licmFunction, optimizeMid, removeDeadFunctions, simplifyFunction, srFunction, treFunction, typedParams, unswitchFunction, verifyMid } from '@go-go-golems/ctk-mid';
+import type { MidObservation, MidStrategyBuilder, MidGlobal, MidRuntime, MidType, ModuleMeta, WasmModule } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
 
@@ -1200,4 +1200,100 @@ test('program declarations survive renumbering and serialization with an import 
     assert.deepEqual(outcome(p.ir, [41], 'entry'), [42]);
     assert.deepEqual(outcome(p.ir, [41], 'identity'), [41]);
   }
+});
+
+// ------------------------------------------- editable strategies and replay
+
+test('Mid strategy: custom documented passes follow the enclosing condition and replacements run', () => {
+  const visited: string[] = [], observed: MidObservation[] = [];
+  const audit = tk.pass('audit').run(fn => { visited.push(fn.name); })
+    .doc(({ fn }) => ({ summary: `inspect ${fn}` }));
+  const fragment = (s: MidStrategyBuilder) => s.before('function/after-licm/gvn', audit);
+  const plan = midStrategy('inspect').use(fragment)
+    .replace('function/initial-gvn', 'simplify')
+    .after('function/initial-gvn', 'first', 'gvn')
+    .disable('function/after-licm/gvn')
+    .doc(({ params }) => ({ summary: String(params.maxCallee) }))
+    .observe(e => observed.push(e));
+  assert.equal(plan.steps().get('audit').help({ fn: 'f' }).summary, 'inspect f');
+  assert.equal(plan.steps().get('audit').whenChanged, 'function/licm');
+  assert.equal(plan.help().summary, String(plan.controls()[0].value));
+  assert.deepEqual(plan.steps().describe(), describeMidStrategy(plan));
+  assert.deepEqual(visited, []);
+  differential(inlineLoop(), loopCalls, ir => plan.run(ir));
+  assert.deepEqual(visited, ['f']);
+  const event = (slot: string, fn = 'f') => observed.find(e => e.slot === slot && e.fn === fn)!;
+  assert.equal(event('function/initial-gvn').name, 'simplify');
+  assert.equal(event('first').name, 'gvn');
+  assert.equal(event('function/licm').changed, true);
+  assert.equal(event('audit', 'k').status, 'unchanged');
+  assert.equal(event('function/after-licm/gvn').status, 'disabled');
+  assert.equal(event('function/after-licm/gvn').changed, undefined);
+  assert.throws(() => plan.after('module/inline', audit), /disable only/);
+  assert.throws(() => plan.before('function/licm', tk.pass('bad').module(() => {})), /function pass/);
+  assert.throws(() => plan.after('function/licm', audit), /duplicate Mid slot/);
+  assert.throws(() => plan.disable('missing'), /unknown Mid slot/);
+  assert.throws(() => plan.configure({ maxCallee: -1 }), /at least 0/);
+});
+
+test('Mid strategy: disabled and instrument-skipped parents differ from a false predicate', () => {
+  for (const skip of [true, false]) {
+    const events: MidObservation[] = [];
+    const plan = midStrategy('no-licm').doc({ summary: 'Keep entry numbering' });
+    if (!skip) plan.disable('function/licm').disable('module/inline');
+    differential(inlineLoop(), loopCalls, ir => tk.instrument(tk.instruments.skip(skip ? ['inline', 'licm'] : []),
+      () => optimizeMid(ir, {}, plan, e => events.push(e))));
+    const states = (id: string) => events.filter(e => e.slot === id).map(e => e.status);
+    const status = skip ? 'instrument-skipped' : 'disabled';
+    assert.deepEqual(states('module/inline'), [status]);
+    assert.deepEqual(states('cleanup/tre'), ['executed', 'executed']);
+    assert.deepEqual(states('function/initial-gvn'), ['executed', 'executed']);
+    assert.deepEqual(states('function/licm'), [status, status]);
+    assert.deepEqual(states('function/after-licm/gvn'), ['parent-disabled', 'parent-disabled']);
+  }
+});
+
+test('Mid replay: late edits reuse only cleanup, early edits invalidate it, every returned module is private', () => {
+  const input = inlineLoop();
+  let copies = 0;
+  const owner = midOptimizer(input, { wholeProgram: { addressedInData: new Set() } }, m => { copies++; return m.clone(); });
+  const first = owner.run();
+  assert.equal(first.executed, 2);
+  assert.equal(copies, 2);
+  assert.ok(Object.isFrozen(first.steps[0].evidence[0]));
+  first.module.remove('f');
+  const plan = midStrategy('edit').disable('function/after-licm/gvn');
+  const late = owner.run(plan);
+  assert.equal(late.reused, 1);
+  assert.equal(copies, 3);
+  assert.equal(late.steps[0].evidence, first.steps[0].evidence);
+  assert.equal(late.steps[1].evidence.find(e => e.slot === 'function/after-licm/gvn')?.status, 'disabled');
+  const fresh = differential(input, loopCalls, m => plan.run(m));
+  for (const args of loopCalls) assert.deepEqual(outcome(late.module, args), outcome(fresh, args));
+  const early = owner.run(plan.configure({ maxCallee: 0 }));
+  assert.equal(early.reused, 0);
+  assert.equal(count(fnOf(early.module), 'call'), 2);
+  const baseline = owner.run('baseline');
+  assert.equal(baseline.executed, 0);
+  assert.equal(count(fnOf(baseline.module), 'call'), 2);
+  assert.equal(count(fnOf(input), 'call'), 2);
+  assert.equal(midOptimizer(inlineLoop()).run(plan).reused, 0);
+});
+
+test('Mid replay: changing memory permissions creates a different owner and preserves Wasm traps', () => {
+  const input = module({
+    name: 'f', params: ['i32'], results: ['i32'],
+    body: (b, a) => {
+      b['i32.load'](b['ptr.fromint'](a), { offset: 0, align: 2 });
+      b.ret(a);
+    },
+  });
+  const wasm = midOptimizer(input), c = midOptimizer(input, { memoryUB: true });
+  assert.equal(count(fnOf(c.run().module), 'i32.load'), 0);
+  const late = midStrategy('skip').disable('function/licm');
+  wasm.run();
+  const edited = wasm.run(late);
+  assert.equal(edited.reused, 1);
+  assert.equal(count(fnOf(edited.module), 'i32.load'), 1);
+  assert.match(String(outcome(edited.module, [65536])), /^trap:/);
 });

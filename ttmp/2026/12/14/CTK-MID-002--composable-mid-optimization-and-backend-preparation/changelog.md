@@ -15,3 +15,7 @@ Validated the guide and uploaded its individual PDF to /ai/2026/12/14/CTK-ARCH-0
 ## 2026-12-14
 
 Recorded optimizer order, cleanup and four frontend policies. Gate test r6162 passed 94 Mid checks in each mode and type checking.
+
+## 2026-12-14
+
+Added the fluent Mid strategy with real toolkit passes, per-occurrence evidence and one replay checkpoint. Targeted Gate r6184 passed.

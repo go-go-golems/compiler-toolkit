@@ -20,7 +20,7 @@ WhenToUse: "Before implementing or reviewing this study."
 
 When can a compiler omit a cycle check without dropping or inventing a solution?
 
-Start with [Compiling relational goals with safe specialization](./design-doc/01-compiling-relational-goals-with-safe-specialization.md). The research design is ready for implementation. At the join, the Boolean fact was false with one binding arm and true with two binding arms.
+Start with [Compiling relational goals with safe specialization](./design-doc/01-compiling-relational-goals-with-safe-specialization.md). The [implemented compiler](../../../../../apps/minikanren/README.md) expands nonrecursive relations and specializes finite-tree unification. Both modes of the local Gate suite passed all 23 tests, including comparisons with 14 hosted miniKanren cases. The open-tail control identifies queries where specialization leaves all dynamic checks in place.
 
 ## Parent research program
 
@@ -30,5 +30,7 @@ Start with [Compiling relational goals with safe specialization](./design-doc/01
 
 - [Reading notes](sources/01-reading.md) and [probe output](sources/probe.txt)
 - [Reproducible experiment](scripts/01-probe.mjs)
-- [Research diary](log/01-research-diary.md)
+- [Research diary](log/01-research-diary.md) and [implementation diary](log/02-implementation-diary.md)
+- [Racket fixture generator](scripts/03-fixtures.rkt) and [pinned checkout script](scripts/02-reference.sh)
+- [Work counters](sources/work.csv) and [example output](sources/example.txt)
 - [Tasks](tasks.md) and [change history](changelog.md)

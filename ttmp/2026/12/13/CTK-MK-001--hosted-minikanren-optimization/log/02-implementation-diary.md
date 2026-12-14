@@ -8,7 +8,21 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/minikanren/src/compile.ts
+      Note: Static expansion and continuation threading
+    - Path: repo://apps/minikanren/src/execute.ts
+      Note: Runtime proof checking and ordered branching
+    - Path: repo://apps/minikanren/src/ground.ts
+      Note: Possibly open dataflow and proof labeling
+    - Path: repo://apps/minikanren/src/unify.ts
+      Note: Finite-tree unification and work counters
+    - Path: repo://apps/minikanren/test/queries.test.ts
+      Note: Independent comparisons and operational regressions
+    - Path: repo://ttmp/2026/12/13/CTK-MK-001--hosted-minikanren-optimization/scripts/03-fixtures.rkt
+      Note: Pinned independent queries
+    - Path: repo://ttmp/2026/12/13/CTK-MK-001--hosted-minikanren-optimization/sources/work.csv
+      Note: Ground and open work study
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-13T21:01:59.526735243-05:00
@@ -180,3 +194,52 @@ Read `test/queries.test.ts` and its Racket counterpart together. The experiment 
 ### Technical details
 
 `npm run -s gate -- test --base 532e962 --suites test/apps/minikanren,typecheck/apps/minikanren` submitted r5588 on tree `e24d338dd5189efd`. This branch runs the directly affected suites. The parent integration handles the combined workspace list.
+
+## Step 4 — Measure a case where analysis cannot help
+
+The compiler and the suite landed in `e57118d`. I measured binding a single variable to a list whose final tail was either nil or an open variable. The latter defeats the groundness proof without changing the number of list cells.
+
+### Prompt Context
+
+See Step 1. The implementation report needs both a useful result and the boundary of the technique.
+
+### What I did
+
+- Ran `node --conditions=ctk-source "$T"/scripts/05-measure.mjs | tee "$T"/sources/work.csv` and `npm run -s example -w apps/minikanren > "$T"/sources/example.txt`.
+- Recorded reference, source and result paths using `docmgr doc relate`. Updated the task list, index and changelog. Verified links in the app README and index. `docmgr doctor --ticket CTK-MK-001` passed.
+
+### Why
+
+Zero elements isolates checking the final tail. The first element adds one pair constructor and one head. A second element exercises the inductive step. The three-element case reproduces the focused test's seven inspected nodes. Each row records deterministic work on a single execution of one plan.
+
+### What worked
+
+For lengths 0 through 3, the checked policy visited 1, 3, 5 and 7 nodes, respectively. Ground inputs allowed specialization to avoid every such visit. Each specialized plan visited two instructions during dataflow analysis.
+
+### What didn't work
+
+Every open tail retained the entire traversal. The specialized compiler did extra analysis without reducing dynamic work for these inputs. That result concerns structural counts. No timing benefit is implied.
+
+### What I learned
+
+The missing information concerns aliases. A variable distinct from the subject of the binding might still denote that subject. Groundness solves one tractable subset of cases.
+
+### What was tricky to build
+
+Proof validation performs an extra read of the operand. Giving it a separate work object avoids charging that diagnostic to the semantic unification counters.
+
+### What warrants a second pair of eyes
+
+The predicate used by the guard is universal over a term's free variables. A single open tail must invalidate the proof.
+
+### What should be done in the future
+
+Wait for the targeted remote run and let the parent handle the combined checkpoint, generated plans and upload receipt task.
+
+### Code review instructions
+
+Compare `sources/work.csv` with `scripts/05-measure.mjs`. Run the example and inspect the preserved check after a mixed join.
+
+### Technical details
+
+`npm run -s gate -- explain r5588` at 2.9 minutes reported that both x64 jobs were waiting for memory and the arm64 job needed two cores on bling. At 4:03 all three jobs remained queued. The previously recorded five-second Gate result is the local run only.

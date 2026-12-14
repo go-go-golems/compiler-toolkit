@@ -21,7 +21,8 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { readProject, CompileError, frontEnd } from './project.ts';
+import { CompileError, frontEnd } from './project.ts';
+import { readProject } from './read-project.ts';
 import { compiler } from './compiler.ts';
 import { PASSES, PIPELINES } from './passes/pipelines.ts';
 import { evaluate, Memory } from './eval.ts';

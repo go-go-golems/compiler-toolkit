@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { compile, compileSource, readProject } from '../src/project.ts';
+import { compile, compileSource } from '../src/project.ts';
+import { readProject } from '../src/read-project.ts';
 import { optimize } from '../src/passes/pipelines.ts';
 import { checkTrees } from '../src/passes/pass.ts';
 import { lower } from '../src/backend/index.ts';

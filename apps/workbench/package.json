@@ -22,6 +22,7 @@
     "@go-go-golems/ctk-js": "0.1.0",
     "@go-go-golems/ctk-mid": "0.1.0",
     "@go-go-golems/ctk-run": "0.1.0",
+    "@go-go-golems/ctk-typed": "0.1.0",
     "@go-go-golems/ctk-workbench": "0.1.0"
   },
   "devDependencies": {

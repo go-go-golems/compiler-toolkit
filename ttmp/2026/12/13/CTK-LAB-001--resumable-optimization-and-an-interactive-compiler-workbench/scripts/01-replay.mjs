@@ -1,7 +1,8 @@
 // Run via lab/replay from the repository root. No new toolkit API.
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { compile, readProject } from '../../../../../../apps/typed/src/project.ts';
+import { compile } from '../../../../../../apps/typed/src/project.ts';
+import { readProject } from '../../../../../../apps/typed/src/read-project.ts';
 import { optimize, PIPELINES } from '../../../../../../apps/typed/src/passes/pipelines.ts';
 import { checkTrees } from '../../../../../../apps/typed/src/passes/pass.ts';
 import { programAgrees } from '../../../../../../apps/typed/src/check.ts';

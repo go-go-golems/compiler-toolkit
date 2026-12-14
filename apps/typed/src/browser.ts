@@ -1,0 +1,7 @@
+/** Browser-safe entry points. Disk access belongs to read-project.ts and the CLI. */
+export { CompileError, compile, fileLine, projectFrom } from './project.ts';
+export type { Project } from './project.ts';
+export { compiler } from './compiler.ts';
+export { evaluate, casesFrom } from './eval.ts';
+export { PIPELINES } from './passes/pipelines.ts';
+export type { TypedModule, TypedValue } from './ir.ts';

@@ -215,3 +215,51 @@ Read the diff in CTK-COVERAGE-001/scripts/cl-reference.py and check the generate
 ### Technical details
 
 The reference generator uses the existing HEADS lines from the same gated comparison job. There is no independent corpus execution.
+
+## Step 5. Record the dual-host request and technical report
+
+The reference index landed in `d4cab03`. I completed the ticket documentation, retained the submission record and prepared the branch for coordinator review.
+
+### Prompt Context
+
+The coordinator requested a final narrowed detached submission, no direct publishing, and a detailed textbook-style technical report.
+
+### What I did
+
+Wrote the report around the native example, tag allocation, fixed-width scalar slots, comparison control flow and measured transitions. Linked all saved files from the ticket index.
+
+### Why
+
+The implementation and complete ledger support independent review of one example, one compiler path or one ANSI name.
+
+### What worked
+
+`npm run -s gate -- checkpoint --base 30aa102 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede --detach` submitted r5744 on tree 0b31b815a4d53952 with 21 items across x86-64 and AArch64. `docmgr doctor --ticket CTK-CL-006 --stale-after 30` reported all checks passed. `git diff --check` passed.
+
+### What didn't work
+
+No additional validation failures. The detached receipt confirms submission only.
+
+### What I learned
+
+The chapter breakdown attributes 95 new direct observations to strings, 63 to characters, 14 to sequences and four to other chapters. Growth extends beyond the chapters that name the feature.
+
+### What was tricky to build
+
+The report distinguishes literal Unicode handling from ASCII classification and separates reference-index counts from semantic coverage.
+
+### What warrants a second pair of eyes
+
+Review the named 435 observations against the regenerated index and the bounds on each supported source domain. Confirm the final remote verdict independently.
+
+### What should be done in the future
+
+The coordinator can query `npm run -s gate -- wait r5744` from tmux. A useful next analysis is to classify the 198 still-unclassified calls among the remaining earlier text-only cases.
+
+### Code review instructions
+
+Read the report and then compare the local gate receipt and the remote submission. Publish the report from the ticket reference directory after review.
+
+### Technical details
+
+No push, PR, vault publication or changes to shared compiler or gate infrastructure. The branch base is 30aa102. Commits through this step are 028a511, de31ec4, de53c18 and d4cab03.

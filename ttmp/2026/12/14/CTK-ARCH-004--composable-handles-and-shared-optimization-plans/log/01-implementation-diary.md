@@ -69,3 +69,53 @@ Start with the [design](../design-doc/01-typed-collections-and-editable-plans-ac
 ### Technical details
 
 The base is `e592c86` on `ctk-arch/integration`. The worktree had no tracked edits. Unrelated untracked files stay untouched.
+
+## Step 2 — Move graph, operation and rule lookup onto ordered views
+
+The design is in 410bcef. Migrating actual consumers made two subtleties apparent. A dependency list can have two edges to one node, and combined rule sets can contain distinct rules with the same name.
+
+### Prompt Context
+
+See Step 1 for the request.
+
+This change covers definitions and consumers. The plan editor is the next use of this view.
+
+### What I did
+
+Added Collection, Stages and typed stage handles. Switched code generators, frontends, graph inspection and documentation with scripts/01-migrate-lookups.py. Operations read the original registry directly.
+
+### Why
+
+Order and membership have distinct semantics. A filtered rule collection must resolve the first remaining declaration. Rebuilding an index on each instruction would move allocation into every compiler's inner loop.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites test/packages/toolkit,typecheck/packages/toolkit,definitions/quickjs,definitions/dist` ran 19/19 items, 81 checks per mode plus declarations and QuickJS. See sources/handles2.txt.
+
+### What didn't work
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base e592c86 --suites test/packages/toolkit,typecheck/packages/toolkit,typecheck/packages/mid,typecheck/packages/workbench,typecheck/apps/workbench,definitions/quickjs` reported `test/types.test.ts(161,9): error TS2451: Cannot redeclare block-scoped variable 'size'.` The second declaration was at line 227. Renamed it and linked the definitions suites with `npm run -s gate -- link ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate` so QuickJS actually appeared in the demands.
+
+### What I learned
+
+Rejecting mixed writes needs an intersection of possible value types. A single stage whose value is a union still admits that union.
+
+### What was tricky to build
+
+Kept repeated edges in order and rebuilt the name index after filtering. No stage computation or documentation callback runs while describing handles.
+
+### What warrants a second pair of eyes
+
+Check the implicit param operation and IR.complete() consumers. The former participates in inspection but never needs an explicit lowering case.
+
+### What should be done in the future
+
+Use the same Collection for occurrence IDs. Verify the complete workspace after the scheduler migration.
+
+### Code review instructions
+
+Read collection.ts, stages.ts and definitions.test.ts together, then compare the Workbench graph projection to the manual.
+
+### Technical details
+
+Tests cover membership, repeated rules, repeated inputs, live output labels, get/set/invalidate, and typed lookup after filtering. The registry view is live. Filtered membership is a snapshot.

@@ -191,9 +191,11 @@ async function main(argv: string[]): Promise<number> {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1])
   main(process.argv.slice(2)).then(
-    c => process.exit(c),
+    // Gate reads the manifest from a pipe. A forced exit can discard its
+    // buffered suffix while reporting success to the planner.
+    c => { process.exitCode = c; },
     e => {
       console.error(`node-tests: ${(e as Error).message}`);
-      process.exit(2);
+      process.exitCode = 2;
     },
   );

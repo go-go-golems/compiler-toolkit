@@ -4,34 +4,53 @@ import type { Classes, Id } from './classes.ts';
 import { result } from './expr.ts';
 import type { Program, V } from './expr.ts';
 import { equations } from './rules.ts';
+import type { Equation } from './rules.ts';
 
-type Bindings = Map<string, Id>;
+type Bound = Id | { literal: number };
+type Bindings = Map<string, Bound>;
 
-// The three parsed toolkit patterns use variables, operator applications and literal attributes.
-// Every child variable binds a representative, so equality means same class, not same CTK value.
+function bind(env: Bindings, name: string, value: Bound): Bindings | undefined {
+  const known = env.get(name);
+  if (known === undefined) return new Map(env).set(name, value);
+  if (typeof known === 'number') return known === value ? env : undefined;
+  return typeof value === 'object' && value.literal === known.literal ? env : undefined;
+}
+
+// Match the toolkit's parsed patterns. A variable denotes a class, a bound attribute denotes a number.
 function* match(classes: Classes, id: Id, p: Pattern, env: Bindings): Generator<Bindings> {
   if (p.var !== undefined) {
-    if (!env.has(p.var)) yield new Map(env).set(p.var, id);
-    else if (env.get(p.var) === id) yield env;
+    const next = p.var === '_' ? env : bind(env, p.var, id);
+    if (next) yield next;
     return;
   }
+  const alias = p.as ? bind(env, p.as, id) : env;
+  if (!alias) return;
   for (const n of classes.get(id)!) {
     if (n.op !== p.op) continue;
-    if (p.attr && (!('lit' in p.attr) || p.attr.lit !== n.payload)) continue;
+    if (p.attr && 'lit' in p.attr && p.attr.lit !== n.payload) continue;
+    const next = p.attr && 'bind' in p.attr ? bind(alias, p.attr.bind, { literal: n.payload! }) : alias;
+    if (!next) continue;
     function* children(i: number, current: Bindings): Generator<Bindings> {
-      if (i === n.args.length) yield current;
-      else for (const next of match(classes, n.args[i], p.args![i], current)) yield* children(i + 1, next);
+      if (!p.args || i === n.args.length) yield current;
+      else for (const m of match(classes, n.args[i], p.args[i], current)) yield* children(i + 1, m);
     }
-    yield* children(0, env);
+    yield* children(0, next);
   }
 }
 
-type Action = { target: Id; rule: typeof equations[number]; env: Bindings };
+type Action = { target: Id; rule: Equation; env: Bindings };
 
-function* search(classes: Classes): Generator<Action> {
+function* search(classes: Classes, rules: readonly Equation[]): Generator<Action> {
   for (const target of classes.keys()) {
-    for (const rule of equations) {
-      for (const env of match(classes, target, rule.pattern, new Map())) yield { target, rule, env };
+    for (const rule of rules) {
+      const seen = new Set<string>();
+      for (const env of match(classes, target, rule.pattern, new Map())) {
+        // Wildcards and op-only patterns may find several witnesses for the same substitution.
+        const signature = JSON.stringify([...env]);
+        if (seen.has(signature)) continue;
+        seen.add(signature);
+        yield { target, rule, env };
+      }
     }
   }
 }
@@ -42,7 +61,7 @@ function importExpression(graph: EGraph, input: Program) {
     const known = sources.get(v.id!);
     if (known !== undefined) return known;
     const op = v.kind;
-    if (op !== 'param' && op !== 'const' && op !== 'twice' && op !== 'shift' && op !== 'add')
+    if (op !== 'mul' && op !== 'param' && op !== 'const' && op !== 'twice' && op !== 'shift' && op !== 'add')
       throw new Error('unsupported expression ' + op);
     const payload = op === 'param' ? v.attrs.index : op === 'const' ? v.attrs.value : undefined;
     const id = graph.add({ op, payload, args: v.args.map(visit) });
@@ -54,14 +73,17 @@ function importExpression(graph: EGraph, input: Program) {
 }
 
 export type Budget = { maxMatches?: number };
+export type SearchOptions = Budget & { equations?: readonly Equation[] };
 
-/** One match constructs at most two nodes. A budget rejects the entire unfinished round. */
-export function saturate(input: Program, { maxMatches = Infinity }: Budget = {}) {
+/** A match budget rejects the entire unfinished round. */
+export function saturate(input: Program, { maxMatches = Infinity, equations: rules = equations }: SearchOptions = {}) {
   const graph = new EGraph();
   const { root, sources } = importExpression(graph, input);
   let classes = graph.rebuild();
   const initialNodes = graph.nodes.length;
   const build = {
+    mul: (a: Id, b: Id) => graph.add({ op: 'mul', args: [a, b] }),
+    const: (value: number) => graph.add({ op: 'const', payload: value, args: [] }),
     add: (a: Id, b: Id) => graph.add({ op: 'add', args: [a, b] }),
     twice: (x: Id) => graph.add({ op: 'twice', args: [x] }),
     shift: (x: Id) => graph.add({ op: 'shift', args: [x] }),
@@ -78,15 +100,21 @@ export function saturate(input: Program, { maxMatches = Infinity }: Budget = {})
   }
   for (;;) {
     const actions: Action[] = [];
-    for (const action of search(classes)) {
+    for (const action of search(classes, rules)) {
       if (matches >= maxMatches) return finish('limited');
       matches++;
-      // Each canonical member occurs once. These linear patterns bind every variable,
-      // so each (rule, root, substitution) is generated once in a round.
       actions.push(action);
     }
     const before = graph.nodes.length, merged = graph.merges.length;
-    const rhs = actions.map(({ rule, env }) => rule.build(name => env.get(name)!, build));
+    const rhs = actions.map(({ rule, env }) => rule.build(name => {
+      const v = env.get(name);
+      if (typeof v !== 'number') throw new Error(rule.name + ' expected expression binding ' + name);
+      return v;
+    }, build, name => {
+      const v = env.get(name);
+      if (typeof v !== 'object') throw new Error(rule.name + ' expected attribute binding ' + name);
+      return v.literal;
+    }));
     actions.forEach(({ target, rule }, i) => graph.union(target, rhs[i], rule.name));
     classes = graph.rebuild();
     rounds++;

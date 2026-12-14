@@ -4,6 +4,7 @@ import type { ModuleOf, ValueOf } from '@go-go-golems/compiler-toolkit';
 export const Expr = tk.ir('i32-expr')
   .use(tk.frag.cfg)
   .op('const', { attrs: { value: 'i32' }, eval: (_, { value }) => value })
+  .op('mul', { args: 2, eval: ([x, y]) => Math.imul(x, y) })
   .op('add', { args: 2, eval: ([x, y]) => (x + y) | 0 })
   .op('twice', { args: 1, eval: ([x]) => Math.imul(x, 2) })
   .op('shift', { args: 1, eval: ([x]) => x << 1 });
@@ -27,9 +28,9 @@ export function parse(source: string): Program {
       const token = tokens[cursor++];
       if (token === '(') {
         const op = tokens[cursor++];
-        if (op !== 'add' && op !== 'twice' && op !== 'shift') throw new Error('unknown operator ' + op);
+        if (op !== 'add' && op !== 'mul' && op !== 'twice' && op !== 'shift') throw new Error('unknown operator ' + op);
         const x = read();
-        const value = op === 'add' ? b.add(x, read()) : b[op](x);
+        const value = op === 'add' || op === 'mul' ? b[op](x, read()) : b[op](x);
         if (tokens[cursor++] !== ')') throw new Error('expected closing parenthesis');
         return value;
       }

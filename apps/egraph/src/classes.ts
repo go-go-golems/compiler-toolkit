@@ -1,7 +1,7 @@
 // A handle is the index of the node that initially formed a singleton class. Node records
 // and explanations retain these handles even when the current representative changes.
 export type Id = number;
-export type Op = 'param' | 'const' | 'add' | 'twice' | 'shift';
+export type Op = 'param' | 'const' | 'add' | 'mul' | 'twice' | 'shift';
 export type Node = { op: Op; args: Id[]; payload?: number };
 export type Merge = { left: Id; right: Id; reason: string };
 export type Classes = Map<Id, Node[]>;

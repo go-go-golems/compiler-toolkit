@@ -6,16 +6,21 @@ import type { Search } from './saturate.ts';
 
 type Choice = { node: Node; cost: number };
 
-/** Unit AST cost. Every selected edge decreases cost, even if the class graph has cycles. */
-export function cheapest(classes: Classes) {
+/** Additive weights per node occurrence. Pure positive integers preserve the finite-derivation proof. */
+export type Weight = (node: Readonly<Node>) => number;
+
+export function cheapest(classes: Classes, weight: Weight = () => 1) {
   const choices = new Map<Id, Choice>();
   let changed: boolean;
   do {
     changed = false;
     for (const [id, alternatives] of classes) {
       for (const node of alternatives) {
-        const cost = node.args.reduce((sum, child) => sum + (choices.get(child)?.cost ?? Infinity), 1);
+        const local = weight(node);
+        if (!Number.isSafeInteger(local) || local <= 0) throw new Error('expected a positive integer node weight');
+        const cost = node.args.reduce((sum, child) => sum + (choices.get(child)?.cost ?? Infinity), local);
         if (cost === Infinity) continue;
+        if (!Number.isSafeInteger(cost)) throw new Error('tree cost exceeds integer precision');
         const best = choices.get(id);
         if (!best || cost < best.cost || (cost === best.cost && key(node) < key(best.node))) {
           choices.set(id, { node, cost });
@@ -27,8 +32,8 @@ export function cheapest(classes: Classes) {
   return choices;
 }
 
-export function extract(input: Program, search: Search) {
-  const choices = cheapest(search.classes);
+export function extract(input: Program, search: Search, weight?: Weight) {
+  const choices = cheapest(search.classes, weight);
   const output = Expr.module();
   const classOf = new Map<number, Id>();
   output.fn('f', input.fn('f').params.map(p => p.name), (b, ...params) => {
@@ -41,7 +46,7 @@ export function extract(input: Program, search: Search) {
       switch (node.op) {
         case 'param': v = params[node.payload!]; break;
         case 'const': v = b.const(node.payload!); break;
-        case 'add': v = b.add(emit(node.args[0]), emit(node.args[1])); break;
+        case 'add': case 'mul': v = b[node.op](emit(node.args[0]), emit(node.args[1])); break;
         case 'twice': v = b.twice(emit(node.args[0])); break;
         case 'shift': v = b.shift(emit(node.args[0])); break;
       }

@@ -191,3 +191,59 @@ Inspect `apps/egraph/test/egraph.test.ts`, the pinned TSV and `.gate.d/10-suites
 ### Technical details
 
 The clean result measured the entire focused Gate request, not a compiler benchmark. All performance comparisons in the README are structural counts.
+
+## Step 4 — Exercise an optimizer with competing factorizations
+
+The first experiment gave a useful negative result. The best simple greedy control could express the local algebra as effectively as saturation. The next question is what happens when the best rewrite requires considering operand order and choosing which products to group.
+
+### Prompt Context
+
+**Additional user prompt (verbatim)**
+
+> don't skimp on proper implementations either, btw, we don't want to just do toy studies.
+
+**Assistant interpretation** Generalize the experimental optimizer and validate it against an independently solved family of arithmetic kernels.
+
+**Inferred user intent** An implementer should be able to use the result to optimize a different workload with a stated objective.
+
+### What I did
+
+Reviewed the existing application and the exported CTK Pattern form. The new domain is the sparse bilinear form, a sum of products of a row variable and a column variable. The first workload will exercise factoring and term regrouping with an independent minimum-cost calculation over sets of products.
+
+### Why
+
+A locally attractive factorization can hide a later one. Greedy rewrites cannot apply unrestricted swaps repeatedly because a swap has no preferred direction. An e-graph can retain both orders. The experiment will compare the resulting costs against explicit greedy and global controls.
+
+### What worked
+
+The original branch is clean at 523e1de. The toolkit's public matcher provides a reusable pattern tree. The existing cost-only and Rust fixture measurements remain untouched.
+
+### What didn't work
+
+The previous unit-cost, fixed-rule API could not express this new domain. No external build failure occurred during the initial review.
+
+### What I learned
+
+Parameter IDs must be mapped back to names for comparisons across different variable orders. A pair of variables with the same test value is still two symbols.
+
+### What was tricky to build
+
+The local matcher must preserve alias and repeated-variable constraints on class IDs while distinguishing them from bound numeric attributes. A numeric literal and a class index may have the same integer representation.
+
+### What warrants a second pair of eyes
+
+Check the claimed minimum against the admitted algebra. The score counts expanded expressions. Sharing may reduce emitted work without changing it.
+
+### What should be done in the future
+
+Implement the reusable API, preserve the original fixtures and publish a separate result set.
+
+### Code review instructions
+
+Start at the application's public exports in src/index.ts. Compare candidate generation and extraction separately.
+
+### Technical details
+
+The smallest complete factorization of two independent sums uses four products. A three-by-three coefficient matrix can contain that rectangle, disconnected products and competing row versus column groupings.
+
+The public pattern probe with `node --conditions=ctk-source --input-type=module` returned the expected alias, wildcard, repeated-variable and bound-attribute nodes, including a null child list for an operator-only pattern. Added those semantics to the application matcher and exposed one set of recipes to both drivers. I also added modular multiplication and positive integer extraction weights. The original stage graph can now change weights independently of saturation. Gate `npm run -s gate -- test --base 532e962 --suites test/apps/egraph,typecheck/apps/egraph --here` passed tree 82aed526575015c5 with 14 checks per mode and a successful typecheck on x64. The fixture corpus and its original recorded results were left unchanged.

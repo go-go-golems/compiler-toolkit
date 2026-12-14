@@ -28,10 +28,10 @@ Expose editable Mid strategies while preserving conditional execution, semantic 
 
 ## Handoff
 
-Uses CORE legality findings and coordinates root placement with RUNTIME. The guide describes the design at `6e5cf36`. Implementation is open. Check the live branch and record decisions that replace a proposed interface.
+Uses CORE legality findings and coordinates root placement with RUNTIME. The guide starts from the design at `6e5cf36`. Section 7 covers the shipped API and section 8 records the evidence. The coordinator owns the final check across all six tickets.
 
 Parent program [CTK-ARCH-003](../CTK-ARCH-003--composable-compiler-architecture/index.md).
 
 
 
-[Implementation tasks](tasks.md) · [Diary](log/01-design-and-implementation-diary.md) · [Changelog](changelog.md)
+[Implementation tasks](tasks.md) · [Design diary](log/01-design-and-implementation-diary.md) · [Implementation diary](log/02-mid-implementation-diary.md) · [Changelog](changelog.md)

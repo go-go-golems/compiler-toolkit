@@ -15,7 +15,7 @@ export default (g: GateConfig) => {
   g.timing.replace('bench/timed', t => ({
     ...t, arch: ['x64'], list: undefined, build: undefined,
     inputs: { ...t.inputs, paths: [...(t.inputs?.paths ?? []), ticket + '/scripts/**'] },
-    argv: ['bash', ticket + '/scripts/01-timing.sh', '{label}', '{commit}', '{work}'],
+    argv: ['bash', ticket + '/scripts/01-timing.sh', '{label}', '{commit}', '{work}', '{args}'],
     results: { dir: 'ctk-uu/results', files: ['{label}.jsonl', '{label}.state.txt'], to: ticket + '/sources' },
   }));
 };

@@ -19,11 +19,17 @@ RelatedFiles:
       Note: Differential and instrument fixtures
     - Path: repo://ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/scripts/02-cost.mjs
       Note: Measurement method
+    - Path: repo://ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources/mid-boundary-v1.jsonl
+      Note: Native checksum and runtime evidence
+    - Path: repo://ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources/mid-boundary-v2.jsonl
+      Note: Repeated copy and optimizer costs
+    - Path: repo://ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources/mid-census-v1.jsonl
+      Note: Changed functions and one-at-a-time omission results
 ExternalSources: []
-Summary: ""
+Summary: Editable Mid strategies, replay, target preparation and client policy validation.
 LastUpdated: 2026-12-14T12:06:11.327118156-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Record implementation decisions, commits, failures and Gate evidence.
+WhenToUse: When reviewing optimizer ownership or reproducing the performance experiments.
 ---
 
 # Mid implementation diary
@@ -198,3 +204,121 @@ Read the new test in `packages/backend/test/local-mid.test.ts`, then the two `mi
 The ticket's `gate/78-mid.ts` supplies `mid/policies` for a focused check of frontend choices. Its timing replacement only applies to a linked ticket worktree. Mid changes are qualified on the coordinator's full native integration plan.
 
 **Follow-up validation.** `npm run -s gate -- test --base 207a9bd --suites mid/policies,typecheck/apps/js --detach` submitted `r6317`. The initial `npm run -s gate -- wait r6317` reported `gate: no forwarded socket from manuel@uu.local after 15 s:`. Repeating the wait command confirmed the policy suite and JS type check both passed on tree `7e74e5ae0ea8deb0`.
+
+## Step 4 — Measure private copies, optimizer visits and native behavior
+
+The first timing job passed all native checks. It also exposed noisy single-call compiler measurements. The follow-up uses the same fixtures with repeated optimizer calls, leaving the native measurements intact.
+
+### Prompt Context
+
+Same implementation request as Step 1. The goal is to separate edit latency, the cost of copying IR and the performance of generated programs.
+
+**Commit (code)** `cadab8c` — `refactor(js): select Mid by strategy and remove the redundant optimizer switch`.
+
+### What I did
+
+- Added the isolated timing protocol to `gate/78-mid.ts`, `scripts/01-timing.sh` and `scripts/02-cost.mjs`. Reused `buildKernels`, `runHost` and `compileToSo`. A minimal Node probe with `--expose-gc` printed `function number function` for GC, heap-used bytes and the monotonic clock.
+- Ran the measurement under tmux with `OUT=ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources tools/bench/uu.sh mid-boundary-v1`. The ticket configuration uses the standard `tools/uu/timed.sh` slot reservation.
+- Repeated the optimizer-only portion with `OUT=ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources tools/bench/uu.sh mid-boundary-v2 --optimizer-only`.
+- Added `scripts/03-summarize.mjs` to generate the two tables in the design guide from retained JSONL. It uses the benchmark package's median and spread calculation.
+- Extended the original guide with a hands-on example, the implemented API, ownership rules, frontend choices and benchmark interpretation.
+
+### Why
+
+The first edit may be expensive because the owner seals a checkpoint. A late edit might recover that cost by avoiding callee traversal and cleanup. Measuring only the number of avoided visits would miss the cost of copying the whole module.
+
+### What worked
+
+Timing request `r6215` passed on uu, tree `306c22a9380e506a`, in 4 minutes 28 seconds. The program checksums matched Clang on all 27 rounds. Prefix reuse skipped 17 visits in ChaCha20, 14 in binary trees and 13 in SHA-256. Suppressing inline increased the median native duration of ChaCha20 from 731.59 to 2535.86 ms and of SHA-256 from 551.71 to 1405.13 ms.
+
+### What didn't work
+
+- `npm run -s gate -- explain r6215` briefly reported `gate: ssh to manuel@uu.local failed (exit 255): ssh: connect to host uu.local port 22: Connection timed out`. The original detached tmux client continued to wait and retrieved the results.
+- The first timing job measured one optimizer call per round. Its spread exceeded the benchmark's 10 percent noisy threshold for most cells. The follow-up uses nine calls per round, the native driver's default. It rotates the order of the three modes.
+- `git diff --check` reported `ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/design-doc/01-making-mid-optimization-editable-without-changing-its-assumptions.md:292: new blank line at EOF.` while the new section was being drafted. Completing the measurement section removed that trailing blank.
+
+### What I learned
+
+The optimizer's elapsed time and target execution time can move in opposite directions. Removing inlining shortens some compiler runs and makes two of these programs substantially slower.
+
+### What was tricky to build
+
+The experiment must isolate Mid transforms from C's index-renumbering completion pass. It lowers once with the outer C phase disabled and supplies the same semantic facts as the compiler. It uses the replay result for native generation, without applying the dead-function removal phase that would mutate the shared module descriptor.
+
+### What warrants a second pair of eyes
+
+The heap delta after `clear()` is an estimate from two garbage collections. It includes VM noise. The count of retained IR values and clone calls is a more direct structural measurement.
+
+### What should be done in the future
+
+The coordinator owns the combined Gate checkpoint, including native correctness on both architectures, workload coverage and the separate toolkit checks.
+
+### Code review instructions
+
+Read section 8 of the design document. Run `node ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/scripts/03-summarize.mjs` to regenerate its tables from saved results. Re-link the ticket setup before requesting a new timing run.
+
+### Technical details
+
+Three benchmark kernels cover scalar helper calls, recursion, and a load-heavy loop. Batch, fresh with observation, and replay process the same standard, late and early strategies. The source remains borrowed throughout. All timing artifacts are in the ticket's `sources` directory.
+
+## Step 5 — Count useful work by occurrence and compare individual omissions
+
+The coordinator relayed an additional request for evidence about passes that appear to leave no effect. A visit count and a count of recorded transformations answer different questions. I added a case-by-case comparison for independently lowered C and Clang-generated Wasm.
+
+### Prompt Context
+
+**User question as relayed by the coordinator**
+
+> also i noticed that a lot of passes don't see to change anything on the IR that i've seen ... Are there ways for use to run that kind of benchmarks on a codebase, and then be able to specialize the compiler setup ...?
+
+**Interpretation.** Measure how often each occurrence actually executes, reports a change, reports no change or is skipped. Then test one-at-a-time omissions for multiple clients and retain the evidence. Do not automatically modify defaults.
+
+**Commit (measurement code)** `71b0220` — `bench(mid): capture replay costs and add per-slot C and Wasm ablations`.
+
+### What I did
+
+- Added `scripts/04-census.mjs` and `scripts/05-census-report.mjs` under this ticket. Standard and two named strategies each process the binary-trees and SHA-256 kernels through C and validated Wasm.
+- A probe of `size --version` and `size -A /bin/true` found GNU size 2.42 and reported `.text` as a separate byte count. The benchmark uses `size -A` on its own compiled objects.
+- Ran `OUT=ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources tools/bench/uu.sh mid-census-v1 --census` through the linked timing setup. The coordinator owns the later addition of per-occurrence self time in the integrated API.
+
+### Why
+
+An unchanged result means the executed transform reported no change. A disabled or predicate-skipped occurrence was never evaluated. A benchmark needs separate denominators for these cases. Removing one occurrence can change subsequent opportunities in the pipeline.
+
+### What worked
+
+The linked timing setup accepted both additional jobs and preserved the raw execution records. The languages worker confirmed that Gate `r6201` passed all 80 Scheme, Elixir and Common Lisp items across the two hosts, including Elixir's strategy tests.
+
+### What didn't work
+
+`tail -5 ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources/{repeat,census}.log` returned `tail: option used in invalid context -- 5`. Using `tail -n 5` on multiple files worked. `npm run -s gate -- explain r6348` reported `waiting for uu to quiet: 16 cores of other work running, at most 12 beside a timed run`. Both jobs remained in their original queue.
+
+### What I learned
+
+Promotion requires whole-program facts. The general Wasm optimizer receives none of these. An apparent no-op can also conceal preparatory CFG changes. For example, promotion creates preheaders before returning the count of promoted words.
+
+### What was tricky to build
+
+Instrumentation of pass outcomes must not bias the time being compared. The observed compilation generates the profile and the native output. The timing loop optimizes private, pre-cloned inputs without callbacks. It rotates the candidate order between calls.
+
+### What warrants a second pair of eyes
+
+The Clang-generated Wasm and C inputs are separate experiments. Clang's upstream optimization can alter the number and shape of functions. Compare each omitted occurrence to its own client's standard result.
+
+### What should be done in the future
+
+Validate proposed project strategies against held-out modules and the complete conformance plan. Include the native execution cost of the candidate bundle before changing a user's default.
+
+### Code review instructions
+
+Read section 9 and compare the source visits in `scripts/04-census.mjs` with `MidObservation.status`. The offline report is `node ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/scripts/05-census-report.mjs`.
+
+### Technical details
+
+The experiment omits `function/promote` or `function/initial-gvn` individually. Each output runs through the checked SSA path and native host against a Clang reference. Reported time in this experiment covers only the Mid optimizer. A single native call is a checksum check.
+
+**Timing receipts.** Gate `r6348` passed on `e8e5e633d066a930` in 15 minutes 57 seconds including queue time. The timed command took 13 seconds. It recorded 729 optimizer samples. The late edit reduced observed median time for each kernel and avoided 17, 14 and 13 visits. Fresh comparisons remained noisy. Sibling CPUs registered 8.7–16.9 percent busy time in the recorded state. The three retained boundaries held 432, 155 and 471 values respectively.
+
+Gate `r6351` passed on `829512eebe1c2557` in 14 minutes 30 seconds including queue time. The timed command took 17 seconds. The standard strategies executed 160 visits, with 122 reporting no change. Another 133 conditional occurrences were skipped. Promotion reported zero changes across 17 visits and omitting it preserved all four text sizes. Entry GVN changed 12 of 17 functions. Removing it caused the later GVN after LICM to change `sha256` in the C client. Despite a larger IR in that variant, executable text shrank from 3,167 to 2,943 bytes. The equivalent Wasm edit produced larger executable text. All 12 native outputs matched Clang. All 12 compiler timings were noisy. The evidence supports further investigation of individual policies and does not establish a faster default.
+
+**Closure.** `npm run -s gate -- unlink` removed the worktree-only setup. `docmgr doctor --ticket CTK-MID-002` passed. The five tasks are checked. The ticket remains active pending coordinated integration. The recorded trees predate the coordinator's addition of `selfMs` to `MidObservation`. Both measurements use the uninstrumented optimizer for the timing comparisons, apart from the explicit observation modes in the replay study.

@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 78-mid.local.ts -> ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/gate/78-mid.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/mid-census-v1 for ctk-arch-mid on tree 829512eebe1c2557 (HEAD cadab8c + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 829512eebe1c2557 in 15.7 s
+submitted r6351: timing timing/mid-census-v1: 1 items, expected about 10 min (measured times)
+  ctk-arch-mid has 1 other active timing (r6348 timing/mid-boundary-v2: 1 items to go): each runs to its own end
+[1:01] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[2:00] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[3:00] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[4:02] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[5:03] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[6:03] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[7:00] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[8:00] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[9:00] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[10:04] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[11:03] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[12:00] r6351: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[13:00] r6351: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[14:00] r6351: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/mid-census-v1 (r6351) on tree 829512eebe1c2557 after 14:30: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config f9c1a04036e4; this checkout is tree 6327a8eba4c5f3c4)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6352: at its start 11 cores of other work (j6427 bench; j6418 ladder/js; j6437 bench-js-programs; j6434 realworld/zstd engine=native; j6435 stress/js-gc; j6429 bench-js), load 19.99 21.01 16.40
+timed job j6352: at its end 11 cores of other work (j6418 ladder/js; j6437 bench-js-programs; j6434 realworld/zstd engine=native; j6435 stress/js-gc; j6429 bench-js; j6370 test/apps/scheme), load 15.89 18.89 16.25
+results: /tmp/ctk-arch-mid/ttmp/2026/12/14/CTK-MID-002--composable-mid-optimization-and-backend-preparation/sources/mid-census-v1.jsonl, mid-census-v1.state.txt

@@ -84,7 +84,7 @@ export class Replay<M extends Module<any>, E> {
       let changed: boolean | undefined;
       const run = () => {
         if (changed !== undefined) throw new TypeError('capture must call run once');
-        return changed = changes(pass, module);
+        return changed = changes(pass, module, slot(i));
       };
       let evidence: E;
       if (this.capture) evidence = this.capture(module, pass, i, run);

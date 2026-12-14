@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { tk } from '@go-go-golems/compiler-toolkit';
 import { readProject } from '../src/read-project.ts';
 import { compiler, observeDecisions, type TypedModule } from '../src/browser.ts';
 import { checkTrees } from '../src/passes/pass.ts';
@@ -30,7 +31,10 @@ test('editing the second fold reuses the first, its evidence and r0', () => {
   assert.deepEqual(stages.filter(s => s.label !== undefined).map(s => s.name), ['r0', 'optimized', 'rv32', 'image', 'listing']);
   assert.ok(stages.every(s => s.help().summary && s.runs === 0));
   assert.match(graph.stageNamed('pipeline').help().detail!, /O1/);
-  const first = graph.get('optimized');
+  const time = tk.instruments.time().groupBy(e => e.slot ?? e.name);
+  const first = tk.instrument(time, () => graph.get('optimized'));
+  assert.ok(time.passes.has('1:fold'));
+  assert.ok(time.passes.has('4:fold'));
   assert.equal(first, graph.get('optimized'));
   assert.equal(graph.runs('optimized'), 1);
   assert.equal(first.executed, 8);

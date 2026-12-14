@@ -316,3 +316,32 @@ test('an instrument sees PassDone with times', () => {
   assert.equal(seen.length, 3);
   for (const e of seen) assert.ok(e.ms >= 0 && e.self >= 0 && e.self <= e.ms + 1e-9 && e.depth === 0 && e.parent === null);
 });
+
+test('group timings by declared occurrence across pipelines, replay and nested passes', () => {
+  const m = program();
+  const fold = tk.pass('inspect').run(() => false);
+  const plan = tk.pipeline('two visits', Mini).use(fold, fold);
+  const profile = () => tk.instruments.time().groupBy(e => e.slot ?? e.name)
+    .doc(({ stage }) => ({ summary: stage ?? 'By position' }));
+  const t = profile(), trace = tk.instruments.trace();
+  assert.equal(t.help().summary, 'By position');
+  tk.instrument([t, trace], () => m.apply(plan));
+  assert.deepEqual([...t.passes.keys()], ['0', '1']);
+  assert.equal(t.passes.get('0')!.runs, m.fns.length);
+  assert.equal(t.passes.get('1')!.changed, 0);
+  assert.deepEqual(trace.of('f').filter(e => e.pass === 'inspect').map(e => e.slot), ['0', '1']);
+  const owner = tk.replay(m);
+  const baseline = profile(), edit = profile();
+  tk.instrument(baseline, () => owner.run(plan, { slots: ['early', 'late'], keep: 'all' }));
+  tk.instrument(edit, () => owner.run(tk.pipeline('edited', Mini).use(fold, tk.std.dce), { slots: ['early', 'late'] }));
+  assert.deepEqual([...baseline.passes.keys()], ['early', 'late']);
+  assert.deepEqual([...edit.passes.keys()], ['late']);
+  const nested = tk.pass('outer').run(f => { tk.changes(fold, f, 'child'); });
+  const scopes = profile();
+  tk.instrument(scopes, () => {
+    tk.changes(nested, m, 'parent');
+    assert.throws(() => tk.changes(tk.pass('bad').run(() => { throw Error('stop'); }), m, 'failed'), /stop/);
+    m.apply(fold);
+  });
+  assert.deepEqual([...scopes.passes.keys()], ['child', 'parent', 'inspect']);
+});

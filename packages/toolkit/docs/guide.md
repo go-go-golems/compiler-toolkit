@@ -1614,7 +1614,7 @@ const perFunction = tk.seq(gvn, tk.ifChanged(licm, gvn), tk.ifChanged(sr, tk.seq
 | Instrument | What it does |
 |---|---|
 | `trace({ fns, print, same })` | the IR of the traced functions after every step that ran on them; `steps`, `of(name)` |
-| `time()` | per pass: runs, changes, total and self time; `passes`, `report()`, `print()` |
+| `time()` | runs, changes, total and self time by name or `groupBy(event => key)`, with `passes`, `report()`, `print()` |
 | `verify(check)` | runs `check` (a pass such as `tk.std.verifySSA`, or a function of the target) after every step that changed something; its error names the step |
 | `skip(names)` | leaves out the passes, rule sets and module passes of these names |
 | `only([lo, hi])`, `only(fn => bool)` | function passes and rule sets only on the module's functions lo..hi-1, or on those the predicate accepts; module passes, lowerings and stages run as usual |
@@ -1647,7 +1647,18 @@ fn k(%a) {
 }
 ```
 
-**`time`** sums, per pass name, the applications (`runs`), those that changed something (`changed`), and the time with
+**Occurrences.** An instrument's `before` and `after` events and a trace's steps expose an optional
+`slot`. Pipelines assign decimal positions, and replay uses the caller's stable slots or decimal positions.
+For hand-written schedules `tk.changes(pass, target, slot)` supplies an explicit occurrence and returns
+the usual change decision. Nested calls inherit their enclosing slot unless they supply an explicit one.
+An ordinary pass outside a schedule has no slot. A skipped pass has no completion event.
+
+Configure `tk.instruments.time().groupBy(e => e.slot ?? e.name)` before collecting results to distinguish
+two visits to the same pass. The key callback runs on completion and returns the string used by the
+`passes` map and the report. The instrument supports `doc` and `help`. See
+[Studying a pass across modules](optimization-studies.md) for an executable comparison.
+
+**`time`** sums, per pass name by default, the applications (`runs`), those that changed something (`changed`), and the time with
 and without nested steps (`ms`, `self`). `report()` is a table, slowest self time first:
 
 ```js
@@ -2203,14 +2214,15 @@ pass; for a lowering or stage that throws a `TkError`.
 | Event member | What it is |
 |---|---|
 | `name`, `kind` | the step's name; `'pass'`, `'rules'`, `'module'`, `'lowering'` or `'stage'` |
+| `slot` | optional occurrence supplied by a pipeline, a replay owner or `tk.changes(pass, target, slot)` |
 | `target` | the function or module it runs on, or `null` (a stage without one) |
 | `depth`, `parent` | how many steps enclose it; the enclosing step's event, or `null` |
 | `changed`, `ms`, `self`, `result` | `after` only: whether it changed something, its time with and without nested steps, what it returned |
 
 | Built-in | Members |
 |---|---|
-| `trace({ fns, print, same })` | `steps` (`{ seq, pass, kind, fn, changed, removed?, ir? }`), `of(name)` |
-| `time()` | `passes` (by name: `{ name, runs, changed, ms, self }`), `report()`, `print()` |
+| `trace({ fns, print, same })` | `steps` (`{ seq, pass, slot?, kind, fn, changed, removed?, ir? }`), `of(name)` |
+| `time()` | `groupBy(event => key)`, `passes` (by key, default name), `report()`, `print()` |
 | `verify(check)` | throws `TkError: after pass <name> on function <fn>: <the check's message>`; throws a `TypeError` for a check that is neither a pass nor a function |
 | `skip(names)` | |
 | `only([lo, hi])`, `only(fn => bool)` | throws a `TypeError` for anything else |

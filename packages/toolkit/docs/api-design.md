@@ -161,6 +161,12 @@ in this repository. It has no privileged position in the graph or pass grammar.
   or proven facts about the program belong to the invocation. An editor must not silently change
   those facts when disabling a pass.
 
+## Measure a transformation before specializing a compiler
+
+Follow [Studying a pass across modules](optimization-studies.md). Use the existing instrumentation to group
+completed applications by module, occurrence and pass, and replay to isolate edits. Keep semantic
+requirements with the compiler. The experiment supplies the reference results and cost model.
+
 ## Review a change
 
 1. Write the three callers. Identify the smallest primitive they share. Name the second real

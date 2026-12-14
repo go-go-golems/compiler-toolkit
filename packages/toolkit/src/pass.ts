@@ -7,7 +7,7 @@ import type { ParamMap, Settings, Selection, ParamControl } from './docs.ts';
 import { TkError, strict, checks, didYouMean, describe } from './diag.ts';
 import { Module, Fn } from './function.ts';
 import { withBy } from './context.ts';
-import { step, changedBy } from './instrument.ts';
+import { step, changedBy, withSlot } from './instrument.ts';
 import { RuleSet, rewriteGreedy } from './rules.ts';
 import type { AnalysisLike, AnyValue, Applicable, Results } from './types.ts';
 
@@ -190,9 +190,12 @@ const check = (p: Applicable, where: string): Applicable => {
 
 export type ObserveStep = (pass: Applicable, changed: boolean) => void;
 
-function inOrder<T extends Module<any> | Fn<any>>(passes: readonly Applicable[], target: T, observe?: ObserveStep): T {
-  for (const pass of passes) {
-    if (observe) observe(pass, changes(pass, target));
+function inOrder<T extends Module<any> | Fn<any>>(passes: readonly Applicable[], target: T, observe?: ObserveStep, indexed = false): T {
+  for (const [i, pass] of passes.entries()) {
+    if (indexed) withSlot(String(i), () => {
+      if (observe) observe(pass, changes(pass, target));
+      else pass.applyTo(target);
+    }, true);
     else pass.applyTo(target);
   }
   return target;
@@ -245,7 +248,8 @@ export const ifChanged = (pass: Applicable, then: Applicable): Combinator => {
 };
 
 /** apply a pass; whether it changed the target */
-export function changes(pass: Applicable, target: Module<any> | Fn<any>): boolean {
+export function changes(pass: Applicable, target: Module<any> | Fn<any>, slot?: string): boolean {
+  if (slot !== undefined) return withSlot(slot, () => changes(pass, target));
   if (pass instanceof Pass) return pass._apply(target);
   const rev0 = revisionOf(target);
   pass.applyTo(target);
@@ -328,6 +332,6 @@ export class Pipeline extends Documented implements Applicable {
   applyTo<T extends Module<any> | Fn<any>>(target: T, observe?: ObserveStep): T {
     if (this.ir && target.ir !== this.ir)
       throw new TypeError(`pipeline ${this.name} expects ${this.ir.name}, got ${target.ir.name}`);
-    return inOrder(this.steps, target, observe);
+    return inOrder(this.steps, target, observe, true);
   }
 }

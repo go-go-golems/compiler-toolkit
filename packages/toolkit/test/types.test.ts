@@ -282,7 +282,12 @@ test('instruments, stages and ifChanged carry their types', () => {
   const tr = tk.instruments.trace({ print: f => f.size });
   expect<Equal<typeof tr, TraceInstrument<number>>>();
   expect<Equal<(typeof tr.steps)[number]['ir'], number | undefined>>();
-  const t = tk.instruments.time();
+  const t = tk.instruments.time().groupBy(e => {
+    expect<Equal<typeof e, PassDone>>();
+    expect<Equal<typeof e.slot, string | undefined>>();
+    return e.slot ?? e.name;
+  });
+  expect<Equal<(typeof tr.steps)[number]['slot'], string | undefined>>();
   expect<Equal<ReturnType<typeof t.passes.get>, PassTime | undefined>>();
   const fu = tk.instruments.fuel(3);
   expect<Equal<typeof fu.used, number>>();

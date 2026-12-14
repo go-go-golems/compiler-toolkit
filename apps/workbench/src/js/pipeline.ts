@@ -79,21 +79,14 @@ export function prepare(session: ReturnType<typeof inspection>, functions: strin
     }
     const budget = spec.options.midMaxCallee;
     if (typeof budget === 'number') strategy.configure({ maxCallee: budget });
-    const visits = new Map<string, { runs: number; changes: number }>();
-    const occurrence = new Map<number, string>();
-    let cursor = 0;
-    // A Mid observation follows its pass. Match only the newly recorded steps for
-    // that invocation. An absent conditional cleanup has no function boundary.
+    const visits = new Map<string, { runs: number; changes: number; ms: number }>();
     tk.instrument(tracer.instruments(), () => optimizeMid(ir, {}, strategy, e => {
       if (e.status !== 'executed') return;
-      const v = visits.get(e.slot) ?? { runs: 0, changes: 0 };
+      const v = visits.get(e.slot) ?? { runs: 0, changes: 0, ms: 0 };
+      v.ms += e.selfMs!;
       v.runs++;
       if (e.changed) v.changes++;
       visits.set(e.slot, v);
-      while (cursor < tracer.trace.steps.length) {
-        const s = tracer.trace.steps[cursor++];
-        if (s.pass === e.name && (e.fn === undefined || e.fn === s.fn)) occurrence.set(s.seq, 'mid/' + e.slot);
-      }
     }));
     for (const s of strategy.steps()) {
       const v = visits.get(s.slot);
@@ -102,7 +95,7 @@ export function prepare(session: ReturnType<typeof inspection>, functions: strin
       experiment.passes.push({
         id: 'mid/' + s.slot, name: 'Mid · ' + s.name, controls,
         status: !s.enabled ? 'disabled' : v ? 'executed' : 'skipped',
-        changed: v && v.changes > 0,
+        changed: v && v.changes > 0, ms: v?.ms,
         help: { ...help, detail: [s.slot, s.whenChanged && 'Requires a change at ' + s.whenChanged,
           `${v?.runs ?? 0} executions, ${v?.changes ?? 0} changed`].filter(Boolean).join(' · ') },
       });
@@ -110,7 +103,7 @@ export function prepare(session: ReturnType<typeof inspection>, functions: strin
     const optimized = tracer.result();
     stages.push(...optimized.stages);
     for (const [id, body] of bodies) {
-      for (const s of optimized.functions[body] ?? []) if (s.stage !== 'input') front[id].push({ ...s, occurrence: occurrence.get(s.seq) });
+      for (const s of optimized.functions[body] ?? []) if (s.stage !== 'input') front[id].push({ ...s, occurrence: s.occurrence && 'mid/' + s.occurrence });
     }
   }
   // Retain the backend inputs and the snapshots. Each target legalizes its own copy.

@@ -77,7 +77,7 @@ test('a branch replaces side data on remapped keys and edits its own plain metad
   const owner = tk.replay(input), plan = tk.pipeline('mark', ir).use(mark);
   const first = owner.run(plan, { keep: 'all' }).module;
   const result = first.fn('f').params[0]!;
-  assert.notEqual(result, source);
+  assert.ok(result !== source);
   assert.deepEqual(labels.get(result), ['input', 'branch']);
   labels.set(result, ['outside']);
   first.meta.info.labels.push('outside');

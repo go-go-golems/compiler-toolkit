@@ -1280,6 +1280,29 @@ test('Mid replay: late edits reuse only cleanup, early edits invalidate it, ever
   assert.equal(midOptimizer(inlineLoop()).run(plan).reused, 0);
 });
 
+test('Mid observations attribute toolkit self time to individual occurrences, excluding nested cleanup', () => {
+  const events: MidObservation[] = [];
+  const timed: { name: string; ms: number }[] = [];
+  const plan = midStrategy('measure').observe(e => events.push(e)).disable('function/after-licm/gvn');
+  const input = inlineLoop();
+  const costs = tk.instruments.time().groupBy(e => e.slot ?? e.name);
+  tk.instrument([costs, { after(e) { timed.push({ name: e.name, ms: e.self }); } }], () => plan.run(input));
+  assert.equal(costs.passes.get('module/inline')?.runs, 1);
+  assert.equal(costs.passes.get('cleanup/simplify')?.runs, input.fns.length);
+  const plain = tk.instruments.time().groupBy(e => e.slot ?? e.name);
+  const copy = inlineLoop();
+  tk.instrument(plain, () => optimizeMid(copy));
+  assert.ok(plain.passes.has('function/initial-gvn'));
+  assert.ok(plain.passes.has('function/after-licm/gvn'));
+  const executed = events.filter(e => e.status === 'executed');
+  assert.ok(executed.some(e => e.slot === 'module/inline'));
+  assert.ok(executed.some(e => e.slot === 'cleanup/simplify'));
+  // Nested passes complete before their parent. Compare against the exact
+  // clock readings of those invocations, without a wall-time tolerance.
+  assert.deepEqual(executed.map(e => ({ name: e.name, ms: e.selfMs })), timed);
+  for (const e of events) if (e.status !== 'executed') assert.equal(e.selfMs, undefined);
+});
+
 test('Mid replay: changing memory permissions creates a different owner and preserves Wasm traps', () => {
   const input = module({
     name: 'f', params: ['i32'], results: ['i32'],

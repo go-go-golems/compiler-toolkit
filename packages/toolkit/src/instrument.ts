@@ -6,6 +6,7 @@
 // fuel — LLVM's -print-after-all, -time-passes, -verify-each and -opt-bisect-limit, for any compiler on the toolkit.
 
 import { TkError, describe, print } from './diag.ts';
+import { Documented } from './docs.ts';
 import { withBy } from './context.ts';
 import { Fn, Module } from './function.ts';
 import type { Applicable } from './types.ts';
@@ -19,6 +20,8 @@ export type StepKind = 'pass' | 'rules' | 'module' | 'lowering' | 'stage';
 
 /** a step about to run, as an instrument's before() sees it */
 export interface PassEvent {
+  /** Occurrence in the owning schedule, when the caller supplied one. */
+  readonly slot?: string;
   readonly name: string;
   readonly kind: StepKind;
   /** the function or module it runs on (a stage may have none) */
@@ -53,6 +56,7 @@ export interface Instrument {
 }
 
 interface Ev {
+  slot?: string;
   name: string;
   kind: StepKind;
   target: Fn<any> | Module<any> | null;
@@ -70,6 +74,17 @@ const NONE: readonly Instrument[] = [];
 let active: readonly Instrument[] = NONE;
 /** the step running under instruments, for depth, parent and self time */
 let current: Ev | null = null;
+let occurrence: string | undefined;
+
+/** A synchronous scope for an application, including all functions of a module.
+ * A nested explicit slot takes precedence. A nested pipeline retains its owner's slot. */
+export function withSlot<T>(slot: string, run: () => T, implicit = false): T {
+  if (!active.length || (implicit && occurrence !== undefined)) return run();
+  const saved = occurrence;
+  occurrence = slot;
+  try { return run(); }
+  finally { occurrence = saved; }
+}
 
 const clock = (globalThis as unknown as { performance?: { now(): number } }).performance;
 const now: () => number = clock && typeof clock.now === 'function' ? () => clock.now() : () => Date.now();
@@ -95,7 +110,7 @@ export function step<R>(
   if (!active.length) return actor ? withBy(name, run) : run();
   const insts = active;
   const parent = current;
-  const e: Ev = { name, kind, target, depth: parent ? parent.depth + 1 : 0, parent, changed: false, ms: 0, self: 0, result: undefined, inner: 0 };
+  const e: Ev = { name, kind, target, slot: occurrence, depth: parent ? parent.depth + 1 : 0, parent, changed: false, ms: 0, self: 0, result: undefined, inner: 0 };
   let go = true;
   active = NONE;
   try {
@@ -184,6 +199,7 @@ const made = (e: PassDone): Fn<any> | Module<any> | null =>
 
 /** one step of a traced function: the pass that ran on it, and its IR when that changed it */
 export interface TraceStep<P = string> {
+  slot?: string;
   /** the order of the steps, across functions */
   seq: number;
   /** the pass (or stage, lowering) */
@@ -231,7 +247,7 @@ export function trace<P = string>(opts: TraceOptions<P> = {}): TraceInstrument<P
   const members = new Map<Module<any>, Set<Fn<any>>>();
   const steps: TraceStep<P>[] = [];
   let seq = 0;
-  const snap = (fn: Fn<any>, pass: string, kind: StepKind, quiet: boolean) => {
+  const snap = (fn: Fn<any>, pass: string, kind: StepKind, quiet: boolean, slot?: string) => {
     if (!traced(fn)) return;
     if (fn.module) {
       let s = members.get(fn.module);
@@ -244,24 +260,24 @@ export function trace<P = string>(opts: TraceOptions<P> = {}): TraceInstrument<P
     const ir = show(fn);
     const changed = prev === undefined || !same(prev, ir);
     last.set(fn, ir);
-    if (changed || !quiet) steps.push({ seq: seq++, pass, kind, fn: fn.name, changed, ...(changed ? { ir } : {}) });
+    if (changed || !quiet) steps.push({ seq: seq++, pass, kind, fn: fn.name, ...(slot === undefined ? {} : { slot }), changed, ...(changed ? { ir } : {}) });
   };
-  const module = (m: Module<any>, pass: string, kind: StepKind, quiet: boolean) => {
+  const module = (m: Module<any>, pass: string, kind: StepKind, quiet: boolean, slot?: string) => {
     const fns = m.fns;
-    for (const f of fns) snap(f, pass, kind, quiet);
+    for (const f of fns) snap(f, pass, kind, quiet, slot);
     const seen = members.get(m);
     if (!seen || quiet) return;
     const present = new Set(fns);
     for (const f of seen)
       if (!present.has(f)) {
-        steps.push({ seq: seq++, pass, kind, fn: f.name, changed: true, removed: true });
+        steps.push({ seq: seq++, pass, kind, fn: f.name, ...(slot === undefined ? {} : { slot }), changed: true, removed: true });
         seen.delete(f);
         last.delete(f);
       }
   };
-  const at = (t: Fn<any> | Module<any> | null, pass: string, kind: StepKind, quiet: boolean) => {
-    if (t instanceof Fn) snap(t, pass, kind, quiet);
-    else if (t instanceof Module) module(t, pass, kind, quiet);
+  const at = (t: Fn<any> | Module<any> | null, event: PassEvent, quiet: boolean) => {
+    if (t instanceof Fn) snap(t, event.name, event.kind, quiet, event.slot);
+    else if (t instanceof Module) module(t, event.name, event.kind, quiet, event.slot);
   };
   return {
     steps,
@@ -269,12 +285,12 @@ export function trace<P = string>(opts: TraceOptions<P> = {}): TraceInstrument<P
     before(e) {
       // what the enclosing step did to the target so far is the enclosing step's; outside any step, a function seen
       // for the first time is the input, and a change since its last step is the user's (quiet: only a change is a step)
-      if (e.parent) at(e.target, e.parent.name, e.parent.kind, true);
+      if (e.parent) at(e.target, e.parent, true);
       else if (e.target instanceof Fn) snap(e.target, last.has(e.target) ? 'user' : 'input', 'stage', true);
       else if (e.target instanceof Module) for (const f of e.target.fns) snap(f, last.has(f) ? 'user' : 'input', 'stage', true);
     },
     after(e) {
-      at(made(e), e.name, e.kind, false);
+      at(made(e), e, false);
     },
   };
 }
@@ -291,46 +307,44 @@ export interface PassTime {
   self: number;
 }
 
-export interface TimeInstrument extends Instrument {
-  /** by name, in the order first run */
-  passes: Map<string, PassTime>;
-  /** a table, slowest (self time) first */
-  report(): string;
-  print(): TimeInstrument;
+/** Group completed steps by pass name or by a key chosen by the experiment. */
+export class TimeInstrument extends Documented implements Instrument {
+  readonly passes = new Map<string, PassTime>();
+  private key: (event: PassDone) => string = e => e.name;
+  groupBy(key: (event: PassDone) => string): this {
+    this.key = key;
+    return this;
+  }
+  after(e: PassDone) {
+    const name = this.key(e);
+    let p = this.passes.get(name);
+    if (!p) this.passes.set(name, (p = { name, runs: 0, changed: 0, ms: 0, self: 0 }));
+    p.runs++;
+    if (e.changed) p.changed++;
+    p.ms += e.ms;
+    p.self += e.self;
+  }
+  report() {
+    const rows = [...this.passes.values()].sort((a, b) => b.self - a.self);
+    const total = rows.reduce((s, r) => s + r.self, 0);
+    const w = Math.max(4, ...rows.map(r => r.name.length));
+    const num = (x: number, d: number) => x.toFixed(d).padStart(10);
+    const lines = [`${'pass'.padEnd(w)}    self ms   total ms        %       runs    changed`];
+    for (const r of rows)
+      lines.push(
+        `${r.name.padEnd(w)} ${num(r.self, 2)} ${num(r.ms, 2)} ${num(total ? (100 * r.self) / total : 0, 1)} ${String(r.runs).padStart(10)} ${String(r.changed).padStart(10)}`,
+      );
+    lines.push(`${'total'.padEnd(w)} ${num(total, 2)}`);
+    return lines.join('\n');
+  }
+  print(): this {
+    print(this.report());
+    return this;
+  }
 }
 
-/** per-pass time and counts (-time-passes) */
 export function time(): TimeInstrument {
-  const passes = new Map<string, PassTime>();
-  const t: TimeInstrument = {
-    passes,
-    after(e) {
-      let p = passes.get(e.name);
-      if (!p) passes.set(e.name, (p = { name: e.name, runs: 0, changed: 0, ms: 0, self: 0 }));
-      p.runs++;
-      if (e.changed) p.changed++;
-      p.ms += e.ms;
-      p.self += e.self;
-    },
-    report() {
-      const rows = [...passes.values()].sort((a, b) => b.self - a.self);
-      const total = rows.reduce((s, r) => s + r.self, 0);
-      const w = Math.max(4, ...rows.map(r => r.name.length));
-      const num = (x: number, d: number) => x.toFixed(d).padStart(10);
-      const lines = [`${'pass'.padEnd(w)}    self ms   total ms        %       runs    changed`];
-      for (const r of rows)
-        lines.push(
-          `${r.name.padEnd(w)} ${num(r.self, 2)} ${num(r.ms, 2)} ${num(total ? (100 * r.self) / total : 0, 1)} ${String(r.runs).padStart(10)} ${String(r.changed).padStart(10)}`,
-        );
-      lines.push(`${'total'.padEnd(w)} ${num(total, 2)}`);
-      return lines.join('\n');
-    },
-    print() {
-      print(t.report());
-      return t;
-    },
-  };
-  return t;
+  return new TimeInstrument();
 }
 
 /**

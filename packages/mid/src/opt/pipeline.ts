@@ -1,5 +1,5 @@
 // opt/pipeline.ts — the optimizer every front end's mid can go through before the targets' own pipelines (design
-// §7): the target-independent passes of opt/, in order. ctk-c runs it on every program it lowers (apps/c's
+// `7): the target-independent passes of opt/, in order. ctk-c runs it on every program it lowers (apps/c's
 // compileProgram), so x86-64, AArch64, RV32 and the Wasm output all start from optimized mid.
 //
 //   simplify   folding, identities, rotates, address offsets, small copies, branches on constants and diamonds as
@@ -72,6 +72,8 @@ export interface MidObservation {
   readonly status: 'executed' | 'disabled' | 'instrument-skipped' | 'parent-disabled' | 'unchanged';
   /** Present only for an executed pass. */
   readonly changed?: boolean;
+  /** Toolkit self time, excluding nested instrumented steps. Absent for skipped occurrences. */
+  readonly selfMs?: number;
 }
 type Observe = (event: MidObservation) => void;
 
@@ -224,6 +226,25 @@ export function describeMidStrategy(strategy: MidStrategy = 'standard'): MidOccu
 
 type Plan = ReturnType<typeof resolve>;
 
+// A skipped pass has no after event. In a nested pass the outer event arrives
+// last, and its self time excludes instrumented children such as inline cleanup.
+function observeStep(step: MidStep, pass: Applicable, target: AnyFn | IR, emit: Observe,
+                     blocked?: 'unchanged' | 'parent-disabled', fn?: string): boolean | undefined {
+  const key = { slot: step.slot, name: step.name, ...(fn === undefined ? {} : { fn }) };
+  if (!step.enabled || blocked) {
+    emit(Object.freeze({ ...key, status: !step.enabled ? 'disabled' : blocked! }));
+    return undefined;
+  }
+  let selfMs: number | undefined;
+  const changed = tk.instrument({ after(e) { selfMs = e.self; } }, () => tk.changes(pass, target, step.slot));
+  if (selfMs === undefined) {
+    emit(Object.freeze({ ...key, status: 'instrument-skipped' }));
+    return undefined;
+  }
+  emit(Object.freeze({ ...key, status: 'executed', changed, selfMs }));
+  return changed;
+}
+
 /** Bind native toolkit passes once per region, then visit each function in its entirety. tk.changes is the
  * predicate of tk.ifChanged. Reading it here also distinguishes a false predicate from a disabled parent. */
 function sequence(steps: readonly MidStep[], opts: OptOptions, observe?: Observe) {
@@ -236,23 +257,10 @@ function sequence(steps: readonly MidStep[], opts: OptOptions, observe?: Observe
   return (fn: AnyFn) => {
     let blocked: 'unchanged' | 'parent-disabled' | undefined;
     for (const { step, pass } of actions) {
-      let status: MidObservation['status'] = !step.enabled ? 'disabled' :
-        step.whenChanged && blocked ? blocked : 'executed';
-      let changed: boolean | undefined;
-      if (status === 'executed') {
-        if (observe) {
-          // A skipped toolkit pass has no after event. Its false result alone is ambiguous.
-          let entered = false;
-          const result = tk.instrument({ after() { entered = true; } }, () => tk.changes(pass, fn));
-          if (entered) changed = result;
-          else status = 'instrument-skipped';
-        } else changed = tk.changes(pass, fn);
-      }
+      const skip = step.whenChanged ? blocked : undefined;
+      const changed = observe ? observeStep(step, pass, fn, observe, skip, fn.name)
+        : step.enabled && !skip ? tk.changes(pass, fn, step.slot) : undefined;
       if (!step.whenChanged) blocked = changed ? undefined : changed === false ? 'unchanged' : 'parent-disabled';
-      if (observe) {
-        const event = { slot: step.slot, name: step.name, fn: fn.name, status };
-        observe(Object.freeze(changed === undefined ? event : { ...event, changed }));
-      }
     }
   };
 }
@@ -269,12 +277,8 @@ function inlineRegion(plan: Plan, facts: MidFacts, observe?: Observe): Applicabl
         inlined = true;
         inlineCalls(m, { selfLevels: 0, maxCallee: limit, after: clean, log: facts.log });
       });
-      const changed = head.enabled && tk.changes(inline, ir);
-      if (observe) {
-        const e = { slot: head.slot, name: head.name };
-        observe(Object.freeze(inlined ? { ...e, status: 'executed', changed } :
-          { ...e, status: head.enabled ? 'instrument-skipped' : 'disabled' }));
-      }
+      if (observe) observeStep(head, inline, ir, observe);
+      else if (head.enabled) tk.changes(inline, ir, head.slot);
       if (!inlined) for (const fn of ir.fns) clean(fn);
       return ir;
     },

@@ -39,6 +39,24 @@ const bytes = app.wasm();
 
 ## Checked Nanopass experiment
 
+For independent demands, keep the graph from `compiler(text, { file, modules, heap })`. Reading the output labels or stage help runs no compiler code. A direct demand reads and expands once, leaving L0 through L3 unevaluated. A checked demand reuses that expansion, verifies each language and produces its own Mid program. Every `run()` creates a fresh instance.
+
+```js
+import { compiler } from '@go-go-golems/ctk-scheme';
+
+const g = compiler('(let ((x 40)) (+ x 2))', { file: 'sum.scm' });
+const outputs = g.stages().filter(s => s.label);
+g.stageNamed('checked').doc(selection => ({
+  summary: 'Checked Core lowered to Mid', detail: selection.fn ?? 'All procedures'
+}));
+const direct = g.get('direct');
+const checked = g.get('checked');
+console.log(direct.run(), checked.run(), g.runs('expanded')); // 42 42 1
+g.set('heap', { stress: true }).get('checked').run();
+```
+
+Change an input by calling `set` with its replacement. Changing `file` or `source` invalidates the reader. Replacing `modules` (a map of library name to source text) invalidates expansion. Replacing `heap` only requires the next requested lowering. A bundle already returned retains its program. Treat cached inputs and results as read-only.
+
 Use `compileNanopass(source, file?, modules?, heap?)` to run the same expansion, Mid lowering and host with three extra transformations. The default `compile` still lowers expanded Core directly. Both routes support the same closed input programs and pass the same optional `HeapOptions` to the lowerer. To inspect the intermediate languages before lowering, use `experiment(source, file?, modules?)` and request a stage by name.
 
 ```js

@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { GC_ROOT, Mid, mid, keepCollectorsCalled, keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { GC_ROOT, Mid, MidControl, emitTraceRange, mid, keepCollectorsCalled, keepGcRoots, optimizeMid, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -513,4 +513,31 @@ for (const indirect of [false, true]) test(`a caller keeps roots when a callee t
   ir.apply(verifyMid);
   assert.equal(stats.stores, 1);
   assert.equal(stats.reloads, 1);
+});
+
+test('trace precise roots, packed fields and an empty range without touching padding', () => {
+  const p = mid.program({ mems: [{ limits: { min: 1 } }] });
+  p.define(p.declare('trace', [], []), b => {
+    const c = new MidControl(b);
+    const at = (n: number) => b['i32.const'](n);
+    const narrow = (x: V) => b['i32.add'](x, b['i32.const'](1));
+    const wide = (x: V) => b['i64.add'](x, b['i64.const'](1n));
+    emitTraceRange(c, at(0), at(16), { slots: 'roots', type: 'i32', forward: narrow });
+    emitTraceRange(c, at(16), at(24), { slots: 'fields', type: 'i32', forward: narrow });
+    emitTraceRange(c, at(24), at(32), { slots: 'roots', type: 'i64', forward: wide });
+    emitTraceRange(c, at(32), at(48), { slots: 'fields', type: 'i64', forward: wide });
+    emitTraceRange(c, at(48), at(48), { slots: 'fields', type: 'i64', forward: wide });
+    c.ret();
+  });
+  const { ir } = p.finish();
+  ir.apply(tk.seq(tk.std.verifySSA, verifyMid));
+  const ctx = runtime(ir);
+  const { dv } = ctx.mem0();
+  [11, 101, 22, 102, 33, 44].forEach((n, i) => dv.setUint32(i * 4, n, true));
+  // Carry across the low 32 bits tests both halves of each wide word.
+  for (let pos = 24; pos < 48; pos += 8) dv.setBigUint64(pos, 0x1ffffffffn, true);
+  ir.run('trace', [], ctx);
+  assert.deepEqual([0, 4, 8, 12, 16, 20].map(pos => dv.getUint32(pos, true)), [12, 101, 23, 102, 34, 45]);
+  for (let pos = 24; pos < 48; pos += 8) assert.equal(dv.getBigUint64(pos, true), 0x200000000n);
+  assert.equal(dv.getBigUint64(48, true), 0n);
 });

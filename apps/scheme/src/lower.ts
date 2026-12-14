@@ -1,7 +1,8 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue as V } from '@go-go-golems/compiler-toolkit';
-import { f64bits, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
+import { f64bits, keepGcRoots, mid, MidControl, verifyMid } from '@go-go-golems/ctk-mid';
 import type { Label, MidProgram, MidType } from '@go-go-golems/ctk-mid';
+import { FIELDS, INDEXED, heapRuntime, layout, pollHeap, resetHeap, rootStack, type HeapOptions } from './heap.ts';
 import { planCalls } from './calls.ts';
 import type { Binding, Core, Expr, Procedure } from './core.ts';
 import { concatenate, textImage } from './text.ts';
@@ -15,35 +16,7 @@ import { BYTES, CHARACTER, CLOSURE, EMPTY, FALSE, PAIR, REAL, MUTABLE_STRING, ST
 type Env = Map<Binding, V>;
 const code = { offset: 0, align: 2 };
 
-// This closed-program arena starts at an aligned nonzero address. Its lifetime
-// is one call of main. Grow by the number of additional Wasm pages required.
-function allocator(b: AnyBuilder, size: V) {
-  const c = new MidControl(b);
-  const trap = c.label('tooLarge'), grow = c.label('grow'), done = c.label('ready');
-  const i = (n: number) => b['i32.const'](n);
-  const base = b['global.get']({ global: 0, ty: 'i32' });
-  const end = b['i32.add'](base, size);
-  c.branchOut(b['i32.lt_u'](end, base), trap);
-  const pages = b['memory.size']();
-  const need = b['i32.add'](i(1), b['i32.shr_u'](b['i32.sub'](end, i(1)), i(16)));
-  c.branch(b['i32.gt_u'](need, pages), grow, done);
-  c.bind(grow);
-  // The interpreter copies the old buffer on grow. Doubling bounds the
-  // cumulative copied bytes by the size of the final arena. Fall back to
-  // the required size if a host refuses the speculative capacity.
-  const exact = b['i32.sub'](need, pages);
-  const extra = b.select(pages, exact, b['i32.gt_u'](pages, exact));
-  const old = b['memory.grow'](extra);
-  c.branchOut(b['i32.ne'](old, i(-1)), done);
-  c.branch(b['i32.eq'](b['memory.grow'](exact), i(-1)), trap, done);
-  c.bind(trap);
-  b.unreachable();
-  c.bind(done);
-  b['global.set'](end, { global: 0 });
-  c.ret(base);
-}
-
-export function lower(core: Core): MidProgram {
+export function lower(core: Core, options: HeapOptions = {}): MidProgram {
   const { targets, boxed, free, omitted } = planCalls(core);
   const image = textImage(core.texts);
   const unicode = characterImage(core.usedPrimitives, image.end);
@@ -56,10 +29,11 @@ export function lower(core: Core): MidProgram {
       start += WORD;
     }
   }
+  const heap = layout(unicode.end, start, image.head, options);
   const p = mid.program({
     exports: [{ name: 'memory', kind: 'memory', index: 0 }],
-    mems: [{ limits: { min: Math.ceil(start / 65536) } }],
-    globals: [start, image.head].map(value =>
+    mems: [{ limits: heap.limits }],
+    globals: heap.initial.map(value =>
       ({ type: { type: 'i32', mutable: true }, init: [{ op: 'i32.const', value }] })),
   });
   p.datas.push({ at: 0, bytes: image.bytes });
@@ -74,7 +48,7 @@ export function lower(core: Core): MidProgram {
   for (const [name, op] of services)
     if (core.usedPrimitives.has(name))
       imports.set(name, p.importFunction('scheme', name, Array(op.length - 1).fill('i64'), ['i64']));
-  const alloc = p.declare('alloc', ['i32'], ['i32']);
+  const { alloc, collect } = heapRuntime(p, heap);
   const sig = p.typeIndex(signature, ['i64']);
   const entries = core.procedures.map(fn => {
     const name = 'proc' + fn.id;
@@ -86,7 +60,6 @@ export function lower(core: Core): MidProgram {
   });
   const main = p.declare('main', [], ['i64']);
   p.exportFunction('main', main);
-  p.define(alloc, allocator);
   const numeric = numbers(p, alloc);
   let append: number | undefined;
 
@@ -106,7 +79,7 @@ export function lower(core: Core): MidProgram {
     const w = (n: bigint): V => b['i64.const'](n);
     const ptr = (v: V): V => b['i32.wrap_i64'](v);
     const wide = (v: V): V => b['i64.extend_i32_u'](v);
-    const reserve = (n: number): V => b.call(i(n * WORD), { func: alloc, ty: 'i32' });
+    const reserve = (n: number, kind = FIELDS): V => b.call(i(n * WORD), i(kind), { func: alloc, ty: 'i32' });
     let trap: Label | undefined;
     const failure = () => trap ??= c.label('invalid');
     const require = (test: V) => c.branchOut(b['i32.eqz'](test), failure());
@@ -226,13 +199,15 @@ export function lower(core: Core): MidProgram {
       else {
         const cell = roots.has(binding) ? i(roots.get(binding)!) : reserve(1);
         b['i64.store'](cell, value, word(0));
-        env.set(binding, wide(cell));
+        // Private locations use tag 110 with no high kind. A bare
+        // aligned address is indistinguishable from a fixnum.
+        env.set(binding, b['i64.or'](wide(cell), w(TRUE)));
       }
     }
 
     function address(env: Env, binding: Binding) {
       const fixed = roots.get(binding);
-      return fixed === undefined ? ptr(env.get(binding)!) : i(fixed);
+      return fixed === undefined ? b['i32.sub'](ptr(env.get(binding)!), i(Number(TRUE))) : i(fixed);
     }
 
     // A continuation is either local fallthrough, a join block or the procedure's
@@ -270,7 +245,7 @@ export function lower(core: Core): MidProgram {
             if (omitted.has(binding)) continue;
             const initial = value(rhs, inner);
             b.loc(binding.at);
-            if (e.recursive) b['i64.store'](ptr(inner.get(binding)!), initial, word(0));
+            if (e.recursive) b['i64.store'](address(inner, binding), initial, word(0));
             else install(inner, binding, initial);
           }
           return emit(e.body, inner, dest);
@@ -292,7 +267,7 @@ export function lower(core: Core): MidProgram {
         }
         case 'lambda': {
           const { captures, slot } = entries[e.code];
-          const ref = reserve(1 + captures.length);
+          const ref = reserve(1 + captures.length, INDEXED);
           b['i32.store'](ref, i(slot!), code);
           let field = 1;
           for (const capture of captures) b['i64.store'](ref, env.get(capture)!, word(field++));
@@ -394,6 +369,7 @@ export function lower(core: Core): MidProgram {
       const { captures, slot } = entries[fn.id];
       c.goto(loop, ...incoming);
       const params = c.bind(loop);
+      pollHeap(b, heap, collect);
       const env: Env = new Map();
       b.loc(fn.at);
       if (slot === undefined) {
@@ -422,8 +398,7 @@ export function lower(core: Core): MidProgram {
       }
       emit(fn.body, env, 'return');
     } else {
-      b['global.set'](i(start), { global: 0 });
-      b['global.set'](i(image.head), { global: 1 });
+      resetHeap(b, heap);
       emit(core.main, new Map(), 'return');
     }
     if (trap) {
@@ -436,6 +411,10 @@ export function lower(core: Core): MidProgram {
   if (append !== undefined) p.define(append, (b, x, y) => concatenate(b, alloc, x, y));
   numeric.define();
   const program = p.finish();
+  // Only procedure boundaries can collect. Every i64 live across one is a
+  // Scheme word. Untagged payload addresses stay inside primitive operations.
+  keepGcRoots(program.ir, { mode: 'precise', collectors: ['collect'], rootStack,
+    isRoot: v => v.type === 'i64' });
   program.ir.apply(tk.std.verifySSA);
   program.ir.apply(verifyMid);
   return program;

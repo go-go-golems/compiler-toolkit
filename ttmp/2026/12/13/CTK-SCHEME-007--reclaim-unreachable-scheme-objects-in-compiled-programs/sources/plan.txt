@@ -1,0 +1,9 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+plan checkpoint on tree c6bd7cf963f1 against origin/main: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/scheme; documents of apps/scheme
+  request 1: checkpoint worktree: 3 demands, 3 items, about 1 core-minutes; expected under a minute on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/scheme                        x64        1 item       18 s on 2  71fda727dc559255?
+    required    test/apps/scheme                        arm64      1 item       18 s on 2  a7f63e9dd361e20f?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/scheme                   x64        1 item       12 s on 1  57792f2c47f46147?

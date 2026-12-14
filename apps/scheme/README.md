@@ -43,7 +43,7 @@ Use an optional leading `import` followed by definitions and expressions. The la
 
 `compile(source).instantiate()` resolves the program's Mid imports. The transcendental functions `exp`, `log`, `sin`, `cos`, `tan`, `asin`, `acos` and `atan` use typed imports only when referenced. Supply `{ math: Math }` to the Wasm host for such modules. The native spec host does not supply these imports.
 
-String parsing and floating-point printing use Scheme host services in `compile(source).instantiate()`. The host allocates values through the module's arena and interns spellings through the same text routine as compiled expressions. Integer-only formatting in freestanding programs needs no host services. At the conversion boundary, CTK follows the pinned 64-bit Chibi reader in rejecting nondecimal alphabetic denominator digits after a numerator overflows Chibi's signed fixnum. Source literals retain their explicit radix. See `sexp_read_number` in Chibi `sexp.c` and `sexp_read_bignum` in `bignum.c` at the [pinned revision](test/chibi/README.md).
+String parsing and floating-point printing use Scheme host services in `compile(source).instantiate()`. The host allocates values through the module's allocator and interns spellings through the same text routine as compiled expressions. Integer-only formatting in freestanding programs needs no host services. At the conversion boundary, CTK follows the pinned 64-bit Chibi reader in rejecting nondecimal alphabetic denominator digits after a numerator overflows Chibi's signed fixnum. Source literals retain their explicit radix. See `sexp_read_number` in Chibi `sexp.c` and `sexp_read_bignum` in `bignum.c` at the [pinned revision](test/chibi/README.md).
 
 - Definitions support variables, fixed arguments, dotted rest lists and rest-only lambdas. Internal definitions initialize left to right. The operator and its operands evaluate from left to right. `apply` accepts a fixed prefix and a final list.
 - `lambda`, `let`, named `let`, `let*`, `letrec`, `letrec*`, `begin`, `if`, `cond`, `and`, `or` and `set!` preserve lexical bindings. Only `#f` is false. A known self-tail call jumps to the procedure entry with fresh arguments. Other tail calls use Mid direct or indirect tail transfers, including when the arguments come from a list.
@@ -60,9 +60,9 @@ String and bytevector ports use the Scheme host. `read` preserves datum labels a
 
 Each procedure has a Mid function. After continuation conversion, `src/calls.ts` finds immutable lambda bindings by lexical identity. Fixed-arity procedures used only as operators receive captured words and arguments directly. If a procedure escapes, its closure retains a table slot and its own captures. Known calls can still name that function directly. A computed operator uses the table after a procedure-tag check. A `set!` to the binding makes every call through it dynamic.
 
-The generated program uses a growable arena. Each invocation of `main` resets the arena and intern list. Ordinary non-tail recursion consumes stack. Even a tail-recursive computation can exhaust memory by allocating many objects. Programs using `call/cc` reify continuations as closures. `dynamic-wind` restores dynamic bindings on transfer. Use `parameterize`, `guard`, `with-exception-handler`, `raise` and `raise-continuable` for dynamic state and conditions. Primitive traps can still terminate execution without raising a Scheme condition.
+Ordinary non-tail recursion consumes stack. Programs using `call/cc` reify continuations as closures. `dynamic-wind` restores dynamic bindings on transfer. Use `parameterize`, `guard`, `with-exception-handler`, `raise` and `raise-continuable` for dynamic state and conditions. Primitive traps can still terminate execution without raising a Scheme condition.
 
-`compile(source, file, modules)` accepts a map from space-separated library names to source preludes. The recognized Scheme libraries share a scope. The compiler handles quoted `eval` operands in a new lexical scope for the supported literal environments. General computed evaluation, library export isolation, garbage collection and interactive redefinition remain open.
+`compile(source, file, modules)` accepts a map from space-separated library names to source preludes. The recognized Scheme libraries share a scope. The compiler handles quoted `eval` operands in a new lexical scope for the supported literal environments. General computed evaluation, library export isolation and interactive redefinition remain open.
 
 Pass a `System` to `run(system)` or `instantiate(observer, system)` to supply a virtual file map, environment, command line and clocks. No process environment or filesystem access is needed. The default seconds clock uses Unix time without a leap-second correction.
 
@@ -89,3 +89,19 @@ The [SICP implementation ticket](../../ttmp/2026/12/13/CTK-SCHEME-003--compile-s
 ## Upstream coverage
 
 Both workspace test modes check the [full Chibi R7RS-small baseline](test/chibi/README.md) offline. All 1,240 observations must match the independent reference on Mid. The 1,240 reference assertions include the former 27-case selection.
+
+## Memory and collection
+
+Each `main` invocation resets the heap and intern table. Scheme procedure entries, including jumps back to a self-tail loop, can trigger a compiled copying collector. It follows suspended callers, procedure arguments, continuation cells and the reachable object graph. Only surviving spellings stay interned. Keep raw results only until the next invocation and decode observer arguments inside the callback.
+
+```ts
+const source = "(let loop ((n 4096) (last #f)) (if (= n 0) (car last) (loop (- n 1) (cons n '()))))";
+const app = compile(source, 'pressure.scm', undefined, { heapBytes: 512, rootBytes: 1024 });
+const vm = app.instantiate();
+const [result] = vm.invoke('main', []);
+console.log(decode(result as bigint), vm.invoke('__reclaimed', [])[0]);
+```
+
+Pass heap options as the fourth argument to `compile` or the second argument to `lower`. Sizes are positive multiples of eight bytes. The root stack defaults to one 64 KiB page. The active heap grows as needed up to `heapBytes`, which defaults to the largest aligned capacity leaving room for a copy of the entire heap in 32-bit linear memory. The copy buffer starts just after the occupied heap. A bounded heap must fit each live graph and the allocations until the next poll. Straight-line allocation and host calls finish without collection. A large retained list, a deep non-tail call chain or a burst larger than the available space can still trap.
+
+Use `stress: true` to collect on every procedure entry with a nonempty heap and poison discarded bytes. The zero-argument exports `__collections` and `__reclaimed` count collections and reclaimed bytes modulo 2³² since entering `main`. `__copied` reports the last live byte count including headers. Host port state and host input buffers are outside the linear-memory bound.

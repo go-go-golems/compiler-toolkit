@@ -408,3 +408,51 @@ Inspect derived.ts together with the fresh-key callback in expand.ts. See the ne
 ### Technical details
 
 c7da55-j2 reported 645/7/585/3. All 15 program structure and all 65 list events match. Sources/forms-tests.txt records 10ff1b-j2 and j3 results.
+
+## Step 9. Handle mixed integer operations and probe typed math imports
+
+ef806b2 exposed several arithmetic operations through multiple-value consumers. This step implements them and records the newly executable failures.
+
+### Prompt Context
+
+Continue Scheme implementation and record each milestone.
+
+### What I did
+
+Added signed floor and truncate pairs, mixed quotient operations, gcd and lcm folds, exact integer root iteration, predicates and exceptional floating constants. Preserved decimal points on nested integral doubles in the survey. Probed a two-argument math import before using it.
+
+### Why
+
+The original comparator conflated an exact integer inside a list with a boxed integral double. Floor and truncate must also choose different signs for nonzero remainders.
+
+### What worked
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/chibi` gave 698 matches, including all nine division pairs. `npm run -s gate -- test --here --base 3963806 --suites test/apps/scheme,typecheck/apps/scheme` passed 59 per mode plus typecheck.
+
+### What didn't work
+
+The survey log for 47cd69-j2 records ten transitions from unsupported to fail. Nine report `unreachable` while constructing powers larger than signed 32 bits. L1033 reports `expected 0.0+1.0i, got inexact NaN`. No prior passes were lost.
+
+### What I learned
+
+`npm run -s gate -- test --here --base 3963806 --suites scheme/import` reported `{ interp: -3.141592653589793, wasm: -3.141592653589793 }` for atan2(-0,-1) in cc51c3-j2. Mid passes f64 bits and Wasm passes numbers.
+
+### What was tricky to build
+
+The integer root recurrence uses q + floor((n - q)/2) to avoid adding two positive machine integers before dividing.
+
+### What warrants a second pair of eyes
+
+Verify the observer negative control for a nested double and the large root remainder in numbers.test.ts.
+
+### What should be done in the future
+
+Use the verified import path for transcendental functions. Extend the exact domain and remove the signed 32-bit overflow failures.
+
+### Code review instructions
+
+Review numbers.ts, library.ts, data.ts and the test/chibi comparator together. Reproduce the import probe using the ticket gate and scripts/02-import.mjs.
+
+### Technical details
+
+47cd69-j2 counted 698/14/525/3. d30c1e-j2 and j3 passed the workspace. The JS compiler BigInt runtime stores a uint64 magnitude, too small for this suite's 2^1000.

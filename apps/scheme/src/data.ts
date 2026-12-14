@@ -19,6 +19,8 @@ export function constants(derived: (name: string, at: string) => Expr) {
         fail(at, 'expected a Unicode scalar character');
       return { kind: 'constant', tag: 'character', value, at };
     }
+    if (/^[+-](inf|nan)\.0$/i.test(text))
+      return { kind: 'constant', tag: 'real', value: /nan/i.test(text) ? NaN : text[0] === '-' ? -Infinity : Infinity, at };
     const radix = /^#([boxd])([+-]?)([0-9a-f]+)$/i.exec(text);
     if (radix) {
       const base = ({ b: 2, o: 8, x: 16, d: 10 } as Record<string, number>)[radix[1].toLowerCase()];

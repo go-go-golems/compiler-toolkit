@@ -35,7 +35,7 @@ export const primitives = new Map([
   ['%full-upcase', 2], ['%full-downcase', 2], ['%full-foldcase', 2],
   ['symbol->string', 1], ['string->symbol', 1], ['string-append', 2],
   ['eq?', 2], ['eqv?', 2], ['%string=?', 2], ['null?', 1], ['pair?', 1], ['symbol?', 1],
-  ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
+  ['exact?', 1], ['inexact?', 1], ['inexact', 1], ['number?', 1], ['integer?', 1], ['boolean?', 1], ['string?', 1], ['procedure?', 1], ['error', 1],
 ]);
 
 for (const name of wrappers.keys()) {

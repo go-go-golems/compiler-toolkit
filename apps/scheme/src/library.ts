@@ -54,8 +54,44 @@ export const library = new Map<string, string>([
   ['even?', '(lambda (x) (= 0 (remainder x 2)))'],
   ['odd?', '(lambda (x) (not (even? x)))'],
   ['abs', '(lambda (x) (if (< x 0) (- x) x))'],
-  ['gcd', '(lambda (x y) (if (= 0 y) (abs x) (gcd y (remainder x y))))'],
-  ['expt', '(lambda (b n) (cond ((= n 0) 1) ((< n 0) (/ 1 (expt b (- n)))) ((even? n) (let ((x (expt b (quotient n 2)))) (* x x))) (else (* b (expt b (- n 1))))))'],
+  ['complex?', '(lambda (x) (number? x))'],
+  ['real?', '(lambda (x) (number? x))'],
+  ['rational?', '(lambda (x) (and (real? x) (finite? x)))'],
+  ['exact-integer?', '(lambda (x) (and (exact? x) (integer? x)))'],
+  ['finite?', '(lambda (x) (or (exact? x) (< (abs x) +inf.0)))'],
+  ['infinite?', '(lambda (x) (= (abs x) +inf.0))'],
+  ['nan?', '(lambda (x) (not (= x x)))'],
+  ['truncate-quotient', '(lambda (x y) (quotient x y))'],
+  ['truncate-remainder', '(lambda (x y) (remainder x y))'],
+  ['floor-remainder', '(lambda (x y) (modulo x y))'],
+  ['floor-quotient', `(lambda (x y)
+    (let ((q (quotient x y)))
+      (if (and (not (= 0 (remainder x y))) (not (eq? (< x 0) (< y 0)))) (- q 1) q)))`],
+  ['floor/', '(lambda (x y) (values (floor-quotient x y) (modulo x y)))'],
+  ['truncate/', '(lambda (x y) (values (quotient x y) (remainder x y)))'],
+  ['gcd', `(lambda xs
+    (define (step x y) (if (= y 0) (abs x) (step y (remainder x y))))
+    (let loop ((n 0) (xs xs))
+      (if (null? xs) n
+          (let* ((x (car xs)) (g (step n x)))
+            (loop (if (or (inexact? n) (inexact? x)) (inexact g) g) (cdr xs))))))`],
+  ['lcm', `(lambda xs
+    (let loop ((n 1) (xs xs))
+      (if (null? xs) n
+          (let* ((x (car xs)) (g (gcd n x)))
+            (loop (if (= 0 g) g (abs (* (quotient n g) x))) (cdr xs))))))`],
+  ['exact-integer-sqrt', `(lambda (x)
+    (if (= x 0) (values 0 0)
+        (let loop ((n x))
+          (let ((q (quotient x n)))
+            (if (>= q n) (values n (- x (* n n)))
+                (loop (+ q (quotient (- n q) 2))))))))`],
+  ['expt', `(lambda (b n)
+    (cond ((not (integer? n)) (error "expected an integer exponent"))
+          ((= n 0) (if (or (inexact? b) (inexact? n)) 1.0 1))
+          ((< n 0) (/ 1 (expt b (- n))))
+          ((even? n) (square (expt b (quotient n 2))))
+          (else (* b (expt b (- n 1))))))`],
 ]);
 
 // Boolean immediates and interned symbols both compare by identity.

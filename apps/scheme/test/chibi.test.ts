@@ -45,6 +45,8 @@ test('Chibi permits inexact roundoff only when expected', () => {
   assert.equal(check('1.0', '2'), 'fail');
   assert.equal(check('1', '1.0'), 'fail');
   assert.equal(check('1.0', '1'), 'pass');
+  assert.equal(check('(1)', '(list 1.0)'), 'fail');
+  assert.equal(check('(1.0)', '(list 1.0)'), 'pass');
 });
 
 test('Chibi distinguishes a quoted symbol from a string', () => {

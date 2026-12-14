@@ -17,7 +17,7 @@ export const word = (index: number) => ({ offset: index * WORD, align: 3 });
 
 /** Decode a result before the next invocation resets the arena. Pairs and
  * interned data use Scheme write syntax, including dotted tails. */
-export function decode(value: bigint, memory?: DataView): number | boolean | string {
+export function decode(value: bigint, memory?: DataView, preserveInexact = false): number | boolean | string {
   const seen = new Set<bigint>();
   function read(x: bigint): number | boolean | string {
     if (x === FALSE || x === TRUE) return x === TRUE;
@@ -53,7 +53,12 @@ export function decode(value: bigint, memory?: DataView): number | boolean | str
       seen.delete(x);
       return (kind === BYTES ? '#u8(' : '#(') + items.join(' ') + ')';
     }
-    if ((x & 7n) === REAL) return memory.getFloat64(Number(x - REAL), true);
+    if ((x & 7n) === REAL) {
+      const n = memory.getFloat64(Number(x - REAL), true);
+      if (preserveInexact && x !== value && Number.isInteger(n) && !String(n).includes('e'))
+        return Object.is(n, -0) ? '-0.0' : n + '.0';
+      return n;
+    }
     if ((x & 7n) !== PAIR) throw Error('invalid Scheme result');
     const items: string[] = [], path: bigint[] = [];
     while ((x & 7n) === PAIR) {

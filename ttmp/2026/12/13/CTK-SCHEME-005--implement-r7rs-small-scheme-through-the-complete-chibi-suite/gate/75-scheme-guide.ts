@@ -11,4 +11,12 @@ export default (g: GateConfig) => {
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: ['scheme/guide'], when: 'reached', strength: 'required', why: 'Reproduce the guide examples' });
+  g.suite({
+    name: 'scheme/import', what: 'Check typed f64 imports on Mid and Wasm',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/02-import.mjs'], report: 'exit',
+    arch: ['x64'], jobs: 1, minutes: 1, timeout: 5, workspaces: ['apps/scheme'],
+    inputs: { paths: [ticket + '/scripts/**'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['scheme/import'], when: 'reached', strength: 'required', why: 'Verify numeric calls across the host boundary' });
 };

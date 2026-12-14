@@ -52,13 +52,18 @@ export function numbers(p: ProgramBuilder, alloc: number) {
     const unbox = (v: V) => b['f64.load'](b['i32.wrap_i64'](b['i64.sub'](v, w(REAL))), word(0));
     const integer = (v: V) => b['i64.shr_s'](v, w(2n));
 
+    if (name === 'exact?' || name === 'inexact?') {
+      c.ret(bool(name === 'exact?' ? exact(x) : real(x)));
+      return;
+    }
     if (name === 'integer?') {
       const test = c.label('real');
       c.branchOut(real(x), test);
       c.ret(bool(exact(x)));
       c.bind(test);
       const z = unbox(x);
-      c.ret(bool(b['f64.eq'](z, b['f64.trunc'](z))));
+      c.ret(bool(b['i32.and'](b['f64.eq'](z, b['f64.trunc'](z)),
+        b['f64.eq'](b['f64.sub'](z, z), b['f64.const'](0n)))));
       return;
     }
     if (name === 'eqv?') {
@@ -87,7 +92,8 @@ export function numbers(p: ProgramBuilder, alloc: number) {
 
     const op = comparisons.get(name);
     if (name === 'quotient' || name === 'remainder' || name === 'modulo') {
-      require(b['i32.and'](exact(x), exact(y!)));
+      const mixed = c.label('mixed');
+      c.branchOut(b['i32.eqz'](b['i32.and'](exact(x), exact(y!))), mixed);
       const a = integer(x), d = integer(y!);
       if (name === 'quotient') checked(b['i64.div_s'](a, d));
       else {
@@ -100,6 +106,12 @@ export function numbers(p: ProgramBuilder, alloc: number) {
         }
         checked(r);
       }
+      c.bind(mixed);
+      const u = asReal(x), v = asReal(y!);
+      const q = b[name === 'modulo' ? 'f64.floor' : 'f64.trunc'](b['f64.div'](u, v));
+      c.ret(box(b, alloc, name === 'quotient' ? q : b['f64.sub'](u, b['f64.mul'](q, v))));
+    } else if (name === 'inexact') {
+      c.ret(box(b, alloc, asReal(x)));
     } else if (!y) {
       if (name !== 'sqrt') {
         const convert = c.label('convert');

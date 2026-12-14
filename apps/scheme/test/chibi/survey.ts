@@ -20,6 +20,9 @@ function matches(value: number | boolean | string, inexact: boolean, expected: s
     return show(value) === expected.replace(/#x([0-9a-f]+)/gi, (_, digits) => String(parseInt(digits, 16)));
   if (typeof value !== 'number') return show(value) === expected;
   if (/^-?\d+$/.test(expected)) return !inexact && String(value) === expected;
+  if (expected === '+inf.0' || expected === '-inf.0')
+    return value === (expected[0] === '-' ? -Infinity : Infinity);
+  if (expected === '+nan.0' || expected === '-nan.0') return Number.isNaN(value);
   const target = Number(expected);
   if (!Number.isFinite(target) || !Number.isFinite(value)) return false;
   const scale = value === 0 || target === 0 ? 1 : Math.max(Math.abs(value), Math.abs(target));
@@ -44,7 +47,7 @@ export function survey({ program, expected }: Case): Outcome {
     // Retain the Mid tag until the scalar comparison is complete.
     const instance = instantiate(compiled.program);
     const raw = instance.invoke('main', [])[0] as bigint;
-    const value = decode(raw, instance.mem0().dv);
+    const value = decode(raw, instance.mem0().dv, true);
     const inexact = (raw & 7n) === REAL;
     if (matches(value, inexact, expected)) {
       return { status: 'pass', detail: '' };

@@ -31,3 +31,12 @@ test('mixed numbers and boxed values retain their types under calls', () => {
   assert.equal(run('(map (lambda (x) (* x x)) (list 0.5 2 3.5))'), '(0.25 4 12.25)');
   assert.equal(run('(sqrt (+ 9 16))'), 5);
 });
+
+test('mixed integer division retains exactness and both sign conventions', () => {
+  assert.equal(run(`(list (exact? (remainder 7 2)) (inexact? (modulo 7 2.0))
+    (call-with-values (lambda () (floor/ 7 -2)) list)
+    (call-with-values (lambda () (truncate/ 7 -2)) list)
+    (gcd) (gcd -12 18 27) (lcm) (lcm 0 0) (lcm 2 3 7))`), '(#t #t (-4 -1) (-3 1) 0 3 1 0 42)');
+  assert.equal(run('(call-with-values (lambda () (exact-integer-sqrt 2147483647)) list)'), '(46340 88047)');
+  assert.equal(run('(list (integer? +inf.0) (finite? +nan.0) (nan? -nan.0) (infinite? -inf.0))'), '(#f #f #t #t)');
+});

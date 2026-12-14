@@ -48,15 +48,15 @@ id	section	status	detail
 199.1	4.2	unsupported	unbound identifier exp
 199.2	4.2	unsupported	unbound identifier exp
 199.3	4.2	unsupported	unbound identifier exp
-204.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-207.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-211.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-215.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-219.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-223.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-227.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-231.1	4.2	unsupported	unbound identifier exact-integer-sqrt
-231.2	4.2	unsupported	unbound identifier exact-integer-sqrt
+204.1	4.2	pass	-
+207.1	4.2	fail	unreachable
+211.1	4.2	fail	unreachable
+215.1	4.2	fail	unreachable
+219.1	4.2	fail	unreachable
+223.1	4.2	fail	unreachable
+227.1	4.2	fail	unreachable
+231.1	4.2	fail	unreachable
+231.2	4.2	fail	unreachable
 235.1	4.2	pass	-
 240.1	4.2	pass	-
 242.1	4.2	pass	-
@@ -166,45 +166,45 @@ id	section	status	detail
 754.1	6.1	pass	-
 755.1	6.1	pass	-
 756.1	6.1	pass	-
-763.1	6.2	unsupported	unbound identifier complex?
-764.1	6.2	unsupported	unbound identifier complex?
-765.1	6.2	unsupported	unbound identifier real?
-766.1	6.2	unsupported	unbound identifier real?
-767.1	6.2	unsupported	unbound identifier real?
-768.1	6.2	unsupported	unbound identifier real?
-769.1	6.2	unsupported	unbound identifier real?
-770.1	6.2	unsupported	unbound identifier rational?
-771.1	6.2	unsupported	unbound identifier rational?
-772.1	6.2	unsupported	unbound identifier rational?
-773.1	6.2	unsupported	unbound identifier rational?
-774.1	6.2	unsupported	unbound identifier rational?
-775.1	6.2	unsupported	unbound identifier rational?
-776.1	6.2	unsupported	unbound identifier rational?
+763.1	6.2	unsupported	expected an identifier
+764.1	6.2	pass	-
+765.1	6.2	pass	-
+766.1	6.2	unsupported	expected an identifier
+767.1	6.2	unsupported	expected an identifier
+768.1	6.2	unsupported	expected an identifier
+769.1	6.2	pass	-
+770.1	6.2	pass	-
+771.1	6.2	pass	-
+772.1	6.2	pass	-
+773.1	6.2	pass	-
+774.1	6.2	pass	-
+775.1	6.2	unsupported	expected an identifier
+776.1	6.2	unsupported	expected an identifier
 777.1	6.2	unsupported	expected an identifier
 778.1	6.2	pass	-
 779.1	6.2	unsupported	expected an identifier
-781.1	6.2	unsupported	unbound identifier exact?
-782.1	6.2	unsupported	unbound identifier exact?
-783.1	6.2	unsupported	unbound identifier inexact?
-785.1	6.2	unsupported	unbound identifier exact-integer?
-786.1	6.2	unsupported	unbound identifier exact-integer?
-787.1	6.2	unsupported	unbound identifier exact-integer?
-789.1	6.2	unsupported	unbound identifier finite?
-790.1	6.2	unsupported	unbound identifier finite?
-791.1	6.2	unsupported	unbound identifier finite?
-793.1	6.2	unsupported	unbound identifier infinite?
-794.1	6.2	unsupported	unbound identifier infinite?
-795.1	6.2	unsupported	unbound identifier infinite?
-796.1	6.2	unsupported	unbound identifier infinite?
-798.1	6.2	unsupported	unbound identifier nan?
-799.1	6.2	unsupported	unbound identifier nan?
-800.1	6.2	unsupported	unbound identifier nan?
-801.1	6.2	unsupported	unbound identifier nan?
-802.1	6.2	unsupported	unbound identifier nan?
-803.1	6.2	unsupported	unbound identifier nan?
-804.1	6.2	unsupported	unbound identifier nan?
-805.1	6.2	unsupported	unbound identifier nan?
-806.1	6.2	unsupported	unbound identifier nan?
+781.1	6.2	pass	-
+782.1	6.2	unsupported	expected an identifier
+783.1	6.2	pass	-
+785.1	6.2	pass	-
+786.1	6.2	pass	-
+787.1	6.2	unsupported	expected an identifier
+789.1	6.2	pass	-
+790.1	6.2	pass	-
+791.1	6.2	unsupported	expected an identifier
+793.1	6.2	pass	-
+794.1	6.2	pass	-
+795.1	6.2	pass	-
+796.1	6.2	unsupported	expected an identifier
+798.1	6.2	pass	-
+799.1	6.2	pass	-
+800.1	6.2	unsupported	unbound identifier +nan.0+5.0i
+801.1	6.2	unsupported	expected an identifier
+802.1	6.2	unsupported	unbound identifier +nan.0i
+803.1	6.2	unsupported	unbound identifier +nan.0+nan.0i
+804.1	6.2	unsupported	unbound identifier +nan.0+inf.0i
+805.1	6.2	unsupported	unbound identifier +inf.0+nan.0i
+806.1	6.2	unsupported	expected an identifier
 808.1	6.2	unsupported	expected an identifier
 809.1	6.2	unsupported	expected an identifier
 810.1	6.2	pass	-
@@ -215,13 +215,13 @@ id	section	status	detail
 815.1	6.2	pass	-
 816.1	6.2	pass	-
 817.1	6.2	pass	-
-818.1	6.2	unsupported	unbound identifier +nan.0
-819.1	6.2	unsupported	unbound identifier +nan.0
-820.1	6.2	unsupported	unbound identifier +nan.0
-821.1	6.2	unsupported	unbound identifier +nan.0
+818.1	6.2	pass	-
+819.1	6.2	pass	-
+820.1	6.2	pass	-
+821.1	6.2	pass	-
 822.1	6.2	pass	-
 823.1	6.2	unsupported	integer outside signed 32-bit range
-834.1	6.2	unsupported	unbound identifier inexact
+834.1	6.2	fail	unreachable
 853.1	6.2	unsupported	unbound identifier exact
 859.1	6.2	pass	-
 860.1	6.2	pass	-
@@ -234,18 +234,18 @@ id	section	status	detail
 868.1	6.2	pass	-
 869.1	6.2	pass	-
 870.1	6.2	pass	-
-871.1	6.2	unsupported	unbound identifier +inf.0
-872.1	6.2	unsupported	unbound identifier -inf.0
-873.1	6.2	unsupported	unbound identifier +nan.0
+871.1	6.2	pass	-
+872.1	6.2	pass	-
+873.1	6.2	pass	-
 875.1	6.2	pass	-
 876.1	6.2	pass	-
 877.1	6.2	pass	-
 878.1	6.2	pass	-
 879.1	6.2	pass	-
 880.1	6.2	pass	-
-881.1	6.2	unsupported	unbound identifier +inf.0
-882.1	6.2	unsupported	unbound identifier -inf.0
-883.1	6.2	unsupported	unbound identifier +nan.0
+881.1	6.2	pass	-
+882.1	6.2	pass	-
+883.1	6.2	pass	-
 885.1	6.2	pass	-
 886.1	6.2	pass	-
 887.1	6.2	pass	-
@@ -258,11 +258,11 @@ id	section	status	detail
 896.1	6.2	pass	-
 897.1	6.2	pass	-
 898.1	6.2	pass	-
-899.1	6.2	unsupported	unbound identifier +inf.0
+899.1	6.2	pass	-
 900.1	6.2	pass	-
 901.1	6.2	pass	-
 902.1	6.2	pass	-
-903.1	6.2	unsupported	unbound identifier -inf.0
+903.1	6.2	pass	-
 905.1	6.2	pass	-
 906.1	6.2	pass	-
 907.1	6.2	pass	-
@@ -287,15 +287,15 @@ id	section	status	detail
 929.1	6.2	unsupported	unbound identifier denominator
 931.1	6.2	pass	-
 932.1	6.2	pass	-
-934.1	6.2	unsupported	unbound identifier floor/
-935.1	6.2	unsupported	unbound identifier floor/
-936.1	6.2	unsupported	unbound identifier floor/
-937.1	6.2	unsupported	unbound identifier floor/
-938.1	6.2	unsupported	unbound identifier truncate/
-939.1	6.2	unsupported	unbound identifier truncate/
-940.1	6.2	unsupported	unbound identifier truncate/
-941.1	6.2	unsupported	unbound identifier truncate/
-942.1	6.2	unsupported	unbound identifier truncate/
+934.1	6.2	pass	-
+935.1	6.2	pass	-
+936.1	6.2	pass	-
+937.1	6.2	pass	-
+938.1	6.2	pass	-
+939.1	6.2	pass	-
+940.1	6.2	pass	-
+941.1	6.2	pass	-
+942.1	6.2	pass	-
 944.1	6.2	pass	-
 945.1	6.2	pass	-
 947.1	6.2	pass	-
@@ -304,12 +304,12 @@ id	section	status	detail
 951.1	6.2	pass	-
 953.1	6.2	pass	-
 954.1	6.2	pass	-
-956.1	6.2	fail	unreachable
+956.1	6.2	pass	-
 958.1	6.2	pass	-
-959.1	6.2	fail	unreachable
-960.1	6.2	unsupported	unbound identifier lcm
-961.1	6.2	unsupported	unbound identifier lcm
-962.1	6.2	unsupported	unbound identifier lcm
+959.1	6.2	pass	-
+960.1	6.2	pass	-
+961.1	6.2	pass	-
+962.1	6.2	pass	-
 964.1	6.2	unsupported	unbound identifier numerator
 965.1	6.2	unsupported	unbound identifier denominator
 966.1	6.2	unsupported	unbound identifier denominator
@@ -333,22 +333,22 @@ id	section	status	detail
 987.1	6.2	unsupported	expected an identifier
 989.1	6.2	unsupported	unbound identifier rationalize
 990.1	6.2	unsupported	unbound identifier rationalize
-992.1	6.2	unsupported	unbound identifier inexact
+992.1	6.2	unsupported	unbound identifier exp
 993.1	6.2	unsupported	unbound identifier exp
-995.1	6.2	unsupported	unbound identifier inexact
+995.1	6.2	unsupported	unbound identifier log
 996.1	6.2	unsupported	unbound identifier log
 997.1	6.2	unsupported	unbound identifier log
 998.1	6.2	unsupported	unbound identifier log
 999.1	6.2	unsupported	unbound identifier log
-1001.1	6.2	unsupported	unbound identifier inexact
+1001.1	6.2	unsupported	unbound identifier sin
 1002.1	6.2	unsupported	unbound identifier sin
-1003.1	6.2	unsupported	unbound identifier inexact
+1003.1	6.2	unsupported	unbound identifier cos
 1004.1	6.2	unsupported	unbound identifier cos
-1005.1	6.2	unsupported	unbound identifier inexact
+1005.1	6.2	unsupported	unbound identifier tan
 1006.1	6.2	unsupported	unbound identifier tan
-1008.1	6.2	unsupported	unbound identifier inexact
+1008.1	6.2	unsupported	unbound identifier asin
 1009.1	6.2	unsupported	unbound identifier asin
-1010.1	6.2	unsupported	unbound identifier inexact
+1010.1	6.2	unsupported	unbound identifier acos
 1011.1	6.2	unsupported	unbound identifier acos
 1016.1	6.2	unsupported	unbound identifier atan
 1017.1	6.2	unsupported	unbound identifier atan
@@ -362,17 +362,17 @@ id	section	status	detail
 1025.1	6.2	unsupported	unbound identifier atan
 1028.1	6.2	pass	-
 1029.1	6.2	pass	-
-1031.1	6.2	unsupported	unbound identifier inexact
+1031.1	6.2	pass	-
 1032.1	6.2	pass	-
-1033.1	6.2	unsupported	unbound identifier inexact
+1033.1	6.2	fail	expected 0.0+1.0i, got inexact NaN
 1034.1	6.2	unsupported	expected an identifier
-1036.1	6.2	unsupported	unbound identifier exact-integer-sqrt
-1037.1	6.2	unsupported	unbound identifier exact-integer-sqrt
+1036.1	6.2	pass	-
+1037.1	6.2	pass	-
 1039.1	6.2	pass	-
 1040.1	6.2	pass	-
 1041.1	6.2	pass	-
 1042.1	6.2	pass	-
-1043.1	6.2	fail	unreachable
+1043.1	6.2	pass	-
 1044.1	6.2	fail	expected 1/1024, got inexact 0.0009765625
 1045.1	6.2	fail	unreachable
 1047.1	6.2	unsupported	unbound identifier make-rectangular
@@ -381,10 +381,10 @@ id	section	status	detail
 1053.1	6.2	unsupported	unbound identifier imag-part
 1055.1	6.2	unsupported	unbound identifier magnitude
 1057.1	6.2	unsupported	unbound identifier angle
-1059.1	6.2	unsupported	unbound identifier inexact
-1060.1	6.2	unsupported	unbound identifier inexact?
+1059.1	6.2	pass	-
+1060.1	6.2	pass	-
 1061.1	6.2	unsupported	unbound identifier exact
-1062.1	6.2	unsupported	unbound identifier exact?
+1062.1	6.2	unsupported	unbound identifier exact
 1064.1	6.2	unsupported	unbound identifier string->number
 1065.1	6.2	unsupported	unbound identifier string->number
 1066.1	6.2	unsupported	unbound identifier string->number
@@ -791,7 +791,7 @@ id	section	status	detail
 1667.1	6.10	untested	untyped trap, cannot verify Scheme exception
 1668.1	6.10	untested	untyped trap, cannot verify Scheme exception
 1669.1	6.10	untested	untyped trap, cannot verify Scheme exception
-1676.1	6.10	unsupported	unbound identifier exact-integer-sqrt
+1676.1	6.10	pass	-
 1680.1	6.10	pass	-
 1682.1	6.10	pass	-
 1684.1	6.10	pass	-
@@ -846,7 +846,7 @@ id	section	status	detail
 1946.1	6.11	unsupported	unbound identifier guard
 1963.1	6.12	unsupported	unbound identifier eval
 1967.1	6.12	unsupported	unbound identifier eval
-1969.1	6.12	unsupported	unbound identifier inexact
+1969.1	6.12	unsupported	unbound identifier eval
 1971.1	6.12	unsupported	unbound identifier eval
 1978.1	6.13	unsupported	unbound identifier port?
 1979.1	6.13	unsupported	unbound identifier input-port?
@@ -1230,10 +1230,10 @@ id	section	status	detail
 2510.1	6.14	unsupported	unbound identifier get-environment-variables
 2510.2	6.14	unsupported	unbound identifier get-environment-variables
 2518.1	6.14	unsupported	unbound identifier command-line
-2520.1	6.14	unsupported	unbound identifier real?
-2521.1	6.14	unsupported	unbound identifier inexact?
-2522.1	6.14	unsupported	unbound identifier exact?
-2523.1	6.14	unsupported	unbound identifier exact?
+2520.1	6.14	unsupported	unbound identifier current-second
+2521.1	6.14	unsupported	unbound identifier current-second
+2522.1	6.14	unsupported	unbound identifier current-jiffy
+2523.1	6.14	unsupported	unbound identifier jiffies-per-second
 2525.1	6.14	unsupported	unbound identifier features
 2526.1	6.14	unsupported	unbound identifier features
 2528.1	6.14	unsupported	unbound identifier file-exists?

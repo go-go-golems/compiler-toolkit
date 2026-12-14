@@ -1,0 +1,15 @@
+r6778 task/strfast @x64 (job j6779 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j6779/log, its last 13 lines:
+    | #gate node_modules copied from the host's cache (lockfile e1b1fb5bc41340ce-linux-x64-node24)
+    | #gate task/strfast: env CTK_JS_GC_PROGRAMS=strfast node --conditions=ctk-source --stack-size=4000 --test test/stress/gc-native-3.test.ts
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j6779/enforce/apps/js on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-14T23:30:57.199Z
+    | #gate enforced: 823 of the tree's 6611 files (its declared inputs), traced
+    | ✔ strfast.js whole, a collection at every allocation, the heap verified: native (167389.561081ms)
+    | ℹ tests 1
+    | ℹ suites 0
+    | ℹ pass 1
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 168256.89209

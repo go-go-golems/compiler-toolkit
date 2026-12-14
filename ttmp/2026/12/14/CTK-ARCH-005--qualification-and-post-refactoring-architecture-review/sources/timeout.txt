@@ -1,0 +1,26 @@
+    | node-tests: checks-off: node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 test/stress/gc-native-3.test.ts
+    | ✖ strfast.js whole, a collection at every allocation, the heap verified: native (1238001.241095ms)
+    | ✔ mixed.js whole, a collection at every allocation, the heap verified: native (20770.382374ms)
+    | ✔ nullish.js whole, a collection at every allocation, the heap verified: native (18353.321866ms)
+    | ℹ tests 3
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 1
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1279451.991592
+    |
+    | ✖ failing tests:
+    |
+    | test at test/stress/gc-helpers.ts:47:5
+    | ✖ strfast.js whole, a collection at every allocation, the heap verified: native (1238001.241095ms)
+    |   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    |   + actual - expected
+    |
+    |   + 'native: stopped by SIGTERM (the time limit)\n'
+    |   - ''
+    |
+    |       at TestContext.<anonymous> (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j6757/enforce/apps/js/test/stress/gc-helpers.ts:53:14)
+    |       at Test.runInAsyncScope (node:async_hooks:227:14)
+    |       at Test.run (node:internal/test_runner/test:1325:25)

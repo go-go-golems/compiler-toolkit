@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-strfast.local.ts -> ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/gate/86-strfast.ts, 90-events.ts (1 .local: this worktree's own)
+test worktree for arch005-a2ec1af on tree 0428d6218795af2b (HEAD a2ec1af + changes): 1 demands, 1 items before listing
+  required    task/strfast                        x64
+  --suites leaves out test/apps/js: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 0428d6218795af2b in 22.7 s
+submitted r6780: test worktree: 1 items, expected about 20 min (configured times: no run of these suites measured yet)
+[1:00] r6780: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[2:00] r6780: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+PASS  test worktree (r6780) on tree 0428d6218795af2b after 2:50: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --changed on --suites task/strfast: part of test's plan
+pass  task/strfast @x64                    uu        ok 1

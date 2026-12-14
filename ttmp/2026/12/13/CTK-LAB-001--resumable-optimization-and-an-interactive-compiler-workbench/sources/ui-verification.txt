@@ -1,0 +1,170 @@
+Selected gate and Chromium output. First two typecheck failures are intermediate checkouts.
+
+> node tools/gate/bin/gate.ts test --base d13863c --here --suites typecheck/packages/workbench,test/packages/workbench,typecheck/apps/workbench
+test ctk-lab/experiments for ctk-experiments on tree 9d4b2912ff7283b1 (HEAD addb959 + changes): 3 demands, 3 items before listing
+FAIL  test ctk-lab/experiments (r1) on tree 9d4b2912ff7283b1 after 0:08: 18 items, 18 run, 0 shared, 0 already proven
+pass  test/packages/workbench @x64         laptop    checks-off 28, checks-on 28
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+FAIL  typecheck/apps/workbench @x64        laptop    ok 0 (1 failed)
+build/capture.ts(53,7): error TS2322: Type '{ maxCallee?: number; eliminateLoads?: boolean; disabled?: readonly string[]; format: "ctk-js-workbench/2"; file: string; source: string; mode: "body" | "script"; optimize: boolean; train: boolean; target: "a64" | ... 1 more ... | "x64"; summary: CompileSummary; bytecode: Listing; assembly: Listing; }' is not assignable to type 'Capture'.
+  Types of property 'maxCallee' are incompatible.
+    Type 'number | undefined' is not assignable to type 'number'.
+      Type 'undefined' is not assignable to type 'number'.
+
+> node tools/gate/bin/gate.ts test --base d13863c --here --suites typecheck/packages/workbench,test/packages/workbench,typecheck/apps/workbench,browser/lab-js,browser/lab-c
+test ctk-lab/experiments for ctk-experiments on tree 1ced627a04e878ff (HEAD d18f3dd + changes): 5 demands, 5 items before listing
+FAIL  test ctk-lab/experiments (r1) on tree 1ced627a04e878ff after 6:29: 22 items, 22 run, 0 shared, 0 already proven
+pass  test/packages/workbench @x64         laptop    checks-off 30, checks-on 30
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+FAIL  typecheck/apps/workbench @x64        laptop    ok 0 (1 failed)
+pass  browser/lab-js @x64                  laptop    ok 1
+pass  browser/lab-c @x64                   laptop    ok 1
+src/js/experiment.ts(18,9): error TS2367: This comparison appears to be unintentional because the types 'OpNames<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithFragment<WithFragment<WithFragment<BaseShape, EdgesShape>, {...' and '"object_literal"' have no overlap.
+src/js/experiment.ts(18,40): error TS2367: This comparison appears to be unintentional because the types 'OpNames<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithOp<WithFragment<WithFragment<WithFragment<BaseShape, EdgesShape>, {...' and '"new_object"' have no overlap.
+
+> node tools/gate/bin/gate.ts test --base d13863c --here --suites typecheck/packages/workbench,test/packages/workbench,typecheck/apps/workbench
+test ctk-lab/experiments for ctk-experiments on tree b0347ff4d4819d7f (HEAD a608b7d + changes): 3 demands, 3 items before listing
+PASS  test ctk-lab/experiments (r1) on tree b0347ff4d4819d7f after 0:23: 20 items, 20 run, 0 shared, 0 already proven
+pass  test/packages/workbench @x64         laptop    checks-off 30, checks-on 30
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+
+> node tools/gate/bin/gate.ts test --base d13863c --here --suites browser/lab-typed,browser/lab-js
+test ctk-lab/experiments for ctk-experiments on tree 2325a80dce4bc6c6 (HEAD bd9ab7d + changes): 2 demands, 2 items before listing
+PASS  test ctk-lab/experiments (r1) on tree 2325a80dce4bc6c6 after 2:50: 2 items, 2 run, 0 shared, 0 already proven
+pass  browser/lab-js @x64                  laptop    ok 1
+pass  browser/lab-typed @x64               laptop    ok 1
+
+> node tools/gate/bin/gate.ts test --base d13863c --here --suites browser/lab-typed,typecheck/packages/workbench,test/packages/workbench,typecheck/apps/workbench
+test ctk-lab/experiments for ctk-experiments on tree 7507a348cf3c285b (HEAD 417f72d + changes): 4 demands, 4 items before listing
+PASS  test ctk-lab/experiments (r1) on tree 7507a348cf3c285b after 0:15: 21 items, 21 run, 0 shared, 0 already proven
+pass  test/packages/workbench @x64         laptop    checks-off 30, checks-on 30
+pass  typecheck/packages/workbench @x64    laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+pass  browser/lab-typed @x64               laptop    ok 1
+
+Initial C smoke
+ok   served: SQLite answers a query: ["sqlite> CREATE TABLE t(a, b); INSERT INTO t VALUES (1, 'x'), (2, 'y'), (39, 'z'); SELECT sum(a), group_concat(b, '') FROM t;","42|xyz"]
+ok   served: Doom runs: {"frames":22,"hash":3867676485,"exited":null}
+served: renderer peak RSS 72, 2114 MiB, 178 s in all
+ok   file: SQLite answers a query: ["sqlite> CREATE TABLE t(a, b); INSERT INTO t VALUES (1, 'x'), (2, 'y'), (39, 'z'); SELECT sum(a), group_concat(b, '') FROM t;","42|xyz"]
+ok   file: Doom runs: {"frames":22,"hash":3867676485,"exited":null}
+file: renderer peak RSS 72, 2083 MiB, 101 s in all
+smoke: all passed
+
+Typed browser on tree 7507a348cf3c285b
+workbench: /tmp/ctk-experiments/apps/workbench/dist/workbench-typed.html, 314866 bytes (worker 222501 bytes, packed 103504 bytes)
+pass 4:fold [
+  'poly',
+  {
+    fn: 'poly',
+    occurrence: '4:fold',
+    step: 5,
+    before: 4,
+    label: 'After fold · 2'
+  },
+  3,
+  1
+]
+edited [
+  {
+    fn: 'poly',
+    occurrence: '4:fold',
+    step: 4,
+    before: 4,
+    label: 'fold · 2 disabled'
+  },
+  [
+    [ '0:cfg', 'reused' ],
+    [ '1:fold', 'reused' ],
+    [ '2:simplify', 'reused' ],
+    [ '3:constprop', 'reused' ],
+    [ '4:fold', 'disabled' ],
+    [ '5:simplify', 'executed' ],
+    [ '6:dce', 'executed' ],
+    [ '7:cfg', 'executed' ]
+  ],
+  []
+]
+source line 3 13 matches
+followed [ 'rv32', 'poly', 3, [ 1 ] ]
+allocation stats [
+  [ 'mixer', { frameBytes: 16, spillSlots: 0, savedRegisters: 1 }, 35 ],
+  [ 'step', { frameBytes: 0, spillSlots: 0, savedRegisters: 0 }, 4 ],
+  [ 'accum', { frameBytes: 48, spillSlots: 0, savedRegisters: 9 }, 29 ]
+]
+Lab comparison and allocation checks passed [
+  { type: 'renderer', pid: 411398, kib: 72664 },
+  { type: 'renderer', pid: 411449, kib: 233144 }
+]
+
+JS browser on tree 4f67c5eaa1267717
+workbench: /tmp/ctk-experiments/apps/workbench/dist/workbench-js.html, 895315 bytes (worker 1798623 bytes, packed 667176 bytes)
+opened [ 'sum', 'rv32', [] ]
+pass tjs.inline [
+  'sum',
+  {
+    fn: 'sum',
+    occurrence: 'tjs.inline',
+    step: 2,
+    before: 1,
+    label: 'After tjs.inline · maxCallee 460'
+  },
+  1,
+  3
+]
+edited [
+  {
+    fn: 'sum',
+    occurrence: 'tjs.inline',
+    step: 2,
+    before: 1,
+    label: 'After tjs.inline · maxCallee 0'
+  },
+  [
+    [ 'tjs.inline', 'executed' ],
+    [ 'tjs.virtualize', 'executed' ],
+    [ 'tjs.split-accesses', 'executed' ],
+    [ 'tjs.eliminate-loads', 'executed' ],
+    [ 'tjs.retype', 'executed' ]
+  ],
+  [
+    {
+      fn: 'sum',
+      occurrence: 'tjs.inline',
+      outcome: 'Kept call',
+      reason: 'callee too large',
+      facts: [Object],
+      loc: 'main.js:7:41',
+      values: [Array]
+    }
+  ]
+]
+source line 7 216 matches
+followed [ 'rv32', 'sum', 7, [ 189612 ] ]
+source line 7 99 matches
+followed [ 'x64', 'sum', 7, [ 92896 ] ]
+source line 7 99 matches
+followed [ 'a64', 'sum', 7, [ 99296 ] ]
+Lab comparison and allocation checks passed [
+  { type: 'renderer', pid: 418910, kib: 73756 },
+  { type: 'renderer', pid: 418933, kib: 1619160 }
+]
+
+> node tools/gate/bin/gate.ts test --base d13863c --here --suites browser/lab-typed
+test ctk-lab/experiments for ctk-experiments on tree d8cdd2217dae5697 (HEAD 3d361a9 + changes): 1 demands, 1 items before listing
+PASS  test ctk-lab/experiments (r1) on tree d8cdd2217dae5697 after 0:08: 1 items, 1 run, 0 shared, 0 already proven
+pass  browser/lab-typed @x64               laptop    ok 1
+workbench: /tmp/ctk-experiments/apps/workbench/dist/workbench-typed.html, 314853 bytes (worker 222503 bytes, packed 103480 bytes)
+source line 3 13 matches
+followed [ 'rv32', 'poly', 3, [ 1 ] ]
+Lab comparison and allocation checks passed [
+> node tools/gate/bin/gate.ts test --base d13863c --here --suites browser/lab-js
+test ctk-lab/experiments for ctk-experiments on tree 4f67c5eaa1267717 (HEAD 417f72d + changes): 1 demands, 1 items before listing
+PASS  test ctk-lab/experiments (r1) on tree 4f67c5eaa1267717 after 2:44: 1 items, 1 run, 0 shared, 0 already proven
+pass  browser/lab-js @x64                  laptop    ok 1
+ok   served: no exceptions or errors in the console
+served: renderer peak RSS 72, 1214 MiB, 73 s in all
+ok   file: no exceptions or errors in the console
+file: renderer peak RSS 72, 1344 MiB, 48 s in all
+smoke: all passed

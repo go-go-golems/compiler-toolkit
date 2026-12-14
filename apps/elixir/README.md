@@ -85,3 +85,26 @@ The repository gate runs the saved examples in both toolkit checks modes. The ti
 ## Anonymous functions
 
 A closure retains its defining program and the bindings read by its clauses, including guards and nested anonymous functions. A function returned by one program can be passed to another program's `run` method. Invocation uses the original program even when both programs use the same internal function names. Closure equality compares the defining program, function and captured terms. Closures have no portable JSON encoding. See the [scope examples](examples/closures.ex).
+
+## Share an Ex compilation across demands
+
+`compiler(source, options)` from `@go-go-golems/ctk-elixir/mid` accepts normalized clauses, the same input as `compile`. Use the Node parser for text or load a saved parser fixture such as `examples/demo.json`. The graph's `ex` endpoint is executable without building a heap. The `mid` endpoint consumes that exact Ex result, including its public definitions and lifted procedures.
+
+```ts
+import { compiler, midSession } from '@go-go-golems/ctk-elixir/mid';
+import { midStrategy } from '@go-go-golems/ctk-mid';
+
+const g = compiler(source, { stress: true });
+const help = g.stageNamed('ex').help({ fn: 'inc/1' });
+const direct = g.get('ex');
+const session = midSession(g.get('mid'));
+console.log(direct.run('inc', 41n), session.run('inc', 41n)); // 42n 42n
+
+const audit = midStrategy('audit').observe(event => console.log(event.slot));
+const other = g.set('midStrategy', audit).set('specialize', false).get('mid');
+console.log(other.ex === direct, g.runs('ex')); // true 1
+```
+
+The `replacements` stage computes the set of local constructors eligible for elimination. Replacing `specialize` changes this set and the next Mid program. Changing `heap` (an object with optional `space` and `stress`) or `midStrategy` rebuilds only the Mid program. Use `'standard'`, `'baseline'` or a configured strategy. Precise roots and verification apply to every choice. The strategy applies to a newly emitted module so earlier sessions remain usable. Replacing `source` changes all language-dependent stages. Treat cached data and policies as immutable and call `set` when replacing them.
+
+`lower(source, options)` demands `mid` on a fresh graph. Each Mid, Wasm or native session owns a heap and a copy of the literal atom IDs. Host input atoms stay in that session. Run calls sequentially and close native sessions after use. A function term can be applied only inside its defining program.

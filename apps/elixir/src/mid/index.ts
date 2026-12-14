@@ -4,7 +4,7 @@ import { instantiateWeb } from '@go-go-golems/ctk-run/web';
 import { session } from './session.ts';
 import type { Lowered } from './lower.ts';
 
-export { lower } from './lower.ts';
+export { compiler, lower } from './lower.ts';
 export type { Lowered, LowerOptions } from './lower.ts';
 export type { HeapOptions } from './heap.ts';
 

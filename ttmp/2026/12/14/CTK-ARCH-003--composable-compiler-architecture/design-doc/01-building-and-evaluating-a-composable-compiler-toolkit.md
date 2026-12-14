@@ -87,6 +87,14 @@ The earlier CTK-ARCH-002 inventory counted 18 apps and seven packages. Seven app
 
 ## 3. The central design choices
 
+### API review and the role of Mid
+
+Follow the [repository API design guide](../../../../../../packages/toolkit/docs/api-design.md). Start with three callers. The first requests a single result, the second composes a new component, and the third inspects the declaration while every run count is zero. The compiler declares its dependency graph once. The stage obtained with `g.stageNamed(name)` owns its output label and static or contextual documentation. Iterate `g.stages()` to inspect these same components. Project them to records only for a consumer that needs data, such as a worker message.
+
+Mid is a toolkit IR with a substantial library of transformations, program metadata, runtime conventions and backends. A graph has no implicit Mid stage. Reuse Mid when its operations and addressing conventions match the language. Share a direct route and a Mid route by giving both a dependency on their common input.
+
+A Mid strategy composes named pass occurrences and custom pass callbacks. A stage callback computes its result on demand. A documentation callback runs on inspection. Each kind of callback has an explicit owner and execution time.
+
 ### Give each question one owner
 
 Use `tk.graph` for dependencies between computations, `tk.pipeline` for ordered passes, and `tk.replay` for retaining the results of a common prefix. An optimization plan and a stage graph have different jobs. A pass can run several times in one stage, including conditionally after another pass changes a function. The stage may never be requested. A flat list cannot describe both facts.

@@ -13,6 +13,11 @@ An npm-workspaces monorepo:
   through the workspace, so they always build against the toolkit in the same commit.
 
 Read `packages/toolkit/README.md`, then `docs/guide.md` (the manual) and `docs/design.md` (why it is shaped this way).
+Before designing, reviewing or refactoring a JavaScript or TypeScript API, read
+[`packages/toolkit/docs/api-design.md`](packages/toolkit/docs/api-design.md). Apply its review checklist to
+toolkit and application APIs. Show a minimal caller, a composed extension and passive inspection. Keep mutable
+state with its owner, preserve callback timing, and expose static or contextual help on author-facing components.
+
 Run `npm install` once at the root; `npm test` there runs every workspace. Node 22.18+ runs the TypeScript directly.
 
 ## The toolkit (`packages/toolkit`)
@@ -93,7 +98,7 @@ several targets, and freezing one target's output blocks improvements for all of
   'required', why: '…' })`, not `g.event.replace`; give new data a `g.fetch` (its job makes the data on whichever host
   runs it: nothing to prepare on the hosts). `npm run gate -- pr` refuses a configuration with a `.local` file: before
   the pull request, move what main needs into `.gate.d/` as a regular numbered file and `npm run gate -- unlink`. The
-  gate's `docs/config-api.md` §1.1, "How a configuration is composed".
+  gate's `docs/config-api.md` `1.1, "How a configuration is composed".
 - **Building a feature's tests and keeping their load down** (cheapest level first, tiers 0–2, a ticket's own suite,
   one checkpoint per milestone): [`tools/gate/docs/playbook-feature-tests.md`](tools/gate/docs/playbook-feature-tests.md).
   Read it before writing a feature's tests.

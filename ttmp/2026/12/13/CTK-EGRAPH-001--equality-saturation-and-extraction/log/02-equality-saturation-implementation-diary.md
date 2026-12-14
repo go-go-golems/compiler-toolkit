@@ -247,3 +247,51 @@ Start at the application's public exports in src/index.ts. Compare candidate gen
 The smallest complete factorization of two independent sums uses four products. A three-by-three coefficient matrix can contain that rectangle, disconnected products and competing row versus column groupings.
 
 The public pattern probe with `node --conditions=ctk-source --input-type=module` returned the expected alias, wildcard, repeated-variable and bound-attribute nodes, including a null child list for an operator-only pattern. Added those semantics to the application matcher and exposed one set of recipes to both drivers. I also added modular multiplication and positive integer extraction weights. The original stage graph can now change weights independently of saturation. Gate `npm run -s gate -- test --base 532e962 --suites test/apps/egraph,typecheck/apps/egraph --here` passed tree 82aed526575015c5 with 14 checks per mode and a successful typecheck on x64. The fixture corpus and its original recorded results were left unchanged.
+
+## Step 5 — Measure the new family against an exact optimum
+
+The configurable equation API is in c970789. Commit 41e4ecc adds sparse bilinear optimization and a second extraction objective. The original Rust study remains a negative control. The new study shows a gain over a stronger greedy baseline while also identifying the domain-specific solver that matches the e-graph.
+
+### Prompt Context
+
+See Step 4 for the follow-up asking for a substantial implementation. This milestone supplies an independent mathematical comparison and arithmetic execution evidence.
+
+### What I did
+
+Enumerated all four-position supports in a binary matrix with three rows and three columns. Applied joint greedy row and column factoring, then saturated those rules together with sum swapping and reassociation. Extracted two trees from each clean graph. The second charges three per row occurrence to model rematerializing an addition of two leaves. Used an independent recurrence over rectangle partitions to find exact minima. Regenerated the measurement table with `node --conditions=ctk-source "$D"/scripts/05-bilinear.mjs > "$D"/sources/bilinear.tsv` from the repository root.
+
+### Why
+
+A program that keeps only one greedy factorization may fail to expose a common operand later. Merely outperforming a left-associated sum could reward a fortunate syntax order. The second baseline takes the cheaper of complete row and column groupings, and the exact solver works directly from the support matrix.
+
+### What worked
+
+The table records 126 supports. The input, local greedy and one-sided baselines cost 1,890, 1,698 and 1,476 respectively. Saturation matched the independent minimum of 1,422, improving 99 cases over greedy and 18 over one-sided grouping. The new objective improved 24 extractions from an aggregate 2,172 to 2,124. There were 11,136 allocated nodes, 2,952 final classes, 53,244 matches and 762 rounds summed across all searches. Each of the 126 cases ran on nine basis assignments and five signed-boundary rotations against a BigInt oracle, giving 1,764 assignments per execution strategy.
+
+### What didn't work
+
+No execution failure occurred. For 108 supports the one-sided grouping was already as cheap as saturation. These experiments do not establish that the extra search time is warranted on a production target.
+
+### What I learned
+
+The support ax, ay, bx, cz illustrates re-extraction. Combining ax and bx repeats a in the other product and costs 21 after repricing. Combining ax and ay instead reuses a and costs 19. The same equivalence classes admit both choices.
+
+### What was tricky to build
+
+A class ID and a numeric payload can compare equal in JavaScript even though they represent different kinds of bindings. The matcher tags attributes separately and deduplicates substitutions per rule and class. The final scoring change shares the same weight function between the CTK tree description and the extraction solver. The independent rectangle recurrence does not use either implementation.
+
+### What warrants a second pair of eyes
+
+The exact optimum applies to positive sum-of-product identities and disjoint supports. Rules allowing cancellation, arbitrary external computations or zero-cost cycles would require a different proof. The generated sample does not establish a runtime speedup.
+
+### What should be done in the future
+
+The coordinator will update the shared threshold to 16 per mode and run the integrated dual-host checkpoint.
+
+### Code review instructions
+
+Read `apps/egraph/examples/bilinear.ts` and `apps/egraph/test/bilinear.test.ts` alongside [the table](../sources/bilinear.tsv). Trace one full rectangle and one partially overlapping support.
+
+### Technical details
+
+The focused Gate command from Step 4 ran in tmux. It passed twice with 16 tests per mode and typechecking on x64, first on b32fcfeae13fac78 and then on af97831bc5abc45b after consolidating scoring. The final request ran seven items in 12 seconds. No new shared Gate entry was added in this follow-up.

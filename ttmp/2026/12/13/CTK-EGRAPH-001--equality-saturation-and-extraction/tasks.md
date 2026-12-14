@@ -13,4 +13,4 @@
 - [x] Implement interning, union and congruence restoration.
 - [x] Search in rounds and extract a finite minimum-cost term.
 - [x] Compare with egg, modular arithmetic and both greedy baselines.
-- [ ] Expose configurable equations and positive extraction weights, then compare generated sparse bilinear kernels with exact optima. <!-- t:a16p -->
+- [x] Expose configurable equations and positive extraction weights, then compare generated sparse bilinear kernels with exact optima. <!-- t:a16p -->

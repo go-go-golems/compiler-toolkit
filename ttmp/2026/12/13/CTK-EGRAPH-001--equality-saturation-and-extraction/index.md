@@ -28,6 +28,8 @@ Start with [Optimizing expressions with equality saturation](./design-doc/01-opt
 
 ## Working material
 
+- [Sparse bilinear optimizer](../../../../../apps/egraph/examples/bilinear.ts), [measurement script](scripts/05-bilinear.mjs) and [126 generated supports](sources/bilinear.tsv)
+
 - [Implementation diary](log/02-equality-saturation-implementation-diary.md) and [measurements](sources/comparison.tsv)
 - [Rust fixture generator](scripts/02-egg/src/main.rs), [wrapper](scripts/03-fixtures.sh) and [cost report script](scripts/04-costs.mjs)
 

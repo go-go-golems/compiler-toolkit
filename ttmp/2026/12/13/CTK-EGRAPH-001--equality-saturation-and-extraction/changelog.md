@@ -12,3 +12,7 @@ Implemented the private e-graph workspace in 0def26b and f4ab500. Validated 17 i
 ### Related Files
 
 - apps/egraph/README.md — Usage and measurement protocol
+
+## 2026-12-13
+
+Exposed configurable equations and positive extraction weights in c970789. Added the 126 sparse bilinear supports and exact weighted comparison in 41e4ecc. Focused Gate passed 16 checks per mode and typechecking on x64.

@@ -31,7 +31,7 @@ python "$ticket/scripts/02-reference.py" > apps/halide/test/reference.json
 
 ## Signed, caller-defined filters and rolling storage
 
-`compile(shape, schedule, kernel)` accepts two nonempty arrays of signed 32-bit coefficients. The horizontal stage reads input(x+i,y) and the vertical stage reads P(x,y+j), both starting at tap zero. The input has width W+horizontal.length−1 and height H+vertical.length−1. There is no padding or implicit normalization. Omitting the kernel selects the three-by-three sum.
+`compile(shape, schedule, kernel)` accepts two nonempty arrays of signed 32-bit coefficients. The horizontal stage reads input(x+i,y) and the vertical stage reads P(x,y+j), both starting at tap zero. The input has width W+horizontal.length−1 and height H+vertical.length−1. There is no padding or implicit normalization. Omitting the kernel selects the three-by-three sum. Use `g.set('kernel', nextKernel)` to rebuild the algorithm, bounds and plan while retaining the shape and schedule.
 
 ```js
 const edge = compile({width:255,height:256},{kind:'rolling'},

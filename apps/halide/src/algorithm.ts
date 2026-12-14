@@ -44,10 +44,6 @@ export function separable(kernel: Kernel) {
   return { producer:x.expr, consumer:y.expr, scratch:x.buffer, output:y.buffer };
 }
 
-export function boxSum() {
-  return separable({horizontal:[1,1,1], vertical:[1,1,1]});
-}
-
 /** Union the source rectangles needed for a half-open output rectangle. */
 export function inferRegion(e: Expr, out: Region): Region {
   if (e.kind === 'read') {
@@ -60,7 +56,7 @@ export function inferRegion(e: Expr, out: Region): Region {
           x1: Math.max(a.x1,b.x1), y1: Math.max(a.y1,b.y1)};
 }
 
-export function domain(def: ReturnType<typeof boxSum>, shape: Shape) {
+export function domain(def: ReturnType<typeof separable>, shape: Shape) {
   const { width, height } = shape;
   if (![width,height].every(n => Number.isSafeInteger(n) && n > 0))
     throw new RangeError('expected positive integer dimensions');

@@ -1,12 +1,12 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
-import { Pixel, boxSum, separable, domain, inferRegion } from './algorithm.ts';
+import { Pixel, separable, domain, inferRegion } from './algorithm.ts';
 import type { Shape, Region, Kernel } from './algorithm.ts';
 
-export { Pixel, boxSum, inferRegion } from './algorithm.ts';
+export { Pixel, inferRegion } from './algorithm.ts';
 export type { Shape, Region, Kernel } from './algorithm.ts';
 export type Schedule = { kind: 'inline' } | { kind: 'root' } | { kind: 'rolling' } | { kind: 'strip'; rows: number };
 
-function lower(algorithm: ReturnType<typeof boxSum>, bounds: ReturnType<typeof domain>, schedule: Schedule) {
+function lower(algorithm: ReturnType<typeof separable>, bounds: ReturnType<typeof domain>, schedule: Schedule) {
   const { output } = bounds;
   const rows = schedule.kind === 'strip' ? schedule.rows : schedule.kind === 'rolling' ? 1 : output.y1;
   if (!Number.isSafeInteger(rows) || rows < 1) throw new RangeError('expected a positive strip height');
@@ -31,9 +31,10 @@ function lower(algorithm: ReturnType<typeof boxSum>, bounds: ReturnType<typeof d
 export type Plan = ReturnType<typeof lower>;
 
 /** The stage graph captures descriptions, never a buffer from a particular run. */
-export function compile(shape: Shape, schedule: Schedule = { kind:'inline' }, kernel?: Kernel) {
+export function compile(shape: Shape, schedule: Schedule = { kind:'inline' }, kernel: Kernel = {horizontal:[1,1,1], vertical:[1,1,1]}) {
   return tk.graph('separable filter')
-    .node('algorithm', () => kernel ? separable(kernel) : boxSum())
+    .node('kernel', () => kernel)
+    .node('algorithm', ['kernel'], separable)
     .node('shape', () => shape)
     .node('domain', ['algorithm', 'shape'], domain)
     .node('schedule', () => schedule)

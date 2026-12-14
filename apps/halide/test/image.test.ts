@@ -119,3 +119,18 @@ test('rolling convolution agrees with a direct two-dimensional derivative after 
   assert.equal(producerEvaluations,width*(height+2));
   assert.equal(peakScratchElements,3*width);
 });
+
+test('replacing a kernel updates storage and bounds while preserving shape and schedule', () => {
+  const g = compile({width:1,height:1},{kind:'rolling'});
+  const sum = g.get('plan');
+  g.set('kernel', {horizontal:[-1,1], vertical:[1]});
+  const diff = g.get('plan');
+  assert.equal(diff.bounds.input.x1,2);
+  assert.equal(diff.liveRows,1);
+  assert.equal(execute(diff,Uint8Array.of(255,0)).output[0],-255);
+  assert.equal(execute(sum,new Uint8Array(9).fill(255)).output[0],2295);
+  assert.equal(g.runs('algorithm'),2);
+  assert.equal(g.runs('domain'),2);
+  assert.equal(g.runs('schedule'),1);
+  assert.equal(g.runs('shape'),1);
+});

@@ -39,3 +39,19 @@ npm run -s gate -- test --here --base origin/main --suites cl/source --no-supers
 npm run -s gate -- unlink 75-ansi-source.local.ts
 npm run -s gate -- unlink 74-inventory.local.ts
 ```
+
+## Full pinned registry
+
+The [full inventory](../../../ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/index.md) accounts for all 21,829 registered names. After [list support](../../../ttmp/2026/12/13/CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/index.md), the compiler verifies 232 original expressions and separately checks 17 originals that use specialized test helpers. One accepted printed form lacks literal evidence. The 21,579 remaining names have a compiler refusal. Do not add the historic selections to these counts.
+
+Reproduce the measurement in a tmux session using the same third-party cache as above.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001*/gate
+npm run -s gate -- link ttmp/2026/12/13/CTK-CL-004*/gate
+npm run -s gate -- checkpoint --here --base 5490a1b --suites cl/coverage,test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede
+npm run -s gate -- unlink 76-ansi.local.ts
+npm run -s gate -- unlink 74-inventory.local.ts
+```
+
+The gate reads reviewed names explicitly. A newly compilable source expression requires an independent source review before it can run. The table distinguishes specialized predicate helpers from the ordinary source results, including the upstream CATCH.11 function.

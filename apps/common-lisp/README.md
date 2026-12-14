@@ -82,4 +82,4 @@ Each call to `run` starts with the declared initial bindings. The decoder report
 
 See [the shared fixture](test/transfer.ts) and [tests](test/transfer.test.ts) for nested exits, recursive activations and observable cleanup effects. [The implementation report](../../ttmp/2026/12/13/CTK-CL-002--cross-function-common-lisp-values-and-exits/design-doc/01-a-common-lisp-calling-convention-for-values-and-transfers.md) gives gate commands for the regular workspace and the SBCL differential experiment.
 
-The [ANSI coverage notes](test/ANSI.md) distinguish the earlier 24 translations from the 127 original source expressions checked against SBCL. The two sets overlap.
+The [ANSI coverage notes](test/ANSI.md) explain how the full inventory distinguishes original source checks, specialized helper comparisons and the historic translated cases.

@@ -123,3 +123,51 @@ Review atoms.ts first, then cons.ts, lists.ts, resolve.ts and lower.ts. The pair
 ### Technical details
 
 The first 64 KiB remain devoted to shadow frames. At 16 bytes per pair, 4,096 cells occupy one complete page. The boundary test fills exactly that page before allocating another cell.
+
+## Step 3. Rerun the inventory and inspect each new candidate
+
+The compiler and regression suite landed at `b8ff53d`. I extended the original inventory driver with explicit pair observations and a short, separate record for specialized helpers. The baseline ledgers remain unchanged.
+
+### Prompt Context
+
+See step 1. The coordinator requested review of unexpected newly compilable cases and a ready-to-push branch.
+
+### What I did
+
+Compared the registered expected sequence with SBCL first. Encoded proper and dotted pairs recursively with explicit field separators on both sides. Reviewed the 66 first accepted originals, then seven helper-assisted bodies, then 30 additional originals. Stored exactly these 103 names in the new review list. The unverified declaration in auxiliary/defclass-aux.lsp is generated with backquote and splice syntax. It remains outside execution.
+
+### Why
+
+The list of names used by the oracle must evolve independently of general compiler acceptance. The seven equality-helper cases and ten single-predicate NOTNOT-MV cases depend on specialized test infrastructure.
+
+### What worked
+
+`CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- test --here --base 5490a1b --suites cl/coverage --no-supersede` passed tree 51484234c775d84b with all first 66 new original expressions. `CTK_THIRD_PARTY=/tmp/ctk-arch-workbench-data npm run -s gate -- checkpoint --here --base 5490a1b --suites cl/coverage,test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` passed local x64 tree efd9921a8ae1617c, 88 checks per mode, type checking and the full registry. `python3 ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/04-save.py /home/manuel/.cache/ctk-gate/gated/local-jobs/fb714a-j4/log ttmp/2026/12/13/CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/sources` saved a complete ledger. Running `python3 ttmp/2026/12/13/CTK-CL-005--compile-quoted-lists-and-cons-cells-in-common-lisp/scripts/01-transitions.py` joined the populations.
+
+### What didn't work
+
+No failed checkpoint here. Looking for a gate typecheck log before that job started produced `grep: /home/manuel/.cache/ctk-gate/gated/local-jobs/bb8725-j3/log: No such file or directory`. The gate subsequently reported typecheck success.
+
+### What I learned
+
+All 146 existing verified names remain. Added 86 original source checks and separately verified 17 expressions with specialized harness definitions. The sole unverified successful compilation is CLASS-ACCESSORS-HAVE-GENERIC-SETF-FUNCTIONS. Another 21,579 entries remain blocked.
+
+### What was tricky to build
+
+The macro NOTNOT-MV generally preserves all secondary values. Specializing a function for it is justified only for the ten reviewed one-predicate forms. A second source occurrence and any other outer operation are excluded from that path.
+
+### What warrants a second pair of eyes
+
+Check the explicit helper column. The ordinary count excludes any predicate-wrapper specialization. Confirm the first-pass selection of 372 original list-only cases yielded 69 verified names and left 303 to investigate.
+
+### What should be done in the future
+
+Complete the dual-host narrowed checkpoint, then publish an article on the representation and the empirical changes.
+
+### Code review instructions
+
+Check scripts/05-reviewed-lists.txt in CTK-CL-004. Compare sources/transitions.json with the two TSVs. Review apps/common-lisp/test/ANSI.md for reproduction.
+
+### Technical details
+
+`npm run -s gate -- unlink` removed exactly the two linked ticket configurations. `npm run -s gate -- plan checkpoint --base 5490a1b` listed workspace tests on both architectures and x64 type checking. Submitted `npm run -s gate -- checkpoint --base 5490a1b --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` in tmux.

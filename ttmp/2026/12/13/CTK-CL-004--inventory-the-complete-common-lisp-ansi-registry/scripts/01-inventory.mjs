@@ -26,6 +26,11 @@ const approved = new Set([...old,
 ]);
 assert.equal(old.size, 127);
 assert.equal(approved.size, 146);
+const lists = readFileSync(join(import.meta.dirname, '05-reviewed-lists.txt'), 'utf8').trim().split('\n');
+assert.equal(lists.length, 103); // inspected originals from the three CTK-CL-005 probes
+for (const name of lists) approved.add(name);
+assert.equal(approved.size, 146 + lists.length);
+const observe = x => typeof x === 'object' ? '(' + observe(x.car) + ',' + observe(x.cdr) + ')' : String(x);
 const cwd = mkdtempSync(join(tmpdir(), 'ctk-cl-004-'));
 const lines = path => readFileSync(join(cwd, path), 'utf8').trimEnd().split('\n');
 const sbcl = (file, ...args) => execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit',
@@ -47,9 +52,15 @@ try {
   assert.equal(new Set(rows.map(x => x[2])).size, rows.length);
   const helper = readFileSync(join(cwd, 'data-and-control-flow/catch.lsp'), 'utf8')
     .match(/^\(defun catch\.11-fn .*$/mi)[0] + '\n';
+  // NOTNOT is the unmodified upstream definition. These four equality
+  // helpers normalize generalized booleans. Our predicates produce T or NIL
+  // directly. Keep expressions using the simplified harness separate.
+  const auxiliary = readFileSync(join(cwd, 'auxiliary/ansi-aux.lsp'), 'utf8');
+  const harness = new Map([['NOTNOT', auxiliary.match(/^\(defun notnot .*$/mi)[0]],
+    ...['EQ', 'EQL', 'EQUAL', 'EQUALP'].map(op => [op + 'T', '(defun ' + op + 'T (x y) (' + op + ' x y))'])]);
   const states = {}, origins = {}, diagnostics = {}, statuses = {}, cues = {}, chapters = {};
   const dimensions = {}, helperNames = {}, isolated = {}, originalOnly = {};
-  const ledger = ['name\tchapter\tstate\torigin\tfile\tstatus\tfirst_blocker\tclassification\thelper_names\tfeature_hints'];
+  const ledger = ['name\tchapter\tstate\torigin\tfile\tstatus\tfirst_blocker\tclassification\thelper_names\tfeature_hints\tprovided_helpers'];
   const checked = new Set();
   for (const [i, [path, state, name]] of rows.entries()) {
     const [id, file, raw, printed, heads, oracle] = bodies[i];
@@ -63,9 +74,24 @@ try {
     if (original) group.original++;
     count(states, state);
     count(origins, origin);
+    const calls = new Set(heads.split(' ').map(x => x.match(/^@call:(\w+):/)?.[1]));
+    const provided = original ? [...harness.keys()].filter(x => calls.has(x)) : [];
+    // A NOTNOT-MV wrapping exactly one supported predicate preserves
+    // that predicate's sole truth value. Never apply this to arbitrary forms.
+    const prelude = provided.map(x => harness.get(x));
+    if (original && /^\s*\(notnot-mv\s+\((?:consp|atom|listp|endp|symbolp|integerp|numberp|tree-equal)\s/i.test(source)
+        && (source.match(/notnot-mv/gi) ?? []).length === 1) {
+      provided.push('NOTNOT-MV');
+      prelude.push('(defun notnot-mv (x) (not (not x)))');
+    }
+    const specialized = provided.some(x => x !== 'NOTNOT');
+    if (name === 'CATCH.11') {
+      provided.push('CATCH.11-FN');
+      prelude.push(helper);
+    }
     let compiled, reason = '-', status = 'blocked';
     try {
-      compiled = compileSource((name === 'CATCH.11' ? helper : '') + source);
+      compiled = compileSource([...prelude, source].join('\n'));
     } catch (error) {
       reason = blocker(error);
       count(diagnostics, reason);
@@ -74,10 +100,12 @@ try {
       assert.ok(original && state === 'pending' && compiled, name + ' reverted: ' + reason);
       const [marker, ...words] = oracle.split(' ');
       assert.equal(marker, 'checked');
-      const expected = words.map(x => /^-?\d+$/.test(x) ? BigInt(x) : x);
-      assert.deepEqual(compiled.decode(instantiate(compiled.program).invoke('run', [])).values, expected, name);
+      const vm = instantiate(compiled.program);
+      const raw = vm.invoke('run', []);
+      const actual = compiled.decode(raw, vm.mem0().dv).values.map(observe);
+      assert.deepEqual(actual, words, name);
       checked.add(name);
-      status = 'verified';
+      status = specialized ? 'verified-with-helper' : 'verified';
       group.checked++;
     } else if (compiled) {
       status = 'compiled';
@@ -95,7 +123,7 @@ try {
       helpers.set(helperName, kind);
       if (kind === 'call') defs.set(helperName, Number(arity));
     }
-    let classification = status === 'compiled' ? 'comparison-gap' : 'verified';
+    let classification = status === 'compiled' ? 'comparison-gap' : status;
     if (!compiled) {
       for (const hint of hints) count(cues, hint);
       for (const key of helpers.keys()) count(helperNames, key);
@@ -122,11 +150,13 @@ try {
     }
     count(dimensions, classification);
     count(statuses, status);
-    ledger.push([name, chapter, state, origin, original ? file : '-', status, reason, classification, [...helpers.keys()].sort().join(',') || '-', hints.join(',') || '-'].join('\t'));
+    ledger.push([name, chapter, state, origin, original ? file : '-', status, reason, classification, [...helpers.keys()].sort().join(',') || '-', hints.join(',') || '-', provided.join(',') || '-'].join('\t'));
   }
   assert.deepEqual(checked, approved);
   assert.deepEqual(states, baseline.counts);
   for (const [name, group] of Object.entries(baseline.chapters)) assert.equal(chapters[name].total, group.registered);
+  assert.equal(statuses.verified, 232);
+  assert.equal(statuses['verified-with-helper'], 17);
   const summary = { revision: baseline.revision, registered: rows.length, states, origins, statuses,
     previous: old.size, classification: sorted(dimensions), helperNames: sorted(helperNames),
     originalBlockedHints: sorted(originalOnly), originalSingleHint: sorted(isolated), firstBlockers: sorted(diagnostics), blockedFeatureHints: sorted(cues), chapters };

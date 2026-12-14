@@ -8,12 +8,18 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/atoms.ts
+      Note: Literal image and host decoding
+    - Path: repo://apps/common-lisp/src/cons.ts
+      Note: Allocation and selection in Mid
+    - Path: repo://apps/common-lisp/test/lists.test.ts
+      Note: Cross-engine list checks
 ExternalSources: []
-Summary: "Compile list data and measure the effect across the ANSI suite."
+Summary: Compile list data and measure the effect across the ANSI suite.
 LastUpdated: 2026-12-13T21:15:37.865667519-05:00
-WhatFor: "Measure immutable list support in the Common Lisp frontend."
-WhenToUse: "Reviewing CTK-CL-005."
+WhatFor: Measure immutable list support in the Common Lisp frontend.
+WhenToUse: Reviewing CTK-CL-005.
 ---
 
 # Cons cells and quoted data in Mid

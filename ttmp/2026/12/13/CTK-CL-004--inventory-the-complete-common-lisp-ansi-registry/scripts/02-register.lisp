@@ -85,12 +85,16 @@
       (walk form))
     (format nil "~{~a~^ ~}" (sort (loop for k being the hash-keys of tags collect k) #'string<))))
 
+(defun ctk-value (x)
+  (cond ((consp x) (format nil "(~a,~a)" (ctk-value (car x)) (ctk-value (cdr x))))
+        ((or (integerp x) (symbolp x)) (prin1-to-string x))
+        (t (error "Unexpected oracle result ~s" x))))
+
 (defun ctk-observe (entry)
   ;; Only specifically reviewed names enter this function.
   (let ((result (multiple-value-list (eval (rt::form entry)))))
     (assert (equal result (rt::vals entry)) () "SBCL mismatch ~a" (rt::name entry))
-    (assert (every (lambda (x) (or (integerp x) (symbolp x))) result))
-    (format nil "checked~{ ~s~}" result)))
+    (format nil "checked~{ ~a~}" (mapcar #'ctk-value result))))
 
 (let ((entries (make-hash-table :test #'eq)) (matches (make-hash-table :test #'eq))
       (literal (make-hash-table :test #'eq))

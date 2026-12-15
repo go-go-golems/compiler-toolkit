@@ -324,3 +324,5 @@ remarquee upload bundle ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-contr
 ```
 
 The upload returned `OK: uploaded CTK-CL-RET3 Compiler lifetimes - ARM64 and x64 results.pdf`. A later relative link spelling reflects the docmgr note rename in the parent.
+
+The measurement commit is `a034eef`. I reviewed and published the article `Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET3 - Tracing symbol definitions and compiler metadata in a persistent Lisp heap.md` with the failed resolution case, both designs, field counts and timing intervals. A scoped vault commit and `git -C ../go-go-parc push origin main` advanced the remote from `4338367` to `e9f85a3`. Two unrelated untracked items in Research were left untouched.

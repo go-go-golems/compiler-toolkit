@@ -47,6 +47,6 @@ try {
 
 for (const mode of ['0', '1']) {
   console.log('CTK-FILE-TEST', mode);
-  execFileSync(process.execPath, ['--conditions=ctk-source', '--test', 'apps/common-lisp/test/pathnames.test.ts'],
+  execFileSync(process.execPath, ['--conditions=ctk-source', '--test', 'apps/common-lisp/test/pathnames.test.ts', 'apps/common-lisp/test/files-provider.test.ts'],
     { stdio: 'inherit', env: { TK_CHECKS: mode } });
 }

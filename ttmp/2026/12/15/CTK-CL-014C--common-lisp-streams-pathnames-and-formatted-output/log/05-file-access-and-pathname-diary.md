@@ -83,3 +83,65 @@ Inspect pathnames.ts and path-pattern.ts first. Then check equality.ts, hashing.
 ### Technical details
 
 The file's literal pool stores component data independent of World. Repeated references still use the existing UnitBuilder slot map. EQUALP on a physical pathname uses the same case-sensitive identity as EQUAL. The logical grammar normalizes names to uppercase during parsing.
+
+## Step 2 — Bind logical hosts and implement positioned providers
+
+I added the standard component operators, a shared file request and both file providers. Physical names can be parsed and compared without any installed authority. A provider receives only a directory-relative sequence of validated strings.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Preserve the existing WASI tree, supply explicit authority to a Linux subtree and make the same OPEN policy apply on both.
+
+**Inferred user intent** Build real file operations suitable for use by a persistent compiler session.
+
+**Commit (code)** 6ecb998 — Preserve Common Lisp pathname components through comparison, translation and loading.
+
+### What I did
+
+- Installed dynamic defaults, case conversion, indexed namestring parsing, component-level wildcards and logical translation rules. Rules retain detached pathname data and getters construct fresh Lisp objects.
+- Implemented a shared policy for existing and absent files. New files are created exclusively. Supersession and new versions use staged replacement. RENAME preserves a backup with one or more trailing tildes. RENAME-AND-DELETE keeps the old file until successful replacement. OVERWRITE and APPEND modify the live file.
+- Reused MemFS file and directory nodes. Implemented explicit offsets, holes, growth, and a weakly keyed timestamp for files written through this adapter.
+- Implemented nodeFiles in its own host module. A root descriptor remains owned by the host. Each open handle retains the authorized parent directory descriptor until close. Each directory open applies O_DIRECTORY and O_NOFOLLOW. Regular file access rejects symbolic links and hard-link aliases. A failed publication discards the staged inode only if its name still refers to the same file.
+- Connected OPEN to the stream layout and byte-file handoff. Pathname-only and direct provider tests can run before the coordinator finishes the Stream service.
+
+### Why
+
+A plain path concatenation can cross a symlink in a parent directory. Resolving a single component from an already opened directory descriptor prevents that traversal. Creating a new file with O_EXCL protects against concurrent creation after the policy decision. A descriptor still refers to its inode after an ordinary namespace rename.
+
+### What worked
+
+[Tree 08d9bf98897ec3ae](../sources/20-providers.txt) passed the first five tests in both modes. [Tree 77da783237bcaf4a](../sources/20-host.txt) passed six per mode after adding host translation, dynamic binding, non-BMP indexing and a missing-parent NIL return. The [log](../sources/20-host-log.txt) includes the Linux sentinel fixture. The test changed the publication target to a symlink after opening, rejected publication, and read the external sentinel unchanged.
+
+### What didn't work
+
+The first tmux submission of the provider tests was not started. Automatic approval reported `The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.` Retrying the same command once succeeded.
+
+```sh
+tmux new-session -d -s cl014cfilesproviders '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/58-files.ts && npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/files; npm run -s gate -- unlink 58-files.ts) > ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/20-providers.txt 2>&1'
+```
+
+### What I learned
+
+Missing ancestors and missing final components both need to honor IF-DOES-NOT-EXIST NIL. The first memory implementation raised an error for the former in the helper that opened the parent. I corrected it before the combined provider and pathname test.
+
+### What was tricky to build
+
+Opening a new direct file and superseding an existing file need different abort paths. A direct newly created file must be removed only while it still occupies its original slot. An existing file must survive aborted supersession. An in-place overwrite cannot be undone after the write reaches the inode.
+
+### What warrants a second pair of eyes
+
+The Linux provider assumes host-managed ancestors, mounting policy and no adversarial hard-link insertion. The separate staging name can be visible to directory observers before publication. The provider does not provide multi-process transaction isolation. Directory entry replacement uses Linux same-directory rename.
+
+### What should be done in the future
+
+Run complete source-level packets and WITH-OPEN-FILE transfers once the reader, printer, session and stream service are connected. Review failures against the active host and transparent implementation differences.
+
+### Code review instructions
+
+Read the policy in file-system.ts, then node-files.ts alongside files-provider.test.ts. Inspect the stream transfer boundary in files.ts and dynamic defaults in path-operations.ts. Run the command above with a new session and log name.
+
+### Technical details
+
+File metadata reports Unix milliseconds to the Lisp layer and converts to whole seconds from 1900 there. Files written outside the memory adapter can lack an available timestamp. USER-HOMEDIR-PATHNAME returns NIL since the provider grants no home directory. An installed logical host can be reused without a loader. Unknown translation tables need an explicit SETF because this session has no external host catalog.

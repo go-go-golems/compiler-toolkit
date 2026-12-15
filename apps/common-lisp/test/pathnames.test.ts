@@ -3,6 +3,9 @@ import test from 'node:test';
 import { equal } from '../src/world/equality.ts';
 import { hashCode } from '../src/world/hashing.ts';
 import { Heap } from '../src/world/heap.ts';
+import { list } from '../src/world/list.ts';
+import { Machine } from '../src/world/machine.ts';
+import { installPathnames } from '../src/world/path-operations.ts';
 import { components, isPathname, marker, namestring, parse, parsePathname, pathname, pathnameText } from '../src/world/pathnames.ts';
 import { enough, matches, merge, translate } from '../src/world/path-pattern.ts';
 import { UnitBuilder } from '../src/world/unit.ts';
@@ -57,4 +60,46 @@ test('merge, enough names, recursive wildcards and captures operate on component
   assert.equal(namestring(translate(parse('SYS:SRC;UTIL;ABC.LISP.3'), parse('SYS:SRC;**;*.*.*'),
     parse('/work/**/*.*'))), '/work/util/abc.lisp');
   assert.throws(() => parse('SYS:BAD SPACE.LISP.1'), /invalid logical/);
+});
+
+test('dynamic defaults, host translation chains and indexed parsing operate in the VM', () => {
+  const w = new World(new Heap({ stress: true, verify: true })), h = w.heap;
+  const m = new Machine(w);
+  installPathnames(w, m, { file: () => undefined });
+  const call = (name: string, ...args: bigint[]) => m.call(w.cl(name), args);
+  h.scope(keep => {
+    const text = (s: string) => keep(h.string(s));
+    const path = (s: string) => keep(parsePathname(w, s));
+    const set = w.setter(w.cl('LOGICAL-PATHNAME-TRANSLATIONS'));
+    function translations(host: string, ...rules: [string, string][]) {
+      const value = keep(list(h, rules.map(([a, b]) => keep(list(h, [text(a), text(b)])))));
+      assert.deepEqual(m.call(set, [value, text(host)]), [value]);
+    }
+    const special = w.cl('*DEFAULT-PATHNAME-DEFAULTS*');
+    m.withBinding(special, path('/base/default.txt'), () => {
+      assert.equal(pathnameText(w, call('MERGE-PATHNAMES', text('sub/new'))[0]), '/base/sub/new.txt');
+    });
+    const [parsed, end] = call('PARSE-NAMESTRING', text('😀/data/file.xyz!'), w.nil, m.value(special),
+      w.keyword('START'), h.integer(1n), w.keyword('END'), h.integer(15n));
+    assert.equal(pathnameText(w, parsed), '/data/file.xyz');
+    assert.equal(h.integerValue(end), 15n);
+    translations('lib', ['SRC;**;*.*.*', 'BUILD:**;*.*.*'], ['**;*.*.*', '/fallback/**/*.*']);
+    translations('BUILD', ['**;*.*.*', '/output/**/*.*']);
+    h.collect();
+    for (const [full, expected] of [
+      ['lib:src;util;Main.lisp.1', '/output/util/main.lisp'],
+      ['LIB:other;test.txt.3', '/fallback/other/test.txt'],
+    ]) assert.equal(pathnameText(w, call('TRANSLATE-LOGICAL-PATHNAME', text(full))[0]), expected);
+    const graph = keep(call('LOGICAL-PATHNAME-TRANSLATIONS', text('lib'))[0]);
+    assert.equal(pathnameText(w, h.get(h.get(graph, 0), 0)), 'LIB:SRC;**;*.*.*');
+    translations('BUILD', ['**;*.*.*', 'LIB:SRC;**;*.*.*']);
+    assert.throws(() => call('TRANSLATE-LOGICAL-PATHNAME', path('LIB:SRC;X.LISP.1')), /circular/);
+    const p = keep(call('MAKE-PATHNAME', w.keyword('DIRECTORY'), keep(list(h, [w.keyword('ABSOLUTE'), text('TEMP')])),
+      w.keyword('NAME'), text('REPORT'), w.keyword('TYPE'), text('TXT'), w.keyword('CASE'), w.keyword('COMMON'))[0]);
+    assert.equal(pathnameText(w, p), '/temp/report.txt');
+    assert.equal(h.text(call('PATHNAME-NAME', p, w.keyword('CASE'), w.keyword('COMMON'))[0]), 'REPORT');
+    assert.deepEqual(call('PATHNAME', p), [p]);
+    assert.deepEqual(call('PATHNAMEP', p), [w.t]);
+  });
+  m.close();
 });

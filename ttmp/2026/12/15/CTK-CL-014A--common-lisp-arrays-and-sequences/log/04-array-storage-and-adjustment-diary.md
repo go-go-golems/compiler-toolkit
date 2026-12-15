@@ -144,3 +144,65 @@ npm run -s gate -- unlink 70-array-storage.ts
 ### Technical details
 
 An array's total size is independent of its active vector length. Rank zero has total size one. A zero dimension makes the total zero regardless of other dimensions. Retaining an intersection during adjustment uses each shape's strides. The original descriptor is updated only for an adjustable input.
+
+## Step 3 — Check adjustment against independent coordinate identities
+
+I introduced a model keyed by whole coordinate tuples and compared the primitive results with it under collection before every allocation. The first combined run caught a test harness lifetime error in a separate bounds test. I repaired the caller's roots and enabled the same stress mode for every direct primitive fixture.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Demonstrate correct adjustment, observable Lisp packets and compiler integration beyond isolated storage.
+
+**Inferred user intent** Provide a reproducible qualification workload and expose incorrect shape, aliasing, evaluation order and lifetime assumptions.
+
+**Commit (code)** 2747378 — Implement traced Common Lisp arrays, displaced views and shape-preserving adjustment.
+
+### What I did
+
+- Added arrays.test.ts. Its model starts with the Cartesian product of zero through three for each axis of ranks zero through three. The cases include no axes, an empty axis, unit extent and two distinct larger extents. Three axes exercise two stride changes. Each source shape runs once with an adjustable descriptor and once without it. xorshift32 with seed 330 chooses the new extents and stored identities. The model takes its expected value by tuple lookup, independently of either implementation stride.
+- Exercised a chain through adjustment, detachment, retargeting with and without a supplied offset and attempted cycles. Added direct shape, specialization and stack checks, compiled SETF evaluation under forced collection, and scalar string access beyond the active prefix.
+- Added five SBCL packet comparisons to the ticket script. The matrix case now returns each cell separately, isolating storage from the printed array syntax.
+
+### Why
+
+A dimension product establishes total capacity but says nothing about which coordinates are retained. The model checks both storage order and each retained or initialized value. Preserving the nonadjustable source is checked independently.
+
+### What worked
+
+The [corrected run](../sources/10-roots.txt) on tree bdfe2797e670cb66 passed both cl/array-storage and typecheck/apps/common-lisp. The [enforced log](../sources/10-roots-log.txt) contains 25 tests per checks mode, including 14 existing heap tests. In each mode the model checked 170 transitions, 518 original writes and 482 destination reads. All five additional reference packets matched SBCL.
+
+### What didn't work
+
+The command below on tree dcf50df2dcd2d152 passed the app typecheck but failed the rank/axis test. The [job log](../sources/10-combined-log.txt) reports `AssertionError [ERR_ASSERTION]: The input did not match the regular expression /bounds/. Input:` followed by `'Error: unknown heap handle'` at arrays.test.ts:137. The stale word was the test's own array. Constructing the preceding type condition allocated a list. The test held the array only in a JavaScript local and had never registered it with the collector.
+
+```sh
+npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-storage,typecheck/apps/common-lisp
+```
+
+I changed the direct fixture to root each input packet, rooted the dimensions and array across calls and held the first of two nested strings while constructing the second. The same command then passed with stricter collection in all direct tests.
+
+### What I learned
+
+Collection can be triggered by construction of an expected-type list even on a failed index check. A direct caller must model both argument ownership and the lifetime of results across subsequent calls.
+
+### What was tricky to build
+
+The seed alone is insufficient to identify a failing transition without its position in the generator. Every tuple assertion includes the old shape, new shape and adjustability flag. The aggregate counts are in Gate diagnostics, separate from the five differential packets.
+
+### What warrants a second pair of eyes
+
+Review zero-size transitions, descriptor and source identity after adjustments, and earlier borrowed handles surviving later condition construction.
+
+### What should be done in the future
+
+Audit the allocation cost of resolving a view on repeated reads and retaining a whole row during adjustment. Keep the model unchanged when comparing implementations. The coordinator owns measurements on uu.
+
+### Code review instructions
+
+Read arrays.test.ts at tuples, the seeded adjustment test and the independent Session tests. Replay the command above with the scoped configuration from Step 2.
+
+### Technical details
+
+The direct checks use primitives(w), just as ordinary host registration does. Session.compile and Session.load additionally check multiple subscripts, rank zero, SETF temporaries and shared initial values in a fresh world.

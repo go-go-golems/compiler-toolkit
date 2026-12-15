@@ -1,0 +1,87 @@
+#gate node_modules ready
+#gate cl/array-storage: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/10-array-storage.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0a78ca-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T17:42:41.017Z
+#gate enforced: 357 of the tree's 7715 files (its declared inputs), traced
+array model seed and bounded tagged fill confirmed
+{"form":"(let ((x (make-array 2 :adjustable t))) (handler-case (adjust-array x 2 :fill-pointer t) (error () :error)))","reference":"(:ERROR)"}
+{"form":"(let ((x (make-array 2 :fill-pointer 1 :adjustable t))) (values (eq x (adjust-array x 5 :fill-pointer nil)) (fill-pointer x)))","reference":"(T 1)"}
+{"form":"(let ((x (make-array '(2 3) :adjustable t :initial-contents '((1 2 3) (4 5 6))))) (adjust-array x '(3 2) :initial-element 8) (values (aref x 0 0) (aref x 0 1) (aref x 1 0) (aref x 1 1) (aref x 2 0) (aref x 2 1) (array-dimensions x)))","reference":"(1 2 4 5 8 8 (3 2))"}
+{"form":"(let* ((x (make-array 2 :adjustable t :initial-element 7)) (y (make-array 1 :displaced-to x :displaced-index-offset 1))) (adjust-array x 4 :initial-element 3) (setf (aref x 1) 9) (values (aref y 0) (eq x (array-displacement y))))","reference":"(9 T)"}
+{"form":"(let* ((x (make-array 4 :element-type 'bit :fill-pointer 1 :initial-contents #*0110))) (values (bit x 3) (bit-vector-p x) (simple-bit-vector-p x) (array-in-bounds-p x 3)))","reference":"(0 T NIL T)"}
+Storage invariants with TK_CHECKS=0
+✔ direct storage checks the heap budget before filling and protects its pending repeated reference (2.49567ms)
+✔ simple vector storage stays direct while other shapes use traced descriptors (31.271106ms)
+✔ rank and total-size limits are independent even after a zero axis (25.07485ms)
+✔ inactive positions, chained displacements and owner cycles are traced exactly (47.647118ms)
+✔ views reject mismatched specialization and use physical capacity for displacement (4.072573ms)
+✔ coordinate retention agrees with the tuple model across seeded adjustments under stress (828.402837ms)
+ℹ {"seed":330,"transitions":170,"writes":518,"reads":482}
+✔ chained displacement follows replacement storage, detachment and retargeting under collection (29.978835ms)
+✔ rank, axis, element, dimension and subscript contracts are checked separately (35.247097ms)
+✔ push-extend grows from zero, honors a requested extension and detaches displaced storage (44.740015ms)
+✔ compiled array constructors and SETF expressions preserve value identity and evaluate subscripts once (810.795797ms)
+✔ specialized views distinguish active length from capacity and initialization from subsequent writes (30.144786ms)
+✔ moving an overlapping range preserves identity, sharing and a cycle (47.290985ms)
+✔ temporary roots unwind on exceptions, while registered owners publish current values (2.411984ms)
+✔ weak reachability is decided only after all strong paths are traversed (9.062863ms)
+✔ growth under a word budget protects pending arguments and charges empty objects (0.529928ms)
+✔ string and bit-vector stores enforce their element types and scalar indices (0.64524ms)
+✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (5.462991ms)
+✔ a raw limb identical to a live handle neither marks it nor becomes a tagged field (0.395382ms)
+✔ ratios normalize and retain both bignums through collection and complex construction (2.087345ms)
+✔ complex promotion rounds exact components directly to the common float precision (43.294675ms)
+✔ all directed graphs on three vertices retain exactly the reachable vertices (726.268331ms)
+✔ a deep list spanning the unsigned 16-bit domain is traced iteratively (1333.331935ms)
+✔ replacing a byte table with a list under three different collection schedules (321.284554ms)
+ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+✔ verification detects a stale external root and stress exposes an unprotected argument (7.447633ms)
+✔ a VM can prune external code only when the last closure releases its shared vector (2.087907ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4933.29552
+Storage invariants with TK_CHECKS=1
+✔ direct storage checks the heap budget before filling and protects its pending repeated reference (11.341466ms)
+✔ simple vector storage stays direct while other shapes use traced descriptors (44.434747ms)
+✔ rank and total-size limits are independent even after a zero axis (8.502889ms)
+✔ inactive positions, chained displacements and owner cycles are traced exactly (16.786785ms)
+✔ views reject mismatched specialization and use physical capacity for displacement (4.789136ms)
+✔ coordinate retention agrees with the tuple model across seeded adjustments under stress (248.848639ms)
+ℹ {"seed":330,"transitions":170,"writes":518,"reads":482}
+✔ chained displacement follows replacement storage, detachment and retargeting under collection (16.272311ms)
+✔ rank, axis, element, dimension and subscript contracts are checked separately (37.866425ms)
+✔ push-extend grows from zero, honors a requested extension and detaches displaced storage (13.334335ms)
+✔ compiled array constructors and SETF expressions preserve value identity and evaluate subscripts once (292.35866ms)
+✔ specialized views distinguish active length from capacity and initialization from subsequent writes (27.265186ms)
+✔ moving an overlapping range preserves identity, sharing and a cycle (13.950836ms)
+✔ temporary roots unwind on exceptions, while registered owners publish current values (1.953113ms)
+✔ weak reachability is decided only after all strong paths are traversed (0.900761ms)
+✔ growth under a word budget protects pending arguments and charges empty objects (0.849429ms)
+✔ string and bit-vector stores enforce their element types and scalar indices (1.049069ms)
+✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (1.083046ms)
+✔ a raw limb identical to a live handle neither marks it nor becomes a tagged field (0.566898ms)
+✔ ratios normalize and retain both bignums through collection and complex construction (1.31062ms)
+✔ complex promotion rounds exact components directly to the common float precision (9.419695ms)
+✔ all directed graphs on three vertices retain exactly the reachable vertices (425.356175ms)
+✔ a deep list spanning the unsigned 16-bit domain is traced iteratively (451.440424ms)
+✔ replacing a byte table with a list under three different collection schedules (136.849216ms)
+ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+✔ verification detects a stale external root and stress exposes an unprotected argument (5.787702ms)
+✔ a VM can prune external code only when the last closure releases its shared vector (0.64014ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2464.804472
+5 reference array packets match SBCL

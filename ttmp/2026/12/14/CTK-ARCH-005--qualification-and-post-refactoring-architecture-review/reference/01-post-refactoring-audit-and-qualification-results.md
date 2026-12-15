@@ -175,3 +175,30 @@ The [j6757 assertion](../sources/timeout.txt) reports SIGTERM at the native chil
 | [r6782](../sources/r6782.txt) | Merge with one-page initial semispace | 168.418 s |
 
 The one-page change made no useful difference. [The patch](../scripts/one-page.patch) stays in the ticket. The unmodified full [stress checkpoint r6789](../sources/stress.log) passed all 60 file items in 10 minutes 50 seconds, 126 cases on each host. No collector fault reproduced. The exact host circumstances behind the timeout remain unknown.
+
+### Isolating the work inside the deadline
+
+[The phase probe](../scripts/strfast.mjs) follows the production [whole-program engine](../../../../../../apps/js/src/engines.ts) through preparation, native compilation and execution. Separating the child is necessary because only that phase is subject to the test's 1,200-second execution deadline. Each independent process compiled both modes in sequence, reversing the order in the second process. All four native results matched the fixture's 1,908 bytes with empty stderr and exit zero. Every run collected at each allocation.
+
+| Request on reserved CPU 15 | Verification | Frontend s | Mid s | Native build s | Native child s |
+|---|---|---:|---:|---:|---:|
+| [r6829](../sources/ctk-strfast-phases.jsonl) first | on | 4.14 | 4.90 | 10.97 | 159.89 |
+| r6829 second | off | 3.51 | 3.24 | 6.72 | 21.95 |
+| [r6831](../sources/ctk-strfast-phases-reverse.jsonl) first | off | 4.15 | 4.88 | 10.69 | 22.18 |
+| r6831 second | on | 3.84 | 3.24 | 6.77 | 161.85 |
+
+In both orders the verified native run took about 7.3 times as long. Build time followed the order more closely than the verification setting. The [collector](../../../../../../apps/js/runtime/gc.rtq) invokes VerifyHeap before and after collection. It clears bitmaps, enumerates object starts, visits fields and checks roots. The nonzero interval still enables poisoning in the diagnostic control. This pair distinguishes a high recurring verification cost from compilation cost. The extra time is insufficient to explain a 1,200-second timeout in isolation. We have no contemporaneous collection counts or CPU scheduling trace from j6757.
+
+To reproduce the two timings, run these commands from the repository root with no other local timing configuration linked. Use a fresh label for a new sample and preserve the `-reverse` suffix for the reversed order.
+
+```sh
+ticket=ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review
+npm run -s gate -- link "$ticket/gate/89-strfast-timing.ts"
+OUT="$ticket/sources" tools/bench/uu.sh ctk-strfast-phases
+OUT="$ticket/sources" tools/bench/uu.sh ctk-strfast-phases-reverse
+npm run -s gate -- unlink
+```
+
+### Reading the verdicts
+
+The [integration checkpoint](../sources/clients.log) on tree `357204ff9aad8e1c` at implementation commit `f0854cd` passed 130 required items in 71 seconds. Both architectures ran HM 33, Datalog 20, match 15, Halide 18, miniKanren 51 and EVM 27 per mode. The toolkit passed 86 per mode on uu. Gate passed 286 cases with five skips. Five x64 type checks passed. The previously submitted stress checkpoint and JavaScript listing experiment tested the runner repair before the later toolkit stage repair. The listed checkpoints are intentionally scoped. They are not a new repository-wide PR verdict or a deployment of the server.

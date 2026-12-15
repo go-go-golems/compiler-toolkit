@@ -278,3 +278,51 @@ Read apps/hm/examples/allocate.ts with apps/hm/test/slots.test.ts. Check sources
 ### Technical details
 
 `npm run -s gate -- checkpoint --no-supersede --base 037f749 --suites test/apps/hm,typecheck/apps/hm,test/apps/datalog,typecheck/apps/datalog,test/apps/match,typecheck/apps/match,test/tools/gate,typecheck/tools/gate,test/packages/toolkit,typecheck/packages/toolkit,test/apps/minikanren,test/apps/evm,test/apps/halide`. The two detached worktrees were removed after reversing the experiment and checking the copies with cmp.
+
+## Step 6 — Separate native runtime from compiler and host setup
+
+The stress test passed on both hosts. To measure the workload under controlled conditions I isolated the phases in a ticket script, using the existing native engine components.
+
+### Prompt Context
+
+Continuation of Step 3. Quantify the cost of verification independently of job load.
+
+### What I did
+
+After committing the ownership audit in `b01bb70`, consolidated the reserved CPU evidence. Linked `gate/89-strfast-timing.ts` and submitted `OUT=ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/sources tools/bench/uu.sh ctk-strfast-phases`. Repeated in reverse order with the label `ctk-strfast-phases-reverse` to separate first-build costs. Removed the temporary links.
+
+### Why
+
+The test wraps compilation, while the timeout only covers the child. A diagnostic verifier-off control still collects every allocation and poisons the inactive space.
+
+### What worked
+
+Requests r6829 and r6831 verified exactly 1,908 bytes each time. The checked child ran in 159.89 and 161.85 seconds. Without heap verification it ran in 21.95 and 22.18 seconds. Sources include CPU state, raw JSON lines and scheduler logs.
+
+### What didn't work
+
+No timeout reproduced. The slower build in each pair was the first one regardless of verification. The default timing estimate was much shorter than the complete job.
+
+### What I learned
+
+The repeated heap walks are expensive under collection at each allocation. Neither a timing ratio nor the original error message identifies the 1,200-second event conclusively.
+
+### What was tricky to build
+
+Used the public run package functions from apps/js/src/engines.ts so that native execution and diagnostics were measured separately without instrumenting the test suite.
+
+### What warrants a second pair of eyes
+
+These are controlled observations on uu. The runtime cost ratio should not be applied to ordinary GC intervals.
+
+### What should be done in the future
+
+If the timeout returns, capture phase and resource data at failure.
+
+### Code review instructions
+
+Compare scripts/strfast.mjs with gcTests and runWhole. Follow VerifyHeapEnabled and VerifyHeap in apps/js/runtime/gc.rtq.
+
+### Technical details
+
+In r6789, gc-native-3.test.ts finished all three cases in 567,209 ms on uu and 197,244 ms on bling. Those are whole-file durations, available in sources/additional.jsonl.

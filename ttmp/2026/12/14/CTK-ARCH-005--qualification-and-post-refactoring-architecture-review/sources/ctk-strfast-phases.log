@@ -1,0 +1,16 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 89-strfast-timing.local.ts -> ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/gate/89-strfast-timing.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ctk-strfast-phases for compiler-toolkit on tree 0d1f34a5d3e61b94 (HEAD f0854cd + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 0d1f34a5d3e61b94 in 11.8 s
+submitted r6829: timing timing/ctk-strfast-phases: 1 items, expected under a minute (measured times)
+[1:03] r6829: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[2:00] r6829: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[3:00] r6829: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/ctk-strfast-phases (r6829) on tree 0d1f34a5d3e61b94 after 3:40: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config f41729bc4bc9; this checkout is tree 25cdb1b9d63622b7)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6830: at its start 5 cores of other work (j6807 test/apps/js), load 8.72 13.53 11.60
+timed job j6830: at its end 4 cores of other work (j6807 test/apps/js), load 7.52 10.43 10.76
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/sources/ctk-strfast-phases.jsonl, ctk-strfast-phases.state.txt

@@ -325,3 +325,70 @@ The coordinator ran this exact sequence in tmux.
 ```sh
 npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/53-structures.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-more,cl/struct,cl/struct-generated,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-structures.local.ts; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
 ```
+
+## Step 6 — Recover the pinned name sets for evaluation and control tests
+
+The original structures selector and BOA correction landed in `4c4f4a8`. The coordinator then requested fixture support in the same runner for the control cases that referenced upstream name sets.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Locate the exact upstream declarations of each unbound list, load its prerequisites in order, then run the original bodies. Keep checks requiring a complete macro inventory separate until the standard macro set exists.
+
+**Inferred user intent** Tests of lexical scope must use the whole permitted domain. A smaller fixture drawn from the functions installed so far would conceal name collisions.
+
+### What I did
+
+Matched failures in job `50ed6c-j3` against the unchanged catalog from `b3d8e5-j2`. Read all 22 affected bodies and inspected the three source files supplied by the pinned archive. Added [23-names.mjs](../scripts/23-names.mjs) to supply declarations to the existing runner. The loader reads only reviewed spans of DEFPARAMETER forms. Dependency discovery follows references within those selected spans, and the existing helper queue evaluates the definitions in each case's fresh Session.
+
+### Why
+
+The upstream complement lists derive from all 978 names. The variable tests remove constants and variable names. The function tests remove functions, accessors, macros, local functions, local macros, special operators and generic functions, plus the specified exceptions. The original Lisp forms use SET-DIFFERENCE, REDUCE and UNION. Hand-computing a complement in JavaScript would remove these checks. Constructing lists from the current runtime would couple the test input to the result.
+
+MACRO-FUNCTION.1 through .3 require every global standard macro, including WITH-ACCESSORS and WITH-SLOTS. These three are `full-implementation`. The others either check a chapter's own operations or inspect the behavior of names independently of their global function binding. FUNCTION.4 and FUNCTIONP.4 retrieve the definition of all fbound symbols including special operators and macros before filtering categories. The coordinator's `9557d67` supplies that distinction in callbacks.ts.
+
+### What worked
+
+All 19 active fixtures loaded on tree `593fda8266a03b03`. The 15 lexical and namespace checks matched SBCL. The four chapter checks produced actionable lists of absent definitions.
+
+### What didn't work
+
+The [initial control run](../sources/d14-ctrl1.txt) logged 22 name-list failures, including `eval-and-compile/eval-and-compile.lsp#EVAL-AND-COMPILE-FNS:23: unbound variable *EVAL-AND-COMPILE-FNS*`. The [second control run](../sources/d14-ctrl2.txt) exited 1, with 1,535 of 1,662 selected cases matching at this development point. Within the 19-case subset, all four discrepancies returned a nonempty list in place of NIL.
+
+| Case | Missing definitions at f199e2-j2 |
+| --- | --- |
+| EVAL-AND-COMPILE-FNS | COMPILE |
+| EVAL-AND-COMPILE-MACROS | LAMBDA |
+| DCF-FUNS | FUNCTION-LAMBDA-EXPRESSION |
+| DCF-MACROS | DEFUN DEFPARAMETER DEFVAR AND COND OR PROG1 PROG2 |
+
+### What I learned
+
+A name can resolve at compile time and still lack its required reflective macro binding. The archive exercises both behaviors independently.
+
+### What was tricky to build
+
+The tables in cl-symbol-names.lsp include expressions spanning blank lines and conditionally read forms. Fixed source ranges retain the definitions as Lisp, including the original CLISP feature test. An assertion checks declaration shape and uniqueness before evaluation.
+
+### What warrants a second pair of eyes
+
+When changing the archive pin, inspect the ranges before accepting another manifest. Keep the three deferred macro probes in the catalog so their activation can be reviewed during CLOS integration.
+
+### What should be done in the future
+
+Rerun the four chapter checks after the coordinator installs COMPILE, FUNCTION-LAMBDA-EXPRESSION and the macro bindings.
+
+### Code review instructions
+
+Compare the helper list on FLET.51 with the definition of *CL-NON-FUNCTION-MACRO-SPECIAL-OPERATOR-SYMBOLS*. Inspect the chapter probes for missing names. No body or expected packet changed.
+
+### Technical details
+
+The coordinator ran Gate with the same 74-inventory and 61-library-ansi links as Step 5. These commands reproduce the test selection and the comparison between the two logs.
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-control,cl/ansi-io-loop,cl/ansi-iteration
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-control
+awk -F'\t' 'NR==FNR{if($1=="RESULT" && $7~/unbound variable \*(CL|DCF|EVAL-AND-COMPILE)-/) t[$2]=1;next} ($1=="RESULT" && $2 in t){print $2,$6,$7,substr($9,0,450)}' /home/manuel/.cache/ctk-gate/gated/local-jobs/50ed6c-j3/log /home/manuel/.cache/ctk-gate/gated/local-jobs/f199e2-j2/log
+```

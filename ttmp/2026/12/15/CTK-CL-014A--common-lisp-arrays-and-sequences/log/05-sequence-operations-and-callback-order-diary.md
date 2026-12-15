@@ -8,12 +8,18 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/sequences.ts
+      Note: Sequence views and callbacks
+    - Path: repo://apps/common-lisp/test/sequences.test.ts
+      Note: Sequence tests and transfer coverage
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/20-sequences.mjs
+      Note: Focused SBCL comparison
 ExternalSources: []
-Summary: "Compare sequence results and callback order against SBCL and implement the operators over shared storage."
+Summary: Compare sequence results and callback order against SBCL and implement the operators over shared storage.
 LastUpdated: 2026-12-15T12:34:15.359965789-05:00
-WhatFor: "Record algorithm choices, Gate measurements and known limits."
-WhenToUse: "Read alongside the sequence implementation."
+WhatFor: Record algorithm choices, Gate measurements and known limits.
+WhenToUse: Read alongside the sequence implementation.
 ---
 
 # Sequence operations and callback order diary
@@ -139,3 +145,63 @@ Start with `sequence`, `build` and `result`. Trace a callback through `installSe
 ### Technical details
 
 Indexing the spine is linear. Merging is linear, stable sorting uses bottom-up merges with linear scratch space. The straightforward nested scans for SEARCH and duplicate matching permit arbitrary Lisp predicates including keys that allocate. Worst-case comparisons are the product of search range sizes and quadratic for pairwise duplicate matching. The semantic references are [REDUCE](https://www.lispworks.com/documentation/HyperSpec/Body/f_reduce.htm) and [REMOVE-DUPLICATES](https://www.lispworks.com/documentation/HyperSpec/Body/f_rm_dup.htm).
+
+## Step 3 — Exercise every callback family and remove the duplicate bounds path
+
+The expanded suite applies the same directional edit to each spelling of COUNT, FIND, POSITION, REMOVE, DELETE, SUBSTITUTE and NSUBSTITUTE. Other examples pass fresh keys through two successive projections, replace backing storage during traversal and leave the machine through a callback. After the first run the parent agent moved a duplicate index conversion into `bounds.ts` for use by arrays and sequences.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Validate the composed runtime and ensure that related operations use the same underlying bound checks.
+
+**Inferred user intent** A supported family must remain correct across evaluation, collection, transfers, compilation and loading in a new process world.
+
+**Commit (code)** `b488e50` — feat(common-lisp): implement sequence operators over list spines and logical vectors
+
+### What I did
+
+- Added the remaining directional tests for the full family, paired key comparison, stable sorting and dynamic unwinding.
+- Replaced the duplicate index converter with `bounds.index`. Kept the complete type query in `tryResult`, with callers deciding whether an unrecognized result type should return to COERCE dispatch.
+- Simplified no-key comparisons and protected just the element returned by FIND during predicate calls. A projected key stays rooted while a second projection runs.
+- Collected temporary arrays by reading each element before appending it. Logical vectors with element type NIL have no readable cells. Allocating a dense host snapshot up front from such a vector's declared extent would be unnecessary.
+- Added a runtime-specific storage adjustment example and a fresh-world compiled unit. The unit tests relocated SETF procedures, keywords, callback closures, and sequence constructors together.
+
+### Why
+
+SBCL comparisons cover defined sequence behaviors. Structural modification during traversal needs a separate internal lifetime check because its result is not portable. The compiled test closes the originating Session, so it cannot accidentally reuse an old Lisp identity in the target Session.
+
+### What worked
+
+`npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/sequences,typecheck/apps/common-lisp` in tmux passed twice. Tree `4b403a8f12e9b252` had ten repository tests and tree `1aecbaf9c538a372` had twelve. All 15 SBCL comparisons also matched on each tree. See `sources/20-family.txt` and `sources/20-shared.txt`. The ticket link 71 was removed after each result.
+
+### What didn't work
+
+No focused suite failure. The independent first upstream run by the coverage agent, `npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/ansi-sequences` on job `ae4cf2-j2`, did not complete all reviewed rows. Of the sequence rows, 2,230 matched, 381 had helper setup errors such as `signals-error:126: expected a function name or lambda` and three used `unknown dispatch #p`. These were distinct from a mismatching packet. The coverage agent tracks the follow-up in their diary.
+
+### What I learned
+
+Unwinding a reducing callback via RETURN-FROM reached its lexical block with both projected keys intact. The next MAP executed on the same machine. The equivalent test for THROW also observed restoration of the outer dynamic binding.
+
+### What was tricky to build
+
+A destructive operation and its copy counterpart need tests that observe the original value before later mutations. Capturing a live reference in the first result packet can mask the difference by printing its final state twice. The tests call COPY-SEQ when an earlier state matters.
+
+### What warrants a second pair of eyes
+
+Check the handling of arbitrary element type upgrades when the broader type service grows. The operator currently expects a concrete vector specialization or list family for new results.
+
+### What should be done in the future
+
+Review the upstream condition tests once the helpers execute. The parent agent owns the broader checkpoint over both modes and hosts.
+
+### Code review instructions
+
+Read `test/sequences.test.ts` from the table of directional edits through the relocation test. Compare `sequences.ts` to `bounds.ts` and `arrays.ts`. Re-run the focused command as described in Step 1 including the app typecheck selection from this step.
+
+### Technical details
+
+Each callback uses the existing `Machine.call`. The partial result root, reducer root and any projected-key roots end at synchronous lexical boundaries. The compiled test runs the operation under forced collection after its producing Session closes.
+
+**Commit retry** The combined scoped `git add -- … && git diff --cached --check -- … && git commit -m 'test(common-lisp): verify sequence variants, relocation and callback lifetimes with shared bounds' -- …` request timed out before execution. Diagnostic was `The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.` The exact path list in each position was `apps/common-lisp/src/world/sequences.ts apps/common-lisp/test/sequences.test.ts ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-family.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-shared.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-gate-shared.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-gate-family.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/log/05-sequence-operations-and-callback-order-diary.md`. Retried with separate path-scoped commands.

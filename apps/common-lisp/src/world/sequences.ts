@@ -1,6 +1,6 @@
 import { arrayDimension, arrayInfo, checkElement, makeArray, rowMajorRef, rowMajorSet, setFillPointer } from './arrays.ts';
 import type { Element } from './arrays.ts';
-import { indexFault, integerValue } from './bounds.ts';
+import { index, indexFault, integerValue } from './bounds.ts';
 import { eql } from './equality.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
@@ -50,12 +50,6 @@ function sequence(w: World, word: Word, keep?: Keep): Sequence {
   };
 }
 
-function index(w: World, x: Word, length: number) {
-  const i = integerValue(w, x);
-  if (i < 0n || i >= BigInt(length)) indexFault(w, x, length);
-  return Number(i);
-}
-
 function range(w: World, seq: Sequence, first: Word = 0n, last: Word = w.nil) {
   const start = index(w, first, seq.length + 1);
   const end = last === w.nil ? seq.length : index(w, last, seq.length + 1);
@@ -102,19 +96,24 @@ function resultKind(w: World, type: Word, length: number): Kind | undefined {
   return spec.element ?? 'T';
 }
 
-function result(w: World, type: Word, n: number, produce?: (i: number) => Word, initial?: Word, kind = resultKind(w, type, n)) {
-  if (kind === undefined) typeFault(w, type, 'SEQUENCE', 'expected a concrete sequence result type');
+function tryResult(w: World, type: Word, n: number, produce?: (i: number) => Word, initial?: Word) {
+  const kind = resultKind(w, type, n);
+  if (kind === undefined) return;
   const word = build(w, kind, n, produce, initial);
   if (kind === 'LIST' && !w.types.matches(word, type))
     typeFault(w, word, type, 'constructed list does not satisfy sequence type');
   return word;
 }
 
+function result(w: World, type: Word, n: number, produce?: (i: number) => Word, initial?: Word) {
+  return tryResult(w, type, n, produce, initial)
+    ?? typeFault(w, type, 'SEQUENCE', 'expected a concrete sequence result type');
+}
+
 export function coerceSequence(w: World, value: Word, type: Word): Word | undefined {
   if (value !== w.nil && w.heap.kind(value) !== 'pair' && arrayInfo(w.heap, value)?.dimensions.length !== 1) return;
   const seq = sequence(w, value);
-  const kind = resultKind(w, type, seq.length);
-  if (kind !== undefined) return result(w, type, seq.length, seq.read, undefined, kind);
+  return tryResult(w, type, seq.length, seq.read);
 }
 
 const twoRanges = ['START1', 'END1', 'START2', 'END2'];
@@ -122,7 +121,8 @@ function replace(w: World, target: Sequence, source: Sequence, start1?: Word, en
   const a = range(w, target, start1, end1), b = range(w, source, start2, end2);
   // Distinct views may overlap. Finish all reads before the first write.
   const count = Math.min(a.end - a.start, b.end - b.start);
-  const values = Array.from({ length: count }, (_, i) => source.read(b.start + i));
+  const values: Word[] = [];
+  for (let i = 0; i < count; i++) values.push(source.read(b.start + i));
   values.forEach((x, i) => target.write(a.start + i, x));
   return target.word;
 }
@@ -189,6 +189,7 @@ export function installSequences(w: World, { one }: Registration) {
 
 type Get = (name: string) => Word | undefined;
 type Read = (x: Word) => Sequence;
+type Input = Pick<Sequence, 'length' | 'read'>;
 type Before = (a: Word, b: Word) => boolean;
 
 function* indices(start: number, end: number, reverse: boolean) {
@@ -198,7 +199,6 @@ function* indices(start: number, end: number, reverse: boolean) {
 
 /** The destination may be a separate scratch buffer or a fresh result under
  * construction. Take from the left on equality to keep the original order. */
-type Input = Pick<Sequence, 'length' | 'read'>;
 function merge(a: Input, b: Input, before: Before) {
   let i = 0, j = 0;
   return () => {
@@ -213,10 +213,11 @@ function merge(a: Input, b: Input, before: Before) {
 
 export function installSequenceCalls(w: World, machine: Machine, r: Registration) {
   const h = w.heap, { nil, t } = w;
+  const identity = (x: Word) => x;
   const call = (fn: Word, ...args: Word[]) => machine.call(fn, args)[0] ?? nil;
   const key = (get: Get) => {
     const fn = get('KEY') ?? nil;
-    return fn === nil ? (x: Word) => x : (x: Word) => call(fn, x);
+    return fn === nil ? identity : (x: Word) => call(fn, x);
   };
   const reverse = (get: Get) => (get('FROM-END') ?? nil) !== nil;
   const number = (n: number) => h.integer(BigInt(n));
@@ -274,6 +275,7 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
   }
   function keyed(get: Get, test: Before): Before {
     const project = key(get);
+    if (project === identity) return test;
     // Protect the second element during the first callback, then the first
     // key while generating the second. All temporaries die after this test.
     return (a, b) => h.scope(keep => {
@@ -324,12 +326,12 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
     const edit = substitute || op === 'REMOVE' || op === 'DELETE';
     const required = substitute ? 3 : 2;
     for (const suffix of ['', '-IF', '-IF-NOT']) one(op + suffix, required, (args, seq) => {
-      const get = options(w, args, required, ...scan, ...suffix ? [] : tests, ...edit ? ['COUNT'] : []);
+      const get = options(w, args, required, ...scan, ...(suffix ? [] : tests), ...(edit ? ['COUNT'] : []));
       const item = args[required - 2], s = seq(args[required - 1]), project = key(get);
       const { start, end } = range(w, s, get('START'), get('END'));
-      const test = comparison(get);
-      const match = suffix ? (x: Word) => (call(item, x) !== nil) === (suffix === '-IF')
-        : (x: Word) => test(item, x);
+      const equal = suffix ? undefined : comparison(get);
+      const match = equal ? (x: Word) => equal(item, x)
+        : (x: Word) => (call(item, x) !== nil) === (suffix === '-IF');
       const count = edit ? get('COUNT') ?? nil : nil;
       const limit = count === nil ? Infinity : Number(integerValue(w, count));
       const selected = new Set<number>();
@@ -337,7 +339,9 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
       for (const i of indices(start, end, reverse(get))) {
         if (found >= limit) break;
         const x = s.read(i);
-        if (!h.scope(keep => match(project(keep(x))))) continue;
+        // Only FIND needs the original element after a predicate call.
+        const yes = op === 'FIND' ? h.scope(keep => match(project(keep(x)))) : match(project(x));
+        if (!yes) continue;
         if (op === 'FIND') return x;
         if (op === 'POSITION') return number(i);
         found++;
@@ -363,7 +367,8 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
     // The snapshot holds the original objects even if a comparator mutates
     // the vector. Each merged run receives exactly the items in its inputs.
     return h.scope(keep => {
-      let data = Array.from({ length: s.length }, (_, i) => keep(s.read(i)));
+      let data: Word[] = [];
+      for (let i = 0; i < s.length; i++) data.push(keep(s.read(i)));
       let scratch = new Array<Word>(s.length);
       const run = (start: number, length: number): Input => ({ length, read: i => data[start + i] });
       for (let width = 1; width < s.length; width *= 2) {

@@ -1,0 +1,26 @@
+Version 2.2.9.debian
+(let ((x '(1 2))) (eval ``(0 ,,@x 3))) => (0 1 2 3)
+(let ((x '((list 1) (list 2)))) (eval ``(0 ,@,@x 3))) => (0 1 2 3)
+(let ((x '(list 1 2))) (eval ``(0 ,@,x 3))) => (0 1 2 3)
+(let ((x '(1 2))) (eval ``#(0 ,,@x 3))) => #(0 1 2 3)
+(destructuring-bind (&whole w a &optional b &rest r) '(1 . 2) (list w a b r)) => Error while parsing arguments to DESTRUCTURING-BIND:
+                                                                                   invalid number of elements in
+                                                                                     (1
+                                                                                      . 2)
+                                                                                   to satisfy lambda list
+                                                                                     (A
+                                                                                      &OPTIONAL
+                                                                                      B
+                                                                                      &REST
+                                                                                      R):
+                                                                                   at least 1 expected, but got an improper list
+(destructuring-bind (&whole w a &rest (b . c)) '(1 2 . 3) (list w a b c)) => ((1
+                                                                               2
+                                                                               . 3)
+                                                                              1
+                                                                              2
+                                                                              3)
+(destructuring-bind (&whole w a &aux ((b . c) '(2 . 3))) '(1) (list w a b c)) => &AUX parameter name is not a symbol: (B
+                                                                                                                       . C)
+(destructuring-bind (&whole (a b) x y) '(1 2) (list a b x y)) => (1 2 1 2)
+(destructuring-bind (&rest x) 'z x) => Z

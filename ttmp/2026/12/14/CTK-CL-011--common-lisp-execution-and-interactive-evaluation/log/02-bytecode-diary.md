@@ -136,3 +136,59 @@ Start with `lower` in `bytecode.ts`, compare `argument` with the supplied-argume
 ### Technical details
 
 The literal table is shared across functions in one program and uses word identity. The outer compiler graph retains the reader's lifetime contract. A successful graph query does not install a function definition.
+
+## Step 3: Distinguish pending cleanup from active protection
+
+A packet-depth proof alone permits a broken cleanup to discard the protected result. Both `drop` and `cleanup` remove one packet. Only the latter saves it for resumption. I refined the verifier's existing region identity to distinguish those states without changing the emitted instructions.
+
+### Prompt Context
+
+**User prompt (verbatim):** See Step 1.
+
+**Assistant interpretation:** Diagnose faults that would otherwise survive typechecking and lead to an invalid cleanup at runtime.
+
+**Inferred user intent:** Validate nonlocal transfer semantics on the integrated program.
+
+**Commit (code):** 528b844 — feat(cl): lower verified Core to packet bytecode with checked control joins
+
+### What I did
+
+- Split active `protect` from `pending` in the verifier. The active record references its unique pending record and expected cleanup entry offset.
+- Added a nested cleanup fixture in `test/bytecode.test.ts`. The fixture first redirects exceptional entry to RESUME. It then restores the original target but replaces the save with a plain DROP.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` in detached tmux session `cl011-code-2`.
+
+### Why
+
+Both a normal result and a pending transfer run the same cleanup. Their incoming operands have identical depth and their control stack must contain the same pending record. Operand depth cannot express that second invariant.
+
+### What worked
+
+Local x64 Gate test r1, tree `bf26ff5a4c32b304` at HEAD 528b844 plus changes, PASS in 15 seconds. All 27 scheduled items ran. Workspace checks-off and checks-on each passed 191 tests, with typecheck OK. The scoped run included ten bytecode tests. The scope remains the Common Lisp workspace and typecheck on x64.
+
+### What didn't work
+
+The first approval review for `tmux capture-pane -p -t cl011-code-2 -S -120 | sed '/^$/d' | tail -24` timed out with `The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.` One retry recovered the successful verdict. No request was resubmitted.
+
+### What I learned
+
+The verifier needs to track the saved result protocol even though the packet stack is identical on normal and exceptional entry.
+
+### What was tricky to build
+
+Using a fresh pending record on each edge would incorrectly diagnose the join. The protection opener creates one record, and both the implicit exceptional edge and explicit normal cleanup refer to it.
+
+### What warrants a second pair of eyes
+
+The verifier is scoped to typed compiler output. It does not validate an external binary representation. The VM must still check lifetime when a captured dynamic target is no longer active.
+
+### What should be done in the future
+
+The coordinator owns the combined checkpoint including later REPL and runtime changes.
+
+### Code review instructions
+
+Read the last test in `test/bytecode.test.ts` and compare the `protect`, `cleanup`, `resume` and `leave` cases in the verifier. Confirm the normal and exceptional paths agree on the pending state.
+
+### Technical details
+
+Both malformed programs are in-memory variants of test-owned instruction lists. No shared branch files are temporarily corrupted during Gate execution.

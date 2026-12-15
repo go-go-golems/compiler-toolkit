@@ -236,11 +236,10 @@ export function bytecodeCompiler(world: World, occurrence: Occurrence) {
   return graph;
 }
 
-type Region = {
-  op: 'scope' | 'catch' | 'block' | 'tagbody' | 'protect';
-  base: number;
-  outer?: Region;
-};
+type Region = { base: number; outer?: Region } & (
+  | { op: 'scope' | 'catch' | 'block' | 'tagbody' | 'pending' }
+  | { op: 'protect'; pc: number; pending: Region }
+);
 
 /** Check compiler output, including implicit incoming packets at nonlocal
  * destinations. A scope introduced at one program point has one Region object,
@@ -354,26 +353,34 @@ export function verifyBytecode(program: Bytecode): void {
         case 'jump': edge(op.pc, depth, region); continue;
         case 'ifBound': edge(op.pc, depth, region); break;
         case 'branch': consume(1); edge(op.pc, depth, region); break;
-        case 'scope': case 'catch': case 'block': case 'tagbody': case 'protect':
+        case 'scope': case 'catch': case 'block': case 'tagbody':
           if (op.op === 'catch') consume(1);
           if (op.op === 'block' || op.op === 'catch') {
             edge(op.pc, depth + (op.context === 'discard' ? 0 : 1), region);
           }
           region = { op: op.op, base: depth, outer: region };
           if (op.op === 'tagbody') for (const to of op.targets) edge(to, depth, region);
-          if (op.op === 'protect') edge(op.pc, depth, region);
           break;
         case 'leave':
-          check(!!region && region.op !== 'protect', 'unmatched leave');
+          check(!!region && region.op !== 'protect' && region.op !== 'pending', 'unmatched leave');
           check(depth === region.base || depth === region.base + 1, 'invalid scope result');
           region = region.outer;
           break;
+        case 'protect': {
+          // A normal saved packet and a pending transfer enter the same
+          // cleanup, both with the protected form's original stack depth.
+          const pending: Region = { op: 'pending', base: depth, outer: region };
+          edge(op.pc, depth, pending);
+          region = { op: 'protect', base: depth, outer: region, pending, pc: op.pc };
+          break;
+        }
         case 'cleanup':
           consume(1);
-          check(region?.op === 'protect' && depth === region.base, 'invalid cleanup entry');
+          check(region?.op === 'protect' && depth === region.base && pc + 1 === region.pc, 'invalid cleanup entry');
+          region = region.pending;
           break;
         case 'resume':
-          check(region?.op === 'protect' && depth === region.base, 'invalid cleanup result');
+          check(region?.op === 'pending' && depth === region.base, 'invalid cleanup result');
           region = region.outer;
           depth++;
           break;

@@ -140,3 +140,19 @@ test('an instruction cannot consume the operand that an enclosing call owns', ()
   ops[ops.indexOf(body)] = { op: 'drop', span: body.span };
   assert.throws(() => verifyBytecode(p), /packet stack underflow/);
 });
+
+test('normal and exceptional cleanup entries share a pending record and one continuation', () => {
+  const p = code('(unwind-protect (values 1 2) (unwind-protect (work) (cleanup)))');
+  const ops = p.functions[0].instructions;
+  const outer = find(ops, 'protect');
+  const first = outer.pc;
+  // Jumping directly to RESUME would skip cleanup only on the transfer path.
+  outer.pc = ops.length - 2;
+  assert.equal(ops[outer.pc].op, 'resume');
+  assert.throws(() => verifyBytecode(p), /invalid cleanup entry/);
+  outer.pc = first;
+  const save = find(ops, 'cleanup');
+  // A dropped packet has the correct depth but no saved result to resume.
+  ops[ops.indexOf(save)] = { op: 'drop', span: save.span };
+  assert.throws(() => verifyBytecode(p), /inconsistent control scope/);
+});

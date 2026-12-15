@@ -1,9 +1,17 @@
+import { Documented } from '@go-go-golems/compiler-toolkit';
 import { eql } from './equality.ts';
 import { select, type Generic, type Selection } from './generic-dispatch.ts';
 import type { Word } from './heap.ts';
 import type { Cell, World } from './world.ts';
 
 type Policy = 'direct' | 'last' | 'two';
+/** Keep the fluent public handle narrow after chaining doc() or policy(). */
+export interface DispatchControl extends Documented<{ mode: Policy }> {
+  policy(mode: Policy): this;
+  clear(): void;
+  describe(): ReturnType<Dispatch['describe']>;
+}
+
 type Key = (Word | undefined)[];
 type Slot = { key: Key; selection: Selection };
 type Entry = {
@@ -32,10 +40,10 @@ function matches(a: Key, b: Key) {
  * validation, method execution and next-method activations are per call.
  * Keys belong to collectible generic functions. Their retirement deletes
  * host entries, and only a still-valid selection contributes a plan edge. */
-export class Dispatch {
+export class Dispatch extends Documented<{ mode: Policy }> implements DispatchControl {
   private readonly world: World;
   private readonly entries = new Map<Generic, Entry>();
-  private mode: Policy = 'direct';
+  private mode: Policy = 'two';
   private hits = 0;
   private misses = 0;
   private comparisons = 0;
@@ -43,9 +51,23 @@ export class Dispatch {
   private invalidations = 0;
   private replacements = 0;
 
-  constructor(world: World) { this.world = world; }
+  constructor(world: World) {
+    super();
+    this.world = world;
+    this.doc(({ params }) => ({
+      summary: 'Select applicable methods for each generic call.',
+      detail: {
+        direct: 'Search the method list on every call.',
+        last: 'Retain the last selection per generic.',
+        two: 'Retain the two most recent selections per generic.',
+      }[params.mode],
+      examples: ["session.dispatch().policy('direct')", 'session.dispatch().describe()'],
+    }));
+  }
 
-  policy(mode: Policy) {
+  protected settings() { return { mode: this.mode }; }
+
+  policy(mode: Policy): this {
     this.mode = mode;
     this.clear();
     return this;

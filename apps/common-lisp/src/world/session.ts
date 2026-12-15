@@ -6,7 +6,7 @@ import { Streams, type Sink, type Source } from './streams.ts';
 import { installIteration } from './loop.ts';
 import { Classes } from './classes.ts';
 import { installDocumentation } from './documentation.ts';
-import type { Dispatch } from './generic-cache.ts';
+import type { DispatchControl } from './generic-cache.ts';
 import { Generics } from './generics.ts';
 import { installClassNames, recordSlots } from './object-protocol.ts';
 import { installStructures } from './structures.ts';
@@ -90,7 +90,7 @@ export class KernelSession extends Documented {
   }
 
   /** Control selection reuse for future calls, including already loaded code. */
-  dispatch(): Pick<Dispatch, 'policy' | 'clear' | 'describe'> { return this.generics.lookup; }
+  dispatch(): DispatchControl { return this.generics.lookup; }
 
   /** Select a backend for future units. Existing functions retain their own code. */
   use(backend: Backend): this { this.backend = backend; return this; }

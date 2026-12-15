@@ -182,6 +182,7 @@ export type { Prompt } from './world/conditions.ts';
 export type { Sink, Source as InputSource, ByteFile } from './world/streams.ts';
 export { memoryFiles, type FileRequest, type FileSystem } from './world/files.ts';
 export { formatCompiler, type FormatPlan } from './world/format-plan.ts';
+export type { DispatchControl } from './world/generic-cache.ts';
 export { Session } from './world/session.ts';
 export type { ExpansionEvent } from './world/expand.ts';
 export type { CompiledFile } from './world/unit.ts';

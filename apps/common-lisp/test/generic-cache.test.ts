@@ -216,3 +216,41 @@ test('an effective generator can evict its own selection without replacing eithe
   const { hits, misses, replacements, retained } = dispatch.describe();
   assert.deepEqual([hits, misses, replacements, retained], [2, 3, 1, 2]);
 });
+
+test('new sessions start with the experimentally selected two-entry policy', t => {
+  const session = new Session();
+  t.after(() => session.close());
+  const dispatch = session.dispatch();
+  assert.equal(dispatch.describe().mode, 'two');
+  session.evaluate(`(defmethod tags ((x symbol)) :symbol)
+                    (defmethod tags ((x integer)) :integer)`);
+  dispatch.clear();
+  session.evaluate('(list (tags 1) (tags :a) (tags 2) (tags :b))');
+  const { hits, misses, retained } = session.describe().dispatch;
+  assert.deepEqual([hits, misses, retained], [2, 2, 2]);
+});
+
+test('dispatch controls have passive contextual help and keep selection private', t => {
+  const { session, dispatch, run } = fixture(t, 'two');
+  run('(defmethod mark ((x integer)) x) (mark 1) (mark 2)');
+  const before = dispatch.describe();
+  assert.match(dispatch.help().detail!, /two most recent/);
+  assert.deepEqual(session.describe().dispatch, before);
+  assert.match(dispatch.policy('direct').help().detail!, /every call/);
+  let requests = 0;
+  const control = dispatch.doc(({ params, fn }) => {
+    requests++;
+    return { summary: [params.mode, fn ?? 'all'].join('/') };
+  }).policy('last');
+  assert.equal(requests, 0);
+  assert.equal(control.help().summary, 'last/all');
+  assert.equal(control.help({ fn: 'MARK' }).summary, 'last/MARK');
+  assert.equal(control.describe().hits, 0);
+  assert.equal(control.describe().misses, 0);
+  if (false) {
+    // @ts-expect-error Only explicit lookup policies are supported.
+    control.policy('many');
+    // @ts-expect-error Chaining keeps the selector internal.
+    control.select;
+  }
+});

@@ -33,3 +33,4 @@ console.log(JSON.stringify({ reference }));
 assert.equal(reference.length, forms.length);
 
 await import('../../../../../../apps/common-lisp/test/reader.test.ts');
+await import('../../../../../../apps/common-lisp/test/reader-cursor.test.ts');

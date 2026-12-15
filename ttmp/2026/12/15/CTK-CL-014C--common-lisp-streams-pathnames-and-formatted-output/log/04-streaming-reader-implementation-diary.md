@@ -85,3 +85,59 @@ Start in `reader.ts` with `ReaderInput`, `object`, `atom` and `dispatch`. Then i
 ### Technical details
 
 Each request uses `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/59-reader.ts` and `npm run -s gate -- unlink 59-reader.local.ts`. Only that link is removed. The reference forms are in [10-reader.mjs](../scripts/10-reader.mjs).
+
+## Step 2 — Install Lisp calls on the active reader frame
+
+**Commit** `9eca67b` establishes the incremental core, syntax entries and SBCL baseline. The next increment connects these pieces to the evaluator.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Implement stream-based READ, READ-PRESERVING-WHITESPACE, READ-FROM-STRING, READ-DELIMITED-LIST, macro and dispatch operations, and the host authorization switch.
+
+**Inferred user intent** Real macro functions must work with the caller's stream, variables, control transfers and live Lisp objects.
+
+### What I did
+
+- Added Reading with a map of active reader frames keyed by stream identity only during Lisp callbacks. An explicitly recursive operation borrows the active frame. A different stream or an independent read gets a fresh frame.
+- Used Machine.binder to expose host readers returned by GET-MACRO-CHARACTER as callable Lisp functions. Each function's retirement removes its lookup entries. User-provided functions remain direct Lisp references in their readtables.
+- Added a demand-sensitive cursor test that throws on an early request for another chunk. Verified exact UTF-16 positions and scalar consumption. Tested copied syntax classes, independent dispatch maps and semantic suppression.
+- Reused the compiler's lazy occurrence builder for lists returned by Lisp code. Kept explicit nonlocal transfers outside syntax error translation. Restricted read-time evaluation through the host switch in addition to the Lisp binding.
+- Selected arbitrary-precision numeric arguments for Lisp dispatch callbacks. The existing host callback API accepts JavaScript numbers. The local limit for implicit vector and array growth remains in the standard dispatch parser.
+
+### Why
+
+A second Reader for a recursive call would discard the current label table. A single global current reader would confuse nested reads from different streams. The active map is scoped to the operation that invokes Lisp and restores the previous frame in a finally block. Direct entry calls use the same parser.
+
+### What worked
+
+The Step 1 tmux command passed on tree `cec4308b18230030`, job `191e91-j2`. The new cursor tests and the original 13 host tests all passed alongside the SBCL baseline. In the first new test the provider has no EOF indication after its first chunk. A complete list returns without consulting it again.
+
+### What didn't work
+
+A test source initially contained one JavaScript escape slash before a literal vertical bar. File inspection caught this before submission. I changed it to a doubled slash and retained the exact spelling assertion. Runtime integration still needs the coordinator's Streams module. The new constructor uses a type-only import while that file is in progress.
+
+### What I learned
+
+An occurrence from a Lisp macro result needs syntax children when it appears in expression position. An eager recursive split could reject cyclic data before a surrounding QUOTE could handle it. The existing lazy compiler operation handles both uses.
+
+### What was tricky to build
+
+When a callback returns zero values, the lexical scanner must keep looking for a real object, including the possibility of a closing delimiter. When a callback returns NIL, it has produced an object. When it throws through the enclosing body, unwinding must drop the active map entry before control resumes.
+
+### What warrants a second pair of eyes
+
+The optional whitespace step depends on the stream's nonblocking lookahead contract. Testing with a host string alone cannot demonstrate it. In addition, an independent saved reader function needs a live temporary frame when invoked outside any read.
+
+### What should be done in the future
+
+Compare the 22 reference observations with actual Lisp READ calls using the integrated Streams implementation, then exercise transfer, collection and authority boundaries.
+
+### Code review instructions
+
+Read `read.ts` in constructor, source, input, read and syntax order. Look at `Reader.frame`, `Reader.macro`, `Reader.computed` and `Reader.finishLabels` together. Review [10-pull.txt](../sources/10-pull.txt) for the preintegration verdict.
+
+### Technical details
+
+A standalone World creates no Lisp stream object for a host string. A Session source retains its record from the first character through the last processed form, ending at close. A Lisp READ borrows its input. READ-FROM-STRING owns a temporary stream and uses its absolute character position before closing it.

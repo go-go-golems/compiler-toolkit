@@ -2,6 +2,7 @@ import { Documented } from '@go-go-golems/compiler-toolkit'
 import { arrayInfo, arrayRankLimit, makeArray, rowMajorRef } from './arrays.ts'
 import { isString, text } from './array-text.ts'
 import { fault } from './faults.ts'
+import { occurrence as generated } from './syntax.ts'
 import { parsePathname } from './pathnames.ts'
 import { unpack } from './list.ts'
 import { floatFormat } from './float-formats.ts'
@@ -93,7 +94,7 @@ export interface ReaderInput {
   offset?(): number
   close?(): void
   stream?: Word
-  call?(frame: Reader, fn: Word, c: string, dispatch: boolean, n?: number): Word | undefined
+  call?(frame: Reader, fn: Word, c: string, dispatch: boolean, n?: bigint): Word | undefined
   evaluate?(frame: Reader, value: Word): Word
   allowed?(): boolean
 }
@@ -208,11 +209,27 @@ export class Reader extends Documented {
     this.release = undefined
     this.held.clear()
     this.held = new Set()
+    this.lazy.clear()
     this.labels.clear()
     this.replacements.clear()
   }
 
   read(delimiter?: string): Occurrence | undefined {
+    return this.frame(() => this.recursive(delimiter))
+  }
+
+  /** A retrieved reader function may be called independently from Lisp. */
+  macro(handler: Handler, c: string, dispatch: boolean, prefix?: bigint) {
+    const read = () => {
+      if (this.depth >= nestingLimit) this.invalid('reader nesting limit exceeded')
+      this.depth++
+      try { return this.invoke(this.pos, handler, c, dispatch, prefix) }
+      finally { this.depth-- }
+    }
+    return this.depth ? read() : this.frame(read)
+  }
+
+  private frame(read: () => Occurrence | undefined): Occurrence | undefined {
     if (this.depth) throw Error('use next() inside a reader macro')
     this.reset()
     this.needsInput = false
@@ -221,7 +238,7 @@ export class Reader extends Documented {
     this.padding = Math.min(65536 / 8, this.world.heap.describe().maxWords)
     try {
       this.suppress = this.setting('*READ-SUPPRESS*', this.world.nil) !== this.world.nil
-      const result = this.recursive(delimiter)
+      const result = read()
       if (!result) this.close()
       else if (this.replacements.size) return this.finishLabels(result)
       return result
@@ -232,11 +249,15 @@ export class Reader extends Documented {
   }
 
   /** @internal Nested READ shares labels and temporary roots with its caller. */
-  recursive(delimiter?: string) {
-    if (delimiter !== undefined) return this.sequence(this.pos, false, undefined, delimiter)
-    const result = this.object()
-    if (result === dot) this.invalid('unexpected dot')
-    return result
+  recursive(delimiter?: string): Occurrence | undefined {
+    const before = this.suppress
+    try {
+      this.suppress ||= this.setting('*READ-SUPPRESS*', this.world.nil) !== this.world.nil
+      if (delimiter !== undefined) return this.sequence(this.pos, false, undefined, delimiter)
+      const result = this.object()
+      if (result === dot) this.invalid('unexpected dot')
+      return result
+    } finally { this.suppress = before }
   }
 
   /** Read a required operand with the current label table and temporary roots. */
@@ -253,8 +274,20 @@ export class Reader extends Documented {
     return { value, file: this.file, start, end: this.pos, children, tail, [owner]: this.held }
   }
 
+  private readonly lazy = new Set<Occurrence>()
+  private computed(start: number, value: Word): Occurrence {
+    this.held.add(value)
+    const site = { file: this.file, start, end: this.pos }
+    const form = Object.assign(generated(this.world, value, site), { [owner]: this.held })
+    this.lazy.add(form)
+    return form
+  }
+
   /** @internal Also used for direct FUNCALL of a function returned by GET-MACRO-CHARACTER. */
-  invoke(start: number, handler: Handler, c: string, dispatch = false, prefix?: number): Occurrence | undefined {
+  invoke(start: number, handler: Handler, c: string, dispatch = false, digits?: bigint): Occurrence | undefined {
+    const prefix = digits === undefined ? undefined : Number(digits)
+    if (typeof handler !== 'bigint' && prefix !== undefined && !Number.isSafeInteger(prefix) && !this.suppress)
+      this.invalid('dispatch prefix exceeds safe integer range')
     if (typeof handler === 'string') {
       if (dispatch) return this.standardDispatch(start, handler, c, prefix)
       switch (handler) {
@@ -279,11 +312,11 @@ export class Reader extends Documented {
     if (typeof handler === 'function') x = handler(this, c, prefix)
     else {
       if (!this.input.call) this.invalid('a Lisp reader function requires a session')
-      x = this.input.call(this, handler, c, dispatch, prefix)
+      x = this.input.call(this, handler, c, dispatch, digits)
     }
     if (x === undefined) return
     if (this.suppress) return this.occurrence(start, this.world.nil)
-    return typeof x === 'bigint' ? this.occurrence(start, x) : this.occurrence(start, x.value, x.children, x.tail)
+    return typeof x === 'bigint' ? this.computed(start, x) : this.occurrence(start, x.value, x.children, x.tail)
   }
 
   /** Stop at the current delimiter even after a macro produces no object. */
@@ -439,10 +472,11 @@ export class Reader extends Documented {
   }
 
   private dispatch(start: number, dispatch: string): Occurrence | undefined {
-    let n: number | undefined
-    while (/[0-9]/.test(this.peek() ?? '')) n = (n ?? 0) * 10 + Number(this.take())
-    if (!this.suppress && n !== undefined && !Number.isSafeInteger(n)) this.invalid('dispatch prefix exceeds safe integer range')
+    let digits = ''
+    while (/[0-9]/.test(this.peek() ?? '')) digits += this.take()
+    const n = digits ? BigInt(digits) : undefined
     const c = this.take(), handler = this.table.submacro(c, dispatch)
+    if (handler === undefined && this.suppress && c.toUpperCase() === 'S') return this.next()
     if (handler === undefined) this.invalid('unknown dispatch ' + dispatch + c)
     return this.invoke(start, handler, c, true, n)
   }
@@ -546,6 +580,7 @@ export class Reader extends Documented {
         if (body.value === label.pending) this.invalid('label cannot define itself')
         label.value = body.value
         if (label.pending !== undefined) this.replacements.set(label.pending, body.value)
+        if (this.lazy.has(body)) return this.computed(start, body.value)
         return this.occurrence(start, body.value, body.children, body.tail)
       }
       case '+': case '-': return this.conditional(key === '+')
@@ -553,7 +588,10 @@ export class Reader extends Documented {
         if (this.suppress) { this.next(); return result(w.nil) }
         if (!this.input.allowed?.() || !this.input.evaluate || this.setting('*READ-EVAL*', w.nil) === w.nil)
           this.invalid('read-time evaluation is disabled')
-        return result(this.input.evaluate(this, this.next().value))
+        const expression = this.next().value
+        if (!this.input.allowed() || this.setting('*READ-EVAL*', w.nil) === w.nil)
+          this.invalid('read-time evaluation is disabled')
+        return this.computed(start, this.input.evaluate(this, expression))
       default: this.invalid('unknown dispatch #' + c)
     }
   }
@@ -602,6 +640,7 @@ export class Reader extends Documented {
     const visit = (x: Occurrence): Occurrence => {
       const value = resolve(x.value)
       pending.push(value)
+      if (this.lazy.has(x)) return value === x.value ? x : this.computed(x.start, value)
       return { ...x, value, children: x.children.map(visit), tail: x.tail && visit(x.tail) }
     }
     const result = visit(root)

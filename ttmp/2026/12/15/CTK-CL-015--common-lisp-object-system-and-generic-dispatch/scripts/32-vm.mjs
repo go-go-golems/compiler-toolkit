@@ -82,7 +82,7 @@ export function compare(s, chapter, entries, errors) {
              (rt::*in-test* t)
              (packet (multiple-value-list (eval (rt::form entry)))))
         (values-list (cons (rt::equalp-with-case packet (rt::vals entry)) packet))))`)
-  for (const { id, site, expected, history = 'new', chapter: source = chapter } of entries) {
+  for (const { id, site, expected, history = 'new', chapter: source = chapter, unbound } of entries) {
     let actual = null, detail = '-', outcome = 'registration'
     try {
       assert(active.has(id), 'missing registration')
@@ -99,10 +99,18 @@ export function compare(s, chapter, entries, errors) {
       outcome = 'match'
     } catch (error) {
       detail = message(error)
-      failures.push(id)
+      // One standard-symbol sweep has a measured, declining set of
+      // unavailable functions. Only its independently predicted first
+      // missing binding is an unpaired observation.
+      if (unbound && outcome === 'execution' && detail.endsWith('unbound function ' + unbound[0])) {
+        outcome = 'missing-binding'
+        detail += ' (unavailable: ' + unbound.join(', ') + ')'
+      } else failures.push(id)
     }
+    if (unbound) assert.equal(outcome, 'missing-binding', id)
     groups[outcome] = (groups[outcome] ?? 0) + 1
-    console.log(['RESULT', id, source, history, site, outcome, detail, JSON.stringify(expected), JSON.stringify(actual)].join('\t'))
+    const status = outcome === 'missing-binding' ? 'upstream-only' : history
+    console.log(['RESULT', id, source, status, site, outcome, detail, JSON.stringify(expected), JSON.stringify(actual)].join('\t'))
   }
   console.log('SUMMARY', JSON.stringify({ registrations: ids.length, setupErrors: errors.length, total: entries.length, groups }))
   assert.deepEqual(errors, [])

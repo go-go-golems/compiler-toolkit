@@ -13,6 +13,10 @@ RelatedFiles:
       Note: Gate configuration for inert registration and execution
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/44-structures.ts
       Note: Gate certification of the complete pinned structures chapter
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/45-clients.ts
+      Note: Generated class precedence and class clients replay
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/46-documentation.ts
+      Note: Documentation replay and reference source setup
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/30-objects.mjs
       Note: Pinned manifest and archive checks
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/31-reference.lisp
@@ -27,12 +31,18 @@ RelatedFiles:
       Note: Shared consumer fixture registration and additional ordering check
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/36-reference.lisp
       Note: Macro origin proof for class precedence tests
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/37-documentation.mjs
+      Note: Exact standard name coverage and documentation gaps
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/30-qualification.txt
+      Note: Five-suite Gate verdict with exact counts
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/30-results.tsv
       Note: 805 ordered object registrations with VM and SBCL packets
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/35-results.tsv
       Note: Data for 1299 previous and 95 added paired identities
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/36-results.tsv
       Note: 71 generated class precedence clients and 13 dependent registrations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/37-results.tsv
+      Note: 57 matches and one unresolved standard name sweep
 ExternalSources: []
 Summary: Trace object registrations through source, reference and VM evaluation.
 LastUpdated: 2026-12-15T16:37:25.54670711-05:00
@@ -333,3 +343,70 @@ Check the literal approvals against CL-014D/scripts/40-reviewed.tsv. Inspect the
 ### Technical details
 
 The individual client suite can be rerun with 45-clients and 74-inventory linked. The object replay uses 43-objects and 74-inventory. Ledger extraction follows step 4.
+
+## Step 6 — Separate documentation failures from absent standard functions
+
+The 805 object and 84 class client results landed in d20f1cb. The final campaign checks the 58 environment/documentation.lsp registrations, including the method added by the test to DOCUMENTATION itself. This file reaches function lookup and the entire runtime surface through the standard symbol lists.
+
+### Prompt Context
+
+**User prompt (verbatim)** Continued from step 1.
+
+**Assistant interpretation** A failed attempt to look up a required function cannot establish how its documentation behaves. Preserve each observed failure, independently identify the missing names, and require a successful comparison as soon as the program is supported.
+
+### What I did
+
+- Reviewed the 58 original identities and their effects. The program defines temporary functions, classes, methods, structure types and related documentation. It constructs and deletes a local package using UNWIND-PROTECT and exercises generic access to a user-defined documentation slot. None of these tests needs a host file or invokes the missing environment operations themselves.
+- Loaded the full cl-symbol-names.lsp from the archive. The harness no longer supplies just two lists. [37-documentation.mjs](../scripts/37-documentation.mjs) checks all bindings required for function, accessor and standard generic function sweeps independently. It authorizes only the current set of absent ordinary names and sends the original test through ordinary evaluation.
+- Updated [32-vm.mjs](../scripts/32-vm.mjs) to keep one missing-binding row only if execution really stops at the expected first missing name. A different error, a lost accessor or generic, an additional missing ordinary function, or an unexpected result still fails the suite. Once the list is empty, the full comparison is mandatory.
+
+### Why
+
+Removing names from the archive fixture would turn an incomplete scan into an apparent success. Keeping the program intact gives a real observed diagnostic and a precise prerequisite list for RET4 and the remaining system and environment tickets.
+
+### What worked
+
+After the object and output owners connected DESCRIBE and DESCRIBE-OBJECT, [the five-suite request](../sources/30-qualification.txt) passed on tree 8c8cc0272b19e6a0. I linked 74-inventory plus 43-objects, 44-structures, 45-clients and 46-documentation, submitted the following in tmux and removed these five links after completion.
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/ansi-objects,cl/ansi-structure-universe,cl/ansi-class-clients,cl/ansi-documentation,cl/object-fixtures
+```
+
+| Job | Registered | Paired | Previous | New |
+| --- | ---: | ---: | ---: | ---: |
+| e08d6f-j2 fixture smoke | — | — | — | — |
+| e08d6f-j3 objects | 805 | 805 | 0 | 805 |
+| e08d6f-j4 structures | 1,394 | 1,394 | 1,299 | 95 |
+| e08d6f-j5 clients | 84 | 84 | 0 | 84 |
+| e08d6f-j6 documentation | 58 | 57 | 0 | 57 |
+| Campaign | 2,341 | 2,340 | 1,299 | 1,041 |
+
+The four ledgers add 1,041 distinct registrations to the historical 13,999. A separate metadata join gives 15,040 of 21,829 with 6,789 still outside this union. The historical total is the CL-014D result. The parent owns integrated replay and any other cohorts.
+
+### What didn't work
+
+[Job f65a37-j3](../sources/37-clients.txt), submitted with the second command from step 5, reported `<string>:182: <eval>:0: unbound function APROPOS` in DOCUMENTATION.FUNCTION.T.9 and `<string>:182: <eval>:0: unbound function DESCRIBE-OBJECT` in T.12. The first run therefore matched 56 of 58. The new generic function fixes T.12. The archive observation for T.9 remains a one-value NIL packet, but the VM still raises the APROPOS error. Its [actual VM result](../sources/37-results.tsv) is null. All 26 unavailable ordinary functions appear in that diagnostic. None contributes a paired result.
+
+### What I learned
+
+A program focused entirely on documentation can still depend on package bindings supplied by other roadmap milestones. In contrast, a standard generic method documentation check exercised inheritance and user-defined reader and writer methods on real objects. Its successful comparison justifies the additional coverage independently of any missing ordinary functions.
+
+### What was tricky to build
+
+The archival registration and reference both succeeded in the unresolved program. Only the first missing binding appears in the exception. The harness walks the exact standard function list with FBOUNDP beforehand to discover the remaining 25 gaps without invoking a host effect. It uses that list as diagnostics and a bound on permitted omissions.
+
+### What warrants a second pair of eyes
+
+The missing-binding outcome is specific to the one ordinary function sweep. The field history=upstream-only says SBCL and the archive agree but the VM cannot provide the packet. Do not sum the Gate verdicts as a number of paired identities. The structure replay also has a substantial overlap with previous work.
+
+### What should be done in the future
+
+Revisit the missing function list with the system construction and environment owners. The current comparison automatically ceases to accept the unpaired outcome once all the functions exist. Preserve the raw ledger of this run for historical reconciliation.
+
+### Code review instructions
+
+Check the RT observer, the closed list of known absent names and their independent discovery, then verify the new ledger's only null entry. Compare the ordered identity sets against the CL-014D union. Recreate the five-suite request after changes to shared harness code.
+
+### Technical details
+
+The j2 through j6 logs live in the external Gate job cache. The ticket contains the combined verdict, selected summary lines, evidence ledgers, scripts and focused diagnostics. This is a local x64 correctness campaign. Cross-host checks and timing belong to the parent campaign.

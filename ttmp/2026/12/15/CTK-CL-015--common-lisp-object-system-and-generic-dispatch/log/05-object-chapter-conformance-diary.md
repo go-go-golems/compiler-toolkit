@@ -410,3 +410,5 @@ Check the RT observer, the closed list of known absent names and their independe
 ### Technical details
 
 The j2 through j6 logs live in the external Gate job cache. The ticket contains the combined verdict, selected summary lines, evidence ledgers, scripts and focused diagnostics. This is a local x64 correctness campaign. Cross-host checks and timing belong to the parent campaign.
+
+**Commit** 7bf7e2d contains the documentation comparison and the combined qualification evidence. `docmgr doctor --ticket CTK-CL-015` reported all checks passed. The scoped `git diff --check 9eb47fc..HEAD` emitted no diagnostics. All temporary Gate links owned by this campaign were removed.

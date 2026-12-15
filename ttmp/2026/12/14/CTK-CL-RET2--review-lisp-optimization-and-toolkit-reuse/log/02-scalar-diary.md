@@ -202,3 +202,7 @@ The closed compiler returns an i32 count followed by a fixed set of i64 words. T
 ### Technical details
 
 - No extra native runner or protocol remains in the migrated test. Session-level native code should use the same `close` contract when executable metadata becomes unreachable.
+
+**Commit (code)** — `04a0d9f` — “test(common-lisp): use the shared native runner for signed result packets”.
+
+`docmgr doctor --ticket CTK-CL-RET2 --stale-after 30` reported “All checks passed”. The scoped `git diff --check` for both commits reported no whitespace errors.

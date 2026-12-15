@@ -1,0 +1,26 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/43-objects.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/43-objects.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 42-methods.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/42-methods.ts, 43-objects.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/43-objects.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree bc1e5e6d299685cf (HEAD 64f2b0b + changes): 1 demands, 1 items before listing
+  required    cl/ansi-objects                     x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+  cl/ansi-objects: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+FAIL  test ctk/common-lisp-world (r1) on tree bc1e5e6d299685cf after 0:13: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/ansi-objects: part of test's plan
+  (judged by the expectations it was submitted with, config c5101c7a6561; this checkout is tree 6e5c65f40be0f7ef)
+FAIL  cl/ansi-objects @x64                 laptop    ok 0 (1 failed)
+      cl/ansi-objects on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/a55639-j2/log
+      cl/ansi-objects/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/ansi-objects @x64  cl/ansi-objects  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/ansi-objects@x64
+removed .gate.d/43-objects.local.ts
+removed .gate.d/74-inventory.local.ts
+REFERENCE 805 MISSES 0
+SETUP objects/define-method-combination.lsp REPORT-AND-IGNORE-ERRORS UNDEFINED-FUNCTION DEFINE-METHOD-COMBINATION UNDEFINED-FUNCTION DEFINE-METHOD-COMBINATION UNDEFINED-FUNCTION DEFINE-METHOD-COMBINATION UNDEFINED-FUNCTION DEFINE-METHOD-COMBINATION
+REGISTRATION 805 SETUP-FAILURES 1
+SUMMARY {"registrations":805,"setupErrors":1,"total":805,"groups":{"match":658,"execution":125,"disagreement":21,"observation":1}}

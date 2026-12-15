@@ -8,9 +8,19 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/43-objects.ts
+      Note: Gate configuration for inert registration and execution
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/30-objects.mjs
+      Note: Pinned manifest and archive checks
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/31-reference.lisp
+      Note: Source proof and reference observation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/32-vm.mjs
+      Note: Shared RT and full universe fixture setup
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/33-class-suite.mjs
+      Note: Chapter registration and ordered VM observations
 ExternalSources: []
-Summary: "Trace object registrations through source, reference and VM evaluation."
+Summary: Trace object registrations through source, reference and VM evaluation.
 LastUpdated: 2026-12-15T16:37:25.54670711-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -146,3 +156,55 @@ Compare the source registration proof against the object loader and archived DEF
 ### Technical details
 
 Reviewed manifest SHA-256 318d1d49b6ea6532e7651cbae26a4456fe47a6827551469408736ba500b9b7d5. The comparison has no exception set. Both pending status and insertion order are checked.
+
+## Step 3 — Load an upstream RT database in one session
+
+The source proof and reference driver landed in 6251bf3. I tried loading the real upstream test package, registration forms and universe in a single Session. The alternative of extracting just the individual bodies misses effects of registration order, lexical capture and shared definitions.
+
+### Prompt Context
+
+**User prompt (verbatim)** Continued from step 1.
+
+**Assistant interpretation** Establish VM coverage against the same approved bodies with their actual helper functions, including disposable in-memory IO for pathname setup.
+
+### What I did
+
+I created [32-vm.mjs](../scripts/32-vm.mjs) with shared setup and [33-class-suite.mjs](../scripts/33-class-suite.mjs) to run the complete chapter. The driver loads both package definitions, RT, the upstream macro definitions, the complete universe and the required definitions from the auxiliary file and standard symbol lists. The VM's reader evaluation permission is scoped to reviewed files. The harness registers all original and generated cases with the real RT:DEFTEST. The driver compares each registered expectation with the SBCL observation before evaluating the entry. A single body result goes to the upstream RT predicate and the CL-011 packet encoder. The final assertions require all names in order, no setup diagnostics and no failed comparisons. The registration source, including the generator, stays in the archive.
+
+### Why
+
+The temporary VM filesystem has no host access. File discovery follows the load order in objects/load.lsp. The nine repeated short-combination helper requests refer to an already loaded file, as in the upstream cache. The unregistered metaclass-dependent DEFGENERIC.30 block is the only conditional registration excluded. Capturing setup diagnostics matters because REPORT-AND-IGNORE-ERRORS allows subsequent forms to continue.
+
+### What worked
+
+The first probe used the same two links as step 1 and `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-fixtures` from tmux. [Tree f7476f3bd5b7910f, job 4a4fda-j2](../sources/30-fixtures.txt) accepted the ordered packet of a three-value synthetic case with both RT::EQUALP-WITH-CASE and RT:DO-TEST. The VM created a universe with 703 members, a mini-universe with 23, 26 built-in classes, a method and a random state. All 805 registrations, including the expansions, succeeded in the subsequent full job. No reference mismatched the archive.
+
+### What didn't work
+
+Automatic permission review for the first submission reported “The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.” The single retry succeeded.
+
+The command `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/ansi-objects` failed on [tree bc1e5e6d299685cf, job a55639-j2](../sources/30-first.txt). The exact summary was `{"registrations":805,"setupErrors":1,"total":805,"groups":{"match":658,"execution":125,"disagreement":21,"observation":1}}`. The first final assertion failed on `UNDEFINED-FUNCTION DEFINE-METHOD-COMBINATION` reported four times during setup. [The 147 misses](../sources/30-first-misses.tsv) include all returned packets, missing results and diagnostics. In particular, 79 executions had `invalid standard method qualifier`, 10 had `inconsistent class precedence`, and one observation had `cannot print record readably`. A setup failure disqualifies this run as a final coverage measurement.
+
+### What I learned
+
+The complete RT registration database was practical on the first attempt. It exposed a cascade from a prior failed forward declaration into later class definitions. A session per test would hide the effect. I sent the complete failures and reduced forms to the owners of layout, generic dispatch, documentation, class identity and object serialization.
+
+### What was tricky to build
+
+*UNIVERSE* reaches structure layouts, arrays, streams, functions, classes, generic methods, pathnames and random states. Its setup used to prevent evaluation even for checks whose only expected result was NIL. The first full run exercises real objects, including the newly installed random state. The reader remains disabled for test observation.
+
+### What warrants a second pair of eyes
+
+The returned source value of the dispatch probe can be a record when an error should have been signaled. The encoder correctly rejects that record. The primary issue in SHARED-INITIALIZE.ERROR.4 is acceptance of a non-symbol initarg key.
+
+### What should be done in the future
+
+Repeat after the implementation work lands. Reuse the fixture setup on the 93 generated and two literal structure registrations blocked on the universe in CL-014D.
+
+### Code review instructions
+
+Trace the required fixture grants in prepare, then follow register and the ordered entry loop. Inspect the archived result fields independently from the test's returned values. Setup failures remain visible even if a body happens to pass.
+
+### Technical details
+
+The submission transcripts include selected status lines from their Gate job logs. I extracted misses with `awk -F '\t' '$1=="RESULT" && $6!="match" {print substr($0,8)}'` and the same header as the CL-014D results. No executable body is included.

@@ -11,6 +11,8 @@ export default (g: GateConfig) => {
   for (const [mode, what] of [
     ['object-catalog', 'Register object cases and inspect syntax without executing test bodies'],
     ['object-reference', 'Prove each source and run the complete object chapter against SBCL'],
+    ['object-fixtures', 'Probe the upstream RT registration code, ANSI helpers and full universe in a VM session'],
+    ['ansi-objects', 'Compare all 805 ANSI object registrations in one RT database against SBCL'],
   ]) {
     const name = 'cl/' + mode
     g.suite({

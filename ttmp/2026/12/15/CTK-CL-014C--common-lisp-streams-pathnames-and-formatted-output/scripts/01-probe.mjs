@@ -58,3 +58,4 @@ try {
   for (const fd of fds.reverse()) closeSync(fd);
   rmSync(root, { recursive: true, force: true });
 }
+await import('./01-edge.mjs');

@@ -83,7 +83,9 @@ export class Types {
     group('BIT-VECTOR', 'SIMPLE-BIT-VECTOR');
     group('CHARACTER', 'STANDARD-CHAR');
     group('FUNCTION', 'COMPILED-FUNCTION');
-    group('STREAM', 'STRING-STREAM', 'FILE-STREAM');
+    group('STREAM', 'STRING-STREAM', 'FILE-STREAM', 'BROADCAST-STREAM', 'CONCATENATED-STREAM',
+      'ECHO-STREAM', 'TWO-WAY-STREAM', 'SYNONYM-STREAM');
+    group('PATHNAME', 'LOGICAL-PATHNAME');
     group('CONDITION', 'SIMPLE-CONDITION', 'SERIOUS-CONDITION', 'WARNING');
     group('SERIOUS-CONDITION', 'ERROR', 'STORAGE-CONDITION');
     group('WARNING', 'STYLE-WARNING', 'SIMPLE-WARNING');
@@ -318,6 +320,43 @@ export class Types {
       keep(env);
       const left = this.parse(a, env, keep), right = this.parse(b, env, keep);
       return subset(this.world, left, right, (x, type) => this.contains(x, type));
+    });
+  }
+
+  /** Describe the finite integer domain without constructing a two-to-N
+   * endpoint. The stream provider rounds the required bits up to octets. */
+  streamElement(spec: Word) {
+    const w = this.world, h = w.heap;
+    return h.scope(keep => {
+      const type = this.parse(spec, w.nil, keep);
+      if (subset(w, type, named(w.cl('CHARACTER')), (x, t) => this.contains(x, t)) === 'yes')
+        return 'character' as const;
+      let bits = 0n, signed = false;
+      const value = (n: bigint) => {
+        if (n < 0n) { signed = true; n = ~n; }
+        const width = n ? BigInt(n.toString(2).length) : 0n;
+        if (width > bits) bits = width;
+      };
+      const include = (t: Type): boolean => {
+        if (t.kind === 'or') return t.terms.every(include);
+        if (t.kind === 'member') return t.values.every(x => {
+          if (!integer(h.kind(x))) return false;
+          value(h.integerValue(x));
+          return true;
+        });
+        if (t.kind !== 'real') return false;
+        for (const b of t.bands) {
+          if (b.kind !== 'integer' || !b.lo || !b.hi) return false;
+          for (const p of [b.lo.point, b.hi.point]) {
+            if ('bits' in p) {
+              if (p.negative) signed = true;
+              if (p.bits > bits) bits = p.bits;
+            } else value(p[0]);
+          }
+        }
+        return true;
+      };
+      return include(type) ? { signed, bits: signed ? bits + 1n : bits } : undefined;
     });
   }
 

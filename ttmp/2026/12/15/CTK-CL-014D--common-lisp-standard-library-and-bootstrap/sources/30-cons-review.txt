@@ -1,0 +1,55 @@
+#gate node_modules ready
+#gate cl/ansi-cons: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/40-ansi-standard.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output ansi-cons
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b7285e-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:20:54.742Z
+#gate enforced: 441 of the tree's 8179 files (its declared inputs), traced
+NSTRING-CAPITALIZE.12 upstream-only empty vector contents ["#S"] ["#N0"]
+NSTRING-DOWNCASE.11 upstream-only empty vector contents ["#S"] ["#N0"]
+NSTRING-UPCASE.11 upstream-only empty vector contents ["#S"] ["#N0"]
+STRING-LEFT-TRIM.20 upstream-only empty vector contents ["#S"] ["#N0"]
+STRING-RIGHT-TRIM.20 upstream-only empty vector contents ["#S"] ["#N0"]
+STRING-TRIM.20 upstream-only empty vector contents ["#S"] ["#N0"]
+STRING.10 upstream-only empty vector contents ["#S"] ["#N0"]
+UNAVAILABLE NSTRING-CAPITALIZE.12
+UNAVAILABLE NSTRING-DOWNCASE.11
+UNAVAILABLE NSTRING-UPCASE.11
+UNAVAILABLE SIMPLE-STRING-P.8
+UNAVAILABLE SIMPLE-STRING-P.9
+UNAVAILABLE SIMPLE-STRING.11
+UNAVAILABLE SIMPLE-STRING.12
+UNAVAILABLE SIMPLE-STRING.13
+UNAVAILABLE STRING-CAPITALIZE.11
+UNAVAILABLE STRING-DOWNCASE.11
+UNAVAILABLE STRING-EQUAL.NIL-ARRAY.1
+UNAVAILABLE STRING-GREATERP.NIL-ARRAY.1
+UNAVAILABLE STRING-LEFT-TRIM.20
+UNAVAILABLE STRING-LESSP.NIL-ARRAY.1
+UNAVAILABLE STRING-NOT-EQUAL.NIL-ARRAY.1
+UNAVAILABLE STRING-NOT-GREATERP.NIL-ARRAY.1
+UNAVAILABLE STRING-NOT-LESSP.NIL-ARRAY.1
+UNAVAILABLE STRING-RIGHT-TRIM.20
+UNAVAILABLE STRING-TRIM.20
+UNAVAILABLE STRING-UPCASE.11
+UNAVAILABLE STRING.10
+UNAVAILABLE STRING.12
+UNAVAILABLE STRING.13
+UNAVAILABLE STRING.8
+UNAVAILABLE STRING.9
+UNAVAILABLE STRING/=.NIL-ARRAY.1
+UNAVAILABLE STRING<.NIL-ARRAY.1
+UNAVAILABLE STRING<=.NIL-ARRAY.1
+UNAVAILABLE STRING=.NIL-ARRAY.1
+UNAVAILABLE STRING>.NIL-ARRAY.1
+UNAVAILABLE STRING>=.NIL-ARRAY.1
+UNAVAILABLE STRINGP.10
+UNAVAILABLE STRINGP.9
+cons new match 1285
+cons prior match 300
+strings new match 240
+strings prior match 222
+strings upstream-only match 33
+SUMMARY {"reviewed":2080,"compared":2047,"upstreamOnly":33,"allMatched":2080,"groups":{"cons":{"match":1585},"strings":{"match":495}},"previous":8812,"distinct":10337,"additions":1525}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: STRING.8

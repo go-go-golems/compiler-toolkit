@@ -266,3 +266,54 @@ Start with scripts/31-cons.mjs and the coordinator's scripts/40-ansi-standard.mj
 ### Technical details
 
 The inert catalog fields identify original source, chapter, identity, helper names and history. SELECT is called only for original pending forms of these two chapters. SETUP requests the transitive closure of the named fixture dependencies. S1 and S2 in string comparisons are local variables, not helper definitions.
+
+## Step 5 — Distinguish archive expectations from live reference matches
+
+The first coordinator replay processed all 2,080 selected cases. The VM agreed with all upstream expectations under the existing RT vector comparison. The held-out reference exception check then failed at STRING.8. I checked the identities, exact raw packets and original metadata for every reference deviation before reporting them.
+
+### Prompt Context
+
+See Step 1. The coordinator requested review of the shared Gate run and diagnosis of remaining chapter failures.
+
+**Commit (code)** 6743c66 — Review original cons and string registrations and install their ordered helper dependencies.
+
+### What I did
+
+- Audited Gate job b7285e-j3 from the [combined request](../sources/d14-pair2.txt) on 9e53c987e9c098c0. The [review extract](../sources/30-cons-review.txt) contains its exact command, affected identities, group counts, seven packet differences and final failure.
+- Compared every unavailable reference identity against the pinned registration. All 33 carry the :nil-vectors-are-strings note. Sent the list and counts to the owner of the reference ledger.
+
+### Why
+
+The standard defines STRING as the union over character subtypes. That includes NIL. An implementation that accepts CHARACTER and NIL arrays can still distinguish BASE-STRING, which denotes an array over BASE-CHAR. Modifying the VM to match this reference discrepancy would conflict with the reviewed type policy and the registration's expected answer.
+
+### What worked
+
+All 1,585 cons cases matched both the independent SBCL run and the archive. The strings split into 462 raw live matches and 33 archive-only comparisons. Across the chapters this adds 1,525 live observations to 8,812 previous identities, yielding 10,337 before other new chapters are included.
+
+### What didn't work
+
+The command in the review extract exited 1 after printing the full comparison summary. The exact diagnostic was `AssertionError [ERR_ASSERTION]: STRING.8`. The shared runner checks every unavailable identity against a reviewed exception list. The coordinator owns the updated list and next combined run. I did not change any VM operation or comparison rule for this failure.
+
+### What I learned
+
+Seven of the 33 archive-only rows differ at the raw representation level. The expected token #S and the observed #N0 both have zero elements. The pre-existing comparison treats them as equal by contents. They occur in STRING.10, the three destructive casing functions and the three trims. The remaining 26 have identical raw packets.
+
+### What was tricky to build
+
+Unavailability is independent of the VM's verdict. A matching archived answer cannot create a live comparison when SBCL rejected the fixture or disagreed with its expected result.
+
+### What warrants a second pair of eyes
+
+Confirm the 33 names stay outside the live union and all seven representation differences are preserved in the shared ledger.
+
+### What should be done in the future
+
+Use the coordinator's combined rerun as final gate evidence. No local link remains from the list-library checks.
+
+### Code review instructions
+
+Read the review extract, compare the definitions in scripts/31-cons.mjs with the shared fixture driver, and review the notes in the pinned strings chapter.
+
+### Technical details
+
+[STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_string.htm) and [SIMPLE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_smp_st.htm) describe the union. [BASE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_s.htm), [SIMPLE-BASE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_smp_ba.htm) and [BASE-CHAR](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_c.htm) distinguish the storage-specific cases.

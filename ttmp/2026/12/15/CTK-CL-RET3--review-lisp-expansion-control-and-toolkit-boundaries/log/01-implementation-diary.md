@@ -138,3 +138,56 @@ Inspect `World.describe`, `sources/before.txt` and `scripts/01-owners.mjs`. The 
 ### Technical details
 
 The one code path is tested in two heap policies. Every workload retained three code pools for its setup definitions. `property` additionally accumulated 90 words per round. The output numbers exclude storage used by JavaScript strings and collection infrastructure.
+
+## Step 3 — Trace the graph across the host and the arena
+
+Commit `ef1c9da` preserved the old behavior. I then treated package entries as roots, symbol fields as conditional edges and a loaded program as metadata on the literal pool shared by its closures. A single mark traversal now follows paths crossing either boundary.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added `Heap.attach` and integrated its outgoing edges into the existing work list. Weak slots are decided after marking. Metadata retirement runs after the weak slots are processed. Neither callback may allocate a Lisp object.
+- Rooted dynamic binding names, the type relation, condition definition identities, generated syntax and names in live bytecode. Kept module destruction in the machine's existing prune path.
+- Added permanent tests for a weak reference to a cycle, an identity imported into two packages, the SETF pair, delayed stage reads and a closure whose instructions refer to a private global. Added exact steady-state assertions to `01-owners.mjs`.
+
+### Why
+
+Clearing uninterned entries at a submission boundary would invalidate retained expanded forms, debugger labels and saved code. Conditional tracing handles all three, including cycles.
+
+### What worked
+
+`npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners,test/apps/common-lisp,typecheck/apps/common-lisp; npm run -s gate -- unlink 88-owners.local.ts` passed on tree `53253c1762965d36` with 312 tests per mode, typechecking and the ownership script. All ten series in `sources/all-names.txt` had zero symbol, program, primitive and arena growth on both measured rounds under both policies.
+
+### What didn't work
+
+- `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners; npm run -s gate -- unlink 88-owners.local.ts` failed at `World.symbol` with `Error: unknown symbol 50333` on tree `b3a44eaf0a85096f`. See `sources/graph-failure.txt`. The reader still owned the source, but the generated NEW binding had been retired after resolution. Attached generated names and generated heap values to the input occurrence's existing lifetime and kept the scope for synchronous work.
+- `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners,test/apps/common-lisp,typecheck/apps/common-lisp; npm run -s gate -- unlink 88-owners.local.ts` on tree `2f2658a9c6ec08ad` failed the new setter test in both modes with `name conflict in COMMON-LISP-USER for READ`. The package inherited the standard entry. I changed the test's private name to READ-SCORE and removed a redundant quotation from the saved-closure test so its only live use was in instructions.
+
+### What I learned
+
+The first correct traversal pays for fields of every package name on every collection, even unused ones. The new instrumented heap counts metadata callbacks independently of wall clock time.
+
+### What was tricky to build
+
+The same symbol can be a package entry, an instruction operand, a dynamic binding and the target of a weak reference. The original home package alone cannot describe who owns it.
+
+### What warrants a second pair of eyes
+
+Check that the reader releases a stage's lease when advancing to the next top-level form. Compare `Machine.names` with the full bytecode instruction union.
+
+### What should be done in the future
+
+Measure indexing only bound package definitions. Repeat all ten series and preserve external references before choosing the final representation.
+
+### Code review instructions
+
+Start in `test/ownership.test.ts`. Read `heap.ts` at `compact`, `world.ts` at `references`, `reader.ts` at `occurrence` and `machine.ts` at `run`.
+
+### Technical details
+
+In the stressed direct round, 55 collections called metadata providers 60,403 times. In the stressed restart round, 1,295 collections made 1,431,418 calls. An edge-provider count does not measure total runtime or resident host memory.
+
+The corrected run used `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners,test/apps/common-lisp,typecheck/apps/common-lisp; npm run -s gate -- unlink 88-owners.local.ts` on `8a6fdd5e7380a722`. I normalized the text file while the process was writing it and lost the final verdict line. The saved batch output from `51f2a4-j2` shows all five new tests passing in each mode. Use the separate final runs for qualification.

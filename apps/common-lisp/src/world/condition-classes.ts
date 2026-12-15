@@ -136,11 +136,17 @@ export class ConditionClasses {
   }
 
   private *roots() {
-    for (const d of this.definitions.values()) {
+    yield this.unbound;
+    for (const [name, d] of this.definitions) {
+      yield name;
+      yield* d.access.keys();
+      yield* d.defaults.keys();
       if (d.report !== undefined) yield d.report;
       if (d.doc !== undefined) yield d.doc;
       yield* d.defaults.values();
       for (const slot of d.slots.values()) {
+        yield slot.name;
+        yield* slot.keys;
         if (slot.init !== undefined) yield slot.init;
         if (slot.type !== undefined) yield slot.type;
         if (slot.doc !== undefined) yield slot.doc;

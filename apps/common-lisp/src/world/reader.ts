@@ -3,13 +3,22 @@ import type { Heap, Word } from './heap.ts'
 import type { Readtable, ReadMacro } from './readtable.ts'
 import type { World } from './world.ts'
 
+// A low-level graph borrows the occurrence. Compiler-generated values
+// needed by its stages share the existing reader lifetime.
+const owner = Symbol('reader roots')
 export interface Occurrence {
+  readonly [owner]?: Set<Word>
   readonly value: Word
   readonly file: string
   readonly start: number
   readonly end: number
   readonly children: readonly Occurrence[]
   readonly tail?: Occurrence
+}
+
+export function retainGenerated(form: Occurrence, value: Word): Word {
+  form[owner]?.add(value)
+  return value
 }
 
 export function reader(world: World, text: string, file = '<string>'): Reader {
@@ -70,7 +79,7 @@ export class Reader extends Documented {
   private padding = 0
   private readonly labels = new Map<number, Label>()
   private readonly replacements = new Map<Word, Word>()
-  private readonly held = new Set<Word>()
+  private held = new Set<Word>()
   private release?: () => void
 
   constructor(world: World, text: string, file = '<string>') {
@@ -111,6 +120,7 @@ export class Reader extends Documented {
     this.release?.()
     this.release = undefined
     this.held.clear()
+    this.held = new Set()
     this.labels.clear()
     this.replacements.clear()
   }
@@ -145,7 +155,7 @@ export class Reader extends Documented {
 
   private occurrence(start: number, value: Word, children: readonly Occurrence[] = [], tail?: Occurrence): Occurrence {
     this.held.add(value)
-    return { value, file: this.file, start, end: this.pos, children, tail }
+    return { value, file: this.file, start, end: this.pos, children, tail, [owner]: this.held }
   }
 
   private invoke(start: number, callback: ReadMacro, c: string, prefix?: number) {

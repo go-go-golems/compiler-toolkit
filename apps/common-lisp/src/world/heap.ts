@@ -11,6 +11,7 @@ type Mutable = 'pair' | 'vector' | 'record' | 'closure' | 'cell' | 'weak';
 type Kind = Mutable | 'string' | 'bit-vector' | 'integer' | 'ratio' | 'complex' | 'float';
 export type FloatFormat = 'single' | 'double';
 export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
+type Metadata = { edges: () => Iterable<Word>; retire?: () => void };
 type Entry = { offset: number; kind: Kind; length: number };
 
 // A live object occupies [handle, ...payload]. Only the suffix beginning at firstStrong is traced.
@@ -48,6 +49,7 @@ function rounded(n: bigint, d: bigint, format: FloatFormat): number {
 export class Heap extends Documented<HeapStats> {
   private arena: BigInt64Array;
   private readonly table = new Map<Word, Entry>();
+  private readonly metadata = new Map<Word, Metadata>();
   private readonly sources = new Set<() => Iterable<Word>>();
   private readonly maxWords: number;
   private readonly stress: boolean;
@@ -75,6 +77,13 @@ export class Heap extends Documented<HeapStats> {
       objects: this.table.size, usedWords: this.used, capacityWords: this.arena.length, maxWords: this.maxWords,
       allocations: this.allocations, collections: this.collections, reclaimedWords: this.reclaimed, movedWords: this.moved,
     };
+  }
+
+  /** Host fields with the lifetime of their owning symbol or arena object.
+   * Both callbacks run inside collection and must not allocate Lisp objects. */
+  attach(owner: Word, edges: () => Iterable<Word>, retire?: () => void) {
+    if (this.metadata.has(owner)) throw Error('duplicate metadata owner');
+    this.metadata.set(owner, { edges, retire });
   }
 
   /** Each registration owns its own lifetime, even if the provider is shared. */
@@ -287,7 +296,7 @@ export class Heap extends Documented<HeapStats> {
     if (this.checking) this.verifyArena();
     const live = new Set<Word>();
     const mark = (w: Word) => {
-      if (isHandle(w)) live.add(w);
+      if (isHandle(w) || this.metadata.has(w)) live.add(w);
     };
     for (const source of this.sources) for (const w of source()) {
       if (this.checking) this.kind(w);
@@ -295,8 +304,12 @@ export class Heap extends Documented<HeapStats> {
     }
     for (const w of argumentsInFlight) mark(w);
 
-    // Set iteration visits handles appended during the scan, each exactly once.
+    // One work list traces paths crossing between host metadata and the arena.
+    // Unrooted cycles never enter the set, regardless of their representation.
     for (const w of live) {
+      const side = this.metadata.get(w);
+      if (side) for (const field of side.edges()) mark(field);
+      if (!isHandle(w)) continue;
       const entry = this.entry(w);
       const first = layouts[entry.kind].firstStrong;
       if (first !== undefined) {
@@ -315,7 +328,7 @@ export class Heap extends Documented<HeapStats> {
       const { kind, offset, length } = entry;
       if (kind === 'weak') {
         const target = this.arena[offset + 1];
-        if (isHandle(target) && !live.has(target)) this.arena[offset + 1] = 1n;
+        if ((isHandle(target) || this.metadata.has(target)) && !live.has(target)) this.arena[offset + 1] = 1n;
       }
       if (offset !== write) {
         this.arena.copyWithin(write, offset, offset + length + 1);
@@ -323,6 +336,10 @@ export class Heap extends Documented<HeapStats> {
         this.moved += length + 1;
       }
       write += length + 1;
+    }
+    for (const [word, side] of this.metadata) if (!live.has(word)) {
+      this.metadata.delete(word);
+      side.retire?.();
     }
     this.reclaimed += this.used - write;
     this.used = write;

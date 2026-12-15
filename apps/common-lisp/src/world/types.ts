@@ -12,6 +12,7 @@ export class Types {
 
   constructor(world: World) {
     this.world = world;
+    world.heap.roots(() => this.names());
     const group = (parent: string, ...children: string[]) => {
       const base = world.cl(parent);
       for (const child of children) {
@@ -49,6 +50,13 @@ export class Types {
     group('PARSE-ERROR', 'READER-ERROR');
     group('ARITHMETIC-ERROR', 'DIVISION-BY-ZERO', 'FLOATING-POINT-INEXACT',
       'FLOATING-POINT-INVALID-OPERATION', 'FLOATING-POINT-OVERFLOW', 'FLOATING-POINT-UNDERFLOW');
+  }
+
+  private *names() {
+    for (const [name, bases] of this.parents) {
+      yield name;
+      yield* bases;
+    }
   }
 
   define(name: Word, parents: Word[]): void {

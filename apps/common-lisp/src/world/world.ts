@@ -9,12 +9,10 @@ import { Readtable } from './readtable.ts';
 export class Cell {
   private content?: Word;
   private revision = 0;
-  private readonly live: Set<Cell>;
   private readonly label: string;
   readonly constant: boolean;
-  constructor(label: string, live: Set<Cell>, constant?: Word) {
+  constructor(label: string, constant?: Word) {
     this.label = label;
-    this.live = live;
     this.constant = constant !== undefined;
     this.content = constant; // only self-valued symbols are constants
   }
@@ -27,14 +25,12 @@ export class Cell {
   set(word: Word): this {
     if (this.constant) throw Error('cannot set constant ' + this.label);
     this.content = word;
-    this.live.add(this);
     this.revision++;
     return this;
   }
   clear(): this {
     if (this.constant) throw Error('cannot clear constant ' + this.label);
     this.content = undefined;
-    this.live.delete(this);
     this.revision++;
     return this;
   }
@@ -51,12 +47,11 @@ export class LispSymbol {
   /** Present on the internal function identity for (SETF accessor). */
   accessor?: Word;
   private writer?: Word;
-  private readonly live: Set<Cell>;
   private definitions?: Map<string, Cell>;
   private definition(kind: string) {
     const defs = this.definitions ??= new Map();
     let cell = defs.get(kind);
-    if (!cell) defs.set(kind, cell = new Cell(kind + ' ' + this.name, this.live));
+    if (!cell) defs.set(kind, cell = new Cell(kind + ' ' + this.name));
     return cell;
   }
   get plist() { return this.definition('property list'); }
@@ -66,12 +61,20 @@ export class LispSymbol {
   get setfExpander() { return this.definition('place expander'); }
   /** @internal */
   setter(create: () => Word) { return this.writer ??= create(); }
-  constructor(name: string, word: Word, live: Set<Cell>, constant: boolean) {
+  /** Definitions are edges from a symbol. They cannot keep their own
+   * otherwise unreachable owner alive via a recursive value. */
+  *references() {
+    if (this.value.bound) yield this.value.get();
+    if (this.function.bound) yield this.function.get();
+    if (this.writer !== undefined) yield this.writer;
+    if (this.accessor !== undefined) yield this.accessor;
+    if (this.definitions) for (const cell of this.definitions.values()) if (cell.bound) yield cell.get();
+  }
+  constructor(name: string, word: Word, constant: boolean) {
     this.name = name;
     this.word = word;
-    this.live = live;
-    this.value = new Cell('variable ' + name, live, constant ? word : undefined);
-    this.function = new Cell('function ' + name, live);
+    this.value = new Cell('variable ' + name, constant ? word : undefined);
+    this.function = new Cell('function ' + name);
   }
 }
 
@@ -100,6 +103,8 @@ export class LispPackage extends Documented {
     return { name: this.name, nicknames: [...this.nicknames], uses: [...this.uses].map(p => p.name),
       present: [...this.present.keys()], external: [...this.external], shadows: [...this.shadows] };
   }
+  /** @internal */
+  roots() { return this.present.values(); }
   private conflict(name: string): never { throw Error('name conflict in ' + this.name + ' for ' + name); }
   private inherited(name: string): Word | undefined {
     let result: Word | undefined;
@@ -210,7 +215,6 @@ export class World extends Documented {
   private readonly view = new Collection('unknown package', this.canonical, p => p.name);
   private readonly aliases = new Map<string, LispPackage>();
   private readonly symbols = new Map<Word, LispSymbol>();
-  private readonly live = new Set<Cell>();
   private readonly standard: LispPackage;
   private readonly keywords: LispPackage;
 
@@ -223,15 +227,17 @@ export class World extends Documented {
     for (const name of standardNames) {
       const word = name === 'NIL' ? this.nil : name === 'T' ? this.t : undefined;
       if (word !== undefined) {
-        this.symbols.set(word, new LispSymbol(name, word, this.live, true));
+        const symbol = new LispSymbol(name, word, true);
+        this.symbols.set(word, symbol);
+        heap.roots(() => symbol.references());
         this.standard.import(word);
       }
       this.standard.export(this.standard.intern(name));
     }
     this.current = this.makePackage('COMMON-LISP-USER', 'CL-USER').use(this.standard);
     this.types = new Types(this);
-    const live = this.live;
-    heap.roots(function* () { for (const cell of live) yield cell.get(); });
+    const packages = this.canonical;
+    heap.roots(function* () { for (const pkg of packages.values()) yield* pkg.roots(); });
     this.doc({ summary: 'One live Lisp namespace with independent value and function definitions.' });
   }
   /** Count actual symbol records. The identifier counter includes retired names. */
@@ -253,8 +259,9 @@ export class World extends Documented {
   private fresh(name: string, keyword: boolean) {
     const word = nextSymbol;
     nextSymbol += 4n;
-    const symbol = new LispSymbol(name, word, this.live, keyword);
+    const symbol = new LispSymbol(name, word, keyword);
     this.symbols.set(word, symbol);
+    this.heap.attach(word, () => symbol.references(), () => { this.symbols.delete(word); });
     return symbol;
   }
   symbol(word: Word) {

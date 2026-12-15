@@ -1,7 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { World } from './world.ts';
 import type { Word } from './heap.ts';
-import type { Occurrence as Form } from './reader.ts';
+import { retainGenerated, type Occurrence as Form } from './reader.ts';
 import type { Binding, Context, CoreProgram, Expr, Init, Lambda, Params } from './core.ts';
 import { Expansion } from './expand.ts';
 import type { ExpansionContext } from './expand.ts';
@@ -403,7 +403,7 @@ export function compiler(world: World, syntax: Form, context?: ExpansionContext)
     .node('syntax', () => syntax)
     .node('resolved', ['syntax'], form => context ? resolve(world, form, context) :
       world.heap.scope(keep => resolve(world, form, {
-        expansion: new Expansion(new Syntax(world, keep)), env: new Environment(),
+        expansion: new Expansion(new Syntax(world, w => retainGenerated(form, keep(w)))), env: new Environment(),
       })))
     .node('core', ['resolved'], analyze);
   const stages = graph.stages();

@@ -70,6 +70,20 @@ function deliver(f: Frame, packet: Packet, context: Context) {
   else if (context === 'one') f.stack.push([packet[0] ?? 1n]);
 }
 
+/** Names are host metadata. They remain observable in live code even when
+ * that code has no literal reference to a particular uninterned name. */
+function* names(program: Bytecode): Iterable<Word> {
+  for (const binding of program.bindings) yield binding.name;
+  for (const code of program.functions) {
+    if (code.name !== undefined) yield code.name;
+    if (code.keys) for (const param of code.keys) yield param.keyword;
+    for (const op of code.instructions) {
+      if ('name' in op) yield op.name;
+      if (op.op === 'set' && typeof op.target === 'bigint') yield op.target;
+    }
+  }
+}
+
 type Unit = { program: Bytecode; executable?: Executable };
 
 /** A code pool is a traced vector. Its handle identifies non-traced host metadata. */
@@ -155,7 +169,10 @@ export class Machine {
   }
   private *roots() {
     for (const frame of this.frames) yield* roots(frame);
-    for (const entry of this.dynamic) if (entry.value !== undefined) yield entry.value;
+    for (const entry of this.dynamic) {
+      yield entry.name;
+      if (entry.value !== undefined) yield entry.value;
+    }
   }
   /** Detach only printable values. Keep binding identities for shadowed names. */
   framesAtStop(show: (word: Word) => string) {
@@ -509,6 +526,7 @@ export class Machine {
     const { heap } = this.world;
     return this.drive(() => {
       const pool = heap.allocate('vector', program.literals);
+      heap.attach(pool, () => names(program));
       const entry = heap.allocate('closure', [0n, pool]);
       const unit: Unit = { program };
       this.programs.set(pool, unit);

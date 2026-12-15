@@ -3,6 +3,17 @@
 import assert from 'node:assert/strict';
 import { Heap, Session, World, bytecodeCompiler, printer, reader } from '@go-go-golems/ctk-common-lisp';
 
+// Count trace callbacks, not milliseconds. Every edge provider still runs.
+class ObservedHeap extends Heap {
+  scanned = 0;
+  attach(owner, edges, retire) {
+    super.attach(owner, () => {
+      this.scanned++;
+      return edges();
+    }, retire);
+  }
+}
+
 const programs = {
   direct: i => '(1+ ' + i + ')',
   generated: i => '(add-one ' + i + ')',
@@ -23,14 +34,14 @@ function sample(s) {
   h.collect();
   h.verify();
   const { programs, primitives, heap: { objects, usedWords, allocations } } = s.describe();
-  return { ...s.world.describe(), programs, primitives, objects, usedWords, allocations };
+  return { ...s.world.describe(), scanned: h.scanned, collections: h.describe().collections, programs, primitives, objects, usedWords, allocations };
 }
 function delta(a, b) {
   return Object.fromEntries(Object.keys(a).map(k => [k, b[k] - a[k]]));
 }
 for (const stress of [false, true]) {
   for (const [name, program] of Object.entries(programs)) {
-    const s = new Session(new World(new Heap({ verify: true, stress })));
+    const s = new Session(new World(new ObservedHeap({ verify: true, stress })));
     const output = printer(s.world);
     const run = source => s.evaluate(source, 'series.lisp').map(w => output.print(w));
     run(`(defvar *clean* 0) (defvar *calls* 0)
@@ -55,6 +66,10 @@ for (const stress of [false, true]) {
     }
     const a = round(), b = round(), c = round();
     console.log('SERIES', JSON.stringify({ name, stress, inputs, warm: a, first: delta(a, b), second: delta(b, c) }));
+    for (const difference of [delta(a, b), delta(b, c)]) {
+      for (const key of ['symbols', 'withoutHome', 'packages', 'programs', 'primitives', 'objects', 'usedWords'])
+        assert.equal(difference[key], 0, name + ' retains ' + key);
+    }
     s.close();
   }
 

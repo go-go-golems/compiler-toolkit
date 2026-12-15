@@ -18,7 +18,7 @@ export class Syntax {
   call(name: string, ...args: Word[]) { return this.list(this.world.cl(name), ...args); }
   internal(name: string, ...args: Word[]) { return this.list(this.world.package('CTK').intern(name), ...args); }
   quote(value: Word) { return this.call('QUOTE', value); }
-  fresh(prefix = 'TEMP') { return this.world.uninterned(prefix); }
+  fresh(prefix = 'TEMP') { return this.keep(this.world.uninterned(prefix)); }
   items(value: Word) { return unpack(this.world, value); }
   name(value: Word) {
     if (this.world.heap.kind(value) !== 'symbol') return;

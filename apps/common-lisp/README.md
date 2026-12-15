@@ -362,6 +362,11 @@ old.release();
 also accepts nicknames. Strings passed to package operations preserve case. The 978 standard
 external names in [names.ts](src/world/names.ts) establish symbol identities independently
 of available definitions. Use `cell.bound` to distinguish the unbound state from NIL and
-`cell.version` to track redefinition. Symbol metadata currently has world lifetime. Heap
-words held in host variables need a registered root across allocation. See [the ownership
+`cell.version` to track redefinition. Every present package entry owns its symbol, even after
+removal from the home package. Uninterned names, their definitions and their property lists
+are collectible, including cycles. Use `world.retain(word)` across allocation when a host
+variable is the only owner of a symbol or heap object. Release it when finished. A low-level
+compiler graph borrows the reader's occurrence and generated values. Keep its reader open
+until the last stage is consumed. Construct symbols through `World` and cells through their
+symbols. See [the ownership
 guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).

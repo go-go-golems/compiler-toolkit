@@ -145,3 +145,60 @@ The runner now derives the type of every tuple slot from its signature. The test
 ### Technical details
 
 - The focused `--here` request exercised Linux x64. Arm64 and the dependent application suites remain with the coordinated checkpoint.
+
+## Step 3: Remove the Common Lisp process protocol and exercise both fixnum limits
+
+The closed compiler returns an i32 count followed by a fixed set of i64 words. The original test reconstructed the words and explicitly sign-extended every result, including the count. The revised test obtains the exported function's declared types from Mid and passes the runner's typed packet directly to the same decoder used by Mid and WebAssembly.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Exercise one native process per compiled fixture and remove local process management from the Lisp tests.
+
+**Inferred user intent** — Test the shared abstraction through real applications and preserve each application's decoding responsibilities.
+
+**Previous commit** — `2afd7bc` — “feat(run): preserve signed i64 values in typed native scalar packets”.
+
+### What I did
+
+- Removed the temporary shared object, hand-written hex protocol, batch commands and result decoding from `apps/common-lisp/test/source.test.ts`. Each of four compiled programs now invokes Mid, WebAssembly and the native runner on the same encoded arguments. A finally block closes the native instance.
+- Extended the existing empty-heap multiple-value case to return the two signed 63-bit fixnum limits. Their tagged i64 words are −2^63 and 2^63 − 2. The earlier i32 result conversion would have lost the upper bits of both.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --suites test/packages/run,typecheck/packages/run,typecheck/apps/elixir,typecheck/apps/js,typecheck/apps/common-lisp,test/apps/common-lisp --no-supersede` through tmux.
+
+### Why
+
+- The emitted function signature is available in the module. Recomputing the result capacity or the number of special bindings in the test would duplicate layout decisions made by the compiler.
+
+### What worked
+
+- Local x64 request `r1` on `f7f4990d2be15594` passed all 42 requested items. The runner passed 12 tests per mode and Common Lisp passed 228 per mode. The four typechecks for run, Common Lisp, Elixir and JS passed. See `sources/scalar-closed.txt`.
+- Job `fcacdc-j3` recorded 29 passing source tests per mode. File durations were 1534.429003 and 2415.369643 ms. Each mode included four independent three-engine fixtures and three repeated calls per fixture.
+
+### What didn't work
+
+- No failures in this step. The narrow gate does not provide arm64 evidence or a complete JS application verdict.
+
+### What I learned
+
+- The direct signed i64 probes and the Common Lisp probes serve separate purposes. The latter show that a mixed count, values and specials packet reaches the original decoder with the right JS representations.
+
+### What was tricky to build
+
+- The public export name can differ from the internal function name. Its numerical index includes imported functions. Mid's `funcTypes` resolves that index space directly.
+
+### What warrants a second pair of eyes
+
+- The native path intentionally observes scalar results. Decoding a heap pointer into a user-visible Lisp aggregate would require memory visibility and a lifetime agreement beyond this scalar protocol.
+
+### What should be done in the future
+
+- The coordinator owns cross-host qualification, the new live compiler client and the project report.
+
+### Code review instructions
+
+- Compare the four fixture loops with `apps/common-lisp/src/index.ts`, especially `emit` and `observe`. The decoder is unchanged.
+
+### Technical details
+
+- No extra native runner or protocol remains in the migrated test. Session-level native code should use the same `close` contract when executable metadata becomes unreachable.

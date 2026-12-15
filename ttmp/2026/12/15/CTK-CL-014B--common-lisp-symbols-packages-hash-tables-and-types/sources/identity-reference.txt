@@ -1,0 +1,5 @@
+#gate node_modules ready
+#gate cl/identity: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/01-reference.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/a71eb6-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:07:48.124Z
+#gate enforced: 358 of the tree's 7772 files (its declared inputs), traced
+{"reference":["(NIL T T NIL)","(NIL T T T)","(T T T T NIL NIL NIL)","(T :INHERITED)","(6 EQUALP 2 0.5)","(5 37 :ABSENT)","(T T)","(NIL T)","(NIL T)","(T T)","(T NIL)","(T T)"]}

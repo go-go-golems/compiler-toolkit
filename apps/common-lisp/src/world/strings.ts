@@ -1,4 +1,5 @@
-import { rowMajorRef, rowMajorSet } from './arrays.ts';
+import { arrayDimension, isStringElement, makeArray, rowMajorRef, rowMajorSet } from './arrays.ts';
+import { fault } from './faults.ts';
 import { isString, stringLength } from './array-text.ts';
 import { comparison } from '../text-forms.ts';
 import type { Word } from './heap.ts';
@@ -93,7 +94,11 @@ export function installStrings(world: World, { one, test, text }: Registration):
   const initial = key('INITIAL-ELEMENT'), elementType = key('ELEMENT-TYPE');
   one('MAKE-STRING', [1], args => {
     const options = parseKeywords(world, args, 1, [initial, elementType]);
-    // All supported element declarations share the character layout.
+    const kind = world.types.arrayElement(options.get(elementType) ?? world.cl('CHARACTER'));
+    if (!isStringElement(kind)) fault('expected a string element type');
+    if (kind === 'NIL') return makeArray(world, [arrayDimension(world, args[0])], kind, {
+      initialElement: options.get(initial),
+    });
     return h.makeString(Number(h.integerValue(args[0])), options.get(initial) ?? h.character('\0'));
   });
 

@@ -1,11 +1,11 @@
-import { arrayInfo, rowMajorRef } from './arrays.ts';
+import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import type { Heap, Word } from './heap.ts';
 
 /** A Lisp string can be displaced, adjustable or shorter than its capacity.
  * Internal text buffers still use Heap.text directly. */
 export function stringLength(h: Heap, value: Word): number | undefined {
   const info = arrayInfo(h, value);
-  if (info?.element === 'CHARACTER' && info.dimensions.length === 1)
+  if (info?.dimensions.length === 1 && isStringElement(info.element))
     return info.fillPointer ?? info.totalSize;
 }
 

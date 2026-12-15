@@ -1,5 +1,5 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
-import { arrayDimensionLimit, arrayInfo, rowMajorRef } from './arrays.ts'
+import { arrayDimensionLimit, arrayInfo, isStringElement, rowMajorRef } from './arrays.ts'
 import { text } from './array-text.ts'
 import type { Word } from './heap.ts'
 import type { World } from './world.ts'
@@ -156,7 +156,7 @@ export class Printer extends Documented {
         case 'vector': case 'string': case 'bit-vector': case 'array': {
           const info = arrayInfo(heap, item)!, rank = info.dimensions.length
           const length = info.fillPointer ?? info.totalSize
-          if (rank === 1 && info.element === 'CHARACTER') {
+          if (rank === 1 && isStringElement(info.element) && (!length || info.element !== 'NIL')) {
             const s = text(heap, item)
             output.push(mode === 'aesthetic' ? s : '"' + s.replace(/["\\]/g, c => '\\' + c) + '"')
           } else if (rank === 1 && info.element === 'BIT') {

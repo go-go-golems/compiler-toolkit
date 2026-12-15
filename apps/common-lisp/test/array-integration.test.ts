@@ -80,7 +80,7 @@ test('element upgrading, wildcard rank and physical dimensions agree across pred
       ['(NIL BIT T BIT NIL CHARACTER BIT T T)']],
     [`(let ((v (make-array 0 :element-type nil)))
          (values (typep v '(simple-array nil (0))) (typep v 'simple-vector) (array-element-type v)
-                 (stringp v) (bit-vector-p v) (equal v "")))`, ['T', 'NIL', 'NIL', 'NIL', 'NIL', 'NIL']],
+                 (stringp v) (bit-vector-p v) (equal v "")))`, ['T', 'NIL', 'NIL', 'T', 'NIL', 'T']],
     [`(values (typep #0A42 '(array t ())) (typep #0A42 '(array * 0))
               (typep #0A42 'vector) (typep #1A(A B) '(simple-vector 2)))`, ['T', 'T', 'NIL', 'T']]);
 });
@@ -163,4 +163,18 @@ test('the bit array operations cover all Boolean inputs and write full logical s
     [`(let ((m (make-array '(2 2) :element-type 'bit :initial-contents '(#*01 #*10)))
             (x (make-array nil :element-type 'bit :initial-element 0)))
          (values (bit-not m) (eq x (bit-not x t)) (sbit x)))`, ['#2A((1 0) (0 1))', 'T', '1']]);
+});
+
+test('the empty element type permits empty strings without introducing a readable NIL element', () => {
+  check([`(let* ((s (make-string 0 :element-type nil))
+                  (v (make-array 5 :element-type nil :fill-pointer 0))
+                  (sym (make-symbol s)))
+             (values (array-element-type s) (stringp v) (simple-string-p s)
+                     (typep s 'base-string) (string= s "") (string-equal v "")
+                     (eq v (string v)) (symbol-name sym) (string-upcase s)
+                     (eq (intern s) (intern "")) (equal (copy-seq s) "")))`,
+    ['NIL', 'T', 'T', 'NIL', 'T', 'T', 'T', '""', '""', 'T', 'T']],
+    [`(let ((s (make-array 2 :element-type nil)))
+        (values (stringp s) (length s)
+                (handler-case (char s 0) (error () :unreadable))))`, ['T', '2', ':UNREADABLE']]);
 });

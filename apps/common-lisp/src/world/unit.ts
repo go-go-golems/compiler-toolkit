@@ -1,0 +1,177 @@
+import { Documented } from '@go-go-golems/compiler-toolkit';
+import { verifyCore } from './analyze.ts';
+import type { CoreProgram } from './core.ts';
+import type { FloatFormat, Word } from './heap.ts';
+import type { World } from './world.ts';
+
+type Slot = number;
+type Literal =
+  | { kind: 'integer'; value: bigint }
+  | { kind: 'float'; value: number; format: FloatFormat }
+  | { kind: 'ratio'; numerator: bigint; denominator: bigint }
+  | { kind: 'component'; ratio: Slot; index: number }
+  | { kind: 'complex'; real: Slot; imag: Slot }
+  | { kind: 'character' | 'string' | 'bit-vector'; value: string }
+  | { kind: 'symbol'; name: string; home?: string }
+  | { kind: 'setter'; accessor: Slot }
+  | { kind: 'pair' | 'vector'; fields: Slot[] };
+
+// Core is a tree of plain data. Every bigint leaf is a Lisp Word, including
+// global SET targets, names and lambda-list keywords. Binding IDs are numbers.
+// Inside a file, bigint leaves encode slot indices instead of live Words.
+function relocate(core: CoreProgram, word: (value: bigint) => bigint): CoreProgram {
+  function copy(x: unknown): unknown {
+    if (typeof x === 'bigint') return word(x);
+    if (Array.isArray(x)) return x.map(copy);
+    if (x && typeof x === 'object')
+      return Object.fromEntries(Object.entries(x).map(([key, value]) => [key, copy(value)]));
+    return x;
+  }
+  return copy(core) as CoreProgram;
+}
+
+export class UnitBuilder {
+  private readonly world: World;
+  private readonly file: string;
+  private readonly ids = new Map<Word, Slot>();
+  private readonly units: CoreProgram[] = [];
+  private readonly literals: Literal[] = [];
+
+  constructor(world: World, file: string) {
+    this.world = world;
+    this.file = file;
+  }
+
+  /** Snapshot while the caller still owns the source roots. The first encounter
+   * of an object fixes its contents and identity for the entire file. */
+  add(core: CoreProgram): void {
+    verifyCore(core);
+    const pending: Word[] = [];
+    const ref = (word: Word): Slot => {
+      const known = this.ids.get(word);
+      if (known !== undefined) return known;
+      const id = this.ids.size;
+      this.ids.set(word, id);
+      pending.push(word);
+      return id;
+    };
+    const unit = relocate(core, word => BigInt(ref(word)));
+    // Reserve IDs before following edges. The loop includes newly queued children.
+    for (const word of pending) {
+      const slot = this.ids.get(word)!;
+      this.literals[slot] ??= this.capture(word, slot, ref);
+    }
+    this.units.push(unit);
+  }
+
+  private capture(word: Word, slot: Slot, ref: (w: Word) => Slot): Literal {
+    const h = this.world.heap;
+    const kind = h.kind(word);
+    switch (kind) {
+      case 'fixnum': case 'integer': return { kind: 'integer', value: h.integerValue(word) };
+      case 'float': return { kind, value: h.floatValue(word), format: h.floatFormat(word) };
+      case 'ratio': {
+        const numerator = h.get(word, 0), denominator = h.get(word, 1);
+        // Heap.ratio constructs both integers internally. Project a shared
+        // bignum from its owner even if an earlier unit named the integer first.
+        for (const [index, part] of [numerator, denominator].entries())
+          if (h.kind(part) === 'integer') this.literals[ref(part)] = { kind: 'component', ratio: slot, index };
+        return { kind, numerator: h.integerValue(numerator), denominator: h.integerValue(denominator) };
+      }
+      case 'complex': return { kind, real: ref(h.get(word, 0)), imag: ref(h.get(word, 1)) };
+      case 'character': return { kind, value: h.characterValue(word) };
+      case 'string': return { kind, value: h.text(word) };
+      case 'bit-vector': {
+        let value = '';
+        const length = h.length(word);
+        for (let i = 0; i < length; i++) value += h.get(word, i) ? '1' : '0';
+        return { kind, value };
+      }
+      case 'symbol': {
+        const sym = this.world.symbol(word);
+        return sym.accessor === undefined
+          ? { kind, name: sym.name, home: sym.home?.name }
+          : { kind: 'setter', accessor: ref(sym.accessor) };
+      }
+      case 'pair': case 'vector':
+        return { kind, fields: Array.from({ length: h.length(word) }, (_, i) => ref(h.get(word, i))) };
+      case 'closure': case 'cell': case 'weak': case 'record':
+        throw Error('cannot save ' + kind + ' literal');
+    }
+  }
+
+  finish(): CompiledFile {
+    return new CompiledFile(this.file, this.units.slice(), this.literals.slice());
+  }
+}
+
+type Summary = { file: string; units: number; literals: number };
+
+/** Verified Core templates and a literal graph. No reader, heap or session is retained. */
+export class CompiledFile extends Documented<Summary> {
+  readonly file: string;
+  private readonly units: CoreProgram[];
+  private readonly literals: Literal[];
+
+  constructor(file: string, units: CoreProgram[], literals: Literal[]) {
+    super();
+    this.file = file;
+    this.units = units;
+    this.literals = literals;
+    this.doc(({ params }) => ({ summary: params.file + ' has ' + params.units + ' units and ' + params.literals + ' literal slots.' }));
+  }
+
+  protected settings() { return this.describe(); }
+  describe(): Summary {
+    return { file: this.file, units: this.units.length, literals: this.literals.length };
+  }
+
+  /** Link just before each visit. An earlier unit can establish a package
+   * required by a later one. Retain any escaping values in the target world. */
+  instantiate(world: World, visit: (core: CoreProgram) => void): void {
+    const h = world.heap;
+    const loaded = new Map<Slot, Word>();
+    const pending: { shell: Word; fields: Slot[] }[] = [];
+    const load = (slot: Slot): Word => {
+      const known = loaded.get(slot);
+      if (known !== undefined) return known;
+      const literal = this.literals[slot];
+      let word: Word;
+      switch (literal.kind) {
+        case 'integer': word = h.integer(literal.value); break;
+        case 'ratio': word = h.ratio(literal.numerator, literal.denominator); break;
+        case 'component': word = h.get(load(literal.ratio), literal.index); break;
+        case 'complex': word = h.complex(load(literal.real), load(literal.imag)); break;
+        case 'float': word = h.float(literal.value, literal.format); break;
+        case 'character': word = h.character(literal.value); break;
+        case 'string': word = h.string(literal.value); break;
+        case 'bit-vector': word = h.bits(literal.value); break;
+        case 'symbol':
+          word = literal.home === undefined ? world.uninterned(literal.name) : world.package(literal.home).intern(literal.name);
+          break;
+        case 'setter': word = world.setter(load(literal.accessor)); break;
+        case 'pair': case 'vector':
+          word = h.allocate(literal.kind, Array<Word>(literal.fields.length).fill(world.nil));
+          pending.push({ shell: word, fields: literal.fields });
+          break;
+      }
+      loaded.set(slot, word);
+      return word;
+    };
+
+    const release = h.roots(() => loaded.values());
+    try {
+      for (const unit of this.units) {
+        const core = relocate(unit, slot => load(Number(slot)));
+        while (pending.length) {
+          const { shell, fields } = pending.pop()!;
+          for (let i = 0; i < fields.length; i++) h.set(shell, i, load(fields[i]));
+        }
+        verifyCore(core);
+        visit(core);
+      }
+    } finally {
+      release();
+    }
+  }
+}

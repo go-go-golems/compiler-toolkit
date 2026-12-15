@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compileBytecode } from '../src/world/bytecode.ts';
+import type { CoreProgram } from '../src/world/core.ts';
+import { Heap } from '../src/world/heap.ts';
+import type { Word } from '../src/world/heap.ts';
+import { reader } from '../src/world/reader.ts';
+import { compileForm } from '../src/world/resolve.ts';
+import { UnitBuilder } from '../src/world/unit.ts';
+import { World } from '../src/world/world.ts';
+
+const stress = () => new World(new Heap({ stress: true, verify: true }));
+
+function literal(value: Word): CoreProgram {
+  return { bindings: [], lambdas: [{
+    params: { required: [], optional: [], aux: [], allowOtherKeys: false }, captures: [],
+    body: { tag: 'literal', value, context: 'all', span: { file: 'unit.lisp', start: 0, end: 1 } },
+  }] };
+}
+
+function value(core: CoreProgram): Word {
+  const body = core.lambdas[0].body;
+  assert(body.tag === 'literal');
+  return body.value;
+}
+
+test('a file snapshots aliases and cycles across units, with independent mutable literals per load', () => {
+  const source = stress(), h = source.heap;
+  const builder = new UnitBuilder(source, 'circles.lisp');
+  h.scope(keep => {
+    const text = keep(h.string('a🦉')), bits = keep(h.bits('1001'));
+    const pair = keep(h.cons(text, source.nil));
+    const v = h.allocate('vector', [pair, pair, bits, text, source.nil, source.t, 0n, h.character('🦉')]);
+    h.set(pair, 1, v);
+    const core = literal(v);
+    builder.add(core);
+    core.lambdas.length = 0;
+    h.set(text, 0, h.character('x')).set(v, 0, source.nil);
+    builder.add(literal(pair));
+  });
+  assert.equal(h.collect().objects, 0);
+  const file = builder.finish();
+  file.describe().units = 0;
+  assert.equal(file.describe().units, 2);
+  assert.match(file.help().summary, /circles\.lisp/);
+
+  const first = stress();
+  const handles = new Set<Word>();
+  for (const target of [first, first, stress()]) {
+    const th = target.heap;
+    const roots: Word[] = [];
+    file.instantiate(target, core => {
+      th.collect();
+      const root = value(core);
+      if (!roots.length) {
+        assert(!handles.has(root));
+        handles.add(root);
+        const [p, q, bits, text, nil, t, zero, owl] = Array.from({ length: 8 }, (_, i) => th.get(root, i));
+        assert.equal(p, q);
+        assert.equal(th.get(p, 0), text);
+        assert.equal(th.get(p, 1), root);
+        assert.equal(th.text(text), 'a🦉');
+        assert.equal(th.kind(bits), 'bit-vector');
+        assert.deepEqual([0, 1, 2, 3].map(i => th.get(bits, i)), [2n, 0n, 0n, 2n]);
+        assert.deepEqual([nil, t, zero, owl], [target.nil, target.t, 0n, th.character('🦉')]);
+        th.set(text, 0, owl);
+      } else {
+        assert.equal(root, th.get(roots[0], 0));
+        assert.equal(th.text(th.get(root, 0)), '🦉🦉');
+      }
+      core.lambdas.length = 0;
+      roots.push(root);
+    });
+    assert.equal(roots.length, 2);
+    assert.equal(th.collect().objects, 0);
+  }
+});
+
+test('late package creation, fresh symbols and canonical SETF names link per instantiation', () => {
+  const source = stress(), builder = new UnitBuilder(source, 'names.lisp');
+  const a = source.uninterned('NAME'), b = source.uninterned('NAME');
+  const x = source.makePackage('P').intern('NAME');
+  builder.add(literal(a));
+  builder.add(literal(source.heap.allocate('vector', [
+    a, b, x, source.intern('NAME'), source.keyword('NAME'), source.setter(x), source.setter(a),
+  ])));
+  const file = builder.finish();
+  const target = stress();
+  const names: Word[] = [];
+  assert.throws(() => file.instantiate(target, () => {}), /unknown package/);
+  assert.equal(target.heap.collect().objects, 0);
+  for (let load = 0; load < 2; load++) {
+    let fresh: Word | undefined;
+    file.instantiate(target, core => {
+      const root = value(core);
+      if (fresh === undefined) {
+        fresh = root;
+        names.push(fresh);
+        assert.notEqual(fresh, a);
+        assert.equal(target.symbol(fresh).home, undefined);
+        if (!load) target.makePackage('P');
+        return;
+      }
+      const get = (i: number) => target.heap.get(root, i);
+      assert.equal(get(0), fresh);
+      assert.notEqual(get(1), fresh);
+      assert.equal(target.symbol(get(1)).name, 'NAME');
+      assert.equal(get(2), target.package('P').intern('NAME'));
+      assert.equal(get(3), target.intern('NAME'));
+      assert.equal(get(4), target.keyword('NAME'));
+      assert.equal(get(5), target.setter(get(2)));
+      assert.equal(get(6), target.setter(fresh));
+    });
+  }
+  assert.equal(new Set(names).size, 2);
+});
+
+test('numeric components retain aliases across units even when a bignum precedes its ratio', () => {
+  const source = stress(), h = source.heap;
+  const builder = new UnitBuilder(source, 'numbers.lisp');
+  const n = -(1n << 128n), d = (1n << 127n) + 1n;
+  h.scope(keep => {
+    const ratio = keep(h.ratio(n, d)), num = h.get(ratio, 0), den = h.get(ratio, 1);
+    const exact = keep(h.complex(ratio, den));
+    const single = keep(h.float(-0, 'single')), wide = keep(h.float(Number.MIN_VALUE, 'double'));
+    const floating = keep(h.complex(single, single));
+    builder.add(literal(num));
+    const prefix = builder.finish();
+    builder.add(literal(h.allocate('vector', [exact, ratio, den, floating, single, wide])));
+    const independent = stress();
+    prefix.instantiate(independent, c => assert.equal(independent.heap.integerValue(value(c)), n));
+    assert.equal(prefix.describe().units, 1);
+  });
+  assert.equal(h.collect().objects, 0);
+  const target = stress(), th = target.heap;
+  let numerator: Word | undefined;
+  builder.finish().instantiate(target, core => {
+    const root = value(core);
+    if (numerator === undefined) { numerator = root; return; }
+    const [exact, ratio, den, floating, single, wide] = Array.from({ length: 6 }, (_, i) => th.get(root, i));
+    assert.equal(th.get(exact, 0), ratio);
+    assert.equal(th.get(exact, 1), den);
+    assert.equal(th.get(ratio, 0), numerator);
+    assert.equal(th.get(ratio, 1), den);
+    assert.equal(th.integerValue(numerator), n);
+    assert.equal(th.integerValue(den), d);
+    assert.equal(th.get(floating, 0), single);
+    assert.equal(th.get(floating, 1), single);
+    assert.equal(th.floatFormat(single), 'single');
+    assert.equal(th.floatValue(single), -0);
+    assert.equal(th.floatFormat(wide), 'double');
+    assert.equal(th.floatValue(wide), Number.MIN_VALUE);
+  });
+});
+
+function parse(world: World, source: string) {
+  const input = reader(world, source, 'code.lisp');
+  try { return compileForm(world, input.read()!); }
+  finally { input.close(); }
+}
+
+test('relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets', () => {
+  const source = stress(), builder = new UnitBuilder(source, 'code.lisp');
+  const forms = [
+    '(defparameter *g* :start)',
+    '(defun f (x &optional (y x got) &key ((:amount z) y) &aux (w z)) ' +
+      '(let ((a *g*)) (setq x w *g* a) (if got (lambda () x) (values z a))))',
+    '(block done (tagbody start (go end) end (return-from done (f 10))))',
+    "(catch 'key (unwind-protect (throw 'key (values :a :b)) (setq *g* nil)))",
+    "(multiple-value-bind (a b) (values 1 2) (multiple-value-prog1 (multiple-value-call #'list (values a b)) a))",
+  ];
+  for (const form of forms) builder.add(parse(source, form));
+  const target = stress();
+  let index = 0;
+  builder.finish().instantiate(target, core => {
+    assert.deepEqual(core, parse(target, forms[index++]));
+    compileBytecode(core);
+  });
+  assert.equal(index, forms.length);
+});

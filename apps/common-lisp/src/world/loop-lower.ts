@@ -30,11 +30,20 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
   }
 
   const scopes: Scope[] = [], tests: Word[] = [], storage: Word[] = [];
-  const first = s.fresh('FIRST');
+  const first = s.fresh('FIRST'), backedge: Word[] = [];
   let needsFirst = false;
   function choose(firstValue: Word, laterValue: Word) {
     needsFirst = true;
     return s.call('IF', first, firstValue, laterValue);
+  }
+
+  // Only the first update can cross the jump back to the loop head.
+  // Later updates must stay behind all earlier drivers' tests. Keeping
+  // the first one on the edge eliminates a per-iteration flag for the
+  // common single arithmetic or list driver.
+  function advance(form: Word) {
+    if (!tests.length && !backedge.length) backedge.push(form);
+    else tests.push(choose(nil, form));
   }
 
   // Each group has three layers. Evaluate its operand forms in source
@@ -92,13 +101,13 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
         const type = p.kind === 'variable' ? p.type : undefined;
         const name = p.kind === 'variable' ? p.name : s.fresh('COUNTER');
         bind(name, start ?? initial(type, true), type);
-        const advance = s.call(d.descending ? '-' : '+', name, step);
+        const updated = s.call(d.descending ? '-' : '+', name, step);
         const next = parallel ? s.fresh('NUMBER') : name;
         if (parallel) {
           bindings.push(next);
-          tests.push(set(next, choose(name, advance)));
+          tests.push(set(next, choose(name, updated)));
           publish.push(name, next);
-        } else tests.push(choose(nil, set(name, advance)));
+        } else advance(set(name, updated));
         if (limit !== undefined) {
           const stop = d.descending ? d.exclusive ? '<=' : '<' : d.exclusive ? '>=' : '>';
           tests.push(s.call('IF', s.call(stop, next, limit), done));
@@ -113,7 +122,8 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
         case 'in': case 'on': {
           const tail = input(d.list, 'TAIL');
           const next = d.by === undefined ? s.call('CDR', tail) : s.call('FUNCALL', input(d.by, 'BY'), tail);
-          tests.push(choose(nil, set(tail, next)), s.call('IF', s.call(d.kind === 'in' ? 'ENDP' : 'ATOM', tail), done),
+          advance(set(tail, next));
+          tests.push(s.call('IF', s.call(d.kind === 'in' ? 'ENDP' : 'ATOM', tail), done),
             assign(p, d.kind === 'in' ? s.call('CAR', tail) : tail));
           break;
         }
@@ -218,7 +228,7 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
     }
   });
   if (needsFirst) { storage.push(s.list(first, t)); actions.push(set(first, nil)); }
-  const body = s.call('TAGBODY', ...plan.initially, top, ...tests, ...actions, s.call('GO', top), end, ...plan.finally);
+  const body = s.call('TAGBODY', ...plan.initially, top, ...tests, ...actions, ...backedge, s.call('GO', top), end, ...plan.finally);
   if (plan.simple) return block(body);
   // A named block is the only early destination. LOOP-FINISH jumps to
   // normal finalization and is shadowed by a nested extended LOOP.

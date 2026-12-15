@@ -80,3 +80,55 @@ Read `scripts/30-format.mjs` and `sources/30-reference.txt`. Install `gate/57-fo
 ### Technical details
 
 The directive grammar comes from [CLHS formatted output](https://www.lispworks.com/documentation/HyperSpec/Body/22_c.htm). [Iteration](https://www.lispworks.com/documentation/HyperSpec/Body/22_cgd.htm) defines the four sources of arguments. [Escape upward](https://www.lispworks.com/documentation/HyperSpec/Body/22_cib.htm) defines the scope of each exit. [Named callbacks](https://www.lispworks.com/documentation/HyperSpec/Body/22_ced.htm) receive the stream, object, colon flag, at sign flag and parameters.
+
+## Step 2 — Compile the plan and implement numeric fields
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Preserve every control parameter and test field rendering independently of stream construction.
+
+**Inferred user intent** Give a contributor an inspectable plan with deterministic tests before adding I/O.
+
+**Commits** `6a28aea` recorded the reference. `a8f31cc` introduced the plan, graph and grammar tests.
+
+### What I did
+
+Built `formatCompiler(control)` over the toolkit's existing graph. The control, tokens and plan stages separate source, parameter scanning and matched clauses. Added exact rational scaling for fixed-width fields and candidate rounding with `real.ts::roundTo` for free output. Added cardinal, ordinal, Roman and grouped integer text.
+
+### Why
+
+An explicit stack matches delimiters once and keeps nested iteration bodies reusable. Input offsets follow the reader's UTF-16 convention. Character parameters consume a Unicode scalar. Decimal rounding on the exact numerator and denominator avoids additional binary rounding from multiplying a Number by a decimal power.
+
+### What worked
+
+`npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/format` passed on `9c16ec66501fd83f`, job `c3ab88-j2`, for the plan. The extended request passed at `00126fb0ab50e6d8`, job `b73cc5-j2`. All four tests passed, including a graph extension that counts directives, diagnostics at mismatched delimiters, half-even rounding, subnormals, signed zero and the largest finite single and double floats.
+
+### What didn't work
+
+Automatic permission review of the first tmux launch for the numeric request timed out before submission. It reported `The automatic permission approval review did not finish before its deadline.` The permitted retry ran successfully. No verdict was counted for the unsubmitted request.
+
+### What I learned
+
+An omitted parameter differs from a supplied parameter with value zero. Directive V also has to consume an argument before a later # parameter observes the number remaining. Both are instructions in the plan. Graph inspection consumes none.
+
+### What was tricky to build
+
+Shortest decimal output tests increasing numbers of significant digits, up to the round-trip bound ceil(1 + p log10 2) for p binary digits. At each step it compares the rounded decimal fraction with the initial source precision. Signed zero is handled separately. Explicitly rounded fields retain exact rational input.
+
+### What warrants a second pair of eyes
+
+Check exponent carry at powers of ten, grouped radix notation on negative bignums, and logical blocks containing literal prefixes.
+
+### What should be done in the future
+
+Bind plan execution to argument cursors and live streams. Run the comparison on the integrated runtime and record every discrepancy.
+
+### Code review instructions
+
+Start at `format-plan.ts::formatCompiler` and `format-numbers.ts::realField`, then inspect `test/format-plan.test.ts` and `test/format-numbers.test.ts`.
+
+### Technical details
+
+For `~,2F` the implementation computes the quotient and remainder of the magnitude times 100 divided by its exact denominator. Twice the remainder determines direction and ties select the even candidate. See [CLHS fixed fields](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm), [exponential fields](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) and [general fields](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccc.htm).

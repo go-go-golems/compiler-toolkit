@@ -1,3 +1,4 @@
+import "../../../../../../apps/common-lisp/test/format-numbers.test.ts";
 import "../../../../../../apps/common-lisp/test/format-plan.test.ts";
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

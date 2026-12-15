@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { integerField, realField } from '../src/world/format-numbers.ts';
+
+test('decimal scale, width, round-to-even, exponent carry and signed zero preserve the real domain', () => {
+  const fixed = (value: number, ...p: bigint[]) => realField({ value, format: 'double' }, 'F', p, false, false, 'single');
+  assert.equal(fixed(0.125, 3n, 2n), '.12');
+  assert.equal(fixed(-0), '-0.0');
+  assert.equal(fixed(123.25, 9n, 3n, -1n), '   12.325');
+  assert.equal(realField([99999n, 10000n], 'E', [undefined, 2n], false, true, 'single'), '+1.00e+1');
+  assert.equal(realField([7n, 8n], 'F', [undefined, 2n], false, false, 'single'), '0.88');
+  assert.equal(realField([7n, 8n], '$', [2n, 3n, 9n, '*'], true, true, 'single'), '+**000.88');
+  assert.equal(integerField(-1000000000000000000n, 'R', [], true, false), 'negative one quintillionth');
+  assert.throws(() => integerField(2n, 'D', [1n << 100n], false, false), /string length limit/);
+});
+
+test('decimal output round-trips across binary powers, including subnormals and endpoints', () => {
+  for (const format of ['single', 'double'] as const) {
+    const single = format === 'single';
+    const values = [0, -0, 1, -1, 0.1, 1 / 3, -3.14159, 1e-4, 1e8, 2 ** (single ? -149 : -1074),
+      2 ** (single ? -126 : -1022), single ? (2 - 2 ** -23) * 2 ** 127 : Number.MAX_VALUE];
+    for (const input of values) for (const code of ['E', 'F']) {
+      const value = single ? Math.fround(input) : input;
+      const result = realField({ value, format }, code, [], false, false, format);
+      assert.equal(single ? Math.fround(Number(result)) : Number(result), value, result);
+    }
+  }
+});

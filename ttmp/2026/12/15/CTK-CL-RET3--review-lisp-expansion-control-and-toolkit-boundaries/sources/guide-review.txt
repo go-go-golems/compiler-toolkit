@@ -1,0 +1,7 @@
+Review before implementing RET3
+
+1. CL-013 repeated execution keeps one pool but did not exercise successive macro compilations. Add the distinct population and allocation columns.
+2. Clarify the borrowed results of low-level compilation. A stage graph may hold a TypeScript object without protecting embedded Lisp words. Include a collection before materializing a dependent stage.
+3. Use StageGraph.runs and test an unchanged producer vs explicit invalidation. The counters already exist in toolkit/src/stages.ts.
+4. Check how a name with no home package can still be present through a second import. The owner is the package's present set.
+5. Record gate order, workbench provisioning and reference populations based on the final CL-013 verdicts.

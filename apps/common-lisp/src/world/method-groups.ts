@@ -1,7 +1,7 @@
 import { equal } from './equality.ts';
 import { splitBody } from './environment.ts';
 import { fault } from './faults.ts';
-import { agreement, type Method } from './generic-dispatch.ts';
+import { sameSpecializers, type Method } from './generic-dispatch.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import { spine } from './list.ts';
@@ -85,7 +85,7 @@ export function groupMethods(s: Syntax, machine: Machine, methods: Method[], des
     const group = groups.find(g => g.patterns.some(match => match(method.qualifiers)));
     if (!group) fault('invalid method qualifiers for this combination', 'ERROR');
     const last = group.members[group.members.length - 1];
-    if (last && agreement(w, last, last.qualifiers, method.specializers))
+    if (last && sameSpecializers(w, last.specializers, method.specializers))
       fault('ambiguous order for equally specific methods in one group', 'ERROR');
     group.members.push(method);
   }

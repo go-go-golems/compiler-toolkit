@@ -16,13 +16,14 @@ import type { World } from './world.ts';
 
 type SystemMethod = {
   optional?: number; rest?: boolean; keys?: Word[]; allowOtherKeys?: boolean; captures?: Word[];
+  initargs?: boolean;
 };
 export interface MethodTable {
   builtin(name: Word, specializers: Word[], body: (args: Word[]) => Word[], options?: SystemMethod): Word;
   remove(method: Word): void;
   keywords(name: Word, required: Word[]): Set<Word> | undefined;
   call(name: Word, args: Word[]): Word[];
-  overridden(name: Word, args: Word[], defaultMethod: Word): boolean;
+  overridden(name: Word, args: Word[], defaults: Word | readonly Word[]): boolean;
 }
 
 function* edges(g: Generic) {
@@ -135,7 +136,8 @@ export class Generics implements MethodTable {
       const g = this.ensure(name, true);
       keep(g.fn);
       const signature = { required: specializers.length, optional, rest, keys, allowOtherKeys };
-      const m = this.create({ body, captures, signature, qualifiers: [], specializers: specializers.map(cls => ({ cls })) });
+      const m = this.create({ body, captures, signature, initargs: options.initargs,
+        qualifiers: [], specializers: specializers.map(cls => ({ cls })) });
       this.add(g, m);
       return m.object;
     });
@@ -160,11 +162,12 @@ export class Generics implements MethodTable {
 
   /** Avoid running the default printer or literal externalizer twice.
    * Additional around/before/after methods count as overrides as well. */
-  overridden(name: Word, args: Word[], defaultMethod: Word) {
+  overridden(name: Word, args: Word[], defaults: Word | readonly Word[]) {
     const g = this.functions.get(this.machine.fn(name));
     if (!g) return true;
-    if (g.methods.length === 1 && g.methods[0].object === defaultMethod) return false;
-    return this.lookup.select(g, args).methods.some(m => m.object !== defaultMethod);
+    const other = (m: Method) => typeof defaults === 'bigint' ? m.object !== defaults : !defaults.includes(m.object);
+    if (!g.methods.some(other)) return false;
+    return this.lookup.select(g, args).methods.some(other);
   }
 
   private dispatch(g: Generic, args: Word[]) {

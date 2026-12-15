@@ -23,7 +23,7 @@ export function installClassNames(w: World, m: Machine, generics: MethodTable) {
     if (!shape || shape.identity !== cls || shape.shape !== 'record') fault('expected a structure definition', 'ERROR');
     const data = shape.fields.map(() => w.nil);
     return [w.heap.allocate('record', [shape.name, cls, ...data])];
-  }, { rest: true });
+  }, { rest: true, initargs: true });
   m.define('CLASS-OF', 1, ([value]) => [types.classOf(value)]);
   generics.builtin(w.cl('CLASS-NAME'), [meta], ([cls]) => {
     const name = types.className(cls);

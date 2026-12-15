@@ -241,3 +241,59 @@ Read `scripts/21-reference.lisp`, `scripts/21-long.mjs`, `scripts/32-vm.mjs` and
 ### Technical details
 
 Link the coverage ticket's `74-inventory.ts` and this ticket's `42-long.ts` together for the supplementary run. The normal focused run needs only `42-methods.ts`. The shared driver timeout matches the Gate command, and each reference observation uses the CL-004 per-case limit.
+
+## Step 5. Execute standard auxiliary methods on the VM stack
+
+A primary-only recursive program already survived 16,384 steps. Giving it both before and after methods exposed a host recursion bug. The result of the primary call had to stay live during the after methods. The previous implementation saved it in a recursive host call. A shared compiled Lisp function now owns that control flow.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Measure a genuine failure mode for callable method combinations, keep collector ownership precise, and check the seam with class initialization and printing.
+
+**Inferred user intent** A method's behavior should remain usable in deep recursion and under redefinition.
+
+**Commits** Step 4 landed in `a10e51b`.
+
+### What I did
+
+Moved standard method grouping into `Combinations`. With no auxiliary methods, a selected primary still redirects directly to its body. Otherwise the selected groups, actual arguments and a traced invocation token enter a lazily compiled helper. Two DOLIST forms run the auxiliary groups. MULTIPLE-VALUE-PROG1 saves the complete primary result during after calls. Reused the effective-method CALL-METHOD operation to invoke each body.
+
+Validated the lifetime of a saved continuation over both replacement and FMAKUNBOUND. Corrected qualifier agreement to EQUAL while keeping EQL specializers and class identity. Checked nested MAKE-METHOD calls with replacement arguments, and tested the CONTROL-ERROR rule when the next list is absent. Extended `overridden` to accept the system printer's several defaults. Added a flag for the class protocol to delegate initarg validation to its slot-aware checker. A rest-only host method no longer bypasses key validation just because its own implementation forwards arguments. Document lookup now uses the installed combination object directly.
+
+### Why
+
+A single compiled helper is sufficient for all arrangements of standard auxiliary methods. Compiling each generic separately on every cache miss would create program objects in the dispatch path. A single ordinary helper lets the VM handle stack growth, control transfers and saved values using its existing implementation. The class agent independently marks the ordinary class protocol methods. With the coordinator's permission, `object-protocol.ts` marks the structure allocation method.
+
+### What worked
+
+`baf3f4-j2` passed the 12 tests including the new recursion case. `8dffe8-j2` passed 15/15 and measured exactly 32,771 active VM frames, one outer program and two per invocation. The initial call plus 16,384 recursive steps produced 16,385 before and 16,385 after invocations with final packet `(:DONE :SECOND)`. The active generic and detached primary both survived forced collection while the saved continuation was reachable. Both were reclaimed after assigning NIL to that last reference. `c06611-j2` on tree `9c443f2660f36dea` passed all 15 after the initarg and documentation changes.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/methods` via tmux failed in `1e68e4-j2` on tree `cb75cf0b869b22c0`. The test `before and after methods use VM frames and keep each primary packet` reported `Maximum call stack size exceeded`. The stored log elides duplicate `<string>:186:` spans to keep the original stack readable. A source search with a shell wildcard for `apps/common-lisp/test/generic-*` reported `zsh:1: no matches found`. The relevant tests live in `generics.test.ts`.
+
+### What I learned
+
+[Agreement](https://www.lispworks.com/documentation/HyperSpec/Body/07_fc.htm) is a different relation for qualifiers than for specializers. Two independently allocated strings with identical contents are valid agreeing qualifiers. [Generic keyword checking](https://www.lispworks.com/documentation/HyperSpec/Body/07_fe.htm) is independent of whether a method uses a host callback or bytecode.
+
+### What was tricky to build
+
+A before method can replace a primary and release its last ordinary binding. The compiled helper receives a traced token for the entire selection before any callback runs. Both the ordinary and synthesized methods capture each call's token, so a repeated next call never consumes the previous invocation's state.
+
+### What warrants a second pair of eyes
+
+Review the slot-aware checker alongside `Method.initargs`. Only a built-in method intentionally delegating that responsibility should set this field. Confirm the no-change fast path of `overridden` handles exactly the supplied default method identities.
+
+### What should be done in the future
+
+Exercise selection cache replacement and retained method plans in the coordinator's experiment. Check the group diagnostic path and the remaining combination edge cases.
+
+### Code review instructions
+
+Read `Combinations.series`, `Combinations.standard` and `MethodCalls.advance`, then `test/generics.test.ts`. The four Gate outputs and summaries use prefixes `sources/20-{aux,series,lifetime,initargs}`.
+
+### Technical details
+
+The shared series function contains no captured method objects. Its arguments carry the before, primary and after lists and the token. A nonlocal exit unwinds the same VM instructions as it would in an ordinary explicitly written MULTIPLE-VALUE-PROG1.

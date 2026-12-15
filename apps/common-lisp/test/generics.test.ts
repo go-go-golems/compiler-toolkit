@@ -22,6 +22,7 @@ test('system methods are ordinary callable generic objects with traced captures 
     h.scope(keep => {
       keep(original);
       assert.equal(table.overridden(name, [x], fallback), true);
+      assert.equal(table.overridden(name, [x], [original, fallback]), false);
       assert.equal(table.overridden(name, [w.nil], fallback), false);
       h.collect();
       assert.equal(w.types.of(fn), w.cl('STANDARD-GENERIC-FUNCTION'));
@@ -40,6 +41,11 @@ test('system methods are ordinary callable generic objects with traced captures 
       assert.deepEqual(table.call(name, [x]), [w.nil]);
       assert.equal(table.overridden(name, [x], fallback), false);
     });
+    const restOnly = w.intern('FORWARD');
+    table.builtin(restOnly, [w.types.requireClass(w.t)], args => args, { rest: true });
+    table.builtin(restOnly, [integer], args => args, { keys: [w.keyword('ACCEPTED')] });
+    assert.throws(() => table.call(restOnly, [x, w.keyword('EXTRA'), x]), /unknown keyword argument/);
+    assert.deepEqual(table.call(restOnly, [x, w.keyword('ACCEPTED'), x]), [x, w.keyword('ACCEPTED'), x]);
     h.collect();
     h.verify();
   } finally { table.close(); }
@@ -213,7 +219,7 @@ test('long method combination projects actual arguments into lexical generated c
 test('short and long definitions relocate into a fresh receiving world', t => {
   const compiler = new Session(), { session, run } = fixture(true);
   t.after(() => { compiler.close(); session.close(); });
-  session.load(compiler.compile(`(define-method-combination collect-using :operator list)
+  session.load(compiler.compile(`(define-method-combination collect-using :operator list :documentation "Group them")
     (defgeneric simple (a) (:method-combination collect-using))
     (defmethod simple collect-using (x) x)
     (defun collect-all (q) (eq (car q) :tag))
@@ -225,6 +231,69 @@ test('short and long definitions relocate into a fresh receiving world', t => {
     (defmethod composite :tag ((x integer)) (simple x))
     (defmethod composite :before a b ((x number)) :marker)
     (defmethod composite (x) :last)`));
+  assert.deepEqual(run("(documentation 'collect-using 'method-combination)"), ['"Group them"']);
   assert.deepEqual(run('(composite 42)'), ['#(:MARKER (42) :LAST)']);
   assert.deepEqual(run('(handler-case (composite :a) (error () :required))'), [':REQUIRED']);
+});
+
+test('before and after methods use VM frames and keep each primary packet', t => {
+  const { session, run } = fixture();
+  t.after(() => session.close());
+  const n = 16384; // Same depth as the primary-only check.
+  assert.deepEqual(run(`(defvar *arrivals* 0) (defvar *returns* 0)
+    (defmethod down :before (x) (incf *arrivals*))
+    (defmethod down :after (x) (incf *returns*) (values))
+    (defmethod down ((x integer)) (down (1- x)))
+    (defmethod down ((x (eql 0))) (values :done :second))
+    (values (multiple-value-list (down ${n})) *arrivals* *returns*)`),
+    ['(:DONE :SECOND)', String(n + 1), String(n + 1)]);
+  assert.equal(session.describe().maximumDepth, 1 + 2 * (n + 1)); // Top level, series and primary per call.
+});
+
+test('a saved continuation keeps a detached generic alive only while referenced', t => {
+  const { session, run } = fixture(true);
+  t.after(() => session.close());
+  const h = session.world.heap;
+  const [method] = session.evaluate('(let ((x (list :before))) (defmethod preserve (n) (values x n)))');
+  const [fn] = session.evaluate("#'preserve");
+  session.evaluate(`(defmethod preserve ((n integer)) #'call-next-method)
+    (defvar *saved* (preserve 4))
+    (defmethod preserve (n) :after)
+    (fmakunbound 'preserve)`);
+  h.collect();
+  assert(h.alive(method) && h.alive(fn));
+  assert.deepEqual(run('(funcall *saved*)'), ['(:BEFORE)', '4']);
+  session.evaluate('(setq *saved* nil)');
+  h.collect();
+  assert(!h.alive(method) && !h.alive(fn));
+  h.verify();
+});
+
+test('qualifier agreement is EQUAL and omitted next lists signal CONTROL-ERROR', t => {
+  const { session, run } = fixture();
+  t.after(() => session.close());
+  assert.deepEqual(run(`(define-method-combination tagged ()
+      ((methods ("tag") :required t))
+      \`(call-method ,(first methods)))
+    (defgeneric note (x) (:method-combination tagged))
+    (defmethod note "tag" (x) :old)
+    (defmethod note "tag" (x)
+      (values (next-method-p) (handler-case (call-next-method) (control-error () :unavailable))))
+    (let ((m (find-method #'note (list (copy-seq "tag")) (list (find-class t)))))
+      (values (method-qualifiers m) (length (compute-applicable-methods #'note '(1)))
+              (multiple-value-list (note 1))))`), ['("tag")', '1', '(NIL :UNAVAILABLE)']);
+});
+
+test('nested MAKE-METHOD uses the replacement arguments at the inner CALL-METHOD', t => {
+  const { session, run } = fixture(true);
+  t.after(() => session.close());
+  assert.deepEqual(run(`(define-method-combination nest ()
+      ((around (:around)) (primary ()))
+      \`(call-method ,(car around) ((make-method (call-method ,(car primary))))))
+    (defgeneric wrapper (x) (:method-combination nest))
+    (defmethod wrapper (x) (values :got x))
+    (defmethod wrapper :around (x) #'call-next-method)
+    (defvar *k* (wrapper 7))
+    (values (multiple-value-list (funcall *k* 10))
+            (multiple-value-list (funcall *k*)))`), ['(:GOT 10)', '(:GOT 7)']);
 });

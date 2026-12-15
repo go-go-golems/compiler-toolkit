@@ -24,9 +24,7 @@ export class Combinations {
     const define = ([name, doc, generator, arg, meta]: Word[]) => {
       if (doc !== nil && !isString(h, doc)) typeFault(w, doc, 'STRING', 'expected combination documentation');
       const object = h.allocate('record', [w.cl('METHOD-COMBINATION'), generator, arg, meta]);
-      const symbol = w.symbol(name), documentation = symbol.documentation('METHOD-COMBINATION');
-      if (doc === nil) documentation.clear();
-      else documentation.set(doc);
+      const symbol = w.symbol(name);
       m.documentation(object, doc === nil ? null : text(h, doc));
       symbol.methodCombination.set(object);
       return [name];
@@ -74,6 +72,51 @@ export class Combinations {
     }
   }
 
+  /** Compile this once per world. All normal completion and transfer
+   * semantics, including saving a primary packet across after methods,
+   * then use ordinary Lisp control flow on the explicit VM stack. */
+  private series(s: Syntax) {
+    const { world: w } = s, pkg = w.package('CTK');
+    const fn = w.symbol(pkg.intern('STANDARD-METHOD-SERIES')).function;
+    if (!fn.bound) {
+      const token = s.fresh('STATE'), before = s.fresh('BEFORE'), primary = s.fresh('PRIMARY');
+      const after = s.fresh('AFTER'), method = s.fresh('METHOD');
+      const aux = (group: Word) => s.call('DOLIST', s.list(method, group),
+        s.internal('CALL-METHOD', token, w.nil, method));
+      const invoke = s.call('APPLY', s.call('FUNCTION', pkg.intern('CALL-METHOD')), token, w.t, primary);
+      const body = s.call('LAMBDA', s.list(token, before, primary, after), aux(before),
+        s.call('MULTIPLE-VALUE-PROG1', invoke, aux(after)));
+      const form = occurrence(w, s.call('FUNCTION', body), { file: '<standard methods>', start: 0, end: 0 });
+      fn.set(this.macros.evaluate(form, new Environment())[0]);
+    }
+    return fn.get();
+  }
+
+  private standard(plan: Plan, args: Word[]): Result {
+    const { methods } = plan, w = this.macros.world;
+    const around: Method[] = [], before: Method[] = [], after: Method[] = [], primary: Method[] = [];
+    for (const method of methods) {
+      const [q, ...more] = method.qualifiers;
+      if (more.length) fault('too many qualifiers for standard method combination', 'ERROR');
+      if (q === undefined) primary.push(method);
+      else if (q === w.keyword('BEFORE')) before.push(method);
+      else if (q === w.keyword('AFTER')) after.push(method);
+      else if (q === w.keyword('AROUND')) around.push(method);
+      else fault('invalid standard method qualifier', 'ERROR');
+    }
+    if (!primary.length) fault('no primary method', 'ERROR');
+    after.reverse();
+    return this.calls.chain(plan, around, args, actual => {
+      if (!before.length && !after.length) return this.calls.chain(plan, primary, actual);
+      return w.heap.scope(keep => {
+        const s = new Syntax(w, keep);
+        const token = keep(this.calls.token({ plan, args: actual }));
+        const group = (methods: Method[]) => s.list(...methods.map(m => m.object));
+        return { fn: this.series(s), args: [token, group(before), group(primary), group(after)] };
+      });
+    });
+  }
+
   private short(s: Syntax, plan: Plan, operator: Word, identity: Word) {
     const { world: w } = s, [name, direction = w.keyword('MOST-SPECIFIC-FIRST'), ...extra] = plan.generic.combination;
     if (extra.length) fault('too many arguments to short method combination', 'ERROR');
@@ -113,7 +156,7 @@ export class Combinations {
     const { world: w } = this.macros;
     const plan = { generic, methods: selection.methods };
     if (!generic.combination.length || generic.combination[0] === w.cl('STANDARD'))
-      return this.calls.standard(plan, args);
+      return this.standard(plan, args);
     return w.heap.scope(keep => {
       // A combination body can itself mutate the method table and invoke
       // another generic. A cache entry can be evicted during that call.

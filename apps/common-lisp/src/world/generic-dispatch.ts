@@ -1,4 +1,4 @@
-import { eql } from './equality.ts';
+import { eql, equal } from './equality.ts';
 import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
@@ -11,7 +11,7 @@ export type Specializer = { cls: Word } | { eql: Word };
 export type Method = {
   object: Word; signature: Signature; qualifiers: Word[]; specializers: Specializer[];
   body: Word | ((args: Word[]) => Word[]); captures: Word[];
-  owner?: Generic; inline?: boolean;
+  owner?: Generic; inline?: boolean; initargs?: boolean;
 };
 export type Generic = {
   name: Word; fn: Word; methods: Method[]; signature?: Signature; parameters?: Word[];
@@ -35,13 +35,17 @@ export function arity(g: Generic, args: Word[]) {
   if (!trailing(s) && args.length > s.required + s.optional) fault('too many arguments to generic function');
 }
 
+export function sameSpecializers(w: World, left: Specializer[], right: Specializer[]) {
+  return left.length === right.length && left.every((a, i) => {
+    const b = right[i];
+    return 'cls' in a ? 'cls' in b && a.cls === b.cls : 'eql' in b && eql(w.heap, a.eql, b.eql);
+  });
+}
+
 export function agreement(w: World, m: Method, qualifiers: Word[], specs: Specializer[]) {
-  return m.qualifiers.length === qualifiers.length && m.specializers.length === specs.length &&
-    m.qualifiers.every((q, i) => eql(w.heap, q, qualifiers[i])) &&
-    m.specializers.every((a, i) => {
-      const b = specs[i];
-      return 'cls' in a ? 'cls' in b && a.cls === b.cls : 'eql' in b && eql(w.heap, a.eql, b.eql);
-    });
+  return m.qualifiers.length === qualifiers.length &&
+    m.qualifiers.every((q, i) => equal(w, 'EQUAL', q, qualifiers[i])) &&
+    sameSpecializers(w, m.specializers, specs);
 }
 
 /** Only required arguments affect applicability. A rank of -1 is more
@@ -82,7 +86,7 @@ export function select(w: World, g: Generic, args: Word[]): Selection {
 export function validateKeys(w: World, g: Generic, selection: Selection, args: Word[]) {
   const s = g.signature!;
   if (!s.keys && !g.methods.some(m => m.signature.keys)) return;
-  if (selection.methods.some(m => typeof m.body === 'function' && m.signature.rest && !m.signature.keys)) return;
+  if (selection.methods.some(m => m.initargs)) return;
   const at = s.required + s.optional;
   if (args.length > at) parseKeywords(w, args, at, [...(selection.keys ?? [])], !selection.keys);
 }

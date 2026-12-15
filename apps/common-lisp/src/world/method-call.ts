@@ -21,16 +21,16 @@ export class MethodCalls {
   constructor(world: World, machine: Machine) {
     this.world = world;
     this.machine = machine;
-    machine.define('CTK:METHOD-NEXT-P', 1, ([token]) => [this.invocations.get(token)!.next ? world.t : world.nil]);
+    machine.define('CTK:METHOD-NEXT-P', 1, ([token]) => [this.context(token).next ? world.t : world.nil]);
     machine.install('CTK:METHOD-NEXT', ([token, supplied]) =>
-      this.advance(this.invocations.get(token)!, unpack(world, supplied)));
+      this.advance(this.context(token), unpack(world, supplied)));
   }
 
   context(token: Word) {
     return this.invocations.get(token) ?? fault('expected a method invocation');
   }
 
-  private token(invocation: Invocation) {
+  token(invocation: Invocation) {
     const { plan, args } = invocation, h = this.world.heap;
     const token = h.allocate('record', [plan.generic.fn, ...plan.methods.map(m => m.object),
       ...plan.captures ?? [], ...args]);
@@ -66,40 +66,9 @@ export class MethodCalls {
     return { fn: method.body, args: [this.token({ plan, method, args, next }), ...args] };
   }
 
-  resolve(value: Result) {
-    return Array.isArray(value) ? value : this.machine.call(value.fn, value.args);
-  }
-
   chain(plan: Plan, methods: Method[], args: Word[], last?: Entry, i = 0): Result {
     if (i === methods.length) return last!(args);
     return this.enter(plan, methods[i], args,
       i + 1 < methods.length ? next => this.chain(plan, methods, next, last, i + 1) : last);
-  }
-
-  standard(plan: Plan, args: Word[]): Result {
-    const { methods } = plan, w = this.world;
-    const around: Method[] = [], before: Method[] = [], after: Method[] = [], primary: Method[] = [];
-    for (const method of methods) {
-      const [q, ...more] = method.qualifiers;
-      if (more.length) fault('too many qualifiers for standard method combination', 'ERROR');
-      if (q === undefined) primary.push(method);
-      else if (q === w.keyword('BEFORE')) before.push(method);
-      else if (q === w.keyword('AFTER')) after.push(method);
-      else if (q === w.keyword('AROUND')) around.push(method);
-      else fault('invalid standard method qualifier', 'ERROR');
-    }
-    if (!primary.length) fault('no primary method', 'ERROR');
-    after.reverse();
-    return this.chain(plan, around, args, actual => w.heap.scope(keep => {
-      // A BEFORE method may replace a later method and release its owner.
-      if (before.length || after.length) methods.forEach(m => keep(m.object));
-      for (const m of before) this.resolve(this.enter(plan, m, actual, false));
-      const main = this.chain(plan, primary, actual);
-      if (!after.length) return main;
-      const packet = this.resolve(main);
-      packet.forEach(keep);
-      for (const m of after) this.resolve(this.enter(plan, m, actual, false));
-      return packet;
-    }));
   }
 }

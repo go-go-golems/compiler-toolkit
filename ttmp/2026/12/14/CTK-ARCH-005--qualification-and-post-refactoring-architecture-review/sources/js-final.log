@@ -1,0 +1,65 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/architecture-pressure-2 for compiler-toolkit on tree 41cf7c4380c37390 (HEAD 6bc00d4 + changes): 2 demands, 2 items before listing
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  --suites leaves out test/apps/datalog, test/apps/hm, test/apps/match, test/tools/gate: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 41cf7c4380c37390 in 44.9 s
+uu: copied tree 41cf7c4380c37390 in 57.8 s
+submitted r6806: checkpoint ctk/architecture-pressure-2: 444 items, expected about 40 min (measured times)
+  listed 1 of 1 suites' items on uu in 19.8 s
+  compiler-toolkit has 2 other active checkpoints (r6789 ctk/architecture-pressure-2, r6794 ctk/architecture-pressure-2: 125 items to go): each runs to its own end
+[1:13] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 40 min more (measured times)
+[2:02] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[3:00] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[4:02] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[5:02] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[6:00] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[7:01] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[8:02] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 1 provisional item report in running jobs; about 30 min more (measured times)
+[9:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 2 provisional item reports in running jobs; about 30 min more (measured times)
+[10:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 2 provisional item reports in running jobs; about 30 min more (measured times)
+[11:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 3 provisional item reports in running jobs; about 30 min more (measured times)
+[12:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 4 provisional item reports in running jobs; about 25 min more (measured times)
+[13:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 4 provisional item reports in running jobs; about 25 min more (measured times)
+[14:00] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 10 provisional item reports in running jobs; about 25 min more (measured times)
+[15:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 12 provisional item reports in running jobs; about 25 min more (measured times)
+[16:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 15 provisional item reports in running jobs; about 25 min more (measured times)
+[17:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 19 provisional item reports in running jobs; about 20 min more (measured times)
+[18:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 22 provisional item reports in running jobs; about 20 min more (measured times)
+[19:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 27 provisional item reports in running jobs; about 20 min more (measured times)
+[20:01] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 30 provisional item reports in running jobs; about 20 min more (measured times)
+[21:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 34 provisional item reports in running jobs; about 20 min more (measured times)
+[22:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 43 provisional item reports in running jobs; about 15 min more (measured times)
+[23:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 49 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[24:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 55 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[25:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 62 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[26:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 66 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[27:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 75 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[28:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 82 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[29:06] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 90 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[30:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 99 provisional item reports in running jobs; about 9 min more (measured times; some of its jobs have run past their estimates)
+[31:05] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 106 provisional item reports in running jobs; about 8 min more (measured times; some of its jobs have run past their estimates)
+[32:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 116 provisional item reports in running jobs; about 7 min more (measured times; some of its jobs have run past their estimates)
+[33:05] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 127 provisional item reports in running jobs; about 6 min more (measured times; some of its jobs have run past their estimates)
+[34:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 138 provisional item reports in running jobs; about 5 min more (measured times; some of its jobs have run past their estimates)
+[35:03] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 149 provisional item reports in running jobs; about 4 min more (measured times; some of its jobs have run past their estimates)
+[36:01] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 164 provisional item reports in running jobs; about 3 min more (measured times; some of its jobs have run past their estimates)
+[37:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 178 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[38:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 195 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[39:04] r6806: 8 of 444 items have an outcome; 2 jobs running, 0 queued, 225 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[40:04] r6806: 227 of 444 items have an outcome; 1 job running, 0 queued, 71 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[41:04] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[42:02] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 8 provisional item reports in running jobs; about 25 min more (measured times)
+[43:03] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 14 provisional item reports in running jobs; about 25 min more (measured times)
+[44:05] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 23 provisional item reports in running jobs; about 20 min more (measured times)
+[45:04] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 33 provisional item reports in running jobs; about 20 min more (measured times)
+[46:06] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 42 provisional item reports in running jobs; about 20 min more (measured times)
+[47:03] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 55 provisional item reports in running jobs; about 20 min more (measured times)
+[48:05] r6806: 299 of 444 items have an outcome; 1 job running, 0 queued, 73 provisional item reports in running jobs; about 20 min more (measured times)
+PASS  checkpoint ctk/architecture-pressure-2 (r6806) on tree 41cf7c4380c37390 after 49:00: 444 items, 436 run, 0 shared, 8 already proven
+  narrowed to --suites test/apps/js: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config 2e9b56bb9053; this checkout is tree a42313f02b4a504b)
+pass  test/apps/js @x64                    uu        checks-on 665 (14 skipped), checks-off 772
+pass  test/apps/js @arm64                  bling     checks-on 663 (16 skipped), checks-off 770 (2 skipped)

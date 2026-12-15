@@ -157,12 +157,13 @@ The JavaScript suite consists of files run in two checks modes. Each file contri
 | r6620 | 111 | 111 | 0 / 0 |
 | r6700 | 111 | 60 | 207 / 205 |
 | r6702 | 111 | 60 | 207 / 205 |
+| r6806 after repair | 111 | 111 | 0 / 0 |
 
 The [differences](../sources/diff.txt) are precisely the last 51 checks-on names, starting at package-native.test.ts. The reference totals 665 and 663 minus those cases both give 458. The minimum was 493. Several demand records reused jobs, so this is evidence of a repeated incomplete manifest rather than independent executions of every file.
 
 The [Node test lister](../../../../../../tools/gate/node-tests.ts) wrote to stdout and forced process exit. The regression holds writes until beforeExit to make the truncation reproducible without relying on pipe capacity. The child exited successfully with no names before the fix. Assigning exitCode lets Node drain stdout. [Before](../sources/before.log) and [after](../sources/after.log) differ by that repair. The original pipe state was not recorded. Raising timeouts or lowering count minima cannot recover missing names.
 
-To reproduce the history, run `node --conditions=ctk-source ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/scripts/evidence.mjs` with Gate access and compare the result with [the saved records](../sources/records.jsonl). From the repository root run `python3 ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/scripts/compare.py additional.jsonl` against those saved records and the [additional demands](../sources/additional.jsonl) retrieved with arguments `r6549 r6789`. The script takes the expected filenames from the merge commit.
+To reproduce the history, run `node --conditions=ctk-source ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/scripts/evidence.mjs` with Gate access and compare the result with [the saved records](../sources/records.jsonl). From the repository root run `python3 ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/scripts/compare.py additional.jsonl final.jsonl` against those saved records and the [additional demands](../sources/additional.jsonl) retrieved with arguments `r6549 r6789`. [The final records](../sources/final.jsonl) came from the same script with argument `r6806`. The script takes the expected filenames from the merge commit.
 
 ### Native collector stress
 
@@ -202,3 +203,18 @@ npm run -s gate -- unlink
 ### Reading the verdicts
 
 The [integration checkpoint](../sources/clients.log) on tree `357204ff9aad8e1c` at implementation commit `f0854cd` passed 130 required items in 71 seconds. Both architectures ran HM 33, Datalog 20, match 15, Halide 18, miniKanren 51 and EVM 27 per mode. The toolkit passed 86 per mode on uu. Gate passed 286 cases with five skips. Five x64 type checks passed. The previously submitted stress checkpoint and JavaScript listing experiment tested the runner repair before the later toolkit stage repair. The listed checkpoints are intentionally scoped. They are not a new repository-wide PR verdict or a deployment of the server.
+
+The dedicated [JavaScript checkpoint r6806](../sources/js-final.log) passed after 49 minutes. It ran 436 items and credited eight already proven items. On uu the first long job stopped during some batches. Gate issued the outstanding 145 items to a subsequent job and the final ledger contains 111 named files in each mode on each host. This distinguishes batch interruption, which Gate can account for, from a missing suffix at discovery, which leaves nothing to schedule.
+
+| Host | Checks off, passed | Skips | Checks on, passed | Skips |
+|---|---:|---:|---:|---:|
+| uu x64 | 772 | 0 | 665 | 14 |
+| bling Arm64 | 770 | 2 | 663 | 16 |
+
+Counts agree with r6620 in both modes on both hosts. The thresholds were 588 off and 493 on. The original combined r6702 remains failed. Its 6,547 allowed known failures are separate from the single failed stress item and both aggregate discrepancies.
+
+## Later
+
+- If the native timeout recurs, collect per-phase scheduling and collection counters during that run. A successful reproduction of the workload cannot reconstruct earlier contention.
+- Evaluate any default optimization policy against held-out workloads with a measured objective. The current structural counts and isolated examples do not determine one.
+- Keep native HM closure layouts, incremental deletion within one recursive component and generalized pattern representations out of the shared toolkit until an actual caller needs those semantics.

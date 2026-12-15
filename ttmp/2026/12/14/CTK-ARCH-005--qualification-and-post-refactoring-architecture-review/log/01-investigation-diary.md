@@ -326,3 +326,51 @@ Compare scripts/strfast.mjs with gcTests and runWhole. Follow VerifyHeapEnabled 
 ### Technical details
 
 In r6789, gc-native-3.test.ts finished all three cases in 567,209 ms on uu and 197,244 ms on bling. Those are whole-file durations, available in sources/additional.jsonl.
+
+## Step 7 — Reconcile the final JavaScript manifest
+
+The final Gate ledger matches the full source manifest and both independent case totals. The collector phase measurements landed in 274b612.
+
+### Prompt Context
+
+Final verification for the request in Step 2 and the scope clarification in Step 4.
+
+### What I did
+
+Waited for r6806, requested `node --conditions=ctk-source ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/scripts/evidence.mjs r6806` and ran `python3 ttmp/2026/12/14/CTK-ARCH-005--qualification-and-post-refactoring-architecture-review/scripts/compare.py additional.jsonl final.jsonl`. Retained the final records and updated the audit and index.
+
+### Why
+
+An item count alone cannot show that every intended file appeared. The comparison includes both mode-prefixed name sets and credited case counts.
+
+### What worked
+
+r6806 passed in 49 minutes. Both hosts had exactly 222 items split 111 and 111. The off/on totals were 772/665 on uu and 770/663 on bling. The skip counts are separate in the report. r6809 qualified the later compiler changes independently.
+
+### What didn't work
+
+The time estimate reached under a minute and then rose to 25 minutes when Gate assigned 145 remaining items to another job. The log showed interrupted batches in j6807. The request reached a final pass without further manual submission.
+
+### What I learned
+
+Execution can be divided among jobs without losing coverage when the submitted manifest is complete.
+
+### What was tricky to build
+
+The JS and GC qualifications were coordinated independently with the later compiler checkpoint. None of the historical request statuses were rewritten.
+
+### What warrants a second pair of eyes
+
+The global integration request from before the merge remains failed. A new PR would need a coordinator verdict for the complete tree under the repository policy.
+
+### What should be done in the future
+
+Keep the existing deadlines and counts. Revisit the timeout cause only when further evidence is available.
+
+### Code review instructions
+
+Compare sources/diff.txt and sources/js-final.log. Inspect the recorded snapshots before comparing requests.
+
+### Technical details
+
+The final JS job credited eight proven items. The other 436 ran in r6806. All 444 were required. The branch has no active local Gate link.

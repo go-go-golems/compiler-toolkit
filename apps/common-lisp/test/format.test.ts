@@ -289,6 +289,15 @@ test('shared list tails contribute labels only when visible within the length li
                 (render '(1 . 2) 1) (write-to-string shared :length 2))))`),
       ['"{(8) ...}"', '"{(8) 7 ...}"', '"{#1=(8) 7 . #1#}"',
        '"{1 ...}"', '"{1 2 ...}"', '"{1 . #1=(2 . #1#)}"', '"{1 . 2}"', '"((8) 7 ...)"']);
+    // Printing a nested object can increase its visible length, even all
+    // the way to NIL. Use a finite limit to keep a missed cycle bounded.
+    assert.deepEqual(sample(s, `(let* ((*print-length* 1) (*print-circle* t)
+          (tail (list 3)) (x (list* 1 2 tail)))
+        (setf (cdr tail) tail)
+        (with-output-to-string (stream)
+          (pprint-logical-block (stream (list x))
+            (write (pprint-pop) :stream stream :length 4))))`),
+      ['"(1 2 . #1=(3 . #1#))"']);
     // A shared tail that starts a new list can expose hidden children.
     assert.deepEqual(sample(s, `(let* ((x (list 4)) (tail (list 2 (list x x))))
         (write-to-string (list (cons 1 tail) tail) :length 2 :circle t))`),

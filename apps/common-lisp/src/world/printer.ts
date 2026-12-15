@@ -33,7 +33,10 @@ export type PrintTarget = {
   gap?(): void
 }
 
-export type Labels = { shared: Set<Word>, numbers: Map<Word, number>, seen: Set<Word> }
+export type Labels = {
+  shared: Set<Word>, numbers: Map<Word, number>,
+  seen: Set<Word>, limit: number, budget: Map<Word, number>
+}
 
 /** All output paths sharing a destination use the same definition numbers. */
 export function reference(labels: Labels, value: Word, out: (s: string) => void) {
@@ -147,17 +150,24 @@ export class Printer extends Documented {
 
   labels(root: Word, circle = true, prior?: Labels, limit = Infinity): Labels {
     const heap = this.world.heap
-    const labels: Labels = prior ?? { shared: new Set(), numbers: new Map(), seen: new Set() }
-    const { seen, shared: repeated } = labels
-    if (seen.has(root)) return labels
+    if (!circle) limit = Infinity
+    // A nested WRITE may widen *PRINT-LENGTH* or start at a previously
+    // abbreviated tail. Rediscover its visible edges while keeping the
+    // destination's existing sharing decisions and definition numbers.
+    const labels: Labels = prior && prior.limit === limit ? prior : {
+      shared: prior?.shared ?? new Set(), numbers: prior?.numbers ?? new Map(),
+      seen: new Set(), limit, budget: new Map()
+    }
+    const { seen, shared: repeated, budget } = labels
+    if (seen.has(root) && (budget.get(root) ?? limit) >= limit) return labels
     const active = new Set<Word>()
     // A list hidden beyond *PRINT-LENGTH* contributes no #n= reference.
     // A shared tail starts its own list, which can reveal additional cells.
     // Remember the remaining length and visit each newly exposed edge once.
     type Tail = { tail: Word, left: number, rescan: boolean }
-    const bounded = circle && Number.isFinite(limit)
-    const budget = new Map<Word, number>()
-    const todo: (Word | Tail | { leave: Word } | { array: Word; index: number; length: number })[] = [root]
+    const todo: (Word | Tail | { leave: Word } | { array: Word; index: number; length: number })[] = [
+      budget.has(root) ? { tail: root, left: limit, rescan: true } : root,
+    ]
     while (todo.length) {
       const task = todo.pop()!
       const tail = typeof task === 'object' && 'tail' in task ? task : undefined
@@ -171,7 +181,7 @@ export class Printer extends Documented {
       }
       const kind = heap.kind(word)
       if (kind === 'fixnum' || kind === 'character' || (kind === 'symbol' && this.world.symbol(word).home)) continue
-      if (kind === 'pair' && bounded) {
+      if (kind === 'pair' && Number.isFinite(limit)) {
         let left = tail?.left ?? limit
         const old = budget.get(word)
         if (old !== undefined && !tail?.rescan) {

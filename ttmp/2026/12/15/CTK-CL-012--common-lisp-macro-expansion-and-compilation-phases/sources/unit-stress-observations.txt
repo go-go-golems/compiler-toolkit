@@ -1,0 +1,18 @@
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/unit.test.ts
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (37.96132ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (26.277211ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (15.497584ms)
+✔ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (108.330714ms)
+✔ interrupted loads release pending shells, completed graphs and callback roots (28.324393ms)
+✔ the file boundary rejects stale analysis and machine-local objects (9.477428ms)
+✔ a list with one cons per unsigned 16-bit value loads without recursive descent or slot truncation (1684.127523ms)
+✔ linking diagnoses inherited or imported collisions until the target establishes the source shadow (12.443423ms)
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/unit.test.ts
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (43.411143ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (14.868276ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (9.162831ms)
+✔ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (77.728845ms)
+✔ interrupted loads release pending shells, completed graphs and callback roots (23.412106ms)
+✔ the file boundary rejects stale analysis and machine-local objects (2.429008ms)
+✔ a list with one cons per unsigned 16-bit value loads without recursive descent or slot truncation (2233.006819ms)
+✔ linking diagnoses inherited or imported collisions until the target establishes the source shadow (5.935573ms)

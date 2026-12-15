@@ -1,5 +1,5 @@
 import { numberKey, numeric } from './arithmetic.ts';
-import { arrayInfo, rowMajorRef } from './arrays.ts';
+import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import type { Heap, Word } from './heap.ts';
 import { upcase } from './strings.ts';
 import { COUNT, isTable, tableTest, type TableTest } from './table-storage.ts';
@@ -47,8 +47,8 @@ function node(w: World, test: Test, x: Word): bigint | Frame {
   const a = arrayInfo(h, x);
   if (a) {
     const vector = a.dimensions.length === 1, limit = a.fillPointer ?? a.totalSize;
-    if (test === 'EQUALP' || vector && (a.element === 'BIT' || a.element === 'CHARACTER')) {
-      let hash = text(test === 'EQUALP' ? 'array' : a.element);
+    if (test === 'EQUALP' || vector && (a.element === 'BIT' || isStringElement(a.element))) {
+      let hash = text(test === 'EQUALP' ? 'array' : a.element === 'BIT' ? 'BIT' : 'CHARACTER');
       hash = mix(hash, BigInt(a.dimensions.length));
       if (!vector) for (const d of a.dimensions) hash = mix(hash, BigInt(d));
       return { x, pair: false, limit, index: 0, hash: mix(hash, BigInt(limit)) };

@@ -1,6 +1,6 @@
 import { BUCKETS, COUNT, HASH, KEY, NEXT, TEST, VALUE, isTable, nextEntry, slot, tableTest, type TableTest } from './table-storage.ts';
 import { equalNumbers, numeric } from './arithmetic.ts';
-import { arrayInfo, rowMajorRef } from './arrays.ts';
+import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import { upcase } from './strings.ts';
 import type { World } from './world.ts';
 import type { Heap, Word } from './heap.ts';
@@ -99,8 +99,8 @@ export function equal(w: World, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, 
       const p = arrayInfo(h, x), q = arrayInfo(h, y);
       if (!p || !q || p.dimensions.length !== q.dimensions.length) return false;
       const vector = p.dimensions.length === 1;
-      if (op === 'EQUAL' && (!vector || p.element !== q.element ||
-        (p.element !== 'CHARACTER' && p.element !== 'BIT'))) return false;
+      if (op === 'EQUAL' && !(vector && (p.element === 'BIT' && q.element === 'BIT' ||
+        isStringElement(p.element) && isStringElement(q.element)))) return false;
       const limit = p.fillPointer ?? p.totalSize;
       if (limit !== (q.fillPointer ?? q.totalSize)) return false;
       if (!vector && p.dimensions.some((d, i) => d !== q.dimensions[i])) return false;

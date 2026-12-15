@@ -94,3 +94,67 @@ npm run -s gate -- unlink 65-hash.ts
 ### Technical details
 
 The ordered mixer uses the [FNV-1a recurrence](https://www.rfc-editor.org/rfc/rfc9923.html) over words or UTF-16 units followed by [MurmurHash3 fmix64](https://github.com/aappleby/smhasher/blob/master/src/MurmurHash3.cpp). The output is reduced to the nonnegative signed 63-bit fixnum range. An empty size hint starts with one bucket. The default growth doubles when full. Integer growth adds a specified number of buckets. Crossing the requested occupancy or reaching capacity triggers at most one resize. A zero threshold is crossed at the first insertion and never causes an unconditional exponential retry.
+
+## Step 2 — Exercise the graph and storage invariants under collection
+
+I added focused tests through the VM and directly through the equality service. The coordinator's archive replay and the type agent's revised string predicate required a further change for vectors of element type NIL.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Exercise value identity, mutation, compiled iteration, cyclic structures, stack usage and load behavior under the application test modes.
+
+**Inferred user intent** Find defects early in the reusable storage and equality mechanisms.
+
+**Commit (code)** 157a8e8 — Implement traced Common Lisp hash tables and cycle-aware structural hashing.
+
+### What I did
+
+- Added a cross-product for EQ, EQL, EQUAL and EQUALP against exact numbers, signed zeros, float formats, symbols, strings and pairs. Included 1/10 versus binary64 0.1 and a floating complex number with zero imaginary part.
+- Compared active displaced bits with a packed vector. Compared rank-two arrays of different physical element kinds and equivalent elements. Adopted isStringElement for EQUAL and hashing so a zero-length NIL vector compares and hashes like an empty string. Inaccessible positive-length contents still signal on access.
+- Enabled collection and verification on allocation in the liveness, collision rollback, iterator, growth, array and cross-world fixtures. Traced owner edges through replacement, removal, clearing and a table containing itself.
+- Used all standard CL symbols for bucket observations. Each insertion is checked by lookup, replacement, removal and a second lookup. Measured structural keys made with a fresh cons during lookup.
+
+### Why
+
+Changes in array specialization must preserve the hash contract. A host-side table of values could pass lookups and leak keys. Checking the heap after each owner loses its edge tests both retention and release.
+
+### What worked
+
+The [Gate request](../sources/20-stress.txt) on tree 5ede5547c42b7932 passed the app typecheck and cl/hash-tables. The [job](../sources/20-stress-log.txt) matched ten SBCL observations and passed ten tests under each check mode. Both modes produced these results on the complete set of 978 standard names.
+
+| Keys | Initial hint | Growth | Resizes | Buckets | Occupied | Longest chain |
+|---|---:|---|---:|---:|---:|---:|
+| Symbol | 0 | ×2 | 10 | 1024 | 637 | 5 |
+| Symbol | 978 | ×2 | 0 | 978 | 611 | 6 |
+| Pair | 978 | ×2 | 0 | 978 | 633 | 5 |
+| Pair | 0 | +978 | 1 | 979 | 626 | 4 |
+
+### What didn't work
+
+Preallocating 978 buckets removed ten growth operations for symbol keys. It did not improve every measure. Occupied buckets fell from 637 to 611 and the longest chain grew from five to six. The experiment changes final bucket count too, so it cannot isolate a timing effect. No test command in this step failed.
+
+### What I learned
+
+A rank-one array with NIL element type can be a string even though no value can inhabit a cell. The active length controls traversal. With a fill pointer of zero, hashing such a vector does not attempt a read.
+
+### What was tricky to build
+
+The collision rollback fixture deliberately makes two failed comparisons share a subpair. A stale pair from the first rejected candidate would incorrectly admit the second one. Another fixture uses four different circular lists and exercises head, interior and tail deletion in one chain.
+
+### What warrants a second pair of eyes
+
+Check that array hashing and EQUAL continue to share the same string-element predicate when more character storage kinds arrive.
+
+### What should be done in the future
+
+Complete the generated trace comparison and nested table-key path. Capture any further findings in a final step.
+
+### Code review instructions
+
+Repeat the commands in Step 1. Inspect hash-tables.test.ts alongside each branch of the structural equality worklist. The raw log includes the two check-mode labels.
+
+### Technical details
+
+A binary DAG with 64 levels has more occurrences in its unfolded tree than a 64-bit counter represents. The 65,536-cell list exercises deep traversal independently. Neither case requires a recursive host call per pair.

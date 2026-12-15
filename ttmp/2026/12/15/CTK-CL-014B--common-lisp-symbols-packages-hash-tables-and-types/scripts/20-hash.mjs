@@ -40,3 +40,9 @@ try {
 } finally {
   session.close();
 }
+
+for (const mode of ['0', '1']) {
+  console.log('Checking hash table invariants with TK_CHECKS=' + mode);
+  execFileSync(process.execPath, ['--conditions=ctk-source', '--test', 'apps/common-lisp/test/hash-tables.test.ts'],
+    { env: { TK_CHECKS: mode }, stdio: 'inherit' });
+}

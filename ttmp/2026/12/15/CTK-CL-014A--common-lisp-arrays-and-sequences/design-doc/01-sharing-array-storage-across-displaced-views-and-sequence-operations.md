@@ -25,12 +25,30 @@ RelatedFiles:
       Note: Character access and scalar indexing.
     - Path: apps/common-lisp/src/world/unit.ts
       Note: Literal graph requiring array support.
+    - Path: repo://apps/common-lisp/src/world/array-text.ts
+      Note: Character view shared by output, name lookup and parsing.
+    - Path: repo://apps/common-lisp/src/world/arrays.ts
+      Note: Direct leaves, array descriptors, tuple retention and growth.
+    - Path: repo://apps/common-lisp/src/world/bit-arrays.ts
+      Note: Shared logical operators over bit-array shapes.
+    - Path: repo://apps/common-lisp/src/world/equality.ts
+      Note: Cycle-aware comparison over active contents.
+    - Path: repo://apps/common-lisp/src/world/printer.ts
+      Note: Iterative output over active logical elements.
+    - Path: repo://apps/common-lisp/src/world/sequences.ts
+      Note: List and vector access, result construction, stable ordering and callback lifetimes.
     - Path: repo://apps/common-lisp/src/world/types.ts
       Note: One element upgrader for type tests and constructors.
+    - Path: repo://apps/common-lisp/test/array-integration.test.ts
+      Note: Ranked literals, hidden cycles, full bit truth tables and character views.
     - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/01-reference.mjs
-      Note: Reproduce twelve independent SBCL observations.
+      Note: Compare sixteen reference packets with evaluation and fresh compiled files.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/05-replay.sh
+      Note: Replay the complete evidence chain including the pinned archive.
     - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/array-reference.txt
       Note: Reference packets before implementation.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/array-timings.csv
+      Note: Measured growth and displacement regimes on uu.
 ExternalSources:
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ar.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_adjust.htm
@@ -41,7 +59,7 @@ ExternalSources:
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_replac.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_map_in.htm
 Summary: Design ranked and adjustable arrays, shared storage, fill pointers, generalized assignment and sequence callbacks in the live Lisp world.
-LastUpdated: 2026-12-15T10:04:13.219157481-05:00
+LastUpdated: 2026-12-15T13:00:00-05:00
 WhatFor: Design ranked and adjustable arrays, shared storage, fill pointers, generalized assignment and sequence callbacks in the live Lisp world.
 WhenToUse: Read before implementing CTK-CL-014A or revising its contracts.
 ---
@@ -50,7 +68,7 @@ WhenToUse: Read before implementing CTK-CL-014A or revising its contracts.
 
 ## Two index spaces on one vector
 
-A vector is a one-dimensional array. It can have a fill pointer, an integer counting the active prefix used by sequence operations. Its dimension still describes every addressable slot. A displaced array shares another array's storage starting at a specified offset. The following proposed acceptance example combines the two features.
+A vector is a one-dimensional array. It can have a fill pointer, an integer counting the active prefix used by sequence operations. Its dimension still describes every addressable slot. A displaced array shares another array's storage starting at a specified offset. The following acceptance example combines the two features.
 
 ```lisp
 (let* ((base (make-array 6 :initial-contents '(10 20 30 40 50 60)
@@ -83,15 +101,15 @@ Use valid dimensions within published implementation limits, construction argume
 
 ## Current program path and its limitations
 
-Read from `apps/common-lisp/src/world/` at `ca43b40`. A `Word` is a tagged bigint. A heap word can name a movable object by a stable handle. The collector follows the fields of reachable objects according to `heap.ts`. The host must register any other live handles across an allocation. A `World` owns that heap and its Lisp symbol identities. `Session.evaluate` reads and resolves a form into Core, the analyzed Lisp expression representation. It compiles Core to bytecode, which `Machine` executes using Lisp functions and registered host procedures.
+The original survey used `apps/common-lisp/src/world/` at `ca43b40`. The final two sections update the contract at activation and record the implemented files and evidence. A `Word` is a tagged bigint. A heap word can name a movable object by a stable handle. The collector follows the fields of reachable objects according to `heap.ts`. The host must register any other live handles across an allocation. A `World` owns that heap and its Lisp symbol identities. `Session.evaluate` reads and resolves a form into Core, the analyzed Lisp expression representation. It compiles Core to bytecode, which `Machine` executes using Lisp functions and registered host procedures.
 
 ```text
 (setf (aref a (incf i) j) value)
     expansion in places.ts
     bind array and subscript temporaries once, then bind value
     call the canonical function (SETF AREF) with value first
-    registration in place-primitives.ts
-    proposed shared indexing and element checks
+    registration in arrays.ts::installAccessors
+    shared indexing and element checks
     Heap.set on the selected storage word
 ```
 
@@ -110,7 +128,7 @@ A *place* is a Lisp expression with a way to read and store. CTK-CL-012 supplies
 
 Keep a simple one-dimensional object in the existing direct layout. It already carries a length and an element category, requires no indirection, and is also used internally for storage by the VM. Use a traced `array` heap object as the descriptor for other shapes or capabilities. Store the immediate target, specialization, capabilities, offset, optional fill pointer and inline dimensions as tagged words. The final section records why this uses a distinct heap kind. Return detached dimensions from queries.
 
-An undisplaced descriptor owns its private simple storage and reports NIL and zero from `ARRAY-DISPLACEMENT`. A displaced descriptor reports the immediate logical target and its relative offset. In the example V reports BASE and 1. Public APIs must never return BASE's private vector as its displacement target. This is a proposed logical field order. Give the positions names in one module. Avoid a permanent map from every handle to its contents. That map would either root dead arrays or lose references during collection. A separate copy for each displaced array would make the example's shared writes impossible. A cached ultimate storage handle also fails. If BASE is adjusted and gets new storage, V still denotes the same BASE with a new location. Preserve the immediate target for [ARRAY-DISPLACEMENT](https://www.lispworks.com/documentation/HyperSpec/Body/f_ar_dis.htm) and resolve the chain on access.
+An undisplaced descriptor owns its private simple storage and reports NIL and zero from `ARRAY-DISPLACEMENT`. A displaced descriptor reports the immediate logical target and its relative offset. In the example V reports BASE and 1. Public APIs must never return BASE's private vector as its displacement target. The descriptor positions have names in `arrays.ts`. Avoid a permanent map from every handle to its contents. That map would either root dead arrays or lose references during collection. A separate copy for each displaced array would make the example's shared writes impossible. A cached ultimate storage handle also fails. If BASE is adjusted and gets new storage, V still denotes the same BASE with a new location. Preserve the immediate target for [ARRAY-DISPLACEMENT](https://www.lispworks.com/documentation/HyperSpec/Body/f_ar_dis.htm) and resolve the chain on access.
 
 Here is an internal signature sketch for `arrays.ts` and `sequences.ts`. The metadata result is detached and contains an optional borrowed target handle. A caller wishing to keep that target across adjustment must retain it. Strings used as designators by packages and streams should go through the shared text operation.
 
@@ -298,6 +316,44 @@ BLOCK NIL
 ```
 
 The additional reference probe on Gate tree `a0416ba6c9710e32` produced `(NIL (C A))` for a body with GO, `(0 3 NIL)` for negative, positive and empty iteration, and `(2 7)` for early RETURN. Compare compilation with evaluation, check dynamic restoration and retain the original helper source for qualification. CTK-CL-014D can reuse these operations when implementing the remaining iteration library.
+
+## Implemented behavior and measurement
+
+The storage code in `arrays.ts` and `heap.ts` landed in `2747378`. `sequences.ts` arrived in `b488e50`. Follow their use through `13e2d1f` into the VM, reader, type service and compiled literal graph. The last storage changes were `a05d2e1` and `3b8ca2c`. The [MERGE](https://www.lispworks.com/documentation/HyperSpec/Body/f_merge.htm) audit in `9751416` protects both projected keys while testing the primary direction and any reverse comparison needed to preserve ties. The final printer change in `62f6587` bounds expansion of empty shapes.
+
+### Trace the opening expression
+
+1. `Reader.read` builds an occurrence tree with spans. `Session.process` expands forms through `Expansion`. The place expander in `places.ts` obtains SETF temporaries and a SETF function name. The [CASE](https://www.lispworks.com/documentation/HyperSpec/Body/m_case_.htm) and [NTH-VALUE](https://www.lispworks.com/documentation/HyperSpec/Body/m_nth_va.htm) expansions added for the reference helpers share this compiler path. CASE binds the selected item once. NTH-VALUE evaluates its index before collecting the value packet.
+2. `Machine` installs bootstrap functions and translates the private registration key `SETF:AREF` into the symbol for `(SETF AREF)`. `arrays.ts::installAccessors` dispatches all ranks through the same bounds and specialization checks. `bounds.ts::index` compares a mathematical integer to the limit before converting to a host number.
+3. `Heap.filled` protects a repeated general element if collection happens before reservation. `arrayInfo` queries metadata. `rowMajorRef` and `rowMajorSet` take a scalar index and resolve the target chain without allocating shape arrays. `retain` resolves a source once in a callback-free interval, computes distinct old and new row starts, and uses `Heap.copyStorage` on last-axis runs. Its inputs are handles and offsets. Compaction can move the underlying storage safely.
+4. `Types.arrayType` returns a normalized shape for TYPEP and the sequence result constructor. Explicit elements go through `Types.arrayElement`. `array-text.ts` exposes `stringLength`, `isString` and `text` for names, parsing, conditions and output. `equality.ts` tracks compared identities and advances a cursor through active elements. `bit-arrays.ts` uses the integer truth table on physical shapes and stages the result if displacement can introduce an overlap. See the [bit operation contracts](https://www.lispworks.com/documentation/HyperSpec/Body/f_bt_and.htm).
+5. `sequences.ts::sequence` presents a finite list as a linear collection of cells or a vector as indexed operations over its logical word. A list cursor costs O(n) host references. Unrestricted duplicate removal can take quadratic time. Interrupted destructive traversals need tests of control flow. The observed temporary contents of DELETE-IF on an exit differed from SBCL. Both retained the fill pointer. No transactional semantics are assumed.
+6. [Ranked literals](https://www.lispworks.com/documentation/HyperSpec/Body/02_dhl.htm) infer shape down the first branch and share the full initial-contents checker with MAKE-ARRAY. Reading a small graph with repeated rows can expand implicit storage. The reader charges output beyond the source length against its existing per-form padding budget. A zero-axis output can also be very large. The printer measures nested empty branches before construction. `unit.ts` preserves the complete graph of descriptor and backing slots. See `test/unit.test.ts` for a three-view case with a cycle through inactive content.
+
+### Results and reproduction
+
+From the repository root run `bash ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/05-replay.sh` in tmux with the corresponding local Gate links available. The script owns the links it creates, the registered data fetch obtains the archive, and tests run through Gate. `sources/a14-reference-all.txt` records the 21 successful items of request r6999 on tree `ca96db5030a5426a`. The checkpoint r7021 on `5b56c31e3ebff830` passed all 166 items. Both hosts ran 391 Common Lisp tests per mode, with another 56 Workbench tests per mode and both typechecks. See `sources/a14-checkpoint.txt`. The second README example is the sixteenth packet in `sources/array-replay.jsonl`. Gate tree `47aa6cffb7a4689f` exercised the enlarged script. After adding A to the readtable inspection output, r7027 repeated 391 passes per mode per host plus typechecking on `f27cd92db663b67d`. The fixture program uses the original expression text and explicit helper substitutions documented in [the review ledger](../reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md).
+
+| Evidence | Observation | Limit |
+|---|---|---|
+| Opening case, README example and fourteen other probes | All 16 matched SBCL during evaluation and independent file loading under stress | Selected reference semantics |
+| Tuple model | 170 transitions, 518 writes, 482 reads | Seed 330, ranks zero through three in the model |
+| Sequence bounds | 330 window comparisons and 15 independent packets | Finite list and vector cases |
+| Pinned ANSI chapters | 1,031 array matches and 2,648 sequence matches | 98 identities already counted through CL-014 |
+| Overall reviewed union | 5,756 of 21,829 distinct registrations | 3,581 additions, including helper-specialized runs |
+
+Three selected registrations still require #P syntax. Of the 961 other registrations outside this comparison, 461 use LOOP directly, 241 lack verified source and one timed out in the SBCL reference. COPY-SEQ.19 passed a separate toolkit-only check and contributes no differential match. Additional checks of the original push errors demand the offending object and the actual absent fill pointer, independent of the broader upstream error handlers.
+
+For the performance experiment use `gate/91-array-timing.ts` with `tools/bench/uu.sh`. See `scripts/03-measure.mjs` and `scripts/04-timing-report.py` and the command lines in Step 4 of the diary. Each configuration has one warm-up and two forward/reverse pairs, matching the earlier numeric measurement. Both runs completed on CPU 15 of uu. Each append batch adds the integers from 0 through 1,023 with their sum checked after timing. Each read batch repeats a full scan 1,024 times. The read column excludes setup. The baseline runs allocate detached shape metadata on access and retain old contents one item at a time. The final runs change both mechanisms together.
+
+| Workload | Baseline median ms | Final median ms | Baseline range ms | Final range ms |
+|---|---:|---:|---:|---:|
+| Append with unit growth | 492.55 | 33.24 | 483.25–506.22 | 28.15–51.95 |
+| Append with geometric growth | 3.82 | 2.39 | 3.12–5.62 | 1.94–3.88 |
+| Read adjustable owner | 770.63 | 422.17 | 761.66–872.66 | 408.83–460.30 |
+| Read through two displaced views | 2,181.17 | 988.13 | 2,149.74–2,186.98 | 972.17–1,004.12 |
+
+The two growth policies preserve identical checksums but move 523,776 and 1,023 existing elements respectively. Default growth remains geometric. The ranges for geometric append overlap across implementations. They do not establish a reliable improvement for that particular workload. The read ranges separate on this host. Two extra descriptors still impose a substantial cost. Caching a backing handle across callbacks would need a way to invalidate that cache after adjustment.
 
 ## Later
 

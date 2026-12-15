@@ -266,3 +266,61 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequ
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/91-array-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources tools/bench/uu.sh cl-arrays-bulk-retry; npm run -s gate -- unlink 91-array-timing.local.ts
 python3 ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/04-timing-report.py
 ```
+
+## Step 5 — Qualify the complete execution paths and publish the results
+
+I compared the combined observations with the per-agent runs and the registered identities. After a final readtable correction I repeated the two-host application tests, uploaded the measured guide and published the article. The tests establish the documented scope. They leave 964 array or sequence registrations without a match.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Replayed the combined archive and focused probes, then ran the two-host checkpoint and reviewed the readtable representation.
+- Added the missing built-in A inspection case, its test and the verified README example in `9e52217`. The archive registration ledger is `1627661`.
+- Published `Projects/2026/12/15/PROJECT REPORT - CTK-CL-014A - Array identity and sequence operations in a Common Lisp compiler.md` to go-go-parc main in `95e45ac` and refreshed the ticket index and measured guide.
+
+### Why
+
+A dispatch form that reads properly should also appear in a readtable description. A fixture expansion can improve coverage but requires an explicit account of which code ran.
+
+### What worked
+
+Request r6999 passed 21 items. Request r7021 passed 166, including 391 tests per checks mode on each Lisp host and 56 per Workbench mode on uu. The sixteenth example passed local Gate. Request r7027 passed 149 items after the metadata change. The archive contributed 3,581 distinct additional observations, bringing the union to 5,756. The measured guide upload and the scoped vault push both succeeded.
+
+### What didn't work
+
+Readtable.describe lacked A although reading worked. I found the discrepancy by inspection. The archive runner found three #P dependencies and a reference timeout on COPY-SEQ.19. See the exact bounded reference diagnostic in `sources/30-nil-fault.txt` and Step 2 of the archive diary. No timed-out case is included in the differential count.
+
+### What I learned
+
+The combined request checks whether independently successful feature changes remain compatible. Iteration and name resolution also matter to storage tests, so the recorded helpers are part of the evidence.
+
+### What was tricky to build
+
+The archive contains 98 matches already present in earlier counts. The reviewed registrations need stable names across helper changes. Keeping the comparison ledger separate from the total prevents double counting.
+
+### What warrants a second pair of eyes
+
+Review comparison ordering in MERGE, the collector roots of projected keys, and the 38 helper-specialized registrations. The timing experiment bundles two changes. It cannot isolate either effect on its own.
+
+### What should be done in the future
+
+Revisit #P with streams in CL-014C. Re-run the original iteration helpers with LOOP in CL-014D. CL-014B must hash equal active contents consistently across representations.
+
+### Code review instructions
+
+Read `reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md` and `sources/30-summary.txt`, then inspect `sources/a14-reference-all.txt`, `sources/a14-checkpoint.txt` and `sources/a14-readtable.txt`. The readtable edit and its test are in `git show 9e52217`.
+
+### Technical details
+
+```sh
+bash ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/05-replay.sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 7964fd9 --no-supersede
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-reference; npm run -s gate -- unlink 68-array-contract.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7964fd9 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/design-doc/01-sharing-array-storage-across-displaced-views-and-sequence-operations.md --name "CTK-CL-014A Arrays and sequences - implementation and measured results" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```
+
+Trees in that order were `ca96db5030a5426a`, `5b56c31e3ebff830`, `47aa6cffb7a4689f` and `f27cd92db663b67d`. The remote scheduler reported server code `b24aba9e4bbc` and client code `f00d4eacdefd`. The server was left in place.

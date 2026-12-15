@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree 5b56c31e3ebff830 (HEAD 62f6587 + changes): 5 demands, 5 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 5b56c31e3ebff830 in 3.9 s
+uu: copied tree 5b56c31e3ebff830 in 7.0 s
+submitted r7021: checkpoint ctk/common-lisp-world: 166 items, expected about 6 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.3 s
+[1:00] r7021: 150 of 166 items have an outcome; 1 job running, 0 queued, 13 provisional item reports in running jobs; about 5 min more (measured times)
+PASS  checkpoint ctk/common-lisp-world (r7021) on tree 5b56c31e3ebff830 after 1:54: 166 items, 166 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree e5cf3f843f3d041f)
+pass  test/apps/common-lisp @x64           uu        checks-on 391, checks-off 391
+pass  test/apps/common-lisp @arm64         bling     checks-on 391, checks-off 391
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1

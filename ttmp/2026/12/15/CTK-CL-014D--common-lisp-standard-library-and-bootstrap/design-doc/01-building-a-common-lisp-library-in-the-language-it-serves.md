@@ -15,8 +15,12 @@ RelatedFiles:
       Note: |-
         Compiler and ordinary macros
         Syntax and macro hooks
+    - Path: repo://apps/common-lisp/src/world/library.ts
+      Note: Ordered compilation and checked definition roles
     - Path: repo://apps/common-lisp/src/world/list-sets.ts
       Note: Existing owners for set and alist operations
+    - Path: repo://apps/common-lisp/src/world/loop-plan.ts
+      Note: Iteration plan before ordinary lowering
     - Path: repo://apps/common-lisp/src/world/names.ts
       Note: Inventory of external names
     - Path: repo://apps/common-lisp/src/world/places.ts
@@ -25,6 +29,8 @@ RelatedFiles:
       Note: |-
         Compilation and load processing
         Separate compile and load environments
+    - Path: repo://apps/common-lisp/src/world/structures.ts
+      Note: Nominal layout identity
     - Path: repo://apps/common-lisp/src/world/unit.ts
       Note: |-
         Relocatable Core and literal identities
@@ -33,6 +39,10 @@ RelatedFiles:
       Note: Independent package and macro experiment
     - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/01-before.tsv
       Note: Baseline roles
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/40-coverage.tsv
+      Note: Reviewed union after the library
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/cl-library-graph.csv
+      Note: Controlled startup comparison
 ExternalSources: []
 Summary: Build and qualify an ordered Lisp library with control macros, LOOP, trees, structures and load-time values.
 LastUpdated: 2026-12-15T10:04:47.85802769-05:00
@@ -353,7 +363,7 @@ instantiate(file)
     for each unit in order
         resolve each literal reference in this target world
         fill queued edges for compound literals
-        verify the linked program
+        supply the relocated copies of the verified stages
         packet = visit the program with the machine
         if there is a destination
             save the primary value or NIL in that result slot
@@ -469,3 +479,48 @@ The simplest test would count the number of newly installed cells. It would miss
 - CL-015 owns the generic function, class and method names, method-local facilities and full class redefinition. RET4 checks layout sharing with other languages.
 - CL-017 owns persistent compiled files, system loading, file-related dynamic variables and implementation, time and host-environment queries.
 - CL-018 owns the remaining qualification matrix, unverified generated families, interactive development tools, unsupported stateful operations and any implementation limits still lacking a measured or representational justification.
+
+## Implementation record and handoff
+
+This section describes the integrated implementation at `995fe07`. It supersedes the proposed interfaces above for the file and loader. Read the first worked example in `apps/common-lisp/README.md`, then follow the calls below to see which values belong to which lifetime.
+
+### File, session and graph interfaces
+
+- `new Session(world)` with an optional destination world installs the ordinary built-ins and links the standard library. `Session.describe().library` returns a fresh summary of the modules, including file, prerequisites, function and macro lists, SHA-256, unit count, literal count and initializer count. `KernelSession` is the internal compiler for preparing those files. Calling `new Session()` inside preparation would recursively ask for the library.
+- `prepareLibrary(compiler, modules)` in `library.ts` compiles and loads the authored sequence. It checks the earlier dependencies and the promised roles in the preparation world. `lib/manifest.json` and the three Lisp files are the editable source. Their generated representation makes synchronous loading independent of the current working directory. The declaration check observes a bound cell. Semantic tests must additionally verify that the intended function is there.
+- `UnitBuilder.add(graph, initializer?)` in `unit.ts` takes the verified Core and bytecode **from the live graph** before mapping a word to its slot. Each integer encoded as a bigint in these two stages is a Lisp word. The ordinary numbers used for instruction offsets and binding indices are left alone. Audit this assumption when adding an immediate field. At a LOAD-TIME-VALUE site, pass the private key and the read-only flag. Keep each occurrence distinct.
+- `CompiledFile.instantiate(world, visit)` supplies a fresh `FormGraph` per linked unit. The visitor may return void for ordinary units. For an initializer it supplies the value packet, possibly empty. `Session.load(file)` does this with the existing machine and returns the packet of the last executed unit. When an earlier unit defines a package, later named slots can use it.
+- `link` uses `fromCore(core).set('bytecode', bytecode)`. Consuming just the bytecode saves work. A consumer which replaces Core must invalidate the supplied bytecode before recomputing it. Neither the visitor nor an instance in a second world receives mutable arrays belonging to the template. This is a trusted compiler artifact within this process. CL-017 owns validation of persistent input.
+- `Session.readEval(true)` is a capability for trusted source. The ordinary structure reader does not require this capability. The CLOS work must preserve the difference between reading the data of a record and running caller-supplied code at read time.
+
+```mermaid
+flowchart LR
+    G["Live form graph"] --> C["Core"]
+    G --> B["Verified bytecode"]
+    C --> U["One file slot table"]
+    B --> U
+    U --> I["Load initializer and root primary value"]
+    I --> R["Relocate copied stages"]
+    R --> F["Fresh form graph in target"]
+    F --> M["Execute or inspect"]
+```
+
+The simpler Core-only file was a working control. Its median warm startup on uu was 21.876 ms. A template with both verified stages relocates more data but avoids the repeated lowering. In the final [controlled comparison](../sources/cl-library-graph.csv) the median warm session took 9.402 ms to construct, versus 32.568 ms compiling from source for every session. Including the first useful result gave 17.064 and 34.527 ms respectively. The four warm observations per variant varied substantially. The source and linked sessions retained the same 1,964 arena words after collection. The linked path allocated 849 objects during startup versus 2,745. The figures omit host memory retained for the prepared templates. The first ordinary session in that process took 125.090 ms to construct, including preparation. For a single-use process the amortization does not apply.
+
+### Code and evidence map
+
+| Question | Start here | Observation |
+| --- | --- | --- |
+| How are ordered updates compiled? | `loop.ts`, `loop-plan.ts`, `loop-lower.ts` and [the paired iteration run](../sources/10-backedge.txt) | A DO swap returns 2 and 1. DO* returns 2 and 2. |
+| How is an explicit NIL replacement distinguished from a miss? | `lib/trees.lisp` and `test/` list cases | The match result carries the decision separately from the replacement. |
+| Why does a nominal record need a separate class identity? | `structures.ts`, `structure-macros.ts`, `unit.ts` and `test/structures.test.ts` | The same spelling can identify a different layout. Resolution in the target precedes filling the field references. |
+| Which standard names are now visible? | [Before](../sources/01-before.tsv) and [after](../sources/01-after.tsv) | Of the reference roles there are 580 of 636 functions, 76 of 91 macros, 61 of 62 constants and 25 of 25 special operators. A name may have more than one role. |
+| Which cases count? | [Rows](../sources/40-results.tsv), [generated structures](../sources/21-results.tsv) and [the union](../sources/40-coverage.tsv) | Count the union of paired registered identities. Do not add the name inventory to that union. |
+
+`scripts/41-select.mjs` constructs the reviewed selection. `scripts/40-language.mjs` selects a fixture owner per chapter. `scripts/40-ansi-standard.mjs` runs the eleven-chapter campaign. `scripts/42-evidence.py` takes the full logs of `cl/ansi-standard` and `cl/library-roles` and checks the joins. Run `bash ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/05-replay.sh` at the repository root for the historical and new suites. It manages only its listed Gate links.
+
+Of 6,227 reviewed original cases, 6,165 contribute paired comparisons. Those include 2,164 earlier identities and 4,001 additions. Of the 62 excluded rows, 54 match the archive without the required paired observation. Four LOOP and three FORMAT results agree with the observed SBCL values but differ from the recorded expectation. PRINT-STRUCTURE.1 fails an assertion on both systems when an unescaped name is read back in another package. The reviewed generated structure campaign contributes 1,186 additional identities. The resulting union is **8,812 + 4,001 + 1,186 = 13,999 of 21,829**, leaving 7,830. A registration alone, a present name or an unpaired archive match is insufficient.
+
+[Checkpoint r7240](../sources/d14-checkpoint.txt) passed 283 items, including 562 Common Lisp tests per mode per architecture. [Replay r7247](../sources/d14-all-wait.txt) passed 53 items. This includes the selected suites on their declared hosts, with SBCL comparisons on x86-64. The [initial client](../sources/d14-all2.txt) disconnected. Retrieving the same request by ID preserved the original tree and verdict.
+
+The next owner should start with the 805 object registrations, the current condition and structure class identities, and the distinction between a live function cell and an anonymous function already captured in another object. An already selected effective method must keep its code and method objects alive while a later call observes a redefinition.

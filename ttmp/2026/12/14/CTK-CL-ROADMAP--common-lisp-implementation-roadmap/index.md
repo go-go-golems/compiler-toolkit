@@ -22,6 +22,8 @@ WhenToUse: "Read before planning or changing this subsystem."
 
 ## Current sequence
 
+At the close of [CL-014D](../../15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/index.md), **15 of 21** engineering and review tickets from CL-007 onward are complete. [CL-015](../../15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/index.md) is next. It adds CLOS, followed by RET4 on runtime protocols, CL-016 on general native code, RET5 on backend reuse, CL-017 on system loading and CL-018 on release qualification. The [reviewed ledger](../../15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/40-coverage.tsv) covers 13,999 of 21,829 registered names. This measure includes the standard symbol tests and is distinct from release readiness.
+
 The baseline is `6c90fb0`. The live counter now survives collection and redefinition. Try `npm run -s repl -w apps/common-lisp < apps/common-lisp/examples/counter.lisp` from the repository root. See the [application guide](../../../../../apps/common-lisp/README.md) and [execution ledger](../CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-fixed-set.tsv).
 
 The first five implementation tickets and two reviews define the initial milestone. The remaining implementation and review tickets are linked below. Refresh each design against the previous results before implementation. Keep this ticket active and update the sequence as evidence changes.
@@ -98,3 +100,13 @@ The next implementation is [CL-014](../../15/CTK-CL-014--common-lisp-numeric-tow
 [CL-014A](../../15/CTK-CL-014A--common-lisp-arrays-and-sequences/index.md) implemented logical views, coordinate-preserving adjustment, ranked literals and sequence operations through `9e52217`. [The review](../../15/CTK-CL-014A--common-lisp-arrays-and-sequences/reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md) records 3,679 matches, 98 repeated names, 3 unresolved pathname cases and 961 exclusions. The combined reviewed union now has 5,756 of 21,829 names. The [replay](../../15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/a14-reference-all.txt) passed all 21 items. The [checkpoint](../../15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/a14-checkpoint.txt) passed 166 and the readtable follow-up passed 149. The published report is go-go-parc `95e45ac`.
 
 [CL-014B](../../15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/index.md) needs the existing shared equality worklist, visible string contents, physical type bounds and the current symbol lifetime rules. A hash code compatible with EQUALP must agree for active vectors whose inactive contents differ.
+
+## From data and I/O through library qualification
+
+| Ticket | What the next implementation can use | Paired union | Reproduction | Vault |
+| --- | --- | ---: | --- | --- |
+| [CL-014B](../../15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/index.md) | Type membership, class names, symbol and table identity | 7,652 | [r7033](../../15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/sources/b14-all.txt) and [r7068](../../15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/sources/b14-checkpoint-2.txt) | `cf3f2ee` |
+| [CL-014C](../../15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/index.md) | Stream operations, logical pathname handling, formatting and readable output | 8,812 | [r7130](../../15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/c14-all2.txt) and [r7123](../../15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/c14-checkpoint2.txt) | `d3df693` |
+| [CL-014D](../../15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/index.md) | Lisp library, macro and compiler bindings, LOOP plans, nominal structures, file initializers and linked graphs | 13,999 | [r7247](../../15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/d14-all-wait.txt) and [r7240](../../15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/d14-checkpoint.txt) | `f9c239d` |
+
+CL-015 must share the type graph and nominal class identities, preserve live calls and reload into a fresh world. Compare direct and cached selection using equal result packets under changes to methods and class precedence. Include the cost of the new standard protocol definitions at construction. CL-014D measured [startup through first use](../../15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/cl-library-graph.csv) on uu.

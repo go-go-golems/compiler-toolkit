@@ -457,3 +457,63 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-librar
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/library,cl/startup,cl/load-time,cl/compiler-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-graph; npm run -s gate -- unlink 94-startup-timing.local.ts
 ```
+
+## Step 8 — Verify the integrated library and publish the evidence
+
+The selection and reconciliation landed in `5d51c6c` and the two-stage file linker in `995fe07`. I qualified that tree and documented which results the next implementation can assume. The final article is in go-go-parc at `f9c239d`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I submitted the two-host checkpoint and repeated all owned historical suites with their ticket links. I joined the reviewed original and generated observations, corrected the public constructor and visitor signatures in the reading guide and added direct source links. I sent the final edition to reMarkable and published `Projects/2026/12/15/PROJECT REPORT - CTK-CL-014D - Bootstrapping a Common Lisp Library with Relocatable Compiler Stages.md`.
+
+### Why
+
+The startup optimization changed the stage supplied to every load. Focused tests alone could miss a change in semantics in an older fixture. The per-chapter joins also prevent repeated registrations from inflating the total.
+
+### What worked
+
+Checkpoint r7240 on tree `59b5016233f94ebd` completed in 3:14 with all 283 items passing. Both native architectures passed 562 app tests in each mode. The Gate tool tests reported five skips. Request r7247 on tree `d4e391b519bf9761` completed in 3:45 with all 53 items passing. The linked graph observations retain 1,964 arena words for both complete library variants. The reviewed union is 13,999 of 21,829 names.
+
+### What didn't work
+
+The client running `bash ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/05-replay.sh` reported `gate: the connection closed`. The run had already been accepted. I retrieved its authoritative result by ID. During a separate read-only check an unnecessary suffix expanded an object rather than its path and produced `zsh:1: bad pattern: [object`. The intended reading used the ticket path directly.
+
+### What I learned
+
+Results for the eight archival differences or failed assertions belong in the ledger even though none counts as an eligible pair. A status of PASS for the campaign asserts that the observed outcomes satisfy its explicit classifications.
+
+### What was tricky to build
+
+The printed expectation, observed SBCL value, source identity and VM packet are related but distinct. I kept the original bodies and the generated definitions in separate files before checking for overlap. Neither a lost client connection nor a change of checks mode should change the count.
+
+### What warrants a second pair of eyes
+
+Inspect the distinction between a trusted bytecode template and an external file. Reassess whether the growth rule is appropriate when running many sessions under a tight per-world budget.
+
+### What should be done in the future
+
+CL-015 takes the existing nominal class and generic callable requirements. CL-017 needs to validate externally loaded stages and preserve the identity and order properties of the in-process loader.
+
+### Code review instructions
+
+Open [the final guide](../design-doc/01-building-a-common-lisp-library-in-the-language-it-serves.md) and [the joined counts](../sources/40-coverage.tsv). Compare [the checkpoint](../sources/d14-checkpoint.txt) and [the retrieved replay](../sources/d14-all-wait.txt) with the exact commands below. Inspect the article at go-go-parc `f9c239d`. The earlier two reading editions were retained to avoid deleting any annotations.
+
+### Technical details
+
+The timing and differential commands are in Steps 4 through 7. Publication used a scoped commit and push to the requested vault.
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 6ee5053 --no-supersede
+bash ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/05-replay.sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r7247
+```
+
+```sh
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/design-doc/01-building-a-common-lisp-library-in-the-language-it-serves.md --name "CTK-CL-014D Library and bootstrap - implementation and findings" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/design-doc/01-building-a-common-lisp-library-in-the-language-it-serves.md --name "CTK-CL-014D Final guide with linked stages and qualification" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+mkdir -p ../go-go-parc/Projects/2026/12/15 && test ! -e '../go-go-parc/Projects/2026/12/15/PROJECT REPORT - CTK-CL-014D - Bootstrapping a Common Lisp Library with Relocatable Compiler Stages.md' && mv -n 'ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/article.md' '../go-go-parc/Projects/2026/12/15/PROJECT REPORT - CTK-CL-014D - Bootstrapping a Common Lisp Library with Relocatable Compiler Stages.md' && git -C ../go-go-parc add -- 'Projects/2026/12/15/PROJECT REPORT - CTK-CL-014D - Bootstrapping a Common Lisp Library with Relocatable Compiler Stages.md' && git -C ../go-go-parc diff --check --cached -- 'Projects/2026/12/15/PROJECT REPORT - CTK-CL-014D - Bootstrapping a Common Lisp Library with Relocatable Compiler Stages.md' && git -C ../go-go-parc diff --stat --cached -- 'Projects/2026/12/15/PROJECT REPORT - CTK-CL-014D - Bootstrapping a Common Lisp Library with Relocatable Compiler Stages.md' && git -C ../go-go-parc commit -m 'Explain Lisp library construction, stage relocation and the cost of first use' -- 'Projects/2026/12/15/PROJECT REPORT - CTK-CL-014D - Bootstrapping a Common Lisp Library with Relocatable Compiler Stages.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc status --short --branch
+```

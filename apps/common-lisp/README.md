@@ -49,8 +49,24 @@ contains them. Use `session.describe()` for code and arena counters.
 
 - [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
-- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, general CLOS dispatch and system loading remain open.
+- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The live machine supports [integer operations](src/world/integers.ts), [real arithmetic](src/world/real.ts) and [complex arithmetic](src/world/complex.ts). General CLOS dispatch and system loading remain open.
 - The [execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+
+## Evaluating numbers
+
+In the live REPL, try the following expressions.
+
+```lisp
+(values (= 1/10 0.1d0) (+ 1/10 0.1d0) (/ #c(1 2) #c(1 -2)))
+(round -7 2)
+(integer-decode-float double-float-negative-epsilon)
+```
+
+The first packet contains `NIL`, `0.2d0` and `#C(-3/5 4/5)`. Equality compares the exact stored values. Addition converts the ratio to double before adding. The complex quotient retains exact components. The next two packets are `-4, 1` and `4503599627370497, -106, 1`. Handle the returned words before submitting another operation.
+
+Each [arithmetic primitive](src/world/arithmetic.ts) checks its arguments and returns an ordered packet. On an arithmetic condition the operator and the original operands remain available to Lisp handlers. The [reader](src/world/reader.ts) rounds decimal input directly to the destination and checks `*READ-DEFAULT-FLOAT-FORMAT*` at each use. `Reader.bindings(lookup)` supplies the runtime lookup. The printer writes explicit `f` and `d` markers. SHORT and SINGLE use binary32. LONG and DOUBLE use binary64. The public floating domain is finite.
+
+The [numeric reference review](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md) records 663 selected matches, including 509 additions to the two earlier batches. The union is **2,175 distinct matches out of 21,829 ANSI registrations**. Some expressions use reviewed helper definitions. Supplemental generated tests and elementary function comparisons are separate. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/design-doc/01-computing-with-exact-real-and-complex-numbers-in-a-live-lisp-runtime.md) for limits on transcendental precision, underflow and exact argument range.
 
 ## Recovering before unwind
 

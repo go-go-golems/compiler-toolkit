@@ -189,3 +189,52 @@ Compare `src/world/{arithmetic,coerce,float-formats,reader,world}.ts` with `test
 ### Technical details
 
 Integer and F quotient variants each cover four rules, two quotient signs, two divisor signs, even and odd integral parts and residual steps 0, 3, 4, 5 and 7 eighths. The neighboring eighths distinguish the two sides of the tie with exactly representable inputs. The three families use a rational divisor 17/13 or a mixed-format divisor 3/2 with either single or double precision. `CTK-CL-ROADMAP` commit `0484d0b` records direct network qualification.
+
+## Step 4 — Use represented operands, qualify the live caller and publish measured results
+
+The arithmetic core no longer projects every floating operation to exact rational intermediates. The conversion, ordering and inexactness rules still use exact arithmetic where required.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Committed the operation change and its exact-domain comparison group in `2095bf3`. Ran the same reserved-core workloads as `69cd3fb` and checked all counts and sums. Wrote the module map, error analysis and reproduction procedure into the final guide. Published `Projects/2026/12/15/PROJECT REPORT - CTK-CL-014 - Exact and floating arithmetic in a Common Lisp compiler.md` in go-go-parc commit `3f08eab`, pushed to origin/main. Uploaded the reMarkable measured edition.
+
+### Why
+
+Once both operands have the target format, the extra precision of binary64 suffices to decide rounding of normal binary32 operations. An exact underflow check is needed for tiny products and quotients. The measured guide gives the significand and midpoint bounds.
+
+### What worked
+
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 9619b91 --no-supersede` passed `r6985` with 146 required items. Both hosts passed all 352 Lisp tests in both modes. The Workbench passed all 56 on x64 per mode. Both typechecks passed. The customized `r6969` request also passed 15 items. Both local and remote SBCL versions exercised the reviewed inputs.
+- The original double batch median was 1,720.41 ms. The revised one was 18.20 ms. Single went from 67.92 ms to 1.08 ms. Compiled load medians were 284.14 and 257.57 ms with overlapping intervals. A sibling in the revised timing group saw 7.2% activity.
+
+### What didn't work
+
+The initial launch of `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9619b91 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` encountered `The automatic permission approval review did not finish before its deadline.` The allowed retry reached `gate: no forwarded socket from manuel@uu.local after 15 s:`. A separate reachability check timed out in review as well. `curl -fsS --max-time 10 -o /dev/null http://127.0.0.1:8731/` returned `Failed to connect to 127.0.0.1 port 8731`. Reopened the requested dashboard with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate dashboard` and verified HTML and JSON. Local `npm run -s gate -- test --here --base 9619b91 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` passed independently. The later two-host checkpoint confirmed that remote service had resumed.
+
+### What I learned
+
+Matching two libraries can conceal numerical error. The LOG and EXPT reference controls found gaps of 16 and 34 binary64 spacings from independent bounds on the two small components. Documented both. Grid sign and format checks passed.
+
+### What was tricky to build
+
+An experiment comparing rational and host arithmetic must distinguish source conversion from calculation on already represented values. The two-step decimal counterexample still holds. It is not a valid counterexample for two binary32 inputs to one basic operation.
+
+### What warrants a second pair of eyes
+
+Review the floating-point bounds, independent rational estimate and explicit underflow policy. Keep the true coverage denominator with the 509 additional identities.
+
+### What should be done in the future
+
+CL-014A should integrate COERCE for arrays and use the new list operations. Recheck array-backed strings in PARSE-INTEGER. CL-014B can share the reduced number key for mathematical equality. Extend complex error controls if a workload needs a tighter accuracy bound.
+
+### Code review instructions
+
+Read `sources/timing.csv` next to both *.state.txt files. Inspect `sources/n14-checkpoint.txt` and `sources/n14-replay.txt` separately. Repeat the reference runs using the ticket link set recorded in `scripts/05-replay.sh`.
+
+### Technical details
+
+Timed requests `r6965` and `r6967` used `gate/91-numeric-timing.ts`. The previous entry records the initial design and failures. The measured upload returned `OK: uploaded CTK-CL-014 Numeric tower - measured edition.pdf -> /ai/2026/12/15/Compiler-Toolkit/Common-Lisp`.

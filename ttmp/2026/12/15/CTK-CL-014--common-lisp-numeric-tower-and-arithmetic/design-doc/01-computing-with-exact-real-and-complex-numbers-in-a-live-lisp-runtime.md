@@ -16,21 +16,39 @@ RelatedFiles:
     - Path: apps/common-lisp/src/world/numeric.ts
       Note: Optional guarded Mid execution.
     - Path: apps/common-lisp/src/world/primitives.ts
-      Note: Current exact procedures and equality algorithms.
+      Note: Procedure registration and EQL semantics.
     - Path: apps/common-lisp/src/world/printer.ts
       Note: Readable numeric syntax.
     - Path: apps/common-lisp/src/world/reader.ts
       Note: Token conversion and complex construction.
     - Path: apps/common-lisp/src/world/unit.ts
       Note: Independent file literals.
+    - Path: repo://apps/common-lisp/src/world/arithmetic.ts
+      Note: Typed procedure registration
+    - Path: repo://apps/common-lisp/src/world/coerce.ts
+      Note: Target type conversion
+    - Path: repo://apps/common-lisp/src/world/complex.ts
+      Note: Principal values and scaling
     - Path: repo://apps/common-lisp/src/world/condition-classes.ts
       Note: Arithmetic operation and operand slots
     - Path: repo://apps/common-lisp/src/world/conditions.ts
       Note: Before-unwind dispatch
+    - Path: repo://apps/common-lisp/src/world/float-formats.ts
+      Note: Float limits, aliases and default format
+    - Path: repo://apps/common-lisp/src/world/floats.ts
+      Note: Float inspection and quotient results
+    - Path: repo://apps/common-lisp/src/world/integers.ts
+      Note: Arbitrary precision integers and parsing
+    - Path: repo://apps/common-lisp/src/world/list.ts
+      Note: List construction for arithmetic conditions
     - Path: repo://apps/common-lisp/src/world/places.ts
       Note: Existing integer field place plans
+    - Path: repo://apps/common-lisp/src/world/real.ts
+      Note: Finite operation and rounding core
     - Path: repo://apps/common-lisp/src/world/types.ts
       Note: Exact interval and alias consumers
+    - Path: repo://apps/common-lisp/src/world/world.ts
+      Note: Deferred constant definition and tracing
     - Path: repo://apps/common-lisp/test/ownership.test.ts
       Note: Regression tests for live word ownership
 ExternalSources:
@@ -49,9 +67,13 @@ WhenToUse: Read before implementing CTK-CL-014 or revising its contracts.
 
 # Computing with exact real and complex numbers in a live Lisp runtime
 
+## Reading the measured edition
+
+This document preserves the design at `9619b91` and its implementation revision after RET3. The final section, **Implementation and measured results**, explains the code at `2095bf3`. It supersedes the early arithmetic pseudocode for floating operations. Read the worked example and the caller diagram first. Then use the final module map when changing a function.
+
 ## One fraction, two different questions
 
-Evaluate the following form in a session that implements this proposal. A Lisp form is an expression. The function `values` returns each argument as a separate result, in order.
+Evaluate the following form in a live session. A Lisp form is an expression. The function `values` returns each argument as a separate result, in order.
 
 ```lisp
 (values (= 1/10 0.1d0)
@@ -86,7 +108,7 @@ A `Session` reads one form at a time. The resolver assigns lexical binding IDs a
             |
        machine.ts   primitive registered for / receives rooted Word[]
             |
-       proposed arithmetic.ts
+       arithmetic.ts
             |       (-3/5, 4/5) in exact host arithmetic
             v
        heap.ts      ratio handles, then one complex handle
@@ -96,7 +118,7 @@ A `Session` reads one form at a time. The resolver assigns lexical binding IDs a
 
 The words `2n` and `4n` encode integers 1 and 2. A ratio's components are themselves tagged integers. A float stores raw payload bits and its format. The heap scanner treats these payloads as raw data. It traces both components of a complex value. Inspect `heap.ts` at `layouts`, `integer`, `ratio`, `float` and `complex` and compare `unit.ts` at `capture` and `instantiate`. The latter recreates immutable numeric subobjects and preserves their aliases in a fresh world.
 
-At this baseline, `primitives.ts` uses `exact` for most arithmetic and comparison procedures. In the example `=` reaches the current diagnostic `expected an exact rational` on the double. The same file already decodes finite float bits into an exact fraction for `EQUALP`. The reader accepts float syntax through `Number(...)` and the heap rounds singles with `Math.fround`. The file named `numeric.ts` serves a different purpose. It selects eligible integer definitions, lowers them to Mid (the toolkit’s reusable intermediate representation for machine-level operations), verifies a pass plan and guards calls against changed definitions and out-of-range arguments. Read `kernel.ts` and `test/numeric.test.ts` before changing a fast path.
+At the ticket-entry baseline `9619b91`, `primitives.ts` uses `exact` for most arithmetic and comparison procedures. In the example `=` reaches the current diagnostic `expected an exact rational` on the double. The same file already decodes finite float bits into an exact fraction for `EQUALP`. The reader accepts float syntax through `Number(...)` and the heap rounds singles with `Math.fround`. The file named `numeric.ts` serves a different purpose. It selects eligible integer definitions, lowers them to Mid (the toolkit’s reusable intermediate representation for machine-level operations), verifies a pass plan and guards calls against changed definitions and out-of-range arguments. Read `kernel.ts` and `test/numeric.test.ts` before changing a fast path.
 
 ## Organize conversions around their consumers
 
@@ -137,7 +159,7 @@ For the four basic finite float operations a direct candidate is to convert the 
 
 The existing direct conversion in `heap.ts` provides the significant steps. Derive the binade exponent from integer bit lengths and correct it by exact comparison. For precision `p` and the smallest normal exponent `emin`, choose the spacing `2^max(e-p+1,emin-p+1)`. Scale the rational by the inverse spacing. The quotient gives the lower significand, the remainder decides rounding. Increment above halfway, or exactly halfway when the quotient is odd. Handle significand carry and overflow before constructing a heap float. Single has `p=24` and `emin=-126`, double has `p=53` and `emin=-1022`. These yield the existing minimum spacing exponents -149 and -1074.
 
-A paper experiment distinguishes the two conversion designs. Consider the exact rational `1 + 2^-24 + 2^-54`. At 1, adjacent singles differ by `2^-23`. The input lies just above their midpoint. A direct conversion rounds up. An intermediate double loses the final `2^-54` because it is below half a double spacing. The resulting midpoint rounds down to the even single 1. This is a one-single-spacing difference. It motivates a generated decimal reader fixture using the exact terminating decimal expansion. It is an analytical result, with execution still to be measured through Gate.
+A paper experiment distinguishes the two conversion designs. Consider the exact rational `1 + 2^-24 + 2^-54`. At 1, adjacent singles differ by `2^-23`. The input lies just above their midpoint. A direct conversion rounds up. An intermediate double loses the final `2^-54` because it is below half a double spacing. The resulting midpoint rounds down to the even single 1. This is a one-single-spacing difference. It motivates a generated decimal reader fixture using the exact terminating decimal expansion. The final section compares this prediction with the Gate results.
 
 For `reader.ts`, parse the decimal sign, digits and exponent separately and convert a scaled integer ratio directly. Keep the sign of textual negative zero. Bound work for extreme exponents by checking the adjusted decimal order against the format's representable range before constructing giant powers of ten. Test the boundary orders by exact comparison. Link `*READ-DEFAULT-FLOAT-FORMAT*` to the live reader context when unmarked decimals or E markers are used. `printer.ts` already emits explicit F or D markers. Verify that printing and rereading reproduces bits and format, including signed zero. Share that conversion with CTK-CL-014C.
 
@@ -339,6 +361,65 @@ route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts
 ```
 
 Keep working scripts inside this ticket's `scripts/` directory. Report the old and new rows separately. Commit the final guide, ledger, diary and readme changes with the qualified implementation.
+
+## Implementation and measured results
+
+### Following an operator through the final code
+
+The final implementation uses `src/world/` under `apps/common-lisp/`. Begin with the following reading order for a change to arithmetic.
+
+1. `primitives.ts` creates a `Registration` whose `one`, `test` and `define` wrap the same arity checker. `installArithmetic` in `arithmetic.ts` installs scalar, complex and multiple-value operators. `installIntegers` in `integers.ts` covers integer operators and parsing. The bytecode caller holds all the input words during the invocation.
+2. `realValue(h, word)` and `components(h, word)` decode immutable payloads. A real is a reduced pair or a value with a format. Single and double floats are both held in JavaScript numbers. The single has already been rounded to binary32. `asFraction` recovers the represented mathematical value. That projection intentionally loses the sign of zero. `negative` preserves it. `PLUSP` and `MINUSP` use a comparison with mathematical zero.
+3. `real.ts` handles direct rounding and binary arithmetic. `floats.ts` defines integral quotients, decoding, scaling and rational recovery. `complex.ts` handles two-component arithmetic and principal elementary functions. The failure callback captures the initial operator and entire argument array. `list.ts` constructs the Lisp operands list under the ordinary caller lifetime.
+4. `encodeReal` and `encode` construct the results inside the required heap scope. A rational imaginary zero drops the complex wrapper. A floating zero retains that wrapper and its sign. The same `Heap.complex` is used by the source reader. `unit.ts` records literal graphs and reconstructs them on file load.
+5. `coerce.ts` first asks `Types.matches`. Successful membership preserves the original word. An explicit conversion to a floating type selects its destination before rounding. Bare COMPLEX accepts real inputs with the canonical rational-zero rule. Numeric part types may specify a floating format. Sequence conversion belongs in this same dispatch in CL-014A. Compare the [COERCE specification](https://www.lispworks.com/documentation/HyperSpec/Body/f_coerce.htm) and [complex part upgrading](https://www.lispworks.com/documentation/HyperSpec/Body/f_upgrad.htm).
+
+`MIN` and `MAX` return an actual extreme argument, keeping the first equal candidate. Converting it to the widest format could lose information and requires an extra operation. Both choices are allowed by [the specification](https://www.lispworks.com/documentation/HyperSpec/Body/f_max_m.htm). For `/=` the reduced real and imaginary fractions form one key. Treating a real as having imaginary zero detects a repeated value separated by other arguments, even if its two representations differ.
+
+### A choice forced by a three-word heap
+
+The first integration boxed PI and the 32 spelled float limits and epsilons when constructing a World. Ten tests in each mode failed. The reader tests observed 33 live objects after releasing all input. The smallest file loader test could no longer start. Its heap fits only the three words needed for one pair with a header.
+
+The final `Cell.defineConstant` accepts an immediate value or an initializer over host data. `Cell.bound` is true immediately. The first `get` of a deferred constant computes the boxed word, retains it in the cell and registers the root. Its definition version stays fixed. The collector visits `Cell.reference` on an unattached symbol and never evaluates an initializer. The simpler arrangement of calling `get` while marking would allocate recursively. Arithmetic tests retain an uninterned symbol with a pending initializer while the only available float slot is already occupied. All low-level ownership assertions remain in force.
+
+### Rounding a source value versus computing with two rounded operands
+
+The baseline experiment in `scripts/01-boundary.mjs` confirmed the midpoint argument above. The host decimal conversion followed by `Math.fround` returned 1. The selected SBCL read produced the same value. The new reader consumes the exact digits, compares decimal order against the extremal binary exponents, and calls `roundTo` on a ratio. For the exact input `1 + 2^-24 + 2^-54`, the upper single is closer. The result is `1.0000001192092896f0`. The test verifies the tie and both adjacent probes at spacing `2^-54`. This additional example is outside the archived count.
+
+For already rounded operands the simpler implementation uses machine arithmetic. The [ECMAScript Number operations](https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-multiply) and [Math.fround](https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-math.fround) supply the target rounding. The input restriction matters for binary32.
+
+- The product of two significands of at most 24 bits needs at most 48 bits. Its exponent range fits inside binary64.
+- For addition and subtraction of normalized significands with exponent gap at most 25, even allowing a carry, the alignment requires at most 50 bits. For larger gaps the smaller term is strictly below the closest halfway distance, including just below a power of two. Rounding the intermediate to binary64 cannot bridge that gap.
+- A normalized division result is a ratio of two 24-bit integers, with the numerator possibly doubled to reach the interval from 1 to 2. A binary32 midpoint on this interval has denominator `2^24`. Unless the ratio equals the midpoint, its distance is at least `1 / (2^24 * denominator)`, greater than `2^-48`. Half a binary64 spacing here is `2^-53`. Rounding to the wider type therefore preserves the side. Coarser subnormal midpoints give the same or a larger separation.
+
+The host supplies no inexact flag. Any tiny sum or difference is an integer multiple of the least subnormal and is representable. For a tiny product or quotient with nonzero inputs `binary` compares the returned float with the exact rational operation. Inequality signals floating-point underflow. A zero divisor is checked before forming a host quotient. A nonfinite magnitude triggers overflow. Exact-to-float conversions still require direct rounding, including conversion of the rational operand in mixed arithmetic.
+
+### Checking and timing the change
+
+`test/real.test.ts` builds a signed set from six values at the lower normal boundary, five significands near one and the same five at two other exponents. For each precision, 42 by 42 ordered pairs times four operators exercise 7,056 calls. The comparison expression uses the public internal real operations in a different order. Decode both operands as fractions, compute in the exact domain and round once. The two precision sets produce 14,112 checks. Separate signed-zero tests cover information intentionally lost by projection.
+
+The first implementation at `69cd3fb` performed the full projection on each operation. The second at `2095bf3` checks exactness only where required. Two timing requests on the reserved CPU 15 of uu ran one warmup followed by two forward and reverse pairs. The pure batches vary every fractional bit over the normal exponent range except the two endpoints. A factor of 1.5 stays inside the intended range. The load workload instantiates an already compiled four-operation form once per binary64 normal exponent. The sums recorded in the two JSONL files agree for each workload.
+
+| Workload | Batch size | Original median ms | Revised median ms | Revised range ms |
+| --- | ---: | ---: | ---: | ---: |
+| Binary32 arithmetic | 23,184 | 67.92 | 1.08 | 0.97–1.10 |
+| Binary64 arithmetic | 425,152 | 1,720.41 | 18.20 | 18.05–18.38 |
+| Instantiate and execute | 2,046 | 284.14 | 257.57 | 249.02–318.62 |
+
+These results measure the particular batches in `scripts/03-measure.mjs`. The load intervals overlap and a single run cannot separate relocation time, allocation and scheduling variation. The second run also recorded 7.2% activity on CPU 29 in the same group. Use `scripts/04-timing-report.py` to compare medians and verify counts and checksums from the two timing responses. Keep speed outside the correctness verdict.
+
+### Error analysis and qualification
+
+- `scripts/02-quotients.mjs` implements the earlier 160-case matrix in six combinations of number family and quotient type. All 960 packets matched SBCL, including exact reconstruction, sign, parity and magnitude checks. A separate set of 120 signed-zero and sign-rule cases passed.
+- `scripts/20-complex.mjs` made 2,208 SBCL comparisons across 21 operations, including repeated real CIS calls. The shape, precision and signs agree on that grid. A difference of 41 local spacings in a small single-precision LOG component motivated the independent rational bounds in `scripts/20-bounds.lisp`. Both endpoints round to the CTK single result. The two double controls for LOG and EXPT are 16 and 34 local spacings from the bounded result. See `sources/complex-inverse.txt`. This is measured error on those examples, with no global accuracy guarantee.
+- The [numeric observation report](../reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md) records 663 matches in a chapter of 1,443 registrations. This includes 154 earlier matches, giving 509 additions. The union across CL-011, CL-013 and this ticket has 2,175 names among 21,829 registrations. Reviewed helper definitions and the reference trap setting are described in that report. Direct probes check for the actual division condition, original slots and cleanup. A weak archived helper alone could accept a normal return.
+- The [remaining chapter ledger](../sources/numbers-outside.tsv) identifies 780 cases outside the replay. There are 590 original forms with LOOP in the body. Other groups require helper programs, sequences, class operations, random state or the compiler API. Six names lack independently verified expression bodies. None of the generated or timed tests contributes an ANSI identity.
+- Reference request `r6969` passed all 15 items, including earlier VM, expansion, condition, lifetime and stage tests. uu ran SBCL 2.1.11 and the laptop ran 2.2.9. See `sources/n14-replay.txt`, `sources/ansi-qualified.txt` and `sources/timing.csv`.
+- The [milestone checkpoint](../sources/n14-checkpoint.txt), `r6985` on tree `b27796919b3758fe`, passed all 146 items. This includes 352 Lisp tests per mode on each native architecture, 56 Workbench tests per mode on uu and both application typechecks. The Gate server identified its runtime revision as `b24aba9e4bbc` and this checkout as `f00d4eacdefd`. The client supplied the plan. No scheduler deployment was performed during this ticket.
+
+### Remaining precision limits
+
+The elementary kernels use binary64 host approximations and explicit formulas for scaling, argument reduction and branch choices. Two independently bounded double components miss correct rounding. Complex elementary components can be tiny without a reliable inexactness indication. Trigonometric reduction of an exact rational larger than the host's finite range is outside the supported argument reduction range. The scaled logarithm and inverse functions have dedicated tests for large ratios and exact distances from branch points, which have different numerical requirements.
 
 ## Later
 

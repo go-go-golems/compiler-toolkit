@@ -1,0 +1,4 @@
+workload,count,checksum,before_median_ms,after_median_ms,delta_percent,before_range_ms,after_range_ms
+single,23184,11594.844529630136,67.92,1.08,-98.4,66.74-70.52,0.97-1.10
+double,425152,212576.24447411383,1720.41,18.2,-98.9,1714.71-1734.71,18.05-18.38
+load,2046,9718.5,284.14,257.57,-9.3,272.96-343.08,249.02-318.62

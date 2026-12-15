@@ -321,3 +321,79 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-librar
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 6ee5053 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/compiler-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
 ```
+
+## Step 6 — Reconcile eleven ANSI chapters with immutable inputs
+
+The compiler boundary work landed in `5321c7c`. In parallel with those changes I reviewed an inert catalog, layered the four owners' fixture definitions on the same registrar and ran SBCL and our VM on the original test expressions. The registration list and the decisions are data in the ticket. The pinned sources remain in the third-party archive.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Registered 10,551 names across eleven chapters, recreated a deterministic review table with `41-select.mjs`, and bound execution to its digest. The child scripts specify additional source inputs and ordered declarations. I added the evaluation, control and compiler definitions, then integrated LOOP, structure, I/O, generalized assignment, symbol sets, lists and strings.
+- Fed actual registration bodies to fresh sessions, using the injected file tree for streams and paths. Each result records the fixture names, phase of failure, ordered packet and prior evidence. The earlier CL-004 registrar now includes SBCL's observed packet on an expectation mismatch.
+- Reconciled three separate cohorts in `42-evidence.py`. Generated structures retain their own provenance in `21-results.tsv`. The union uses registry names, so a previously qualified expression never inflates the result.
+
+### Why
+
+The six earlier ledgers exercise a different set of forms. A names-only assertion misses missing expander functions. A count of passing jobs cannot distinguish a repeat from a new identity or distinguish an implementation difference from a missing prerequisite.
+
+### What worked
+
+- `5e81e7-j5` confirmed all 113 selected original structure expressions. The agent verified 1,186 generated expressions. Of 1,394 structures cases, the remaining 95 need the full universe.
+- The last combined local run `bedd8a-j2` on `43fb183c3008d580` took 2:22. It ran 6,227 originals. All 6,165 with an independent confirming reference passed. Of 62 without it, 54 matched the original expected packet, seven matched SBCL's actual alternative packet, and one encountered the same structure printing assertion. These 62 add zero to the paired metric.
+- The total rose by 4,001 original and 1,186 generated matches, from 8,812 to 13,999 of 21,829. The remaining 7,830 include generated workloads, condition and object protocols and code outside these eleven chapters. Cumulative Gate request r7180 passed all 53 items on `cb2e036c49dffaae`.
+
+### What didn't work
+
+- The first two named diagnostic suites produced `nothing to submit`. The event definition included only the combined suite. Joining the individual suites made the requested names selectable. We always list explicit suites in replay to avoid submitting the same work twice.
+- `b7285e-j2` reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:`. Thirteen cases lacked SYMBOL<, and four remained genuine arithmetic terminal-index differences from the archive. `b7285e-j3` reported `AssertionError [ERR_ASSERTION]: STRING.8`. All 2,080 expressions met the archive expectations but 33 depend on empty NIL-element vectors being strings. I reviewed these separately and excluded them from the paired count.
+- `50ed6c-j3` matched 1,467/1,666. An example actual failure was `Cannot convert undefined to a BigInt` from malformed macro calls. The 1,662-name revised selection excludes three full macro inventories and one class case. It progressed from 1,535 matches to 1,626 to 1,661. `5faed6-j2` recorded `*characters*:636: missing )` because the source range omitted line 180. I included that line.
+- The 360 I/O expressions without a prior match went from 288 to 353 to 356 archive matches. One failure was `Maximum call stack size exceeded` in observation of a very long list of unknown characters. Correcting character names removed that list. Unescaped structure syntax and three numeric formatting differences remain visible.
+- `6474ad-j2` reported `AssertionError [ERR_ASSERTION]: MAKE-STRING-OUTPUT-STREAM.11`, actual `#S` against `#N0`. I compared the new SBCL packet to the prior reference column instead of the VM column. Empty vector content equivalence remains explicit at the VM boundary.
+
+### What I learned
+
+The registrar's former mismatch message discarded a useful observation. Retaining it permits checking the four LOOP packets and three formatting packets against the live implementation every time. The single failing assertion still has a specific reviewed cause.
+
+### What was tricky to build
+
+The runtime can execute the original upstream pathname LOOP now. The earlier MAPCAN reconstruction was useful in CL-014C and is unnecessary here. Similarly the symbol list probes must include names without an installed implementation or the namespace check becomes circular.
+
+### What warrants a second pair of eyes
+
+Review the source selectors and diagnostics before crediting new identities. Inspect `40-coverage.tsv` and `40-results.tsv` for repeats and upstream-only cases. The 978 symbol presence checks are real registrations with much narrower scope than execution tests.
+
+### What should be done in the future
+
+Use the unmodified name set in CL-015. Revisit the missing *UNIVERSE* fixtures once generic functions, methods, random states and full classes have host representations.
+
+### Code review instructions
+
+Start from the registry script's `ctk-observe` and the ticket's `40-language.mjs`. Trace one new name and one repeat through `40-ansi-standard.mjs`. Check the digest, subset selection, live oracle, VM row and identity union in that order.
+
+### Technical details
+
+Exact commands follow. The independent second I/O attempt used the combined `ops2` command in Step 5.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/standard-catalog; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-iteration,cl/ansi-cons; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-iteration,cl/ansi-cons; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-control,cl/ansi-io-loop,cl/ansi-iteration; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/53-structures.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-more,cl/struct,cl/struct-generated,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-structures.local.ts; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-control; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-control; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-control; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-io-loop; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-standard; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-standard; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+bash ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/05-replay.sh
+```
+
+```sh
+node ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/41-select.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/b3d8e5-j2/log
+python3 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/42-evidence.py /home/manuel/.cache/ctk-gate/gated/local-jobs/bedd8a-j2/log /home/manuel/.cache/ctk-gate/gated/local-jobs/b0b4b4-j3/log
+```

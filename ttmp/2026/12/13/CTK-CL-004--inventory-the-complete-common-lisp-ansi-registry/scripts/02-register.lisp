@@ -125,7 +125,11 @@
                                   (and (simple-vector-p x) (simple-vector-p y)))
                               (rt::equalp-with-case x y)
                             (equal x y)))
-                        result (rt::vals entry))) () "SBCL mismatch ~a" (rt::name entry))
+                        result (rt::vals entry))) ()
+            ;; A discrepancy still fails the archive comparison. Preserve
+            ;; what actually ran so a review can distinguish disagreement
+            ;; with the archive from disagreement with this implementation.
+            "SBCL mismatch ~a~cobserved~{ ~a~}" (rt::name entry) #\Tab (mapcar #'ctk-value result))
     (format nil "checked~{ ~a~}" (mapcar #'ctk-value result))))
 
 (let ((entries (make-hash-table :test #'eq)) (matches (make-hash-table :test #'eq))

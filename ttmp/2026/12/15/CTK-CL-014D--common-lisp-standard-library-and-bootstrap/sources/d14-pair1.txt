@@ -1,0 +1,11 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts (linked already)
+.gate.d/61-library-ansi.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 61-library-ansi.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  cl/ansi-iteration: named in --suites, but test does not take it for this change (the event table)
+  cl/ansi-cons: named in --suites, but test does not take it for this change (the event table)
+  fingerprints with the toolchains of x64 (from this machine)
+nothing to submit
+removed .gate.d/61-library-ansi.local.ts
+removed .gate.d/74-inventory.local.ts

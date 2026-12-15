@@ -74,3 +74,9 @@ The data and library work is split by operation and ownership. Numeric and array
 ## Reading copy
 
 The [verified delivery list](sources/remarkable.txt) includes the eight guides and later editions. Use **CTK-CL Common Lisp - First milestone and complete design guides** in `/ai/2026/12/14/Compiler-Toolkit` for the latest reviewed set in one 53-page volume. Earlier separate files remain in same-named Common-Lisp folders. To regenerate the volume, run `scripts/02-volume.py` with a fresh staging directory, then use `remarquee upload bundle` on those Markdown files with `--toc-depth 2` and `--latex-header-file` pointing to `scripts/03-wrapping.tex`.
+
+## Condition system milestone
+
+[CTK-CL-013](../../15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/index.md) added handler search before unwind, programmable restarts, condition objects, basic stream reports and a live debugger. The correction for WARN.14 is in `3166060`. The [reference review](../../15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/reference/01-reviewed-ansi-condition-cases-and-differential-evidence.md) establishes 866 new matches plus 800 previous matches, with no shared IDs. The x64 checkpoint also passed the Workbench consumer. The local scheduler could not run the AArch64 job.
+
+The [December 15 delivery list](sources/remarkable-2026-12-15.txt) confirms individual guides for every remaining ticket in `/ai/2026/12/15/Compiler-Toolkit/Common-Lisp`. Read the measured edition of CL-013 before starting [RET3](../../15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/index.md). Its first question is whether symbol and code metadata survive longer than the objects that need them.

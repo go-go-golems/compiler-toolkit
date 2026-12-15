@@ -11,14 +11,28 @@ Owners: []
 RelatedFiles:
     - Path: repo://apps/common-lisp/src/repl.ts
       Note: Current line input policy
+    - Path: repo://apps/common-lisp/src/world/condition-classes.ts
+      Note: Slot and condition identity
+    - Path: repo://apps/common-lisp/src/world/conditions.ts
+      Note: Signal handlers before unwind
+    - Path: repo://apps/common-lisp/src/world/debugger.ts
+      Note: Live stop and detached descriptions
     - Path: repo://apps/common-lisp/src/world/expand.ts
       Note: Register control macros
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Live callback and transfer boundaries
+    - Path: repo://apps/common-lisp/src/world/recovery-macros.ts
+      Note: Control forms generated in Lisp
+    - Path: repo://apps/common-lisp/src/world/restarts.ts
+      Note: Runtime action selection
     - Path: repo://apps/common-lisp/src/world/session.ts
       Note: Host debugger and shared evaluator
+    - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/sources/ansi-summary.txt
+      Note: Original and extended comparison results
     - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/sources/baseline.txt
       Note: Disjoint registration counts
+    - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/sources/cl013-full.txt
+      Note: Local full checkpoint
     - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/sources/probe.txt
       Note: Observed order before implementation
 ExternalSources: []
@@ -232,12 +246,12 @@ Report functions take a Lisp stream. Introduce a string output stream now, with 
 5. Run the source-aware stop and batch policies. A saved active restart must be unusable in a later submission. An automatically chosen restart must preserve the same order of handler, cleanup and resumption as a selection made from the debugger. Compare the number of heap objects after repeated recovery and explicit collection.
 6. Extend the existing registration replay with explicitly reviewed source identities. Check the name of each passing test and its entire value packet. Preserve the original baseline and distinguish the full registry, the selected bodies and generated stress cases. Run the local checks with toolkit checks off and on, recheck the host status, request the combined native checkpoint and write the project report.
 
-Use the following commands from the repository root. The first command recounts metadata. The remaining commands submit execution to Gate. The initial probe uses the earlier base so that it reaches the Common Lisp workspace before any new application code exists.
+Use the following commands from the repository root. The first command recounts metadata. The remaining commands submit execution to Gate. The listed command uses the implemented tree. The earlier negative probe used base `8345863` to reach the workspace before any new application code existed.
 
 ```sh
 python3 ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/scripts/01-baseline.py
-npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate
-npm run -s gate -- test --here --base 8345863 --suites cl/recovery
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts
+npm run -s gate -- test --here --base c94d12a --suites cl/recovery
 npm run -s gate -- unlink 86-conditions.local.ts
 npm run -s gate -- test --base c94d12a
 npm run -s gate -- checkpoint --base c94d12a
@@ -253,3 +267,22 @@ A meaningful experiment compares recovery implemented with explicit lexical tran
 - CL-016 supplies native frame metadata for the same debugger and dynamic binding protocol.
 - Reconstruction of an editable lexical scope for a selected frame needs stable binding identities for optimized code.
 - Multi-threaded sessions require separate dynamic stacks and a suspension protocol for each execution context.
+
+## The implemented system and its evidence
+
+The first version of this guide preceded the implementation. In `3166060` the entry points above are operational. Start with the [application README](../../../../../../apps/common-lisp/README.md) for a runnable embedding example. A restart ID such as `'0'` identifies one action at a particular stop. `stop.report()` asks for a condition description. `action.report()` requests the action text. `Session.output(write)` receives text and an output or error channel. `Session.prompt(read)` reads a line on demand for an interactive correction. Pass no callback to detach an observer or policy.
+
+| Responsibility | Source and test |
+|---|---|
+| Type relations, effective condition slots, initargs, class and instance slots | `world/types.ts`, `world/condition-classes.ts`, `test/condition-classes.test.ts` |
+| Generation of lexical exits, retry loops, association with a direct signaling form | `world/recovery-macros.ts`, `test/recovery-macros.test.ts` |
+| Dispatch, dynamic filtering, host continuations and unwinding | `world/conditions.ts`, `world/restarts.ts`, `world/machine.ts` |
+| String output streams, custom reports, inspection and terminal input | `world/output.ts`, `world/debugger.ts`, `src/repl.ts`, `test/recovery.test.ts` |
+
+A selected RESTART-CASE clause is represented by a zero-argument closure returned to an outer block. The receiving code invokes that closure only after the transfer has crossed the establishing scope. The implementation of WARN and CERROR uses a host continuation in `Machine.withEscape` because the destination is a suspended host call. It shares VM unwind records and the callback crossing mechanism. A protected cleanup can supersede either transfer. This avoids allocating a permanent host function for every warning.
+
+Use `:stack`, `:locals 0` and `:eval *x*` at a stop. Select a restart with `:invoke 0 (+ 4 8)` or `:interactive 0`. To abandon this submission, enter `:abort`. The [terminal transcript and counters](../sources/terminal-and-retention.txt) include a pseudo-terminal, a redirected batch input and a scripted interactive run. The repeated nonlocal recovery workload produced 788 callbacks and 394 cleanups per round, keeping 394 live objects, one code pool and 809 used words after each collection. A new workload in RET3 must also count host-side names created while compiling, because these counters do not measure the symbol table.
+
+The [differential review](../reference/01-reviewed-ansi-condition-cases-and-differential-evidence.md) describes 866 additional original test bodies, six independent controls, one corrected WARN discrepancy and the 800 previous matches. The two reviewed sets have no ID overlap. They do not cover all 21,829 registrations. `SIGNALS-ERROR` uses a reviewed helper specialized to the selected forms. General CLOS and FORMAT remain later tickets.
+
+The [local checkpoint](../sources/cl013-full.txt) passed 70 items including 311 Common Lisp and 56 Workbench tests per mode. Both typechecks passed. [The final comparison](../sources/cl013-qualification.txt) passed all three additional suites. The remote request could not resolve `uu.local`. AArch64 is tracked in the parent work list. To reproduce the full local checkpoint on a machine without its three pinned Workbench dependencies, first run the [provisioner](../scripts/04-workbench-data.mjs). Set `CTK_THIRD_PARTY` to that directory for the checkpoint so the local scheduler advertises its contents.

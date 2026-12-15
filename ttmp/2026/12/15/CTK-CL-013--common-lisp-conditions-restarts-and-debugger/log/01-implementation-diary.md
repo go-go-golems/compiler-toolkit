@@ -248,3 +248,63 @@ Start in `apps/common-lisp/src/repl.ts` and `scripts/02-probe.mjs`. Compare the 
 ### Technical details
 
 Each allocation round uses one invocation per initially live Lisp object. A per-call leak of one object would thus double that count. The second round repeats the same calls on the same session. The probe compares both rounds and verifies the VM result, handler count and cleanup count.
+
+## Step 5 — Qualify all local consumers and publish the measured chapter
+
+The final user-facing changes are in `3166060`. I expanded the checkpoint to cover the Workbench application and qualified all local items. I also repeated the three reference suites and checked their actual ledgers. The user can read the resulting article in go-go-parc.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Provisioned exactly the three dependency directories required by the existing Workbench suite. Saved the explicit helper in `scripts/04-workbench-data.mjs`. It calls the repository's C project downloaders. Each archive matched the pinned digest in `sources/workbench-data.txt`.
+- Repeated the broad checkpoint and the three separate reference suites. The ticket-local suites join the test event, so their verdict is recorded separately from checkpoint.
+- Ran `sh ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/scripts/04-extract-ansi.sh /home/manuel/.cache/ctk-gate/gated/local-jobs/f3b552-j2/log /home/manuel/.cache/ctk-gate/gated/local-jobs/f3b552-j4/log`. The saved ledger values stayed unchanged.
+- Reviewed and revised the implementation guide and chapter to distinguish checked SBCL behavior from a language requirement. Added a returning-restart example and corrected the account of the three events.
+- Uploaded the measured guide and verified the remote file list. Committed the chapter as `4338367` and pushed go-go-parc main (`f92e867..4338367`).
+
+### Why
+
+The same compiler package is consumed by a workbench with tests and dependencies outside the Lisp directory. Reaching its typecheck alone would miss build and execution problems.
+
+### What worked
+
+The local x64 result in `sources/cl013-full.txt` covers 70 of 70 items on tree `159e8092601bd79a`. Common Lisp passed 311 per mode, Workbench passed 56 per mode and both typechecks passed. Tree `c08875604eedc254` passed the three reference suites. `remarquee cloud ls /ai/2026/12/15/Compiler-Toolkit/Common-Lisp --long` confirmed 15 entries including the two editions of this guide.
+
+### What didn't work
+
+`npm run -s gate -- checkpoint --base c94d12a --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` failed with `gate: ssh to manuel@uu.local failed (exit 255): ssh: Could not resolve hostname uu.local: Name or service not known`. The local plan command `npm run -s gate -- plan checkpoint --base c94d12a` initially reported `error: unable to create temporary file: Read-only file system` while writing the Git snapshot. Repeating with authorized metadata access enumerated the consumer suite.
+
+The first local checkpoint in `sources/cl013-combined.txt` reported `no x64 host has data:wasi-libc-wasi-sdk-34, data:sqlite-3.54.1, data:doom-e257a09-freedoom-0.13.0`. The script below populated the project cache and an explicit path made it visible to Gate.
+
+### What I learned
+
+One may pass all 311 tests in a mode and still have an incomplete checkpoint. The scheduler reports the affected consumers independently. The remote address remains unresolved, so the x64 evidence cannot establish AArch64 behavior.
+
+### What was tricky to build
+
+The first checkpoint used local links expecting test joins to extend checkpoint. Inspection of the actual plan showed four native demands. The additional three ticket-specific suites ran through the test event with explicit selection.
+
+### What warrants a second pair of eyes
+
+Review `sources/ansi-negative.txt`, the original selection manifest and the six independent controls. The report describes the scope of those checks and the transient allocations left by each path.
+
+### What should be done in the future
+
+The outstanding remote recheck has a parent task. RET3 should measure retention of symbols across compilation as well as execution.
+
+### Code review instructions
+
+Read `sources/cl013-full.txt` and `sources/cl013-qualification.txt`. The external chapter is `Projects/2026/12/15/PROJECT REPORT - CTK-CL-013 - Condition handling and restart selection in a live Common Lisp machine.md`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts && npm run -s gate -- checkpoint --here --base c94d12a --no-supersede; npm run -s gate -- unlink 87-ansi-recovery.local.ts; npm run -s gate -- unlink 86-conditions.local.ts; npm run -s gate -- unlink 79-vm-oracle.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party node --conditions=ctk-source ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/scripts/04-workbench-data.mjs
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- checkpoint --here --base c94d12a --no-supersede
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts && npm run -s gate -- test --here --base c94d12a --no-supersede --suites cl/vm-oracle,cl/ansi-recovery,cl/recovery; npm run -s gate -- unlink 87-ansi-recovery.local.ts; npm run -s gate -- unlink 86-conditions.local.ts; npm run -s gate -- unlink 79-vm-oracle.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/design-doc/01-signaling-conditions-and-recovering-with-restarts-in-a-live-lisp-machine.md --name "CTK-CL-013 Recovering with restarts and the debugger - measured edition" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```

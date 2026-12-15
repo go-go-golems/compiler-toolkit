@@ -1,0 +1,15 @@
+[f]	CTK-CL-012 Macro expansion and compilation phases
+[f]	CTK-CL-013 Conditions restarts and debugger
+[f]	CTK-CL-013 Recovering with restarts and the debugger - measured edition
+[f]	CTK-CL-014 Numeric tower and arithmetic
+[f]	CTK-CL-014A Arrays and sequences
+[f]	CTK-CL-014B Packages hash tables and type relations
+[f]	CTK-CL-014C Streams pathnames and formatted output
+[f]	CTK-CL-014D Library and bootstrap
+[f]	CTK-CL-015 Object system and generic dispatch
+[f]	CTK-CL-016 General native compilation
+[f]	CTK-CL-017 System loading and platform integration
+[f]	CTK-CL-018 Release qualification
+[f]	CTK-CL-RET3 Reviewing compiler and runtime after recovery
+[f]	CTK-CL-RET4 Reviewing object layouts and library boundaries
+[f]	CTK-CL-RET5 Reviewing native call boundaries across Common Lisp and Scheme

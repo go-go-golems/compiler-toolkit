@@ -94,3 +94,70 @@ Compare `scripts/20-probe.mjs` with `sources/complex-probe.txt`. The SBCL invoca
 ### Technical details
 
 The probes record JS signed zeros and representative host results. The next step can reuse real.ts for reduced fraction operations and final conversion. No performance measurements have been made.
+
+## Step 2 — Implement exact rectangular arithmetic and validate principal values
+
+The kernels now handle both exact and approximate complex operations. The first tests exposed a loss of a positive subnormal component in ACOSH. After correction, all six focused test groups passed. I also measured both float formats against SBCL across a fixed grid. The comparison separates real and imaginary fields so a large component cannot hide a wrong sign on the smaller one.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Produce a serious implementation against the agreed pure module boundary and quantify where a host approximation and the reference differ.
+
+**Inferred user intent** Keep the numeric layer composable, preserve exact results and make edge behavior auditable.
+
+**Commit (probe)** `99e78a7` — test(CTK-CL-014): probe elementary kernels and SBCL signed branch behavior
+
+### What I did
+
+- Added `apps/common-lisp/src/world/complex.ts`. `complexBinary` delegates the real operations to `real.ts`. It accumulates exact products and divides before rounding one component. `elementary` implements all 21 names in the guide plus the optional second arguments of LOG and ATAN.
+- Used the shared `negative` and `zero` helpers after coordinating with the real kernel author. Added integer powering, scaled square root and log magnitude, tangent normalization, inverse functions based on distances to ±1 and explicit real-axis branch defaults.
+- Wrote `apps/common-lisp/test/complex.test.ts`, requested `npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/complex` under tmux and preserved the first failure.
+- Added the SBCL comparison in `scripts/20-complex.mjs` and repeated the focused request after correcting the formula. Linked and removed `82-complex.local.ts` as in Step 1.
+
+### Why
+
+A real plus a complex number can preserve the other imaginary component's signed zero directly. A full complex quotient needs exact intermediate products for all scalar pairs, otherwise an overflowing squared norm can turn equal finite operands into a nonfinite result. A separate scaled hypotenuse is appropriate when an approximation is intrinsic.
+
+### What worked
+
+Job `b2214c-j2` passed all six focused tests. The first grid sampled real parts ±1/8, ±3/4, ±1, ±2 and imaginary parts ±1/8, ±3/4, ±2. This includes both sides of the unit radius, both signs, and the two vertical lines through the inverse branch points. Across two formats, 48 pairs and 23 calls per pair, 2,208 packets matched shape and precision with no sign disagreements. The measured maximum spacing differences for the grid are in `sources/complex-grid.txt`. This run records ULP distances. It checks shape and format explicitly.
+
+### What didn't work
+
+`git diff --cached --check` reported `scripts/20-probe.mjs:24: new blank line at EOF.` and `sources/complex-probe.txt:131: new blank line at EOF.` I removed the empty last lines before the probe commit.
+
+The first `npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/complex` with the unit tests failed on `7d209f-j2`.
+
+```text
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert.ok(u > 0 && v > 0)
+```
+
+See `sources/complex-core.txt` for the complete diagnostic. For x and y both equal to the smallest double, the division of y by a distance near two rounded to zero. I factored the smaller denominator out of the square root before dividing. The round trip through an underflowed half-value disappeared.
+
+### What I learned
+
+The largest grid discrepancies were 41 single spacings and 18 double spacings for the real component of a logarithm with a complex base. Other large differences include 21 single spacings on a small imaginary component of EXPT. These are differences from SBCL. The next step checks the mathematical values independently.
+
+### What was tricky to build
+
+Squared norms, terms proportional to the square of a small imaginary component and exponentiation of near-unit magnitudes require different normalization strategies. Recovering ASIN and ACOS as complementary angles by subtraction loses precision near zero. Using ATAN2 with separately calculated opposite and adjacent sides avoids the subtraction.
+
+### What warrants a second pair of eyes
+
+Check defaults for rational imaginary axes and behavior of tiny transcendental results. The grid intentionally excludes poles and signed axes. Unit tests cover those independently.
+
+### What should be done in the future
+
+Independently check cancellation cases, set explicit precision regression criteria from the evidence, and qualify the integrated registration through the coordinator's application suite.
+
+### Code review instructions
+
+Read the exact product formula, `ellipse` and `integerPower`, then the six named tests and the two records `sources/complex-core.txt` and `sources/complex-grid.txt`.
+
+### Technical details
+
+The SBCL script emits the sign, significand and exponent of each real component. The JS driver reconstructs each exact finite floating field and computes the spacing count between same-sign IEEE encodings. Source files are under the owning ticket. No shared graph or toolkit change was needed.

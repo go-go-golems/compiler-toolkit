@@ -1,0 +1,41 @@
+#gate node_modules ready
+#gate cl/complex: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/scripts/20-complex.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/7d209f-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T16:39:35.749Z
+#gate enforced: 343 of the tree's 7609 files (its declared inputs), traced
+✔ complex exact arithmetic retains rational numerators across products, quotients and negative powers (10.577094ms)
+✔ finite complex products and quotients round once even at both extremes (2.282486ms)
+✔ conjugation, absolute value, sign and zero powers distinguish all real representations (0.825465ms)
+✔ signed zeros and real defaults select principal values at each cut (1.315366ms)
+✔ domain and range errors use the arithmetic failure callback (0.744684ms)
+✖ normalization preserves finite logarithms, phases and square roots (133.74834ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 160.912442
+
+✖ failing tests:
+
+test at apps/common-lisp/test/complex.test.ts:116:1
+✖ normalization preserves finite logarithms, phases and square roots (133.74834ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(u > 0 && v > 0)
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7d209f-j2/enforce/apps/common-lisp/test/complex.test.ts:131:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

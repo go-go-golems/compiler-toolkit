@@ -1,0 +1,324 @@
+import { asFloat, asFraction, binary, isFloat, negate, negative, roundTo, zero } from './real.ts';
+import type { Binary, Components, Fail, FloatFormat, FloatValue, Fraction, Real } from './real.ts';
+
+const ZERO: Fraction = [0n, 1n], ONE: Fraction = [1n, 1n];
+
+function precision(...args: Components[]): FloatFormat | undefined {
+  let f: FloatFormat | undefined;
+  for (const z of args) for (const x of [z.real, z.imag]) {
+    if (x !== undefined && isFloat(x)) {
+      if (x.format === 'double') return 'double';
+      f = 'single';
+    }
+  }
+  return f;
+}
+
+/** Coerce each component once. Accumulate both products of a component in
+ * exact arithmetic, so even an overflowing square in a divisor is harmless. */
+export function complexBinary(op: Binary, a: Components, b: Components, fail: Fail): Components {
+  const format = precision(a, b);
+  const convert = (x: Real) => format ? asFloat(x, format, fail) : x;
+  const x = convert(a.real), u = convert(b.real);
+  const y = a.imag === undefined ? undefined : convert(a.imag);
+  const v = b.imag === undefined ? undefined : convert(b.imag);
+  if (op === '+' || op === '-') {
+    // A real operand leaves the other imaginary component unchanged, even -0.
+    const imag = v === undefined ? y : y !== undefined ? binary(op, y, v, fail)
+      : op === '+' ? v : negate(v);
+    return { real: binary(op, x, u, fail), imag };
+  }
+  if (v === undefined) return { real: binary(op, x, u, fail), imag: y === undefined ? undefined : binary(op, y, u, fail) };
+  if (op === '*' && y === undefined) return { real: binary('*', x, u, fail), imag: binary('*', x, v, fail) };
+
+  const product = (m: Real, n: Real) => binary('*', asFraction(m), asFraction(n), fail);
+  const norm = op === '/' ? binary('+', product(u, u), product(v, v), fail) : undefined;
+  // m*n + p*q, optionally divided by the squared norm. A sum at exact
+  // cancellation is +0. Two negative zero terms sum to -0 instead.
+  function component(m: Real, n: Real, p?: Real, q?: Real): Real {
+    let sum = product(m, n);
+    let minusZero = zero(sum) && negative(m) !== negative(n);
+    if (p !== undefined && q !== undefined) {
+      sum = binary('+', sum, product(p, q), fail);
+      minusZero = minusZero && negative(p) !== negative(q);
+    }
+    if (norm) sum = binary('/', sum, norm, fail);
+    if (!format) return sum;
+    if (minusZero && zero(sum)) return { format, value: -0 };
+    return asFloat(sum, format, fail);
+  }
+  return op === '*'
+    ? { real: component(x, u, y, negate(v)), imag: component(x, v, y, u) }
+    : { real: component(x, u, y, v), imag: component(x, negate(v), y, u) };
+}
+
+function integerPower(base: Components, exponent: bigint, fail: Fail): Components {
+  // Invert first. Raising a large float to a positive power and then
+  // taking its reciprocal can overflow before a representable result.
+  function combine(op: '*' | '/', a: Components, b: Components) {
+    return a.imag === undefined && b.imag === undefined
+      ? { real: binary(op, a.real, b.real, fail) } : complexBinary(op, a, b, fail);
+  }
+  if (exponent < 0n) {
+    base = combine('/', { real: ONE }, base);
+    exponent = -exponent;
+  }
+  let result: Components | undefined;
+  while (exponent) {
+    if (exponent & 1n) result = result ? combine('*', result, base) : base;
+    exponent >>= 1n;
+    if (exponent) base = combine('*', base, base);
+  }
+  return result!;
+}
+
+// Approximation starts here. Rectangular pairs are local binary64 values,
+// not Lisp values. Only the final components are rounded to the result format.
+type Pair = [real: number, imag: number];
+const sign = (x: number) => x < 0 || Object.is(x, -0) ? -1 : 1;
+const scalar = (x: Real) => isFloat(x) ? x.value : roundTo(x[0], x[1], 'double').value;
+const components = (z: Components): Pair => [scalar(z.real), scalar(z.imag ?? ZERO)];
+
+// LOG and angular functions can accept rational arguments outside binary64.
+// Reduce by a common power of two only if the largest component needs it.
+function polarInputs(z: Components): [number, number, number] {
+  const [x, y] = components(z);
+  const m = Math.max(Math.abs(x), Math.abs(y));
+  if (Number.isFinite(m) && (m !== 0 || zero(z.real) && zero(z.imag ?? ZERO))) return [x, y, 0];
+  const exponent = (v: Real) => {
+    const [n, d] = asFraction(v);
+    return n ? (n < 0n ? -n : n).toString(2).length - d.toString(2).length : -Infinity;
+  };
+  const k = Math.max(exponent(z.real), exponent(z.imag ?? ZERO));
+  const scale = (v: Real) => {
+    if (zero(v)) return scalar(v);
+    const [n, d] = asFraction(v);
+    return k < 0 ? roundTo(n << BigInt(-k), d, 'double').value : roundTo(n, d << BigInt(k), 'double').value;
+  };
+  return [scale(z.real), scale(z.imag ?? ZERO), k];
+}
+
+function logRadius(x: number, y: number) {
+  const a = Math.max(Math.abs(x), Math.abs(y)), b = Math.min(Math.abs(x), Math.abs(y));
+  if (a === 0) return -Infinity;
+  // Avoid losing a small change near |z|=1 when forming the length.
+  if (a >= 0.5 && a <= 1) return Math.log1p((a - 1) * (a + 1) + b * b) / 2;
+  return Math.log(a) + Math.log1p((b / a) ** 2) / 2;
+}
+
+function logarithm(z: Components, fail: Fail): Pair {
+  const [x, y, k] = polarInputs(z);
+  if (x === 0 && y === 0) fail('DIVISION-BY-ZERO');
+  return [logRadius(x, y) + k * Math.LN2, Math.atan2(y, x)];
+}
+
+function sqrtPair(x: number, y: number): Pair {
+  const scale = Math.max(Math.abs(x), Math.abs(y));
+  if (scale === 0) return [0, y];
+  const a = Math.abs(x) / scale;
+  const large = Math.sqrt(scale) * Math.sqrt((Math.hypot(a, y / scale) + a) / 2);
+  const small = y / (2 * large);
+  return x < 0 ? [Math.abs(small), sign(y) * large] : [large, small];
+}
+
+// For z = cos(u+iv), A = (|z+1|+|z-1|)/2 = cosh(v) and x = A cos(u).
+// Form the distances to both foci. Compute A - max(1, |x|) by
+// rationalizing the differences; subtracting directly loses tiny y.
+function ellipse(x: number, y: number) {
+  const a = Math.abs(x), b = Math.abs(y);
+  // Beyond this radius the relative correction to the asymptotic
+  // distance is O(1/|z|^2), smaller than binary64 spacing at one.
+  if (Math.max(a, b) > 1 / Math.sqrt(Number.EPSILON))
+    return { asin: Math.atan2(x, b), acos: Math.atan2(b, x), distance: logRadius(x, y) + Math.LN2 };
+  const r = Math.hypot(a + 1, b), s = Math.hypot(a - 1, b);
+  const A = (r + s) / 2;
+  // sqrt(A - max(a,1)) = b*sqrt((1/near + 1/far)/2). Factor
+  // out the smaller denominator before dividing, even for subnormals.
+  const near = s + Math.abs(a - 1), far = r + a + 1;
+  const root = b === 0 ? 0 : b / Math.sqrt(near) * Math.sqrt((1 + near / far) / 2);
+  const sine = (a >= 1 ? root : Math.sqrt((1 - a) + root * root)) * Math.sqrt(A + a);
+  const sinh = (a <= 1 ? root : Math.sqrt((a - 1) + root * root)) * Math.sqrt(A + 1);
+  return { asin: Math.atan2(x, sine), acos: Math.atan2(sine, x), distance: Math.asinh(sinh) };
+}
+
+// Re(atanh z) = log(|1+z|/|1-z|)/2. Use log1p for a small
+// distance ratio and a log difference when the quotient overflows.
+function atanhPair(x: number, y: number, fail: Fail): Pair {
+  const a = Math.abs(x), b = Math.abs(y), m = Math.max(a, b);
+  if (a === 1 && b === 0) fail('DIVISION-BY-ZERO');
+  if (m > Math.sqrt(Number.MAX_VALUE / 2)) {
+    const u = x / m, v = y / m;
+    return [(u / (u * u + v * v)) / m, sign(y) * Math.PI / 2];
+  }
+  const r = Math.hypot(1 - a, b), t = (a / r) * 4 / r;
+  const real = Number.isFinite(t) ? Math.log1p(t) / 4 : (logRadius(1 + a, b) - Math.log(r)) / 2;
+  return [sign(x) * real, Math.atan2(2 * y, (1 - a) * (1 + a) - b * b) / 2];
+}
+
+function tanPair(x: number, y: number): Pair {
+  const s = Math.sin(x), c = Math.cos(x), b = Math.abs(y);
+  if (b === 0) return [Math.tan(x), y];
+  // As b grows, divide numerator and denominator by exp(2*b)/4.
+  // Near a real pole, use the sum of squares without subtraction.
+  if (b >= 1) {
+    const e = Math.exp(-2 * b), d = (1 - e) ** 2 + 4 * e * c * c;
+    return [4 * e * s * c / d, sign(y) * (1 - e * e) / d];
+  }
+  const sh = Math.sinh(y), d = c * c + sh * sh;
+  return [s * c / d, sh * Math.cosh(y) / d];
+}
+
+function exponential(x: number, y: number): Pair {
+  const a = Math.exp(x);
+  if (Number.isFinite(a)) return [a * Math.cos(y), a * Math.sin(y)];
+  // One overflowing radial factor can still yield two finite components.
+  const half = Math.exp(x / 2);
+  return [(half * Math.cos(y)) * half, (half * Math.sin(y)) * half];
+}
+
+function trig(op: string, x: number, y: number): Pair {
+  const hyperbolic = op === 'SINH' || op === 'COSH';
+  const a = hyperbolic ? y : x, b = hyperbolic ? x : y;
+  const s = Math.sin(a), c = Math.cos(a);
+  const sh = Math.sinh(b), ch = Math.cosh(b);
+  switch (op) {
+    case 'SIN': return [s * ch, c * sh];
+    case 'COS': return [c * ch, -s * sh];
+    case 'SINH': return [c * sh, s * ch];
+    default: return [c * ch, s * sh];
+  }
+}
+
+function inverse(op: string, x: number, y: number, fail: Fail): Pair {
+  if (op === 'ATANH') return atanhPair(x, y, fail);
+  if (op === 'ATAN') {
+    const [r, i] = atanhPair(-y, x, fail);
+    return [i, -r];
+  }
+  if (op === 'ASINH') {
+    const h = ellipse(-y, x);
+    return [sign(x) * h.distance, -h.asin];
+  }
+  const h = ellipse(x, y);
+  if (op === 'ASIN') return [h.asin, sign(y) * h.distance];
+  if (op === 'ACOS') return [h.acos, -sign(y) * h.distance];
+  return [h.distance, sign(y) * h.acos];
+}
+
+/** The caller checks argument count and real-only arguments (CIS and
+ * two-argument ATAN). Preserve the original component types until dispatch. */
+export function elementary(op: string, args: Components[], fail: Fail): Components {
+  const [a, b] = args, real = a.imag === undefined;
+  const given = precision(...args), format = given ?? 'single';
+  const double = (value: number): FloatValue => ({ format: 'double', value });
+  const checked = (value: number) => {
+    if (Number.isNaN(value)) fail('FLOATING-POINT-INVALID-OPERATION');
+    if (!Number.isFinite(value)) fail('FLOATING-POINT-OVERFLOW');
+    return asFloat(double(value), format, fail);
+  };
+  const out = (r: number, i?: number): Components =>
+    i === undefined ? { real: checked(r) } : { real: checked(r), imag: checked(i) };
+  const isZero = (z: Components) => zero(z.real) && zero(z.imag ?? ZERO);
+  const [x, y] = components(a);
+
+  if (op === 'CONJUGATE') return real ? a : { real: a.real, imag: negate(a.imag!) };
+  if (op === 'ABS') {
+    if (real) return { real: negative(a.real) ? negate(a.real) : a.real };
+    return out(Math.hypot(x, y));
+  }
+  if (op === 'SIGNUM') {
+    if (isZero(a)) return a;
+    if (real) return isFloat(a.real) ? out(sign(x)) : { real: negative(a.real) ? negate(ONE) : ONE };
+    const [u, v] = polarInputs(a), m = Math.max(Math.abs(u), Math.abs(v));
+    const r = u / m, i = v / m, length = Math.hypot(r, i);
+    return out(r / length, i / length);
+  }
+  if (op === 'PHASE' || op === 'ATAN' && b) {
+    const [r, i] = polarInputs(b ? { real: b.real, imag: a.real } : a);
+    return out(Math.atan2(i, r));
+  }
+  if (op === 'LOG') {
+    if (b && isZero(b)) return out(0);
+    const [r, i] = logarithm(a, fail);
+    if (!b) return real && i === 0 ? out(r) : out(r, i);
+    const [u, v] = logarithm(b, fail);
+    if (real && b.imag === undefined && i === 0 && v === 0) {
+      if (u === 0) fail('DIVISION-BY-ZERO');
+      return out(r / u);
+    }
+    const z = complexBinary('/', { real: double(r), imag: double(i) }, { real: double(u), imag: double(v) }, fail);
+    return out(...components(z));
+  }
+  if (op === 'EXPT') {
+    const exponent = b.real;
+    const integer = b.imag === undefined && !isFloat(exponent) && exponent[1] === 1n;
+    if (isZero(b)) {
+      if (!given) return { real: ONE };
+      return real && b.imag === undefined ? out(1) : out(1, 0);
+    }
+    if (isZero(a)) {
+      if (negative(exponent) || zero(exponent)) fail('DIVISION-BY-ZERO');
+      if (!given && (integer || b.imag !== undefined)) return { real: ZERO };
+      if (real && b.imag === undefined) return out(integer && (exponent[0] & 1n) ? x : 0);
+      return out(0, 0);
+    }
+    if (integer) {
+      const n = exponent[0];
+      if (real && (isFloat(a.real) ? Math.abs(x) === 1 : a.real[0] === 1n && a.real[1] === 1n ||
+          a.real[0] === -1n && a.real[1] === 1n)) {
+        const result = negative(a.real) && (n & 1n) ? -1 : 1;
+        return given ? out(result) : { real: result === 1 ? ONE : negate(ONE) };
+      }
+      return integerPower(a, n, fail);
+    }
+    const [u, v] = components(b);
+    if (real && b.imag === undefined && (x >= 0 || Number.isInteger(u))) {
+      const p = Math.pow(x, u);
+      if (p === 0) fail('FLOATING-POINT-UNDERFLOW');
+      if (Number.isFinite(p) && Number.isFinite(x)) return out(p);
+    }
+    if (b.imag === undefined && u === 0.5) return out(...sqrtPair(x, y));
+    const [log, angle] = logarithm(a, fail);
+    const radius = u * log - v * angle;
+    if (Math.exp(radius) === 0) fail('FLOATING-POINT-UNDERFLOW');
+    return out(...exponential(radius, u * angle + v * log));
+  }
+  if (op === 'CIS') return out(Math.cos(x), Math.sin(x));
+  if (op === 'SQRT') return real && x >= 0 ? out(Math.sqrt(x)) : out(...sqrtPair(x, y));
+  if (op === 'EXP') {
+    if (Math.exp(x) === 0) fail('FLOATING-POINT-UNDERFLOW');
+    return real ? out(Math.exp(x)) : out(...exponential(x, y));
+  }
+
+  if (real) {
+    switch (op) {
+      case 'SIN': return out(Math.sin(x));
+      case 'COS': return out(Math.cos(x));
+      case 'TAN': return out(Math.tan(x));
+      case 'SINH': return out(Math.sinh(x));
+      case 'COSH': return out(Math.cosh(x));
+      case 'TANH': return out(Math.tanh(x));
+      case 'ATAN': return out(Math.atan(x));
+      case 'ASINH': return out(Math.asinh(x));
+      case 'ACOSH': if (x >= 1) return out(Math.acosh(x)); break;
+      case 'ASIN': if (Math.abs(x) <= 1) return out(Math.asin(x)); break;
+      case 'ACOS': if (Math.abs(x) <= 1) return out(Math.acos(x)); break;
+      case 'ATANH': if (Math.abs(x) < 1) return out(Math.atanh(x)); break;
+    }
+  }
+  switch (op) {
+    case 'SIN': case 'COS': case 'SINH': case 'COSH': return out(...trig(op, x, y));
+    case 'TAN': return out(...tanPair(x, y));
+    case 'TANH': {
+      const [r, i] = tanPair(-y, x);
+      return out(i, -r);
+    }
+    case 'ASIN': case 'ACOS': case 'ATAN': case 'ASINH': case 'ACOSH': case 'ATANH': {
+      // Real inputs select the CL principal branch. For complex inputs a
+      // signed zero explicitly selects the corresponding limiting side.
+      const fromBelow = (op === 'ASIN' || op === 'ACOS') && x > 1 || op === 'ATANH' && x < -1;
+      return out(...inverse(op, x, real && fromBelow ? -0 : y, fail));
+    }
+    default: throw Error('unknown elementary operation ' + op);
+  }
+}

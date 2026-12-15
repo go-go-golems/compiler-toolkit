@@ -1,0 +1,85 @@
+---
+Title: List tree trimming and dispatch implementation diary
+Ticket: CTK-CL-014D
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Implement ordinary list and tree algorithms, text trimming and key dispatch."
+LastUpdated: 2026-12-15T15:05:19.444473699-05:00
+WhatFor: ""
+WhenToUse: ""
+---
+
+# List tree trimming and dispatch implementation diary
+
+## Step 1 — Establish the list contract and measure stack depth
+
+I audited the list owners, the phase boundaries and missing cells before changing code. The initial guide had already been revised and uploaded at 2a9c0c6. I measured the behavior of supplied tests, dotted tails and deep recursion to choose representations for the implementation.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, the goal is to create an industrial-grade lisp compiler. continue following the roadmap and for whatever tickets ahead of you Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> As you then go trough the tickets and work (in parallel subagents or serially), before you start a ticket, make sure to flesh out the design document in full with all the gained new knowledge, and then start working on them, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each ticket is done,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>
+> Do add some "retrospective" tickets in there that are used to assess and refactor and tighten up things and take a step back, to stay in line with building a powerful reusable toolkit, using common lisp as a pressure point to make the thing coherent, elegant, reusable, consistent, around a set of sound core components.
+>
+> Leverage the fact that we can so easily define IRs and compiler passes and different approaches to be bold and not hesitate to run experiments and try different avenues.
+>
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation** Complete the missing ordinary library functions and key dispatch using the existing compiler, selection and generalized-place services.
+
+**Inferred user intent** Make the bootstrap demonstrate the ordinary language and validate its ability to express substantial programs.
+
+### What I did
+
+- Reviewed lists, selection, ordinary and type dispatch, machine bindings, and the previous archive inventory. The cons family has 1,882 registrations, 1,638 identified originals and 343 originals in files concerning the missing or partial list/tree operations.
+- Linked gate/54-list-library.ts inside tmux, ran `npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/list-library-probe`, then unlinked that file.
+- Moved TREE-EQUAL into list-sets.ts beside other operations with user predicates. It walks matching shapes and passes leaves to the shared comparison service. Added a callback test including non-local exit.
+
+### Why
+
+EQUAL can return immediately when two words are identical. TREE-EQUAL with a user predicate must compare identical leaves and repeated occurrences. Its dedicated worklist also avoids recursion and keeps pending words in the VM's root set while callbacks run.
+
+### What worked
+
+The [verdict](../sources/30-probe.txt) on b5114bc9170a914c and [job log](../sources/30-probe-log.txt) show that an inherited function name is installed correctly by DEFUN, including in a relocated unit using a supplied-p argument. SBCL produced (C (A B . C) (A B . C)) for LAST, BUTLAST and NBUTLAST with count zero on a dotted list. SUBLIS on 3 with ((2 . HIT)) and < produced 3, consistent with the test direction in upstream cons/sublis.lsp.
+
+### What didn't work
+
+The same probe intentionally exhausted direct recursion on a skewed object tree. At depth 65536 the log records `Maximum call stack size exceeded` under Gate's Node stack setting. This is the depth of the first failing doubling step, not an exact stack limit. No acceptance test has run yet.
+
+### What I learned
+
+`SUBLIS` passes the projected tree node first, so ASSOC is directly reusable. The keyed selection comparison that projects both arguments would be wrong.
+
+### What was tricky to build
+
+Shared conses require repeated user tests. The pending stack is registered for exactly one call. A finally block releases it on ordinary return or control transfer.
+
+### What warrants a second pair of eyes
+
+Check that ordinary EQUAL and EQUALP retain pathname and structure semantics. No user predicate runs during those traversals.
+
+### What should be done in the future
+
+Compile both library modules, check full result packets and use the measured depth to exercise the explicit traversal.
+
+### Code review instructions
+
+Read scripts/30-library-probe.mjs, then the TREE-EQUAL branch in list-sets.ts and library-lists.test.ts.
+
+### Technical details
+
+References include [LAST](https://www.lispworks.com/documentation/HyperSpec/Body/f_last.htm), [BUTLAST](https://www.lispworks.com/documentation/HyperSpec/Body/f_butlas.htm), [TREE-EQUAL](https://www.lispworks.com/documentation/HyperSpec/Body/f_tree_e.htm) and [SUBLIS](https://www.lispworks.com/documentation/HyperSpec/Body/f_sublis.htm).

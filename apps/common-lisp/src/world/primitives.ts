@@ -74,7 +74,7 @@ export function primitives(world: World, machine?: Machine): Map<string, Primiti
   define('VALUES-LIST', 1, ([x]) => unpack(world, x));
   test('EQ', 2, ([a, b]) => a === b);
   test('EQL', 2, ([a, b]) => eql(h, a, b));
-  for (const op of ['EQUAL', 'EQUALP', 'TREE-EQUAL'] as const)
+  for (const op of ['EQUAL', 'EQUALP'] as const)
     test(op, 2, ([a, b]) => equal(world, op, a, b));
   test('NOT', 1, ([x]) => x === NIL);
   test('NULL', 1, ([x]) => x === NIL);

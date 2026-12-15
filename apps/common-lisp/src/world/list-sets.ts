@@ -6,9 +6,27 @@ import type { Registration } from './primitives.ts';
 import { options, selection } from './selection.ts';
 import type { World } from './world.ts';
 
-export function installListSets(w: World, machine: Machine | undefined, { one }: Registration) {
+export function installListSets(w: World, machine: Machine | undefined, { one, test }: Registration) {
   const { heap: h, nil } = w;
   const { key, comparison, keyed, tests, matches } = selection(w, machine);
+
+  // Even identical leaves must reach a user test. Keep pending siblings
+  // live through allocations and release them on non-local transfers.
+  test('TREE-EQUAL', [2], args => {
+    const match = comparison(options(w, args, 2, ...tests));
+    const pending = [args[1], args[0]];
+    const release = h.roots(() => pending);
+    try {
+      while (pending.length) {
+        const a = pending.pop()!, b = pending.pop()!;
+        const pair = h.kind(a) === 'pair';
+        if (pair !== (h.kind(b) === 'pair')) return false;
+        if (pair) pending.push(h.get(b, 1), h.get(a, 1), h.get(b, 0), h.get(a, 0));
+        else if (!match(a, b)) return false;
+      }
+      return true;
+    } finally { release(); }
+  });
 
   // MEMBER returns the original cons. Both association searches return
   // the pair itself, including when its value is a dotted tail.

@@ -35,7 +35,7 @@ type Work = Pair
 /** One cursor per open array or table. A pair of identities breaks cycles
  * even when sharing differs. EQUALP key searches can be nested, so matching
  * a candidate key uses the same worklist as matching a table value. */
-export function equal(w: World, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, b: Word): boolean {
+export function equal(w: World, op: 'EQUAL' | 'EQUALP', a: Word, b: Word): boolean {
   const h = w.heap, pending: Work[] = [[a, b]];
   const seen = new Map<Word, Set<Word>>(), tentative: Pair[] = [];
   let trials = 0;
@@ -82,7 +82,7 @@ export function equal(w: World, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, 
     const [x, y] = item;
     if (eql(h, x, y)) return true;
     const left = h.kind(x), right = h.kind(y);
-    if (op !== 'TREE-EQUAL' && left === 'record' && isPathname(w, x))
+    if (left === 'record' && isPathname(w, x))
       return isPathname(w, y) && pathnameKey(w, x, op === 'EQUALP') === pathnameKey(w, y, op === 'EQUALP');
     if (op === 'EQUALP') {
       if (numeric(left) && numeric(right)) return equalNumbers(h, x, y);
@@ -98,7 +98,6 @@ export function equal(w: World, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, 
       pending.push({ kind: 'table', left: h.get(x, BUCKETS), right: h.get(y, BUCKETS),
         test: tableTest(w, x), index: 0, next: w.nil });
     } else {
-      if (op === 'TREE-EQUAL') return false;
       const p = arrayInfo(h, x), q = arrayInfo(h, y);
       if (!p || !q || p.dimensions.length !== q.dimensions.length) return false;
       const vector = p.dimensions.length === 1;

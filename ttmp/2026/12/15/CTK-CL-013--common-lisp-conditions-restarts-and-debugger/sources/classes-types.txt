@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree cb0c54f2da18e3ba (HEAD f732a49 + changes): 2 demands, 2 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/common-lisp)
+submitted r1: test ctk/common-lisp-world: 51 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+FAIL  test ctk/common-lisp-world (r1) on tree cb0c54f2da18e3ba after 0:22: 51 items, 51 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 8ab78bc28fbfece3)
+FAIL  test/apps/common-lisp @x64           laptop    checks-off 279 (10 failed), checks-on 279 (10 failed)
+      test/apps/common-lisp/checks-off on laptop: 10 failed (279 passed): checks-off/test/condition-classes.test.ts: fail: TYPEP primitives recognize intersections, exact interval endpoints and typed literals: unknown heap handle; checks-off/test/recovery-macros.test.ts: fail: ordinary completion preserves zero and multiple values including :NO-ERROR outside the handlers: recovery.lisp:0: unbound variable *HANDLERS*
+      test/apps/common-lisp/checks-on on laptop: 10 failed (279 passed): checks-on/test/condition-classes.test.ts: fail: TYPEP primitives recognize intersections, exact interval endpoints and typed literals: unknown heap handle; checks-on/test/recovery-macros.test.ts: fail: ordinary completion preserves zero and multiple values including :NO-ERROR outside the handlers: recovery.lisp:0: unbound variable *HANDLERS*
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+ledger: 51 required items: 47 passed, 0 known failures (suites that allow them), 4 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/condition-classes.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-off/test/recovery-macros.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/condition-classes.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/recovery-macros.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/common-lisp@x64

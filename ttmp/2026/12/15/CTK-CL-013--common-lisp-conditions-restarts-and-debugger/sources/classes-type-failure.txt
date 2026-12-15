@@ -1,0 +1,21 @@
+✖ TYPEP primitives recognize intersections, exact interval endpoints and typed literals (8.09306ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 484.650682
+
+✖ failing tests:
+
+test at test/condition-classes.test.ts:27:1
+✖ TYPEP primitives recognize intersections, exact interval endpoints and typed literals (8.09306ms)
+  Error: unknown heap handle
+      at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/60a914-j2/enforce/apps/common-lisp/src/world/heap.ts:103:23)
+      at Heap.kind (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/60a914-j2/enforce/apps/common-lisp/src/world/heap.ts:112:40)
+      at Types.of (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/60a914-j2/enforce/apps/common-lisp/src/world/types.ts:119:15)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/60a914-j2/enforce/apps/common-lisp/test/condition-classes.test.ts:43:41)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)

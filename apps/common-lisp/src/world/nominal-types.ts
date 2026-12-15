@@ -45,8 +45,12 @@ const classifiers = ['BOOLEAN', 'KEYWORD', 'STANDARD-CHAR', 'COMPILED-FUNCTION']
  * Built-in, condition and structure classes use existing nominal edges. */
 export abstract class NominalTypes {
   protected readonly world: World;
-  private readonly marker: Word;
-  readonly instanceTag: Word;
+  private marker?: Word;
+  private tag?: Word;
+  // The reader and package manager can use a bare world without allocating
+  // any class metadata. Allocate each private identity on its first use.
+  get instanceTag() { return this.tag ??= this.world.uninterned('STANDARD-INSTANCE'); }
+  private get classMarker() { return this.marker ??= this.world.uninterned('CLASS-IDENTITY'); }
   private readonly parents = new Map<Word, Word[]>();
   private readonly classes = new Map<Word, Word>();
   private readonly orders = new Map<Word, readonly Word[]>();
@@ -71,8 +75,6 @@ export abstract class NominalTypes {
 
   constructor(world: World) {
     this.world = world;
-    this.marker = world.uninterned('CLASS-IDENTITY');
-    this.instanceTag = world.uninterned('STANDARD-INSTANCE');
     world.heap.roots(() => this.names());
     const group = (parent: string, ...children: string[]) => {
       const base = world.cl(parent);
@@ -146,7 +148,7 @@ export abstract class NominalTypes {
   ensureClass(name: Word, metaclass: Word): Word {
     const known = this.classes.get(name);
     if (known !== undefined) return known;
-    const identity = this.world.heap.allocate('record', [metaclass, name, this.marker, name, this.world.nil]);
+    const identity = this.world.heap.allocate('record', [metaclass, name, this.classMarker, name, this.world.nil]);
     this.classes.set(name, identity);
     this.changed();
     return identity;
@@ -201,7 +203,7 @@ export abstract class NominalTypes {
     const w = this.world, h = w.heap;
     const existing = this.pending.get(name);
     if (existing !== undefined && h.alive(existing)) return existing;
-    const cls = h.allocate('record', [w.cl('STANDARD-CLASS'), name, this.marker, w.nil, w.nil]);
+    const cls = h.allocate('record', [w.cl('STANDARD-CLASS'), name, this.classMarker, w.nil, w.nil]);
     this.pending.set(name, cls);
     return cls;
   }
@@ -278,7 +280,7 @@ export abstract class NominalTypes {
 
   protected instanceClass(value: Word) {
     const h = this.world.heap;
-    if (h.kind(value) === 'record' && h.length(value) >= 2 && h.get(value, 0) === this.instanceTag)
+    if (h.kind(value) === 'record' && h.length(value) >= 2 && h.get(value, 0) === this.tag)
       return h.get(value, 1);
   }
 
@@ -299,8 +301,8 @@ export abstract class NominalTypes {
   }
 
   private *names() {
-    yield this.marker;
-    yield this.instanceTag;
+    if (this.marker !== undefined) yield this.marker;
+    if (this.tag !== undefined) yield this.tag;
     yield* this.classes.keys();
     yield* this.classes.values();
     for (const [name, bases] of this.parents) {

@@ -82,7 +82,7 @@ export class Types extends NominalTypes {
       case 'character': return w.cl(/^[\n -~]$/.test(h.characterValue(value)) ? 'STANDARD-CHAR' : 'CHARACTER');
       case 'closure': return w.cl(this.generic(value) ? 'STANDARD-GENERIC-FUNCTION' : 'COMPILED-FUNCTION');
       case 'record':
-        if (h.length(value) >= 2 && h.get(value, 0) === this.instanceTag) {
+        if (this.instanceClass(value) !== undefined) {
           const cls = h.get(value, 1);
           const name = this.className(cls);
           return name !== undefined && name !== w.nil ? name : w.cl('STANDARD-OBJECT');

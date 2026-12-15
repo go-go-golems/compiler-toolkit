@@ -1,0 +1,38 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 42-methods.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/42-methods.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/common-lisp-world for compiler-toolkit on tree 88ccfb2973332c46 (HEAD 0924a93 + changes): 3 demands, 3 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/apps/common-lisp          x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 88ccfb2973332c46 in 3.2 s
+uu: copied tree 88ccfb2973332c46 in 7.1 s
+submitted r7301: test ctk/common-lisp-world: 261 items, expected about 2 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.3 s
+[1:05] r7301: 1 of 261 items have an outcome; 2 jobs running, 0 queued, 103 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+FAIL  test ctk/common-lisp-world (r7301) on tree 88ccfb2973332c46 after 1:39: 261 items, 261 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config f655579bae59; this checkout is tree caca612ea105316d)
+FAIL  test/apps/common-lisp @x64           uu        checks-off 607 (5 failed), checks-on 607 (5 failed)
+      test/apps/common-lisp/checks-off on uu: 5 failed (607 passed): checks-off/test/classes.test.ts: fail: initialization checks declared method keys, preserves duplicates and calls all phases once: classes.lisp:505: unknown keyword argument; checks-off/test/recovery.test.ts: fail: a declining warning handler permits output, MUFFLE-WARNING exits through cleanup: Expected values to be strictly deep-equal:; checks-off/test/ownership.test.ts: fail: reader lifetime spans delayed compilation of generated binding names: Expected values to be strictly equal:
+      test/apps/common-lisp/checks-on on uu: 5 failed (607 passed): checks-on/test/classes.test.ts: fail: initialization checks declared method keys, preserves duplicates and calls all phases once: classes.lisp:505: unknown keyword argument; checks-on/test/recovery.test.ts: fail: a declining warning handler permits output, MUFFLE-WARNING exits through cleanup: Expected values to be strictly deep-equal:; checks-on/test/ownership.test.ts: fail: reader lifetime spans delayed compilation of generated binding names: Expected values to be strictly equal:
+FAIL  test/apps/common-lisp @arm64         bling     checks-off 607 (5 failed), checks-on 607 (5 failed)
+      test/apps/common-lisp/checks-off on bling: 5 failed (607 passed): checks-off/test/classes.test.ts: fail: initialization checks declared method keys, preserves duplicates and calls all phases once: classes.lisp:505: unknown keyword argument; checks-off/test/recovery.test.ts: fail: a declining warning handler permits output, MUFFLE-WARNING exits through cleanup: Expected values to be strictly deep-equal:; checks-off/test/ownership.test.ts: fail: reader lifetime spans delayed compilation of generated binding names: Expected values to be strictly equal:
+      test/apps/common-lisp/checks-on on bling: 5 failed (607 passed): checks-on/test/classes.test.ts: fail: initialization checks declared method keys, preserves duplicates and calls all phases once: classes.lisp:505: unknown keyword argument; checks-on/test/recovery.test.ts: fail: a declining warning handler permits output, MUFFLE-WARNING exits through cleanup: Expected values to be strictly deep-equal:; checks-on/test/ownership.test.ts: fail: reader lifetime spans delayed compilation of generated binding names: Expected values to be strictly equal:
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+ledger: 261 required items: 249 passed, 0 known failures (suites that allow them), 12 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/classes.test.ts  [j7302]
+  fail     test/apps/common-lisp @x64  checks-on/test/classes.test.ts  [j7302]
+  fail     test/apps/common-lisp @x64  checks-off/test/recovery.test.ts  [j7302]
+  fail     test/apps/common-lisp @x64  checks-on/test/recovery.test.ts  [j7302]
+  fail     test/apps/common-lisp @x64  checks-off/test/ownership.test.ts  [j7302]
+  fail     test/apps/common-lisp @x64  checks-on/test/ownership.test.ts  [j7302]
+  fail     test/apps/common-lisp @arm64  checks-off/test/classes.test.ts  [j7303]
+  fail     test/apps/common-lisp @arm64  checks-on/test/classes.test.ts  [j7303]
+  fail     test/apps/common-lisp @arm64  checks-off/test/recovery.test.ts  [j7303]
+  fail     test/apps/common-lisp @arm64  checks-on/test/recovery.test.ts  [j7303]
+  fail     test/apps/common-lisp @arm64  checks-on/test/ownership.test.ts  [j7303]
+  fail     test/apps/common-lisp @arm64  checks-off/test/ownership.test.ts  [j7303]
+  why they failed: npm run gate -- log r7301 (a job's log: --job J)
+  log: npm run gate -- log r7301 test/apps/common-lisp@x64
+  log: npm run gate -- log r7301 test/apps/common-lisp@arm64

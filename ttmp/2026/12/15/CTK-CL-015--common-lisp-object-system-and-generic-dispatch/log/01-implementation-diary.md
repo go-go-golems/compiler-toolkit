@@ -261,3 +261,113 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-an
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-protocol,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-protocol; npm run -s gate -- unlink 40-class.local.ts
 ```
+
+## Step 5 — Save instance slots and resolve built-in precedence
+
+The full archive made the missing operations concrete. The initial object replay paired 658 cases. After the method and class implementations it paired 777. The final 28 required ALLOCATE-INSTANCE on a structure class and MAKE-LOAD-FORM operations. I implemented them in `698896f`, then fixed the order of several built-in parent edges in `7111df0`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Installed structure allocation beside the other metaclass operations. Extended the condition storage model with allocation that leaves local slots unbound and skips defaults.
+- Added default error methods, proper class lookup and two-form slot saving. Restore read-only structure fields through a private initializer with a destination-side type check.
+- Added precise precedence regressions for VECTOR, READER-ERROR, SIMPLE-ERROR and SIMPLE-WARNING.
+
+### Why
+
+A general construction method runs user initialization code. Restoring an object through that method would duplicate effects and bind originally unbound slots. The two generated forms separate storage from initialization.
+
+### What worked
+
+The x64 typecheck and protocol tests passed on `7059849a63189153`. The separate archive replay `7559af-j2` on `59d3d02d8e745d5b` paired all 805 objects. Direct precedence, type and condition tests passed on `a8dbe4d7b62791ac`. The archive operator then paired 84/84 clients on `566a88e6aced2bc5`.
+
+### What didn't work
+
+The first broader client pass `7559af-j3` returned NIL where T was expected on READER-ERROR-CPL, SIMPLE-ERROR-CPL, SIMPLE-WARNING-CPL, BIT-VECTOR-CPL, STRING-CPL.1 and VECTOR-CPL. Two more cases needed the missing pathname fixture. The exact campaign commands and inputs are in log/05.
+
+### What I learned
+
+A reachability test cannot detect reversed local superclass order. The method-combination tests force the order to become a Lisp result.
+
+### What was tricky to build
+
+Read-only structure fields must accept their construction values. Ordinary setter checks still reject subsequent assignment. A quoted reference to the original in the second form must become the newly created identity when linked.
+
+### What warrants a second pair of eyes
+
+Review the field ordinal resolved in the receiving layout and its type check. Verify that a detached class fails the proper-name test.
+
+### What should be done in the future
+
+The next step links generated forms for literal objects into a real compiled file.
+
+### Code review instructions
+
+Review `load-forms.ts` and the new allocation tests in `object-protocol.test.ts`. See the [VECTOR precedence list](https://www.lispworks.com/documentation/HyperSpec/Body/t_vector.htm) and [SIMPLE-ERROR precedence list](https://www.lispworks.com/documentation/HyperSpec/Body/e_smp_er.htm).
+
+### Technical details
+
+
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-protocol,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/redirect,cl/object-types,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+```
+
+## Step 6 — Order creation and initialization programs as a dependency graph
+
+Commit `0924a93` reuses the existing loader's result slots. I expanded the design guide after examining the exact data flow requirements of [MAKE-LOAD-FORM](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ld_.htm).
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Combined the representation of LOAD-TIME-VALUE sites and MAKE-LOAD-FORM products. Each product supplies one verified program and can supply a second initializer.
+- Recorded references during relocation and followed edges through literal containers. Used the toolkit's iterative strongly connected component algorithm for the full relation and for mandatory edges inside a cyclic group.
+- Passed a live, temporary macro environment handle to the method. Compiled the returned forms in the null lexical environment, including their own load-time sites.
+
+### Why
+
+An initializer may depend on another initializer. For example, a parent creator can read the child's freshly filled field. A global create phase followed by a global fill phase would read that field too early.
+
+### What worked
+
+The first x64 trial on `ee28fb5c05510575` passed the existing unit, structure and load-time cases. The second run on `10b8068720eb9eb6` passed typecheck and 32 cases (`c72b71-j3`). It demonstrated the toolkit SCC call on genuine file dependencies. One test destroyed the compiler, reloaded the same cyclic graph twice in two receiving worlds, forced collection, and checked that mutations stayed in the earlier load.
+
+### What didn't work
+
+No unexpected failures in those two focused requests. The new negative tests intentionally exercise both immediate and data-mediated cycles and observed `circular creation forms`.
+
+### What I learned
+
+The direct calls to the loader already provided the right hook for publishing a creation result. No extra heap identifier or destination format was needed.
+
+### What was tricky to build
+
+Do not put the source object into the saved file. The compile-time map from its word to the reserved index must be available when visiting the second form. A generated LOAD-TIME-VALUE nested in a creation form belongs to load time, even if the surrounding definition also runs at compile time.
+
+### What warrants a second pair of eyes
+
+Check the ordering of preferred edges when references pass through the fields of data literals. The compiler's cyclic test cases depend on the ordering convention of `tk.std.scc`.
+
+### What should be done in the future
+
+Use these same file programs in CL-017 for persistence across processes.
+
+### Code review instructions
+
+Start at `test/object-load.test.ts`. Trace `KernelSession.process`, `UnitBuilder.add`, `ordered` and finally `CompiledFile.instantiate`. The receiver links its own class identities.
+
+### Technical details
+
+
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites typecheck/apps/common-lisp,cl/object-load; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-load,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+```

@@ -66,7 +66,32 @@ The first packet contains `NIL`, `0.2d0` and `#C(-3/5 4/5)`. Equality compares t
 
 Each [arithmetic primitive](src/world/arithmetic.ts) checks its arguments and returns an ordered packet. On an arithmetic condition the operator and the original operands remain available to Lisp handlers. The [reader](src/world/reader.ts) rounds decimal input directly to the destination and checks `*READ-DEFAULT-FLOAT-FORMAT*` at each use. `Reader.bindings(lookup)` supplies the runtime lookup. The printer writes explicit `f` and `d` markers. SHORT and SINGLE use binary32. LONG and DOUBLE use binary64. The public floating domain is finite.
 
-The [numeric reference review](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md) records 663 selected matches, including 509 additions to the two earlier batches. The union is **2,175 distinct matches out of 21,829 ANSI registrations**. Some expressions use reviewed helper definitions. Supplemental generated tests and elementary function comparisons are separate. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/design-doc/01-computing-with-exact-real-and-complex-numbers-in-a-live-lisp-runtime.md) for limits on transcendental precision, underflow and exact argument range.
+The [numeric reference review](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md) records 663 selected matches, including 509 additions to the two earlier batches. Through the numeric work, the union reached 2,175 distinct matches. Some expressions use reviewed helper definitions. Supplemental generated tests and elementary function comparisons are separate. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/design-doc/01-computing-with-exact-real-and-complex-numbers-in-a-live-lisp-runtime.md) for limits on transcendental precision, underflow and exact argument range.
+
+## Sharing array storage and transforming sequences
+
+Try this in a live session. A displacement is measured in elements. This vector sees slots one through four of the adjustable owner and starts with two active elements.
+
+```lisp
+(let* ((base (make-array 6 :initial-contents '(10 20 30 40 50 60) :adjustable t))
+       (v (make-array 4 :displaced-to base :displaced-index-offset 1 :fill-pointer 2)))
+  (setf (aref v 3) 90)
+  (values (length v) (array-total-size v) (elt v 1)
+          (aref base 4) (vector-push 70 v) (length v)))
+```
+
+The results are `2`, `4`, `30`, `90`, `2` and `3`. AREF and CHAR see capacity. ELT, string comparisons and ordinary sequence iteration see the active prefix. MAP-INTO can fill a destination to capacity. In the next example, the input limits the number of writes to three. The results are `#(2 3 4)`, `9` and `3`.
+
+```lisp
+(let ((out (make-array 4 :fill-pointer 0)))
+  (map-into out #'1+ #(1 2 3))
+  (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))
+```
+
+- [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT and the empty type NIL. Characters occupy scalar positions. Bits occupy tagged words.
+- [Sequences](src/world/sequences.ts) support finite proper lists and vectors, directional search and filtering, overlap-safe replacement, callbacks, sorting and merging. [Type checks](src/world/types.ts) use physical dimensions, including the spare capacity of a vector.
+- [Compiled literals](src/world/unit.ts) retain inactive slots and backing relationships across loading. Printed forms show visible data. Use the compiled file API to preserve shared storage.
+- The [reference review](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md) records 3,679 matches with 98 earlier identities. The reviewed union reached **5,756 distinct matches out of 21,829 registrations**. Three selected forms still require pathname syntax. The [implementation guide](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/design-doc/01-sharing-array-storage-across-displaced-views-and-sequence-operations.md) explains the covered domain, helper specializations, timings and reproduction commands.
 
 ## Recovering before unwind
 

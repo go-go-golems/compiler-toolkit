@@ -21,7 +21,7 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
     super()
     this.doc({ summary: 'Customize token case, macro characters and # dispatch for a reader.' })
     for (const c of "();'\"`,#") this.entries.set(c, { terminating: c !== '#' })
-    for (const c of "\\'(:*|=#+-.BOXRC") this.sub.set(c, undefined)
+    for (const c of "\\'(:*|=#+-.BOXRCA") this.sub.set(c, undefined)
   }
 
   protected settings() { return { caseMode: this.mode } }

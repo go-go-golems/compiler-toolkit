@@ -13,3 +13,4 @@
 {"form":"(let ((r nil)) (dolist (v '(a b c) (values v r)) (if (eq v 'b) (go skip)) (push v r) skip))","reference":"(NIL (C A))","evaluated":"(NIL (C A))","loaded":"(NIL (C A))"}
 {"form":"(values (dotimes (i -1 i)) (dotimes (i 3 i)) (dolist (x nil x)))","reference":"(0 3 NIL)","evaluated":"(0 3 NIL)","loaded":"(0 3 NIL)"}
 {"form":"(dolist (x '(1 2 3)) (if (eql x 2) (return (values 2 7))))","reference":"(2 7)","evaluated":"(2 7)","loaded":"(2 7)"}
+{"form":"(let ((out (make-array 4 :fill-pointer 0))) (map-into out #'1+ #(1 2 3)) (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))","reference":"(#(2 3 4) 9 3)","evaluated":"(#(2 3 4) 9 3)","loaded":"(#(2 3 4) 9 3)"}

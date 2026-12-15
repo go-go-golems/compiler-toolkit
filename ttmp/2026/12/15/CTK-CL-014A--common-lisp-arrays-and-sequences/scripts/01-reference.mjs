@@ -27,7 +27,9 @@ const forms = [
   "(let* ((x (make-array 3 :initial-contents '(1 2 3) :fill-pointer 2)) (y (make-array 5 :fill-pointer 2 :initial-contents '(1 2 4 5 6)))) (equalp x y))",
   "(let ((r nil)) (dolist (v '(a b c) (values v r)) (if (eq v 'b) (go skip)) (push v r) skip))",
   "(values (dotimes (i -1 i)) (dotimes (i 3 i)) (dolist (x nil x)))",
-  "(dolist (x '(1 2 3)) (if (eql x 2) (return (values 2 7))))"
+  "(dolist (x '(1 2 3)) (if (eql x 2) (return (values 2 7))))",
+  "(let ((out (make-array 4 :fill-pointer 0))) (map-into out #'1+ #(1 2 3))" +
+    " (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))"
 ];
 const ref = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
   encoding: 'utf8', input: '(setq *print-pretty* nil)\n' + forms.map(form =>

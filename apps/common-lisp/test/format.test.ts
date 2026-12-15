@@ -252,3 +252,58 @@ test('nested FORMAT fields finish their own layout and observe the logical prefi
     }
   } finally { s.close(); }
 });
+
+test('every non-graphic scalar has a readable name and ~:C uses it', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, String.raw`(values
+      (loop for i in '(0 8 9 10 12 13 31 127 128 159 8203 8232 65535 1114111)
+            for c = (code-char i) for n = (char-name c)
+            always (and (not (graphic-char-p c))
+                        (string= n (format nil "~:C" c))
+                        (char= c (name-char (string-downcase n)))
+                        (char= c (read-from-string (format nil "~@C" c)))))
+      (char-code #\u+0000) (name-char "U+D800") (name-char "U+110000")
+      (graphic-char-p #\🦉) (standard-char-p #\🦉) (format nil "~:C" #\🦉)
+      (format nil "~v,,2A|~v,,2S" -1 :x -2 'abc))`),
+      ['T', '0', 'NIL', 'NIL', 'T', 'NIL', '"🦉"', '"X  |ABC  "']);
+  } finally { s.close(); }
+});
+
+test('shared list tails contribute labels only when visible within the length limit', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, `(let* ((*print-pretty* t) (*print-circle* t)
+        (end (list 8)) (shared (list* end 7 end)) (cycle (list 2)) (prefix (cons 1 cycle)))
+      (setf (cdr cycle) cycle)
+      (flet ((render (x n)
+               (let ((*print-length* n))
+                 (with-output-to-string (stream)
+                   (pprint-logical-block (stream x :prefix "{" :suffix "}")
+                     (loop for first = t then nil do
+                       (pprint-exit-if-list-exhausted)
+                       (unless first (write-char #\\Space stream))
+                       (write (pprint-pop) :stream stream)))))))
+        (values (render shared 1) (render shared 2) (render shared 3)
+                (render prefix 1) (render prefix 2) (render prefix 3)
+                (render '(1 . 2) 1) (write-to-string shared :length 2))))`),
+      ['"{(8) ...}"', '"{(8) 7 ...}"', '"{#1=(8) 7 . #1#}"',
+       '"{1 ...}"', '"{1 2 ...}"', '"{1 . #1=(2 . #1#)}"', '"{1 . 2}"', '"((8) 7 ...)"']);
+    // A shared tail that starts a new list can expose hidden children.
+    assert.deepEqual(sample(s, `(let* ((x (list 4)) (tail (list 2 (list x x))))
+        (write-to-string (list (cons 1 tail) tail) :length 2 :circle t))`),
+      ['"((1 . #1=(2 (#2=(4) #2#))) #1#)"']);
+  } finally { s.close(); }
+});
+
+test('default structure syntax keeps keyword markers when printing aesthetic slot values', () => {
+  const s = stress();
+  try {
+    s.evaluate('(defstruct example text color)');
+    assert.deepEqual(sample(s, `(let ((x (make-example :text "abc" :color :green)))
+      (values (write-to-string x :length 0 :escape nil)
+              (write-to-string x :length 1 :escape nil)
+              (princ-to-string x)))`),
+      ['"#S(EXAMPLE ...)"', '"#S(EXAMPLE :TEXT abc ...)"', '"#S(EXAMPLE :TEXT abc :COLOR GREEN)"']);
+  } finally { s.close(); }
+});

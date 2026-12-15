@@ -1,5 +1,7 @@
 import '../../../../../../apps/common-lisp/test/loop.test.ts';
 import '../../../../../../apps/common-lisp/test/loop-plan.test.ts';
+import '../../../../../../apps/common-lisp/test/format.test.ts';
+import '../../../../../../apps/common-lisp/test/world-strings.test.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
@@ -91,6 +93,12 @@ const forms = [
   '(loop for i upfrom 1 below 5 count t into n finally (return (values i n)))',
   '(loop for i downfrom 10 downto 0 count t into n finally (return (values i n)))',
   '(loop for i downfrom 10 above 0 count t into n finally (return (values i n)))',
+  // The original suite's ~F and ~E zero-fraction expectations conflict
+  // with SBCL. Compare the text directly with no embedded expected value.
+  '(loop for width from 1 to 4 collect (format nil "~vF" width 1.0))',
+  '(loop for width from 2 to 5 collect (format nil "~v@F" width 1.0))',
+  '(loop for width from 4 to 7 collect (format nil "~vE" width 1.0))',
+  '(progn (defstruct loop-record x) (loop for i below 2 collect (write-to-string (make-loop-record :x :start) :escape nil :pretty nil :length i)))',
 ];
 const expressions = forms.map(form =>
   "(handler-case (write-line (write-to-string (multiple-value-list (eval '" + form +

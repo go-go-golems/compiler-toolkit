@@ -8,7 +8,8 @@ export default (g: GateConfig) => {
     name, what: 'LOOP graph, DO family and iteration effects against SBCL',
     cwd: '.', argv: [...NODE, ticket + '/scripts/10-loop.mjs'], report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
     workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid'],
-    inputs: { paths: [ticket + '/scripts/10-*', 'apps/common-lisp/test/loop*.test.ts'], tools: ['node'], npm: true },
+    inputs: { paths: [ticket + '/scripts/10-*', 'apps/common-lisp/test/loop*.test.ts',
+      'apps/common-lisp/test/format.test.ts', 'apps/common-lisp/test/world-strings.test.ts'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: [name], when: 'reached', strength: 'required',

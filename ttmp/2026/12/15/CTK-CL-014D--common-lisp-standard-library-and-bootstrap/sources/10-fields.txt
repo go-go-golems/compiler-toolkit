@@ -1,0 +1,135 @@
+#gate node_modules ready
+#gate cl/loop: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/10-loop.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ca33e3-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:31:45.028Z
+#gate enforced: 423 of the tree's 8219 files (its declared inputs), traced
+{"form":"(do ((a 1 b) (b 2 a) (n 1 (1- n))) ((zerop n) (values a b)))","expected":"(2 1)"}
+{"form":"(do* ((a 1 b) (b 2 a) (n 1 (1- n))) ((zerop n) (values a b)))","expected":"(2 2)"}
+{"form":"(do ((x 7) (y 7 nil) (c 0 (1+ c))) ((plusp c) (values x y)))","expected":"(7 NIL)"}
+{"form":"(loop (return (values 1 2 3)))","expected":"(1 2 3)"}
+{"form":"(loop for i from 6 downto 2 by 2 collect i)","expected":"((6 4 2))"}
+{"form":"(loop for i downfrom 6 above 2 by 2 collect i)","expected":"((6 4))"}
+{"form":"(loop for i below 5 by 2 collect i)","expected":"((0 2 4))"}
+{"form":"(loop for i by 2 below 5 from 1 collect i)","expected":"((1 3))"}
+{"form":"(loop for i from 1 to 3 and x = 0 then y and y = 1 then (+ x y) collect (list i x y))","expected":"(((1 0 1) (2 1 1) (3 1 2)))"}
+{"form":"(loop for a in (list 1 2 3) for b = (+ a 1) collect b)","expected":"((2 3 4))"}
+{"form":"(loop for x on (cons 1 (cons 2 3)) collect (car x))","expected":"((1 2))"}
+{"form":"(loop for (a nil . c) in (list (list 1 2 3 4) (list 5)) collect (list a c))","expected":"(((1 (3 4)) (5 NIL)))"}
+{"form":"(loop for x across (make-array 7 :initial-contents (list 1 2 3 4 5 6 7) :fill-pointer 3) sum x)","expected":"(6)"}
+{"form":"(loop for x in (list 3 4 5) for i from 0 when (oddp x) collect (cons i x) into hits sum x into total finally (return (values hits total)))","expected":"(((0 . 3) (2 . 5)) 12)"}
+{"form":"(loop with i fixnum with f float with j of-type double-float return (list i (typep f (quote float)) (typep j (quote double-float))))","expected":"((0 T T))"}
+{"form":"(loop for i below 3 count (oddp i) sum i)","expected":"(4)"}
+{"form":"(loop for i below 3 collect i append (list i) nconc (list i))","expected":"((0 0 0 1 1 1 2 2 2))"}
+{"form":"(loop for i in (list -3 -5 -4) maximize i into a minimize i into b finally (return (values a b)))","expected":"(-3 -5)"}
+{"form":"(loop for i below 3 if (and (plusp i) (+ i 5)) collect it else collect :no)","expected":"((:NO 6 7))"}
+{"form":"(loop for i below 4 if (oddp i) if (= i 1) collect :one else collect :more end else collect :even)","expected":"((:EVEN :ONE :EVEN :MORE))"}
+{"form":"(loop named x for i from 0 when (= i 2) return (values i :stop) finally (return-from x :bad))","expected":"(2 :STOP)"}
+{"form":"(loop for i below 2 thereis (and (plusp i) :found) finally (return :absent))","expected":"(:FOUND)"}
+{"form":"(loop for i below 3 always (evenp i) finally (return :bad))","expected":"(NIL)"}
+{"form":"(loop repeat 0 never t)","expected":"(T)"}
+{"form":"(loop for i from 2 until (> i 4) collect i)","expected":"((2 3 4))"}
+{"form":"(loop for i from 0 do (when (= i 2) (loop-finish)) collect i finally (return (values i :done)))","expected":"(2 :DONE)"}
+{"form":"(let ((n 0)) (loop repeat (incf n 2) do (incf n) finally (return n)))","expected":"(4)"}
+{"form":"(let ((n 0)) (loop for i below 0 for x = (incf n) collect x finally (return n)))","expected":"(0)"}
+{"form":"(let ((n 0)) (loop for x = (incf n) for i below 2 collect x into r finally (return (values n r))))","expected":"(3 (1 2))"}
+{"form":"(let ((events nil)) (loop for x = (push :assign events) for i from (progn (push :start events) 0) below (progn (push :stop events) 1) initially (push :initial events) do (push :body events) finally (return (reverse events))))","expected":"((:START :STOP :INITIAL :ASSIGN :BODY :ASSIGN))"}
+{"form":"(let ((n 0)) (loop with a = (incf n) and b = (incf n) for x from a to b collect x))","expected":"((1 2))"}
+{"form":"(loop with (a b) of-type (fixnum float) return (list a (floatp b)))","expected":"((0 T))"}
+{"form":"(loop repeat 0 sum 3 into r of-type double-float finally (return (floatp r)))","expected":"(T)"}
+{"form":"(loop repeat 1 do (loop-finish) finally (return (values)))","expected":"NIL"}
+{"form":"(loop for i below 2 finally (return i))","expected":"(2)"}
+{"form":"(loop for i below 2 and j from 3 finally (return (list i j)))","expected":"((2 5))"}
+{"form":"(loop for i from 3 and j below 2 finally (return (list i j)))","expected":"((5 2))"}
+{"form":"(loop for i below 2 and j = 0 then i finally (return (list i j)))","expected":"((2 1))"}
+{"form":"(loop for x in (list 1 2) for y from 1 finally (return (list x y)))","expected":"((2 2))"}
+{"form":"(loop for x on (list 1 2) finally (return x))","expected":"(NIL)"}
+{"form":"(loop with x = 0 for i below 2 and j = (incf x) finally (return (list x i j)))","expected":"((3 2 3))"}
+{"form":"(loop with x = 0 for j = (incf x) and i below 2 finally (return (list x i j)))","expected":"((3 2 3))"}
+{"form":"(loop for i from 1 for j below 2 finally (return (list i j)))","expected":"((3 2))"}
+{"form":"(loop for x below 5 and y in (list 1 2) collect (list x y))","expected":"(((0 1) (1 2)))"}
+{"form":"(let ((n 0)) (loop for x on (list 1 2 3) by (lambda (r) (incf n) (cdr r)) finally (return (list n x))))","expected":"((3 NIL))"}
+{"form":"(loop for a from 3 below 4 and b = a then b collect (list a b))","expected":"(((3 3)))"}
+{"form":"(let ((n 0)) (loop for i from 1 to 4 and j = 0 then (+ i j (incf n)) collect j))","expected":"((0 2 6 12))"}
+{"form":"(loop for i in (list 3 1 4 2) maximize i minimize i)","expected":"(2)"}
+{"form":"(loop named here repeat 2 when t return (values 1 2) finally (return-from here :bad))","expected":"(1 2)"}
+{"form":"(loop for n below 4 when (oddp n) collect n and sum n into x finally (return x))","expected":"(4)"}
+{"form":"(loop for i in (list nil 1 2) when i return it)","expected":"(1)"}
+{"form":"(let ((it :outer)) (loop for i in (list nil 1 2) unless i collect :none else collect it))","expected":"((:NONE :OUTER :OUTER))"}
+{"form":"(loop for i from 1 to 3 when i if (plusp i) collect it else collect nil end and do (progn))","expected":"((T T T))"}
+{"form":"(loop repeat 3 for i = 2 then (1+ i) count i into x of-type fixnum finally (return (values x i)))","expected":"(3 4)"}
+{"form":"(loop for p across #*10101 sum p)","expected":"(3)"}
+{"form":"(loop with a of-type integer and b of-type number return (list a b))","expected":"((0 0))"}
+{"form":"(loop for n from 1 to 2 and (x y) = (list 1 2) then (list y x) collect (list n x y))","expected":"(((1 1 2) (2 2 1)))"}
+{"form":"(loop for x on (cons 1 2) finally (return x))","expected":"(2)"}
+{"form":"(loop for x on (list 1) and i below 3 finally (return (list i x)))","expected":"((1 NIL))"}
+{"form":"(loop for x in (list 1) and i below 3 finally (return (list i x)))","expected":"((0 1))"}
+{"form":"(loop for i below 2 and x in (list 1 2 3 4) finally (return (list i x)))","expected":"((2 3))"}
+{"form":"(loop for i below 2 and x on (list 1 2 3 4) finally (return (list i x)))","expected":"((2 (3 4)))"}
+{"form":"(loop for i below 2 and x across #(1 2 3 4) finally (return (list i x)))","expected":"((2 3))"}
+{"form":"(loop for i below 2 and x = i then i finally (return (list i x)))","expected":"((2 1))"}
+{"form":"(loop for i below 0 and x = 1 then i finally (return (list i x)))","expected":"((0 1))"}
+{"form":"(loop for i below 2 and j = 1 then (1+ j) collect (list i j))","expected":"(((0 1) (1 2)))"}
+{"form":"(loop for i below 2 and j = 1 then (1+ j) and k = 0 then j finally (return (list i j k)))","expected":"((2 3 2))"}
+{"form":"(let ((it :lexical)) (loop for x in (list nil 1) unless x collect it else collect it))","expected":"((NIL :LEXICAL))"}
+{"form":"(let ((it :lexical)) (loop for x in (list nil 1) if x collect it else collect it))","expected":"((:LEXICAL 1))"}
+{"form":"(loop for i below 3 and x in (list 1 2) and z = i then i finally (return (list i x z)))","expected":"((1 2 0))"}
+{"form":"(loop for i below 0 and x on (list 1 2 3) finally (return (list i x)))","expected":"((0 (1 2 3)))"}
+{"form":"(loop for x on (list 1 2) when (= (length x) 1) return x)","expected":"((2))"}
+{"form":"(loop for x on (list 1 2) initially (return x))","expected":"((1 2))"}
+{"form":"(loop for x in (list 1 2) initially (return x))","expected":"(NIL)"}
+{"form":"(loop for x from 5 initially (return x))","expected":"(5)"}
+{"form":"(loop for x = 5 initially (return x))","expected":"(NIL)"}
+{"form":"(loop for (a b) on (list 1 2) finally (return (list a b)))","expected":"((2 NIL))"}
+{"form":"(loop for i below 1 and x in (list 1) finally (return (list i x)))","expected":"((0 1))"}
+{"form":"(loop for x across #(10) and i below 3 finally (return (list i x)))","expected":"((0 10))"}
+{"form":"(loop for x across #(10 20) and i below 1 collect (list x i))","expected":"(((10 0)))"}
+{"form":"(loop for x on (list 1 2) and i = x then x collect (eq x i))","expected":"((T NIL))"}
+{"form":"(loop for a below 4 and b from 1 and c in (list 1 2 3) collect (list a b c))","expected":"(((0 1 1) (1 2 2) (2 3 3)))"}
+{"form":"(loop for i upfrom 1 to 5 count t into n finally (return (values i n)))","expected":"(6 5)"}
+{"form":"(loop for i upfrom 1 below 5 count t into n finally (return (values i n)))","expected":"(5 4)"}
+{"form":"(loop for i downfrom 10 downto 0 count t into n finally (return (values i n)))","expected":"(-1 11)"}
+{"form":"(loop for i downfrom 10 above 0 count t into n finally (return (values i n)))","expected":"(0 10)"}
+{"form":"(loop for width from 1 to 4 collect (format nil \"~vF\" width 1.0))","expected":"((\"1.\" \"1.\" \"1.0\" \" 1.0\"))"}
+{"form":"(loop for width from 2 to 5 collect (format nil \"~v@F\" width 1.0))","expected":"((\"+1.\" \"+1.\" \"+1.0\" \" +1.0\"))"}
+{"form":"(loop for width from 4 to 7 collect (format nil \"~vE\" width 1.0))","expected":"((\"1.e+0\" \"1.e+0\" \"1.0e+0\" \" 1.0e+0\"))"}
+{"form":"(progn (defstruct loop-record x) (loop for i below 2 collect (write-to-string (make-loop-record :x :start) :escape nil :pretty nil :length i)))","expected":"((\"#S(LOOP-RECORD ...)\" \"#S(LOOP-RECORD :X START)\"))"}
+SBCL comparison 90 of 90
+WORK {"method":"do","expansionCells":61,"code":79,"capacity":4096,"rows":[{"n":0,"sum":"0","length":0,"words":5,"instructions":29,"calls":4,"cells":0,"allocations":2,"collections":0},{"n":1,"sum":"0","length":0,"words":5,"instructions":68,"calls":8,"cells":0,"allocations":2,"collections":0},{"n":2,"sum":"1","length":1,"words":8,"instructions":121,"calls":13,"cells":0,"allocations":3,"collections":0},{"n":3,"sum":"3","length":1,"words":8,"instructions":160,"calls":17,"cells":0,"allocations":3,"collections":0},{"n":2732,"sum":"3730546","length":1366,"words":4103,"instructions":125701,"calls":12298,"cells":0,"allocations":1368,"collections":1}]}
+WORK {"method":"loop","expansionCells":110,"code":88,"capacity":4096,"rows":[{"n":0,"sum":"0","length":0,"words":5,"instructions":33,"calls":3,"cells":0,"allocations":2,"collections":0},{"n":1,"sum":"0","length":0,"words":5,"instructions":67,"calls":7,"cells":0,"allocations":2,"collections":0},{"n":2,"sum":"1","length":1,"words":8,"instructions":115,"calls":12,"cells":0,"allocations":3,"collections":0},{"n":3,"sum":"3","length":1,"words":8,"instructions":149,"calls":16,"cells":0,"allocations":3,"collections":0},{"n":2732,"sum":"3730546","length":1366,"words":4103,"instructions":116140,"calls":13662,"cells":0,"allocations":1368,"collections":1}]}
+✔ DO and DO* retain old or new bindings, tag scopes and all exit values (202.137861ms)
+✔ LOOP order covers all initializers, stepped groups and body-position tests (27.541526ms)
+✔ lexical LOOP-FINISH targets, IT, early exits and finalization preserve full packets (24.643504ms)
+✔ typed destructuring and compatible accumulators preserve contribution ownership (12.617661ms)
+✔ package and hash drivers consume real iterator packets through a fresh link and collection (464.134553ms)
+✔ LOOP syntax preserves package-independent clause boundaries and nested selection (100.142505ms)
+✔ LOOP diagnoses cross-clause conflicts and the failing operand (8.969092ms)
+✔ a second LOOP graph consumer can inspect schedules before elaboration (1.792312ms)
+✔ nested FORMAT controls preserve the right argument cursor and escape destination (345.008729ms)
+✔ FORMATTER survives a fresh load and nested callback effects execute once on the selected stream (257.812928ms)
+✔ WRITE obeys temporary overrides, printer bounds, graph labels and readable restrictions (425.268942ms)
+✔ logical blocks lay out buffered actions once, observing the margin and dynamic print limits (453.660779ms)
+✔ pprint dispatch copies keep captured closures live and honor priority and deletion (326.786959ms)
+✔ graph labels span custom printers, fallback PRINT-OBJECT and PPRINT-POP across collection (753.225372ms)
+✔ conditional breaks, character readback and explicit unreadability (552.548507ms)
+✔ PPRINT-POP counts requests even when NIL supplies all popped values (603.968837ms)
+✔ PRINC changes only letters affected by readtable case and recognizes digits inside words (366.895496ms)
+✔ printing a huge empty array bounds repeated prefixes by both level and length (191.433102ms)
+✔ nested FORMAT fields finish their own layout and observe the logical prefix column (226.128004ms)
+✔ every non-graphic scalar has a readable name and ~:C uses it (365.624229ms)
+✔ shared list tails contribute labels only when visible within the length limit (438.3498ms)
+✔ default structure syntax keeps keyword markers when printing aesthetic slot values (328.540251ms)
+✔ character and string relations agree across equal, earlier and later scalar pairs (2.537795ms)
+✔ inequality checks nonadjacent duplicates, and scalar order differs from UTF-16 order (196.668794ms)
+✔ bounded comparisons report first-string locations at mismatches and prefix ends (262.643019ms)
+✔ all supported radices round-trip every digit and reject the first invalid one (3.807034ms)
+✔ scalar conversions, names, ASCII predicates and literal designators (362.02247ms)
+✔ bounded case mapping resets word state at the range start and preserves aliases only for destructive forms (306.355161ms)
+✔ setting CHAR and SCHAR evaluates the string, position and value once in order (430.278407ms)
+✔ repeated string allocation charges exactly one header and a word per scalar before filling (0.555746ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8189.001493

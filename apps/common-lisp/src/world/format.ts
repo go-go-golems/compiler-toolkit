@@ -279,7 +279,7 @@ export class Formatter {
         if (!p.length) print(stream);
         else {
           const s = io.capture(print);
-          const pad = repeat(character(p[3]), padding(width(s), count(p[0]), count(p[1], 1), count(p[2])));
+          const pad = repeat(character(p[3]), padding(width(s), count(p[0], 0, true), count(p[1], 1), count(p[2])));
           put(at ? pad + s : s + pad);
         }
         break;

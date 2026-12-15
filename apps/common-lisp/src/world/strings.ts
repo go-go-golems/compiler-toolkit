@@ -7,16 +7,15 @@ import { parseKeywords } from './keywords.ts';
 import { standardNames } from './names.ts';
 import type { Registration } from './primitives.ts';
 import { sequence } from './sequences.ts';
-import { characterNames } from './reader.ts';
+import { characterName, graphic, namedCharacter } from './characters.ts';
 import type { World } from './world.ts';
 
 // The closed compiler and live world both use Unicode scalar indices and
-// ASCII classification. In particular, casing never changes string length.
+// ASCII casing. In particular, casing never changes string length.
 const upper = (c: string) => 'A' <= c && c <= 'Z';
 const lower = (c: string) => 'a' <= c && c <= 'z';
 const alpha = (c: string) => upper(c) || lower(c);
 const alnum = (c: string) => alpha(c) || ('0' <= c && c <= '9');
-const graphic = (c: string) => ' ' <= c && c <= '~';
 export const upcase = (c: string) => lower(c) ? c.toUpperCase() : c;
 const downcase = (c: string) => upper(c) ? c.toLowerCase() : c;
 const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -24,8 +23,6 @@ export function digitWeight(c: string, base: number) {
   const weight = digits.indexOf(upcase(c));
   return weight < base ? weight : -1;
 }
-const names = new Map(Array.from(characterNames, ([name, c]) => [name.toUpperCase(), c]));
-names.set('LINEFEED', '\n');
 
 const comparisons = standardNames.flatMap(name => comparison(name) ?? []);
 type Relation = typeof comparisons[number]['relation'];
@@ -65,12 +62,11 @@ export function installStrings(world: World, { one, test, text }: Registration):
       ? nil : h.character(String.fromCodePoint(Number(cp)));
   });
   one('CHAR-NAME', 1, ([x]) => {
-    const c = char(x);
-    for (const [name, value] of characterNames) if (value === c) return h.string(name);
-    return nil;
+    const name = characterName(char(x));
+    return name === undefined ? nil : h.string(name);
   });
   one('NAME-CHAR', 1, ([x]) => {
-    const c = names.get(text(x).toUpperCase());
+    const c = namedCharacter(text(x));
     return c === undefined ? nil : h.character(c);
   });
   one('CHAR-UPCASE', 1, ([x]) => h.character(upcase(char(x))));
@@ -81,7 +77,7 @@ export function installStrings(world: World, { one, test, text }: Registration):
   test('ALPHA-CHAR-P', 1, ([x]) => alpha(char(x)));
   test('ALPHANUMERICP', 1, ([x]) => alnum(char(x)));
   test('GRAPHIC-CHAR-P', 1, ([x]) => graphic(char(x)));
-  test('STANDARD-CHAR-P', 1, ([x]) => char(x) === '\n' || graphic(char(x)));
+  test('STANDARD-CHAR-P', 1, ([x]) => char(x) === '\n' || (' ' <= char(x) && char(x) <= '~'));
   one('DIGIT-CHAR', [1, 2], ([x, base]) => {
     const n = Number(h.integerValue(x));
     const limit = radix(base);

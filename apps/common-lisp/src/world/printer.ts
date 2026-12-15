@@ -9,13 +9,11 @@ import { fault } from './faults.ts'
 import { isPathname, parsePathname, pathnameKey, pathnameText } from './pathnames.ts'
 import type { FloatFormat } from './real.ts'
 import { digitWeight } from './strings.ts'
-import { characterNames } from './reader.ts'
+import { characterName } from './characters.ts'
 
 export function printer(world: World): Printer { return new Printer(world) }
 
-const names = new Map(Array.from(characterNames, ([name, c]) => [c, name]))
-
-export const displayChar = (c: string) => names.get(c) ?? c
+export const displayChar = (c: string) => characterName(c) ?? c
 export const literalChar = (c: string) => '#\\' + (c === ' ' ? c : displayChar(c))
 const quoted = (s: string) => '"' + s.replace(/["\\]/g, c => '\\' + c) + '"'
 
@@ -147,15 +145,23 @@ export class Printer extends Documented {
     return token(home.name) + (home.status(name) === 'external' ? ':' : '::') + spelling
   }
 
-  labels(root: Word, circle = true, prior?: Labels): Labels {
+  labels(root: Word, circle = true, prior?: Labels, limit = Infinity): Labels {
     const heap = this.world.heap
     const labels: Labels = prior ?? { shared: new Set(), numbers: new Map(), seen: new Set() }
     const { seen, shared: repeated } = labels
     if (seen.has(root)) return labels
     const active = new Set<Word>()
-    const todo: (Word | { leave: Word } | { array: Word; index: number; length: number })[] = [root]
+    // A list hidden beyond *PRINT-LENGTH* contributes no #n= reference.
+    // A shared tail starts its own list, which can reveal additional cells.
+    // Remember the remaining length and visit each newly exposed edge once.
+    type Tail = { tail: Word, left: number, rescan: boolean }
+    const bounded = circle && Number.isFinite(limit)
+    const budget = new Map<Word, number>()
+    const todo: (Word | Tail | { leave: Word } | { array: Word; index: number; length: number })[] = [root]
     while (todo.length) {
-      const word = todo.pop()!
+      const task = todo.pop()!
+      const tail = typeof task === 'object' && 'tail' in task ? task : undefined
+      const word = typeof task === 'object' && 'tail' in task ? task.tail : task
       if (typeof word === 'object') {
         if ('leave' in word) { active.delete(word.leave); continue }
         const value = rowMajorRef(heap, word.array, word.index++)
@@ -165,6 +171,24 @@ export class Printer extends Documented {
       }
       const kind = heap.kind(word)
       if (kind === 'fixnum' || kind === 'character' || (kind === 'symbol' && this.world.symbol(word).home)) continue
+      if (kind === 'pair' && bounded) {
+        let left = tail?.left ?? limit
+        const old = budget.get(word)
+        if (old !== undefined && !tail?.rescan) {
+          repeated.add(word)
+          left = limit
+        }
+        if (old !== undefined && old >= left) continue
+        seen.add(word)
+        budget.set(word, left)
+        if (left === 0) continue
+        const next = heap.get(word, 1)
+        if (heap.kind(next) === 'pair') {
+          if (left > 1) todo.push({ tail: next, left: left - 1, rescan: old !== undefined && old > 1 })
+        } else if (old === undefined) todo.push(next)
+        if (old === undefined) todo.push(heap.get(word, 0))
+        continue
+      }
       if (seen.has(word)) { if (circle || active.has(word)) repeated.add(word); continue }
       seen.add(word)
       if (!circle) { active.add(word); todo.push({ leave: word }) }
@@ -192,7 +216,7 @@ export class Printer extends Documented {
     return chunks.join('')
   }
 
-  emit(root: Word, p: PrintSettings, target: PrintTarget, depth = 0, labels = this.labels(root, p.circle),
+  emit(root: Word, p: PrintSettings, target: PrintTarget, depth = 0, labels = this.labels(root, p.circle, undefined, p.length),
        defined = false) {
     const { world: w } = this, { heap: h } = w
     const out = (s: string) => target.text(s)
@@ -214,7 +238,7 @@ export class Printer extends Documented {
       if ('tail' in item) {
         const { tail, count } = item
         if (tail === w.nil) close()
-        else if (h.kind(tail) === 'pair' && !labels.shared.has(tail)) {
+        else if (h.kind(tail) === 'pair' && (count >= p.length || !labels.shared.has(tail))) {
           gap()
           if (count >= p.length) { out('...'); close() }
           else todo.push({ tail: h.get(tail, 1), level, count: count + 1 }, { word: h.get(tail, 0), level: level + 1 })
@@ -229,7 +253,9 @@ export class Printer extends Documented {
         if (index === shape.fields.length) { close(); continue }
         gap()
         if (index >= p.length) { out('...'); close(); continue }
-        out(this.symbol(shape.fields[index].keyword, p))
+        // The keyword names the initialization argument in #S syntax.
+        // Slot values below still inherit the caller's escape mode.
+        out(this.symbol(shape.fields[index].keyword, { ...p, escape: true }))
         item.index++
         todo.push(item, { word: h.get(instance, structureStart + index), level: level + 1 }, ' ')
         continue

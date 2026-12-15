@@ -223,7 +223,7 @@ export class Pretty {
         this.levels.set(stream, depth + 1);
         try {
           m.withEscape(exit => body({ items, tail, before: i => {
-            if (i >= items.length && tail !== nil) {
+            if (i >= items.length && tail !== nil && (i < max || h.kind(tail) !== 'pair')) {
               io.write(stream, '. ');
               this.print(tail, stream);
               exit();

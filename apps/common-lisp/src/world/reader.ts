@@ -1,3 +1,4 @@
+import { namedCharacter } from './characters.ts'
 import { Documented } from '@go-go-golems/compiler-toolkit'
 import { arrayInfo, arrayRankLimit, makeArray, rowMajorRef } from './arrays.ts'
 import { isString, text } from './array-text.ts'
@@ -35,13 +36,6 @@ export function retainGenerated(form: Occurrence, value: Word): Word {
 export function reader(world: World, text: string, file = '<string>'): Reader {
   return new Reader(world, text, file)
 }
-
-export const characterNames = new Map([
-  ['Space', ' '], ['Newline', '\n'], ['Tab', '\t'], ['Return', '\r'],
-  ['Page', '\f'], ['Backspace', '\b'], ['Rubout', '\x7f'],
-])
-const characters = new Map(Array.from(characterNames, ([name, c]) => [name.toUpperCase(), c]))
-characters.set('LINEFEED', '\n')
 
 function decimal(heap: Heap, token: string, defaultFormat: () => FloatFormat): Word | undefined {
   if (/^[+-]?\d+\.?$/.test(token)) return heap.integer(BigInt(token.replace(/\.$/, '')))
@@ -568,7 +562,7 @@ export class Reader extends Documented {
       case '\\': {
         const name = this.take() + this.raw()
         if (this.suppress) return result(w.nil)
-        const ch = [...name].length === 1 ? name : characters.get(name.toUpperCase())
+        const ch = [...name].length === 1 ? name : namedCharacter(name)
         if (!ch) this.invalid('unknown character ' + name)
         return result(h.character(ch))
       }

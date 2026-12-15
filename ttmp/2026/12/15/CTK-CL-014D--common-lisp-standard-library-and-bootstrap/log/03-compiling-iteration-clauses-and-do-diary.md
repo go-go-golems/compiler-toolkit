@@ -293,3 +293,62 @@ The type and storage representation stays unchanged. The macro now emits post-pu
 ### Replay result
 
 The coordinator's repeat after the SYMBOL< dependency passed all 831 available paired observations and matched one additional source-only expected packet. Four original expectation disagreements remain documented above, giving 832 archive matches across 836 selections. The 86 independent SBCL programs in `sources/10-bounds.txt` include the four terminal index checks.
+
+## Step 5 — Recheck I/O programs whose fixtures and bodies need LOOP
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Include reviewed original I/O forms in the cumulative replay, preserving every approved result. Record differences between a VM implementation defect and a conflicting reference expectation.
+
+**Inferred user intent** An industrial implementation must support cross-chapter use. A good test of LOOP includes genuine character sweeps, logical pretty printer blocks and decimal formatter comparisons.
+
+### What I did
+
+I audited the selected original bodies in the coordinator's inert catalog `b3d8e5-j2` against the earlier CL-014C results. The chapter selector, source list and fixture dependency installer are in `scripts/12-io.mjs`. I inspected the pinned archive using `tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/auxiliary/ansi-aux.lsp` and repeated the read for the path, stream, structure, float marker and Roman numeral definitions. Inputs stay in the pinned archive. The helper selects specific initializers from it.
+
+- Centralized graphic classification and character name conversion in `world/characters.ts`. The reader, printer, CHAR-NAME, NAME-CHAR and GRAPHIC-CHAR-P use the same implementation. The Node target uses Unicode letters, marks, numbers, punctuation, symbols and space separators. The case functions remain ASCII. STANDARD-CHAR-P is restricted to printable ASCII and newline.
+- Implemented print-length-sensitive graph discovery on list links. It accounts for the extra visible children of a shared tail when that tail starts its own list. A dotted atom is printed before considering the limit. If the tail is a list the limit takes precedence over circularity.
+- Accepted signed minimum widths on aesthetic and standard fields. The existing padding function still enforces minpad and colinc. In #S syntax, initialization argument names keep keyword markers and the slot values inherit the selected escape setting.
+- Extended the focused comparison with four additional generated-field or structure programs and added stress tests for the three changes above.
+
+### Why
+
+[CHAR-NAME](https://www.lispworks.com/documentation/HyperSpec/Body/f_char_n.htm) and [the character FORMAT directive](https://www.lispworks.com/documentation/HyperSpec/Body/22_caa.htm) require names for simple non-graphic characters. Using the same name mapping in [the printer](https://www.lispworks.com/documentation/HyperSpec/Body/22_acb.htm) makes readback testable with ordinary character syntax. [PPRINT-POP](https://www.lispworks.com/documentation/HyperSpec/Body/m_ppr_po.htm) describes the order of the three termination tests. Changing the order in the block alone would leave an unused `#1=` marker on a visible element when a second occurrence is hidden.
+
+### What worked
+
+The minimal Unicode property probe passed under Node, Gate job `1ec577-j2`, tree `903ff2a0c5ac3e92`. Its original input covered printable space, sharp s, an owl, a combining mark, a digit and punctuation plus control, separator and noncharacter cases. The actual implementation uses the same ES Unicode properties. No new toolkit or host dependency was needed.
+
+The focused request in tmux was `npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/loop`. Job `709038-j2` passed 29 tests and 86 independent SBCL programs. Job `ca33e3-j2`, tree `f1cae8e9fe4b32fa`, passed 30 tests and 90 SBCL programs. The work experiment still reports 125,701 and 116,140 VM instructions for the 2,732 element run. The current integrated collector ran once per program, compared with two collections on the earlier tree. I unlinked only `52-loop.local.ts`.
+
+### What didn't work
+
+The coordinator's initial `cl/ansi-io-loop` request `50ed6c-j4` reported 288 matches in 360 selected programs, with 343 available for paired observations. Representative errors included `unbound variable *LOGICAL-PATHNAMES*`, `expected integer FORMAT parameter` in FORMAT.A.29 and FORMAT.S.29, and `Maximum call stack size exceeded` while observing the long failure list returned by FORMATTER.C.4A. The latter test exposed missing non-graphic character names. The correct sweep returns NIL.
+
+The next replay `de090f-j4` matched 353 of 360. Two remaining paired differences, PRINT-LENGTH.11 and SET-SYNTAX-FROM-CHAR.SHARP.2, required a syntax marker on structure keyword arguments and authority to evaluate the copied sharpsign-dot literal integer 1. A third required COMPILE, which the coordinator owns. A search for the source of reader macros included a nonexistent path and reported `rg: apps/common-lisp/src/world/reader-primitives.ts: No such file or directory (os error 2)`. The dispatch and authority checks are in `world/reader.ts` and `world/session.ts`.
+
+### What I learned
+
+For the exact value 1.0, SBCL and the VM produce `1.` for `~2F`, `+1.` for `~3@F`, and `1.0e+0` for `~6E`. The archive expects `1.0`, `+1.0` and ` 1.e+0` respectively. See [fixed-point output](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm) and [exponential output](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm). PRINT-STRUCTURE.1 expects a symbol in CL-TEST when printing with escapes disabled then reading in COMMON-LISP-USER. SBCL and the VM both report the name mismatch. [The *PRINT-ESCAPE* definition](https://www.lispworks.com/documentation/HyperSpec/Body/v_pr_esc.htm) describes suppression of package prefixes.
+
+### What was tricky to build
+
+Finite list discovery tracks the remaining length at each cons. An independently shared tail gets its own full allowance. Rescanning the already traversed cdr edges must avoid counting them again. The test uses two paths to a tail whose second cell contains shared data. It also checks an atom tail, a self-referential tail and the point where the second occurrence first becomes visible.
+
+### What warrants a second pair of eyes
+
+Review the scope of `Session.readEval(true)` for the pinned copied-dispatch test. Its fresh session has no file provider. The separate base-character initializer is a constant expression evaluated at initialization, with its read-time evaluation prefix removed. The test bodies are unchanged. The general Unicode category table follows the runtime's Unicode version. Classification of newly assigned code points can differ between Node releases.
+
+### What should be done in the future
+
+Check the next integrated replay with the remaining fixture and keyword fixes. Repeat the focused character checks when the VM changes its host engine.
+
+### Code review instructions
+
+Review `scripts/12-io.mjs` against the fixture setup in `scripts/40-ansi-standard.mjs`. Read the three tests at the end of `test/format.test.ts`, then the corresponding character table, graph budget and structure keyword emission. Compare the direct SBCL results in `sources/10-fields.txt` with each conflicting archive expectation.
+
+### Technical details
+
+The focused run uses `gate/52-loop.ts` and `scripts/10-loop.mjs`. The raw job outputs and Gate summaries are in `sources/10-{graphic,print,fields}.txt` and `sources/10-gate-{graphic,print,fields}.txt`. The cumulative summaries and final manifests belong to the coordinator.

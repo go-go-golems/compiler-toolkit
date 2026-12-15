@@ -35,7 +35,7 @@ export class Output {
     const { heap: h, nil, t } = world;
     const print = (value: Word, stream: Word, skipDispatch = false) => this.write(value, stream, skipDispatch);
     this.pretty = new Pretty(world, machine, macros, streams, print, (stream, object, body) => {
-      this.graph(object, stream, this.settings().circle, (state, active) => {
+      this.graph(object, stream, this.settings(), (state, active) => {
         if (!active && reference(state.labels, object, s => streams.write(stream, s))) return;
         body(state.labels.shared);
       });
@@ -138,10 +138,10 @@ export class Output {
     };
   }
 
-  private graph(x: Word, stream: Word, circle: boolean, body: (state: Printing, active: boolean) => void) {
+  private graph(x: Word, stream: Word, settings: PrintSettings, body: (state: Printing, active: boolean) => void) {
     const prior = this.printing.get(stream);
     const depth = Math.max(prior?.depth ?? 0, this.pretty.depth(stream));
-    const labels = this.printer.labels(x, circle, prior?.labels);
+    const labels = this.printer.labels(x, settings.circle, prior?.labels, settings.length);
     const state: Printing = { labels, depth };
     this.printing.set(stream, state);
     try { body(state, prior?.active === x); }
@@ -154,7 +154,7 @@ export class Output {
   private write(x: Word, stream: Word, skipDispatch: boolean) {
     const { world: w, pretty, printer, streams: io } = this;
     const settings = this.settings();
-    this.graph(x, stream, settings.circle, (state, active) => {
+    this.graph(x, stream, settings, (state, active) => {
       pretty.collect(stream, tape => {
         const text = (s: string) => io.write(stream, s);
         printer.emit(x, settings, {

@@ -3,6 +3,11 @@ import test from 'node:test';
 import { Heap } from '../src/world/heap.ts';
 import { World } from '../src/world/world.ts';
 import { reader } from '../src/world/reader.ts';
+import { Machine } from '../src/world/machine.ts';
+import { MacroRuntime } from '../src/world/expand.ts';
+import { ConditionClasses } from '../src/world/condition-classes.ts';
+import { printer } from '../src/world/printer.ts';
+import { Session } from '../src/world/session.ts';
 
 const stress = () => new World(new Heap({ stress: true, verify: true }));
 
@@ -44,4 +49,174 @@ test('TYPEP primitives recognize intersections, exact interval endpoints and typ
       assert.equal(w.types.matches(x, type), expected, source);
     } finally { input.close(); }
   }
+});
+
+test('standard condition slots preserve their object identity, NIL defaults and inheritance under GC', () => {
+  const w = stress(), h = w.heap;
+  const m = new Machine(w);
+  const macros = new MacroRuntime(w, m, () => { throw Error('unexpected evaluation'); });
+  const classes = new ConditionClasses(w, m, macros);
+  try {
+    h.scope(keep => {
+      const datum = keep(h.string('x'));
+      const type = keep(h.cons(w.cl('OR'), w.nil));
+      const control = keep(h.string('wrong input'));
+      const c = keep(classes.make(w.cl('SIMPLE-TYPE-ERROR'), [
+        w.keyword('DATUM'), datum, w.keyword('EXPECTED-TYPE'), type, w.keyword('FORMAT-CONTROL'), control,
+      ]));
+      const field = (name: string) => m.call(w.cl(name), [c])[0];
+      h.collect();
+      assert.equal(field('TYPE-ERROR-DATUM'), datum);
+      assert.equal(field('TYPE-ERROR-EXPECTED-TYPE'), type);
+      assert.equal(field('SIMPLE-CONDITION-FORMAT-ARGUMENTS'), w.nil);
+      assert.equal(field('SIMPLE-CONDITION-FORMAT-CONTROL'), control);
+      assert.equal(classes.slot(c, 'DATUM'), datum);
+      assert.equal(classes.report(c), undefined);
+    });
+    for (const [name, owner, fields] of [
+      ['UNBOUND-VARIABLE', 'CELL-ERROR', ['NAME']],
+      ['UNBOUND-SLOT', 'UNBOUND-SLOT', ['INSTANCE']],
+      ['UNDEFINED-FUNCTION', 'CELL-ERROR', ['NAME']],
+      ['DIVISION-BY-ZERO', 'ARITHMETIC-ERROR', ['OPERATION', 'OPERANDS']],
+      ['FILE-ERROR', 'FILE-ERROR', ['PATHNAME']],
+      ['PACKAGE-ERROR', 'PACKAGE-ERROR', ['PACKAGE']],
+      ['READER-ERROR', 'STREAM-ERROR', ['STREAM']],
+      ['END-OF-FILE', 'STREAM-ERROR', ['STREAM']],
+      ['PRINT-NOT-READABLE', 'PRINT-NOT-READABLE', ['OBJECT']],
+    ] as const) {
+      const args = fields.flatMap(k => [w.keyword(k), w.uninterned(k)]);
+      const c = classes.make(w.cl(name), args);
+      fields.forEach((k, i) => assert.equal(m.call(w.cl(owner + '-' + k), [c])[0], args[2 * i + 1]));
+    }
+  } finally {
+    classes.close();
+    m.close();
+  }
+});
+
+function show(session: Session, source: string) {
+  const output = printer(session.world);
+  return session.evaluate(source).map(value => output.print(value));
+}
+
+test('definition and construction obey distinct dynamic environments and share lexical captures', () => {
+  const session = new Session(stress());
+  try {
+    session.evaluate(`
+      (defparameter *counter* 0)
+      (defparameter *place* :outside)
+      (let ((prefix (list :saved)) (*place* :definition))
+        (define-condition measured ()
+          ((shared :allocation :class :initform (list *place*) :accessor shared-place)
+           (local :initarg :x :initarg :y :initform (list prefix *place*) :reader detail :writer write-detail)
+           (tag :initarg :tag :reader tag))
+          (:default-initargs :tag (list (incf *counter*)))
+          (:report (lambda (c out) (format out "Tag ~A" (car (tag c)))))))
+      (defparameter *a* (let ((*place* :creation)) (make-condition 'measured)))
+      (defparameter *b* (make-condition 'measured :y :left :x :right :tag '(99)))`);
+    session.world.heap.collect();
+    assert.deepEqual(show(session, `
+      (values (detail *a*) (detail *b*) (shared-place *b*) *counter* (princ-to-string *a*))`),
+      ['((:SAVED) :CREATION)', ':LEFT', '(:DEFINITION)', '1', '"Tag 1"']);
+    assert.deepEqual(show(session, `
+      (setf (shared-place *b*) :edited)
+      (write-detail :changed *a*)
+      (values (shared-place *a*) (detail *a*) (tag (make-condition 'measured)))`),
+      [':EDITED', ':CHANGED', '(2)']);
+  } finally { session.close(); }
+});
+
+test('condition definitions are usable while compiling and relocate defaults, accessors and reports', () => {
+  const compiler = new Session(stress());
+  const file = compiler.compile(`
+    (define-condition root-error (error)
+      ((item :initarg :item :initform (list 3) :reader original))
+      (:report "Root report"))
+    (define-condition detail-error (root-error)
+      ((item :initarg :alias :accessor detail :writer (setf replace-detail))))
+    (eval-when (:compile-toplevel)
+      (defparameter *during* (original (make-condition 'detail-error))))
+    (defparameter *loaded* (make-condition 'detail-error :item (list 4)))
+    (defun inspect-loaded ()
+      (values (detail *loaded*) (original *loaded*)
+              (typep *loaded* '(and error (not warning)))
+              (princ-to-string *loaded*)))`, 'definitions.lisp');
+  try { assert.deepEqual(show(compiler, '*during*'), ['(3)']); }
+  finally { compiler.close(); }
+  for (const world of [stress(), stress()]) {
+    const session = new Session(world);
+    try {
+      session.load(file);
+      world.heap.collect();
+      assert.deepEqual(show(session, '(inspect-loaded)'), ['(4)', '(4)', 'T', '"Root report"']);
+      assert.deepEqual(show(session, `
+        (setf (replace-detail *loaded*) :updated)
+        (values (original *loaded*) (detail (make-condition 'detail-error :alias :a))
+                (detail (make-condition 'detail-error))
+                (boundp '*during*))`), [':UPDATED', ':A', '(3)', 'NIL']);
+    } finally { session.close(); }
+  }
+});
+
+test('a shared reader dispatches on the actual condition and the most specific slot', () => {
+  const session = new Session(stress());
+  try {
+    assert.deepEqual(show(session, `
+      (define-condition first-error (error) ((x :initform 1 :reader payload)))
+      (define-condition second-error (error) ((y :initform 2 :reader payload)))
+      (define-condition both-errors (first-error second-error) ((x :initform 3)))
+      (values (payload (make-condition 'first-error))
+              (payload (make-condition 'second-error))
+              (payload (make-condition 'both-errors))
+              (type-of (make-condition '(and first-error both-errors))))`),
+      ['1', '2', '3', 'BOTH-ERRORS']);
+  } finally { session.close(); }
+});
+
+test('bad slots, missing readers and invalid class options report structured conditions', () => {
+  const session = new Session(stress());
+  try {
+    session.evaluate("(define-condition missing () ((x :type integer :accessor item :initarg :x)))");
+    assert.deepEqual(show(session, `
+      (let ((c (make-condition 'missing)))
+        (values
+          (handler-case (item c) (unbound-slot (problem)
+            (list (cell-error-name problem) (eq (unbound-slot-instance problem) c))))
+          (handler-case (setf (item c) :wrong) (type-error (problem)
+            (list (type-error-datum problem) (type-error-expected-type problem))))
+          (handler-case (make-condition 'missing :unknown 1) (program-error () :unknown))
+          (handler-case (make-condition 'missing :x) (program-error () :odd))))`),
+      ['(X T)', '(:WRONG INTEGER)', ':UNKNOWN', ':ODD']);
+    for (const form of [
+      '(define-condition bad (unknown-parent) ())',
+      '(define-condition bad () ((x :allocation :thread)))',
+      '(define-condition bad () ((x :initform 1 :initform 2)))',
+      '(define-condition bad () (x x))',
+      '(define-condition bad () () (:report "a") (:report "b"))',
+    ]) assert.throws(() => session.evaluate(form), /condition/);
+  } finally { session.close(); }
+});
+
+test('slot operations distinguish missing, unbound, bound NIL and inherited shared slots', () => {
+  const session = new Session(stress());
+  try {
+    session.evaluate(`
+      (define-condition base () ((x :reader get-x) (tag :allocation :class :accessor get-tag)))
+      (define-condition child (base) ())
+      (defparameter *a* (make-condition 'base))
+      (defparameter *b* (make-condition 'child))`);
+    assert.deepEqual(show(session, `
+      (values (slot-exists-p *b* 'missing) (slot-exists-p *b* 'x)
+              (slot-boundp *b* 'x) (slot-boundp *b* 'tag))`), ['NIL', 'T', 'NIL', 'NIL']);
+    assert.deepEqual(show(session, `
+      (setf (slot-value *a* 'tag) (list 42) (slot-value *b* 'x) nil)
+      (values (slot-boundp *b* 'x) (get-x *b*) (slot-boundp *a* 'x)
+              (get-tag *b*) (eq (slot-value *a* 'tag) (slot-value *b* 'tag)))`),
+      ['T', 'NIL', 'NIL', '(42)', 'T']);
+    assert.deepEqual(show(session, `
+      (values (eq (slot-makunbound *b* 'tag) *b*)
+              (slot-boundp *a* 'tag)
+              (handler-case (get-tag *a*) (unbound-slot (c) (cell-error-name c))))`),
+      ['T', 'NIL', 'TAG']);
+  } finally { session.close(); }
 });

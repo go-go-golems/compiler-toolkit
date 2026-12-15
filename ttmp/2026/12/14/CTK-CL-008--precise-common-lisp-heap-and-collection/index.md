@@ -1,7 +1,7 @@
 ---
 Title: Precise Common Lisp heap and collection
 Ticket: CTK-CL-008
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
@@ -15,7 +15,7 @@ RelatedFiles:
       Note: Graph, scalar and schedule experiments
 ExternalSources: []
 Summary: Stable handles, typed layouts, precision and lifetime in a Common Lisp world.
-LastUpdated: 2026-12-14T23:19:03.133452565-05:00
+LastUpdated: 2026-12-14T23:56:37.094835959-05:00
 WhatFor: Implement and validate CTK-CL-008.
 WhenToUse: When integrating heap consumers or reviewing collection behavior.
 ---

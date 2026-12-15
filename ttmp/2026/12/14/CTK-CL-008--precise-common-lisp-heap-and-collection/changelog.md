@@ -23,3 +23,7 @@ Exhausted all 4096 three-vertex graph/root combinations. Compared schedules over
 ## 2026-12-14
 
 Added passive allocated-handle membership for VM metadata pruning, tested shared code vectors on be590646c7d5ec2f.
+
+## 2026-12-14
+
+Integrated in Gate r6834 on uu and bling with 213 tests in both modes per host. Separate report published in go-go-parc 60c17e5 at Projects/2026/12/14/PROJECT REPORT - CTK-CL-008 - Collecting a Persistent Common Lisp Heap.md.

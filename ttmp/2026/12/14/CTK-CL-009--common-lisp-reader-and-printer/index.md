@@ -1,7 +1,7 @@
 ---
 Title: Common Lisp reader and printer
 Ticket: CTK-CL-009
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
@@ -11,7 +11,7 @@ Owners: []
 RelatedFiles: []
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-14T23:19:03.223101202-05:00
+LastUpdated: 2026-12-14T23:56:41.030834844-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

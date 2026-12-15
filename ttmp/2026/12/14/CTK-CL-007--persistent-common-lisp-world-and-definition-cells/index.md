@@ -1,7 +1,7 @@
 ---
 Title: Persistent Common Lisp world and definition cells
 Ticket: CTK-CL-007
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Object identity and definition lookup in a live Lisp world"
-LastUpdated: 2026-12-14T23:19:03.062244203-05:00
-WhatFor: "Object identity and definition lookup in a live Lisp world"
-WhenToUse: "Read before planning or changing this subsystem."
+Summary: Object identity and definition lookup in a live Lisp world
+LastUpdated: 2026-12-14T23:56:34.212080082-05:00
+WhatFor: Object identity and definition lookup in a live Lisp world
+WhenToUse: Read before planning or changing this subsystem.
 ---
 
 # Persistent Common Lisp world and definition cells

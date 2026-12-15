@@ -1,7 +1,7 @@
 ---
 Title: Common Lisp semantic compiler
 Ticket: CTK-CL-010
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
@@ -19,7 +19,7 @@ RelatedFiles:
       Note: Semantic coverage and layout measurements
 ExternalSources: []
 Summary: ""
-LastUpdated: 2026-12-14T23:35:02.561615856-05:00
+LastUpdated: 2026-12-14T23:56:46.731424484-05:00
 WhatFor: ""
 WhenToUse: ""
 ---

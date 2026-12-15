@@ -35,3 +35,4 @@ const reference = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-user
   { input: source, encoding: 'utf8' }).trim().split('\n');
 console.log(JSON.stringify({ forms, reference }));
 assert.equal(reference.length, forms.length);
+await import('../../../../../../apps/common-lisp/test/structures.test.ts');

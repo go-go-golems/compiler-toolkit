@@ -83,3 +83,57 @@ Inspect the paired forms in source order. Their definitions deliberately feed la
 ### Technical details
 
 The implementation shares ordinary lexical lambda processing and source macro machinery. All comparison forms are hand-reviewed. The paired forms are independent of the archived ANSI case denominator.
+
+## Step 2 — Share constructor, binding and storage operations
+
+The initial evidence is in `530f434`. This step implemented declaration expansion and target-world registration.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Use the ordinary lambda compiler for keyword and by-order-of-arguments constructors. Make the same definitions work when relocated into another image.
+
+**Inferred user intent** Make the primitive representation reusable for future class dispatch.
+
+### What I did
+
+- Added `structure-macros.ts`, which emits ordinary Lisp functions and private installation calls. The EVAL-WHEN form establishes metadata and a private keyword constructor before publishing public bindings. A literal can use that closure before its public name exists.
+- Added `structures.ts` and a world-owned registry. The nominal record carries a name, a class identity and fields. A typed object reuses list or specialized array storage. Explicit registry roots keep names, type specs, printers, constructor and default closures live.
+- Added five test groups and requested the Step 1 command with `--suites cl/struct,typecheck/apps/common-lisp` in tmux.
+
+### Why
+
+The ordinary lambda resolver already implements sequential defaults, supplied-p parameters, &REST and keyword argument validation. The BOA lowering only has to select the right slot variable and omitted default. Reusing the normal closure allocator avoids one permanent host procedure per generated accessor.
+
+### What worked
+
+The first core trial passed on tree `fecdee8b4351334a`. Job `e68251-j2` passed type checking. Job `e68251-j3` passed all five groups including stress collection, the bare &AUX case, inherited narrower slot types, markers, specialized storage and copiers. [20-core.txt](../sources/20-core.txt) records the verdict.
+
+### What didn't work
+
+No new failing trial in this step. The script still just collected the SBCL reference and ran the direct tests. Packet comparison requires the graph operations below.
+
+### What I learned
+
+A lexical definition nested in LET captures outer variables both in default closures and generated functions. Calling a default through the machine also observes current dynamic special bindings.
+
+### What was tricky to build
+
+A typed child's named marker must not displace the parent's fields. Sequence offsets include the complete parent width before child padding and marker. Nominal writers check the actual child slot type, even through a parent accessor.
+
+### What warrants a second pair of eyes
+
+The compiler generates full functions for accessors and performs parent membership checks. Review inherited read-only behavior and qualifier handling in a package different from the structure name's home.
+
+### What should be done in the future
+
+Exercise printer callbacks and cyclic values under collection, and compare all reference packets individually.
+
+### Code review instructions
+
+Follow `structureDefinition` → `Structures.install` → `CTK:MAKE-STRUCTURE`. Compare `Structures.access` with the array primitive's checked element path.
+
+### Technical details
+
+Neither typed representation adds its name to `Types`. The existing `Types.define` and `Types.of` already handle the nominal tag and its ancestry.

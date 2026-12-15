@@ -5,6 +5,7 @@ import type { Word } from './heap.ts';
 import { arrayConstants } from './arrays.ts';
 import { floatConstants } from './float-formats.ts';
 import { integerConstants } from './integers.ts';
+import { Structures } from './structures.ts';
 import { Types } from './types.ts';
 import { standardNames } from './names.ts';
 import { Readtables } from './readtables.ts';
@@ -354,6 +355,7 @@ export class World extends Documented {
   readonly t = 5n;
   readonly heap: Heap;
   readonly types: Types;
+  readonly structures: Structures;
   readonly readtables = new Readtables(this);
   get readtable() { return this.readtables.current(); }
   set readtable(table: Readtable) { this.readtables.replace(table); }
@@ -387,6 +389,7 @@ export class World extends Documented {
     }
     this.current = this.makePackage('COMMON-LISP-USER', 'CL-USER').use(this.standard);
     this.types = new Types(this);
+    this.structures = new Structures(this);
     const { live } = this.symbols;
     const { handles, canonical } = this;
     heap.roots(function* () {

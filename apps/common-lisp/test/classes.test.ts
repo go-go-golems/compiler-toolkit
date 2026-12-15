@@ -254,3 +254,72 @@ test('replaced methods are weakly indexed and obsolete class identities become c
   heap.collect();
   assert.equal(heap.alive(removed), false);
 });
+
+test('CHANGE-CLASS brings an obsolete object current before computing the previous state', t => {
+  const { run, check, heap } = fixture(t);
+  run(`(defvar *phases* nil)
+       (defclass origin () ((held :initform 3) (share :allocation :class :initform 7) blank))
+       (defvar *old* (make-instance 'origin))
+       (defclass target ()
+         ((held :initarg :held) share (blank :initform :do-not-run)
+          (fresh :initarg :fresh :initform :from-initform)
+          (common :allocation :class :initform :initial :initarg :common))
+         (:default-initargs :fresh :construction))
+       (defmethod initialize-instance :after ((o target) &key on-create)
+         (push (list :create on-create) *phases*))
+       (defmethod update-instance-for-redefined-class :after ((o origin) added gone plist &key)
+         (push (list :revision added (slot-value o 'transient)) *phases*))
+       (defmethod update-instance-for-different-class :before ((old origin) (o target) &key on-change)
+         (push (list :change (eq old o) (slot-value old 'transient) (slot-value old 'share)
+                     (slot-boundp o 'fresh) on-change) *phases*)
+         (setf (slot-value o 'held) 99))
+       (defmethod shared-initialize :before ((o target) names &key seed)
+         (push (list :shared names seed) *phases*)
+         (when seed (setf (slot-value o 'fresh) seed)))
+       (defclass origin () ((held :initform 4) (share :initform 8) blank (transient :initform 9)))`);
+  heap.collect();
+  check(`(let ((o (change-class *old* 'target :held 12 :common 19 :seed 17 :on-change :here)))
+           (with-slots (held share common fresh) o
+             (values (eq o *old*) held share common fresh (slot-boundp o 'blank) *phases*)))`,
+        'T', '12', '7', '19', '17', 'NIL',
+        '((:SHARED (FRESH) 17) (:CHANGE NIL 9 7 NIL :HERE) (:REVISION (TRANSIENT) 9))');
+  check(`(let ((other (make-instance 'target :on-create :now)))
+          (values (slot-value other 'fresh) (slot-value other 'common) (first *phases*)))`,
+        ':CONSTRUCTION', '19', '(:CREATE :NOW)');
+  check(`(let ((o (change-class (make-instance 'origin) 'target)))
+          (slot-value o 'fresh))`, ':FROM-INITFORM');
+  check(`(handler-case (change-class (make-instance 'origin) 'target :on-create t)
+           (error () :invalid))`, ':INVALID');
+});
+
+test('a newly shadowed shared slot starts from the inherited value and becomes independent', t => {
+  const { run, check } = fixture(t);
+  run(`(defclass root () ((value :allocation :class :accessor shared-value :initform 3)))
+       (defclass branch (root) ())
+       (defvar *root* (make-instance 'root))
+       (defvar *child* (make-instance 'branch))
+       (setf (shared-value *child*) 8)
+       (defclass branch (root) ((value :allocation :class :initform 17)))`);
+  check("(values (shared-value *root*) (shared-value *child*))", '8', '8');
+  check("(values (incf (shared-value *child*)) (shared-value *root*) (shared-value (make-instance 'branch)))",
+        '9', '8', '9');
+});
+
+test('allocation preserves storage-specific unbound slots behind the common slot protocol', t => {
+  const { check, run, heap } = fixture(t);
+  run(`(defvar *effects* 0)
+       (define-condition notification (condition)
+         ((id :reader event-id :initform (incf *effects*))
+          (scope :allocation :class :initform :all)))
+       (defstruct sample-struct (id (incf *effects*)))
+       (defclass sample-object () ((id :initform (incf *effects*))))
+       (defvar *n* (allocate-instance (find-class 'notification)))
+       (defvar *s* (allocate-instance (find-class 'sample-struct)))
+       (defvar *o* (allocate-instance (find-class 'sample-object)))`);
+  heap.collect();
+  check(`(values (slot-boundp *n* 'id) (slot-boundp *o* 'id)
+                  (slot-value *n* 'scope) *effects*)`, 'NIL', 'NIL', ':ALL', '0');
+  check(`(progn (setf (slot-value *n* 'id) 1 (slot-value *s* 'id) 2 (slot-value *o* 'id) 3)
+           (values (event-id *n*) (sample-struct-id *s*) (slot-value *o* 'id)
+                   (slot-boundp (slot-makunbound *n* 'id) 'id)))`, '1', '2', '3', 'NIL');
+});

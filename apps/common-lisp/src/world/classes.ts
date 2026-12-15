@@ -12,10 +12,11 @@ import { checked } from './primitives.ts';
 import type { World } from './world.ts';
 
 export interface ForeignSlots {
-  names(obj: Word): Word[] | undefined;
+  names(obj: Word, localOnly?: boolean): Word[] | undefined;
   read(obj: Word, key: Word): Word | undefined;
   write(obj: Word, key: Word, value: Word | undefined): void;
   make?(cls: Word, args: Word[]): Word | undefined;
+  allocate?(cls: Word): Word | undefined;
 }
 
 type Operation = 'SLOT-EXISTS-P' | 'SLOT-BOUNDP' | 'SLOT-VALUE' | 'SLOT-MAKUNBOUND' | 'SETF';
@@ -85,7 +86,7 @@ export class Classes {
 
   slotNames(obj: Word, localOnly = false): Word[] {
     const layout = this.ensure(obj);
-    if (!layout) return this.foreign?.names(obj) ?? [];
+    if (!layout) return this.foreign?.names(obj, localOnly) ?? [];
     return [...layout.slots.values()].filter(s => !localOnly || !s.shared).map(s => s.name);
   }
 
@@ -126,7 +127,7 @@ export class Classes {
     install('MAKE-INSTANCE', [symbol], ([name, ...args]) =>
       methods.call(w.cl('MAKE-INSTANCE'), [w.types.requireClass(name), ...args]));
     install('MAKE-INSTANCE', [standard], ([c, ...args]) => [this.make(c, args)]);
-    install('ALLOCATE-INSTANCE', [standard], ([c]) => [layouts.allocate(c)]);
+    install('ALLOCATE-INSTANCE', [standard], ([c]) => [this.foreign?.allocate?.(c) ?? layouts.allocate(c)]);
     install('INITIALIZE-INSTANCE', [obj], ([x, ...args]) => {
       methods.call(w.cl('SHARED-INITIALIZE'), [x, w.t, ...args]);
       return [x];

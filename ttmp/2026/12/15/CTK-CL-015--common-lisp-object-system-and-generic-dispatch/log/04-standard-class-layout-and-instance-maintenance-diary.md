@@ -19,8 +19,12 @@ RelatedFiles:
       Note: Standard class behavior under collection
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-classes.mjs
       Note: SBCL comparison
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/11-records.tsv
+      Note: Comparison of CLHS, SBCL and current image
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/11-transitions.mjs
+      Note: Finite standard slot transitions
 ExternalSources: []
-Summary: "Implement and qualify the CLOS instance protocol, effective slots, class revisions and initialization."
+Summary: Implement and qualify the CLOS instance protocol, effective slots, class revisions and initialization.
 LastUpdated: 2026-12-15T16:37:17.892060758-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -207,4 +211,85 @@ Check the final four tests in classes.test.ts and inspect the scope that protect
 
 ```sh
 tmux new-session -d -s c15-layout-stress '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-stress.txt 2>&1'
+```
+
+## Step 4 — Enumerate local and shared slot transitions
+
+The lifecycle fixes landed in `11639d0`. The two earlier observations of BLANK suggested that comparing against a second implementation alone might give the wrong conclusion about boundness. I therefore enumerated the whole one-slot transition space and compared both systems with the language rules.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Use a finite exhaustive program family to isolate which allocation and update rules need direct tests. Check how redefinition, initialization and CHANGE-CLASS interact.
+
+**Inferred user intent** Produce reproducible evidence about the domain covered and expose any disagreement even when the toolkit agrees with the language specification.
+
+### What I did
+
+Added [11-transitions.mjs](../scripts/11-transitions.mjs) and the `cl/class-transitions` suite to [41-classes.ts](../gate/41-classes.ts). The program generator chooses one of two operations, DEFCLASS revision or CHANGE-CLASS. The original class either lacks the slot, or stores it locally or in the class. A present slot starts unbound, bound to NIL or bound to :OLD. The target slot is absent, local with an initform, or shared with an initform. This gives 2 × (1 + 2 × 3) × 3 = 42 transitions. These are separate directed checks and add no registrations to the ANSI inventory.
+
+Each program preserves an instance in a global variable, changes its class or revises its class definition and forces collection before observation in the toolkit. A separate ALLOCATE-INSTANCE supplies a peer with uninitialized locals. After reading the changed object, the program writes :OBSERVED and reads the peer. This second observation tests shared storage directly.
+
+### Why
+
+[CLHS 4.3.6](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm) and [4.3.6.1](https://www.lispworks.com/documentation/HyperSpec/Body/04_cfa.htm) specify retained and new slots across redefinition. [7.2.1](https://www.lispworks.com/documentation/HyperSpec/Body/07_ba.htm) and [7.2.2](https://www.lispworks.com/documentation/HyperSpec/Body/07_bb.htm) describe the different-class update. The expected rule depends on the specific operation.
+
+| Destination | DEFCLASS revision | CHANGE-CLASS |
+| --- | --- | --- |
+| Absent | No accessible slot | No accessible slot |
+| Local | Preserve an old slot of either allocation, otherwise initialize | Preserve an old slot of either allocation, otherwise initialize |
+| Shared | Preserve an old shared cell, otherwise initialize | Use the destination class's existing cell |
+
+The third row matters when a class changes a slot's allocation. The value in a former local does not become the new shared value. A separate existing class already owns its shared value.
+
+### What worked
+
+The [first enumeration](../scripts/10-matrix.txt), job `c7c380-j2`, matched all 42 prescribed outcomes. The [combined request](../scripts/10-phases.txt), tree `91ab663eb9c053fc`, passed typecheck, cl/classes (`6fbe50-j3`, 17 direct groups and 11 paired packets) and cl/class-transitions (`6fbe50-j4`). See the [full matrix](../scripts/11-records.tsv) and [version and result counts](../scripts/11-summary.json).
+
+I also changed an obsolete instance's class before reading a single slot. The update log first recorded the inherited revision, then a different-class hook observing the updated source and distinct new identity for the temporary copy, then the shared initializer. It selected only FRESH. The explicit :HELD argument overrode the before method, :SEED set through the shared protocol suppressed FRESH's initform, the destination's shared value reached a second instance and a keyword declared exclusively by INITIALIZE-INSTANCE was rejected by CHANGE-CLASS. A separate test confirmed an overriding shared declaration has storage independent from its former inherited cell.
+
+### What didn't work
+
+SBCL `2.2.9.debian`, measured by LISP-IMPLEMENTATION-VERSION in the driver, matched 41 of 42. In `redefine-class-unbound-class`, SBCL reported `(:FRESH :OBSERVED)` and the toolkit returned `(:UNBOUND :OBSERVED)`. The original slot is shared and unbound. The replacement definition retains shared allocation and supplies a new initializer. [CLHS 4.3.6](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm) specifies that the existing shared slot stays unbound. The check uses the prescribed result and records the SBCL observation independently. The earlier BLANK observations concerned an unbound local and its hook arguments, a separate question from the stored value observed here.
+
+### What I learned
+
+A class change that targets a local slot can use the common move operation for either kind of source. Default initialization arguments apply to creation alone. The eligibility of an initarg depends on the methods of the operation in progress, as specified by [CLHS 7.1.2](https://www.lispworks.com/documentation/HyperSpec/Body/07_ab.htm).
+
+### What was tricky to build
+
+A class lookup alone does not reveal whether previous storage still needs updating. The previous object must reflect the source instance after pending revisions. The method protocol may then read both state versions without accidentally updating the old vector again.
+
+### What warrants a second pair of eyes
+
+The experiment uses one slot and two fresh class names for each CHANGE-CLASS case. It does not exhaust class precedence graphs or side effects of arbitrary methods. Direct tests address multi-slot effects, inheritance, lexical captures and reentrant methods. After this run the coordinator requested a foreign allocation callback and local-only projection for condition literals. I added those to the existing slot storage protocol.
+
+### What should be done in the future
+
+The archive worker's independent run `3ab99f-j2` recovered the earlier FIND-CLASS and SHARED-INITIALIZE failures, with 777 of 805 object registrations matching at that point. The remaining 28 concerned structure ALLOCATE-INSTANCE and the two load-form APIs handled by the coordinator. Repeat the integrated checks after those land.
+
+### Code review instructions
+
+Compare the `retained` branch in the generator with the table above, the three output columns in the TSV, and the final two direct tests. A post-run `ls .gate.d/41*` reported `zsh:1: no matches found: .gate.d/41*` after the successful unlink.
+
+### Technical details
+
+```sh
+tmux new-session -d -s c15-layout-matrix '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/class-transitions; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-matrix.txt 2>&1'
+tmux new-session -d -s c15-layout-phases '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,cl/class-transitions,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-phases.txt 2>&1'
+grep '^CASE' /home/manuel/.cache/ctk-gate/gated/local-jobs/6fbe50-j4/log | cut -f2- > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/11-records.tsv
+grep '^TRANSITIONS' /home/manuel/.cache/ctk-gate/gated/local-jobs/6fbe50-j4/log | cut -d ' ' -f2- > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/11-summary.json
+```
+
+## Step 5 — Qualify condition allocation through the common slot interface
+
+The coordinator added the foreign storage backends. I exposed an optional allocation callback and forwarded the local-only storage selection used for literal capture. A joint regression allocates a condition, a structure and a standard instance with effectful initializers. None of the three initializers ran, the condition retained its shared value, and each public slot write was visible through the matching representation.
+
+**Prompt context** The user request is quoted in Step 1.
+
+**Validation** [Gate](../scripts/10-foreign.txt) tree `fd008907918559ab`, jobs `a6b645-j2` through `a6b645-j4`, passed typecheck, 18 direct groups, 11 paired SBCL forms and 42 independently checked transitions. The same one reference disagreement remained. No further failures. The coordinator owns complete file and host qualification.
+
+```sh
+tmux new-session -d -s c15-layout-foreign '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,cl/class-transitions,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-foreign.txt 2>&1'
 ```

@@ -4,6 +4,10 @@ import type { Machine } from './machine.ts';
 import type { Occurrence } from './reader.ts';
 import type { World, Cell } from './world.ts';
 import { Environment, proclaim, splitBody } from './environment.ts';
+import { installTableMacros } from './hash-tables.ts';
+import { installPackageMacros } from './packages.ts';
+import { installCompilerSymbols } from './compiler-symbols.ts';
+import { checked } from './primitives.ts';
 import { installTypes } from './type-operators.ts';
 import { destructure, macroLambda, patternPrimitives, quasiquote } from './pattern.ts';
 import { installRecoveryMacros } from './recovery-macros.ts';
@@ -132,18 +136,21 @@ export class MacroRuntime {
     machine.define('EVAL', 1, ([form]) => evaluate(occurrence(world, form, { ...synthetic, file: '<eval>' }), new Environment()));
     installRecoveryMacros(this);
     installTypes(this);
+    installCompilerSymbols(this);
+    installPackageMacros(this);
+    installTableMacros(this);
   }
 
   /** Register an expander that builds ordinary source forms in the same
    * temporary root scope as its access to lexical place expansion. */
   macro(name: string, generate: (s: Syntax, args: Word[], ctx: PlaceContext) => Word) {
     const { world, machine } = this;
-    world.symbol(world.cl(name)).macro.set(machine.procedure(([form, handle]) =>
+    world.symbol(world.cl(name)).macro.set(machine.procedure(checked(name, 2, ([form, handle]) =>
       world.heap.scope(keep => {
         const s = new Syntax(world, keep);
         const ctx = new Expansion(s, this).places(this.site(handle));
         return [generate(s, s.items(form).slice(1), ctx)];
-      })));
+      }))));
   }
 
   private site(handle = this.world.nil): Site {

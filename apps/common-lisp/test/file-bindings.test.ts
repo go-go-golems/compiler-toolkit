@@ -74,3 +74,70 @@ test('a failed compile or load releases file bindings and unreachable syntax tab
     assert.deepEqual(run('(readtable-case *readtable*)'), [':UPCASE']);
   } finally { s.close(); }
 });
+
+test('constant definitions cross compiler phases with their identities and primary values', () => {
+  const c = fixture(), t = fixture();
+  try {
+    const file = c.s.compile(`
+      (defconstant answer (values (+ 17 25) :ignored) "An exact result")
+      (defmacro embedded (&environment env)
+        (if (constantp 'answer env) answer :missing))
+      (defun read-answer () (values answer (embedded) (symbol-value 'answer)))
+      (read-answer)`);
+    assert.deepEqual(c.run("(values (constantp 'answer) answer)"), ['T', '42']);
+    c.s.close();
+    const output = printer(t.w);
+    assert.deepEqual(t.s.load(file).map(x => output.print(x)), ['42', '42', '42']);
+    assert.deepEqual(t.run("(defconstant answer 42) (read-answer)"), ['42', '42', '42']);
+    assert.throws(() => t.run('(setq answer 5)'), /expected a variable/);
+    assert.deepEqual(t.run(`
+      (let ((n 0))
+        (values (constantp :x) (constantp 'pi) (constantp #(1)) (constantp ''(a))
+                (constantp (make-symbol "ANSWER")) (constantp '(incf n)) n))`),
+      ['T', 'T', 'T', 'T', 'NIL', 'NIL', '0']);
+  } finally { c.s.close(); t.s.close(); }
+});
+
+test('special operator classification uses CL identities and macro functions check their call protocol', () => {
+  const { s, run } = fixture();
+  try {
+    assert.deepEqual(run(`
+      (values (special-operator-p 'let*)
+              (special-operator-p 'multiple-value-call)
+              (special-operator-p 'and)
+              (special-operator-p (make-symbol "IF"))
+              (handler-case (special-operator-p 4) (type-error () :caught))
+              (handler-case (funcall (macro-function 'defconstant)) (program-error () :caught)))`),
+      ['T', 'T', 'NIL', 'NIL', ':CAUGHT', ':CAUGHT']);
+    assert.deepEqual(run(`
+      (let ((x 12))
+        (defconstant nested (+ 1 x))
+        (symbol-value 'nested))`), ['13']);
+  } finally { s.close(); }
+});
+
+test('package selection spans top-level forms and is restored after successful and interrupted file visits', () => {
+  const c = fixture(), t = fixture();
+  try {
+    const head = `
+      (defpackage "PHASES" (:use "COMMON-LISP") (:export "WHO"))
+      (in-package "PHASES")`;
+    const file = c.s.compile(head + `
+      (defun who () (values (eq 'item (intern "ITEM")) (package-name (symbol-package 'item))))
+      (who)`);
+    assert.equal(c.w.current, c.w.package('CL-USER'));
+    assert.deepEqual(c.run('(package-name *package*)'), ['"COMMON-LISP-USER"']);
+    assert.equal(t.w.packages().describe().some(item => item.name === 'PHASES'), false);
+    const result = t.s.load(file), output = printer(t.w);
+    assert.deepEqual(result.map(x => output.print(x)), ['T', '"PHASES"']);
+    assert.deepEqual(t.run('(phases:who)'), ['NIL', '"PHASES"']);
+    assert.deepEqual(t.run('(let ((*package* (find-package :phases))) (phases:who))'), ['T', '"PHASES"']);
+    assert.throws(() => c.s.compile('(in-package "PHASES") ('));
+    assert.equal(c.w.current, c.w.package('CL-USER'));
+    const broken = c.s.compile('(in-package "PHASES") (error "visit failed")');
+    assert.throws(() => t.s.load(broken), /visit failed/i);
+    assert.equal(t.w.current, t.w.package('CL-USER'));
+    assert.deepEqual(t.run('(in-package "PHASES") (who)'), ['T', '"PHASES"']);
+    assert.equal(t.w.current, t.w.package('PHASES'));
+  } finally { c.s.close(); t.s.close(); }
+});

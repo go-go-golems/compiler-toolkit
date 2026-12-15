@@ -5,11 +5,15 @@ import { selector } from '../lists.ts';
 import { integerValue } from './bounds.ts';
 import { equal, eql } from './equality.ts';
 import { installIntegers } from './integers.ts';
-import { coerce } from './coerce.ts';
 import { installArithmetic } from './arithmetic.ts';
 import { text as stringText } from './array-text.ts';
 import { installArrays } from './arrays.ts';
-import { installSequences } from './sequences.ts';
+import { installSequences, installSequenceCalls } from './sequences.ts';
+import { installTables } from './hash-tables.ts';
+import { installPackages } from './packages.ts';
+import { installPlaces } from './place-primitives.ts';
+import { installCalls } from './callbacks.ts';
+import type { Machine } from './machine.ts';
 import { installStrings } from './strings.ts';
 import { standardNames } from './names.ts';
 import type { Word } from './heap.ts';
@@ -32,7 +36,7 @@ export type Registration = {
   test(name: string, arity: Arity, body: (args: Word[]) => boolean): void;
 };
 /** Synchronous bootstrap procedures. The caller roots all arguments until the result packet is published. */
-export function primitives(world: World, extend?: (registration: Registration) => void): Map<string, Primitive> {
+export function primitives(world: World, machine?: Machine): Map<string, Primitive> {
   const h = world.heap;
   const procedures = new Map<string, Primitive>();
   function pair(w: Word, type = 'CONS'): Word {
@@ -55,7 +59,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
   test('EQ', 2, ([a, b]) => a === b);
   test('EQL', 2, ([a, b]) => eql(h, a, b));
   for (const op of ['EQUAL', 'EQUALP', 'TREE-EQUAL'] as const)
-    test(op, 2, ([a, b]) => equal(h, op, a, b));
+    test(op, 2, ([a, b]) => equal(world, op, a, b));
   test('NOT', 1, ([x]) => x === NIL);
   test('NULL', 1, ([x]) => x === NIL);
   test('ATOM', 1, ([x]) => h.kind(x) !== 'pair');
@@ -175,16 +179,15 @@ export function primitives(world: World, extend?: (registration: Registration) =
   installStrings(world, registration);
   installIntegers(world, registration);
   installArithmetic(world, registration);
-  one('COERCE', 2, args => coerce(world, args));
   one('UPGRADED-COMPLEX-PART-TYPE', [1, 2], ([type, env]) => world.types.complexPart(type, env));
-  extend?.(registration);
-  one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(stringText(h, x)));
-  for (const op of ['INTERN', 'FIND-SYMBOL']) define(op, [1, 2], ([x, pkg]) => {
-    const name = stringText(h, x), p = pkg === undefined ? world.current : world.package(text(pkg));
-    const status = p.status(name);
-    if (status) return [p.find(name)!, world.keyword(status.toUpperCase())];
-    return [op === 'INTERN' ? p.intern(name) : NIL, NIL];
-  });
+  installPackages(world, machine, registration);
+  if (machine) {
+    world.readtables.install(machine, registration);
+    installCalls(world, machine, registration);
+    installTables(world, machine, registration);
+    installSequenceCalls(world, machine, registration);
+    installPlaces(world, machine, registration);
+  }
 
   return procedures;
 }

@@ -18,6 +18,13 @@ export class Syntax {
   call(name: string, ...args: Word[]) { return this.list(this.world.cl(name), ...args); }
   internal(name: string, ...args: Word[]) { return this.list(this.world.package('CTK').intern(name), ...args); }
   quote(value: Word) { return this.call('QUOTE', value); }
+  /** Package and table iterators both expose a zero-argument local macro.
+   * The hidden lexical binding keeps the cursor live across calls. */
+  iterator(name: Word, initial: Word, next: string, body: Word[]) {
+    const state = this.fresh('ITERATOR');
+    const binding = this.list(name, this.world.nil, this.quote(this.internal(next, state)));
+    return this.call('LET', this.list(this.list(state, initial)), this.call('MACROLET', this.list(binding), ...body));
+  }
   fresh(prefix = 'TEMP') { return this.keep(this.world.uninterned(prefix)); }
   items(value: Word) { return unpack(this.world, value); }
   name(value: Word) {

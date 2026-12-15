@@ -7,9 +7,6 @@ import { eql } from './equality.ts';
 import { checked, primitives } from './primitives.ts';
 import { list, unpack } from './list.ts';
 import { LispFault, fault, typeFault } from './faults.ts';
-import { installPlaces } from './place-primitives.ts';
-import { installSequenceCalls } from './sequences.ts';
-import { installCalls } from './callbacks.ts';
 import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
 
@@ -112,12 +109,7 @@ export class Machine {
   constructor(world: World) {
     this.world = world;
     const install = (name: string, procedure: Primitive) => this.install(name, procedure);
-    const builtins = primitives(world, r => {
-      world.readtables.install(this, r);
-      installCalls(world, this, r);
-      installSequenceCalls(world, this, r);
-      installPlaces(world, this, r);
-    });
+    const builtins = primitives(world, this);
     for (const [name, procedure] of builtins)
       this.install(name.startsWith('SETF:') ? world.setter(world.cl(name.slice(5))) : name, procedure);
     install('FUNCALL', ([fn, ...args]) => {

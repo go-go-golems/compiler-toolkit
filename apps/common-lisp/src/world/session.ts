@@ -153,8 +153,10 @@ export class Session extends Documented {
     });
   }
   private fileScope<T>(body: () => T): T {
-    const table = this.world.cl('*READTABLE*');
-    return this.machine.withBinding(table, this.machine.value(table), body);
+    const pkg = this.world.cl('*PACKAGE*'), table = this.world.cl('*READTABLE*');
+    const machine = this.machine;
+    return machine.withBinding(pkg, machine.value(pkg), () =>
+      machine.withBinding(table, machine.value(table), body));
   }
   compile(source: string, file = '<string>'): CompiledFile {
     return this.submit(() => this.fileScope(() => {

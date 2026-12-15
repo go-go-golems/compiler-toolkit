@@ -39,9 +39,48 @@ const forms = [
 ];
 const expected = ['(NIL T T NIL)', '(NIL T T T)', '(T T T T NIL NIL NIL)', '(T :INHERITED)',
   '(6 EQUALP 2 0.5)', '(5 37 :ABSENT)', '(T T)', '(NIL T)', '(NIL T)', '(T T)', '(T NIL)', '(T T)'];
+const constants = [
+  "(let ((table (copy-readtable nil))) (setf (readtable-case table) :preserve)" +
+    " (values (readtablep table) (readtable-case table) (eq table (copy-readtable nil table)) (readtable-case table)))",
+  "(values (constantp 'pi) (constantp 'test-constant-1) (symbol-value 'test-constant-1) (constantp ''(a b)))",
+  "(values (not (special-operator-p (make-symbol \"IF\"))) (not (null (special-operator-p 'if))) (not (null (fboundp 'if))))",
+];
+forms.push(...constants);
+expected.push('(T :PRESERVE T :UPCASE)', '(T T 17 T)', '(T T T)');
 const ref = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
-  encoding: 'utf8', input: '(setq *print-pretty* nil)\n' + program + '\n(in-package "COMMON-LISP-USER")\n' +
+  encoding: 'utf8', input: '(setq *print-pretty* nil)\n' + program + '\n(in-package "COMMON-LISP-USER")\n(defconstant test-constant-1 17)\n' +
     forms.map(form => '(format t "~s~%" (multiple-value-list ' + form + '))').join('\n')
 }).trim().split('\n');
 console.log(JSON.stringify({ reference: ref }));
 assert.deepEqual(ref, expected);
+
+import { Heap, Session, World, printer } from '@go-go-golems/ctk-common-lisp';
+
+for (const mode of ['evaluate', 'load']) {
+  const source = new Session();
+  const target = new Session(new World(new Heap({ stress: true, verify: true })));
+  const out = printer(target.world), h = target.world.heap;
+  // The only floating result is the supplied single-float threshold. The
+  // reference uses the default single syntax while the VM prints 0.5f0.
+  function render(x) {
+    if (h.kind(x) !== 'float') return out.print(x);
+    assert.equal(h.floatFormat(x), 'single');
+    return String(h.floatValue(x));
+  }
+  try {
+    const init = '(defconstant test-constant-1 17)\n' + program;
+    if (mode === 'evaluate') target.evaluate(init + '\n(in-package "COMMON-LISP-USER")');
+    else {
+      const unit = source.compile(init, 'measures.lisp');
+      source.close();
+      target.load(unit);
+    }
+    assert.equal(target.world.current, target.world.package('CL-USER'));
+    for (const [index, form] of forms.entries()) {
+      const result = target.evaluate(form);
+      const actual = '(' + result.map(render).join(' ') + ')';
+      console.log(JSON.stringify({ mode, form, actual }));
+      assert.equal(actual, ref[index], form);
+    }
+  } finally { source.close(); target.close(); }
+}

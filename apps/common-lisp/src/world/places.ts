@@ -114,11 +114,6 @@ function plan(ctx: PlaceContext, place: Word): Plan {
       return { temps, forms, stores, write: s.call('APPLY', writer, store, ...temps),
         read: s.call('APPLY', args[0], ...temps) };
     }
-    case 'SYMBOL-VALUE': {
-      if (args.length !== 1) throw Error('SYMBOL-VALUE requires one argument');
-      const { temps, forms } = save(s, args);
-      return { temps, forms, stores, write: s.call('SET', ...temps, store), read: s.list(op, ...temps) };
-    }
     default: {
       const { temps, forms } = save(s, args);
       const writer = s.call('FUNCTION', s.call('SETF', op));

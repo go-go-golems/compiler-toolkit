@@ -83,3 +83,56 @@ Compare the approved guide's “Generalized assignment as a protocol” section 
 ### Technical details
 
 Scope covers the Session's supported data representations, including one-dimensional vectors, bit vectors, strings and conses. The coordinator owns resolver, wiring, guide, article and cross-host verdict.
+
+## Step 2 — Compile places and exercise real writers
+
+**Commit** 7720853 added `world/places.ts` and the first tests. The runtime registration and follow-up tests are in the next commit.
+
+### Prompt Context
+
+The request is unchanged from step 1. The coordinator also requested the standard DEFINE-MODIFY-MACRO surface.
+
+### What I did
+
+- Lowered assignment to ordinary Lisp syntax with sequential temporaries and one-value or multiple-value bindings. The five fields are the only internal plan. The compiler and Lisp code both consume it.
+- Implemented ordinary SETF functions over the heap, property lists, ADJOIN and integer byte operations in `world/place-primitives.ts`. Reused Registration, selector, spine, vector, parseKeywords, NTHCDR and active-machine callbacks.
+- Implemented both forms of DEFSETF by emitting DEFINE-SETF-EXPANDER. Long-form parameters receive new symbol identities each time. A generated lambda uses the ordinary parameter binder, including computed keys, supplied flags and defaults that refer to earlier parameters.
+- Routed DEFINE-MODIFY-MACRO through GET-SETF-EXPANSION with its environment and the same delayed-access helper as INCF.
+- Added Session tests in `apps/common-lisp/test/places.test.ts`, including forced collection, user expanders and multiple stores.
+
+### Why
+
+The simpler approach of evaluating the accessor as the first argument to the modifying function would observe the wrong old value if a subsequent argument changes the location. A deferred read fixes every modifier together. A separate matcher for long DEFSETF would need to replicate ordinary keyword processing.
+
+### What worked
+
+The coordinator's first integration passed type checking. After correcting the test syntax, `npm run -s gate -- test --here --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` in tmux passed 260 checks in each mode plus type checking on x64. See `sources/places-a.txt`, tree 33e4afc62c4d47ab, elapsed 1:04 with concurrent work. This is a correctness request, not a timing measurement.
+
+### What didn't work
+
+- The first `git diff --cached --check -- apps/common-lisp/src/world/places.ts apps/common-lisp/test/places.test.ts ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/log/04-place-expansion-diary.md` caught `04-place-expansion-diary.md:131: new blank line at EOF.` I also found the prompt extraction picked up a later section of the coordinator's log. I corrected both before committing.
+- The coordinator's first run of the same Gate suites reported `places.lisp:406: unexpected )` in both modes, with 252 other passes. See `sources/cl012-integration.txt`. I removed the extra closing parenthesis in the computed-key fixture. The parser's position was accurate.
+
+### What I learned
+
+Generalized functions work for all ordinary locations. The standalone SET-CHAR path and a temporary SYMBOL-VALUE special case would be redundant. The coordinator removed SET-CHAR and I removed the SYMBOL-VALUE branch. Compound names are usable from FUNCALL, FLET and APPLY.
+
+### What was tricky to build
+
+A nested GETF can add a key to an empty list. The resulting head must be installed through the original writer. SUBSEQ reads the complete selected source prefix before storing anything because the target can share the source's spine. In PSETF the next place and value must observe all preceding computations, with every writer delayed.
+
+### What warrants a second pair of eyes
+
+The modifier's computed arguments must be protected through VM calls that collect. Confirm byte specifiers are distinct from other runtime records and callback results remain live. Test whether the independent SBCL observations agree before treating this as evidence.
+
+### What should be done in the future
+
+The array operations use the heap's one-dimensional representations. Add general array indexing and displaced arrays when the runtime supports them. Documentation metadata for DEFSETF awaits the language's documentation facility.
+
+### Code review instructions
+
+Start with `placeExpansion`, `plan`, `update` and `exchange`, then trace `writerParameters` through `defsetf`. In `place-primitives.ts`, inspect the use of the currently active Machine for NTHCDR and ADJOIN. Compare `places.test.ts` with the Gate output linked above.
+
+### Technical details
+
+The existing declaration handling accepts THE as a type assertion with no runtime verification. Realm-specific symbol identity determines CL recognition. Symbols and generated forms stay within the current world and the surrounding Syntax root scope.

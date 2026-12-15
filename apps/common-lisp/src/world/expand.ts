@@ -5,6 +5,7 @@ import type { Occurrence } from './reader.ts';
 import type { World, Cell } from './world.ts';
 import { Environment, proclaim } from './environment.ts';
 import { destructure, macroLambda, patternPrimitives, quasiquote } from './pattern.ts';
+import { installRecoveryMacros } from './recovery-macros.ts';
 import { assignment, defsetf, modifyMacro, placeExpansion } from './places.ts';
 import type { PlaceContext } from './places.ts';
 import { printer } from './printer.ts';
@@ -24,7 +25,7 @@ const assignments = new Set(['SETF', 'PSETF', 'PSETQ', 'INCF', 'DECF', 'PUSH', '
   'SHIFTF', 'ROTATEF', 'MULTIPLE-VALUE-SETQ']);
 const builtin = new Set([...assignments, 'DEFMACRO', 'DEFINE-SYMBOL-MACRO', 'DEFINE-COMPILER-MACRO',
   'DEFINE-SETF-EXPANDER', 'DEFSETF', 'DEFINE-MODIFY-MACRO', 'DESTRUCTURING-BIND', 'DECLAIM',
-  'WHEN', 'UNLESS', 'ASSERT', 'RETURN', 'MULTIPLE-VALUE-LIST']);
+  'WHEN', 'UNLESS', 'RETURN', 'MULTIPLE-VALUE-LIST']);
 
 function lookup(world: World, env: Environment, name: Word, kind: 'macro' | 'compilerMacro' | 'symbolMacro') {
   if (kind === 'symbolMacro' && env.variables.has(name)) return env.variables.get(name);
@@ -106,6 +107,7 @@ export class MacroRuntime {
     machine.install('GET-SETF-EXPANSION', ([form, handle]) =>
       scoped(e => placeExpansion(e.places(this.site(handle)), form)));
     machine.install('EVAL', ([form]) => evaluate(occurrence(world, form, { ...synthetic, file: '<eval>' }), new Environment()));
+    installRecoveryMacros(this);
   }
 
   /** Register an expander that builds ordinary source forms in the same
@@ -216,9 +218,6 @@ export class Expansion {
         const body = s.call('PROGN', ...args.slice(1));
         return op === 'WHEN' ? s.call('IF', name, body) : s.call('IF', name, world.nil, body);
       }
-      case 'ASSERT':
-        return s.call('IF', name, world.nil, s.call('ERROR', ...(body.length ? body :
-          [s.keep(world.heap.string('assertion failed'))])));
       case 'RETURN': return s.call('RETURN-FROM', world.nil, ...args);
       default: throw Error('unknown bootstrap macro ' + op);
     }

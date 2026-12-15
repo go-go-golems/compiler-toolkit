@@ -1,6 +1,8 @@
 import type { Word } from './heap.ts';
 import type { Syntax } from './syntax.ts';
 
+export { plan, scope, bind };
+
 export type PlaceContext = {
   syntax: Syntax
   expand: (form: Word) => Word

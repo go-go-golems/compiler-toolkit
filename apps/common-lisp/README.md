@@ -126,3 +126,35 @@ const observed = app.decode(raw, vm.mem0().dv);
 The `resolved` stage keeps each literal with its atom table. The source graph's `raw` stage returns the verified program and the decoder of its count, raw values and special cells. The `mid` stage adds the host codec. Retrieve the current memory view **after** invocation because allocation can grow memory. Decode before the next invocation reuses the arena. A single decoder preserves sharing across returned values and special cells.
 
 Use `g.set('entry', 'other')` to select another definition. Replacing `source`, `file` or `entry` triggers fresh resolution on the next demand. Keep cached values read-only. Rebuilding a literal image with symbol names leaves the cached literals unchanged.
+
+## Persistent worlds
+
+Use [World](src/world/world.ts) for successive forms in the same process. Each world owns a
+[Heap](src/world/heap.ts), a readtable, packages and distinct value and function cells. The
+closed Mid entry points above keep their original per-invocation representation. Never pass
+an encoded word between them or between worlds.
+
+```ts
+import { Heap, World } from './src/index.ts';
+
+const w = new World(new Heap({ stress: true, verify: true }));
+const shop = w.makePackage('SHOP', 'S');
+const rate = shop.intern('RATE');
+shop.export(rate);
+w.current.use(shop);
+const cell = w.symbol(w.intern('RATE')).value;
+cell.set(w.heap.string('standard'));
+const old = w.retain(cell.get());
+cell.set(w.heap.string('discount'));
+w.heap.collect();
+console.log(w.heap.text(old.get()), w.heap.text(cell.get())); // standard discount
+old.release();
+```
+
+`packages().describe()` lists canonical packages and their relationships. `package(name)`
+also accepts nicknames. Strings passed to package operations preserve case. The 978 standard
+external names in [names.ts](src/world/names.ts) establish symbol identities independently
+of available definitions. Use `cell.bound` to distinguish the unbound state from NIL and
+`cell.version` to track redefinition. Symbol metadata currently has world lifetime. Heap
+words held in host variables need a registered root across allocation. See [the ownership
+guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).

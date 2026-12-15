@@ -1,0 +1,252 @@
+import { Collection, Documented } from '@go-go-golems/compiler-toolkit';
+import { Heap } from './heap.ts';
+import type { Word } from './heap.ts';
+import { standardNames } from './names.ts';
+import { Readtable } from './readtable.ts';
+
+/** A bound cell may contain NIL. Bindings carry independent invalidation tokens. */
+export class Cell {
+  private content?: Word;
+  private revision = 0;
+  private readonly live: Set<Cell>;
+  private readonly label: string;
+  readonly constant: boolean;
+  constructor(label: string, live: Set<Cell>, constant?: Word) {
+    this.label = label;
+    this.live = live;
+    this.constant = constant !== undefined;
+    this.content = constant; // only self-valued symbols are constants
+  }
+  get bound() { return this.content !== undefined; }
+  get version() { return this.revision; }
+  get(): Word {
+    if (this.content === undefined) throw Error('unbound ' + this.label);
+    return this.content;
+  }
+  set(word: Word): this {
+    if (this.constant) throw Error('cannot set constant ' + this.label);
+    this.content = word;
+    this.live.add(this);
+    this.revision++;
+    return this;
+  }
+  clear(): this {
+    if (this.constant) throw Error('cannot clear constant ' + this.label);
+    this.content = undefined;
+    this.live.delete(this);
+    this.revision++;
+    return this;
+  }
+}
+
+export class LispSymbol {
+  readonly name: string;
+  readonly word: Word;
+  home?: LispPackage;
+  readonly value: Cell;
+  readonly function: Cell;
+  special = false;
+  constructor(name: string, word: Word, live: Set<Cell>, constant: boolean) {
+    this.name = name;
+    this.word = word;
+    this.value = new Cell('variable ' + name, live, constant ? word : undefined);
+    this.function = new Cell('function ' + name, live);
+  }
+}
+
+type Status = 'internal' | 'external' | 'inherited';
+type Create = (name: string, keyword: boolean) => LispSymbol;
+
+export class LispPackage extends Documented {
+  readonly name: string;
+  readonly nicknames: readonly string[];
+  private readonly world: World;
+  private readonly create: Create;
+  private readonly present = new Map<string, Word>();
+  private readonly external = new Set<string>();
+  private readonly shadows = new Set<string>();
+  private readonly uses = new Set<LispPackage>();
+  private readonly users = new Set<LispPackage>();
+
+  constructor(world: World, name: string, aliases: string[], create: Create) {
+    super();
+    this.world = world;
+    this.name = name;
+    this.nicknames = aliases;
+    this.create = create;
+  }
+  describe() {
+    return { name: this.name, nicknames: [...this.nicknames], uses: [...this.uses].map(p => p.name),
+      present: [...this.present.keys()], external: [...this.external], shadows: [...this.shadows] };
+  }
+  private conflict(name: string): never { throw Error('name conflict in ' + this.name + ' for ' + name); }
+  private inherited(name: string): Word | undefined {
+    let result: Word | undefined;
+    for (const source of this.uses) {
+      if (!source.external.has(name)) continue;
+      const word = source.present.get(name)!;
+      if (result !== undefined && result !== word) this.conflict(name);
+      result = word;
+    }
+    return result;
+  }
+  private checkIncoming(name: string, word: Word) {
+    if (this.shadows.has(name)) return;
+    const existing = this.find(name);
+    if (existing !== undefined && existing !== word) this.conflict(name);
+  }
+  find(name: string) { return this.present.get(name) ?? this.inherited(name); }
+  status(name: string): Status | undefined {
+    if (this.external.has(name)) return 'external';
+    if (this.present.has(name)) return 'internal';
+    return this.inherited(name) === undefined ? undefined : 'inherited';
+  }
+  private install(symbol: LispSymbol) {
+    this.present.set(symbol.name, symbol.word);
+    symbol.home ??= this;
+    return symbol.word;
+  }
+  private fresh(name: string) {
+    const keyword = this.name === 'KEYWORD';
+    const word = this.install(this.create(name, keyword));
+    if (keyword) this.external.add(name);
+    return word;
+  }
+  intern(name: string): Word { return this.find(name) ?? this.fresh(name); }
+  use(other: LispPackage): this {
+    if (other.world !== this.world || other.name === 'KEYWORD' || this.name === 'KEYWORD')
+      throw Error('invalid package use');
+    if (this === other || this.uses.has(other)) return this;
+    for (const name of other.external) this.checkIncoming(name, other.present.get(name)!);
+    this.uses.add(other);
+    other.users.add(this);
+    return this;
+  }
+  unuse(other: LispPackage): this {
+    this.uses.delete(other);
+    other.users.delete(this);
+    return this;
+  }
+  import(word: Word): this {
+    const symbol = this.world.symbol(word);
+    const existing = this.find(symbol.name);
+    if (existing !== undefined && word !== existing) this.conflict(symbol.name);
+    this.install(symbol);
+    return this;
+  }
+  export(word: Word): this {
+    const symbol = this.world.symbol(word);
+    const name = symbol.name;
+    if (this.find(name) !== word) throw Error('inaccessible symbol ' + name);
+    for (const user of this.users) user.checkIncoming(name, word);
+    this.install(symbol);
+    this.external.add(name);
+    return this;
+  }
+  unexport(word: Word): this {
+    const name = this.world.symbol(word).name;
+    if (this.find(name) !== word) throw Error('inaccessible symbol ' + name);
+    this.external.delete(name);
+    return this;
+  }
+  shadow(name: string): this {
+    if (!this.present.has(name)) this.fresh(name);
+    this.shadows.add(name);
+    return this;
+  }
+  shadowingImport(word: Word): this {
+    const symbol = this.world.symbol(word);
+    const old = this.present.get(symbol.name);
+    if (old !== undefined && old !== word) this.remove(this.world.symbol(old));
+    this.install(symbol);
+    this.shadows.add(symbol.name);
+    return this;
+  }
+  private remove(symbol: LispSymbol) {
+    this.external.delete(symbol.name);
+    this.shadows.delete(symbol.name);
+    this.present.delete(symbol.name);
+    if (symbol.home === this) symbol.home = undefined;
+  }
+  unintern(word: Word): boolean {
+    const symbol = this.world.symbol(word);
+    if (this.present.get(symbol.name) !== word) return false;
+    if (this.shadows.has(symbol.name)) this.inherited(symbol.name); // check the now-visible set
+    this.remove(symbol);
+    return true;
+  }
+}
+
+let nextSymbol = 9n;
+export class World extends Documented {
+  readonly nil = 1n;
+  readonly t = 5n;
+  readonly heap: Heap;
+  readtable = new Readtable();
+  current: LispPackage;
+  private readonly canonical = new Map<string, LispPackage>();
+  private readonly view = new Collection('unknown package', this.canonical, p => p.name);
+  private readonly aliases = new Map<string, LispPackage>();
+  private readonly symbols = new Map<Word, LispSymbol>();
+  private readonly live = new Set<Cell>();
+  private readonly standard: LispPackage;
+  private readonly keywords: LispPackage;
+
+  constructor(heap = new Heap()) {
+    super();
+    this.heap = heap;
+    this.standard = this.makePackage('COMMON-LISP', 'CL');
+    this.keywords = this.makePackage('KEYWORD');
+    this.makePackage('CTK'); // private reader syntax
+    for (const name of standardNames) {
+      const word = name === 'NIL' ? this.nil : name === 'T' ? this.t : undefined;
+      if (word !== undefined) {
+        this.symbols.set(word, new LispSymbol(name, word, this.live, true));
+        this.standard.import(word);
+      }
+      this.standard.export(this.standard.intern(name));
+    }
+    this.current = this.makePackage('COMMON-LISP-USER', 'CL-USER').use(this.standard);
+    const live = this.live;
+    heap.roots(function* () { for (const cell of live) yield cell.get(); });
+    this.doc({ summary: 'One live Lisp namespace with independent value and function definitions.' });
+  }
+  packages() { return this.view; }
+  package(name: string) { return this.aliases.get(name) ?? this.view.get(name); }
+  makePackage(name: string, ...nicknames: string[]): LispPackage {
+    const names = new Set([name, ...nicknames]);
+    for (const key of names) if (this.aliases.has(key)) throw Error('duplicate package ' + key);
+    const pkg = new LispPackage(this, name, nicknames, (n, k) => this.fresh(n, k));
+    this.canonical.set(name, pkg);
+    for (const key of names) this.aliases.set(key, pkg);
+    return pkg;
+  }
+  private fresh(name: string, keyword: boolean) {
+    const word = nextSymbol;
+    nextSymbol += 4n;
+    const symbol = new LispSymbol(name, word, this.live, keyword);
+    this.symbols.set(word, symbol);
+    return symbol;
+  }
+  symbol(word: Word) {
+    const symbol = this.symbols.get(word);
+    if (!symbol) throw Error('unknown symbol ' + word);
+    return symbol;
+  }
+  cl(name: string) {
+    const word = this.standard.find(name);
+    if (word === undefined || this.standard.status(name) !== 'external') throw Error('unknown CL name ' + name);
+    return word;
+  }
+  keyword(name: string) { return this.keywords.intern(name); }
+  intern(name: string, pkg = this.current) { return pkg.intern(name); }
+  uninterned(name: string) { return this.fresh(name, false).word; }
+  retain(word: Word) {
+    const detach = this.heap.roots(() => [word]);
+    let active = true;
+    return {
+      get() { if (!active) throw Error('released root'); return word; },
+      release() { detach(); active = false; },
+    };
+  }
+}

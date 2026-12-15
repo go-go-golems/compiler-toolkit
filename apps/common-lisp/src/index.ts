@@ -162,3 +162,7 @@ function observe({ atoms }: Resolved, { program, decode }: Compilation) {
     },
   };
 }
+
+export { World, LispPackage, LispSymbol, Cell } from './world/world.ts';
+export { Heap } from './world/heap.ts';
+export type { Word, HeapOptions, HeapStats } from './world/heap.ts';

@@ -1,0 +1,22 @@
+REFERENCE 1963 prior 51
+SUMMARY {"reviewed":1970,"compared":1963,"matched":1640,"groups":{"symbols":{"match":1108,"execution":4},"hash-tables":{"match":117},"packages":{"setup":303},"types-and-classes":{"match":415,"disagreement":15,"missing-binding":1}},"previous":5756,"distinct":7349,"additions":1593}
+GENSYM.ERROR.8	execution	symbols/gensym.lsp#GENSYM.ERROR.8:2: <eval>:0: unknown heap handle
+GENSYM.ERROR.10	execution	symbols/gensym.lsp#GENSYM.ERROR.10:4: <eval>:0: expected a nonnegative gensym counter
+GENSYM.ERROR.11	execution	symbols/gensym.lsp#GENSYM.ERROR.11:4: <eval>:0: expected a nonnegative gensym counter
+GENSYM.ERROR.12	execution	symbols/gensym.lsp#GENSYM.ERROR.12:4: <eval>:0: unknown heap handle
+TAC-3.1	disagreement	-
+TAC-3.2	disagreement	-
+TAC-3.7	disagreement	-
+TAC-3.8	disagreement	-
+TAC-3.9	disagreement	-
+TAC-3.10	disagreement	-
+TAC-3.11	disagreement	-
+TAC-3.12	disagreement	-
+TAC-3.16	disagreement	-
+STRING-IS-NOT-VECTOR-OF-CHARACTER.1	disagreement	-
+STRING-IS-NOT-VECTOR-OF-CHARACTER.3	disagreement	-
+STRING-IS-NOT-VECTOR-OF-CHARACTER.5	disagreement	-
+SIMPLE-STRING-IS-NOT-SIMPLE-1D-ARRAY-OF-CHARACTER.1	disagreement	-
+SIMPLE-STRING-IS-NOT-SIMPLE-1D-ARRAY-OF-CHARACTER.3	disagreement	-
+SIMPLE-STRING-IS-NOT-SIMPLE-1D-ARRAY-OF-CHARACTER.5	disagreement	-
+SUBTYPEP-COMPLEX.3	missing-binding	types-and-classes/subtypep-complex.lsp#SUBTYPEP-COMPLEX.3:12: unbound function CHECK-NOT-COMPLEX-TYPE

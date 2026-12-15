@@ -103,11 +103,9 @@ export function observe(session, result) {
         active.delete(word)
         return text
       }
-      case 'symbol': {
-        const symbol = w.symbol(word)
-        assert(symbol.home && (symbol.home === w.package('KEYWORD') || w.current.find(symbol.name) === word))
-        return (symbol.home === w.package('KEYWORD') ? ':' : '') + symbol.name
-      }
+      // The registrar uses PRIN1-TO-STRING for symbols. Preserve qualification
+      // when the returned name belongs to a different package.
+      case 'symbol': return printer(w).print(word)
       case 'integer': case 'fixnum': return String(h.integerValue(word))
       default: return printer(w).print(word)
     }

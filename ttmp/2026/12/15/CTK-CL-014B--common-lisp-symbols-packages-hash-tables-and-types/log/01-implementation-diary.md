@@ -146,3 +146,114 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-package
 ```
 
 Tree `2d2017886f51599a` confirmed SBCL's answers for the three added probes. Only the printed representation of the single-float threshold differs between hosts. The runner checks its floating format and compares its exact value.
+
+## Step 3 — Qualify review-mode observations and repair a string classification
+
+The four chapters include one registration for each of the 978 standard names. A single helper underlies those 978 observations. I checked its two failure paths and kept the distinction between a package observation and a successful function call visible in the ticket.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I recorded all 2,429 registrations, rechecked their links to source, audited helper dependencies and pinned the explicit selection by digest. The CL-004 registrar can now return an unavailable reference and the upstream packet in review mode. Other modes still require their existing reference protocol. CL-011 now uses the live printer for qualified symbols. I changed classification of rank-one arrays of empty element type in `4ba8609`. The two corrected CL-014A probes retain the SBCL observations as recorded differences.
+
+### Why
+
+A zero-length NIL vector has no readable elements. Testing string membership is still meaningful. MAKE-SYMBOL.11 and INTERN.3 use precisely this designator. The union of vector types in the [standard](https://www.lispworks.com/documentation/HyperSpec/Body/t_string.htm) includes it. Eight cases that appeared to pass also required the missing TAC class graph. I deferred all seventeen dependent bodies to CL-015.
+
+### What worked
+
+Local job `be2a9c-j5` recorded 16 array cases, 14 reference agreements and two explicit expectations. The five-item request on `6d83aa0c9491e5aa` passed. The catalog and three complete intermediate executions are summarized in `sources/40-*.txt` and `sources/40-diagnosis.tsv`.
+
+### What didn't work
+
+The first reference run `22ce3b-j2` ended at MAKE-SYMBOL.11 with `Unhandled TYPE-ERROR` and `#<(SIMPLE-ARRAY NIL (0)) {1004F7F1CF}> is not of type STRING when binding STRING`. After recording separate reference failures, `2a306a-j2` reached `1963 !== 1970`. On `d7eb39-j2`, `package-fixtures:267: missing )` explained all 303 package setup failures. The extractor had stopped at the first closing parenthesis within a fixture. GENSYM.ERROR.8 reported `<eval>:0: unknown heap handle`. The package implementation fixed that path. On `891592-j2` the package problem narrowed to 13, including `unbound function NOT-MV`, and 15 type results still differed.
+
+### What I learned
+
+The archive registers statements before the observer evaluates them. A name can depend on a fixture that is never mentioned as a call in the body. Reading the enclosing file matters.
+
+### What was tricky to build
+
+A helper implemented in LOOP walks all property indicators. I kept the original predicate and used TAGBODY for that iteration until CL-014D. The negative checks use an unknown name and an isolated session with a private property and two visible indicators.
+
+### What warrants a second pair of eyes
+
+The reduced printer check for 163 originals uses PRINC-TO-STRING. It exercises the active condition formatter but does not check a complete upstream pprint configuration. The fixture map remains visible for every case.
+
+### What should be done in the future
+
+Run the same bodies again when LOOP, arbitrary stream destinations and class definitions are installed. Replace the specialized helper only when the whole dependency can be loaded.
+
+### Code review instructions
+
+Read the original bodies captured by `cl/identity-catalog` and compare `scripts/40-review.py`, `scripts/40-reviewed.tsv` and `scripts/40-ansi-identity.mjs`. The driver checks the package name used in the import fixture. The new packet category cannot count as SBCL coverage.
+
+### Technical details
+
+These are the exact Gate requests used during this stage. The original registration-only request used the same temporary 62 configuration with the catalog argument. The committed definition exposes that option as `cl/identity-catalog`. The verification request was repeated after each change.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/62-ansi-identity.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/ansi-identity; npm run -s gate -- unlink 62-ansi-identity.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+python3 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/40-review.py /home/manuel/.cache/ctk-gate/gated/local-jobs/09f1ee-j2/log && sha256sum ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/40-reviewed.tsv
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/63-identity.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/67-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/array-reference,cl/array-integration,cl/identity,cl/identity-integration,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-integration.local.ts; npm run -s gate -- unlink 63-identity.local.ts; npm run -s gate -- unlink 69-array-integration.local.ts; npm run -s gate -- unlink 68-array-contract.local.ts
+```
+
+## Step 4 — Share projection and comparison across set and sequence operations
+
+After correcting fixtures and the type cohort, eleven remaining failures identified two language dependencies. I extended the design in `a515084` and implemented both in `730404f`. The archive now passes locally and on uu.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I factored callback invocation, keyword lookup and the projection rules into `selection.ts`, moved ADJOIN and the old two-argument searches into `list-sets.ts` and implemented the remaining searches and set operations. The compiler lowers PROG and PROG* through BLOCK, LET or LET* and TAGBODY. Five regression tests stress allocation, asymmetric tests, transfer, declaration scope and sharing. A cross-file example now resolves a DEFTYPE retrieved from a fresh hash table.
+
+### Why
+
+Nine bodies use list comparisons for such things as checking restart names. Two need a real NIL block. Adding archive-specific implementations would have left the interactive compiler unable to run the same programs.
+
+### What worked
+
+The corrected SBCL probe established (5 7) for parallel versus sequential bindings and (1 6) for directional exclusive-or. Local `46edc882b35d7eaf` passed 50 integration tests, type check and all 21 reference observations on both initialization paths. Local `059a659799f74635` matched all 1,954 reviewed packets including seven against upstream alone. Request `r7033` on `f454cd0868f3f41f` passed all 28 items in 36 seconds. The 1,947 paired identities included 51 counted before. The resulting distinct total is 7,652.
+
+### What didn't work
+
+On `f181d5-j2` nine errors were missing bindings such as `unbound function SET-DIFFERENCE`. The other two were `unknown block`. Sorting a possibly shared union changed the SBCL probe in `815737-j2` to `(NIL (1 2 4 6) (6 4 2) NIL (1))` instead of `(NIL (1 2 4 6) (4) (2 6) (1 2 6))`. COPY-LIST corrected the experiment. The VM reached `Error: <string>:28: expected a function name or lambda` on `98d5a8-j2` before PROG existed. Type checking on `aaa412-j2` found `src/world/sequences.ts(211,25): error TS2304: Cannot find name 'Get'.` I named the shared lookup type and imported it. `fdcd22-j2` showed LIST-ALL-PACKAGES.2 expected T and received NIL. Making the runner's REGRESSION-TEST package available in all worlds repaired that missing fixture. The first remote summary filter below exited 1 with no output. Gate renders each log line with a vertical bar prefix. The next filter retained the two summary lines from its displayed tail.
+
+### What I learned
+
+A destructive operation on a set result can affect a later observation even when the set operation itself is nondestructive. Check value and identity separately.
+
+### What was tricky to build
+
+SET-EXCLUSIVE-OR must compare each matching right operand in its original argument position. In the asymmetric case the same left element excludes several right elements. A backwards membership scan would reverse the predicate.
+
+### What warrants a second pair of eyes
+
+The new list installer intentionally uses the same implementation for the permissive N variants. Exclusive-or is quadratic in the worst case. It uses a set of right indices rather than a hash of projected values, since the predicate need not be an equivalence relation.
+
+### What should be done in the future
+
+Keep this shared projection rule when adding the remaining tree functions in CL-014D. During the retrospective, inspect whether any non-Lisp client has the same semantics before generalizing.
+
+### Code review instructions
+
+Start with `test/list-sets.test.ts`. In `selection.ts` trace the lifetime of the first projected value across allocation of the second. In `expand.ts` verify that the block starts before the LET initializers. Inspect `sources/40-integrated.jsonl` and the outcome ledgers.
+
+### Technical details
+
+The single-probe command ran twice and the three-item command ran twice. The identity replay repeated the Step 3 command.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/63-identity.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/identity; npm run -s gate -- unlink 63-identity.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/63-identity.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/67-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/identity,cl/identity-integration,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-integration.local.ts; npm run -s gate -- unlink 63-identity.local.ts
+python3 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/40-results.py /home/manuel/.cache/ctk-gate/gated/local-jobs/bd51d8-j2/log
+bash ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/05-replay.sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7033 cl/ansi-identity@x64 | grep -E '^(SUMMARY |REFERENCE |CONTROL |CHAPTER |UNAVAILABLE)'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7033 cl/ansi-identity@x64 | sed 's/^    | //' | grep -E '^(SUMMARY |REFERENCE |CONTROL |CHAPTER |UNAVAILABLE)'
+```

@@ -115,7 +115,7 @@
     ;; on every other chapter, including the simple vectors in place tests.
     (assert (and (= (length result) (length (rt::vals entry)))
                  (every (lambda (x y)
-                          (if (or (equal (fourth sb-ext:*posix-argv*) "arrays")
+                          (if (or (member (fourth sb-ext:*posix-argv*) '("arrays" "review") :test #'equal)
                                   (and (simple-vector-p x) (simple-vector-p y)))
                               (rt::equalp-with-case x y)
                             (equal x y)))
@@ -143,8 +143,17 @@
                                        ;; VECTOR-SUBSEQ* on a zero-length NIL array.
                                        ;; Bound each call by the time of a whole
                                        ;; registration-only job on the review host.
-                                       ((equal (fourth sb-ext:*posix-argv*) "arrays")
-                                        (sb-ext:with-timeout 5 (ctk-observe entry)))
+                                       ((member (fourth sb-ext:*posix-argv*) '("arrays" "review") :test #'equal)
+                                        ;; A failed reference is never a checked packet. During
+                                        ;; a review keep that identity visible and continue with
+                                        ;; the remaining reviewed originals.
+                                        (flet ((observe () (sb-ext:with-timeout 5 (ctk-observe entry))))
+                                          (if (equal (fourth sb-ext:*posix-argv*) "review")
+                                              (handler-case (observe)
+                                                (error (c) (format nil "reference-error~{ ~a~}~c~a ~a"
+                                                                   (mapcar #'ctk-value (rt::vals entry))
+                                                                   #\Tab (type-of c) c)))
+                                              (observe))))
                                        (t (ctk-observe entry))))
               for first = t then nil
               do (unless first (write-char #\, out)) (ctk-string out value))

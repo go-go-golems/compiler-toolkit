@@ -49,10 +49,11 @@ test('BOA defaults use the lexical definition, and bare AUX suppresses the slot 
   run(`(defvar *hits* 0)
        (let ((a 8))
          (defstruct (sample (:constructor supply (a &optional b (c (+ a b)) &key ((:alt d)) &aux e (f (+ b c)))))
-           a (b a) c (d 7) (e (incf *hits*)) f))`);
+           a (b a) c (d 7) (e (incf *hits*) :type integer) f))`);
   check(`(let ((s (supply 2))) (values (sample-b s) (sample-c s) (sample-d s) (sample-f s) *hits*))`,
     '8', '10', '7', '18', '0');
   check("(sample-d (supply 1 2 3 :alt nil))", 'NIL');
+  check("(let ((s (supply 2))) (setf (sample-e s) 12) (sample-e s))", '12');
   check("(fboundp 'make-sample)", 'NIL');
 });
 

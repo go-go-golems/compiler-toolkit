@@ -267,3 +267,61 @@ npm run -s gate -- unlink 53-structures.local.ts
 npm run -s gate -- unlink 74-inventory.local.ts
 awk -f ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/21-save.awk /home/manuel/.cache/ctk-gate/gated/local-jobs/d5efdf-j4/log > ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/21-results.tsv
 ```
+
+## Step 5 — Qualify the four original structure files
+
+The generated suite and shared-list repair landed in `5b2bd30`. The 115 literal registrations still needed producers for their setup code and placement in the shared harness.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Select all supported original forms with their exact inputs and helpers. Keep producer registrations disjoint from the literal group.
+
+**Inferred user intent** Validate the entire chapter to the limit of the current runtime.
+
+### What I did
+
+Reviewed the CL-014D inert registry catalog, all four pinned files and their helpers. Added [22-originals.mjs](../scripts/22-originals.mjs). Original test code remains unchanged. The module selects definitions and applies the actual DEFSTRUCT* and SBT-SLOTS helpers. Original programs built on DEFSTRUCT-WITH-TESTS need its declaration and name-list effects. For those fixtures, projected the 66 reviewed calls to the declaration forms emitted by the macro, leaving test registration to the independent suite. The disjointness fixture uses PUSHNEW of all 41 nominal base names, including a fresh uninterned symbol. The one reviewed read-time constant from Step 4 is represented by its exact integer so this setup does not enable arbitrary evaluation.
+
+I added a direct regression and modified BOA lowering to carry omitted slot ordinals. The [BOA rules](https://www.lispworks.com/documentation/HyperSpec/Body/03_df.htm) defer a slot type obligation if a bare &AUX variable suppresses initialization. Constructors leave the allocator's blank in those slots and a subsequent SETF checks its type.
+
+### Why
+
+STRUCTURE-BOA-TEST-11/1 declares an integer slot but suppresses initialization. Treating omission as an explicit NIL would produce a type error before the test could assign the integer. Typed vectors also have representation-specific blank values.
+
+### What worked
+
+On tree `1ee32513565ce645` the coordinator's [combined request](../sources/d14-st1.txt) passed all four suites. Jobs `5e81e7-j2` through `5e81e7-j5` cover type checking, 13 direct groups plus 24 SBCL pairs, 1,186 generated pairs and 113 original pairs. The two disjoint paired sets total 1,299 out of 1,394. The original cells are included in the coordinator's combined ledger.
+
+### What didn't work
+
+STRUCTURE-1-3 and STRUCTURE-1-4 require the same unavailable *UNIVERSE* fixture as 93 generated forms. All 95 remain unpaired. The initial SBCL failure in Step 1 did not prevent the upstream guarded BOA test from executing.
+
+### What I learned
+
+A test's textual provenance does not imply that it has no dependency on another file's generated declaration. Preserving the macro's declaration return value also preserves symbol identity in the disjointness list.
+
+### What was tricky to build
+
+The first 66 producers can create many additional registrations. The literal runner reproduces just the declaration effects in a fresh session per test, and the generated runner verifies the registrations separately.
+
+### What warrants a second pair of eyes
+
+The set of 41 base names excludes included or sequence-backed declarations. Verify that order and excluded declarations whenever updating the archive pin.
+
+### What should be done in the future
+
+Extend the same qualification after the full universe fixture is available.
+
+### Code review instructions
+
+Compare the helper names and packet columns for the literal and generated files, and the direct bare-AUX regression.
+
+### Technical details
+
+The coordinator ran this exact sequence in tmux.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/53-structures.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/ansi-more,cl/struct,cl/struct-generated,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-structures.local.ts; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+```

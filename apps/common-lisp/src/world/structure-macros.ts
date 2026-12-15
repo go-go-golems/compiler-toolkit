@@ -15,7 +15,7 @@ function constructorBody(s: Syntax, name: Word, fields: Field[], boa?: Word) {
   const indices = new Map(fields.map((field, i) => [w.symbol(field.name).name, i]));
   const init = (i: number) => s.internal('STRUCTURE-DEFAULT', s.quote(name), h.integer(BigInt(i)));
   const values = fields.map((_, i) => init(i));
-  const args: Word[] = [];
+  const args: Word[] = [], omitted: Word[] = [];
   if (boa === undefined) {
     // Slot names can be constants or dynamically special. Bind only fresh
     // symbols in a keyword constructor, including when defaults refer out.
@@ -40,11 +40,12 @@ function constructorBody(s: Syntax, name: Word, fields: Field[], boa?: Word) {
       const i = indices.get(w.symbol(variable).name);
       if (i !== undefined) values[i] = variable;
       // &AUX without an initform deliberately suppresses initialization.
+      if (i !== undefined && spec.length === 1 && group === '&AUX') omitted.push(h.integer(BigInt(i)));
       const implicit = i !== undefined && spec.length === 1 && (group === '&OPTIONAL' || group === '&KEY');
       args.push(implicit ? s.list(key, init(i)) : x);
     }
   }
-  return [s.list(...args), s.internal('MAKE-STRUCTURE', s.quote(name), ...values)];
+  return [s.list(...args), s.internal('MAKE-STRUCTURE', s.quote(name), s.quote(s.list(...omitted)), ...values)];
 }
 
 export function structureDefinition(m: Machine, s: Syntax, args: Word[]): Word {

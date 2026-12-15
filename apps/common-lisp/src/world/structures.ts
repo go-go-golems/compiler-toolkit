@@ -119,10 +119,15 @@ export class Structures {
       typeFault(w, value, field.type, 'invalid structure slot value');
   }
 
-  make(d: Definition, values: Word[]) {
+  make(d: Definition, omitted: Word, values: Word[]) {
     const w = this.world, h = w.heap;
     if (values.length !== d.fields.length) fault('invalid structure constructor layout');
+    // A bare BOA &AUX leaves the slot uninitialized. Its declaration
+    // constrains a subsequent write, not the storage allocator's blank.
+    const blanks = omitted === w.nil ? undefined :
+      new Set(unpack(w, omitted).map(x => index(w, x, values.length)));
     for (const [i, field] of d.fields.entries()) {
+      if (blanks?.has(i)) continue;
       // A reader's pending label is resolved and checked after #n= completes.
       if (h.kind(values[i]) !== 'cell') this.check(field, values[i]);
     }
@@ -136,6 +141,7 @@ export class Structures {
     const v = makeArray(w, [d.width], d.shape);
     for (const [i, name] of d.markers) rowMajorSet(h, v, i, name);
     for (const [i, field] of d.fields.entries()) {
+      if (blanks?.has(i)) continue;
       checkElement(w, d.shape, values[i]);
       rowMajorSet(h, v, field.offset, values[i]);
     }
@@ -223,7 +229,8 @@ export function installStructures(machine: Machine, macros: MacroRuntime) {
     const fields = layouts.require(name).fields;
     return machine.call(fields[index(w, i, fields.length)].init, []);
   });
-  machine.define('CTK:MAKE-STRUCTURE', [1], ([name, ...values]) => [layouts.make(layouts.require(name), values)]);
+  machine.define('CTK:MAKE-STRUCTURE', [2], ([name, omitted, ...values]) =>
+    [layouts.make(layouts.require(name), omitted, values)]);
   machine.define('CTK:STRUCTURE-P', 2, ([name, obj]) => [layouts.accepts(layouts.require(name), obj) ? w.t : w.nil]);
   machine.define('CTK:STRUCTURE-REF', 3, ([name, i, obj]) => [layouts.access(layouts.require(name), i, obj)]);
   machine.define('CTK:STRUCTURE-SET', 4, ([name, i, obj, value]) => [layouts.access(layouts.require(name), i, obj, value)]);

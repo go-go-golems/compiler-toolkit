@@ -9,16 +9,30 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/arrays.ts
+      Note: Mutable displaced storage
+    - Path: repo://apps/common-lisp/src/world/conditions.ts
+      Note: Prompt and restart boundary
     - Path: repo://apps/common-lisp/src/world/heap.ts
       Note: Tracing and weak handles
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Dynamic bindings and callback transfers
+    - Path: repo://apps/common-lisp/src/world/output.ts
+      Note: Report capture and old output stream registration
     - Path: repo://apps/common-lisp/src/world/printer.ts
       Note: Graph labels and readable output
     - Path: repo://apps/common-lisp/src/world/reader.ts
       Note: Character cursor and recursive reading
+    - Path: repo://apps/common-lisp/src/world/readtables.ts
+      Note: Heap lifetime of copied syntax tables
+    - Path: repo://apps/common-lisp/src/world/sequences.ts
+      Note: Sequence views and active ranges
     - Path: repo://apps/common-lisp/src/world/session.ts
       Note: Resource ownership and entry points
+    - Path: repo://packages/run/src/run/wasi-host.ts
+      Note: Shared memory filesystem
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/01-probe.mjs
+      Note: Initial binding, stream and host capability checks
 ExternalSources: []
 Summary: Design stream identity, dynamic I/O, pathnames, resource cleanup and FORMAT for a running Lisp session.
 LastUpdated: 2026-12-15T10:04:36.26323518-05:00
@@ -214,11 +228,160 @@ Cover literal escapes and whitespace, A/S/W, integer bases and radix, pluralizat
 
 A useful experiment compares the existing string reader with the cursor migration on the same source corpus. Measure allocations, maximum unread bytes, forms consumed, callback counts and elapsed time through the repository timing procedure. Include a very long first form followed by many small forms. Capture whether memory falls after that form is released. Preserve the same source ranges, object graph and effects even if the cursor costs more on tiny strings.
 
-### Recheck before implementation
 
-Confirm the CL-013 reporter and debugger stream contract, active string access after CL-014A, package lookup after CL-014B, the provider's physical pathname policy and which binary widths the first host supports. Record the exact encoding, newline and seek conventions in the application guide. For the [output string macro](https://www.lispworks.com/documentation/HyperSpec/Body/m_w_out_.htm) and [input string macro](https://www.lispworks.com/documentation/HyperSpec/Body/m_w_in_f.htm), verify return values, optional index assignment and resource lifetime independently of FORMAT.
+## Implementation review at a428eb0
 
-### Later
+Use this review for implementation. The opening sections state the language requirements and first design. The changes below resolve the earlier proposals against the code after CTK-CL-014B. That checkpoint ran 440 Common Lisp tests per mode on each host. The cumulative reference run matched 7,652 distinct registrations. Preserve both results while bringing new bodies into the runner.
+
+### The input domain
+
+The application evaluates trusted Common Lisp programs in a synchronous Session. A host supplies strings, optional character input and output functions, and optional filesystem authority. A standard stream can receive Unicode scalar values. Strings include displaced character vectors and fill-pointer vectors. Indexing is in Lisp characters. No code here assumes that a JavaScript string's length equals its number of Lisp characters. String streams operate on a selected active interval. Physical character files use UTF-8 with LF and preserve a leading byte order mark as a character. A character file position is an octet offset at a character boundary. A binary file position is an element index. Use exact integers and a whole number of big-endian bytes for finite signed or unsigned element ranges. A host can explicitly provide a block of characters, report no currently available data on a nonblocking request or report final end of input. An absent host input is an exhausted source.
+
+A file provider authorizes a hierarchy of regular files and directories. The physical host is unversioned, case-sensitive and rooted. Logical pathnames use ordered translations. Without a provider, parsing and merging names still work. Do not discover a directory by inspecting process state. The host supplies a trusted, dedicated directory tree for the Linux provider. Treat the Lisp path as untrusted at this interface. The provider must enforce its root for both operands of a rename, all path components and wildcard traversal, even when a path originates in a previously created Lisp pathname. A hostile process capable of moving the root's mounted directories or reconfiguring the process is outside this host model. A deployment needing that isolation must supply the corresponding isolated provider or process.
+
+A program can change dynamic bindings, call Lisp from an I/O function, invoke a restart, return multiple values and transfer control out of protected code. Session entry points are not reentrant. Nested operations call the active machine. Host reader callbacks remain available to users of `reader(world, text)`. File loading must restore the package and readtable selected by the caller. Do not implicitly enable read-time evaluation merely because the program can invoke EVAL.
+
+### Reference probes before implementation
+
+Gate tree `4ee57fdeac91860c` ran `scripts/01-probe.mjs`. It captured 19 SBCL packets and exercised the intended host primitives in a disposable directory. See `sources/01-sbcl.jsonl` and `sources/01-host.txt`. The character at the start of the second row below is outside the basic multilingual plane.
+
+| Operation | Observation | Consequence |
+|---|---|---|
+| READ-LINE on two lines, only the first terminated, then explicit EOF value | `("α" NIL)`, `("β" T)`, `(:DONE T)` | A missing newline and an exhausted input are distinguishable from an empty terminated line. |
+| Read the first character of `"😀 X"`, then PEEK-CHAR with T | position 1, character code 88, position 2 | Skip whitespace, retaining the X. The original UTF-16 offset after the emoji would be two. |
+| READ versus READ-PRESERVING-WHITESPACE on `"12 a"` | next character code 97 versus 32 | The parser must distinguish a token separator from an unread delimiter. |
+| READ-FROM-STRING on `"12  a"` | next index 3 versus 2 with preservation | The ordinary variant consumes one terminating whitespace character. |
+| WITH-INPUT-FROM-STRING starting at 2 in `"XYab"` | code 97, final index 3 | The final index is relative to the original string. |
+| WITH-OUTPUT-TO-STRING into a string with initial active contents `"x"` | body returns 2 and 3, buffer becomes `"xy"` | Both the fill pointer and the return packet matter. |
+| Read, unread, reread, close an echo wrapper | output `"a"`, both children open | Replay is not a second incoming character. |
+| Read two characters into the tail of a list | first untouched index 4, two replacements 88 and 89, next input 90 | Stop at the requested bound without consuming the following element. |
+| A FORMATTER consuming two of three arguments | unused list (UNUSED), output `"OK2"` | A formatter's function convention differs from FORMAT's NIL return to a stream. |
+| A user reader macro that recursively reads a number | `(:TAG 7)`, final index 2 | The callback and the outer parser must share a cursor. |
+
+The host experiment imported `memFS` through the existing `@go-go-golems/ctk-run/wasi` entry. It round-tripped four bytes and exposed directory nodes. A fatal UTF-8 decoder rejected an invalid suffix. Node could open a child relative to an open directory descriptor through Linux procfs, transfer four octets by explicit position and reject an attempted symbolic link with O_NOFOLLOW. This is a capability probe. Separate tests must exercise the complete provider's boundary.
+
+### The runtime services
+
+All paths below are relative to `apps/common-lisp/src/world/`. A Session creates its Machine and MacroRuntime as before. Install Streams once for the session. Give the same object to the pathname operations, reader, printer, debugger and FORMAT. Keep the existing Conditions and Output entry points for report generation. The question for a new primitive is which object already owns its state.
+
+| Owner | Concrete responsibility |
+|---|---|
+| `streams.ts` and its input, output and file operations | Resolve designators, build composite, string, host and file records, implement element and sequence operations, manage close and position, register the resource and string macros. |
+| `pathnames.ts`, `files.ts` and the provider implementations | Parse and translate names, choose the OPEN policy, supply a positioned octet handle and perform file metadata and namespace operations. Expose pathname data for literal relocation and structural comparison. |
+| `reader.ts`, `readtable.ts`, `readtables.ts` and `read.ts` | One parser for a text or stream cursor, dynamic syntax, Lisp reader macros, graph labels, READ operations, reader condition construction and the host read-evaluation capability. |
+| `output.ts`, `printer.ts` and the formatting and pretty-printing modules | Object representation, print controls, FORMAT program construction and execution, user callbacks, logical blocks and line breaking. Use Streams for emission, current column and captures. |
+| `session.ts` and `conditions.ts` | Install services, own host capabilities, restore dynamic context, connect query streams, close resources and preserve existing debugger behavior. |
+| `types.ts`, `unit.ts`, `hashing.ts` and `equality.ts` | Extend the existing nominal type graph and the portable literal, equality and hash operations. A live file handle never appears in a unit. |
+
+A second stream record system inside Output would complicate every formatting callback. Remove its private two-kind switch and its registration of the operations now owned by Streams. The alternative of a new debugger-only interface would require independent handling of synonyms, redirection and nonlocal exits.
+
+```text
+host Session
+    ├── Machine with value, assign, call and withBinding
+    ├── MacroRuntime with Syntax, splitBody and place expansion
+    ├── Streams
+    │      ├── heap record + attached state
+    │      ├── string or input callback
+    │      ├── child stream words
+    │      └── octet handle from provider
+    ├── Paths -------------------------------> FileSystem
+    ├── Reading -----------------------------> Streams
+    └── Conditions -> Output -> FORMAT ------> Streams
+```
+
+The compiler toolkit already supplies `Documented` and graph stages. Use a small structured format program with named operations and source ranges. A request to render that program acts on a real destination with arguments, column state and callable functions. Cache only the pure parsing work. Reusing a cached rendering would suppress effects. A small graph that lets an author inspect the plan is useful when its inputs and stages correspond to the real formatter. Avoid introducing an unrelated generic I/O pass framework into the toolkit.
+
+### Contract used across the implementation
+
+These interfaces describe the internal operations consumed by more than one subsystem. They are independent of the choice of tables or records inside the implementation. Word is the existing Lisp value type. A caller must keep a newly returned word live before performing another allocation. The normal Machine and Syntax call paths already obey this rule.
+
+```ts
+type Source = (wait: boolean) => string | null | undefined
+type Sink = (text: string, channel: 'output' | 'error') => void
+
+interface StreamOperations {
+  input(designator?: Word): Word
+  output(designator?: Word): Word
+  isStream(x: Word): boolean
+  inputString(string: Word, start?: number, end?: number): Word
+  source(text: string): Word
+  position(stream: Word): number | undefined
+  peek(stream: Word): string | undefined
+  take(stream: Word): string | undefined
+  unread(stream: Word, char: string): void
+  write(stream: Word, text: string): void
+  fresh(stream: Word): boolean
+  column(stream: Word): number
+  capture(write: (stream: Word) => void): string
+  appendString(string: Word): Word
+  close(stream: Word, abort?: boolean): void
+}
+```
+
+`Streams.input` and `output` perform the NIL and T designator resolution. Their callers pass the resolved word to the remaining methods. `peek` and `take` are blocking character operations. Only `take` consumes the next character. The host's synchronous `Source` can return a text chunk, undefined for EOF or null for a nonblocking call that cannot proceed. The sink already exists in CL-013. Its two channels remain separate. `capture` owns a fresh, protected output stream and returns its text. `appendString` creates an output stream that writes through to a Lisp fill-pointer string. The caller owns this stream. `source` creates a string input stream directly over host text. The raw text stays in host storage, avoiding a second complete arena copy just to invoke a reader macro.
+
+```ts
+interface ByteFile {
+  read(at: number, target: Uint8Array): number
+  write(at: number, bytes: Uint8Array): void
+  size(): number
+  finish(): void
+  close(abort: boolean): void
+}
+type FileLayout = { element: Word, external: Word, bytes: number, signed: boolean }
+type OpenFile = FileLayout & {
+  path: Word, truename: Word, handle: ByteFile,
+  input: boolean, output: boolean, append: boolean
+}
+```
+
+The byte file reads at most the destination length. A zero count means EOF. Write transfers all supplied bytes. The host implementation must handle a partial system call internally. Positions are nonnegative safe integers within the host's seekable file domain. The provider owns any staged replacement. Streams owns the returned handle until close. `Streams.layout(element?, external?)` returns a layout with zero bytes for UTF-8 characters or the exact byte width of a binary element. `Streams.open(file)` produces a file stream. `Streams.file(stream)` returns the corresponding OpenFile or undefined. Retain pathname information for pathname accessors after close.
+
+`Paths(world, machine, streams)` installs the file operations. `Paths.files(provider?)` selects the provider. `Session.files(provider)` delegates to it. Export the memory provider over the existing MemFS representation and a Linux provider in an explicit Node module. The memory adapter uses bytes for file contents, since `memFS.write` interprets a JavaScript string as single-byte data. A second in-memory hierarchy would duplicate the existing partial filesystem. Extend the shared package only if an operation also benefits the C or WASI consumer.
+
+The pathname module exposes `parsePathname(w, source)`, `isPathname(w, word)`, `pathnameText(w, word)` and `pathnameKey(w, word, fold)`. Use the key consistently for equality and the corresponding hash input. Preserve component distinctions and logical hosts through literal capture and instantiation. The reader uses parsePathname for #P. The printer uses pathnameText for ordinary pathnames. Coordinate readable forms for noncanonical components with the parser.
+
+`Reading(world, machine, streams)` installs the Lisp read procedures. `source(text, file)` returns a Reader with the current variable bindings and correct lifetime for the source. `readEval(enabled)` supplies host authorization in addition to the Lisp variable. Output adds the shared streams instance as its final constructor argument and keeps the `show`, `capture`, `format` and `warning` methods used by Conditions and Restarts. `Session.output` assigns the shared sink. Session retains the existing public reader and output behavior for simple programs while removing the old independent implementations.
+
+### Implementation decisions and invariants
+
+**Liveness and cleanup.** Allocate a stream record with its concrete type in slot zero. Store an owner-specific state object through the same `Heap.attach` mechanism used for readtables and symbols. Its edge visitor must enumerate all live Lisp words, including a string owner, the path, pending elements and the current children of a concatenation. Avoid permanent roots for a map of open streams. During the collector's retirement callback, remove the entry and enqueue any outstanding host close operation. Do not invoke Lisp or allocate into the arena from the collector. Drain abandoned resources on return to the host, at the next resource boundary and on Session.close. WITH-OPEN-FILE is the normal deterministic close path. Expose resource counts for tests. The table’s size is a useful check that aborted opens and caught transfers do not leave unreleased handles.
+
+**Character consumption.** Keep the source-specific position separate from the reader's source span. A seekable file can read a complete UTF-8 scalar to determine a lookahead and retain its byte count. Consume the count only when the logical position advances. A nonseekable input needs a replay slot. Echo should write once when the character is actually read. A forwarded peek should not duplicate that write. A new hop in a synonym chain consults the current value of the symbol. A cycle through that chain must produce a Lisp stream error. A shared destination visited in two independent broadcast branches still receives both writes. A set of all streams visited during the entire operation would reject that legitimate case.
+
+**Arrays and lists.** In CL-014A, `array-text.ts` supplied `stringLength` and `text`. CL-014B unified the predicate `isStringElement` for character strings and the NIL element type. Use the logical length when determining string bounds. Use `rowMajorRef` through the array owner's current layout for element access. Reuse `sequence` and `range` from `sequences.ts` for sequence operations, exposing these internal functions if necessary. Do not copy the array and proper-list traversal into an I/O module. CL-014A’s VECTOR-PUSH-EXTEND operation supplies a direct way to append to a fill-pointer string. Its active prefix and storage must remain observable through aliases.
+
+**File policy.** A simple text snapshot can implement input and output on small files. That alternative cannot support a large positioned stream or allow reading the first form before the final byte arrives. Use byte operations with explicit positions. Character input validates the whole sequence for a Unicode scalar. Signed binary input decodes an unsigned magnitude first, then subtracts the modulus when the sign bit is set. Output validates the representable range before writing. For a requested twelve-bit unsigned element the actual storage type is sixteen-bit unsigned. A negative twelve-bit request interpreted as a signed type uses signed sixteen-bit elements. There is no reason to pass a sixty-four-bit value through a JavaScript Number.
+
+**Host boundary.** The existing `packages/run/src/native/wasi-host.c` uses [openat2](https://man7.org/linux/man-pages/man2/openat2.2.html) for its native WASI program. The synchronous Lisp runtime has no WASI file descriptor in its host process. For a Linux Node provider, retain the opened parent directory while resolving each single child name. Use a directory descriptor, [the descriptor paths in procfs](https://man7.org/linux/man-pages/man5/proc_pid_fd.5.html), and [O_NOFOLLOW](https://man7.org/linux/man-pages/man2/open.2.html) on each child. The latter flag applies at the final component of each open. It is insufficient on the final filename of a multi-component user path. Reject separators, dot segments, embedded NUL and unsupported entries at the provider boundary. Check the opened file before a destructive write. Use exclusive creation for new files, and keep staging on the authorized parent. Do not follow links for enumeration, backup, rename or deletion. The first deployment assumes a trusted host-controlled hierarchy with ordinary directories and regular files, without untrusted mount or hard-link insertion. Protect the final component from symbolic links even under replacement. Tests operate on unique temporary trees and sentinel files created by the test itself.
+
+**Condition propagation.** Existing definitions in `condition-classes.ts` include FILE-ERROR-PATHNAME, STREAM-ERROR-STREAM and PRINT-NOT-READABLE-OBJECT. READER-ERROR derives from PARSE-ERROR and STREAM-ERROR. Use `fault` and `typeFault` for Lisp failures. Keep a referenced word alive until the active machine has turned the data into a condition. A leaf should wrap its own host provider errors. A general catch around the user callback could swallow a transfer or turn a handler's own error into an unrelated I/O condition. The debugger's existing prompt callback remains an explicit host option. When fallback input uses the live debug stream, finish its prompt before a blocking read.
+
+**The reader and its environment.** A readtable with a Lisp macro function has a heap edge to that function. The current `readtables.ts` supplies an empty edge list for the host-only case. Extend its visitor and the copy operation together. A copied definition must remain usable after collection of the original readtable. A callback can change variables while reading, supply zero values, share a graph label with a recursive READ or read from another stream. Keep a reader frame for the correct stream. Source spans count UTF-16 units so REPL suffix slicing and diagnostic positions remain valid. A READ-FROM-STRING index always counts Lisp characters. For READ-EVAL the existing EVAL entry in `expand.ts` constructs an occurrence and calls the internal evaluator. The variable and the host authority both apply. Skipping an object with READ-SUPPRESS must not trigger read-time evaluation.
+
+**The printer and FORMAT.** Record program locations in a small format plan so an invalid directive can identify the control string position. The directive grammar is richer than a flat map from a following character to a function. Clause delimiters, parameter omission, nested format control, case conversion, iteration and escape all carry structure. Test the plan before interpreting it. Dynamic V parameters consume arguments before their directive. A user function must see its destination stream and modifier flags. Repeated measurements of width cannot invoke the same user function twice. For readable output of cycles, a graph traversal can identify shared objects before emission without calling arbitrary methods. Preserve `Output.capture` when a condition supplies a report function. Other than an explicitly requested capture, emit to the chosen destination as the program executes.
+
+### Reproduction and acceptance matrix
+
+The old registration inventory at CTK-CL-006 lists the following five chapters. Verified source means the original body has a matching source location. These numbers are input to a selection review. They are not test victories.
+
+| Chapter | Registered | Verified original | Generated or unlocated | Literal still unverified |
+|---|---:|---:|---:|---:|
+| Streams | 803 | 546 | 256 | 1 |
+| Pathnames | 214 | 214 | 0 | 0 |
+| Files | 87 | 87 | 0 | 0 |
+| Reader | 674 | 165 | 509 | 0 |
+| Printer including FORMAT | 2,398 | 801 | 1,594 | 3 |
+| Total | 4,176 | 1,813 | 2,359 | 4 |
+
+Record the original body and required helpers before execution. Ordinary source cases can reuse `registry`, `observe` and the CL-004 review mode in the previous ticket. Generated cases need a separate statement of how to reconstruct the test and how to transport its arguments. Do not silently substitute a serialized result for the computation. Probe portable operations and compare the returned packets. For filesystem cases, create a unique fixture for each system and compare observable files as well as values. Never grant the reference expressions unrestricted access to the checkout. Unknown inputs from an external archive require review before they are admitted for execution.
+
+Use the ticket's numbered Gate scripts, one link per focused run and scoped unlink. `gate/60-stream-reference.ts` contains the preimplementation probe. Further suites own the cursor, pathname, format and stream tests. The archive and experiment scripts live under `scripts/`. Cross-host regression uses the replay in CL-014B plus the new observations. Use `test --base a428eb0` while working and `checkpoint --base a428eb0` at the application milestone. The common correctness criteria are values, emitted characters and bytes, identities, resource lifetime, behavior after a transfer and compatibility of the compiler workbench. An alternative representation can change implementation details. Compare elapsed time on uu and retain the measured result even if one approach is slower.
+
+A baseline test that selects only the new functions can miss a callback contract. That happened in CL-014B when an older test returning a constant SHORT-FLOAT supplied that symbol as the readtable. Rerun the condition, package, numeric, array, sequence, macro, REPL and file-loader tests on the integrated tree. Keep differential counts, nonportable choices, upstream-only outcomes and supplemental properties distinct.
+
+
+## Later
 
 - CL-015 connects user-defined PRINT-OBJECT methods to the printer hook.
 - CL-017 integrates system loading, durable compilation outputs and platform search policies.

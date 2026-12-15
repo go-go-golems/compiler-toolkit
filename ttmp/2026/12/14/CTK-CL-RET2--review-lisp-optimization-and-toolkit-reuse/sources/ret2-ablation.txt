@@ -1,0 +1,17 @@
+.gate.d/80-repl.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/80-repl.ts
+.gate.d/81-minima.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/81-minima.ts
+.gate.d/82-grid.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/82-grid.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 80-repl.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/80-repl.ts, 81-minima.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/81-minima.ts, 82-grid.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/82-grid.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 6befd86a1eebc73e (HEAD 7d00043 + changes): 1 demands, 1 items before listing
+  required    cl/grid                             x64
+  --suites leaves out test/apps/common-lisp, test/apps/js, test/packages/run, test/packages/toolkit: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree 6befd86a1eebc73e after 0:06: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/grid: part of test's plan
+  (judged by the expectations it was submitted with, config d0763bfb31d9; this checkout is tree 31fc935a736d1171)
+pass  cl/grid @x64                         laptop    ok 1
+removed .gate.d/80-repl.local.ts
+removed .gate.d/81-minima.local.ts
+removed .gate.d/82-grid.local.ts

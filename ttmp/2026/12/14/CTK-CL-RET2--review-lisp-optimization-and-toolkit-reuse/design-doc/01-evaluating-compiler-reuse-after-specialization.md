@@ -150,3 +150,62 @@ Check a mixed return sequence and signed boundary values with bits beyond 53. De
 - Revisit the design after CL-016 implements arbitrary native calls, allocation, safepoints and exits across machine frames.
 - Derive argument-specific profiles only after representative workloads expose avoidable guard failures.
 - Portable compilation units, dynamic linking and cross-process persistence remain under CL-017.
+
+## Additional differential protocol after integration
+
+The hand-written examples establish the control contract. A more difficult question is whether every signed combination of two arithmetic levels still agrees across compilation plans. Use the following finite grammar. The three operators are the complete set of binary arithmetic operators supported by the pilot. Both nesting positions matter because subtraction is order-sensitive. Repeated and explicitly shared products isolate the effect of common subexpression elimination. Cancellation measures the loss of precision from treating input occurrences independently. A mixed-sign affine product requires all four endpoint combinations.
+
+```text
+op    := + | - | *
+body  := (op (op x y) x) | (op x (op x y))
+extra := (+ (* x y) (* x y)) | (let ((u (* x y))) (+ u u))
+       | (- x x) | (* (+ x 7) (- y 11) -2)
+```
+
+For each function form a set of coordinate values containing zero, both unit signs, both signs of the proved bound and of the next larger magnitude, the fixnum endpoints and their immediate neighbors outside the fixnum domain, and one half. The first three values exercise identity, sign, and annihilation. The remaining values cross the exact transitions in selection, representation and arithmetic. Use the full Cartesian product, deduplicating equal coordinates. Record whether each call was routed as predicted. Run SBCL once with the generated forms, and compare the bytecode result, both Mid plans on WebAssembly and both plans on the native host with the independent printed rational result. Keep collected data per definition. Include module byte size and changed pass slots for the WebAssembly path. Treat the sample as a boundary experiment, not a prediction of call frequencies in user code.
+
+
+### Plan choice and fresh inputs
+
+The first [grid](../sources/grid.txt) showed changes to three definitions. Two had nested cleanup changes, one changed in initial value numbering. Test whether the two leaf passes alone explain the result. Compare this candidate with the standard sequence, the empty baseline and a version adding the final simplification. For validation include expressions outside the selection set. Subtracting duplicate products can expose an identity only after value numbering. An expression multiplied by zero tests dead code removal. A sum of incremented and decremented products tests whether reversing the product operands matters. Run the same coordinate rule. Compare executions of pass occurrences and output sizes separately from semantic equivalence. Do not install the resulting plan globally.
+
+## Implemented API and worked experiment
+
+Commits `9079ac1`, `2afd7bc`, `04a0d9f` and `7d00043` implement the kernel, scalar host, migrated closed tests and session interface. A caller can supply a plan by editing the live step handles in a derived plan. The default remains `mid.standard`. This is the experimental three-pass configuration.
+
+```ts
+const keep = new Set(['cleanup/simplify', 'function/initial-gvn', 'function/final-simplify']);
+const plan = mid.standard.derive('straight-line');
+for (const step of plan.steps()) if (!keep.has(step.id)) step.disable();
+const s = new Session().use(numeric(link).plan(plan));
+```
+
+Each lowerer receives fresh IR. The second target uses the same application boundary with a different linker. For WebAssembly, instantiate `wasmBinary(program)` with `instantiateWeb` and invoke the exported function with untagged bigint arguments. For the native target, construct `nativeInstance(program)`, with an i64 parameter type for each input and one i64 result. Use the first element of the returned packet. Forward closing to `instance.close()`. The complete native example is in the [application README](../../../../../../apps/common-lisp/README.md). The same entry point is now used by the closed compiler's test, where `funcTypes` supplies the mixed-width information from the module rather than from the arithmetic convention.
+
+The [selection experiment](../sources/grid.txt) evaluated 22 definitions on 144 ordered coordinate pairs each. The [expanded experiment](../sources/ablation.txt) covers those definitions and three held-out forms, 3,600 inputs per configuration. SBCL supplied the integer or rational result. The VM and four configurations on each of WebAssembly and x64 native agreed with every result. All eight linked configurations executed 625 specialized calls and declined 2,975. The sample contains five admissible coordinates and seven deliberately inadmissible coordinates per argument. The guard comparison uses the reported bound to predict dispatch. The separate boundary tests in `test/kernel.test.ts` verify particular bounds independently.
+
+| Plan | Executed slots on 22 | Wasm bytes on 22 | Executed slots on 3 | Wasm bytes on 3 |
+|---|---:|---:|---:|---:|
+| Baseline | 0 | 1,306 | 0 | 192 |
+| Standard | 220 | 1,302 | 30 | 173 |
+| Simplify and initial GVN | 44 | 1,302 | 6 | 181 |
+| Add final simplify | 66 | 1,302 | 9 | 173 |
+
+A slot is one scheduled occurrence of a pass. Count only observer records with status `executed`. A changed outer inline occurrence may reflect simplified inner code. These counts include the parent and its visited children. The byte counts sum complete modules, one per definition. Neither count is a timing result. The new plans reuse the current schedule and still visit its disabled entries.
+
+The selection set could not distinguish the two shortened plans. On the held-out expression `(- (* x y) (* x y))` initial global value numbering makes both operands refer to one value. The final simplifier recognizes the resulting self-subtraction. The two-pass module took 61 bytes versus 53 with that last pass. There are no loops, internal calls or heap references in this family. Keep the general standard schedule as the default. Test candidate schedules on unseen code and the intended engines, then use Gate timing before making a production choice.
+
+### Reproduction
+
+From the repository root with the workspace installed, SBCL and the native toolchain available, link this ticket's Gate scripts and submit the experiment locally. `81-minima.ts` records the count floors used for the cross-host checkpoint. Unlink only this ticket's scripts afterward.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate
+npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites cl/grid,cl/repl
+npm run -s gate -- unlink 80-repl.local.ts
+npm run -s gate -- unlink 81-minima.local.ts
+npm run -s gate -- unlink 82-grid.local.ts
+python3 ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/scripts/03-summary.py
+```
+
+The final command summarizes the archived rows. For a fresh comparison, retain the `ROW`, `SUMMARY` and `SBCL rows` lines from the new cl/grid job in a separate file. Compare them with [the summary](../sources/ablation-summary.txt). The first 22 bodies are marked `training: true` in the final driver. Observe semantic equivalence and report size differences. Do not gate on identical emitted bytes.

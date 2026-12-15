@@ -79,3 +79,103 @@ Read the revised design first, then the existing node test in packages/run/test/
 ### Technical details
 
 The later general native compiler milestone remains in the roadmap. A follow-up review will cover cross-frame roots and arbitrary calls.
+
+## Step 2 — Keep compilation optional and preserve effects at dispatch
+
+The VM is still the default. A candidate can request an alternate representation through the existing graph. This phase demonstrated a real client of the scalar interface on x64 and exercised the shipped REPL.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Committed the revised scope and guide in `9b7b6cc`. The reviewed PDF upload succeeded with `remarquee upload bundle ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/design-doc/01-evaluating-compiler-reuse-after-specialization.md --name "CTK-CL-RET2 Numeric specialization and native scalar reuse" --remote-dir "/ai/2026/12/14/Compiler-Toolkit/Common-Lisp" --toc-depth 2 --non-interactive`.
+- Integrated `9079ac1` for kernel selection and proof, `2afd7bc` for the shared runner and JS type guard, and `04a0d9f` for the closed examples. See the separate scalar and kernel diaries in this folder.
+- In `7d00043` added Backend, Numeric, Session.use, explicit close, VM dispatch and tests. Linked each module to the pool of the original definition. Wrote an end-to-end CLI check in scripts/01-repl.mjs.
+- Replayed `npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate && npm run -s gate -- link ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate && npm run -s gate -- unlink 76-test262.local.ts && npm run -s gate -- link ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate && npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites cl/vm-oracle,cl/repl,test/apps/common-lisp,typecheck/apps/common-lisp; npm run -s gate -- unlink 79-vm-oracle.local.ts; npm run -s gate -- unlink 74-inventory.local.ts; npm run -s gate -- unlink 80-repl.local.ts` and launched `npm run -s gate -- checkpoint --base 6c90fb0 --no-supersede --suites test/apps/js,typecheck/apps/js`.
+
+### Why
+
+A second caller needed signed 64-bit transport. Both use NativeInstance. The machine already owns literal pools and keeps caller packets live while calls allocate. Specialization needs no independent lifetime registry.
+
+### What worked
+
+The new packet type, mixed number and bigint calls, and exact high-bit results worked. The local replay on tree b85680e5fd1507d7 passed 35 items including 230 tests per mode. The actual stdin path returned MAKE-COUNTER, *OLD*, 11, MAKE-COUNTER, 16, 5. The oracle registered 766 prior matches, 24 compiler refusals, ten missing functions and no changed observations. The registry also prints SBCL warnings during discovery. See sources/oracle-summary.txt and the full per-case record in 011.
+
+### What didn't work
+
+The first combined `npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` on a3804362cbdc3510 failed with `<string>:0: Cannot convert 19 to a BigInt` and TS2322, TS2345. This was the older runner. A plan query `npm run -s gate -- plan checkpoint --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp,test/packages/toolkit,typecheck/packages/toolkit,test/packages/run,typecheck/packages/run,typecheck/apps/js,typecheck/apps/elixir,test/apps/elixir` returned `gate: unknown argument --no-supersede`. Removing that submission-only option printed the plan.
+
+### What I learned
+
+The runtime must distinguish the absence of an executable result from an empty packet. The second case returns zero values successfully. An already started operation cannot be replayed as bytecode on error.
+
+### What was tricky to build
+
+A saved function continues to refer to its own literal pool after redefinition. Its arithmetic dependencies can still change independently. The original-closure test is applied at compilation and invocation.
+
+### What warrants a second pair of eyes
+
+Review behavior when the embedding releases a session before collection. A new Session is not a way to resume a previously closed machine's code.
+
+### What should be done in the future
+
+Check differential arithmetic across both plans and qualify the new test minima on both remote hosts.
+
+### Code review instructions
+
+Read backend.ts, numeric.ts and the invoke and run methods in machine.ts. Test numeric.test.ts includes a changed dependency, argument side effects, both signs of a bound, removal of an old pool, explicit closure and switching plans.
+
+### Technical details
+
+The backend passes a verified Mid module and its arity to a caller-supplied linker. Only one call path owns invocation. The graph has no target-specific runtime dependency.
+
+## Step 3 — Use a held-out cancellation to test a smaller pass plan
+
+Measured the standard plan on the complete two-level grammar and added three previously unused expressions. All signed numeric routes were checked against an independent SBCL result. The smallest derived plan lost an optimization.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added a deterministic SBCL driver and Gate suite. Ran `npm run -s gate -- link ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate && npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites cl/grid; npm run -s gate -- unlink 80-repl.local.ts; npm run -s gate -- unlink 81-minima.local.ts; npm run -s gate -- unlink 82-grid.local.ts` for the initial selection and again for the expanded study.
+- Kept raw observations in sources/grid.txt and sources/ablation.txt. Ran `python3 ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/scripts/03-summary.py` and retained its output.
+
+### Why
+
+A pass can have no effect on a sample yet matter on a combination the sample omits. Only the second comparison exposes the dependency on final simplification.
+
+### What worked
+
+Local Gate trees 35217efbe57730fd and 6befd86a1eebc73e passed. The first compared 3,168 inputs in five configurations. The expanded study compared 3,600 in nine configurations. Each linked configuration recorded 625 calls and 2,975 declines. The three-pass selection preserved the standard module sizes on this study, with 75 executed observer events against 250.
+
+### What didn't work
+
+The initial automatic review of the tmux submission timed out before running it. Retrying once succeeded. `npm run -s gate -- explain r6848 |head -35` printed the queue and then `Error: write EPIPE` when head closed the pipe. The request remained active. On the held-out cancellation the two-pass selection produced 61 WebAssembly bytes versus 53.
+
+### What I learned
+
+A nested module event can report cleanup changes. A module with no calls can still show a changed inline region. The event stream and the output size answer different questions.
+
+### What was tricky to build
+
+Value numbering unifies operands only after the first simplification. A second visit to the same transformation can matter because its input has changed.
+
+### What warrants a second pair of eyes
+
+The coordinate rule explicitly selects the two guard boundaries. These data are unsuitable for estimating guard hit rates in applications.
+
+### What should be done in the future
+
+Keep the standard plan until a workload and timings justify a change.
+
+### Code review instructions
+
+Start with the three FALSE rows for WebAssembly in sources/ablation.txt per plan. Inspect the changed slots and compare the caller's bigint inputs with the signed scalar signature.
+
+### Technical details
+
+No external source is evaluated in this experiment. The only SBCL input is the finite grammar specified in the design.

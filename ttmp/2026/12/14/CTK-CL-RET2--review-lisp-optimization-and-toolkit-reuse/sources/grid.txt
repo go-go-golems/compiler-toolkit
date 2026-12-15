@@ -1,0 +1,117 @@
+#gate cl/grid: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/scripts/02-grid.mjs
+SBCL rows 3168
+ROW {"target":"bytecode","body":"(+ (+ x y) x)","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(+ x (+ x y))","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(+ (- x y) x)","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(+ x (- x y))","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(+ (* x y) x)","bound":"2147483647","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(+ x (* x y))","bound":"2147483647","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(- (+ x y) x)","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(- x (+ x y))","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(- (- x y) x)","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(- x (- x y))","bound":"1537228672809129301","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(- (* x y) x)","bound":"2147483647","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(- x (* x y))","bound":"2147483647","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(* (+ x y) x)","bound":"1518500249","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(* x (+ x y))","bound":"1518500249","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(* (- x y) x)","bound":"1518500249","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(* x (- x y))","bound":"1518500249","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(* (* x y) x)","bound":"1664510","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(* x (* x y))","bound":"1664510","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(+ (* x y) (* x y))","bound":"1518500249","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(let ((u (* x y))) (+ u u))","bound":"1518500249","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(- x x)","bound":"2305843009213693951","specialized":0,"fallback":0,"changes":[]}
+ROW {"target":"bytecode","body":"(* (+ x 7) (- y 11) -2)","bound":"1518500240","specialized":0,"fallback":0,"changes":[]}
+SUMMARY {"target":"bytecode","modules":0,"observations":3168,"accepted":0,"declined":0}
+ROW {"target":"web","planName":"baseline","body":"(+ (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(+ x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(+ (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(+ x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(+ (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(+ x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(- (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(- x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(- (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(- x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(- (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(- x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(* (+ x y) x)","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(* x (+ x y))","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(* (- x y) x)","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(* x (- x y))","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(* (* x y) x)","bound":"1664510","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(* x (* x y))","bound":"1664510","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(+ (* x y) (* x y))","bound":"1518500249","specialized":25,"fallback":119,"bytes":62,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(let ((u (* x y))) (+ u u))","bound":"1518500249","specialized":25,"fallback":119,"bytes":61,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(- x x)","bound":"2305843009213693951","specialized":25,"fallback":119,"bytes":56,"changes":[]}
+ROW {"target":"web","planName":"baseline","body":"(* (+ x 7) (- y 11) -2)","bound":"1518500240","specialized":25,"fallback":119,"bytes":65,"changes":[]}
+SUMMARY {"target":"web","planName":"baseline","modules":22,"observations":3168,"accepted":550,"declined":2618}
+ROW {"target":"web","planName":"standard","body":"(+ (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(+ x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(+ (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(+ x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(+ (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(+ x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(- (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(- x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(- (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(- x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(- (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(- x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(* (+ x y) x)","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(* x (+ x y))","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(* (- x y) x)","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(* x (- x y))","bound":"1518500249","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(* (* x y) x)","bound":"1664510","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(* x (* x y))","bound":"1664510","specialized":25,"fallback":119,"bytes":59,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(+ (* x y) (* x y))","bound":"1518500249","specialized":25,"fallback":119,"bytes":61,"changes":["function/initial-gvn"]}
+ROW {"target":"web","planName":"standard","body":"(let ((u (* x y))) (+ u u))","bound":"1518500249","specialized":25,"fallback":119,"bytes":61,"changes":[]}
+ROW {"target":"web","planName":"standard","body":"(- x x)","bound":"2305843009213693951","specialized":25,"fallback":119,"bytes":53,"changes":["cleanup/simplify","module/inline"]}
+ROW {"target":"web","planName":"standard","body":"(* (+ x 7) (- y 11) -2)","bound":"1518500240","specialized":25,"fallback":119,"bytes":65,"changes":["cleanup/simplify","module/inline"]}
+SUMMARY {"target":"web","planName":"standard","modules":22,"observations":3168,"accepted":550,"declined":2618}
+ROW {"target":"native","planName":"baseline","body":"(+ (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(+ x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(+ (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(+ x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(+ (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(+ x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(- (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(- x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(- (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(- x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(- (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(- x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(* (+ x y) x)","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(* x (+ x y))","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(* (- x y) x)","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(* x (- x y))","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(* (* x y) x)","bound":"1664510","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(* x (* x y))","bound":"1664510","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(+ (* x y) (* x y))","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(let ((u (* x y))) (+ u u))","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(- x x)","bound":"2305843009213693951","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"baseline","body":"(* (+ x 7) (- y 11) -2)","bound":"1518500240","specialized":25,"fallback":119,"changes":[]}
+SUMMARY {"target":"native","planName":"baseline","modules":22,"observations":3168,"accepted":550,"declined":2618}
+ROW {"target":"native","planName":"standard","body":"(+ (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(+ x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(+ (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(+ x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(+ (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(+ x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(- (+ x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(- x (+ x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(- (- x y) x)","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(- x (- x y))","bound":"1537228672809129301","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(- (* x y) x)","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(- x (* x y))","bound":"2147483647","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(* (+ x y) x)","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(* x (+ x y))","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(* (- x y) x)","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(* x (- x y))","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(* (* x y) x)","bound":"1664510","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(* x (* x y))","bound":"1664510","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(+ (* x y) (* x y))","bound":"1518500249","specialized":25,"fallback":119,"changes":["function/initial-gvn"]}
+ROW {"target":"native","planName":"standard","body":"(let ((u (* x y))) (+ u u))","bound":"1518500249","specialized":25,"fallback":119,"changes":[]}
+ROW {"target":"native","planName":"standard","body":"(- x x)","bound":"2305843009213693951","specialized":25,"fallback":119,"changes":["cleanup/simplify","module/inline"]}
+ROW {"target":"native","planName":"standard","body":"(* (+ x 7) (- y 11) -2)","bound":"1518500240","specialized":25,"fallback":119,"changes":["cleanup/simplify","module/inline"]}
+SUMMARY {"target":"native","planName":"standard","modules":22,"observations":3168,"accepted":550,"declined":2618}

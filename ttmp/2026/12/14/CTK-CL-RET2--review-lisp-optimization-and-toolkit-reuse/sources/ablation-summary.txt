@@ -1,0 +1,15 @@
+set plan modules executed changed wasm-bytes
+selection baseline 22 0 0 1306
+selection standard 22 220 3 1302
+selection pair 22 44 3 1302
+selection triple 22 66 3 1302
+  baseline vs standard +1 bytes for (+ (* x y) (* x y))
+  baseline vs standard +3 bytes for (- x x)
+holdout baseline 3 0 0 192
+holdout standard 3 30 3 173
+holdout pair 3 6 3 181
+holdout triple 3 9 3 173
+  baseline vs standard +9 bytes for (- (* x y) (* x y))
+  baseline vs standard +9 bytes for (* 0 (+ (* x y) 1))
+  baseline vs standard +1 bytes for (+ (1+ (* x y)) (1- (* y x)))
+  pair vs standard +8 bytes for (- (* x y) (* x y))

@@ -45,6 +45,12 @@ const programs = [
   String.raw`(with-output-to-string (s) (let ((*print-circle* t)) (pprint-linear s '(#1=(a b) #1#))))`,
   String.raw`(let ((*print-circle* t)) (format nil "~:<~2@{~W~^ ~}~:>" '#1=(x . #1#)))`,
   String.raw`(format nil "~:<~2@{~W~^ ~}~:>" '(a . b))`,
+  String.raw`(let ((*print-pretty* t)) (format nil "~:<~(~A~)~:>" '((HELLO WORLD))))`,
+  String.raw`(let ((*print-pretty* t)) (format nil "~:<~(~W ~:@_~W~)~:>" '((A B) (C D))))`,
+  String.raw`(let ((*print-pretty* t)) (format nil "~:<~&~A~:>~&X" '(U)))`,
+  String.raw`(let ((*print-pretty* t)) (format nil "~:<~4T~A~:>" '(U)))`,
+  String.raw`(let ((*print-pretty* t)) (format nil "~:<~10<~A~;~A~>~:>" '((A B) C)))`,
+  String.raw`(let ((*print-pretty* t)) (format nil "~:<~:(f~A ~A ~:{~A~}~)~:>" '("IRST" "SECOND" ((third)))))`,
 ];
 const results = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
   encoding: 'utf8', input: setup + '\n' + programs.map(p =>

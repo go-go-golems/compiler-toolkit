@@ -170,10 +170,24 @@ export class Pretty {
   indent(stream: Word, current: boolean, amount: number) { this.tape(stream)?.indent(current, amount); }
   tab(stream: Word, mode: TabKind, target: number, step: number) { this.tape(stream)?.tab(mode, target, step); }
 
+  /** Case conversion and justification need completed text, including
+   * any nested printer layout. Keep the actual stream for Lisp callbacks. */
+  field<T>(stream: Word, run: () => T) {
+    const prior = this.tapes.get(stream);
+    this.tapes.delete(stream);
+    const chunks: string[] = [];
+    try {
+      const result = this.streams.withOutput(stream, s => chunks.push(s), run);
+      return { result, text: chunks.join('') };
+    } finally {
+      if (prior) this.tapes.set(stream, prior);
+    }
+  }
+
   collect(stream: Word, execute: (tape?: LayoutTape) => void) {
     const io = this.streams;
     if (!this.enabled() || this.tapes.has(stream)) return execute(this.tape(stream));
-    const tape = new LayoutTape(), column = io.column(stream);
+    const tape = new LayoutTape(s => io.write(stream, s)), column = io.column(stream);
     this.tapes.set(stream, tape);
     try { io.withOutput(stream, chunk => tape.text(chunk), () => execute(tape)); }
     finally { this.tapes.delete(stream); }

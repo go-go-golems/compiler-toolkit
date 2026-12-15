@@ -5,7 +5,7 @@ export type TabKind = 'LINE' | 'LINE-RELATIVE' | 'SECTION' | 'SECTION-RELATIVE';
 export type Layout = { margin: number, lines: number, miser: number };
 type Mark =
   | { kind: 'open', prefix: string, suffix: string, perLine: boolean, size: number }
-  | { kind: 'close', suffix: string }
+  | { kind: 'close' }
   | { kind: 'line', mode: BreakKind, size: number }
   | { kind: 'tab', mode: TabKind, target: number, step: number }
   | { kind: 'indent', current: boolean, amount: number }
@@ -23,12 +23,21 @@ export class LayoutTape {
   private readonly marks: Mark[] = [];
   private readonly suffixes: string[] = [];
 
+  private readonly write: (s: string) => void;
+  constructor(write: (s: string) => void) { this.write = write; }
+
   text(text: string) { this.marks.push({ kind: 'text', text }); }
   open(prefix: string, suffix: string, perLine = false) {
+    // Record affixes through the same stream as other text. This advances
+    // its intercepted column before Lisp callbacks can observe it.
+    this.write(prefix);
     this.suffixes.push(suffix);
     this.marks.push({ kind: 'open', prefix, suffix, perLine, size: 0 });
   }
-  close() { this.marks.push({ kind: 'close', suffix: this.suffixes.pop()! }); }
+  close() {
+    this.write(this.suffixes.pop()!);
+    this.marks.push({ kind: 'close' });
+  }
   line(mode: BreakKind) { this.marks.push({ kind: 'line', mode, size: 0 }); }
   indent(current: boolean, amount: number) { this.marks.push({ kind: 'indent', current, amount }); }
   tab(mode: TabKind, target: number, step: number) { this.marks.push({ kind: 'tab', mode, target, step }); }
@@ -43,10 +52,9 @@ export class LayoutTape {
         case 'close':
           stack.push({ group, section });
           group = section = 0;
-          extent = width(m.suffix);
           break;
         case 'open': {
-          m.size = group + width(m.prefix);
+          m.size = group;
           extent = m.size;
           const parent = stack.pop()!;
           group = parent.group;
@@ -107,14 +115,12 @@ export class LayoutTape {
         }
       } else if (m.kind === 'open') {
         let prefix = frame?.prefix ?? '';
-        if (m.perLine) prefix += repeat(' ', column - width(prefix)) + m.prefix;
+        if (m.perLine) prefix += repeat(' ', column - width(prefix) - width(m.prefix)) + m.prefix;
         const split = column + m.size > layout.margin || !Number.isFinite(m.size);
-        put(m.prefix);
         stack.push({ group: m, prefix, base: column, section: column, indent: column,
           split, miser: layout.margin - column <= layout.miser, sinceBreak: lines });
         frame = stack[stack.length - 1];
       } else if (m.kind === 'close') {
-        put(m.suffix);
         stack.pop();
         frame = stack[stack.length - 1];
       } else if (frame) {

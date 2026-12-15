@@ -235,3 +235,20 @@ test('printing a huge empty array bounds repeated prefixes by both level and len
         (write-to-string a :level 0)))`), ['"#2A(() () ...)"', '"#2A(# # ...)"', '"#"']);
   } finally { s.close(); }
 });
+
+test('nested FORMAT fields finish their own layout and observe the logical prefix column', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, `(let ((*print-pretty* t))
+      (values (format nil "~:<~(~A~)~:>" '((HELLO WORLD)))
+        (format nil "~:<~10<~A~;~A~>~:>" '((A B) C))
+        (format nil "~:<~4T~A~:>" '(U))
+        (format nil "~:<~&~A~:>~&X" '(U))))`),
+    ['"((hello world))"', '"((A B)    C)"', '"(   U)"', '"(\nU)\nX"']);
+    for (const length of [71, 72]) {
+      const prefix = 'P'.repeat(length);
+      const [value] = s.evaluate(`(format nil "~A~<~%~:;x~>" "${prefix}")`);
+      assert.equal(s.world.heap.text(value), prefix + (length === 72 ? '\nx' : 'x'));
+    }
+  } finally { s.close(); }
+});

@@ -152,9 +152,8 @@ export class Formatter {
           break;
         }
         case 'case': {
-          const chunks: string[] = [];
-          const exit = io.withOutput(stream, s => chunks.push(s), () => this.run(stream, op.clauses[0], args, outer));
-          io.write(stream, convertCase(chunks.join(''), d.colon, d.at));
+          const { text, result: exit } = this.pretty.field(stream, () => this.run(stream, op.clauses[0], args, outer));
+          io.write(stream, convertCase(text, d.colon, d.at));
           if (exit) return exit;
           break;
         }
@@ -231,11 +230,12 @@ export class Formatter {
   private justify(stream: Word, op: Block, p: Parameters, args: Args) {
     const { io } = this;
     const parts: string[] = [];
-    let prefix = '', spare = 0, line = 80;
+    // The stream protocol has a column but no intrinsic line width.
+    // CLHS 22.3.6.2 specifies a fallback of 72 for this case.
+    let prefix = '', spare = 0, line = 72;
     for (const [i, clause] of op.clauses.entries()) {
-      const chunks: string[] = [];
-      if (io.withOutput(stream, s => chunks.push(s), () => this.run(stream, clause, args))) break;
-      const s = chunks.join('');
+      const { text: s, result } = this.pretty.field(stream, () => this.run(stream, clause, args));
+      if (result) break;
       if (!i && op.separators[0]?.colon) {
         prefix = s;
         const opts = this.params(op.separators[0], args);

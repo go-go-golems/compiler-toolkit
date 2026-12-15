@@ -92,6 +92,7 @@ export class LispSymbol {
     if (!cell) defs.set(kind, cell = new Cell(kind + ' ' + this.name, this.roots));
     return cell;
   }
+  get methodCombination() { return this.definition('method combination'); }
   get typeExpander() { return this.definition('type expander'); }
   documentation(kind: string) { return this.definition('documentation ' + kind); }
   get plist() { return this.definition('property list'); }

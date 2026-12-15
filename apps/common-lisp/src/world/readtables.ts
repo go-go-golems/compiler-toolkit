@@ -24,14 +24,14 @@ export class Readtables {
     const w = this.world, word = w.heap.allocate('record', [w.cl('READTABLE')]);
     this.tables.set(word, table);
     this.handles.set(table, word);
-    w.heap.attach(word, () => [], () => {
+    w.heap.attach(word, () => table.references(), () => {
       this.tables.delete(word);
       this.handles.delete(table);
     });
     return word;
   }
 
-  private table(word: Word) {
+  table(word: Word) {
     return this.tables.get(word) ?? typeFault(this.world, word, 'READTABLE', 'expected a readtable');
   }
 

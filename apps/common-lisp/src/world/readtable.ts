@@ -4,7 +4,10 @@ import type { Occurrence, Reader } from './reader.ts'
 
 export type CaseMode = 'upcase' | 'downcase' | 'preserve' | 'invert'
 export type ReadMacro = (input: Reader, character: string, prefix?: number) => Word | Occurrence | undefined
-type Entry = { readonly terminating: boolean; readonly read?: ReadMacro }
+// A string identifies a standard reader operation, a word a traced Lisp function.
+export type Handler = string | ReadMacro | Word
+type Entry = { readonly terminating: boolean; readonly read: Handler; readonly sub?: Map<string, Handler> }
+type Syntax = 'space' | 'single' | 'multiple' | 'constituent'
 
 function character(c: string) {
   if ([...c].length !== 1) throw Error('expected one macro character')
@@ -15,13 +18,14 @@ function character(c: string) {
 export class Readtable extends Documented<{ caseMode: CaseMode }> {
   private mode: CaseMode = 'upcase'
   private readonly entries = new Map<string, Entry>()
-  private readonly sub = new Map<string, ReadMacro | undefined>()
+  private readonly syntax = new Map<string, Syntax>()
 
   constructor() {
     super()
     this.doc({ summary: 'Customize token case, macro characters and # dispatch for a reader.' })
-    for (const c of "();'\"`,#") this.entries.set(c, { terminating: c !== '#' })
-    for (const c of "\\'(:*|=#+-.BOXRCA") this.sub.set(c, undefined)
+    for (const c of "();'\"`,") this.entries.set(c, { terminating: true, read: c })
+    this.dispatching('#', false)
+    for (const c of "\\'(:*|=#+-.BOXRCAP") this.setDispatch('#', c, c)
   }
 
   protected settings() { return { caseMode: this.mode } }
@@ -32,10 +36,10 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
     if (copy === this) return copy
     copy.case(this.mode)
     copy.entries.clear()
-    copy.sub.clear()
+    copy.syntax.clear()
     copy._doc = this._doc
-    for (const [c, entry] of this.entries) copy.entries.set(c, entry)
-    for (const [c, read] of this.sub) copy.sub.set(c, read)
+    for (const [c, entry] of this.entries) copy.entries.set(c, this.clone(entry))
+    for (const [c, kind] of this.syntax) copy.syntax.set(c, kind)
     return copy
   }
 
@@ -44,25 +48,59 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
     return this
   }
 
-  macro(c: string, read: ReadMacro, terminating = true): this {
+  private clone(entry: Entry): Entry {
+    return entry.sub ? { ...entry, sub: new Map(entry.sub) } : entry
+  }
+
+  kind(c: string): Syntax {
+    return this.syntax.get(c) ?? (c === '\\' ? 'single' : c === '|' ? 'multiple' :
+      /\s/.test(c) ? 'space' : 'constituent')
+  }
+
+  syntaxFrom(to: string, from: string, source: Readtable): this {
+    const entry = source.entry(from)
+    this.syntax.set(to, source.kind(from))
+    if (entry) this.entries.set(to, this.clone(entry))
+    else this.entries.delete(to)
+    return this
+  }
+
+  macro(c: string, read: Handler, terminating = true): this {
     this.entries.set(character(c), { terminating, read })
+    this.syntax.set(c, 'constituent')
     return this
   }
 
-  dispatch(c: string, read: ReadMacro): this {
-    this.sub.set(character(c).toUpperCase(), read)
+  dispatching(c: string, terminating: boolean): this {
+    this.entries.set(character(c), { terminating, read: '#', sub: new Map() })
+    this.syntax.set(c, 'constituent')
     return this
   }
 
+  setDispatch(c: string, sub: string, read: Handler): this {
+    const table = this.entry(c)?.sub
+    if (!table) throw Error('expected a dispatching macro character')
+    table.set(character(sub).toUpperCase(), read)
+    return this
+  }
+
+  dispatch(c: string, read: ReadMacro): this { return this.setDispatch('#', c, read) }
   entry(c: string) { return this.entries.get(c) }
-  submacro(c: string) { return this.sub.get(c.toUpperCase()) }
+  submacro(c: string, dispatch = '#') { return this.entry(dispatch)?.sub?.get(c.toUpperCase()) }
+
+  *references() {
+    for (const { read, sub } of this.entries.values()) {
+      if (typeof read === 'bigint') yield read
+      if (sub) for (const fn of sub.values()) if (typeof fn === 'bigint') yield fn
+    }
+  }
 
   describe() {
     return {
       ...this.settings(),
       macros: Array.from(this.entries, ([character, entry]) =>
-        ({ character, terminating: entry.terminating, custom: !!entry.read })),
-      dispatch: Array.from(this.sub, ([character, read]) => ({ character, custom: !!read })),
+        ({ character, terminating: entry.terminating, custom: typeof entry.read !== 'string' })),
+      dispatch: Array.from(this.entry('#')?.sub ?? [], ([character, read]) => ({ character, custom: typeof read !== 'string' })),
     }
   }
 

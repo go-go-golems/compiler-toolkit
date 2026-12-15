@@ -25,7 +25,7 @@ export function registry(args) {
     return [fields[0], { state: fields[2], chapter: fields[1], origin: fields[3], status: fields[5], helpers: fields[10], mentions: fields[8], file: fields[4] }]
   }))
   assert.equal(previous.size, baseline.registered)
-  function read(approved, { extraSources = [], driver, mode, timeout } = {}) {
+  function read(approved, { extraSources = [], driver, mode, timeout, sandbox = false } = {}) {
     for (const id of approved) {
       assert.equal(previous.get(id).state, 'pending', id)
       assert.equal(previous.get(id).origin, 'original', id)
@@ -37,7 +37,11 @@ export function registry(args) {
       writeFileSync(join(cwd, 'files.txt'), files.join('\n') + '\n')
       writeFileSync(join(cwd, 'approved.txt'), [...approved].join('\n') + '\n')
       const loader = resolve(coverage, 'scripts/registry.lisp')
+      // Copy the upstream sandbox before any accepted test can change it.
+      const fileset = sandbox ? new Map(readdirSync(join(cwd, 'sandbox'), { withFileTypes: true })
+        .filter(entry => entry.isFile()).map(entry => [entry.name, readFileSync(join(cwd, 'sandbox', entry.name))])) : undefined
       const script = driver ? [driver, loader, resolve(register), mode] : [resolve(register), loader]
+      if (sandbox) { assert(driver); script.push('sandbox') }
       execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script', ...script],
         { cwd, timeout, stdio: ['ignore', 'ignore', 'inherit'] })
       const rows = lines(join(cwd, 'expressions.ndjson'))
@@ -47,7 +51,7 @@ export function registry(args) {
         assert(files.includes(file), file)
         return [file, readFileSync(join(cwd, file), 'utf8')]
       }))
-      return { rows: rows.map(line => JSON.parse(line)), aux, sources,
+      return { rows: rows.map(line => JSON.parse(line)), aux, sources, fileset,
         catchSource: readFileSync(join(cwd, 'data-and-control-flow/catch.lsp'), 'utf8') }
     } finally {
       rmSync(cwd, { recursive: true, force: true })

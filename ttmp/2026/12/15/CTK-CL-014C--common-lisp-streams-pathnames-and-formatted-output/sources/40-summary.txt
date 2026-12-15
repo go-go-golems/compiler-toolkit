@@ -1,0 +1,12 @@
+CHAPTER streams 803 original 546 previously matched 12
+CHAPTER pathnames 214 original 214 previously matched 0
+CHAPTER files 87 original 87 previously matched 0
+CHAPTER reader 674 original 165 previously matched 0
+CHAPTER printer 2398 original 801 previously matched 4
+REFERENCE 1176 prior 16
+SUMMARY {"reviewed":1184,"compared":1176,"upstreamOnly":8,"allMatched":1184,"groups":{"pathnames":{"match":136},"files":{"match":77},"streams":{"match":484},"printer":{"match":341},"reader":{"match":146}},"previous":7652,"distinct":8812,"additions":1160}
+files prior=0 new=77 upstream-only=0
+pathnames prior=0 new=136 upstream-only=0
+printer prior=4 new=334 upstream-only=3
+reader prior=0 new=146 upstream-only=0
+streams prior=12 new=467 upstream-only=5

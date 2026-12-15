@@ -198,3 +198,66 @@ The exported input callback is `InputSource` in the package entry point because 
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/streams,typecheck/apps/common-lisp; npm run -s gate -- unlink 56-streams.local.ts
 ```
+
+## Step 4 — Reproduce the archive fixtures and classify the I/O results
+
+The completed selection on tree `969da5f395e890df` ran 1,184 cases from 4,176 registrations. Of the 1,176 cases with an SBCL packet, 16 were already accounted for in the earlier union. This brings the count from 7,652 to 8,812. The [review](../reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) contains the per-chapter table, comparison rules, source provenance, constraints on file access and exclusions.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Extended CL-004's registrar with a dynamically scoped sandbox and CL-011's registry with an option to snapshot fixture bytes. I wrote the selector, fixture installer, reference configuration, execution checks, manifest digest and independent ledger extractor. I used an isolated MemFS for each Lisp observation. I also compared the more detailed 35 stream packets against SBCL, including cleanup and closed streams.
+
+### Why
+
+The archive's file tests depend on earlier changes to the working directory. Calling SBCL from the checkout or copying its state after execution would invalidate the experiment. Repeating the literal program and the relevant setup from a clean fixture gives independently checkable results.
+
+### What worked
+
+The file and stream protocols in `d465130` and the correction in `9cecb88` passed the third direct comparison on `5a6d8c784612e3f1`. The printer work and additional fixtures brought the I/O comparison from 1,104 matching results to 1,154 and finally 1,184. The ledger requires both the exact approved identity set and a match for every selected observation.
+
+### What didn't work
+
+- The first catalog failed with `gate: 55-ansi-io.local.ts: suite cl/ansi-io: no fetch ctk-ansi-registry (g.fetch)`. I linked the existing inventory fetch. The next job, `21e130-j2`, failed with `7659 !== 7652`. I had filtered by the outcome column instead of history in CL-014B. Seven upstream-only rows had slipped into the base count.
+- The selector failed with `AssertionError: COPY-PPRINT-DISPATCH.1`. Its FORMAT string contained the text `#.'~S`. I allowed that specific literal, keeping the reader evaluation check. The first execution job `3dc7b4-j2` found `AssertionError [ERR_ASSERTION]: OPEN.OUTPUT.30`, actual `'disabled'`, expected `'pending'`. The manifest now reads the state recorded in the registry.
+- In `52ffc8-j2`, FILE-LENGTH.ERROR.4 returned `["NIL","3"]` against `["T"]`. I corrected the domain and added the missing initial print-dispatch fixture. The 30 remaining disagreements in `b33f9f-j2` included case conversion, PPRINT-D.9's fixture and the symbol `123!`. I reviewed these with the printer implementation agent.
+- The first direct comparison `63de77-j5` returned `(:CLOSED T NIL)` against `(NIL T NIL)`. A first replacement missed an already changed offset expression. The second job `c9f7ed-j5` still reported `Error: <string>:81: stream is closed`. I separated closed direction queries from actual reads.
+
+### What I learned
+
+A zero-length array of NIL elements can agree with an empty string under the original RT content comparison. Four observed packet differences use exactly that equivalence. The driver records both raw values, and the stream tests exercise representation separately.
+
+### What was tricky to build
+
+A reader-evaluation token in a string has no evaluation authority. A review of the exact syntax allowed one literal in the selector without permitting arbitrary reader evaluation. File cleanup had to run even when PRINTABLE-P took the condition path.
+
+### What warrants a second pair of eyes
+
+Inspect the helper substitutions, especially MAPCAN in the pathname fixture, and the eight individually named upstream-only results. The latter count only toward checks against the original expected results.
+
+### What should be done in the future
+
+Use CL-014D's LOOP implementation to remove the fixture substitution and review the remaining LOOP programs. Keep the unresolved directory actions confined to a disposable host root.
+
+### Code review instructions
+
+Compare the manifest, the SHA-256 in scripts/40-ansi-io.mjs and scripts/41-evidence.py. Then follow a single FILE-POSITION result through the two independent evaluators.
+
+### Technical details
+
+The two initial catalog commands and the selector are below. The corrected catalog repeated the second command. All four execution attempts used the same Gate command. The three direct stream comparisons used the last Gate command.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/io-catalog; npm run -s gate -- unlink 55-ansi-io.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/io-catalog; npm run -s gate -- unlink 55-ansi-io.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+```
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/40-select.py /home/manuel/.cache/ctk-gate/gated/local-jobs/d81605-j2/log; sha256sum ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/40-reviewed.tsv
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/ansi-io; npm run -s gate -- unlink 55-ansi-io.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/41-evidence.py /home/manuel/.cache/ctk-gate/gated/local-jobs/4662a4-j2/log
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/file-cursor,cl/streams,cl/stream-reference,typecheck/apps/common-lisp; npm run -s gate -- unlink 60-stream-reference.local.ts; npm run -s gate -- unlink 56-streams.local.ts
+```

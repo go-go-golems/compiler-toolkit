@@ -109,7 +109,13 @@
 
 (defun ctk-observe (entry)
   ;; Only specifically reviewed names enter this function.
-  (let ((result (multiple-value-list (eval (rt::form entry)))))
+  ;; Follow doit.lsp's working directory only while evaluating original
+  ;; I/O cases. Keep registration, discovery and result files in the root.
+  (let* ((*default-pathname-defaults*
+           (if (equal (fifth sb-ext:*posix-argv*) "sandbox")
+               (truename #P"sandbox/")
+               *default-pathname-defaults*))
+         (result (multiple-value-list (eval (rt::form entry)))))
     ;; The arrays chapter also returns nested collections of allocated arrays.
     ;; Use the upstream predicate throughout those packets. Retain prior checks
     ;; on every other chapter, including the simple vectors in place tests.

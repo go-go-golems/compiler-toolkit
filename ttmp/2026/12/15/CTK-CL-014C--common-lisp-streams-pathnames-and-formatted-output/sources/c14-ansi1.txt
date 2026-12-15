@@ -1,0 +1,22 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/55-ansi-io.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-ansi-io.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts, 60-inputs.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree a0a6d5b523822647 (HEAD 9c32d4d + changes): 1 demands, 1 items before listing
+  required    cl/ansi-io                          x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+  cl/ansi-io: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+FAIL  test ctk/common-lisp-world (r1) on tree a0a6d5b523822647 after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/ansi-io: part of test's plan
+  (judged by the expectations it was submitted with, config 3980d6f13170; this checkout is tree 19c4f89e43afd8fd)
+FAIL  cl/ansi-io @x64                      laptop    ok 0 (1 failed)
+      cl/ansi-io on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/3dc7b4-j2/log
+      cl/ansi-io/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/ansi-io @x64  cl/ansi-io  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/ansi-io@x64
+removed .gate.d/55-ansi-io.local.ts
+removed .gate.d/74-inventory.local.ts

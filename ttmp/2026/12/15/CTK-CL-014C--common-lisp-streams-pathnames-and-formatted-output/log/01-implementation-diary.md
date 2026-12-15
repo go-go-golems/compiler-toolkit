@@ -321,3 +321,61 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnam
 python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/04-timing-report.py cl-streams-03 |tee ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/cl-streams-03.csv
 python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/04-timing-report.py cl-streams-03-shared |tee ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/cl-streams-03-shared.csv
 ```
+
+## Step 6 — Check two architectures, explain reference variation and publish the result
+
+Gate r7123 ran the complete application checkpoint on tree `609147db35c333f1`. All 255 items passed, including 504 Common Lisp tests per check mode on each native architecture and 56 Workbench tests per mode on x86-64. Gate r7130 ran the 39-item replay on `231d5ab50e9af04b`. All 39 passed. Commit `a3b7fe9` retains the replay, measurement and correction evidence.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Updated the symbol assertions in expansion.test.ts, made the dispatch callback case observable on both SBCL versions, linked the guide and ledger in the application docs, executed the README and report examples, and published the guide and report.
+
+### Why
+
+An apparent mismatch can originate in a test that depends on a formerly escaped symbol, in two reference implementations disagreeing, or in the compiler. These cases need separate checks before deciding what to change.
+
+### What worked
+
+The uppercase key and original character now have independent roles in the check. The explanatory examples passed on `ca3d3ee9830fd9ef` and `f4c2245515666171`. The latter focused suite passed 18 tests. The cloud upload confirmed `CTK-CL-014C Streams, pathnames and formatted output - implementation and findings.pdf` in `/ai/2026/12/15/Compiler-Toolkit/Common-Lisp`. Vault commit `d3df693` pushed `Projects/2026/12/15/PROJECT REPORT - CTK-CL-014C - Character positions and resource lifetimes in a Common Lisp compiler.md` to main.
+
+### What didn't work
+
+The original checkpoint r7076 had four failed test-file items, two tests per mode on each host. Job j7077 showed `+   '(1+ 4)'` and `-   '(|1+| 4)'` in both the hook and observation tests. r7083 passed 38 of 39. The reader job j7093 showed `+   '((#\\\\X 23) 4)'` against `-   '((#\\\\x 23) 4)'` in the SBCL assertion. The failing assertion ran after asynchronous test imports, so the log also reported `A resource generated asynchronous activity after the test ended.`
+
+### What I learned
+
+The first comparison concerned symbol spelling. The reader round trip to 1+ proves its identity. In the second, the reference on uu folded the dispatch sub-character before passing it to the callback. [The reader algorithm](https://www.lispworks.com/documentation/HyperSpec/Body/02_add.htm) supplies the original C2 argument. The application must still return x.
+
+### What was tricky to build
+
+The runner compares SBCL against the two observed possibilities for this exact sub-character only. It separately checks the toolkit against the lowercase spelling. A global conversion would conceal a regression. The other local spelling difference in that packet set is the default single-float marker.
+
+### What warrants a second pair of eyes
+
+Review the four specialist files alongside this diary, especially the two provider implementations, logical block scope, dynamic read authority and pending file cleanup. The Gate server used scheduler code b24aba9e4bbc while the local tools tree identified itself as f00d4eacdefd.
+
+### What should be done in the future
+
+Revisit the 546 eligible LOOP cases and the structure readers during CL-014D. Track layout questions and additional operating-system support separately.
+
+### Code review instructions
+
+Use scripts/05-replay.sh for the union. Start with the README and inspect the source tables in the linked guide. Follow one supplementary character from text to the end of its file observation.
+
+### Technical details
+
+The same checkpoint and replay commands were used for both the original and corrected submissions. The example command was run twice, first for README and then with the report cases included.
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base a428eb0 --no-supersede
+bash ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/05-replay.sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/streams; npm run -s gate -- unlink 56-streams.local.ts
+```
+
+```sh
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md --name "CTK-CL-014C Streams, pathnames and formatted output - implementation and findings" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```

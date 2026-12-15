@@ -9,10 +9,14 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/node-files.ts
+      Note: Rooted Linux provider
     - Path: repo://apps/common-lisp/src/world/arrays.ts
       Note: Mutable displaced storage
     - Path: repo://apps/common-lisp/src/world/conditions.ts
       Note: Prompt and restart boundary
+    - Path: repo://apps/common-lisp/src/world/format-plan.ts
+      Note: Standalone toolkit graph
     - Path: repo://apps/common-lisp/src/world/heap.ts
       Note: Tracing and weak handles
     - Path: repo://apps/common-lisp/src/world/machine.ts
@@ -29,10 +33,18 @@ RelatedFiles:
       Note: Sequence views and active ranges
     - Path: repo://apps/common-lisp/src/world/session.ts
       Note: Resource ownership and entry points
+    - Path: repo://apps/common-lisp/src/world/stream-file.ts
+      Note: Byte cursor contract
+    - Path: repo://apps/common-lisp/src/world/streams.ts
+      Note: Stream operations and cleanup
     - Path: repo://packages/run/src/run/wasi-host.ts
       Note: Shared memory filesystem
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md
+      Note: Conformance ledger and timings
     - Path: repo://ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/01-probe.mjs
       Note: Initial binding, stream and host capability checks
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/05-replay.sh
+      Note: Reproduce r7130
 ExternalSources: []
 Summary: Design stream identity, dynamic I/O, pathnames, resource cleanup and FORMAT for a running Lisp session.
 LastUpdated: 2026-12-15T10:04:36.26323518-05:00
@@ -380,6 +392,54 @@ Use the ticket's numbered Gate scripts, one link per focused run and scoped unli
 
 A baseline test that selects only the new functions can miss a callback contract. That happened in CL-014B when an older test returning a constant SHORT-FLOAT supplied that symbol as the readtable. Rerun the condition, package, numeric, array, sequence, macro, REPL and file-loader tests on the integrated tree. Keep differential counts, nonportable choices, upstream-only outcomes and supplemental properties distinct.
 
+
+## Implementation results and reading order
+
+The integrated application uses one set of stream operations. For an executable introduction start with the example in `apps/common-lisp/README.md`, also checked in `scripts/06-streams.mjs`. It reads a supplementary Unicode character, observes its byte position, prints the remainder of the line and inspects a nested FORMAT plan. The following table gives a reading order for the implementation. Paths are relative to `apps/common-lisp/src/`.
+
+| File | Entry point | Responsibility |
+|---|---|---|
+| `world/session.ts` | `input`, `output`, `files`, `source`, `readEval` | Host bindings and lifetime |
+| `world/streams.ts` | `Streams.walk`, `receive`, `send`, `reap` | Live identity, direction, composition and deferred cleanup |
+| `world/stream-ops.ts` | Lisp procedure registration | Check arguments and call the stream service |
+| `world/stream-macros.ts` | `installStreamMacros` | Emit ordinary bindings and cleanup forms |
+| `world/stream-file.ts` | `fileLayout`, `FileCursor` | Translate element positions to byte operations |
+| `world/file-system.ts` | `FileSystem`, `memoryFiles` | Supply handles and directory operations for an explicit root |
+| `node-files.ts` | `nodeFiles` | Linux implementation via the separate package entry point |
+| `world/read.ts`, `world/reader.ts` | `Reader.read`, `Reader.macro` | Create the live input context and parse occurrences |
+| `world/format-plan.ts` | `formatCompiler` | Build a toolkit graph from a control string |
+| `world/format.ts` | `Formatter.emit` | Execute with fresh cursors, streams and dynamic bindings |
+| `world/pretty-layout.ts` | `LayoutTape` | Record and resolve breaks, indentation, affixes and tabulation |
+
+### Changes to the initial contracts
+
+The public host input type is `InputSource`. The name `Source` already denotes a program in the other compiler front end. The poll result `null` means no character is available yet. The end marker `undefined` is final. Host text must arrive as nonempty sequences of complete scalars. A host that needs to provide byte fragments can supply a file handle instead. Partial reads are allowed there. A file layout uses a single character encoding, UTF-8, or a whole-octet binary element representation in big-endian order. The public `ByteFile` has `read(at, target)`, `write(at, bytes)`, `size()`, `finish()` and `close(abort)`. A provider can advertise the read buffer size of its descriptor. The host retains ownership of the provider after session shutdown.
+
+The stream name in WITH-OPEN-FILE can be dynamically bound and the binding can be assigned. A macro saves the acquired value in a private variable and binds the user name inside it. One more variable records whether the body completed normally. This permits all value counts, including zero, and closes the object originally acquired. Equivalent pseudocode for the central case is
+
+```lisp
+(let ((resource (open path :direction :output :if-exists :supersede))
+      (abort t))
+  (unwind-protect
+      (multiple-value-prog1
+          (let ((out resource)) (write-string "record" out) (values 3 7))
+        (setq abort nil))
+    (when resource (close resource :abort abort))))
+```
+
+Closing a composite releases that stream. Its children are borrowed and may still have other owners. A file reference which dies during collection enqueues a handle for a later abort. The machine does not call host close code during a trace. `Session.describe().streams` reports the remaining open and pending counts. A second test observes that closing a retained file object leaves its pathname available.
+
+### Evidence and residuals
+
+Read [the I/O review](../reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) alongside the five chapter selections in `scripts/40-reviewed.tsv`. The 1,184 executed programs matched the original expected packets. There were 1,176 successful SBCL pairings on the review host and 1,160 entirely new pairs. The union reached 8,812. No upstream test bodies are redistributed. The selector retains a reason for each omitted case.
+
+The 35 focused stream comparisons and 27 file comparisons check operating details separate from the registry. The file workload also compares bytes for two outputs. The 22 reader observations have one version-sensitive reference packet. SBCL on uu passes uppercase X to the reader function for `!23x` and the local version passes lowercase x. The implementation requires lower-case x in the latter position, with the case conversion limited to table lookup. [Macro Characters](https://www.lispworks.com/documentation/HyperSpec/Body/02_add.htm) describes the actual input character argument. [SET-DISPATCH-MACRO-CHARACTER](https://www.lispworks.com/documentation/HyperSpec/Body/f_set__1.htm) describes registration.
+
+For FORMAT, 42 of 43 reference comparisons agreed as text. The remaining printed character read back with code point 127757. Of 323 decimal fields, 20 used an overflow representation, and all 303 numeric fields lay within half the requested last place. There were 42 numeric spelling differences. The nested-field follow-up exposed five disagreements in six cases and passed all six after scope and affix fixes. A column query immediately after a deferred conditional break still needs a broader layout study. The reader recognizes the shape of `#S`. The structure definition and constructor protocol belongs to CL-014D.
+
+The session source and the direct string reader share scalar traversal. On the same 979 forms, changing the file buffer from one UTF-8 scalar's maximum width to the descriptor block reduced provider reads from 8,571 to 10. Elapsed medians fell from 28.965 ms to 17.204 ms. The two session cursor measurements overlap, so prefer the shared implementation for its single position rule. The review gives all sample ranges, checksum and commands.
+
+Gate r7130 passed the 39-item historical and focused replay. The final checkpoint r7123 passed all 255 planned items. The Common Lisp application ran 504 tests with each setting of toolkit checks on x86-64 and AArch64. Workbench ran 56 in each mode on x86-64. The README example passed separately on tree `ca3d3ee9830fd9ef`.
 
 ## Later
 

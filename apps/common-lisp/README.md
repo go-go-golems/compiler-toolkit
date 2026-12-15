@@ -121,6 +121,41 @@ The two calls return `NIL T T NIL` and `NIL T T T`. The last form returns `T`. G
 - [Types](src/world/types.ts) include expanded DEFTYPE definitions, compound specifiers, numeric ranges and array shapes. SUBTYPEP returns a decision and a certainty flag. `NIL NIL` means the [proof](src/world/type-proof.ts) was inconclusive. SATISFIES executes a predicate during membership testing.
 - [The reference audit](../../ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/reference/01-auditing-symbol-package-hash-and-type-observations.md) records 1,947 paired observations and seven checked against the archive alone. Through this stage the distinct SBCL comparison includes **7,652 of 21,829 registrations**. Of the selected cases, 978 check standard symbol visibility and properties. The count does not measure library completeness. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/design-doc/01-implementing-package-identity-hashing-and-type-relations.md) for examples, test scopes and the hash-table sizing experiment.
 
+## Reading forms, writing reports and using files
+
+A [Session](src/world/session.ts) starts without filesystem access. Install a provider when a program needs files. This example uses the in-memory filesystem from the toolkit's WASI runner. The first character occupies four UTF-8 bytes.
+
+```ts
+import { Session, memoryFiles, printer, formatCompiler } from '@go-go-golems/ctk-common-lisp';
+import { memFS } from '@go-go-golems/ctk-run/wasi';
+
+const mem = memFS();
+mem.write('words', new TextEncoder().encode('😀αZ'));
+const files = memoryFiles(mem);
+const session = new Session().files(files);
+try {
+  const result = session.evaluate(`
+    (with-open-file (in "words")
+      (values (char-code (read-char in)) (file-position in)
+              (format nil "~A" (read-line in))))`);
+  const show = printer(session.world);
+  console.log(result.map(x => show.print(x))); // ['128512', '4', '"αZ"']
+  console.log(formatCompiler('~{~A~^, ~}').get('plan').body);
+} finally {
+  session.close();
+  files.close();
+}
+```
+
+- `session.input(read)` accepts a synchronous function of `wait: boolean`. Return a nonempty string, `undefined` at EOF, or `null` when polling would block. `session.output(write)` receives text and the channel `output` or `error`.
+- `session.source(text, filename)` creates a [Reader](src/world/reader.ts) with Lisp macro characters and the session's dynamic bindings. Close a reader if you stop early. Source ranges use UTF-16 offsets. Lisp string positions count Unicode scalars. Character file positions count UTF-8 bytes and binary file positions count elements.
+- Read-time evaluation with `#.` requires both `session.readEval()` and a true `*READ-EVAL*`. Keep host permission disabled for input that must never execute `#.`. Custom reader macros can themselves execute code. A session is intended for trusted programs.
+- `session.files()` detaches the provider. The host owns the provider. Close individual files with `WITH-OPEN-FILE` or `CLOSE`. `session.describe().streams` reports live file handles and pending cleanup. Closing the session aborts remaining handles. An in-place overwrite or append can already have changed the file.
+- On Linux, import `nodeFiles` from `@go-go-golems/ctk-common-lisp/node-files`. Pass an absolute trusted root. The [provider](src/node-files.ts) uses procfs, directory descriptors and regular files. The host controls the root's ancestors, mounts and alias creation.
+- The [FORMAT compiler](src/world/format-plan.ts) exposes control text, tokens and a nested plan. Lisp execution consumes arguments and writes to actual streams. [Tests](test/streams.test.ts) cover shared children, nonlocal exits, repeated read callbacks, binary elements and cleanup.
+
+The [guide](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md) covers the component interfaces. The [evidence](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) accounts for 1,184 I/O programs and measures five ways of supplying the same input.
+
 ## Recovering before unwind
 
 A condition carries data. A handler runs while the signaling function's dynamic
@@ -169,7 +204,7 @@ try {
 
 - `stop.describe()`, `frames().describe()` and `restarts().describe()` return detached data. Restart IDs are local to a stop. Only an explicit `report()` requests Lisp report text. `interactive()` asks the action for arguments. `Session.prompt(fn)` supplies text for interactive correction.
 - `stop.evaluate(text)` sees active dynamic bindings and starts a fresh lexical environment. Evaluation results and restart handles are borrowed until the callback exits. A nonlocal transfer leaves the callback immediately. Returning without a transfer propagates the diagnostic and runs cleanup.
-- [Output](src/world/output.ts) supports string streams and the basic FORMAT controls used by reports. `Printer.print(word)` requires readable syntax. Select `'escape'` for debugging values including functions and records, or `'aesthetic'` for unquoted text. Neither printer mode calls user code. Lisp `PRINC` can call a custom report.
+- [Output](src/world/output.ts) executes FORMAT and pretty-printing operations on the current stream. `Printer.print(word)` requires readable syntax. Select `'escape'` for debugging values including functions and records, or `'aesthetic'` for unquoted text. Neither printer mode calls user code. Lisp `PRINC` can call a custom report.
 - This implementation is synchronous. The [debugger](src/world/debugger.ts) inspects bytecode frames. See the [recovery tests](test/recovery.test.ts) for exact results, hook behavior, forced collection and cleanup.
 
 With a terminal attached, an unhandled error displays the condition and available

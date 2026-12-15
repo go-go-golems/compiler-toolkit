@@ -56,3 +56,7 @@ npm run -s gate -- unlink 76-test262.local.ts
 ```
 
 The gate reads reviewed names explicitly. A newly compilable source expression requires an independent source review before it can run. The table distinguishes specialized predicate helpers from the ordinary source results, including the upstream CATCH.11 function.
+
+## Interactive bytecode and I/O
+
+CL-014C's [review](../../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) counts the union of distinct paired comparisons for the interactive implementation separately from the earlier closed compiler. The running total is 8,812 of 21,829 registered names. Among 1,184 selected I/O programs, 1,176 were paired with SBCL on the review host, 16 of those had earlier matches, and eight could be compared only with the original expected result. The [ledger](../../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/40-results.tsv) preserves both observations and the provenance of each case. Use [the combined replay](../../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/05-replay.sh) for this milestone.

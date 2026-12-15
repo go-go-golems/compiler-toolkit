@@ -92,7 +92,9 @@ export class Types {
     return result;
   }
 
-  precedence(name: Word): readonly Word[] {
+  /** With proposed parents, compute the order before publishing a definition. */
+  precedence(name: Word, parents?: Word[]): readonly Word[] {
+    if (parents) return this.linearize(name, parents);
     const known = this.orders.get(name);
     if (known) return known;
     const order = this.linearize(name, this.parents.get(name) ?? []);

@@ -26,6 +26,18 @@ type Definition = {
 };
 const definition = (): Definition => ({ slots: new Map(), defaults: new Map(), access: new Map() });
 
+function fields(lineage: Definition[]) {
+  const slots = new Map<Word, Slot[]>();
+  for (const d of lineage) {
+    for (const slot of d.slots.values()) {
+      const declarations = slots.get(slot.name) ?? [];
+      declarations.push(slot);
+      slots.set(slot.name, declarations);
+    }
+  }
+  return slots;
+}
+
 const standardSlots: [string, string[]][] = [
   ['SIMPLE-CONDITION', ['FORMAT-CONTROL', 'FORMAT-ARGUMENTS']],
   ['TYPE-ERROR', ['DATUM', 'EXPECTED-TYPE']],
@@ -160,9 +172,10 @@ export class ConditionClasses {
     }
   }
 
-  private lineage(name: Word) {
+  private lineage(name: Word, parents?: Word[]) {
     const result: Definition[] = [];
-    for (const type of this.world.types.precedence(name)) {
+    for (const type of this.world.types.precedence(name, parents)) {
+      if (parents && type === name) continue; // exclude the definition being replaced
       const d = this.definitions.get(type);
       if (d) result.push(d);
     }
@@ -233,9 +246,17 @@ export class ConditionClasses {
       } else fault('unknown condition option ' + op);
     }
     return h.scope(keep => {
+      // A redeclared shared slot has fresh storage but can inherit its
+      // initializer. Evaluate once, in the definition's dynamic environment.
+      const effective = fields([d, ...this.lineage(name, parents)]);
       for (const slot of d.slots.values()) {
-        if (slot.shared && slot.init !== undefined)
-          slot.shared.value = keep(this.machine.call(slot.init, [])[0] ?? w.nil);
+        if (!slot.shared) continue;
+        const declarations = effective.get(slot.name)!;
+        const init = declarations.find(decl => decl.init !== undefined)?.init;
+        if (init === undefined) continue;
+        const value = keep(this.machine.call(init, [])[0] ?? w.nil);
+        for (const decl of declarations) this.check(decl, value);
+        slot.shared.value = value;
       }
       w.types.define(name, parents);
       this.register(name, d);
@@ -328,16 +349,8 @@ export class ConditionClasses {
       keep(spec);
       for (const arg of initargs) keep(arg);
       const name = this.className(spec), lineage = this.lineage(name);
-      const fields = new Map<Word, Slot[]>();
-      const keys: Word[] = [];
-      for (const d of lineage) {
-        for (const slot of d.slots.values()) {
-          const declarations = fields.get(slot.name) ?? [];
-          declarations.push(slot);
-          fields.set(slot.name, declarations);
-          keys.push(...slot.keys);
-        }
-      }
+      const effective = fields(lineage);
+      const keys = [...effective.values()].flatMap(declarations => declarations.flatMap(d => d.keys));
       const supplied = parseKeywords(w, initargs, 0, keys);
       const evaluate = (fn: Word) => keep(this.machine.call(fn, [])[0] ?? w.nil);
       for (const d of lineage)
@@ -345,7 +358,7 @@ export class ConditionClasses {
           if (!supplied.has(arg)) supplied.set(arg, evaluate(init));
 
       const data = [name];
-      for (const [key, declarations] of fields) {
+      for (const [key, declarations] of effective) {
         const actual = declarations[0];
         let value: Word | undefined;
         for (const [arg, x] of supplied)

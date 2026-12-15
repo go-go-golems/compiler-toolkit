@@ -34,6 +34,7 @@ test('TYPEP primitives recognize intersections, exact interval endpoints and typ
   for (const [source, expected] of [
     ['nil (and symbol boolean list atom null)', true],
     ['-129 (signed-byte 8)', false], ['-128 (signed-byte 8)', true],
+    ['255 (unsigned-byte 8)', true], ['256 (unsigned-byte 8)', false],
     ['1/10 (real 0 (0.1d0))', true], ['1/10 (real 0 (1/10))', false],
     ['3 (and integer (not (member 0 2)) (or cons (eql 3)))', true],
     ['#C(2.0 3.0) (complex single-float)', true],
@@ -260,5 +261,25 @@ test('inherited default initargs, repeated keys and a lexical report function us
       (values (princ-to-string (make-condition 'child))
               (princ-to-string (make-condition 'child :a 5 :a 6 :b 7))
               *calls*)`), ['"CHILD/1"', '"5/7"', '1']);
+  } finally { s.close(); }
+});
+
+test('redeclaring shared allocation inherits an initializer without sharing the parent cell', () => {
+  const s = new Session(stress());
+  try {
+    s.evaluate(`
+      (defparameter *ticks* 0)
+      (define-condition counted ()
+        ((x :allocation :class :initform (incf *ticks*) :type integer :accessor tick)))
+      (define-condition subclass (counted) ((x :allocation :class)))
+      (define-condition inherits (subclass) ())`);
+    assert.deepEqual(show(s, `
+      (values (tick (make-condition 'counted))
+              (tick (make-condition 'subclass))
+              (tick (make-condition 'inherits))
+              *ticks*)`), ['1', '2', '2', '2']);
+    assert.deepEqual(show(s, `
+      (setf (tick (make-condition 'inherits)) 99)
+      (values (tick (make-condition 'counted)) (tick (make-condition 'subclass)))`), ['1', '99']);
   } finally { s.close(); }
 });

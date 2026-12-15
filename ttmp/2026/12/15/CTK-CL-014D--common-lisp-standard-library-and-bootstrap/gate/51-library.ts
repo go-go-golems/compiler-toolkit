@@ -27,6 +27,14 @@ export default (g: GateConfig) => {
     inputs: { paths: [ticket + '/scripts/03-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['cl/library-roles', 'cl/module-probe', 'cl/load-time'], when: 'reached', strength: 'required',
+  g.suite({
+    name: 'cl/library', what: 'Prepare and link the standard library in independent sessions',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/04-start.mjs'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/04-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['cl/library-roles', 'cl/module-probe', 'cl/load-time', 'cl/library'], when: 'reached', strength: 'required',
     why: 'Exercise the CTK-CL-014D semantic boundary' });
 };

@@ -100,14 +100,16 @@ test('pool collection and explicit session closure release exactly the native re
     return { ...web(program, arity), close: () => { closed.push(id); } };
   }));
   const h = s.world.heap;
+  h.collect();
+  const library = s.describe().programs;
   try {
     s.evaluate("(defun f (x) (+ x 1)) (defparameter *saved* #'f) (defun f (x) (* x x))");
     h.collect();
-    assert.equal(s.describe().programs, 2);
+    assert.equal(s.describe().programs - library, 2);
     assert.deepEqual(closed, []);
     s.evaluate('(setq *saved* nil)');
     h.collect();
-    assert.equal(s.describe().programs, 1);
+    assert.equal(s.describe().programs - library, 1);
     assert.deepEqual(closed, [0]);
     s.evaluate('(list 9)');
   } finally {

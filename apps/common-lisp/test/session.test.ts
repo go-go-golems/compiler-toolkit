@@ -137,16 +137,18 @@ test('abrupt primitive errors run cleanups and report a source offset', () => {
 
 test('metadata follows a live literal vector through collection and release', () => {
   const { s, run, heap } = fixture();
+  heap.collect();
+  const library = s.describe().programs;
   const saved = s.world.retain(s.evaluate('(lambda () (list "old"))')[0]);
   run('(values)');
   heap.collect();
-  assert.equal(s.describe().programs, 1);
+  assert.equal(s.describe().programs - library, 1);
   s.world.symbol(s.world.intern('EXTERNAL')).function.set(saved.get());
   saved.release();
   assert.deepEqual(run('(external)'), ['("old")']);
   s.world.symbol(s.world.intern('EXTERNAL')).function.clear();
   heap.collect();
-  assert.equal(s.describe().programs, 0);
+  assert.equal(s.describe().programs, library);
   heap.verify();
 });
 

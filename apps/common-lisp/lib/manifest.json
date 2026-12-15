@@ -1,0 +1,5 @@
+[
+  {"name": "package", "requires": [], "functions": [], "macros": []},
+  {"name": "lists", "requires": ["package"], "functions": ["LAST", "BUTLAST", "NBUTLAST", "TAILP", "LDIFF", "REVAPPEND", "NRECONC", "COPY-ALIST", "PAIRLIS"], "macros": []},
+  {"name": "trees", "requires": ["package"], "functions": ["SUBST", "SUBST-IF", "SUBST-IF-NOT", "NSUBST", "NSUBST-IF", "NSUBST-IF-NOT", "SUBLIS", "NSUBLIS"], "macros": []}
+]

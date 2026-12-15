@@ -2,6 +2,7 @@ import { Documented } from '@go-go-golems/compiler-toolkit';
 import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
 import { Streams, type Sink, type Source } from './streams.ts';
+import { installStructures } from './structures.ts';
 import { installStreamOperations } from './stream-ops.ts';
 import { installStreamMacros } from './stream-macros.ts';
 import { Paths, type FileSystem } from './files.ts';
@@ -18,11 +19,13 @@ import { Syntax } from './syntax.ts';
 import { relocate, UnitBuilder } from './unit.ts';
 import type { CompiledFile } from './unit.ts';
 import { World } from './world.ts';
+import { describeLibrary, prepareLibrary } from './library.ts';
+import { sources } from './library-sources.ts';
 
 type FileMode = { builder: UnitBuilder; alsoNow: boolean };
 
 /** One synchronous evaluator. Results are borrowed until the next submission. */
-export class Session extends Documented {
+export class KernelSession extends Documented {
   readonly world: World;
   private readonly machine: Machine;
   private readonly macros: MacroRuntime;
@@ -43,6 +46,7 @@ export class Session extends Documented {
     this.streams = new Streams(world, this.machine);
     installStreamOperations(this.streams);
     installStreamMacros(this.macros);
+    installStructures(this.machine, this.macros);
     this.reading = new Reading(world, this.machine, this.streams);
     this.paths = new Paths(world, this.machine, this.streams);
     this.conditions = new Conditions(world, this.machine, this.macros, source => {
@@ -217,5 +221,33 @@ export class Session extends Documented {
       });
       return this.result.slice();
     }));
+  }
+}
+
+let prepared: ReturnType<typeof prepareLibrary> | undefined;
+
+function standardLibrary() {
+  if (!prepared) {
+    const compiler = new KernelSession();
+    try { prepared = prepareLibrary(compiler, sources); }
+    finally { compiler.close(); }
+  }
+  return prepared;
+}
+
+/** Prepare source once. Every target owns its functions, cells and literals. */
+export class Session extends KernelSession {
+  constructor(world = new World()) {
+    super(world);
+    try {
+      for (const { unit } of standardLibrary()) this.load(unit);
+    } catch (error) {
+      this.close();
+      throw error;
+    }
+  }
+
+  override describe() {
+    return { ...super.describe(), library: describeLibrary(standardLibrary()) };
   }
 }

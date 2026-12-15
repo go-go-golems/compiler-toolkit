@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree 7b5ea67e8d861377 (HEAD 96eda10 + changes): 5 demands, 5 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 7b5ea67e8d861377 in 4.1 s
+uu: copied tree 7b5ea67e8d861377 in 7.0 s
+submitted r7068: checkpoint ctk/common-lisp-world: 186 items, expected under a minute (measured times)
+  listed 2 of 2 suites' items on uu in 0.3 s
+PASS  checkpoint ctk/common-lisp-world (r7068) on tree 7b5ea67e8d861377 after 0:27: 186 items, 169 run, 0 shared, 17 already proven
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 10d3668b4b8b16f9)
+pass  test/apps/common-lisp @x64           uu        checks-off 440, checks-on 440
+pass  test/apps/common-lisp @arm64         bling     checks-on 440, checks-off 440
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1

@@ -93,6 +93,34 @@ The results are `2`, `4`, `30`, `90`, `2` and `3`. AREF and CHAR see capacity. E
 - [Compiled literals](src/world/unit.ts) retain inactive slots and backing relationships across loading. Printed forms show visible data. Use the compiled file API to preserve shared storage.
 - The [reference review](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md) records 3,679 matches with 98 earlier identities. The reviewed union reached **5,756 distinct matches out of 21,829 registrations**. Three selected forms still require pathname syntax. The [implementation guide](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/design-doc/01-sharing-array-storage-across-displaced-views-and-sequence-operations.md) explains the covered domain, helper specializations, timings and reproduction commands.
 
+## Packages, type predicates and hash tables
+
+Run these forms in order. The first two establish the package for reading the type name and function. Loading a compiled file establishes the package before relocating the units that use its symbols.
+
+```lisp
+(defpackage "MEASURES" (:use "COMMON-LISP") (:export "LOOKUP"))
+(in-package "MEASURES")
+(deftype positive-sample () '(integer 1 *))
+(defun lookup ()
+  (let ((tab (make-hash-table :test 'equalp)))
+    (setf (gethash (list 'sample 1) tab) nil)
+    (multiple-value-bind (v present)
+        (gethash (list 'sample 1.0d0) tab :missing)
+      (values v present (typep tab 'hash-table)
+              (eq 'sample (intern "SAMPLE"))))))
+(in-package "COMMON-LISP-USER")
+(measures:lookup)
+(let ((*package* (find-package "MEASURES"))) (measures:lookup))
+(typep 1 'measures::positive-sample)
+```
+
+The two calls return `NIL T T NIL` and `NIL T T T`. The last form returns `T`. GETHASH distinguishes a stored NIL from a missing key with its second value. The reader resolved the quoted symbol when it read the function. INTERN consults the current dynamic package each time the function runs.
+
+- [Packages](src/world/packages.ts) share symbol identity with the reader, printer and file loader. Host callbacks passed to `Reader.bindings` must resolve the variable requested. The reader asks separately for the package, readtable and default float format.
+- [Hash tables](src/world/hash-tables.ts) support EQ, EQL, EQUAL and EQUALP. Keep keys stable under the chosen test. Tables retain entries strongly. The [hash implementation](src/world/hashing.ts) permits collisions, including a common result for cyclic structures.
+- [Types](src/world/types.ts) include expanded DEFTYPE definitions, compound specifiers, numeric ranges and array shapes. SUBTYPEP returns a decision and a certainty flag. `NIL NIL` means the [proof](src/world/type-proof.ts) was inconclusive. SATISFIES executes a predicate during membership testing.
+- [The reference audit](../../ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/reference/01-auditing-symbol-package-hash-and-type-observations.md) records 1,947 paired observations and seven checked against the archive alone. Through this stage the distinct SBCL comparison includes **7,652 of 21,829 registrations**. Of the selected cases, 978 check standard symbol visibility and properties. The count does not measure library completeness. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/design-doc/01-implementing-package-identity-hashing-and-type-relations.md) for examples, test scopes and the hash-table sizing experiment.
+
 ## Recovering before unwind
 
 A condition carries data. A handler runs while the signaling function's dynamic

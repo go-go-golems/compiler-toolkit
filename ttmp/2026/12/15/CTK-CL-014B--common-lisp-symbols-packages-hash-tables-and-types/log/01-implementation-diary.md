@@ -257,3 +257,57 @@ bash ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-t
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7033 cl/ansi-identity@x64 | grep -E '^(SUMMARY |REFERENCE |CONTROL |CHAPTER |UNAVAILABLE)'
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7033 cl/ansi-identity@x64 | sed 's/^    | //' | grep -E '^(SUMMARY |REFERENCE |CONTROL |CHAPTER |UNAVAILABLE)'
 ```
+
+## Step 5 — Correct the dynamic reader fixture and publish the evidence
+
+The operational boundary for this ticket is the complete application, Workbench and replay of all selected earlier bodies. I completed the checkpoint, revised the intern guide, refreshed the application README, uploaded the results and published the project report.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Commit `96eda10` made the numeric reader fixture resolve the particular special variable requested. I included that test file in the ticket’s integration request. Commit `e4fa969` records the full review ledgers. The separate timing work is in `fead6c2` and `723a8be`. The vault article is `Projects/2026/12/15/PROJECT REPORT - CTK-CL-014B - Symbol identity hash tables and proofs of type inclusion in Common Lisp.md` in `cf3f2ee` on origin/main.
+
+### Why
+
+A test callback returning a floating-format symbol for every lookup became incorrect once the reader could request a package or readtable. The right fix is in the caller. The reader should keep honoring all three bindings.
+
+### What worked
+
+`ab9f46-j3` passed 58 integration cases. `r7068` on `7b5ea67e8d861377` passed 186 items, 169 run and 17 already proved. Both modes passed 440 Common Lisp tests on each architecture and 56 Workbench tests on x86-64. The reference replay and timing also passed. Remarquee reported `OK: uploaded CTK-CL-014B Packages, hash tables and type proof - implementation and results.pdf -> /ai/2026/12/15/Compiler-Toolkit/Common-Lisp`. The vault push reported `95e45ac..cf3f2ee  main -> main`.
+
+### What didn't work
+
+Initial checkpoint `r7062` on `94465da5bfd0ee64` reported `checks-off/test/arithmetic.test.ts: fail: decimal literals round once at destination precision and observe active reader bindings: <string>:0: expected a readtable`. Both hosts failed one item in each mode. A narrow filter for assertion text in the raw command log returned no lines. I captured the exact errors in `sources/40-checkpoint-failure.txt` from the request summary instead.
+
+### What I learned
+
+A callback used to control one dynamic variable needs a name-sensitive fallback. The benchmark also shows a direct allocation saving can accompany overlapping wall-clock ranges.
+
+### What was tricky to build
+
+The listener for the earlier dashboard request remains loopback-only on port 8731. The same verified Tailscale route supports the remote gates. I checked HTTP 200 and two live hosts while reviewing evidence. No changes to Gate or persistent host settings were necessary for this ticket.
+
+### What warrants a second pair of eyes
+
+Three topics remain explicit limitations. A coarse hash for cyclic structures permits long chains. An undecidable condition choice does not trigger speculative retries through all constructors. Most standard-name archive checks exercise the package and plist, with a specialized auxiliary iteration.
+
+### What should be done in the future
+
+Use the completed type and table identities for streams and pathnames, then remove the auxiliary LOOP lowering during the source library work.
+
+### Code review instructions
+
+Read the reference document for the selected identities and first dependencies. Use the four implementation diaries for the individual changes and the scripts for reproduction. Check both the on-host summaries and the full application verdict.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base df8f90a --no-supersede
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7062 test/apps/common-lisp@x64 | sed 's/^    | //' | grep -A36 '✖\|not ok\|AssertionError'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/67-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/identity-integration,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-integration.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base df8f90a --no-supersede
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/design-doc/01-implementing-package-identity-hashing-and-type-relations.md --name "CTK-CL-014B Packages, hash tables and type proof - implementation and results" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```

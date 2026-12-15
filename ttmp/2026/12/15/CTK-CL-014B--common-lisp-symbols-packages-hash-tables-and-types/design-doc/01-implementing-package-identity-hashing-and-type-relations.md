@@ -26,21 +26,35 @@ RelatedFiles:
     - Path: apps/common-lisp/src/world/unit.ts
       Note: Late symbolic relocation in a fresh world.
     - Path: apps/common-lisp/src/world/world.ts
-      Note: Symbol cells, use graph, package registry and identities.
+      Note: |-
+        Symbol cells, use graph, package registry and identities.
+        Namespace and symbol ownership
     - Path: repo://apps/common-lisp/src/world/array-text.ts
       Note: Logical string bounds under displacement.
     - Path: repo://apps/common-lisp/src/world/condition-classes.ts
       Note: Existing type procedure registration and condition slots.
     - Path: repo://apps/common-lisp/src/world/equality.ts
       Note: One worklist for structural comparison and lookup.
+    - Path: repo://apps/common-lisp/src/world/hash-tables.ts
+      Note: Strong storage and mutation
     - Path: repo://apps/common-lisp/src/world/heap.ts
       Note: Traced slots and retirement of host metadata.
     - Path: repo://apps/common-lisp/src/world/readtable.ts
       Note: Host syntax and copy semantics.
+    - Path: repo://apps/common-lisp/src/world/readtables.ts
+      Note: Live table associations
+    - Path: repo://apps/common-lisp/src/world/selection.ts
+      Note: Shared comparison and projection
+    - Path: repo://apps/common-lisp/src/world/type-proof.ts
+      Note: Three-way proof and witness restriction
     - Path: repo://apps/common-lisp/src/world/types.ts
       Note: Classifiers, normalized arrays, intervals and type membership.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/reference/01-auditing-symbol-package-hash-and-type-observations.md
+      Note: Source provenance and observed counts
     - Path: repo://ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/01-reference.mjs
       Note: Twelve SBCL observations before implementation.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/05-replay.sh
+      Note: Cross-host reproduction
 ExternalSources:
     - https://www.lispworks.com/documentation/HyperSpec/Body/m_defpkg.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/m_in_pkg.htm
@@ -371,6 +385,46 @@ The first SBCL probe sorted a union directly and then reused the input lists. Wi
 The archive contains 2,429 registrations in these four chapters. A name check alone cannot prove its environment is available. The TAC-3 tests require the preceding class definitions even when a particular false subtype judgement happens to match. Leave the entire family in the CLOS ledger until the classes can be installed. Eight of those seventeen names would otherwise earn credit accidentally.
 
 A failed reference is independent of a VM result. The registration program now reports the upstream expected values with the exception text in review mode. Only identities explicitly examined in the ticket may use that route, and they remain outside the SBCL intersection. Test exposed properties in the symbol checker with both a fresh indicator and two standard-package indicators to show the checker can fail. This control guards every name tested through that helper.
+
+## As built and checked
+
+Run the examples with `Session.evaluate` or the REPL. For the file example compile all its top-level forms in one source session, close the source session and call `target.load(unit)` in a fresh session. The implementation uses the following concrete API surfaces in `apps/common-lisp/src/world`.
+
+| API | Ownership and result |
+|---|---|
+| `World.packageWord(p)` and `World.packageObject(x)` | The world retains the handle of a live package. Unregistering a package drops its names. Any surviving Lisp reference still denotes a package object. |
+| `LispPackage.useAll`, `importAll`, `exportAll` | Batch checks use the same present and inherited graph as the reader. A conflict callback chooses the identity to shadow after a continuable package error. |
+| `Machine.withBinding`, `Reader.bindings`, `Printer.bindings` | Supply the value of the specific special variable requested. The reader can query the package, readtable and floating format independently. File processing binds package and readtable across successive machine entries. |
+| `Readtables.current` and `replace` in `readtables.ts` | Readtable handles have world-local associations. Copying into a specified destination preserves that destination's identity. |
+| `installTables` and `tableStats` in `hash-tables.ts` | A heap record refers to a bucket vector. Chain nodes retain key, value, successor and hash. Statistics count occupied buckets and maximum chain length outside timed observation. |
+| `hashCode`, `equivalent`, `tableTest` | The test selected when constructing the table governs both hashing and final comparison. A collision can increase search cost. Exact comparison decides the hit. |
+| `world.types.expanded`, `matches`, `subtype` | Run user-defined type expanders inside a temporary root scope. Normalize the result and use either object membership or a proof of containment. |
+| `type-proof.ts` and `type-ranges.ts` | The proof returns yes, no or unknown. The numeric representation keeps disjoint bands and exact endpoints. A proof does not execute user SATISFIES code. |
+| `Syntax.iterator` | The package and table macros both expand a local function-like macro over a fresh lexical cursor. The cursor is a traced Lisp value. |
+
+Package traversal captures a finite snapshot of accessible identities. Registered user packages remain mutable. The Lisp namespace-changing operations check reserved packages. CTK has no general package-lock extension. Existing host code can deliberately replace function definitions, including definitions used to test optimized calls. A reader binding that always returns SHORT-FLOAT would now supply that symbol for the readtable too. `test/arithmetic.test.ts` illustrates a name-sensitive lookup with fallback to the actual symbol cell.
+
+### Counters and observations
+
+- `test/packages.test.ts` exercises 96 operation orderings. The hash table model compares 1,444 ordered key and test combinations. A threshold rounded to zero once triggered growth each time the empty table received a key. The current reserve operation handles that case without a resize loop.
+- The type matrix covers 14,161 ordered pairs. The 10,404 mandatory decisions were definite. The witness and transitivity checks provide additional invariants. The focused probes retain two SBCL differences. One compares a binary64 value to the exact rational 1/10 at a boundary. The other constructs a condition using a compound type with a user predicate. CTK initializes an undecidable candidate once and tests the real object. SBCL accepted the membership query on the object and rejected the direct compound constructor. See the type diary for the complete forms.
+- A set of 21 Lisp observations agrees after both interactive definition and fresh-world loading under collection stress. The focused suite includes 58 tests after adding the decimal-reader regression. The complete application ran 440 tests in each mode on both native architectures. The workbench ran 56 in each mode on x86-64. Checkpoint `r7068` passed all 186 items. Of those, 169 ran in that request and 17 already had evidence.
+- The [reference ledger](../reference/01-auditing-symbol-package-hash-and-type-observations.md) describes 1,954 selected cases from 2,429 registrations. Of these, 1,947 match SBCL and seven match the original declared result alone. After removing 51 overlaps the cumulative SBCL comparison covers 7,652 distinct registrations. Of the new chapter checks, 978 concern standard symbol visibility and property indicators. This count measures exercised registrations, not callable library functions.
+
+### Sizing experiment
+
+Gate timing request `r7031` used one timing CPU on uu. The experiment constructs each table, inserts, observes, updates and removes the same 978 keys. EQ and EQL use standard symbol identities. EQUAL and EQUALP use separately allocated string probes. The supplied size equals the number of keys. Warm-up precedes paired forward and reverse runs to reduce order effects. All 32 measured runs produced checksum 1,911,990. The table below gives median elapsed milliseconds for the complete lifecycle, with four observations per cell.
+
+| Test | Default | Sized | Ranges overlap |
+|---|---:|---:|---|
+| EQ | 11.136 | 10.964 | yes |
+| EQL | 12.344 | 12.040 | yes |
+| EQUAL | 42.720 | 40.905 | yes |
+| EQUALP | 69.576 | 68.719 | yes |
+
+Pre-sizing replaces ten growth operations with one initial allocation. The number of Lisp heap allocations fell from 992 to 982. Maximum chain length remained five. No collection took place during these measurements. The comparison supports a statement about allocations. It provides insufficient evidence of a wall-time advantage. Keep the small default, supply an explicit hint for known populations and measure workload-specific behavior before changing the growth algorithm.
+
+The [full replay](../scripts/05-replay.sh), [raw timing observations](../sources/03-hash-lifecycle.csv) and [phase-by-phase diary](../log/01-implementation-diary.md) are part of the same ticket. Re-run the cumulative request before changing the shared observer. The reference runner preserves the difference between a missing comparison and a measured disagreement.
 
 ## Later
 

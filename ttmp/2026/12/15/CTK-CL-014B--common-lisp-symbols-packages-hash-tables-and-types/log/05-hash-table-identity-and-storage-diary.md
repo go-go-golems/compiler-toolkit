@@ -8,12 +8,24 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/equality.ts
+      Note: Paired structural worklist and rollback on a candidate mismatch.
+    - Path: repo://apps/common-lisp/src/world/hash-tables.ts
+      Note: Lisp operators, resizing, iteration and observations.
+    - Path: repo://apps/common-lisp/src/world/hashing.ts
+      Note: Key-specific ordered hashing and portable SXHASH.
+    - Path: repo://apps/common-lisp/src/world/table-storage.ts
+      Note: Traced slots, lookup and iterator traversal.
+    - Path: repo://apps/common-lisp/test/hash-tables.test.ts
+      Note: Stress, compiled file, key laws, distribution and generated trace tests.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/20-hash.mjs
+      Note: Focused SBCL comparison and both check modes.
 ExternalSources: []
-Summary: "Traced hash tables, cyclic comparison and portable structural hashes."
+Summary: Traced hash tables, cyclic comparison and portable structural hashes.
 LastUpdated: 2026-12-15T13:15:57.737293238-05:00
-WhatFor: "Review equality, tracing, rehashing, iteration and distribution."
-WhenToUse: "Implementing or verifying CTK-CL-014B hash tables."
+WhatFor: Review equality, tracing, rehashing, iteration and distribution.
+WhenToUse: Implementing or verifying CTK-CL-014B hash tables.
 ---
 
 # Hash table identity and storage diary
@@ -158,3 +170,69 @@ Repeat the commands in Step 1. Inspect hash-tables.test.ts alongside each branch
 ### Technical details
 
 A binary DAG with 64 levels has more occurrences in its unfolded tree than a 64-bit counter represents. The 65,536-cell list exercises deep traversal independently. Neither case requires a recursive host call per pair.
+
+## Step 3 — Compare generated operations and close the empty-table growth case
+
+The two check modes passed the first stress set. A second review uncovered an interaction between deletion and a zero threshold. I added a regression, corrected the decision at the point of capacity reservation and verified the new rule with the same growth options.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Close the key-equivalence and growth cases in the reviewed guide. Give independent evidence for cross-world and callback behavior.
+
+**Inferred user intent** Provide a reproducible basis for shipping and later tuning this runtime component.
+
+**Commit (code)** 2b3e03b — Check table lifetimes and collisions and align empty NIL strings with EQUAL.
+
+**Commit (code)** 499685e — Bound hash table churn and verify growth domains, loaded literals and operation traces.
+
+### What I did
+
+- Constructed 19 representatives covering repeated names, NIL, exact numeric aliases, signed zero, float formats, case changes, active bit contents and conses. Drove an association list and actual tables through all 19 × 19 ordered pairs under each of the four tests. Compared returned words, counts, removal success, presence flags and contents after collection.
+- Used the 978 standard names to label a chain of nested table keys. The matching cases project the innermost integer and single float to the same number. Changing the innermost key alone causes a mismatch.
+- Added a compiled-file case with interned and uninterned names, literal strings, conses, a ratio and a bit vector. Compared the SXHASH packets after two instantiations with different symbol histories.
+- Replaced the generic REAL expected type for malformed growth parameters with the correct union of integer and float intervals. Used a closed real interval for the threshold. Exercised the actual expected type with TYPEP inside a handler, including valid and invalid endpoints.
+- Added an empty-table guard before the threshold crossing calculation. Added the test file explicitly to Gate's fingerprint inputs.
+
+### Why
+
+The association list selects a key by linear comparison and never sees the hash function. This detects inconsistent hashes for equivalent values, along with incorrect linking, removal, replacement and count updates. It shares the production equality predicate, so the SBCL packets and typed cross-product tests remain necessary independent checks of the predicate itself.
+
+### What worked
+
+| Evidence | Tree | Observations |
+|---|---|---|
+| [Model](../sources/20-model.txt) and [job](../sources/20-model-log.txt) | 8f5091eabb492106 | Both modes passed 13 focused tests, including generated traces and condition fields |
+| [Churn](../sources/20-churn.txt) and [job](../sources/20-churn-log.txt) | 3a579171eef8662e | The repeated empty-table regression passed in both modes |
+| [Loaded file](../sources/20-load.txt) and [job](../sources/20-load-log.txt) | 38a37db90db65602 | 13 passes and zero failures per mode, ten SBCL comparisons, matching SXHASH after independent loads |
+
+All three narrowed local Gate requests passed typecheck/apps/common-lisp and cl/hash-tables. The latter suite requires SBCL. The coordinator owns the archive run and combined checkpoint.
+
+### What didn't work
+
+The Step 1 occupancy rule considered a zero threshold crossed on the first insertion. Repeating insertion and removal restored count zero but preserved the larger bucket vector. With a factor of two, k empty-to-one transitions could therefore allocate 2^k buckets. I found this by following the count through the code after the model run. I did not execute a runaway allocation. No command failed during this step.
+
+### What I learned
+
+An empty table already has at least one bucket. The revised rule consumes that capacity directly. If the threshold scaled to the bucket count rounds down to zero, growth waits until full capacity. This supersedes the rule in Step 1.
+
+### What was tricky to build
+
+A type-error expected type must reject its datum. A check against REAL alone admitted 1.0 as a multiplicative growth factor and 2 as a threshold. The new test evaluates the condition payload in the runtime rather than inspecting its printed syntax. Constructing nested type lists requires immediate rooting of each child across subsequent allocations.
+
+### What warrants a second pair of eyes
+
+The bucket mixer is deterministic. All structural cycles deliberately collide, and EQUALP keys that are themselves tables use only test and count. Pathological families can reduce lookups to linear scans. This ticket addresses synchronous, trusted Lisp programs and implements strong tables. Mutating key structure relevant to the chosen equality while stored remains outside that domain.
+
+### What should be done in the future
+
+Revisit the conservative table hash if application traces show many tables with identical sizes and tests as EQUALP keys. Additional object kinds with structural equality must define the corresponding stable hash inputs. Weak ownership would require a collector protocol for weak references.
+
+### Code review instructions
+
+Use the Step 1 commands with only the 65-hash ticket link. Read the two growth paths in reserve, then the zero-threshold regression in hash-tables.test.ts. Compare Step 2's bucket observations to the final log. The generated trace test and nested probe test are adjacent near the end of the file. Verify the compiled literal case before changing the representation of symbols or vectors.
+
+### Technical details
+
+The generated trace covers 1,444 ordered pair and test combinations. The deep probe has a successful path and a late failure path over structures of equal count and test. The key checkpoint can therefore accumulate tentative comparisons and roll them back in one iterative traversal. Test logs retain the test runner's automatic durations. No workstation timing benchmark was requested or interpreted.

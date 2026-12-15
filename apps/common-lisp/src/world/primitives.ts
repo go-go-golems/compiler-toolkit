@@ -1,6 +1,8 @@
 import { fault, typeFault } from './faults.ts';
 import { NIL } from '../atoms.ts';
 import { selector } from '../lists.ts';
+import { installIntegers, integerValue } from './integers.ts';
+import { gcd } from './real.ts';
 import { installStrings, upcase } from './strings.ts';
 import { standardNames } from './names.ts';
 import type { Heap, Word, WordKind } from './heap.ts';
@@ -143,11 +145,6 @@ function equal(h: Heap, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, b: Word)
   return true;
 }
 
-function gcd(a: bigint, b: bigint): bigint {
-  while (b) [a, b] = [b, a % b];
-  return abs(a);
-}
-
 function exact(h: Heap, w: Word): Rational {
   const kind = h.kind(w);
   if (integer(kind)) return [h.integerValue(w), 1n];
@@ -215,10 +212,6 @@ export function primitives(world: World, extend?: (registration: Registration) =
     if (!rational(h.kind(w))) typeFault(world, w, 'RATIONAL', 'expected an exact rational');
     return exact(h, w);
   };
-  const int = (w: Word) => {
-    if (!integer(h.kind(w))) typeFault(world, w, 'INTEGER', 'expected an integer');
-    return h.integerValue(w);
-  };
   const encode = ([n, d]: Rational) => d === 1n ? h.integer(n) : h.ratio(n, d);
 
   for (const op of ['+', '-', '*', '/']) {
@@ -269,18 +262,9 @@ export function primitives(world: World, extend?: (registration: Registration) =
   }
   one('NUMERATOR', 1, ([x]) => h.integer(number(x)[0]));
   one('DENOMINATOR', 1, ([x]) => h.integer(number(x)[1]));
-  one('GCD', [0], args => h.integer(args.map(int).reduce(gcd, 0n)));
-  one('LCM', [0], args => h.integer(args.map(int).reduce((a, b) => a && b ? abs(a / gcd(a, b) * b) : 0n, 1n)));
-  one('ASH', 2, ([x, n]) => h.integer(int(x) << int(n)));
-  one('LOGNOT', 1, ([x]) => h.integer(~int(x)));
-  one('LOGAND', [0], args => h.integer(args.map(int).reduce((a, b) => a & b, -1n)));
-  one('LOGIOR', [0], args => h.integer(args.map(int).reduce((a, b) => a | b, 0n)));
-  one('LOGXOR', [0], args => h.integer(args.map(int).reduce((a, b) => a ^ b, 0n)));
   test('ZEROP', 1, ([x]) => number(x)[0] === 0n);
   test('PLUSP', 1, ([x]) => number(x)[0] > 0n);
   test('MINUSP', 1, ([x]) => number(x)[0] < 0n);
-  test('ODDP', 1, ([x]) => (int(x) & 1n) === 1n);
-  test('EVENP', 1, ([x]) => (int(x) & 1n) === 0n);
 
   one('IDENTITY', 1, ([x]) => x);
   define('VALUES', [0], args => args.slice());
@@ -364,7 +348,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
     return h.integer(BigInt(cells.length));
   });
   function nonnegative(w: Word): bigint {
-    const n = int(w);
+    const n = integerValue(world, w);
     if (n < 0n) typeFault(world, w, 'UNSIGNED-BYTE', 'expected a nonnegative index');
     return n;
   }
@@ -449,6 +433,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
   }
   const registration = { define, one, test, text };
   installStrings(world, registration);
+  installIntegers(world, registration);
   extend?.(registration);
   one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(h.text(x)));
   for (const op of ['INTERN', 'FIND-SYMBOL']) define(op, [1, 2], ([x, pkg]) => {

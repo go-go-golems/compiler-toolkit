@@ -36,7 +36,6 @@ function resolve(world: World, syntax: Form, { expansion, env, examined }: Expan
   const bindings: Binding[] = [];
   const lambdas: Lambda[] = [];
   const cl = world.package('COMMON-LISP');
-  const keywords = world.package('KEYWORD');
   const readerSyntax = world.package('CTK');
   const isSymbol = (f: Form) => heap.kind(f.value) === 'symbol';
   function standard(f: Form): string | undefined {
@@ -48,12 +47,9 @@ function resolve(world: World, syntax: Form, { expansion, env, examined }: Expan
     if (!isSymbol(f)) fail(f, 'expected a symbol');
     return f.value;
   }
-  function constant(name: Word) {
-    return name === nil || name === world.t || world.symbol(name).home === keywords;
-  }
   function variable(f: Form) {
     const name = symbol(f);
-    if (constant(name)) fail(f, 'expected a variable');
+    if (world.symbol(name).value.constant) fail(f, 'expected a variable');
     return name;
   }
   function list(f: Form): Forms {
@@ -267,7 +263,10 @@ function resolve(world: World, syntax: Form, { expansion, env, examined }: Expan
   function expression(input: Form, s: Scope, context: Context): Expr {
     const f = examined && input === syntax ? input : expansion.head(input, s.env);
     const base = at(f, context);
-    if (isSymbol(f)) return constant(f.value) ? literal(f, context, f.value) : read(f, s, context);
+    if (isSymbol(f)) {
+      const cell = world.symbol(f.value).value;
+      return cell.constant ? literal(f, context, cell.get()) : read(f, s, context);
+    }
     if (heap.kind(f.value) !== 'pair') return literal(f, context, f.value);
     const [head, ...args] = list(f);
     const op = standard(head);

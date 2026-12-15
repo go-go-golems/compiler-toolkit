@@ -16,6 +16,10 @@ const graphic = (c: string) => ' ' <= c && c <= '~';
 export const upcase = (c: string) => lower(c) ? c.toUpperCase() : c;
 const downcase = (c: string) => upper(c) ? c.toLowerCase() : c;
 const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export function digitWeight(c: string, base: number) {
+  const weight = digits.indexOf(upcase(c));
+  return weight < base ? weight : -1;
+}
 const names = new Map(Array.from(characterNames, ([name, c]) => [name.toUpperCase(), c]));
 names.set('LINEFEED', '\n');
 
@@ -83,9 +87,8 @@ export function installStrings(world: World, { one, test, text }: Registration):
     return n >= 0 && n < limit ? h.character(digits[n]) : nil;
   });
   one('DIGIT-CHAR-P', [1, 2], ([x, base]) => {
-    const n = digits.indexOf(upcase(char(x)));
-    const limit = radix(base);
-    return n >= 0 && n < limit ? h.integer(BigInt(n)) : nil;
+    const n = digitWeight(char(x), radix(base));
+    return n >= 0 ? h.integer(BigInt(n)) : nil;
   });
 
   function position(x: Word, index: Word) {

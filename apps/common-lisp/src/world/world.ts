@@ -1,6 +1,7 @@
 import { Collection, Documented } from '@go-go-golems/compiler-toolkit';
 import { Heap } from './heap.ts';
 import type { Word } from './heap.ts';
+import { integerConstants } from './integers.ts';
 import { Types } from './types.ts';
 import { standardNames } from './names.ts';
 import { Readtable } from './readtable.ts';
@@ -10,19 +11,20 @@ export class Cell {
   private content?: Word;
   private revision = 0;
   private readonly label: string;
-  readonly constant: boolean;
+  private immutable?: 'self' | 'constant';
+  get constant() { return this.immutable !== undefined; }
   private roots?: Set<Cell>;
   constructor(label: string, roots?: Set<Cell>, constant?: Word) {
     this.label = label;
     this.roots = roots;
-    this.constant = constant !== undefined;
-    this.content = constant; // only self-valued symbols are constants
+    if (constant !== undefined) this.immutable = 'self';
+    this.content = constant;
   }
   /** @internal Change reachability without changing the definition version. */
   publish(roots?: Set<Cell>) {
     this.roots?.delete(this);
     this.roots = roots;
-    if (this.bound && !this.constant) roots?.add(this);
+    if (this.bound && this.immutable !== 'self') roots?.add(this);
   }
   get bound() { return this.content !== undefined; }
   get version() { return this.revision; }
@@ -35,6 +37,12 @@ export class Cell {
     this.content = word;
     this.roots?.add(this);
     this.revision++;
+    return this;
+  }
+  /** A named constant can own a heap value, unlike NIL or a keyword. */
+  defineConstant(word: Word): this {
+    this.set(word);
+    this.immutable = 'constant';
     return this;
   }
   clear(): this {
@@ -282,6 +290,7 @@ export class World extends Documented {
     this.types = new Types(this);
     const { live } = this.symbols;
     heap.roots(function* () { for (const cell of live) yield cell.get(); });
+    integerConstants(this);
     this.doc({ summary: 'One live Lisp namespace with independent value and function definitions.' });
   }
   /** Count actual symbol records. The identifier counter includes retired names. */

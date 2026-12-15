@@ -94,7 +94,6 @@ export function installPlaces(world: World, machine: Machine, r: Registration) {
     return h.cons(item, xs);
   }));
   properties(world, r);
-  bytes(world, r);
 }
 
 function properties(world: World, { one, define }: Registration) {
@@ -146,37 +145,5 @@ function properties(world: World, { one, define }: Registration) {
     const [xs, removed] = remove(plist(x), key);
     if (removed !== nil) world.symbol(x).plist.set(xs);
     return removed;
-  });
-}
-
-function bytes(world: World, { one, test }: Registration) {
-  const { heap: h } = world, tag = world.cl('BYTE');
-  one('BYTE', 2, ([size, position]) => {
-    if (h.integerValue(size) < 0n || h.integerValue(position) < 0n) throw Error('negative byte size or position');
-    return h.allocate('record', [tag, size, position]);
-  });
-  function field(spec: Word, i: number) {
-    if (h.kind(spec) !== 'record' || h.length(spec) !== 3 || h.get(spec, 0) !== tag)
-      throw Error('expected a byte specifier');
-    return h.get(spec, i);
-  }
-  one('BYTE-SIZE', 1, ([spec]) => field(spec, 1));
-  one('BYTE-POSITION', 1, ([spec]) => field(spec, 2));
-  function bits(spec: Word) {
-    const size = h.integerValue(field(spec, 1)), pos = h.integerValue(field(spec, 2));
-    return { mask: (1n << size) - 1n, pos };
-  }
-  function extract(spec: Word, x: Word, aligned: boolean) {
-    const { mask, pos } = bits(spec);
-    const byte = (h.integerValue(x) >> pos) & mask;
-    return aligned ? byte << pos : byte;
-  }
-  test('LDB-TEST', 2, ([spec, x]) => extract(spec, x, false) !== 0n);
-  for (const name of ['LDB', 'MASK-FIELD'])
-    one(name, 2, ([spec, x]) => h.integer(extract(spec, x, name === 'MASK-FIELD')));
-  for (const name of ['DPB', 'DEPOSIT-FIELD']) one(name, 3, ([value, spec, target]) => {
-    const { mask, pos } = bits(spec), region = mask << pos;
-    const source = name === 'DPB' ? h.integerValue(value) << pos : h.integerValue(value);
-    return h.integer((h.integerValue(target) & ~region) | (source & region));
   });
 }

@@ -1,0 +1,1 @@
+The core question is answerable from the bytecode. More explicitly contrast the lifetime of the function value with that of the location that contains it. Clarify which repeated compilation observations should be zero. Verify paths to the sibling workload and the key APIs.

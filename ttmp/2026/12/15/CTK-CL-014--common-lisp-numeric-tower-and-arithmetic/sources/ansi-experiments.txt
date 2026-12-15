@@ -8,3 +8,9 @@ WIRE F24:-1:0:0 F53:1:3:-1 F24:1:1:-149 F53:1:1:-1074 1/3 #C(-1/2,7) #(1,F53:-1:
 REFERENCE 660
 741641-j2 early integer integration
 SUMMARY {"reviewed":660,"matched":356,"groups":{"cl013":{"match":90},"ordinary":{"execution":165,"match":98},"cl011":{"match":64},"macro-expansion":{"execution":12,"match":19},"arity":{"execution":62,"match":41},"angles":{"execution":42},"zero-divisor":{"match":3,"observation":4},"mapcar":{"execution":3},"floating-point-overflow":{"execution":8},"floating-point-underflow":{"execution":8},"parse-error":{"match":15},"parse":{"match":26}}}
+dc699f-j2 partial registration
+WIRE F24:-1:0:0 F53:1:3:-1 F24:1:1:-149 F53:1:1:-1074 1/3 #C(-1/2,7) #(1,F53:-1:0:0)
+REFERENCE 663
+SUMMARY {"reviewed":663,"matched":621,"groups":{"cl013":{"match":90},"ordinary":{"match":263},"cl011":{"match":64},"macro-expansion":{"match":31},"arity":{"match":103},"angles":{"missing-binding":40,"match":2},"zero-divisor":{"match":7},"mapcar":{"match":3},"floating-point-overflow":{"match":8},"floating-point-underflow":{"match":8},"complex-identity":{"match":1},"parse-error":{"match":15},"parse":{"match":26},"upgrade-arity":{"missing-binding":2}}}
+VM-WIRE F24:-1:0:0 F53:1:3:-1 F24:1:1:-149 F53:1:1:-1074 1/3 #C(-1/2,7) #(1,F53:-1:0:0)
+DIVISION 10 signals, normal and wrong-type controls passed

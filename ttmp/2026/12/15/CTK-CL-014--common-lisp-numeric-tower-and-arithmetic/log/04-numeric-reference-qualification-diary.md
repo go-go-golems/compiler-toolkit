@@ -8,12 +8,18 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md
+      Note: Evaluation scope and reproduction instructions
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/sources/ansi-experiments.txt
+      Note: Early negative results and probe outputs
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/sources/ansi-partial.tsv
+      Note: First integrated integer and parser comparison
 ExternalSources: []
-Summary: ""
+Summary: Numerical observation probes, archived ANSI identity selection and comparison diary.
 LastUpdated: 2026-12-15T11:32:41.866164287-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Record source review, reference choices and the full VM differential history.
+WhenToUse: Review this diary before expanding comparison coverage or interpreting a regression.
 ---
 
 # Numeric reference qualification diary
@@ -147,3 +153,58 @@ Compare `sources/ansi-reference-660.tsv`, `sources/ansi-partial.tsv` and `source
 ### Technical details
 
 The initial 506-name TSV SHA-256 is `2b290e8eafd9102ab262caf5fe0c30338c28d2ace3163aac92a88e2afd43a00d`. Both the archive and selection are pinned separately. The tests compare behavior irrespective of bytecode contents.
+
+## Step 3 — Audit every outstanding identity and add independent controls
+
+After the 660-case comparison the remaining original set comprised 777 names. I inspected the registration bodies and upstream helper dependencies, then added three cases that require only scope already being implemented. The closed manifest now has 509 new names and the complete comparison has 663 names, including the 154 previous ones.
+
+### Prompt Context
+
+**User prompt (verbatim)** Same continuing user goal as step 1.
+
+**Assistant interpretation** Investigate the entire remainder and qualify the deterministic subset without translating unsupported Lisp iteration into a different algorithm.
+
+**Inferred user intent** Distinguish inherited assertions, new upstream coverage, generated controls and later language work.
+
+### What I did
+
+- Committed the extended shared observers and first VM evidence in e8630ba.
+- Reviewed the remaining literal expressions and inspected the sources behind CHECK-TYPE-ERROR, CHECK-TYPE-PREDICATE, comparison symmetry helpers, random arithmetic inputs, FLOAT-BINARY-SEARCH and the cases involving sequence and class facilities.
+- Added CIS.1 with both upstream equality helpers and UPGRADED-COMPLEX-PART-TYPE.ERROR.1 and .2 after confirming registration plans with the coordinator. The preceding 506 identities remain in the new manifest.
+- Added a per-identity residual classifier in `scripts/30-numbers.mjs` and a postprocessing script that checks the disjoint union against 1,443 registrations. Added seven exact wire examples and direct controls around division and unwinding with heap stress and verification enabled.
+
+### Why
+
+590 expressions contain LOOP themselves. Other test expressions invoke helpers that hide the same dependency. Hand-translating them would only demonstrate behavior on substitute inputs. CIS.1 can run directly with the real =T helper. The malformed one-argument fallback call is short-circuited on a correct outcome. The two additional wrong-arity cases need no helper beyond the already reviewed typed handler.
+
+### What worked
+
+The existing source catalog permitted an exhaustive review of the 777 names without executing any unapproved expression. The other agents confirmed the numeric COERCE and complex-part type registrations are in scope.
+
+### What didn't work
+
+The initial eligibility calculation missed CIS.1 because it selected single helper names. A check against the complete complement showed its combined =T and EQLT dependency. The initial review also assumed UPGRADED-COMPLEX-PART-TYPE would be handled by a later ticket. The coordinator confirmed the operation is part of CL-014.
+
+### What I learned
+
+The 780 registrations left outside the comparison include 774 verified originals and six unlocated entries. One first dependency per row suffices to locate these bodies for later review.
+
+### What was tricky to build
+
+The direct division controls must remain distinct from the original helper packet. The original source runs unchanged. A separate witness applies / to the same literal arguments and checks condition kind, operation, operand order and completion of cleanup. A normal return and a different error take independent negative control paths.
+
+### What warrants a second pair of eyes
+
+The digest changed only after the three additional source checks. Compare the prior and current manifests. Revisit the helper exclusions when the actual LOOP and sequence implementations arrive.
+
+### What should be done in the future
+
+Run the expanded comparison after registration, then request the two older suites against the same shared wire implementation.
+
+### Code review instructions
+
+Inspect `residual`, `controls`, the reviewed TSV and `30-results.sh`. The script consumes completed Gate logs and does not run tests independently.
+
+### Technical details
+
+The final 509-name manifest digest is `2f5991856a3213eca031bb8cd89560be612d3e729dbe6ed14b84e426fa0223e6`. The operator test witnesses count separately from registered cases.

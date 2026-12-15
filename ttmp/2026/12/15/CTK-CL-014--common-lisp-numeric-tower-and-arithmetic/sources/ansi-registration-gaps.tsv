@@ -1,0 +1,43 @@
+id	group	helpers	outcome	detail	sbcl	vm
+SIN.12	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.12:17: unbound function COERCE	["T"]	null
+SIN.13	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.13:17: unbound function COERCE	["T"]	null
+SIN.14	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.14:17: unbound function COERCE	["T"]	null
+SIN.15	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.15:17: unbound function COERCE	["T"]	null
+SIN.16	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.16:17: unbound function COERCE	["T"]	null
+SIN.17	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.17:17: unbound function COERCE	["T"]	null
+SIN.18	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.18:17: unbound function COERCE	["T"]	null
+SIN.19	angles	epsilon-specialized,approx=	missing-binding	numbers/sin.lsp#SIN.19:17: unbound function COERCE	["T"]	null
+COS.12	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.12:17: unbound function COERCE	["T"]	null
+COS.13	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.13:17: unbound function COERCE	["T"]	null
+COS.14	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.14:17: unbound function COERCE	["T"]	null
+COS.15	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.15:17: unbound function COERCE	["T"]	null
+COS.16	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.16:17: unbound function COERCE	["T"]	null
+COS.17	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.17:17: unbound function COERCE	["T"]	null
+COS.18	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.18:17: unbound function COERCE	["T"]	null
+COS.19	angles	epsilon-specialized,approx=	missing-binding	numbers/cos.lsp#COS.19:17: unbound function COERCE	["T"]	null
+TAN.12	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.12:17: unbound function COERCE	["T"]	null
+TAN.13	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.13:17: unbound function COERCE	["T"]	null
+TAN.14	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.14:17: unbound function COERCE	["T"]	null
+TAN.15	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.15:17: unbound function COERCE	["T"]	null
+TAN.16	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.16:17: unbound function COERCE	["T"]	null
+TAN.17	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.17:17: unbound function COERCE	["T"]	null
+TAN.18	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.18:17: unbound function COERCE	["T"]	null
+TAN.19	angles	epsilon-specialized,approx=	missing-binding	numbers/tan.lsp#TAN.19:17: unbound function COERCE	["T"]	null
+ASIN.5	angles	epsilon-specialized,approx=	missing-binding	numbers/asin.lsp#ASIN.5:21: unbound function COERCE	["T"]	null
+ACOS.5	angles	epsilon-specialized,approx=	missing-binding	numbers/acos.lsp#ACOS.5:21: unbound function COERCE	["T"]	null
+ATAN.10	angles	epsilon-specialized,approx=	missing-binding	numbers/atan.lsp#ATAN.10:21: unbound function COERCE	["T"]	null
+ATAN.12	angles	epsilon-specialized,approx=	missing-binding	numbers/atan.lsp#ATAN.12:22: unbound function COERCE	["T"]	null
+PHASE.8	angles	notnot,eqlt	missing-binding	numbers/phase.lsp#PHASE.8:20: unbound function COERCE	["T"]	null
+PHASE.9	angles	notnot,eqlt	missing-binding	numbers/phase.lsp#PHASE.9:22: unbound function COERCE	["T"]	null
+PHASE.10	angles	epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.10:110: unbound function COERCE	["T"]	null
+PHASE.11	angles	epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.11:53: unbound function COERCE	["T"]	null
+PHASE.12	angles	epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.12:53: unbound function COERCE	["T"]	null
+PHASE.14	angles	epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.14:110: unbound function COERCE	["T"]	null
+PHASE.15	angles	epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.15:53: unbound function COERCE	["T"]	null
+PHASE.16	angles	epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.16:53: unbound function COERCE	["T"]	null
+PHASE.18	angles	notnot,eqlt,epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.18:64: unbound function COERCE	["T"]	null
+PHASE.19	angles	notnot,eqlt,epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.19:64: unbound function COERCE	["T"]	null
+PHASE.20	angles	notnot,eqlt,epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.20:64: unbound function COERCE	["T"]	null
+PHASE.21	angles	notnot,eqlt,epsilon-specialized,approx=	missing-binding	numbers/phase.lsp#PHASE.21:64: unbound function COERCE	["T"]	null
+UPGRADED-COMPLEX-PART-TYPE.ERROR.1	upgrade-arity	signals-error-specialized	missing-binding	numbers/upgraded-complex-part-type.lsp#UPGRADED-COMPLEX-PART-TYPE.ERROR.1:2: <eval>:0: unbound function UPGRADED-COMPLEX-PART-TYPE	["T"]	null
+UPGRADED-COMPLEX-PART-TYPE.ERROR.2	upgrade-arity	signals-error-specialized	missing-binding	numbers/upgraded-complex-part-type.lsp#UPGRADED-COMPLEX-PART-TYPE.ERROR.2:2: <eval>:0: unbound function UPGRADED-COMPLEX-PART-TYPE	["T"]	null

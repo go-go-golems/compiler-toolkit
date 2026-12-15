@@ -1,0 +1,1 @@
+The client and typed-bridge rationale are now concrete. A reader needs definitions of kernel and guard, plus the precise link seam. Note that x-x is conservative if all intermediate values are required to fit fixnums. Avoid overclaiming automatic compilation or offering a fallback after side effects.

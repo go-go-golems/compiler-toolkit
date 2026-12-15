@@ -71,7 +71,7 @@ function scan(control: string) {
       op.name = control.slice(pos, slash).toUpperCase();
       pos = slash + 1;
     } else if (code === '\n' && !colon) {
-      while (/[ \t\r\n\f]/.test(control.charAt(pos))) pos++;
+      while (/[ \t\r\f]/.test(control.charAt(pos))) pos++;
     }
     op.end = pos;
     tokens.push(op);

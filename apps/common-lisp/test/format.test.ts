@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Heap, printer, Session, World } from '../src/index.ts';
+
+function stress() { return new Session(new World(new Heap({ stress: true, verify: true }))); }
+function sample(session: Session, source: string) {
+  const values = session.evaluate(source, 'format.lisp');
+  session.world.heap.collect();
+  return values.map(x => printer(session.world).print(x));
+}
+
+test('nested FORMAT controls preserve the right argument cursor and escape destination', () => {
+  const s = stress();
+  try {
+    const forms = [
+      [`(format nil "~{~A~^, ~}" '(alpha beta gamma))`, 'ALPHA, BETA, GAMMA'],
+      [`(format nil "~:{~A~^/~A~:^;~}" '((1 2) (3) (4 5)))`, '1/2;34/5'],
+      [`(format nil "~{~#[none~;~A~:;~A~^ ~]~:}" nil)`, 'none'],
+      [`(format nil "~3{+~} ~0{never~:}" '(1) nil)`, '+++ '],
+      [`(format nil "~1{~:}" "constant" nil)`, 'constant'],
+      [`(format nil "~?/~@?/~A" "~A~^failed" '(1) "~A ~A" 2 3 4)`, '1/2 3/4'],
+      [`(format nil "~@{~V,#^~A~}" 0 1 1 2)`, '1'],
+      [`(format nil "~A:~1,#,3^X~A" 1 2)`, '1:'],
+      [`(format nil "~(~A~^!~)?" 'abc)`, 'abc'],
+      [`(format nil "~:(~A foo-bar~) ~@(word~) ~:@(ß~)" "élève")`, 'Élève Foo-Bar Word SS'],
+      [`(format nil "~8,3,1,'🌍@A" "🐾X")`, '🌍🌍🌍🌍🌍🌍🌍🐾X'],
+      [`(format nil "x~
+  y~:
+  z~@
+  !")`, 'xy  z\n!'],
+      [`(format nil "~10<aa~;bb~;~^cc~>")`, 'aa      bb'],
+      [`(format nil "zzz~6<~%~0,7:;a~;b~>")`, 'zzz\na    b'],
+    ];
+    for (const [src, expected] of forms) {
+      const [value] = s.evaluate(src);
+      assert.equal(s.world.heap.text(value), expected, src);
+    }
+    assert.deepEqual(sample(s, `(values (handler-case (format nil "~{x~}" '(1)) (program-error () :no-progress))
+      (handler-case (format nil "~{~]") (program-error () :unmatched)))`), [':NO-PROGRESS', ':UNMATCHED']);
+  } finally { s.close(); }
+});
+
+test('FORMATTER survives a fresh load and nested callback effects execute once on the selected stream', () => {
+  const s = new Session();
+  const file = s.compile(`
+    (defparameter *calls* nil)
+    (defparameter *f* (formatter "~A/~D"))
+    (defun inspect-mark (stream value colon at &rest args)
+      (push (list (eq stream *standard-output*) colon at args) *calls*)
+      (format stream "~A" value))
+    (defun exercise ()
+      (let* ((s (make-string-output-stream)) (*standard-output* s)
+             (unused (funcall *f* s 'word 5 'rest)))
+        (format t ":~8<~V,#,'X:@/inspect-mark/~;~A~>:" 17 'left 'a)
+        (format s "~@?" *f* 'right 7)
+        (values (get-output-stream-string s) unused *calls*)))`);
+  s.close();
+  const target = stress();
+  try {
+    target.load(file);
+    target.world.heap.collect();
+    assert.deepEqual(sample(target, '(exercise)'), ['"WORD/5:LEFT   A:RIGHT/7"', '(REST)', '((T T T (17 2 #\\X)))']);
+    assert.deepEqual(sample(target, `(let ((s (make-string-output-stream)))
+      (catch 'done (format s (lambda (stream) (princ 'before stream) (throw 'done 7))))
+      (format s "/~A" :after) (get-output-stream-string s))`), ['"BEFORE/AFTER"']);
+    assert.deepEqual(sample(target, `(let ((buffer (make-array 1 :element-type 'character :adjustable t :fill-pointer 0)))
+      (values (format buffer "~A~A" "α" "🐾") buffer (fill-pointer buffer)))`), ['NIL', '"α🐾"', '2']);
+  } finally { target.close(); }
+});
+
+test('WRITE obeys temporary overrides, printer bounds, graph labels and readable restrictions', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, `(let ((*print-case* :downcase) (*print-base* 16))
+      (values (write-to-string '(abc 17 1/2) :radix t :case :upcase)
+        (write-to-string '(xyz 17))
+        (write-to-string '((a b c) d e f) :length 2 :level 1)
+        (write-to-string #2A((1 2) (3 4)) :length 1)
+        (write-to-string (make-symbol "OK") :gensym nil)
+        (write-to-string '#1=(x . #1#) :circle t)))`),
+    ['"(|ABC| #x11 #x1/2)"', '"(xyz 11)"', '"(# |D| ...)"', '"#2A((1 ...) ...)"', '"ok"', '"#1=(x . #1#)"']);
+    assert.deepEqual(sample(s, `(let* ((x (list 3 4)) (v (list x x)))
+      (values (write-to-string v :circle nil) (write-to-string v :circle t)
+        (write-to-string v :readably t :escape nil :length 0)
+        (handler-case (write-to-string #'list :readably t)
+          (print-not-readable (e) (eq #'list (print-not-readable-object e))))))`),
+    ['"((3 4) (3 4))"', '"(#1=(3 4) #1#)"', '"(#1=(3 4) #1#)"', 'T']);
+    assert.deepEqual(sample(s, `(let ((*print-base* 2))
+      (values (with-standard-io-syntax (write-to-string 17)) (write-to-string 17)))`), ['"17"', '"10001"']);
+  } finally { s.close(); }
+});
+
+test('logical blocks lay out buffered actions once, observing the margin and dynamic print limits', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, `(let ((*print-pretty* t) (*print-right-margin* 8) (n 0) (s (make-string-output-stream)))
+      (pprint-logical-block (s '(aa bb cc) :prefix "(" :suffix ")")
+        (tagbody again (pprint-exit-if-list-exhausted)
+          (incf n) (princ (pprint-pop) s) (pprint-exit-if-list-exhausted)
+          (write-string " " s) (pprint-newline :fill s) (go again)))
+      (values (get-output-stream-string s) n
+        (format nil "~:<~@{~A~^ ~_~}~:>" '(aa bb cc))
+        (format nil "~<|~@;~A ~:@_~A~;!~:>" '(aa bb))
+        (format nil "~:<~A ~2I~:@_~A~:>" '(aa bb))
+        (let ((*print-length* 2)) (format nil "~:<~@{~A~^ ~:_~}~:>" '(aa bb cc)))))`),
+    ['"(AA BB\n CC)"', '3', '"(AA\n BB\n CC)"', '"|AA\n|BB!"', '"(AA\n   BB)"', '"(AA BB\n ...)"']);
+  } finally { s.close(); }
+});
+
+test('pprint dispatch copies keep captured closures live and honor priority and deletion', () => {
+  const s = stress();
+  try {
+    s.evaluate(`(defparameter *custom* (copy-pprint-dispatch nil))
+      (defparameter *hits* 0)
+      (set-pprint-dispatch 'integer (lambda (s x) (princ "INT" s)) 1 *custom*)
+      (let ((tag (list "BIT")))
+        (set-pprint-dispatch 'bit (lambda (s x) (incf *hits*) (princ (car tag) s)) 2 *custom*))
+      (defparameter *snapshot* (copy-pprint-dispatch *custom*))
+      (set-pprint-dispatch 'bit nil 0 *custom*)`);
+    s.world.heap.collect();
+    assert.deepEqual(sample(s, `(let ((*print-pretty* t) (*print-pprint-dispatch* *snapshot*))
+      (values (write-to-string '(1 3)) (write-to-string 0 :pprint-dispatch *custom*)
+        (nth-value 1 (pprint-dispatch 1)) *hits*))`), ['"(BIT INT)"', '"INT"', 'T', '1']);
+  } finally { s.close(); }
+});

@@ -1,3 +1,4 @@
+import "../../../../../../apps/common-lisp/test/format.test.ts";
 import "../../../../../../apps/common-lisp/test/format-numbers.test.ts";
 import "../../../../../../apps/common-lisp/test/format-plan.test.ts";
 import assert from 'node:assert/strict';
@@ -46,3 +47,25 @@ const results = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userin
 }).trimEnd().split('\n').map(s => s ? s.split(' ').map(x => String.fromCodePoint(+x)).join('') : '');
 assert.equal(results.length, programs.length);
 for (const [i, form] of programs.entries()) console.log(JSON.stringify({ form, reference: results[i] }));
+const { Session, World, Heap } = await import('@go-go-golems/ctk-common-lisp');
+const session = new Session(new World(new Heap({ stress: true, verify: true })));
+const failures = [];
+try {
+  session.evaluate(setup);
+  for (const [i, form] of programs.entries()) {
+    try {
+      const [value] = session.evaluate(form);
+      const actual = session.world.heap.text(value);
+      if (actual === results[i]) continue;
+      if (form.includes('🌍') && results[i].replace('#\\EARTH_GLOBE_EUROPE-AFRICA', '#\\🌍') === actual) {
+        console.log('CHARACTER-NAME', JSON.stringify({ case: i, reference: results[i], actual }));
+        continue;
+      }
+      failures.push({ case: i, form, expected: results[i], actual });
+    } catch (error) {
+      failures.push({ case: i, form, message: error.message });
+    }
+  }
+} finally { session.close(); }
+for (const f of failures) console.log('DIFF', JSON.stringify(f));
+assert.equal(failures.length, 0);

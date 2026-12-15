@@ -3,17 +3,45 @@ import { arrayDimensionLimit, arrayInfo, isStringElement, rowMajorRef } from './
 import { text } from './array-text.ts'
 import type { Word } from './heap.ts'
 import type { World } from './world.ts'
+import { digits, realField } from './format-numbers.ts'
+import { fault } from './faults.ts'
+import { isPathname, parsePathname, pathnameKey, pathnameText } from './pathnames.ts'
+import type { FloatFormat } from './real.ts'
 import { characterNames } from './reader.ts'
 
 export function printer(world: World): Printer { return new Printer(world) }
 
 const names = new Map(Array.from(characterNames, ([name, c]) => [c, name]))
 
-function escaped(name: string, preserve: boolean): string {
-  // Be conservative with potential numbers. Extra bars are harmless under standard syntax.
-  if (!preserve && /^[A-Z!$%&*+\/<=>?@^_~-][A-Z0-9!$%&*+.\/<=>?@^_~-]*$/.test(name)
-      && !/^[+-][\d.]/.test(name)) return name
-  return '|' + name.replace(/[\\|]/g, c => '\\' + c) + '|'
+
+export const displayChar = (c: string) => names.get(c) ?? c
+const quoted = (s: string) => '"' + s.replace(/["\\]/g, c => '\\' + c) + '"'
+
+export type PrintSettings = {
+  escape: boolean, readably: boolean, gensym: boolean, array: boolean, circle: boolean,
+  level: number, length: number, base: number, radix: boolean, letterCase: string,
+  defaultFloat?: FloatFormat
+}
+
+export type PrintTarget = {
+  text(s: string): void
+  dispatch?(object: Word, depth: number): boolean
+  open?(prefix: string): void
+  close?(): void
+  gap?(): void
+}
+
+export type Labels = { shared: Set<Word>, numbers: Map<Word, number> }
+
+function numeric(value: bigint, denominator: bigint | undefined, p: PrintSettings) {
+  const body = digits(value, p.base) + (denominator === undefined ? '' : '/' + digits(denominator, p.base))
+  if (!p.radix) return body
+  if (p.base === 10 && denominator === undefined) return body + '.'
+  return (p.base === 2 ? '#b' : p.base === 8 ? '#o' : p.base === 16 ? '#x' : '#' + p.base + 'r') + body
+}
+
+function capitalize(name: string) {
+  return name.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (_, start: string, c: string) => start + c.toUpperCase())
 }
 
 function floating(x: number, format: 'single' | 'double') {
@@ -37,7 +65,7 @@ function emptyArray(shape: readonly number[]) {
   return prefix + body
 }
 
-/** Standard-syntax, readable output. No callbacks run while traversing the graph. */
+/** Graph discovery is passive. Only emission may call into Lisp. */
 export class Printer extends Documented {
   declare readonly world: World
 
@@ -50,22 +78,44 @@ export class Printer extends Documented {
   private lookup?: (name: Word) => Word
   bindings(lookup: (name: Word) => Word): this { this.lookup = lookup; return this }
 
-  private symbol(word: Word) {
-    const mode = this.world.readtables.current(this.lookup).caseMode
-    const preserve = mode === 'downcase' || mode === 'invert'
-    const { home, name } = this.world.symbol(word), token = escaped(name, preserve)
-    if (!home) return '#:' + token
-    if (home === this.world.package('KEYWORD')) return ':' + token
-    if (this.world.currentPackage(this.lookup).find(name) === word) return token
-    return escaped(home.name, preserve) + (home.status(name) === 'external' ? ':' : '::') + token
+
+  private symbol(word: Word, options: PrintSettings) {
+    const { world: w } = this, table = w.readtables.current(this.lookup)
+    const { home, name } = w.symbol(word)
+    const display = (s: string) => {
+      if (table.caseMode === 'preserve') return s
+      if (table.caseMode === 'invert') return table.fold(Array.from(s), []).join('')
+      if (options.letterCase === 'CAPITALIZE') return capitalize(s)
+      if (table.caseMode === 'downcase') return options.letterCase === 'UPCASE' ? s.toUpperCase() : s
+      return options.letterCase === 'DOWNCASE' ? s.toLowerCase() : s
+    }
+    if (!options.escape) return display(name)
+    const token = (s: string) => {
+      const printed = display(s), chars = Array.from(printed)
+      const potential = /^[+-]?[\d.]/.test(s) || (options.base > 10 &&
+        Array.from(s).every(c => parseInt(c, options.base) >= 0))
+      if (!potential && !['invert', 'downcase'].includes(table.caseMode)
+          && /^[A-Za-z!$%&*+\/<=>?@^_~-][A-Za-z0-9!$%&*+.\/<=>?@^_~-]*$/.test(s)
+          && table.fold(chars, []).join('') === s && !chars.some((c, i) =>
+            table.kind(c) !== 'constituent' || (i ? table.entry(c)?.terminating : table.entry(c) !== undefined)))
+        return printed
+      return '|' + s.replace(/[\\|]/g, c => '\\' + c) + '|'
+    }
+    const spelling = token(name)
+    if (!home) return (options.gensym ? '#:' : '') + spelling
+    if (home === w.package('KEYWORD')) return ':' + spelling
+    if (w.currentPackage(this.lookup).find(name) === word) return spelling
+    return token(home.name) + (home.status(name) === 'external' ? ':' : '::') + spelling
   }
 
-  private repeats(root: Word) {
+  labels(root: Word, circle = true): Labels {
     const heap = this.world.heap, seen = new Set<Word>(), repeated = new Set<Word>()
-    const todo: (Word | { array: Word; index: number; length: number })[] = [root]
+    const active = new Set<Word>()
+    const todo: (Word | { leave: Word } | { array: Word; index: number; length: number })[] = [root]
     while (todo.length) {
       const word = todo.pop()!
       if (typeof word === 'object') {
+        if ('leave' in word) { active.delete(word.leave); continue }
         const value = rowMajorRef(heap, word.array, word.index++)
         if (word.index < word.length) todo.push(word)
         todo.push(value)
@@ -73,8 +123,9 @@ export class Printer extends Documented {
       }
       const kind = heap.kind(word)
       if (kind === 'fixnum' || kind === 'character' || (kind === 'symbol' && this.world.symbol(word).home)) continue
-      if (seen.has(word)) { repeated.add(word); continue }
+      if (seen.has(word)) { if (circle || active.has(word)) repeated.add(word); continue }
       seen.add(word)
+      if (!circle) { active.add(word); todo.push({ leave: word }) }
       if (kind === 'pair' || kind === 'complex') {
         todo.push(heap.get(word, 0), heap.get(word, 1))
       } else {
@@ -84,110 +135,149 @@ export class Printer extends Documented {
         if (length) todo.push({ array: word, index: 0, length })
       }
     }
-    return repeated
+    return { shared: repeated, numbers: new Map() }
   }
 
+
   print(root: Word, mode: 'readable' | 'escape' | 'aesthetic' = 'readable'): string {
-    const heap = this.world.heap, shared = this.repeats(root), labels = new Map<Word, number>()
-    // A tail action flattens an unshared cdr into the containing list. A shared
-    // cdr needs dotted syntax so its label applies to the pair itself.
-    // A cursor prints one row-major element at a time. The counters
-    // track the open axes without an auxiliary copy of every array slot.
-    type Cursor = { array: Word; shape: readonly number[]; indices: number[]; index: number }
-    const todo: (string | Word | { tail: Word } | Cursor)[] = [root]
-    const output: string[] = []
+    const chunks: string[] = []
+    this.emit(root, {
+      escape: mode !== 'aesthetic', readably: mode === 'readable', array: true, gensym: true, circle: true,
+      length: Infinity, level: Infinity, base: 10, radix: false, letterCase: 'UPCASE',
+    }, { text: s => chunks.push(s) })
+    return chunks.join('')
+  }
+
+  emit(root: Word, p: PrintSettings, target: PrintTarget, depth = 0, labels = this.labels(root, p.circle)) {
+    const { world: w } = this, { heap: h } = w
+    const out = (s: string) => target.text(s)
+    const open = (s: string) => target.open ? target.open(s) : out(s)
+    const close = () => target.close ? target.close() : out(')')
+    const gap = () => target.gap ? target.gap() : out(' ')
+    const unreadable = (value: Word, why: string) => fault('cannot print ' + why + ' readably',
+      'PRINT-NOT-READABLE', { OBJECT: value })
+    type Item = { word: Word, level: number } | { tail: Word, level: number, count: number }
+      | { array: Word, level: number, shape: readonly number[], axis: number, index: number, offset: number }
+      | 'close' | ' '
+    const todo: Item[] = [{ word: root, level: depth }]
     while (todo.length) {
       const item = todo.pop()!
-      if (typeof item === 'string') { output.push(item); continue }
-      if (typeof item === 'object') {
-        if ('array' in item) {
-          const { array, shape, indices } = item
-          while (indices.length) {
-            const axis = indices.length - 1
-            if (indices[axis] === shape[axis]) { output.push(')'); indices.pop(); continue }
-            if (indices[axis]++) output.push(' ')
-            if (axis + 1 === shape.length) {
-              todo.push(item, rowMajorRef(heap, array, item.index++))
-              break
-            }
-            output.push('(')
-            indices.push(0)
-          }
-          continue
-        }
-        const { tail } = item
-        if (tail === this.world.nil) output.push(')')
-        else if (heap.kind(tail) === 'pair' && !shared.has(tail)) {
-          output.push(' ')
-          todo.push({ tail: heap.get(tail, 1) }, heap.get(tail, 0))
+      if (item === 'close') { close(); continue }
+      if (item === ' ') { out(' '); continue }
+      const { level } = item
+      if ('tail' in item) {
+        const { tail, count } = item
+        if (tail === w.nil) close()
+        else if (h.kind(tail) === 'pair' && !labels.shared.has(tail)) {
+          gap()
+          if (count >= p.length) { out('...'); close() }
+          else todo.push({ tail: h.get(tail, 1), level, count: count + 1 }, { word: h.get(tail, 0), level: level + 1 })
         } else {
-          output.push(' . ')
-          todo.push(')', tail)
+          out(' . ')
+          todo.push('close', { word: tail, level: level + 1 })
         }
         continue
       }
-      if (shared.has(item)) {
-        const id = labels.get(item)
-        if (id !== undefined) { output.push('#' + id + '#'); continue }
-        labels.set(item, labels.size + 1)
-        output.push('#' + labels.size + '=')
+      if ('array' in item) {
+        const { array, shape, axis, index, offset } = item
+        if (index === shape[axis]) { close(); continue }
+        if (index) gap()
+        if (index >= p.length) { out('...'); close(); continue }
+        const child = axis + 1
+        item.index++
+        todo.push(item)
+        if (child === shape.length) todo.push({ word: rowMajorRef(h, array, offset + index), level: level + 1 })
+        else if (level + 1 >= p.level) out('#')
+        else {
+          open('(')
+          todo.push({ array, shape, level: level + 1, axis: child, index: 0, offset: (offset + index) * shape[child] })
+        }
+        continue
       }
-      const kind = heap.kind(item)
+      const value = item.word, kind = h.kind(value)
+      if (labels.shared.has(value)) {
+        const known = labels.numbers.get(value)
+        if (known !== undefined) { out('#' + known + '#'); continue }
+        labels.numbers.set(value, labels.numbers.size + 1)
+        out('#' + labels.numbers.size + '=')
+      }
+      if (target.dispatch?.(value, level)) continue
       switch (kind) {
-        case 'symbol': output.push(mode === 'aesthetic' ? this.world.symbol(item).name : this.symbol(item)); break
-        case 'fixnum': case 'integer': output.push(String(heap.integerValue(item))); break
-        case 'float': output.push(floating(heap.floatValue(item), heap.floatFormat(item))); break
-        case 'ratio':
-          output.push(heap.integerValue(heap.get(item, 0)) + '/' + heap.integerValue(heap.get(item, 1)))
+        case 'symbol': out(this.symbol(value, p)); break
+        case 'fixnum': case 'integer': out(numeric(h.integerValue(value), undefined, p)); break
+        case 'float': {
+          const x = h.floatValue(value), format = h.floatFormat(value)
+          if (p.defaultFloat === undefined) out(floating(x, format))
+          else {
+            const plain = !x || (Math.abs(x) >= 1e-3 && Math.abs(x) < 1e7)
+            const s = realField({ value: x, format }, plain ? 'F' : 'E', [], false, false, p.defaultFloat)
+            out(plain ? s + (p.defaultFloat === format ? '' : format === 'single' ? 'f0' : 'd0') :
+              s.replace(/([efd])\+/, '$1'))
+          }
           break
+        }
+        case 'ratio': out(numeric(h.integerValue(h.get(value, 0)), h.integerValue(h.get(value, 1)), p)); break
         case 'complex':
-          output.push('#C(')
-          todo.push(')', heap.get(item, 1), ' ', heap.get(item, 0))
+          open('#C(')
+          todo.push('close', { word: h.get(value, 1), level }, ' ', { word: h.get(value, 0), level })
           break
         case 'character': {
-          const c = heap.characterValue(item)
-          output.push(mode === 'aesthetic' ? c : '#\\' + (names.get(c) ?? c))
+          const c = h.characterValue(value)
+          out(p.escape ? '#\\' + displayChar(c) : c)
           break
         }
         case 'pair':
-          output.push('(')
-          todo.push({ tail: heap.get(item, 1) }, heap.get(item, 0))
+          if (level >= p.level) { out('#'); break }
+          open('(')
+          if (!p.length) { out('...'); close(); break }
+          todo.push({ tail: h.get(value, 1), level, count: 1 }, { word: h.get(value, 0), level: level + 1 })
           break
         case 'vector': case 'string': case 'bit-vector': case 'array': {
-          const info = arrayInfo(heap, item)!, rank = info.dimensions.length
+          const info = arrayInfo(h, value)!, rank = info.dimensions.length
           const length = info.fillPointer ?? info.totalSize
+          if (p.readably && p.defaultFloat !== undefined && (info.fillPointer !== undefined ||
+              (rank !== 1 && info.element !== 'T') || info.element === 'NIL' ||
+              info.dimensions.some((d, i, dims) => d > 0 && dims.indexOf(0) >= 0 && dims.indexOf(0) < i)))
+            unreadable(value, 'specialized array')
           if (rank === 1 && isStringElement(info.element) && (!length || info.element !== 'NIL')) {
-            const s = text(heap, item)
-            output.push(mode === 'aesthetic' ? s : '"' + s.replace(/["\\]/g, c => '\\' + c) + '"')
-          } else if (rank === 1 && info.element === 'BIT') {
-            output.push('#*')
-            for (let i = 0; i < length; i++) output.push(rowMajorRef(heap, item, i) ? '1' : '0')
+            const s = text(h, value)
+            out(p.escape ? quoted(s) : s)
+          } else if (!p.array) out('#<' + w.symbol(w.types.of(value)).name + '>')
+          else if (rank === 1 && info.element === 'BIT') {
+            out('#*')
+            for (let i = 0; i < length; i++) out(rowMajorRef(h, value, i) ? '1' : '0')
           } else if (info.element === 'NIL' && length) {
-            if (mode === 'readable') throw Error('cannot print an array of empty element type readably')
-            output.push('#<ARRAY NIL>')
-          } else if (!length && rank > 1) {
-            output.push(emptyArray(info.dimensions))
-          } else if (!rank) {
-            output.push('#0A')
-            todo.push(rowMajorRef(heap, item, 0))
+            if (p.readably) unreadable(value, 'an array of empty element type')
+            out('#<ARRAY NIL>')
+          } else if (level >= p.level) out('#')
+          else if (!length && rank > 1 && p.length === Infinity && p.level === Infinity) out(emptyArray(info.dimensions))
+          else if (!rank) {
+            out('#0A')
+            todo.push({ word: rowMajorRef(h, value, 0), level: level + 1 })
           } else {
-            output.push(rank === 1 ? '#(' : '#' + rank + 'A(')
-            todo.push({ array: item, shape: rank === 1 ? [length] : info.dimensions, indices: [0], index: 0 })
+            open(rank === 1 ? '#(' : '#' + rank + 'A(')
+            todo.push({ array: value, shape: rank === 1 ? [length] : info.dimensions, axis: 0, index: 0, offset: 0, level })
           }
           break
         }
         default: {
-          if (mode === 'readable') throw Error('cannot print ' + kind + ' readably')
+          if (isPathname(w, value)) {
+            const path = pathnameText(w, value)
+            if (p.readably && pathnameKey(w, value, false) !== pathnameKey(w, parsePathname(w, path), false))
+              unreadable(value, 'pathname')
+            out(p.escape ? '#P' + quoted(path) : path)
+            break
+          }
+          if (p.readably) unreadable(value, kind)
           let name = kind === 'closure' ? 'FUNCTION' : kind.toUpperCase()
-          if (kind === 'record' && heap.length(item) && heap.kind(heap.get(item, 0)) === 'symbol')
-            name = this.world.symbol(heap.get(item, 0)).name
-          const pkg = this.world.packageObject(item)
-          if (pkg && this.world.registered(pkg)) name += ' "' + pkg.name.replace(/["\\]/g, c => '\\' + c) + '"'
-          output.push('#<' + name + '>')
+          if (kind === 'record' && h.length(value) && h.kind(h.get(value, 0)) === 'symbol')
+            name = w.symbol(h.get(value, 0)).name
+          const pkg = w.packageObject(value)
+          if (pkg && w.registered(pkg)) name += ' ' + quoted(pkg.name)
+          out('#<' + name + '>')
           break
         }
       }
     }
-    return output.join('')
   }
 }

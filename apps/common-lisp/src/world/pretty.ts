@@ -1,0 +1,215 @@
+import { compareReal, realValue } from './arithmetic.ts';
+import { isString, text } from './array-text.ts';
+import { integerValue } from './bounds.ts';
+import { equal } from './equality.ts';
+import type { MacroRuntime } from './expand.ts';
+import { fault, typeFault } from './faults.ts';
+import type { Word } from './heap.ts';
+import { parseKeywords } from './keywords.ts';
+import { spine } from './list.ts';
+import type { Machine } from './machine.ts';
+import { LayoutTape, type BreakKind, type TabKind } from './pretty-layout.ts';
+import { isFloat, roundTo } from './real.ts';
+import type { Streams } from './streams.ts';
+import type { World } from './world.ts';
+
+type Entry = { type: Word, fn: Word, priority: Word };
+type Print = (object: Word, stream: Word, skipDispatch?: boolean) => void;
+export type BlockItems = { items: Word[], tail: Word, before(index: number): void };
+
+export class Pretty {
+  readonly world: World;
+  readonly machine: Machine;
+  readonly streams: Streams;
+  readonly print: Print;
+  private readonly tables = new Map<Word, Entry[]>();
+  private readonly tapes = new Map<Word, LayoutTape>();
+  private readonly levels = new Map<Word, number>();
+
+  constructor(w: World, m: Machine, macros: MacroRuntime, streams: Streams, print: Print) {
+    this.world = w;
+    this.machine = m;
+    this.streams = streams;
+    this.print = print;
+    const { heap: h, nil, t } = w;
+    const dispatch = w.cl('*PRINT-PPRINT-DISPATCH*');
+    w.symbol(dispatch).special = true;
+    if (!m.bound(dispatch)) m.assign(dispatch, this.copy(nil));
+    m.define('COPY-PPRINT-DISPATCH', [0, 1], ([table = m.value(dispatch)]) => [this.copy(table)]);
+    m.define('SET-PPRINT-DISPATCH', [2, 4], ([type, fn, priority = 0n, table = m.value(dispatch)]) => {
+      const entries = this.entries(table);
+      const i = entries.findIndex(e => equal(w, 'EQUAL', e.type, type));
+      if (i !== -1) entries.splice(i, 1);
+      if (fn !== nil) {
+        const j = entries.findIndex(e => compareReal(h, priority, e.priority) >= 0n);
+        entries.splice(j < 0 ? entries.length : j, 0, { type, fn, priority });
+      }
+      return [nil];
+    });
+    const fallback = m.define('CTK:PRINT-DEFAULT', 2, ([stream, value]) => { print(value, stream, true); return [value]; });
+    m.define('PPRINT-DISPATCH', [1, 2], ([value, table]) => {
+      const fn = this.select(value, table);
+      return fn === undefined ? [fallback, nil] : [fn, t];
+    });
+    m.define('PPRINT-NEWLINE', [1, 2], ([mode, s]) => {
+      this.line(streams.output(s), this.mode(mode, ['MANDATORY', 'LINEAR', 'MISER', 'FILL']));
+      return [nil];
+    });
+    m.define('PPRINT-INDENT', [2, 3], ([relative, amount, s]) => {
+      const number = realValue(h, amount);
+      this.indent(streams.output(s), this.mode(relative, ['BLOCK', 'CURRENT']) === 'CURRENT',
+        Math.round(isFloat(number) ? number.value : roundTo(...number, 'double').value));
+      return [nil];
+    });
+    m.define('PPRINT-TAB', [3, 4], ([mode, target, step, s]) => {
+      this.tab(streams.output(s), this.mode(mode, ['LINE', 'SECTION', 'LINE-RELATIVE', 'SECTION-RELATIVE']),
+        Number(integerValue(w, target)), Number(integerValue(w, step)));
+      return [nil];
+    });
+    for (const op of ['PPRINT-LINEAR', 'PPRINT-FILL', 'PPRINT-TABULAR']) {
+      m.define(op, [2, op === 'PPRINT-TABULAR' ? 5 : 4], ([s, object, colon = t, , step]) => {
+        const stream = streams.output(s);
+        this.logical(stream, object, colon === nil ? '' : '(', colon === nil ? '' : ')', false, cursor => {
+          const { items } = cursor;
+          for (let i = 0; i < items.length; i++) {
+            cursor.before(i);
+            print(items[i], stream);
+            if (i + 1 === items.length && cursor.tail === nil) break;
+            streams.write(stream, ' ');
+            if (op === 'PPRINT-TABULAR') this.tab(stream, 'SECTION-RELATIVE', 0, step === undefined ? 16 : Number(integerValue(w, step)));
+            this.line(stream, op === 'PPRINT-LINEAR' ? 'LINEAR' : 'FILL');
+          }
+          cursor.before(items.length);
+        });
+        return [nil];
+      });
+    }
+
+    // The local macros capture the exact enclosing invocation, even when
+    // nested blocks use the same stream. A transfer closes the pop cursor.
+    const cursors = new Map<Word, (pop: boolean) => Word>();
+    m.define('CTK:PPRINT-ITEM', 2, ([id, pop]) => {
+      const next = cursors.get(id) ?? fault('PPRINT-POP outside its logical block');
+      return [next(pop !== nil)];
+    });
+    m.define('CTK:LOGICAL-BLOCK', [3], ([s, object, fn, ...opts]) => {
+      const stream = streams.output(s);
+      const prefix = w.keyword('PREFIX'), perLine = w.keyword('PER-LINE-PREFIX'), suffix = w.keyword('SUFFIX');
+      const options = parseKeywords(w, opts, 0, [prefix, perLine, suffix]);
+      const affix = (key: Word) => {
+        const x = options.get(key);
+        if (x === undefined) return '';
+        if (!isString(h, x)) typeFault(w, x, 'STRING', 'expected a logical block affix');
+        return text(h, x);
+      };
+      const line = options.has(perLine);
+      this.logical(stream, object, affix(line ? perLine : prefix), affix(suffix), line, cursor => {
+        m.withEscape(exit => {
+          let i = 0;
+          const id = h.allocate('record', []);
+          cursors.set(id, pop => {
+            if (!pop) return i >= cursor.items.length && cursor.tail === nil ? exit() : nil;
+            cursor.before(i);
+            return cursor.items[i++] ?? nil;
+          });
+          try { m.call(fn, [stream, id]); }
+          finally { cursors.delete(id); }
+        });
+      });
+      return [nil];
+    });
+    macros.macro('PPRINT-LOGICAL-BLOCK', (s, [spec, ...body]) => {
+      const [stream, object, ...opts] = s.items(spec);
+      const variable = stream === nil ? w.cl('*STANDARD-OUTPUT*') : stream === t ? w.cl('*TERMINAL-IO*') : stream;
+      const id = s.fresh('BLOCK');
+      const op = (name: string, flag: Word) => s.list(w.cl(name), nil, s.quote(s.internal('PPRINT-ITEM', id, flag)));
+      const definitions = s.list(op('PPRINT-POP', t), op('PPRINT-EXIT-IF-LIST-EXHAUSTED', nil));
+      const fn = s.call('LAMBDA', s.list(variable, id), s.call('MACROLET', definitions, ...body));
+      return s.internal('LOGICAL-BLOCK', variable, object, fn, ...opts);
+    });
+  }
+
+  private entries(table: Word) {
+    return this.tables.get(table) ?? typeFault(this.world, table, this.world.t, 'expected a pprint dispatch table');
+  }
+  private copy(source: Word) {
+    const w = this.world, entries = source === w.nil ? [] : this.entries(source).slice();
+    const key = w.heap.allocate('record', [w.package('CTK').intern('PPRINT-DISPATCH-TABLE')]);
+    this.tables.set(key, entries);
+    w.heap.attach(key, () => entries.flatMap(e => [e.type, e.fn, e.priority]), () => this.tables.delete(key));
+    return key;
+  }
+  select(value: Word, table = this.machine.value(this.world.cl('*PRINT-PPRINT-DISPATCH*'))) {
+    const w = this.world;
+    if (table !== w.nil) {
+      const entries = this.entries(table);
+      if (!entries.length) return;
+      // A SATISFIES predicate can edit this table and force collection.
+      return w.heap.scope(keep => {
+        const frozen = entries.slice();
+        for (const { type, fn } of frozen) { keep(type); keep(fn); }
+        return frozen.find(e => w.types.matches(value, e.type))?.fn;
+      });
+    }
+  }
+
+  private mode<T extends string>(value: Word, names: T[]): T {
+    return names.find(k => value === this.world.keyword(k)) ?? fault('invalid pretty printing mode');
+  }
+  private enabled() { return this.machine.value(this.world.cl('*PRINT-PRETTY*')) !== this.world.nil; }
+  private limit(name: string, fallback: number) {
+    const v = this.machine.value(this.world.cl('*PRINT-' + name + '*'));
+    return v === this.world.nil ? fallback : Number(integerValue(this.world, v));
+  }
+  tape(stream: Word) { return this.enabled() ? this.tapes.get(stream) : undefined; }
+  line(stream: Word, mode: BreakKind) { this.tape(stream)?.line(mode); }
+  indent(stream: Word, current: boolean, amount: number) { this.tape(stream)?.indent(current, amount); }
+  tab(stream: Word, mode: TabKind, target: number, step: number) { this.tape(stream)?.tab(mode, target, step); }
+
+  collect(stream: Word, execute: (tape?: LayoutTape) => void) {
+    const io = this.streams;
+    if (!this.enabled() || this.tapes.has(stream)) return execute(this.tape(stream));
+    const tape = new LayoutTape(), column = io.column(stream);
+    this.tapes.set(stream, tape);
+    try { io.withOutput(stream, chunk => tape.text(chunk), () => execute(tape)); }
+    finally { this.tapes.delete(stream); }
+    const readable = this.machine.value(this.world.cl('*PRINT-READABLY*')) !== this.world.nil;
+    tape.render({ lines: readable ? Infinity : this.limit('LINES', Infinity),
+      margin: this.limit('RIGHT-MARGIN', 80), miser: this.limit('MISER-WIDTH', -1) }, column, s => io.write(stream, s));
+  }
+
+  depth(stream: Word) { return this.levels.get(stream) ?? 0; }
+  logical(stream: Word, object: Word, prefix: string, suffix: string, perLine: boolean, body: (cursor: BlockItems) => void) {
+    const { world: w, machine: m, streams: io } = this, { heap: h, nil } = w;
+    if (object !== nil && h.kind(object) !== 'pair') return this.print(object, stream);
+    const depth = this.depth(stream);
+    const readable = m.value(w.cl('*PRINT-READABLY*')) !== nil;
+    if (!readable && depth >= this.limit('LEVEL', Infinity)) return io.write(stream, '#');
+    const max = readable ? Infinity : this.limit('LENGTH', Infinity);
+    const { cells, tail } = spine(h, object);
+    const items = cells.map(c => h.get(c, 0));
+    const detach = h.roots(() => [stream, object, ...items, tail]);
+    try {
+      this.collect(stream, tape => {
+        if (tape) tape.open(prefix, suffix, perLine);
+        else io.write(stream, prefix);
+        this.levels.set(stream, depth + 1);
+        try {
+          m.withEscape(exit => body({ items, tail, before: i => {
+            if (i >= items.length && tail !== nil) {
+              io.write(stream, '. ');
+              this.print(tail, stream);
+              exit();
+            }
+            if (i >= max && i < items.length) { io.write(stream, '...'); exit(); }
+          } }));
+        } finally {
+          if (depth) this.levels.set(stream, depth);
+          else this.levels.delete(stream);
+          if (tape) tape.close();
+          else io.write(stream, suffix);
+        }
+      });
+    } finally { detach(); }
+  }
+}

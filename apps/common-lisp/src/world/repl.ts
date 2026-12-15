@@ -51,7 +51,7 @@ export class Repl {
         this.remember('+', form.value);
         this.remember('*', values[0] ?? world.nil);
         this.remember('/', list(world.heap, values));
-        for (const value of values) write(world.heap.kind(value) === 'closure' ? '#<FUNCTION>' : output.print(value));
+        for (const value of values) write(output.print(value, 'escape'));
       }
     } finally {
       input.close();

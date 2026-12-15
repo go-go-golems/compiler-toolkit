@@ -19,7 +19,7 @@ export class Syntax {
   internal(name: string, ...args: Word[]) { return this.list(this.world.package('CTK').intern(name), ...args); }
   quote(value: Word) { return this.call('QUOTE', value); }
   fresh(prefix = 'TEMP') { return this.world.uninterned(prefix); }
-  items(value: Word) { return unpack(this.world.heap, value); }
+  items(value: Word) { return unpack(this.world, value); }
   name(value: Word) {
     if (this.world.heap.kind(value) !== 'symbol') return;
     const symbol = this.world.symbol(value);
@@ -70,7 +70,7 @@ export function occurrence(world: World, value: Word, site: Pick<Occurrence, 'fi
 export function functionName(world: World, name: Word): Word {
   if (world.heap.kind(name) === 'symbol') return name;
   if (world.heap.kind(name) === 'pair') {
-    const parts = unpack(world.heap, name);
+    const parts = unpack(world, name);
     if (parts.length === 2 && parts[0] === world.cl('SETF') && world.heap.kind(parts[1]) === 'symbol')
       return world.setter(parts[1]);
   }

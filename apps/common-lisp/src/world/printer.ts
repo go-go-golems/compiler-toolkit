@@ -52,7 +52,7 @@ export class Printer extends Documented {
     return repeated
   }
 
-  print(root: Word): string {
+  print(root: Word, mode: 'readable' | 'escape' | 'aesthetic' = 'readable'): string {
     const heap = this.world.heap, shared = this.repeats(root), labels = new Map<Word, number>()
     // A tail action flattens an unshared cdr into the containing list. A shared
     // cdr needs dotted syntax so its label applies to the pair itself.
@@ -81,7 +81,7 @@ export class Printer extends Documented {
       }
       const kind = heap.kind(item)
       switch (kind) {
-        case 'symbol': output.push(this.symbol(item)); break
+        case 'symbol': output.push(mode === 'aesthetic' ? this.world.symbol(item).name : this.symbol(item)); break
         case 'fixnum': case 'integer': output.push(String(heap.integerValue(item))); break
         case 'float': output.push(floating(heap.floatValue(item), heap.floatFormat(item))); break
         case 'ratio':
@@ -93,10 +93,10 @@ export class Printer extends Documented {
           break
         case 'character': {
           const c = heap.characterValue(item)
-          output.push('#\\' + (names.get(c) ?? c))
+          output.push(mode === 'aesthetic' ? c : '#\\' + (names.get(c) ?? c))
           break
         }
-        case 'string': output.push('"' + heap.text(item).replace(/["\\]/g, c => '\\' + c) + '"'); break
+        case 'string': output.push(mode === 'aesthetic' ? heap.text(item) : '"' + heap.text(item).replace(/["\\]/g, c => '\\' + c) + '"'); break
         case 'bit-vector':
           output.push('#*')
           for (let i = 0; i < heap.length(item); i++) output.push(heap.get(item, i) ? '1' : '0')
@@ -113,7 +113,14 @@ export class Printer extends Documented {
             if (i) todo.push(' ')
           }
           break
-        default: throw Error('cannot print ' + kind + ' readably')
+        default: {
+          if (mode === 'readable') throw Error('cannot print ' + kind + ' readably')
+          let name = kind === 'closure' ? 'FUNCTION' : kind.toUpperCase()
+          if (kind === 'record' && heap.length(item) && heap.kind(heap.get(item, 0)) === 'symbol')
+            name = this.world.symbol(heap.get(item, 0)).name
+          output.push('#<' + name + '>')
+          break
+        }
       }
     }
     return output.join('')

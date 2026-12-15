@@ -1,3 +1,4 @@
+import { typeFault } from './faults.ts';
 import { selector } from '../lists.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
@@ -5,7 +6,7 @@ import type { Machine } from './machine.ts';
 import { standardNames } from './names.ts';
 import { modifyExpansion } from './places.ts';
 import type { Registration } from './primitives.ts';
-import { eql, list, spine, unpack, vector } from './primitives.ts';
+import { eql, indexFault, list, spine, unpack, vector } from './primitives.ts';
 import { Syntax } from './syntax.ts';
 import type { World } from './world.ts';
 
@@ -22,7 +23,7 @@ export function installPlaces(world: World, machine: Machine, r: Registration) {
     if (!path) continue;
     one('SETF:' + name, 2, ([value, cell]) => {
       for (let i = 0; i < path.length; i++) {
-        if (h.kind(cell) !== 'pair') throw Error('expected a cons');
+        if (h.kind(cell) !== 'pair') typeFault(world, cell, 'CONS', 'expected a cons');
         const field = path[i] === 'A' ? 0 : 1;
         if (i === path.length - 1) h.set(cell, field, value);
         else cell = h.get(cell, field);
@@ -32,14 +33,14 @@ export function installPlaces(world: World, machine: Machine, r: Registration) {
   }
   one('SETF:NTH', 3, ([value, n, xs]) => {
     const [cell] = machine.call(world.cl('NTHCDR'), [n, xs]);
-    if (h.kind(cell) !== 'pair') throw Error('expected a cons');
+    if (h.kind(cell) !== 'pair') typeFault(world, cell, 'CONS', 'expected a cons');
     h.set(cell, 0, value);
     return value;
   });
 
   function cells(x: Word) {
     const { cells, tail } = spine(h, x);
-    if (tail !== nil) throw Error('expected a proper list');
+    if (tail !== nil) typeFault(world, tail, 'LIST', 'expected a proper list');
     return cells;
   }
   one('ROW-MAJOR-AREF', 2, ([x, n]) => {
@@ -48,16 +49,18 @@ export function installPlaces(world: World, machine: Machine, r: Registration) {
   });
   for (const name of ['AREF', 'ROW-MAJOR-AREF', 'SVREF', 'BIT', 'SBIT', 'ELT', 'CHAR', 'SCHAR']) {
     one('SETF:' + name, 3, ([value, x, index]) => {
+      if (!world.types.matches(index, world.cl('INTEGER'))) typeFault(world, index, 'INTEGER', 'expected an integer');
       const kind = h.kind(x), i = Number(h.integerValue(index));
       if (name === 'ELT' && !vector(kind)) {
         const cell = cells(x)[i];
-        if (cell === undefined) throw Error('sequence index out of bounds');
+        if (cell === undefined) indexFault(world, index, cells(x).length);
         h.set(cell, 0, value);
       } else {
         if (!vector(kind)) throw Error('expected a vector');
         if (name === 'SVREF' && kind !== 'vector') throw Error('expected a simple vector');
         if ((name === 'SCHAR' || name === 'CHAR') && kind !== 'string') throw Error('expected a string');
         if ((name === 'BIT' || name === 'SBIT') && kind !== 'bit-vector') throw Error('expected a bit vector');
+        if (i < 0 || i >= h.length(x)) indexFault(world, index, h.length(x));
         h.set(x, i, value);
       }
       return value;
@@ -82,7 +85,7 @@ export function installPlaces(world: World, machine: Machine, r: Registration) {
     if (options.has(test) && options.has(testNot)) throw Error('conflicting tests in ADJOIN');
     const apply = (x: Word) => project === nil ? x : machine.call(project, [x])[0] ?? nil;
     const sought = keep(apply(item));
-    for (const entry of unpack(h, xs)) {
+    for (const entry of unpack(world, xs)) {
       const value = apply(entry);
       const equal = predicate === undefined ? eql(h, sought, value) :
         (machine.call(predicate, [sought, value])[0] ?? nil) !== nil;
@@ -102,7 +105,7 @@ function properties(world: World, { one, define }: Registration) {
   };
   function lookup(xs: Word, accepts: (key: Word) => boolean) {
     const { cells, tail } = spine(h, xs);
-    if (tail !== nil || cells.length % 2) throw Error('expected a property list');
+    if (tail !== nil || cells.length % 2) typeFault(world, tail, 'LIST', 'expected a property list');
     for (let i = 0; i < cells.length; i += 2) {
       const key = h.get(cells[i], 0);
       if (accepts(key)) return { key, rest: cells[i], slot: cells[i + 1], previous: cells[i - 1] };
@@ -129,7 +132,7 @@ function properties(world: World, { one, define }: Registration) {
     return match ? h.get(match.slot, 0) : fallback;
   });
   define('GET-PROPERTIES', 2, ([xs, indicators]) => {
-    const keys = new Set(unpack(h, indicators));
+    const keys = new Set(unpack(world, indicators));
     const match = lookup(xs, k => keys.has(k));
     return match ? [match.key, h.get(match.slot, 0), match.rest] : [nil, nil, nil];
   });

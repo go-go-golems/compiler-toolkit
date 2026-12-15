@@ -141,7 +141,7 @@ export class Types {
 
   matches(value: Word, spec: Word): boolean {
     const w = this.world, h = w.heap;
-    const parts = h.kind(spec) === 'pair' ? unpack(h, spec) : [spec];
+    const parts = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
     const [head, ...args] = parts;
     const symbol = w.symbol(head);
     const op = symbol.home === w.package('CL') ? symbol.name : undefined;
@@ -194,7 +194,7 @@ export class Types {
         if (op === 'VECTOR') return size(shape);
         if (shape === any) return true;
         if (h.kind(shape) === 'fixnum') return h.integerValue(shape) === 1n;
-        const dims = unpack(h, shape);
+        const dims = unpack(w, shape);
         return dims.length === 1 && size(dims[0]);
       }
       default: return this.derives(actual, head);

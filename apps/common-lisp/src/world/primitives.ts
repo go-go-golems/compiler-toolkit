@@ -1,3 +1,4 @@
+import { fault, typeFault } from './faults.ts';
 import { NIL } from '../atoms.ts';
 import { selector } from '../lists.ts';
 import { installStrings, upcase } from './strings.ts';
@@ -6,8 +7,16 @@ import type { Heap, Word, WordKind } from './heap.ts';
 import type { World } from './world.ts';
 
 type Primitive = (args: Word[]) => Word[];
-type Arity = number | [min: number, max?: number];
+export type Arity = number | [min: number, max?: number];
 type Rational = [n: bigint, d: bigint];
+export function checked(name: string, arity: Arity, body: Primitive): Primitive {
+  const [min, max = Infinity] = typeof arity === 'number' ? [arity, arity] : arity;
+  return args => {
+    if (args.length < min || args.length > max) fault('wrong argument count for ' + name);
+    return body(args);
+  };
+}
+
 export type Registration = {
   text(x: Word): string;
   define(name: string, arity: Arity, body: Primitive): void;
@@ -25,11 +34,6 @@ export const vector = (k: WordKind) => k === 'vector' || k === 'string' || k ===
 export function list(heap: Heap, words: readonly Word[], tail: Word = NIL): Word {
   for (let i = words.length - 1; i >= 0; i--) tail = heap.cons(words[i], tail);
   return tail;
-}
-
-function pair(heap: Heap, w: Word): Word {
-  if (heap.kind(w) !== 'pair') throw Error('expected a cons');
-  return w;
 }
 
 export function spine(heap: Heap, value: Word) {
@@ -56,10 +60,17 @@ export function nconc(h: Heap, args: Word[]): Word {
   return result;
 }
 
+export function indexFault(world: World, index: Word, length: number): never {
+  const { heap } = world;
+  const type = length ? list(heap, [world.cl('INTEGER'), 0n, heap.integer(BigInt(length - 1))]) : world.nil;
+  typeFault(world, index, type, 'sequence index out of bounds');
+}
+
 /** Proper-list arguments for APPLY, VALUES-LIST and sequence operations. */
-export function unpack(heap: Heap, value: Word): Word[] {
+export function unpack(world: World, value: Word): Word[] {
+  const heap = world.heap;
   const { cells, tail } = spine(heap, value);
-  if (tail !== NIL) throw Error('expected a proper list');
+  if (tail !== NIL) typeFault(world, tail, 'LIST', 'expected a proper list');
   return cells.map(cell => heap.get(cell, 0));
 }
 
@@ -90,10 +101,14 @@ function realValue(h: Heap, w: Word): Rational {
   return shift >= 0n ? [n << shift, 1n] : [n, 1n << -shift];
 }
 
+export function compareReal(h: Heap, left: Word, right: Word): bigint {
+  return difference(realValue(h, left), realValue(h, right));
+}
+
 function equalNumbers(h: Heap, a: Word, b: Word): boolean {
   const parts = (x: Word) => h.kind(x) === 'complex' ? [h.get(x, 0), h.get(x, 1)] : [x, 0n];
   const x = parts(a), y = parts(b);
-  return x.every((component, i) => difference(realValue(h, component), realValue(h, y[i])) === 0n);
+  return x.every((component, i) => compareReal(h, component, y[i]) === 0n);
 }
 
 function equal(h: Heap, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, b: Word): boolean {
@@ -144,7 +159,6 @@ const difference = ([a, b]: Rational, [c, d]: Rational) => a * d - c * b;
 
 function combine(op: string, [a, b]: Rational, [c, d]: Rational): Rational {
   if (op === '/') {
-    if (!c) throw Error('division by zero');
     [c, d] = [c < 0n ? -d : d, abs(c)];
   }
   const n = op === '+' ? a * d + c * b : op === '-' ? a * d - c * b : a * c;
@@ -156,7 +170,6 @@ function combine(op: string, [a, b]: Rational, [c, d]: Rational): Rational {
 }
 
 function divide(op: string, [a, b]: Rational, [c, d]: Rational): [bigint, Rational] {
-  if (!c) throw Error('division by zero');
   // x / y = (a*d)/(b*c). BigInt division truncates toward zero. Compute
   // the remainder in the original units of x after adjusting the quotient.
   const n = a * d, den = b * c;
@@ -178,13 +191,19 @@ function divide(op: string, [a, b]: Rational, [c, d]: Rational): [bigint, Ration
 export function primitives(world: World, extend?: (registration: Registration) => void): Map<string, Primitive> {
   const h = world.heap;
   const procedures = new Map<string, Primitive>();
-  function define(name: string, arity: Arity, body: Primitive) {
-    const [min, max = Infinity] = typeof arity === 'number' ? [arity, arity] : arity;
-    if (procedures.has(name)) throw Error('duplicate primitive ' + name);
-    procedures.set(name, args => {
-      if (args.length < min || args.length > max) throw Error('wrong argument count for ' + name);
-      return body(args);
+  function pair(w: Word, type = 'CONS'): Word {
+    if (h.kind(w) !== 'pair') typeFault(world, w, type, 'expected a cons');
+    return w;
+  }
+  function divisor(op: string, value: Rational, args: Word[]): Rational {
+    if (!value[0]) fault('division by zero', 'DIVISION-BY-ZERO', {
+      OPERATION: world.cl(op), OPERANDS: list(h, args),
     });
+    return value;
+  }
+  function define(name: string, arity: Arity, body: Primitive) {
+    if (procedures.has(name)) throw Error('duplicate primitive ' + name);
+    procedures.set(name, checked(name, arity, body));
   }
   function one(name: string, arity: Arity, body: (args: Word[]) => Word) {
     define(name, arity, args => [body(args)]);
@@ -192,8 +211,14 @@ export function primitives(world: World, extend?: (registration: Registration) =
   function test(name: string, arity: Arity, body: (args: Word[]) => boolean) {
     one(name, arity, args => body(args) ? world.t : NIL);
   }
-  const number = (w: Word) => exact(h, w);
-  const int = (w: Word) => h.integerValue(w);
+  const number = (w: Word) => {
+    if (!rational(h.kind(w))) typeFault(world, w, 'RATIONAL', 'expected an exact rational');
+    return exact(h, w);
+  };
+  const int = (w: Word) => {
+    if (!integer(h.kind(w))) typeFault(world, w, 'INTEGER', 'expected an integer');
+    return h.integerValue(w);
+  };
   const encode = ([n, d]: Rational) => d === 1n ? h.integer(n) : h.ratio(n, d);
 
   for (const op of ['+', '-', '*', '/']) {
@@ -201,9 +226,10 @@ export function primitives(world: World, extend?: (registration: Registration) =
     one(op, [op === '+' || op === '*' ? 0 : 1], args => {
       if (args.length === 0) return encode(identity);
       const first = number(args[0]);
-      if (args.length === 1) return encode(combine(op, identity, first));
+      const operand = (value: Rational) => op === '/' ? divisor(op, value, args) : value;
+      if (args.length === 1) return encode(combine(op, identity, operand(first)));
       let acc = first;
-      for (let i = 1; i < args.length; i++) acc = combine(op, acc, number(args[i]));
+      for (let i = 1; i < args.length; i++) acc = combine(op, acc, operand(number(args[i])));
       return encode(acc);
     });
   }
@@ -234,8 +260,9 @@ export function primitives(world: World, extend?: (registration: Registration) =
   });
   for (const op of ['FLOOR', 'CEILING', 'TRUNCATE', 'ROUND', 'MOD', 'REM']) {
     const onlyRemainder = op === 'MOD' || op === 'REM';
-    define(op, onlyRemainder ? 2 : [1, 2], ([x, y]) => {
-      const [q, r] = divide(op, number(x), y === undefined ? [1n, 1n] : number(y));
+    define(op, onlyRemainder ? 2 : [1, 2], args => {
+      const [x, y] = args;
+      const [q, r] = divide(op, number(x), y === undefined ? [1n, 1n] : divisor(op, number(y), args));
       if (onlyRemainder) return [encode(r)];
       return h.scope(keep => [keep(h.integer(q)), encode(r)]);
     });
@@ -257,7 +284,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
 
   one('IDENTITY', 1, ([x]) => x);
   define('VALUES', [0], args => args.slice());
-  define('VALUES-LIST', 1, ([x]) => unpack(h, x));
+  define('VALUES-LIST', 1, ([x]) => unpack(world, x));
   test('EQ', 2, ([a, b]) => a === b);
   test('EQL', 2, ([a, b]) => eql(h, a, b));
   for (const op of ['EQUAL', 'EQUALP', 'TREE-EQUAL'] as const)
@@ -268,7 +295,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
   test('CONSP', 1, ([x]) => h.kind(x) === 'pair');
   test('LISTP', 1, ([x]) => x === NIL || h.kind(x) === 'pair');
   test('ENDP', 1, ([x]) => {
-    if (x !== NIL) pair(h, x);
+    if (x !== NIL) pair(x, 'LIST');
     return x === NIL;
   });
   test('SYMBOLP', 1, ([x]) => h.kind(x) === 'symbol');
@@ -289,18 +316,18 @@ export function primitives(world: World, extend?: (registration: Registration) =
     const path = selector(name);
     if (path === undefined) continue;
     one(name, 1, ([x]) => {
-      for (const step of path) if (x !== NIL) x = h.get(pair(h, x), step === 'A' ? 0 : 1);
+      for (const step of path) if (x !== NIL) x = h.get(pair(x, 'LIST'), step === 'A' ? 0 : 1);
       return x;
     });
   }
   one('CONS', 2, ([a, d]) => h.cons(a, d));
-  one('RPLACA', 2, ([x, value]) => { h.set(pair(h, x), 0, value); return x; });
-  one('RPLACD', 2, ([x, value]) => { h.set(pair(h, x), 1, value); return x; });
+  one('RPLACA', 2, ([x, value]) => { h.set(pair(x), 0, value); return x; });
+  one('RPLACD', 2, ([x, value]) => { h.set(pair(x), 1, value); return x; });
   one('LIST', [0], args => list(h, args));
   one('LIST*', [1], args => list(h, args.slice(0, -1), args[args.length - 1]));
   one('APPEND', [0], args => {
     let tail = args.length ? args[args.length - 1] : NIL;
-    for (let i = args.length - 2; i >= 0; i--) tail = list(h, unpack(h, args[i]), tail);
+    for (let i = args.length - 2; i >= 0; i--) tail = list(h, unpack(world, args[i]), tail);
     return tail;
   });
   one('COPY-TREE', 1, ([x]) => {
@@ -333,12 +360,12 @@ export function primitives(world: World, extend?: (registration: Registration) =
   one('LIST-LENGTH', 1, ([x]) => {
     const { cells, tail, circular } = spine(h, x);
     if (circular) return NIL;
-    if (tail !== NIL) throw Error('expected a proper list');
+    if (tail !== NIL) typeFault(world, tail, 'LIST', 'expected a proper list');
     return h.integer(BigInt(cells.length));
   });
   function nonnegative(w: Word): bigint {
     const n = int(w);
-    if (n < 0n) throw Error('expected a nonnegative index');
+    if (n < 0n) typeFault(world, w, 'UNSIGNED-BYTE', 'expected a nonnegative index');
     return n;
   }
 
@@ -353,7 +380,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
         if (!n) break;
       }
       seen.set(value, n);
-      value = h.get(pair(h, value), 1);
+      value = h.get(pair(value), 1);
       n--;
     }
     return value;
@@ -361,23 +388,23 @@ export function primitives(world: World, extend?: (registration: Registration) =
   one('NTHCDR', 2, ([n, xs]) => nthTail(n, xs));
   one('NTH', 2, ([n, xs]) => {
     const cell = nthTail(n, xs);
-    return cell === NIL ? NIL : h.get(pair(h, cell), 0);
+    return cell === NIL ? NIL : h.get(pair(cell), 0);
   });
   one('ACONS', 3, ([key, value, alist]) => h.cons(h.cons(key, value), alist));
   for (const op of ['MEMBER', 'ASSOC']) one(op, 2, ([key, xs]) => {
     const { cells, tail } = spine(h, xs);
-    if (tail !== NIL) throw Error('expected a proper list');
+    if (tail !== NIL) typeFault(world, tail, 'LIST', 'expected a proper list');
     for (const cell of cells) {
       const entry = h.get(cell, 0);
       if (op === 'MEMBER') {
         if (eql(h, key, entry)) return cell;
-      } else if (entry !== NIL && eql(h, key, h.get(pair(h, entry), 0))) return entry;
+      } else if (entry !== NIL && eql(h, key, h.get(pair(entry), 0))) return entry;
     }
     return NIL;
   });
 
   function elements(x: Word): Word[] {
-    if (!vector(h.kind(x))) return unpack(h, x);
+    if (!vector(h.kind(x))) return unpack(world, x);
     return Array.from({ length: h.length(x) }, (_, i) => h.get(x, i));
   }
   function rebuild(x: Word, fields: Word[]): Word {
@@ -388,7 +415,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
       default: return list(h, fields);
     }
   }
-  one('LENGTH', 1, ([x]) => h.integer(BigInt(vector(h.kind(x)) ? h.length(x) : unpack(h, x).length)));
+  one('LENGTH', 1, ([x]) => h.integer(BigInt(vector(h.kind(x)) ? h.length(x) : unpack(world, x).length)));
   one('VECTOR', [0], args => h.allocate('vector', args));
   one('COPY-SEQ', 1, ([x]) => rebuild(x, elements(x)));
   one('REVERSE', 1, ([x]) => rebuild(x, elements(x).reverse()));
@@ -401,14 +428,14 @@ export function primitives(world: World, extend?: (registration: Registration) =
   for (const op of ['ELT', 'AREF', 'SVREF', 'BIT', 'SBIT']) one(op, 2, ([x, index]) => {
     const n = nonnegative(index), kind = h.kind(x);
     if (op === 'ELT' && !vector(kind)) {
-      const fields = unpack(h, x);
-      if (n >= fields.length) throw Error('sequence index out of bounds');
+      const fields = unpack(world, x);
+      if (n >= fields.length) indexFault(world, index, fields.length);
       return fields[Number(n)];
     }
-    if (!vector(kind)) throw Error('expected a vector');
-    if (op === 'SVREF' && kind !== 'vector') throw Error('expected a simple vector');
-    if ((op === 'BIT' || op === 'SBIT') && kind !== 'bit-vector') throw Error('expected a bit vector');
-    if (n >= h.length(x)) throw Error('sequence index out of bounds');
+    if (!vector(kind)) typeFault(world, x, 'VECTOR', 'expected a vector');
+    if (op === 'SVREF' && kind !== 'vector') typeFault(world, x, 'SIMPLE-VECTOR', 'expected a simple vector');
+    if ((op === 'BIT' || op === 'SBIT') && kind !== 'bit-vector') typeFault(world, x, 'BIT-VECTOR', 'expected a bit vector');
+    if (n >= h.length(x)) indexFault(world, index, h.length(x));
     return h.get(x, Number(n));
   });
 
@@ -431,8 +458,5 @@ export function primitives(world: World, extend?: (registration: Registration) =
     return [op === 'INTERN' ? p.intern(name) : NIL, NIL];
   });
 
-  // The bootstrap supports a plain message. Conditions, format control and restarts
-  // require the later condition system and are intentionally absent here.
-  define('ERROR', 1, ([message]) => { throw Error(h.text(message)); });
   return procedures;
 }

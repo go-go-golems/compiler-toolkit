@@ -1,6 +1,7 @@
 import { Collection, Documented } from '@go-go-golems/compiler-toolkit';
 import { Heap } from './heap.ts';
 import type { Word } from './heap.ts';
+import { Types } from './types.ts';
 import { standardNames } from './names.ts';
 import { Readtable } from './readtable.ts';
 
@@ -202,6 +203,7 @@ export class World extends Documented {
   readonly nil = 1n;
   readonly t = 5n;
   readonly heap: Heap;
+  readonly types: Types;
   readtable = new Readtable();
   current: LispPackage;
   private readonly canonical = new Map<string, LispPackage>();
@@ -227,6 +229,7 @@ export class World extends Documented {
       this.standard.export(this.standard.intern(name));
     }
     this.current = this.makePackage('COMMON-LISP-USER', 'CL-USER').use(this.standard);
+    this.types = new Types(this);
     const live = this.live;
     heap.roots(function* () { for (const cell of live) yield cell.get(); });
     this.doc({ summary: 'One live Lisp namespace with independent value and function definitions.' });

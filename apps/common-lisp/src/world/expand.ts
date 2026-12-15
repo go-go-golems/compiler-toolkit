@@ -87,7 +87,7 @@ export class MacroRuntime {
       return [nil];
     }));
     for (const [name, kind] of [['MACRO-FUNCTION', 'macro'], ['COMPILER-MACRO-FUNCTION', 'compilerMacro']] as const) {
-      machine.install(name, ([source, handle]) =>
+      machine.define(name, [1, 2], ([source, handle]) =>
         [lookup(world, this.site(handle).env, functionName(world, source), kind) ?? nil]);
       machine.install(world.setter(world.cl(name)), ([fn, source]) => {
         const sym = world.symbol(functionName(world, source));
@@ -98,15 +98,15 @@ export class MacroRuntime {
       });
     }
     for (const name of ['MACROEXPAND', 'MACROEXPAND-1']) {
-      machine.install(name, ([form, handle = nil]) => scoped(e => {
+      machine.define(name, [1, 2], ([form, handle = nil]) => scoped(e => {
         const { env, span } = this.site(handle);
         const result = e.expand(occurrence(world, form, span), env, name === 'MACROEXPAND' ? 'repeat' : 'once', handle);
         return [result.value, result.expanded ? t : nil];
       }));
     }
-    machine.install('GET-SETF-EXPANSION', ([form, handle]) =>
+    machine.define('GET-SETF-EXPANSION', [1, 2], ([form, handle]) =>
       scoped(e => placeExpansion(e.places(this.site(handle)), form)));
-    machine.install('EVAL', ([form]) => evaluate(occurrence(world, form, { ...synthetic, file: '<eval>' }), new Environment()));
+    machine.define('EVAL', 1, ([form]) => evaluate(occurrence(world, form, { ...synthetic, file: '<eval>' }), new Environment()));
     installRecoveryMacros(this);
   }
 

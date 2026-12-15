@@ -2,7 +2,8 @@ import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
 import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import type { Context } from './core.ts';
 import type { Word } from './heap.ts';
-import { eql, list, primitives, unpack } from './primitives.ts';
+import type { Arity } from './primitives.ts';
+import { checked, eql, list, primitives, unpack } from './primitives.ts';
 import { LispFault, fault, typeFault } from './faults.ts';
 import { installPlaces } from './place-primitives.ts';
 import { installCalls } from './callbacks.ts';
@@ -17,6 +18,7 @@ type Destination =
   | { kind: 'tagbody'; key: Word; targets: number[] };
 type Transfer =
   | { destination: Control; packet: Packet; index?: number }
+  | { host: () => never }
   | { error: Error };
 // A nonlocal exit through a synchronous host callback must leave the host
 // before it can resume dispatch in the suspended bytecode caller.
@@ -92,7 +94,6 @@ export class Machine {
 
   constructor(world: World) {
     this.world = world;
-    const { heap } = world;
     const install = (name: string, procedure: Primitive) => this.install(name, procedure);
     const builtins = primitives(world, r => {
       installCalls(world, this, r);
@@ -106,7 +107,7 @@ export class Machine {
     });
     install('APPLY', ([fn, ...args]) => {
       if (!args.length) fault('APPLY requires a function and argument list');
-      return { fn, args: args.slice(0, -1).concat(unpack(heap, args[args.length - 1])) };
+      return { fn, args: args.slice(0, -1).concat(unpack(world, args[args.length - 1])) };
     });
   }
 
@@ -119,6 +120,10 @@ export class Machine {
     world.symbol(symbol).function.set(value);
     this.installed.set(symbol, value);
     return value;
+  }
+
+  define(name: string, arity: Arity, procedure: (args: Word[]) => Word[]) {
+    return this.install(name, checked(name, arity, procedure));
   }
 
   procedure(procedure: Primitive) {
@@ -152,6 +157,26 @@ export class Machine {
     for (const frame of this.frames) yield* roots(frame);
     for (const entry of this.dynamic) if (entry.value !== undefined) yield entry.value;
   }
+  /** Detach only printable values. Keep binding identities for shadowed names. */
+  framesAtStop(show: (word: Word) => string) {
+    const { world } = this;
+    return this.frames.slice().reverse().map(frame => {
+      const { code, program, pc, slots } = frame;
+      const { span } = code.instructions[pc - 1];
+      const name = code.name === undefined ? code === program.functions[0] ? '<toplevel>' : '<lambda>'
+        : world.symbol(code.name).name;
+      const locals = Array.from(slots, ([id, raw]) => {
+        const b = program.bindings[id];
+        if (b.kind === 'exit') return;
+        const value = b.indirect ? world.heap.get(raw, 0) : raw;
+        return { id, name: world.symbol(b.name).name, kind: b.kind, value: show(value) };
+      }).filter(item => item !== undefined);
+      const args = Array.from(frame.args, ([id, word]) =>
+        ({ id, name: world.symbol(program.bindings[id].name).name, value: show(word) }));
+      return { name, pc: pc - 1, ...span, args, locals };
+    });
+  }
+
   private binding(name: Word) {
     for (let i = this.dynamic.length - 1; i >= 0; i--)
       if (this.dynamic[i].name === name) return this.dynamic[i];
@@ -165,7 +190,10 @@ export class Machine {
   }
   fn(name: Word) {
     const sym = this.world.symbol(name);
-    if (!sym.function.bound) fault('unbound function ' + sym.name, 'UNDEFINED-FUNCTION', { NAME: name });
+    if (!sym.function.bound) {
+      const key = sym.accessor === undefined ? name : list(this.world.heap, [this.world.cl('SETF'), sym.accessor]);
+      fault('unbound function ' + sym.name, 'UNDEFINED-FUNCTION', { NAME: key });
+    }
     return sym.function.get();
   }
 
@@ -175,6 +203,21 @@ export class Machine {
     this.dynamic.push({ name, value });
     try { return body(); }
     finally { this.dynamic.length = depth; }
+  }
+
+  /** An escaping host continuation crosses Lisp frames by the same path as
+   * RETURN-FROM. A protective cleanup may supersede the pending transfer. */
+  withEscape(body: (exit: () => never) => void) {
+    const depth = this.frames.length;
+    const exit = (): never => {
+      for (let i = depth; i < this.frames.length; i++)
+        for (const record of this.frames[i].controls) if ('key' in record) record.abandoned = true;
+      throw new Crossing({ host: exit });
+    };
+    try { body(exit); }
+    catch (cause) {
+      if (!(cause instanceof Crossing && 'host' in cause.transfer && cause.transfer.host === exit)) throw cause;
+    }
   }
 
   bound(name: Word) {
@@ -318,7 +361,7 @@ export class Machine {
       this.frames.pop();
     }
     if ('error' in transfer) throw transfer.error;
-    if (this.floor) throw new Crossing(transfer);
+    if (this.floor || 'host' in transfer) throw new Crossing(transfer);
     throw Error('lost transfer destination');
   }
 
@@ -405,8 +448,8 @@ export class Machine {
         break;
       }
       case 'progv': {
-        const values = unpack(heap, stack.pop()![0]);
-        const names = unpack(heap, stack.pop()![0]);
+        const values = unpack(world, stack.pop()![0]);
+        const names = unpack(world, stack.pop()![0]);
         names.forEach((name, i) => {
           if (heap.kind(name) !== 'symbol') typeFault(world, name, 'SYMBOL', 'PROGV expected a symbol');
           this.dynamic.push({ name, value: values[i] });
@@ -494,7 +537,12 @@ export class Machine {
     this.floor = floor;
     this.running = true;
     try {
-      const direct = start();
+      let direct: Packet | undefined;
+      try { direct = start(); }
+      catch (cause) {
+        if (cause instanceof LispFault && this.onFault) this.onFault(cause);
+        throw cause;
+      }
       if (direct !== undefined) return direct;
       for (;;) {
         const frame = this.frames[this.frames.length - 1];

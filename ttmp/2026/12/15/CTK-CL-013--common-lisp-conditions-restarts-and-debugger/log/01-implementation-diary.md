@@ -136,3 +136,61 @@ Read test/progv.test.ts and then the new switch branches in resolve.ts, analyze.
 ### Technical details
 
 The transfer search collects candidate intervening records, abandoning them only once a destination is selected.
+
+## Step 3 — Dispatch before unwind and expose live recovery to an embedder
+
+The control mechanism from `eaabb8c` now also carries a host continuation over Lisp cleanups. A dynamic service on the session handles condition objects, restarts, reports, debugger entry and interactive corrections. The source and stack remain observable during that callback.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Integrated the macro lowering from `50709d3` and `d0632d4` with the ancestry and slot code in `a4f6b88` and `73e88e9`. The other diaries document the parallel implementation.
+- Changed the internal list decoder to accept a world. Its callers can now pass a meaningful type and actual Lisp object to a handler. Removed the old one-string ERROR procedure. Attached arity checks to the expander entry points.
+- Added string stream output, basic formatting, detached frame descriptions and live action handles. Kept debugger evaluation on the existing read and process path.
+- Added nine behavioral groups including host continuation transfers, expiry, rooted evaluator results, debugger hooks, nested warning cleanup and condition reports.
+
+### Why
+
+An outer JavaScript catch would observe the stack only after Lisp handlers and applicable restarts had disappeared. The synchronous service inspects the activation at the detection site. One search protocol serves both Lisp and the debugger.
+
+### What worked
+
+`npm run -s gate -- test --here --base c94d12a --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` returned 53 of 53 local items on `09aa766909a62aa2`, including 310 tests per mode and a clean typecheck. The earlier installation on `9b3b4e30c0d22753` passed 292 per mode. The logs are `sources/cl013-typed.txt` and `sources/cl013-integrated.txt`.
+
+### What didn't work
+
+On tree `925ef15dba3e85ae` the same command passed all 52 test items but failed typecheck. The exact diagnostics from `8f25ae-j3/log` were
+
+```text
+src/world/machine.ts(97,13): error TS6133: 'heap' is declared but its value is never read.
+test/primitives.test.ts(127,11): error TS6133: 'h' is declared but its value is never read.
+```
+
+I removed the two destructured fields after switching list decoding to World. See `sources/cl013-runtime.txt`.
+
+### What I learned
+
+The debug hook and an embedding policy require different dynamic scopes. A hook may resume execution without any host debugger running. BREAK temporarily disables the hook. A debugger can also invoke a returning action, inspect several values and then choose another action.
+
+### What was tricky to build
+
+An escaping CONTINUE or MUFFLE-WARNING needs a dynamically scoped destination owned by the host operation. `Machine.withEscape` uses a unique closure for its destination and the existing Crossing protocol. A pending cleanup may supersede it. `Restarts.offer` removes the reference on every exit. No per-signal function remains in the permanent host procedure table.
+
+### What warrants a second pair of eyes
+
+Check allocation order around a Lisp fault, dynamic group hiding in nested SIGNAL and the extent of words borrowed from a stop. Check that report functions only execute on request.
+
+### What should be done in the future
+
+Integrate the terminal client and qualify with the upstream oracle. Recheck the full previously accepted corpus. Measure retained objects after repeated recovery.
+
+### Code review instructions
+
+Read `test/recovery.test.ts` alongside `conditions.ts`, `restarts.ts`, `debugger.ts` and the `drive` catch in `machine.ts`. Trace the case where a warning handler transfers to an outer catch from its cleanup.
+
+### Technical details
+
+`*HANDLERS*`, `*RESTARTS*` and `*ASSOCIATIONS*` live in CTK. Handler groups preserve source order. A condition query tests identity in the association set. String streams store a reverse list of chunks traced by the heap. Debugger-owned word roots expire when its callback leaves.

@@ -1,4 +1,7 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
+import { Conditions, type Prompt } from './conditions.ts';
+import type { Debugger } from './debugger.ts';
+import type { Sink } from './output.ts';
 import type { Backend } from './backend.ts';
 import { bytecodeCompiler, fromCore } from './bytecode.ts';
 import { declarations, Environment, situations } from './environment.ts';
@@ -20,6 +23,7 @@ export class Session extends Documented {
   readonly world: World;
   private readonly machine: Machine;
   private readonly macros: MacroRuntime;
+  private readonly conditions: Conditions;
   private result: Word[] = [];
   private running = false;
   private backend?: Backend;
@@ -30,6 +34,18 @@ export class Session extends Documented {
     this.world = world;
     this.machine = new Machine(world);
     this.macros = new MacroRuntime(world, this.machine, (form, env) => this.process(form, env));
+    this.conditions = new Conditions(world, this.machine, this.macros, source => {
+      const previous = this.result;
+      const release = world.heap.roots(() => previous);
+      this.result = [];
+      try {
+        this.read(source, '<debugger>');
+        return this.result;
+      } finally {
+        this.result = previous;
+        release();
+      }
+    });
     this.release = world.heap.roots(() => this.result);
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
   }
@@ -39,11 +55,17 @@ export class Session extends Documented {
   /** Receive detached descriptions of actual expansions. Omit to stop observation. */
   observe(observer?: (event: ExpansionEvent) => void): this { this.macros.observe = observer; return this; }
 
+  /** Stops are synchronous. A restart can transfer directly into suspended code. */
+  debug(callback?: Debugger): this { this.conditions.debug = callback; return this; }
+  output(write?: Sink): this { this.conditions.output.sink = write; return this; }
+  prompt(read?: Prompt): this { this.conditions.prompt = read; return this; }
+
   close() {
     if (this.running) throw Error('cannot close an active session');
     this.release?.();
     this.release = undefined;
     this.result = [];
+    this.conditions.close();
     this.machine.close();
   }
   describe() {

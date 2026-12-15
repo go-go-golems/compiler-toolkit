@@ -45,8 +45,59 @@ to heap literals. A session holds its result until the next evaluation, compilat
 
 - [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
-- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, conditions, CLOS and system loading remain open.
+- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, general CLOS dispatch and system loading remain open.
 - The [execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+
+## Recovering before unwind
+
+A condition carries data. A handler runs while the signaling function's dynamic
+bindings and restart choices are still active. A `RESTART-CASE` clause executes
+after the selected transfer has run intervening cleanups. Try this in the REPL.
+
+```lisp
+(handler-bind ((division-by-zero
+                 (lambda (c)
+                   (invoke-restart 'supply (first (arithmetic-error-operands c))))))
+  (restart-case (/ 12 0)
+    (supply (value) (values value :recovered))))
+```
+
+The two results are `12` and `:RECOVERED`. Define a condition with
+`DEFINE-CONDITION`, inspect it with `TYPEP` and readers, and use `SIGNAL`,
+`WARN`, `ERROR` or `CERROR` to choose the behavior after handlers decline.
+`RESTART-BIND` allows an ordinary returning function. `CHECK-TYPE` and
+`ASSERT` can retry with a corrected value. The [control macros](src/world/recovery-macros.ts)
+compile to ordinary Lisp scopes and functions. The [signaling service](src/world/conditions.ts)
+and [restart search](src/world/restarts.ts) share the VM's dynamic stack.
+
+An embedder can choose what happens on an unhandled error. The synchronous
+callback below inspects the stack and selects one live restart by identity.
+
+```ts
+import { Session, printer } from '@go-go-golems/ctk-common-lisp';
+
+const s = new Session()
+  .output((text, channel) => console.log(channel, text))
+  .debug(stop => {
+    console.log(stop.report(), stop.frames().describe());
+    for (const action of stop.restarts().filter(x => x.name === 'SUPPLY')) {
+      console.log(action.report());
+      action.invoke(...stop.evaluate('(values 10 2)'));
+    }
+  });
+try {
+  const values = s.evaluate('(restart-case (error "input") (supply (x y) (+ x y)))');
+  const out = printer(s.world);
+  console.log(values.map(x => out.print(x))); // ['12']
+} finally {
+  s.close();
+}
+```
+
+- `stop.describe()`, `frames().describe()` and `restarts().describe()` return detached data. Restart IDs are local to a stop. Only an explicit `report()` requests Lisp report text. `interactive()` asks the action for arguments. `Session.prompt(fn)` supplies text for interactive correction.
+- `stop.evaluate(text)` sees active dynamic bindings and starts a fresh lexical environment. Evaluation results and restart handles are borrowed until the callback exits. A nonlocal transfer leaves the callback immediately. Returning without a transfer propagates the diagnostic and runs cleanup.
+- [Output](src/world/output.ts) supports string streams and the basic FORMAT controls used by reports. `Printer.print(word)` requires readable syntax. Select `'escape'` for debugging values including functions and records, or `'aesthetic'` for unquoted text. Neither printer mode calls user code. Lisp `PRINC` can call a custom report.
+- This implementation is synchronous. The [debugger](src/world/debugger.ts) inspects bytecode frames. See the [recovery tests](test/recovery.test.ts) for exact results, hook behavior, forced collection and cleanup.
 
 ## Macros and in-memory file compilation
 

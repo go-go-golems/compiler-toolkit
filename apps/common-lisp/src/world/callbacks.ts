@@ -1,3 +1,4 @@
+import { typeFault } from './faults.ts';
 import type { World } from './world.ts';
 import type { Machine } from './machine.ts';
 import type { Word } from './heap.ts';
@@ -52,7 +53,7 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
     one(op, [2], ([fn, ...cursors]) => heap.scope(keep => {
       const first = cursors[0], results: Word[] = [];
       while (!cursors.includes(nil)) {
-        if (cursors.some(x => heap.kind(x) !== 'pair')) throw Error('expected a list in ' + op);
+        for (const x of cursors) if (heap.kind(x) !== 'pair') typeFault(world, x, 'LIST', 'expected a list in ' + op);
         const args = tails ? cursors : cursors.map(cell => heap.get(cell, 0));
         const packet = machine.call(fn, args);
         if (!discard) results.push(keep(packet[0] ?? nil));

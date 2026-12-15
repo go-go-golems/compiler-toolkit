@@ -124,7 +124,7 @@ test('EQL distinguishes numeric type, precision and signed zero while comparing 
 });
 
 test('selectors, packet/list conversion and APPEND preserve tail identity', () => {
-  const { h, i, call, packet, w } = fixture();
+  const { i, call, packet, w } = fixture();
   const xs = call('LIST', i(1), i(2)), last = call('LIST', i(3));
   const joined = call('APPEND', xs, last);
   assert.notEqual(joined, xs);
@@ -139,7 +139,7 @@ test('selectors, packet/list conversion and APPEND preserve tail identity', () =
   const dotted = call('APPEND', xs, i(3));
   assert.equal(call('EQUAL', dotted, call('LIST*', i(1), i(2), i(3))), w.t);
   assert.equal(call('CDDR', call('COPY-LIST', dotted)), i(3));
-  assert.throws(() => unpack(h, dotted), /proper list/);
+  assert.throws(() => unpack(w, dotted), /proper list/);
   assert.throws(() => call('APPEND', dotted, w.nil), /proper list/);
   assert.throws(() => call('CAR', i(0)), /cons/);
 });
@@ -223,12 +223,6 @@ test('symbol lookup exposes status as a second value and preserves exact spellin
   assert.equal(call('STRING=', fresh, name), w.t);
   assert.equal(call('SYMBOLP', w.nil), w.t);
   assert.equal(call('KEYWORDP', w.keyword('TEST')), w.t);
-});
-
-test('plain messages are reported by ERROR without a VM cleanup masking the source', () => {
-  const { h, call } = fixture();
-  assert.throws(() => call('ERROR', h.string('bad argument')), /^Error: bad argument$/);
-  assert.throws(() => call('ERROR', h.string('control'), h.character('a')), /argument count/);
 });
 
 test('all composed selectors agree with a binary tree read from root to leaf', () => {

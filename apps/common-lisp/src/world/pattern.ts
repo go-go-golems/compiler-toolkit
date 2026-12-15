@@ -21,8 +21,8 @@ export function patternPrimitives(world: World): Map<string, (args: Word[]) => W
       return [nil];
     }],
     ['CTK:PATTERN-KEYS', ([cursor, keys, open]) => {
-      const known = unpack(heap, keys);
-      const pairs = parseKeywords(world, unpack(heap, cursor), 0, known, open !== nil);
+      const known = unpack(world, keys);
+      const pairs = parseKeywords(world, unpack(world, cursor), 0, known, open !== nil);
       const fields = known.flatMap(k => [pairs.has(k) ? t : nil, pairs.get(k) ?? nil]);
       return [heap.allocate('vector', fields)];
     }],

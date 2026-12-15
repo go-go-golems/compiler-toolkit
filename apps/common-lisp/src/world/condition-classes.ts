@@ -181,14 +181,14 @@ export class ConditionClasses {
       return s.name;
     };
     symbol(name);
-    const parents = unpack(h, bases);
+    const parents = unpack(w, bases);
     const root = w.cl('CONDITION');
     if (!parents.length) parents.push(root);
     for (const base of parents)
       if (!w.types.derives(symbol(base), root)) fault('unknown condition parent');
     const d = definition();
-    for (const spec of unpack(h, specs)) {
-      const [key, ...pairs] = unpack(h, spec);
+    for (const spec of unpack(w, specs)) {
+      const [key, ...pairs] = unpack(w, spec);
       if (d.slots.has(symbol(key))) fault('duplicate condition slot');
       const slot: Slot = { name: key, keys: [] };
       d.slots.set(key, slot);
@@ -218,7 +218,7 @@ export class ConditionClasses {
     }
     const seen = new Set<string>();
     for (const option of options) {
-      const [key, ...values] = unpack(h, option);
+      const [key, ...values] = unpack(w, option);
       const op = keyword(key);
       if (seen.has(op)) fault('duplicate condition option ' + op);
       seen.add(op);
@@ -315,7 +315,7 @@ export class ConditionClasses {
     for (const part of pending) {
       if (nominal(part) && w.types.matches(h.allocate('record', [part]), spec)) return part;
       if (h.kind(part) === 'pair') {
-        const [op, ...args] = unpack(h, part);
+        const [op, ...args] = unpack(w, part);
         if (op === w.cl('OR') || op === w.cl('AND')) pending.push(...args);
       }
     }

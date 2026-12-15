@@ -9,18 +9,32 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/condition-classes.ts
+      Note: Condition slot storage and accessor definitions
     - Path: repo://apps/common-lisp/src/world/expand.ts
       Note: Definition macros and lexical context
     - Path: repo://apps/common-lisp/src/world/heap.ts
       Note: Tracing class, slot and method identities
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Callable closures and packet control
+    - Path: repo://apps/common-lisp/src/world/output.ts
+      Note: PRINT-OBJECT and stream destination
     - Path: repo://apps/common-lisp/src/world/primitives.ts
       Note: EQL specializer comparisons
+    - Path: repo://apps/common-lisp/src/world/session.ts
+      Note: Session lifetime and initialization phases
+    - Path: repo://apps/common-lisp/src/world/structures.ts
+      Note: Nominal structure identity
+    - Path: repo://apps/common-lisp/src/world/types.ts
+      Note: Existing class registry and ordering algorithm
     - Path: repo://apps/common-lisp/src/world/unit.ts
       Note: Literal capture and instantiation
     - Path: repo://apps/common-lisp/src/world/world.ts
       Note: Function namespace and canonical writers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/01-class.lisp
+      Note: Baseline program for class detachment and redefinition
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/01-before.txt
+      Note: Reference class inventory and results
 ExternalSources: []
 Summary: Plan class identity, precedence, effective slots, initialization, generic dispatch, method combination and live redefinition.
 LastUpdated: 2026-12-15T10:04:59.36051335-05:00
@@ -291,3 +305,208 @@ Reconcile the type registry, condition representation and structure identity wit
 - CL-016 proposes guarded native calls using the same identity and invalidation rules.
 - CL-017 persists the file-level construction and initialization references.
 - A separate metaclass extension proposal can assess nonstandard metaobject protocols.
+
+## Integration design after the library qualification
+
+This section updates the prospective design above at `9eb47fc`. The compiler through CL-014D passed [the 283-item checkpoint](../../CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/d14-checkpoint.txt) and [the replay](../../CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/d14-all-wait.txt). The language now has **13,999 paired registrations out of 21,829**. The object chapter contributes zero of its 805 names. There are 780 located original bodies and 25 registered names marked generated or unlocated by the baseline classifier. The remaining registrations in other chapters include programs waiting for generic functions. A complete result for this ticket combines implementation of the protocols described above, a review of individual bodies and generated fixtures, forced collection and cross-host evidence. Aggregate percentages cannot establish the behavior of a particular protocol.
+
+### Follow one request through the current implementation
+
+A session constructs a World and a Machine. A World owns one heap, canonical symbols and type and structure services. The Machine implements the calling convention and handles nonlocal transfers. The compiler builds syntax in an owning evaluation scope, resolves it under an Environment and lowers the resulting Core through the existing form graph. A new top-level defining macro can therefore emit an ordinary call to a private CTK procedure with quoted data and lexical functions. The compiler can put the defining unit in a file without serializing a host object.
+
+Read these source facts before tracing the example at the top of the guide. All paths are relative to `apps/common-lisp/src/world`.
+
+| Current file and operation | Constraint on the new implementation |
+| --- | --- |
+| `session.ts`, `KernelSession.process` | A form may be executed immediately, stored as a graph for loading or both. Preserve the current dynamic scope for evaluation and the separate lexical scope of load-time initializers. |
+| `types.ts`, `Types.linearize`, `precedence` and `derives` | The tie-breaking algorithm already exists. Keep one implementation of the precedence rule for condition and standard classes. |
+| `structures.ts`, `Structures.of` and `installStructures` | A nominal structure stores a type name and a separate class identity. Its class operations must move to the common registry. Retain the structure's own layout and constructor rules. |
+| `condition-classes.ts`, `ConditionClasses.install` and `make` | Condition records have name/value pairs, report functions and inherited accessors. They already support default forms and shared cells. Make them visible to the same class and slot protocols. |
+| `machine.ts`, `binder`, `invoke`, `call` and `drive` | A single registered host entry can produce independently collectible closures. The closure's second word is its capture. Direct calls, APPLY and FUNCALL use the same function object. |
+| `heap.ts`, `attach`, `roots`, `scope` | One metadata provider belongs to each owner with side data. The collector follows declared edges without allocating. Pending words across callbacks require explicit temporary ownership. |
+| `unit.ts`, `UnitBuilder.add`, `snapshot` and `link` | The reusable artifact contains both verified stages. Each linked graph owns its copies and uses target words. Literal capture is file-wide. Executable closures, mutable host state and addresses cannot be copied as constants. |
+| `output.ts`, `printer.ts` and `streams.ts` | A printer needs the active destination stream and the surrounding print scope. Calling a formatter that independently renders a string can lose recursion and sharing context. |
+
+```mermaid
+flowchart TD
+    S["DEFCLASS or DEFMETHOD source"] --> E["Existing syntax expander"]
+    E --> G["Form graph with compiled lexical functions"]
+    G --> C["Execute now when required"]
+    G --> U["UnitBuilder with relocations"]
+    U --> D["Link in destination session"]
+    C --> I["Definition operation in its own world"]
+    D --> I
+    I --> T["Class identities and precedence"]
+    I --> A["Accessors and generic function cells"]
+    A --> R["Select ordered methods"]
+    T --> R
+    R --> P["Invoke the effective method"]
+    P --> M["Machine frames and packets"]
+    M --> H["Conditions and nonlocal exits"]
+```
+
+### Names, identities and ordering
+
+A class object has three uses which a symbol alone cannot satisfy. It is the result of CLASS-OF, the stored specializer of a method and a value that can remain live after an entry is removed from FIND-CLASS. The [name association](https://www.lispworks.com/documentation/HyperSpec/Body/f_find_c.htm) and the [reported name](https://www.lispworks.com/documentation/HyperSpec/Body/f_class_.htm) can change independently. Keep these concepts separate. A fresh definition after detachment can produce a new identity. An existing class definition revised in place must retain its identity.
+
+Expose the following **internal** services. A Word is the existing bigint handle. Symbol arguments and class arguments share this host type, so use parameter names that disclose which kind the caller must supply.
+
+```typescript
+interface ObjectTypes {
+  findClass(name: Word): Word | undefined
+  requireClass(name: Word): Word
+  className(cls: Word): Word | undefined
+  classOf(value: Word): Word
+  classPrecedence(cls: Word): readonly Word[]
+  defineStandard(name: Word, supers: Word[]): Word
+  readonly classVersion: number
+}
+```
+
+`defineStandard` receives superclass **names** in source order and supplies STANDARD-OBJECT when none is present. A subclass can mention an as yet unresolved parent. Preserve that edge and revisit it when its target becomes known. Reject inconsistent local precedence when finalizing a dependent graph. A class previously used as a parent must retain its identity after unbinding a name. `classPrecedence` returns class objects, includes the queried identity first and T once at the end. The ordinary symbol-based condition and type entry points remain available. Both use the same linearization code, with the ordered direct edges of their domain. Invalidation is a monotone revision of the class graph. Relinking a symbol or adjusting a class changes that revision. A derived layout or decision must be recomputed when an affected ancestor changes.
+
+Choosing class identities as the universal type representation would discard interval membership, array shape, SATISFIES and arbitrary DEFTYPE expansion. Keep those operations in the type algebra. Conversely a subtype proof that one particular integer lies in a range cannot create a legal method specializer out of an arbitrary range. A type with no associated class has no FIND-CLASS entry. For an object with an implementation-specific nominal classifier, use the corresponding registered class or a representative ancestor. Keep this projection separate from the more precise TYPE-OF answers used by the existing numerical and sequence programs.
+
+### The measured starting point
+
+The [probe](../scripts/01-class.mjs) executes [a copy of the introductory example](../scripts/01-class.lisp) on SBCL through a Gate job. It inspects all external symbols in the reference package and compares the classes with those available in a new session. It also compiles a lexical closure in that session and checks its result after a collection. The [baseline](../sources/01-before.txt) on tree `36d4bebf6e10a63b` reports SBCL 2.2.9.debian. Of 85 reference class names only STRUCTURE-OBJECT and STRUCTURE-CLASS initially resolved. The machine had SLOT-VALUE for conditions, with no bindings for DEFCLASS and DEFMETHOD. The following output specifies a useful program history independently of the implementation.
+
+```text
+ORDINARY (25 :MS)
+EQL (8 :RAW)
+DETACHED T CORRECTED (25 :MS)
+REVISED T :NEW (25 :MS)
+```
+
+To obtain the third line the test saves the CORRECTED class, removes the association with the symbol and invokes MEASURE on the old object. The old class is still its class. The fourth line reinstates the association, revises the class with a different OFFSET initializer and adds TAG. Reading TAG updates the object. The previous OFFSET value of one survives, so the primary answer remains 25. A system that blindly executes every initializer again yields the wrong answer. Repeating a nominal membership test by symbol after detachment also yields the wrong answer. Reproduce this sequence under stress collection and repeat it after loading the definition units into a second world.
+
+The SBCL metaclass names in the probe include implementation-defined choices. In particular, the reference uses an internal condition metaclass and a system metaclass. Do not require those internal names to match. The [language class rules](https://www.lispworks.com/documentation/HyperSpec/Body/04_c.htm), public identity observations and the tested class ordering determine the obligations here.
+
+### One interface for generated and system methods
+
+A system operation such as CLASS-NAME or INITIALIZE-INSTANCE can have a programmer-supplied method. The bootstrap installs the default through the same method table that a later DEFMETHOD changes. A generated writer is an ordinary method of a generic function whose canonical name comes from `World.setter`. It has two required arguments, with the value specialized on T and the instance specialized on the defining class. A generated reader has one argument. A subsequent class declaration removes only the methods it previously installed, preserving a replacement supplied by a program.
+
+The seam between the independent source files is small. This sketch fixes argument roles for implementation and testing. Keep it internal to the application. The first arguments called `name` below are canonical symbols. The entries of `specializers` are class objects, not their names.
+
+```typescript
+type SystemMethod = {
+  optional?: number
+  rest?: boolean
+  keys?: Word[]
+  allowOtherKeys?: boolean
+  captures?: Word[]
+}
+interface MethodTable {
+  builtin(name: Word, specializers: Word[],
+          body: (args: Word[]) => Word[], options?: SystemMethod): Word
+  remove(method: Word): void
+  keywords(name: Word, required: Word[]): Set<Word> | undefined
+  call(name: Word, args: Word[]): Word[]
+}
+```
+
+`builtin` returns the method object. The generated accessor uses `captures` for slot names or other Lisp references used in the host callback. The callback cannot be registered as a new permanent entry in the machine on every class revision. Retain it in the method's metadata and release the index entry on retirement. `remove` retires a binding only if the method is still installed. `keywords` takes the actual required arguments and reports the union declared by applicable methods. An undefined result here means that an applicable declaration permits arbitrary keywords. A method which only takes a rest parameter does not, by itself, add keyword names. `call` goes through the current function binding so an override is visible.
+
+Construct `Generics(world, machine, macros)` in `generics.ts` and pass it to `Classes(world, machine, macros, generics)` in `classes.ts`. Class data belongs to the World or to a live object in that World. Machine invocation and macro expansion use the current session. The session is responsible for installation and closing either subsystem's external roots. Use `Heap.attach` on the generic callable and method owner for outgoing edges and index cleanup. A generic function is an ordinary closure created with the existing `Machine.binder`. Supply the same callback code for all of them. Extend that existing entry to return a redirected call when the selected body can run in the VM directly. Put the capture and all other metadata on one ownership path. A weak recognition index for the callable can be maintained by registering and retiring its word with the type service. A separate callable heap representation would add branches to FUNCTIONP, APPLY, the collector and the bytecode verifier for no new behavior.
+
+An instance uses a record prefix containing the class name and a class identity, followed by the storage description owned by the class subsystem. The prefix is recognizable by the identity of a registered standard class. A structure is still handled by its descriptor. The layout fixes a mapping from effective local names to indices, binds shared storage to the defining class and carries lexical thunks. Use a reference to swappable storage for local data. The record handle can then stay constant while the class and slot vector change. Keep the current layout alive at the class and the applicable historic layout at each outstanding instance. An obsolete class history retained indefinitely at the class root would prevent collection of old initializers and their lexical environments.
+
+```text
+class definition
+    collect direct slots and compile default thunks
+    compute precedence with the registered parent identities
+    group direct slots by name, in precedence order
+    initialize a new shared cell once at the defining class
+    publish the effective layout and its accessor methods
+
+first use after a revision
+    locate the newest layout for the actual class
+    compare old and current slot specifications by symbol identity
+    collect discarded names and the bound values of discarded locals
+    install replacement local storage with surviving values
+    invoke UPDATE-INSTANCE-FOR-REDEFINED-CLASS
+    continue the operation on the instance
+```
+
+A slot changing allocation requires more than copying the intersection of local names. Handle the [class redefinition rules](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm) explicitly for local-to-shared and shared-to-local transitions. A shared value inherited from another class may become the source of an instance's new local value. Conversely, a former local value may appear in the discarded property list. Preserve both unboundness and a value of NIL. For CHANGE-CLASS expose a separate previous-state record while changing the current object's class and storage. The [different-class protocol](https://www.lispworks.com/documentation/HyperSpec/Body/07_b.htm) lets user code read the prior state. Test a hook that itself calls a generic operation on the new state. Publishing the layout before the hook prevents a second migration on reentry.
+
+### Initialization, condition and print protocols
+
+The standard creation path first identifies the class and combines default and supplied initargs. It validates the ordered arguments against applicable slots and the relevant method signatures. There is a subtle distinction between the protocol lambda list and the names methods contribute. A built-in method can accept arbitrary initargs on entry for forwarding without legitimizing every possible name in the initialization check. The [initialization rules](https://www.lispworks.com/documentation/HyperSpec/Body/07_a.htm) define the participating methods. Use a request for method keywords at the creation, reinitialization and update sites. A probe object used in pre-allocation analysis must not become a Lisp-visible second allocation or invoke user hooks twice.
+
+- A missing slot uses [SLOT-MISSING](https://www.lispworks.com/documentation/HyperSpec/Body/f_slt_mi.htm), with the operation symbol and, for a write, the supplied value. A present unbound slot follows the unbound protocol instead. Test how many values reach a caller. An arbitrary user-defined hook can return multiple values even when the public operation has a single result.
+- Keep the condition implementation's report lookup and the creation of a condition from a compound type designator. Reuse the ordinary public slot operations and class identities. Where an internal condition record still contains literal name/value pairs, dispatch to the existing representation at the point of slot storage. Avoid saving the old global SLOT-VALUE function and calling it by accident for an unrelated class. Each condition accessor must be usable as a method and a class-based handler must agree with method selection.
+- [PRINT-OBJECT](https://www.lispworks.com/documentation/HyperSpec/Body/f_pr_obj.htm) is an extensible operation with two required arguments. Use the currently bound stream. Keep the default primitive as the body of a method. The default body must not redispatch the very same request. A nested WRITE of a different object must still be able to select a user method. Exercise PRIN1-TO-STRING, FORMAT, an explicit stream, nested output, shared references and a custom condition report.
+
+### Writing and qualifying effective methods
+
+A method can execute after a later definition has replaced the one known to the caller. Its body can mutate a local variable, call its next method twice, return a closure that calls the next method tomorrow or raise a condition that leaves via a restart. The values needed to do this belong to a particular invocation. The selected method list lives independently of the generic's mutable list of current methods. Store both the original arguments and the ordered remainder in a traced record or in captures of ordinary compiled closures. A call to a next function creates a new continuation for the method it invokes. It must leave its own remaining sequence unchanged.
+
+An effective method here means the selected code and control flow for a particular ordered set of applicable methods. Use the existing compiler when an effective method is constructed as source. For long-form combinations, evaluate the combination body in its definition environment with the ordered groups and options. The returned form can refer to methods, leave groups empty, synthesize a method with MAKE-METHOD and refer to the actual arguments through :ARGUMENTS. Turn live method references into lexical references in the generated callable. A saved executable file contains the combination definition and the method definitions. It must not contain a snapshot of a runtime dispatch cache.
+
+```text
+function applyGeneric(g, args)
+    determine the current required argument classes and EQL matches
+    select an ordered set using g's argument precedence order
+    if the set is empty, invoke NO-APPLICABLE-METHOD
+    check keyword names for this call
+    select the combination policy
+    enter the resulting invocation with the original arguments
+
+function next(invocation, replacementArgs)
+    use supplied arguments if present, else the original argument packet
+    for replacements, check the ordered applicable method identities
+    if the remainder is empty, invoke NO-NEXT-METHOD
+    invoke the remaining plan without mutating invocation
+```
+
+For ordinary standard combination a direct primary with no auxiliary methods is a useful control. Repeated recursive calls through `Machine.call` would retain a host frame for every generic dispatch. The existing redirected call returned by FUNCALL can enter such a compiled primary without recursive host execution. The same pattern can enter a compiled combination plan. For callbacks which require synchronous results, retain the explicit frame and dynamic boundary of `Machine.call`. A stress test involving many recursive calls can distinguish these choices. Measure both maximum VM depth and whether the host stack is exhausted.
+
+For altered calls, [CALL-NEXT-METHOD](https://www.lispworks.com/documentation/HyperSpec/Body/f_call_n.htm) constrains the ordered applicable methods. Check a changed argument crossing an EQL boundary, a changed argument of the same class that remains admissible, and an invalid call from the last method. Check the [keyword rules](https://www.lispworks.com/documentation/HyperSpec/Body/07_fe.htm) with a primary that reads &REST and a :BEFORE method declaring a keyword only that method knows. Verify the primary sees the exact supplied list. A test where all methods declare the same keywords would miss the binder defect.
+
+### Creating and filling an object in a compiled file
+
+[MAKE-LOAD-FORM](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ld_.htm) can return two expressions. The first computes the future object. The second can contain a literal reference to the source object and must see the already-created target object. [MAKE-LOAD-FORM-SAVING-SLOTS](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_l_1.htm) can synthesize such a pair. Save bound slot values and preserve unbound slots, without rerunning initforms. Code which only assigns the values after MAKE-INSTANCE has run cannot undo effects performed by that call.
+
+Reuse the file's literal identity table and initializer destinations from CL-014D. Introduce a work list for the creation and completion of each newly encountered externalizable instance. The builder asks for its forms in the active compiler, compiles them as forms with a fresh lexical environment and preserves any definitions needed by the target. Allow two instances to refer to each other during initialization. A circular dependency among their creation forms is outside the supported domain of the language operation. Validate the dependencies while constructing the file.
+
+```mermaid
+flowchart LR
+    Capture["Reserve literal slots for A and B"] --> A["Construct A"]
+    Capture --> B["Construct B"]
+    A --> FillA["Install A.next = B"]
+    A --> FillB["Install B.next = A"]
+    B --> FillA
+    B --> FillB
+    FillA --> User["Consumer sees a cycle"]
+    FillB --> User
+```
+
+Compare (1) a class with an effectful slot initializer, (2) a method returning only a creation form, (3) a shared literal across top-level units, (4) a pair of cyclic instances and (5) two loads in different worlds. These cases distinguish the one-form path, the two-form path, identity within a file and isolation between loads. Ordinary #S files retain the checked structure signature introduced by the preceding ticket. Permit a user method to take responsibility when it specializes the generic protocol for a structure. Keep the existing direct representation for ordinary structural constants that need no user code.
+
+### Experiments and completion evidence
+
+The first comparison is a direct search among the active methods. Count the number of methods tested, number of plans made and number of entries retained for each generic. Add a reusable decision at the point where direct search would otherwise run. For a first comparison, retain the last key and plan per generic. One entry is the minimum that tests reuse and has constant retention per generic. A repeated class and a repeated EQL match can hit this entry. An alternating two-class call sequence will miss on every transition. Test a second choice only if the observed change in repeated work justifies it. The required key contains the generic revision, the class graph revision, the combination definition and the matched EQL **specializer** identities for the relevant positions. An arbitrary argument is never retained as a key. Replacement of a parent, removal of a method and a change of qualifier groups all require fresh selection.
+
+Use the uniform calls, the alternation and class edits above as separate rows. Preserve the input sequence and checksum in every variant. Add a method with an expensive body to distinguish the share of end-to-end cost due to lookup. Compile and construct the session outside the dispatch interval and measure construction in a separate row with CL-014D's startup protocol. Report the number of selected methods, redefinitions and hits along with instructions, allocations, collections, retained heap and elapsed time. Timing belongs in `tools/bench/uu.sh` on uu. Use ordinary Gate items for all correctness probes and for validating the timing inputs. An elapsed-time observation is not a pass condition.
+
+Check the following observable boundaries before closing this ticket.
+
+| Boundary | Evidence required |
+| --- | --- |
+| Recognition | Registered public classes, class/name separation, precedence ties, forward parents, package-distinct names, condition, structure, method and generic-function TYPEP and CLASS-OF. |
+| Storage | Subclass accessors, read/write and MAKUNBOUND, default precedence, local, shared and inherited slots, the prior object during CHANGE-CLASS, updated descendants and forced obsolescence. |
+| Calls | The opening program, the four reference observations above, lambda-list congruence, keyword union, EQL and argument order, before/primary/after and around methods, short and long combinations, escaped next functions, return values and transfers. |
+| Code lifetime | Replacing a method while a call is active, dropping the last ordinary reference, collecting and checking the old closure survives only while a retained method or continuation needs it. |
+| File and output | Fresh-world definition replay, two-phase object literals, stable sharing, existing streams, reports and print scopes. |
+| Historical evidence | Preserve all earlier paired names, review the object chapter against the pinned input and SBCL, record non-paired observations separately and run the merged checkpoint on both architectures. |
+
+The development base is `9eb47fc`. The first probe used `npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/class-probe` with this ticket's `gate/40-class.ts` linked for that request. Use the numbered configurations for the class, method, object archive and integration suites. Keep submitted command transcripts, reducers and comparison scripts in this ticket. The [prior coverage calculation](../../CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/42-evidence.py) documents the registered identity union. Extend that calculation with a disjoint new cohort and retain the exclusion reasons. A printed match in an unreviewed fixture does not establish a new paired identity.
+
+### Later
+
+- RET4 reviews the distinction between the condition storage format, standard instance storage and structural layout after the public protocols work.
+- CL-016 checks the same method and definition invalidations at native call boundaries.
+- CL-017 validates persisted units and runs them in an independent process with explicit host capabilities.
+- CL-018 handles the remaining conformance fixtures and the integrated release criteria.
+- Portable CLOS is the scope here. A separate MOP proposal would require a stated compatibility target and programs that depend on it.

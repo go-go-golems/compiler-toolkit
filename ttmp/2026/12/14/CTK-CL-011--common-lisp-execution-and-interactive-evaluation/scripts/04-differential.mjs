@@ -1,0 +1,151 @@
+// Register the pinned suite via CTK-CL-004 with the reviewed expressions only.
+// Never execute an expression solely because it parsed successfully.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { Session, printer, reader, bytecodeCompiler } from '@go-go-golems/ctk-common-lisp'
+
+const [cache, coverage, register, history] = process.argv.slice(2)
+const baseline = JSON.parse(readFileSync(join(coverage, 'sources/ansi-registry.json')))
+const archive = join(cache, 'archives', 'ansi-test-' + baseline.revision + '.tar.gz')
+assert.equal(createHash('sha256').update(readFileSync(archive)).digest('hex'),
+  '751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9')
+const lines = path => readFileSync(path, 'utf8').trimEnd().split('\n')
+const previous = new Map(lines(history).slice(1).map(row => {
+  const fields = row.split('\t')
+  return [fields[0], { state: fields[2], chapter: fields[1], origin: fields[3], status: fields[5], helpers: fields[10] }]
+}))
+assert.equal(previous.size, baseline.registered)
+
+const approved = new Set()
+for (const [id, row] of previous) {
+  if (row.status === 'verified' || row.status === 'verified-with-helper') approved.add(id)
+}
+assert.equal(approved.size, 435) // 408 verified and 27 with specialized helpers, CTK-CL-006
+for (const id of lines(join(import.meta.dirname, '05-reviewed-additions.txt')).filter(Boolean)) {
+  assert(!approved.has(id), id)
+  assert.equal(previous.get(id)?.status, 'blocked', id)
+  approved.add(id)
+}
+for (const id of approved) {
+  assert.equal(previous.get(id).state, 'pending', id)
+  assert.equal(previous.get(id).origin, 'original', id)
+}
+
+// Match the CTK-CL-004 ctk-value wire format. A packet remains an array even for zero or one result.
+function observe(session, result) {
+  const w = session.world, h = w.heap, active = new Set()
+  function encode(word) {
+    switch (h.kind(word)) {
+      case 'character': return '#C' + h.characterValue(word).codePointAt(0)
+      case 'string': return '#S' + [...h.text(word)].map(c => c.codePointAt(0)).join('.')
+      case 'pair': {
+        if (active.has(word)) throw Error('unexpected circular value')
+        active.add(word)
+        const text = '(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
+        active.delete(word)
+        return text
+      }
+      case 'symbol': {
+        const symbol = w.symbol(word)
+        assert(symbol.home)
+        return (symbol.home === w.package('KEYWORD') ? ':' : '') + symbol.name
+      }
+      case 'integer': case 'fixnum': return String(h.integerValue(word))
+      default: return printer(w).print(word)
+    }
+  }
+  return result.map(encode)
+}
+
+const summary = { selected: approved.size, matched: 0, outcomes: {}, groups: {}, reasons: {}, disagreements: [] }
+const ledger = []
+function note(id, group, helpers, outcome, reason) {
+  const section = summary.groups[group] ??= {}
+  section[outcome] = (section[outcome] ?? 0) + 1
+  summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1
+  if (outcome === 'match') summary.matched++
+  else summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1
+  ledger.push([id, group, helpers, outcome, reason].join('\t'))
+}
+
+// A failure before VM entry means the input or the compiler is responsible.
+// Probe that distinction on a fresh world with the same library definitions.
+function diagnose(id, text, failure) {
+  const message = failure.message.split(': ').pop()
+  const inputWorld = new Session().world
+  const input = reader(inputWorld, text, id)
+  try {
+    for (;;) {
+      let form
+      try { form = input.read() } catch { return ['reader', message] }
+      if (!form) break
+      try { bytecodeCompiler(inputWorld, form).get('bytecode') }
+      catch { return ['compiler', message] }
+    }
+  } finally { input.close() }
+  if (message.startsWith('unbound function ')) return ['missing function', message.slice('unbound function '.length)]
+  if (message.startsWith('unbound variable ')) return ['missing variable', message.slice('unbound variable '.length)]
+  return ['execution error', message]
+}
+
+const cwd = mkdtempSync(join(tmpdir(), 'ctk-cl-011-'))
+try {
+  execFileSync('tar', ['-xzf', archive, '--strip-components=1', '-C', cwd])
+  const files = readdirSync(cwd, { recursive: true }).filter(f => f.endsWith('.lsp')).sort()
+  writeFileSync(join(cwd, 'files.txt'), files.join('\n') + '\n')
+  writeFileSync(join(cwd, 'approved.txt'), [...approved].join('\n') + '\n')
+  execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script',
+    resolve(register), resolve(coverage, 'scripts/registry.lisp')], { cwd, stdio: ['ignore', 'ignore', 'inherit'] })
+  const rows = lines(join(cwd, 'expressions.ndjson'))
+  assert.equal(rows.length, baseline.registered)
+  const aux = readFileSync(join(cwd, 'auxiliary/ansi-aux.lsp'), 'utf8')
+  const catchSource = readFileSync(join(cwd, 'data-and-control-flow/catch.lsp'), 'utf8')
+  // Match the existing reviewed CTK-CL-004 definitions only on their historical rows.
+  const helpers = new Map([
+    ['CATCH.11-FN', catchSource.match(/^\(defun catch\.11-fn .*$/mi)[0]],
+    ['NOTNOT', aux.match(/^\(defun notnot .*$/mi)[0]],
+    ['NOTNOT-MV', '(defun notnot-mv (x) (not (not x)))'],
+    ...['EQ', 'EQL', 'EQUAL', 'EQUALP'].map(op => [op + 'T', '(defun ' + op + 'T (x y) (' + op + ' x y))']),
+  ])
+  const seen = new Set()
+  for (const line of rows) {
+    const [id, file, raw, , , reference] = JSON.parse(line)
+    if (!approved.has(id)) { assert.equal(reference, ''); continue }
+    assert(!seen.has(id), id)
+    seen.add(id)
+    const row = previous.get(id)
+    assert(raw && file.startsWith(row.chapter + '/'), id)
+    const source = Buffer.from(raw, 'latin1').toString('utf8')
+    const [checked, ...expected] = reference.split(' ')
+    assert.equal(checked, 'checked', id)
+    const group = row.status === 'blocked' ? 'additional' : row.status
+    const session = new Session()
+    if (row.helpers !== '-') {
+      for (const helper of row.helpers.split(',')) {
+        assert(helpers.has(helper), helper)
+        session.evaluate(helpers.get(helper), helper)
+      }
+    }
+    let result
+    try { result = session.evaluate(source, id) }
+    catch (error) {
+      note(id, group, row.helpers, ...diagnose(id, source, error))
+      continue
+    }
+    const actual = observe(session, result)
+    if (actual.length !== expected.length || actual.some((v, i) => v !== expected[i])) {
+      summary.disagreements.push({ id, expected, actual })
+      note(id, group, row.helpers, 'disagreement', 'different result packet')
+    } else note(id, group, row.helpers, 'match', '-')
+  }
+  assert.equal(seen.size, approved.size)
+  console.log('VM-LEDGER-BEGIN\nname\tgroup\thelpers\toutcome\treason\n' + ledger.join('\n') + '\nVM-LEDGER-END')
+  console.log('VM-SUMMARY', JSON.stringify(summary))
+  assert.deepEqual(summary.disagreements, [])
+} finally {
+  rmSync(cwd, { recursive: true, force: true })
+}

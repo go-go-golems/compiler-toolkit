@@ -1,0 +1,29 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree d58f03adc4785789 (HEAD 2afd7bc + changes): 3 demands, 3 items before listing
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    typecheck/apps/js                   x64
+  --suites leaves out test/apps/common-lisp, test/packages/run, test/packages/toolkit: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree d58f03adc4785789 in 25.8 s
+bling: copied tree d58f03adc4785789 in 77.3 s
+submitted r6844: checkpoint ctk/common-lisp-world: 445 items, expected about 30 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.3 s
+[1:18] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 2 provisional item reports in running jobs; about 30 min more (measured times)
+[2:06] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 6 provisional item reports in running jobs; about 30 min more (measured times)
+[3:04] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 9 provisional item reports in running jobs; about 30 min more (measured times)
+[4:15] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 9 provisional item reports in running jobs; about 25 min more (measured times)
+[5:01] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 10 provisional item reports in running jobs; about 25 min more (measured times)
+[6:06] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 10 provisional item reports in running jobs; about 25 min more (measured times)
+[7:11] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 12 provisional item reports in running jobs; about 25 min more (measured times)
+[8:10] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 12 provisional item reports in running jobs; about 25 min more (measured times)
+[9:07] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 13 provisional item reports in running jobs; about 25 min more (measured times)
+[10:09] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 13 provisional item reports in running jobs; about 20 min more (measured times)
+[11:05] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 14 provisional item reports in running jobs; about 20 min more (measured times)
+[12:06] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 14 provisional item reports in running jobs; about 20 min more (measured times)
+[13:01] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 15 provisional item reports in running jobs; about 20 min more (measured times)
+[14:07] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 16 provisional item reports in running jobs; about 20 min more (measured times)
+[15:08] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 16 provisional item reports in running jobs; about 15 min more (measured times)
+[16:08] r6844: 1 of 445 items have an outcome; 2 jobs running, 0 queued, 16 provisional item reports in running jobs; about 15 min more (measured times)
+CANCELLED  checkpoint ctk/common-lisp-world (r6844) on tree d58f03adc4785789 after 16:58: 445 items, 1 run, 0 shared, 0 already proven, 444 not run

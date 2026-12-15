@@ -179,3 +179,53 @@ Start with the three FALSE rows for WebAssembly in sources/ablation.txt per plan
 ### Technical details
 
 No external source is evaluated in this experiment. The only SBCL input is the finite grammar specified in the design.
+
+## Step 4 — Qualify the shared runner and publish the review
+
+Completed the full checkpoint and reran the sole failing suite without modifying any code. The report and measured guide are published.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- The full request was `npm run -s gate -- link ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate && npm run -s gate -- checkpoint --base 6c90fb0 --no-supersede --detach; npm run -s gate -- unlink 80-repl.local.ts; npm run -s gate -- unlink 81-minima.local.ts` followed by `npm run -s gate -- wait r6848`. Gate used tree ba1577662e2f5c39 and the ticket count floors 230 and 12. The client identified the server's scheduler as b24aba9e4bbc and the checkout's as f00d4eacdefd.
+- `npm run -s gate -- hosts` showed separate JavaScript jobs for r6844 and r6848. I stopped only my redundant earlier request with `npm run -s gate -- cancel r6844`. Its cancellation log is preserved.
+- Uploaded the measured edition using `remarquee upload bundle ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/design-doc/01-evaluating-compiler-reuse-after-specialization.md --name "CTK-CL-RET2 Numeric specialization and native scalar reuse - measured edition" --remote-dir "/ai/2026/12/14/Compiler-Toolkit/Common-Lisp" --toc-depth 2 --non-interactive`. The roadmap's `0af21c3` records the consolidated edition. Pushed the project report to go-go-parc in `2a40583` at `Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET2 - Guarded arithmetic in a live Common Lisp compiler.md`.
+
+### Why
+
+The changed scalar interface is shared across applications. The comparison needs the JavaScript and Elixir clients as well as Lisp itself. The ordinary checkpoint also reaches callers of the public toolkit export.
+
+### What worked
+
+All 2,582 items ran. 2,581 passed in the first checkpoint. Lisp, native runner and Elixir passed 230, 12 and 28 tests respectively per mode on both hosts. JavaScript passed 772/665 off/on on uu and 770/663 on bling, with skips recorded in the log. Toolkit passed 87 per mode on uu. The affected typechecks passed.
+
+### What didn't work
+
+r6848 failed. `npm run -s gate -- log r6848 test/apps/gb@x64 --tail 400` reported `base 40800000: the block tables differ from the image's blocks` at tests/image/image.test.ts:41 in checks-off. The checks-on mode passed. `npm run -s gate -- checkpoint --base 6c90fb0 --no-supersede --suites test/apps/gb` was r6944 and passed all 13 per mode with no code changes.
+
+### What I learned
+
+The identical assertion name appears in CTK-MK-002's earlier log. In apps/gb/tests/image/lib.ts, image files distinguish compression modes but the .code and .blocks paths at lines 51–52 omit both compression and checks mode. Concurrent writers could race. The successful rerun does not establish the cause.
+
+### What was tricky to build
+
+The two host submissions did not share all jobs. Cancel only the old scoped request after verifying that the complete one includes both JavaScript architectures and the typecheck.
+
+### What warrants a second pair of eyes
+
+The original failed verdict is separate from the passing rerun. No Game Boy code, workload or assertion was modified.
+
+### What should be done in the future
+
+After CL-016, reassess heap and stack roots and cross-frame transfers with a real allocating workload. Before opening a PR, promote the count floors from this ticket to the shared Gate policy.
+
+### Code review instructions
+
+Read sources/ret2-verdict.txt, gb-r6848.txt and ret2-gb-recheck.txt together. Compare the kernel experiment with sources/ablation-summary.txt. Review the native instance migration and the explicit JS scalar boundary.
+
+### Technical details
+
+This completes the engineering review. Timing of the native pilot remains unmeasured. The three-pass plan is an experimental configuration in the ticket, not an application default.

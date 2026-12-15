@@ -9,22 +9,28 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - Path: apps/common-lisp/src/world/heap.ts
-      Note: "Precise traced records and leaf layout checks."
-    - Path: apps/common-lisp/src/world/primitives.ts
-      Note: "Existing vector, list, equality and sequence consumers."
-    - Path: apps/common-lisp/src/world/strings.ts
-      Note: "Character access and scalar indexing."
-    - Path: apps/common-lisp/src/world/places.ts
-      Note: "Five-value expansion protocol."
-    - Path: apps/common-lisp/src/world/place-primitives.ts
-      Note: "Current ordinary setter definitions."
     - Path: apps/common-lisp/src/world/callbacks.ts
-      Note: "Calls to Lisp under dynamic bindings."
-    - Path: apps/common-lisp/src/world/unit.ts
-      Note: "Literal graph requiring array support."
+      Note: Calls to Lisp under dynamic bindings.
+    - Path: apps/common-lisp/src/world/heap.ts
+      Note: Precise traced records and leaf layout checks.
+    - Path: apps/common-lisp/src/world/place-primitives.ts
+      Note: Current ordinary setter definitions.
+    - Path: apps/common-lisp/src/world/places.ts
+      Note: Five-value expansion protocol.
+    - Path: apps/common-lisp/src/world/primitives.ts
+      Note: Existing vector, list, equality and sequence consumers.
     - Path: apps/common-lisp/src/world/reader.ts
-      Note: "Vector construction and circular references."
+      Note: Vector construction and circular references.
+    - Path: apps/common-lisp/src/world/strings.ts
+      Note: Character access and scalar indexing.
+    - Path: apps/common-lisp/src/world/unit.ts
+      Note: Literal graph requiring array support.
+    - Path: repo://apps/common-lisp/src/world/types.ts
+      Note: One element upgrader for type tests and constructors.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/01-reference.mjs
+      Note: Reproduce twelve independent SBCL observations.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/array-reference.txt
+      Note: Reference packets before implementation.
 ExternalSources:
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ar.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_adjust.htm
@@ -34,10 +40,10 @@ ExternalSources:
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_upgr_1.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_replac.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_map_in.htm
-Summary: "Design ranked and adjustable arrays, shared storage, fill pointers, generalized assignment and sequence callbacks in the live Lisp world."
+Summary: Design ranked and adjustable arrays, shared storage, fill pointers, generalized assignment and sequence callbacks in the live Lisp world.
 LastUpdated: 2026-12-15T10:04:13.219157481-05:00
-WhatFor: "Design ranked and adjustable arrays, shared storage, fill pointers, generalized assignment and sequence callbacks in the live Lisp world."
-WhenToUse: "Read before implementing CTK-CL-014A or revising its contracts."
+WhatFor: Design ranked and adjustable arrays, shared storage, fill pointers, generalized assignment and sequence callbacks in the live Lisp world.
+WhenToUse: Read before implementing CTK-CL-014A or revising its contracts.
 ---
 
 # Sharing array storage across displaced views and sequence operations
@@ -102,40 +108,22 @@ A *place* is a Lisp expression with a way to read and store. CTK-CL-012 supplies
 
 ## One logical protocol with two physical layouts
 
-Keep a simple one-dimensional object in the existing direct layout. It already carries a length and an element category, requires no indirection, and is also used internally for storage by the VM. Use a traced heap record as an array descriptor for other shapes or capabilities. A descriptor stores the array's metadata and one strong reference to either private storage or another logical array. Coordinate its nominal record classification with `world.types` in CTK-CL-013. If that registry requires a World for classification, pass the World through these helpers rather than creating a second registry.
-
-Proposed record fields follow. All integers are tagged words, never raw machine addresses. Use a private, stable type discriminator agreed with the record registry. The dimension vector is private. API results must copy its contents.
-
-```text
-descriptor V
-  class       array descriptor
-  dimensions  -> private vector [4]
-  element     T
-  adjustable  NIL
-  fill        2           NIL means absent, integer zero means empty
-  displaced   T
-  offset      1
-  target      -> descriptor BASE
-                     dimensions -> [6]
-                     adjustable T, displaced NIL
-                     target -> private simple vector of six elements
-```
+Keep a simple one-dimensional object in the existing direct layout. It already carries a length and an element category, requires no indirection, and is also used internally for storage by the VM. Use a traced `array` heap object as the descriptor for other shapes or capabilities. Store the immediate target, specialization, capabilities, offset, optional fill pointer and inline dimensions as tagged words. The final section records why this uses a distinct heap kind. Return detached dimensions from queries.
 
 An undisplaced descriptor owns its private simple storage and reports NIL and zero from `ARRAY-DISPLACEMENT`. A displaced descriptor reports the immediate logical target and its relative offset. In the example V reports BASE and 1. Public APIs must never return BASE's private vector as its displacement target. This is a proposed logical field order. Give the positions names in one module. Avoid a permanent map from every handle to its contents. That map would either root dead arrays or lose references during collection. A separate copy for each displaced array would make the example's shared writes impossible. A cached ultimate storage handle also fails. If BASE is adjusted and gets new storage, V still denotes the same BASE with a new location. Preserve the immediate target for [ARRAY-DISPLACEMENT](https://www.lispworks.com/documentation/HyperSpec/Body/f_ar_dis.htm) and resolve the chain on access.
 
 Here is an internal signature sketch for `arrays.ts` and `sequences.ts`. The metadata result is detached and contains an optional borrowed target handle. A caller wishing to keep that target across adjustment must retain it. Strings used as designators by packages and streams should go through the shared text operation.
 
 ```ts
-type Element = 'T' | 'CHARACTER' | 'BIT'
+type Element = 'T' | 'CHARACTER' | 'BIT' | 'NIL'
 type ArrayInfo = {
   dimensions: readonly number[], totalSize: number, element: Element,
-  adjustable: boolean, fillPointer?: number,
+  simple: boolean, adjustable: boolean, fillPointer?: number,
   displacedTo?: Word, offset: number
 }
-function arrayInfo(h: Heap, x: Word): ArrayInfo
+function arrayInfo(h: Heap, x: Word): ArrayInfo | undefined
 function rowMajorRef(h: Heap, x: Word, index: number): Word
 function rowMajorSet(h: Heap, x: Word, index: number, value: Word): Word
-function sequenceLength(h: Heap, x: Word): number
 function text(h: Heap, x: Word): string
 ```
 
@@ -145,7 +133,7 @@ A simple array in this design has no displacement, no fill pointer and no adjust
 
 For [MAKE-ARRAY](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ar.htm), normalize an integer argument to a single dimension. A proper list supplies all dimensions. Multiply dimensions as bigints before conversion to safe host indices. Check each individual dimension even if another axis has size zero. The empty product is one. Recognize `:initial-element`, nested `:initial-contents`, displacement, adjustability, specialization and fill pointer. Validate nested sequence lengths against the dimensions at each depth. In rank zero the initial contents are the single item. Repeated initial elements must share the same Lisp identity.
 
-Use [array upgrading](https://www.lispworks.com/documentation/HyperSpec/Body/15_aba.htm) once for allocation, `UPGRADED-ARRAY-ELEMENT-TYPE` and later type discrimination. A requested subtype can use a physically wider representation. Start with T storage for unrestricted values, CHARACTER for character specializations and BIT for binary integers. An alias such as `(unsigned-byte 1)` must reach the same decision as BIT. Distinguish an expressed type's initialization requirement from the actual type used for subsequent writes. Implement the relation with CTK-CL-013's type service and let CTK-CL-014B extend its reasoning. Resolve the empty type and any additional specializations in that same service. Keep one representation per actual category until evidence warrants another. Packing bits into byte words changes the collector and access protocol and is unnecessary for initial semantics.
+Use [array upgrading](https://www.lispworks.com/documentation/HyperSpec/Body/15_aba.htm) once for allocation, `UPGRADED-ARRAY-ELEMENT-TYPE` and later type discrimination. A requested subtype can use a physically wider representation. Start with T storage for unrestricted values, CHARACTER for character specializations and BIT for binary integers. An alias such as `(unsigned-byte 1)` must reach the same decision as BIT. Distinguish an expressed type's initialization requirement from the actual type used for subsequent writes. Implement the relation with CTK-CL-013's type service and let CTK-CL-014B extend its reasoning. Use the same service for the empty type. Keep one representation per actual category until evidence warrants another. Packing bits into byte words changes the collector and access protocol and is unnecessary for initial semantics.
 
 Derive limits from representable index ranges, the actual heap allocation model and any stricter applicable string limits. Publish stable, exclusive Lisp constants. Check [rank](https://www.lispworks.com/documentation/HyperSpec/Body/v_ar_ran.htm), [dimension](https://www.lispworks.com/documentation/HyperSpec/Body/v_ar_dim.htm) and [total size](https://www.lispworks.com/documentation/HyperSpec/Body/v_ar_tot.htm) against their standard minima of 8, 1,024 and 1,024 respectively. A particular heap budget can still prevent a valid size from being allocated. Generalize `Heap.makeString`'s direct fill mechanism to all leaf kinds so a temporary host array cannot consume the requested capacity before the heap checks it. Root the fill word through a collection, including a non-immediate general element. Initialize spare slots with storage-valid words. All general elements remain traced, including inactive slots accessible by `AREF`.
 
@@ -223,11 +211,70 @@ The primitive's arguments stay rooted until publication. Root partial results, t
 
 Start with `npm run gate -- plan test --base <branch-start>`. Submit tests through `npm run gate -- test --base <branch-start>` and the coordinated checkpoint on x64 and AArch64. For the opening example, compare `Session.evaluate` with `Session.compile` in one world and `Session.load` in another. Inspect `file.describe()` before loading and `session.describe().heap` after use. Close sessions after converting borrowed results into observations. Repeat in a session constructed with `new World(new Heap({ stress: true, verify: true }))` to test lifetimes.
 
-## Open design questions before implementation
+## Binding decisions after CTK-CL-014
 
-- Confirm nominal record tagging with CTK-CL-013. Decide whether heap-only query signatures need a World parameter before exposing them to streams and hash tables.
-- Set stable implementation limits after verifying the realized leaf storage constraints and the maximum representable ranks. Distinguish the Lisp limits from a session's smaller administrative budget.
-- Resolve empty-type upgrading and type-environment support with CTK-CL-014B. Test the selected policy against type membership and allocation together.
+The implementation baseline is `7964fd9`. The original sketch used a nominal record. Read `types.ts::Types.of`, `unit.ts` and `heap.ts::layouts` together. A record identifies a Lisp class by a symbol in slot zero. Literal externalization rejects arbitrary records for good reason. Adding a distinct `array` entry to the heap's existing kind table lets the collector trace every slot, lets types recognize an array without a global registry, and lets the unit loader handle the one new kind explicitly. Heap tags already put most kinds under the same low bits. A new kind needs no additional tag bits.
+
+### Public behavior and private representation
+
+For this increment, use the type names and constructors understood by `Types.matches` plus the documented array type forms. `Types.arrayElement(spec)` is the single decision used at construction, type discrimination and sequence result selection. BIT, binary integer intervals, `(mod 2)` and `(unsigned-byte 1)` share storage. Character types share the runtime's scalar representation. Preserve NIL separately as the empty element type. An array of that type can have a shape but has no readable elements. It satisfies neither STRINGP nor BIT-VECTOR-P in the selected representation. An element wildcard in a type test matches every specialization, whereas an explicit T requests general storage. An integer shape in an ARRAY type is a rank. A dimension list compares each axis, including individual wildcards. A VECTOR type's length argument denotes capacity.
+
+Use an exclusive rank limit of 256, reusing the existing reader nesting budget that bounds nested initial contents. The reader also counts enclosing forms, so a deep object can still exceed that budget in context. Use exclusive dimension and total-size limits of `0x1ffffffe`. The largest length already accepted by `Heap.makeString` is `0x1ffffffd`. Its header and alignment fit into the existing unsigned 32-bit byte domain at eight bytes per word. Generalizing that bound gives every element class the same range. Empty shapes still check every axis. Heap budgets apply separately.
+
+```text
+direct kind vector, bit-vector or string
+    [handle | element 0 | ... | element C-1]
+kind array, rank R fixed during adjustment
+    [handle | target | element code | flags | offset | fill or NIL | d0 ... dR-1]
+                  |
+                  +--> immediate logical array if displaced
+                  +--> private direct storage if owned and populated
+```
+
+Use inline tagged dimensions. A second vector for shape would require a second allocation and another lifetime to manage. Internal VM vectors retain their direct storage semantics. Resolve a displacement against the current target when reading or writing. A Lisp call can adjust an array and replace its backing store. Only the logical owner is stable across the call.
+
+### Module contracts
+
+```ts
+// arrays.ts, with Word and Heap from heap.ts
+function makeArray(w: World, dimensions: readonly number[], element: Element,
+                   options?: { initialElement?: Word }): Word
+function setFillPointer(h: Heap, x: Word, length: number): void
+function arrayConstants(w: World): void
+function installArrays(w: World, r: Registration): void
+
+// sequences.ts
+function installSequences(w: World, r: Registration): void
+function installSequenceCalls(w: World, machine: Machine, r: Registration): void
+function coerceSequence(w: World, value: Word, type: Word): Word | undefined
+
+// bounds.ts, equality.ts and array-text.ts
+function indexFault(w: World, index: Word, length: number): never
+function eql(h: Heap, x: Word, y: Word): boolean
+function text(h: Heap, x: Word): string
+```
+
+- `arrays.ts` owns the storage operations above, including the metadata query, logical row-major access, array predicates, fill pointer, stack operations, adjustment and their SETF procedures. `VECTOR` remains the variadic constructor in `primitives.ts`. `arrayConstants` binds the limits alongside `floatConstants` during World initialization. An unrecognized heap kind returns `undefined` from `arrayInfo`.
+- `sequences.ts` owns ELT, SUBSEQ and their SETF procedures, all other sequence families and the shared result construction for COERCE. An unrelated coercion target returns `undefined` to `coerce.ts` so numeric conversion keeps its existing dispatch. Reuse `list.ts` for proper-list traversal. Separate the procedures that require the active Machine because the bootstrap registry can be constructed without one.
+- `equality.ts` supplies EQL to sequence callbacks, the control machine and types. EQUAL compares string and bit-vector contents over active prefixes. EQUALP also compares general arrays, using active lengths for two vectors and identical dimensions at other ranks. TREE-EQUAL treats non-cons objects as EQL leaves. Retain the existing pair-of-identities visited relation for cycles.
+- `array-text.ts` supplies text for string designators and names. `strings.ts` performs case mutation on the logical view. Each scalar occupies one array position, even when the host string uses two UTF-16 code units.
+- Boolean bit-array operations use physical dimensions and the row-major functions. Compute results before writing across overlapping views. A simple temporary of tagged results provides a common implementation for explicit destinations and reuse of the first input.
+- `reader.ts` accepts `#nA` over rectangular nested sequences. At an empty axis the unreadable remaining dimensions are inferred as zero. `printer.ts` traverses visible logical elements to discover repeated identities. The printed form represents visible content. It cannot preserve adjustment, displacement, inactive slots or the invisible trailing dimensions of an empty axis. In contrast, `unit.ts` externalizes the descriptor and storage as separate nodes in its existing reference graph. Loading allocates all shells before linking fields. Keep arbitrary records excluded.
+
+### Reproducible checks before implementation
+
+Gate ran `scripts/01-reference.mjs` through `gate/68-array-contract.ts` on tree `2c9d73b0c4f34f23`. The host probe filled a BigInt64Array with a tagged word and checked identity. The twelve SBCL observations in `sources/array-reference.txt` include the following discriminating cases. They record reference behavior, not toolkit passes.
+
+| Input | Observation | Mistake exposed |
+|---|---|---|
+| Opening example | `(2 4 30 90 2 3)` | Checking AREF against LENGTH |
+| Active length 1 and dimension 3 | TYPEP for size 3 and EQUALP against a one-element vector both true | Using one length everywhere |
+| Character vector with active prefix A | CHAR at position 2 returns y, EQUAL against "A" succeeds | Applying the sequence limit to CHAR |
+| Displaced view resized without displacement arguments | Independent contents `#(2 3 9)`, target NIL | Keeping the old chain by default |
+| `#0A42` and `#3A(() ())` | NIL dimensions with one item, then shape `(2 0 0)` | Flattening away rank |
+| Two vectors with different spare capacities | EQUALP true for equal active contents | Comparing capacity for equality |
+
+For final review, keep recorded registration IDs separate from cases actually executed. Take a set difference against the 2,175 distinct registrations established through CTK-CL-014. Count unsupported helpers, skipped requirements, unexpected failures and successful comparisons separately. Rerun the pre-existing differential suites, the app in both check modes on both hosts and the dependent Workbench checkpoint. Measure growth policies on uu with identical contents and published work counts. Attribute the choice to both copy counts and measured time.
 
 ## Later
 

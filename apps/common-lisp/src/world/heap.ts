@@ -268,14 +268,20 @@ export class Heap extends Documented<HeapStats> {
 
   private make(kind: Kind, fields: readonly Word[] | { length: number; initial: Word }): Word {
     const size = fields.length + 1;
-    if (this.stress || this.used + size > this.arena.length) {
+    const full = this.used + size > this.arena.length;
+    if (this.stress || full) {
       // The weak referent must survive construction, even though the resulting field won't mark it.
       const trace = layouts[kind].firstStrong !== undefined || kind === 'weak';
       this.compact(trace ? ('initial' in fields ? [fields.initial] : fields) : []);
     }
     const end = this.used + size;
     if (end > this.maxWords) throw Error('heap word limit exceeded');
-    if (end > this.arena.length) {
+    // If less than a live set is free after an allocation-triggered
+    // collection, reserve another arena doubling. This amortizes tracing
+    // over at least as many allocated words as we just traced, unless
+    // the caller's budget prevents growth.
+    const grow = full && this.used > this.arena.length - this.used && this.arena.length < this.maxWords;
+    if (end > this.arena.length || grow) {
       const capacity = Math.min(this.maxWords, Math.max(end, this.arena.length * 2));
       const next = new BigInt64Array(capacity);
       next.set(this.arena.subarray(0, this.used));

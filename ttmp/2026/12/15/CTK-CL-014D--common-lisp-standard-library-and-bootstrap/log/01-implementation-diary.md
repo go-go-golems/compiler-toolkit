@@ -91,3 +91,169 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-librar
 printf 'name\trole\tstate\tinstalled\n' > ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/01-before.tsv; grep '^CELL' /home/manuel/.cache/ctk-gate/gated/local-jobs/a99c0e-j2/log |cut -f2- >> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/01-before.tsv; grep -E '^(REFERENCE|COMPILE|DO|DO[*]|LOOP|ROLES|ABSENT|PROBE) ' /home/manuel/.cache/ctk-gate/gated/local-jobs/a99c0e-j2/log > ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/01-before.txt; grep -E '^(SOURCE|UNIT|LINK) ' /home/manuel/.cache/ctk-gate/gated/local-jobs/04172d-j2/log > ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/02-module.txt
 remarquee upload bundle ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/design-doc/01-building-a-common-lisp-library-in-the-language-it-serves.md --name "CTK-CL-014D Library, structures, LOOP and bootstrap - revised implementation guide" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 ```
+
+## Step 2 — Distinguish live evaluation from a result slot in a portable unit
+
+Implementation `57b2a8c` follows guide snapshot `2a9c0c6`. When a form is required in both phases, its initializer can now produce two different objects in two separate worlds while the compiler still resolves the syntax just once.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Added an optional initializer operation to the expansion context, a resolver case, a result slot in UnitBuilder and a callback returning the evaluated packet for the literal loader. Carried the prior meanings of ordinary callbacks over to the test that had implicitly returned Array.push's count. A file stores code for each initializer followed by its consumer. For simultaneous compile-time execution, transient substitution maps the private keys to the current world's values.
+
+### Why
+
+Serializing a result would run the initializer too early and fail on closures. Putting an instruction inside a function would evaluate it too often. The pre-existing slot table already owns earlier results across collection and retains their identities.
+
+### What worked
+
+The combined test on `29deb391cf249fe1` passed 19 tests and typechecking. Cases covered no values, primary selection, mutable lists across file loads, two independently collected target sessions, nested operations in both EVAL-WHEN phases, a fresh lexical environment with a retained closure and an unsatisfied initializer callback.
+
+### What didn't work
+
+The first run on job `bd7720-j3` passed 18 of 19. The test source for the fresh lexical scope was missing a closing parenthesis. The reader correctly reported `LispFault [Error]: <string>:260: missing )`. I fixed the input and repeated the same command.
+
+### What I learned
+
+The ordinary compiler graph can be inspected for resolved Core without executing the consumer. In immediate evaluation the resolver's initializer callback must still run during this inspection to create the literal value. Session compilation is effectful.
+
+### What was tricky to build
+
+Allocating a replacement key before capturing its initializer would allow a cyclic dependency. The builder reserves the result after recording dependencies. The slot must be populated before the consumer is linked.
+
+### What warrants a second pair of eyes
+
+Check the map used for dual-phase execution and the behavior of compiled file visitors that return no packet. The normal unit visitor can ignore results only when there is no initializer destination.
+
+### What should be done in the future
+
+The persistent file representation in CL-017 needs the slot tag and read-only metadata. A native adapter should see ordinary live literal values after linking.
+
+### Code review instructions
+
+Compare session.ts process and load with unit.ts add and instantiate. Run test/load-time.test.ts through the following Gate suite.
+
+### Technical details
+
+Both attempts used the same request.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/load-time,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+```
+
+## Step 3 — Prepare Lisp modules through ordinary compilation and load them in fresh worlds
+
+The Lisp sources in `5486666` expose 17 public definitions and five private helpers. The bootstrap in `e810e58` loads the package and both modules using the same loader as user programs. This is the first implementation evaluated by the startup experiment.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Separated the internal KernelSession from the public Session and built a process-local array of CompiledFile objects. The build input is exact UTF-8 source text, logical filename, a declared module order and SHA-256. An application test regenerates the table in memory. It also verifies that an earlier macro and helper compile a later module, all declared cells exist, and a redefinition in one world leaves another unchanged. Wired the structure service. Changed two pool lifetime tests to subtract their own collected baseline.
+
+### Why
+
+The previous assumption that a fresh Session has no retained bytecode programs was incorrect for an application with installed Lisp definitions. The correct invariant is the number of additional programs kept alive by a test's references. No special exemption from garbage collection is needed for a library.
+
+### What worked
+
+The build command wrote the expected TypeScript table and Node loaded it directly. All three runtime suites passed in the first list-only integration. The combined modules, lifetime tests, role inventory and typecheck passed on `90b67b5da55e97ea`. There were 26 passing tests in the library group. The inventory saw 572 bound functions with COPY-STRUCTURE included.
+
+### What didn't work
+
+On the first typecheck, `aae611-j2` reported `src/world/structure-macros.ts(93,56): error TS2339: Property 'structures' does not exist on type 'World'.` and `TS7031` for the destructured fields. The structure author was adding that service concurrently. The second check included the actual dependency and its installation.
+
+### What I learned
+
+One load per target avoids copying live mutable state between sessions. A source compiler only needs the earlier modules and kernel bindings. The dependency probe shows why linking an earlier helper is necessary before compiling a macro client.
+
+### What was tricky to build
+
+The library's package affects how all later tokens are read. The embedded data has to preserve relative order and source text, and each file must restore the user's namespace. The test changes CTK.LIBRARY::SPLIT-TAIL in only one Session.
+
+### What warrants a second pair of eyes
+
+Check module reachability under forced collection and the cost of linking every definition even if it is never called.
+
+### What should be done in the future
+
+Quantify the eager loading cost. Re-run both lifetime tests after any change to the startup path.
+
+### Code review instructions
+
+Start at lib/manifest.json, scripts/embed-library.ts, src/world/library.ts and src/world/session.ts. The wire-up is in the constructor, before accepting user forms.
+
+### Technical details
+
+Generation and tests from the repository root follow.
+
+```sh
+npm run -s embed-library -w apps/common-lisp
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/library-roles,cl/module-probe,cl/load-time,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/library,cl/library-roles,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+```
+
+## Step 4 — Separate preparation, first call and the live heap
+
+The standard library increased retained live data. I measured startup and the first actual use of three library functions on uu, then separated relocation work from collection pressure. The controls were a bare kernel and the same sources compiled and loaded in each kernel. All library callers check three ordered results.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added the Gate correctness probe and the identical program for the timing queue. Alternating order follows the earlier array and stream measurements. The CSV reports medians, extrema and counters from separate inspections.
+- Changed the plain-data relocator to assign keys directly. Added capacity and collection counters around the first application call.
+- Tested growing the arena when an allocation-triggered collection leaves less than a live set free. Doubling then amortizes the next trace over a full live set, subject to the explicit word ceiling. A new heap test covers a fixed budget, a partial doubling and a full doubling.
+
+### Why
+
+A small startup time can leave expensive work to the first call. The collector originally grew only if the next individual request no longer fit. With 1,940 live words out of 2,048, several calls quickly consumed what remained.
+
+### What worked
+
+- r7170 measured 40.053 ms to rebuild versus 15.879 ms to load an already prepared library. Both retained 1,928 words. The very first public session, including preparation, took 146.615 ms.
+- The comparison with the same later 1,940-word live set was r7172 versus r7174. First use went from two allocation-triggered collections to one, from a median 13.396 to 1.409 ms. Inclusive medians were 28.928 and 22.658 ms. The local untimed inspections in `startup-before.jsonl` and `startup-after.jsonl` reproduced the change. Gate on `196359711875920a` passed startup, load-time tests including the collector, and typecheck.
+
+### What didn't work
+
+The simpler object copy alone failed to establish a speedup. r7172 showed a 15.531 ms startup median, with a wide range and a larger definition set than r7170. On r7174 the startup-only median actually rose to 21.526 ms. The source control also grew to 8,192 arena words. No timing verdict was inferred from four observations.
+
+### What I learned
+
+The live size was invariant for a given definition set, while the capacity and when a collection happened changed. The inspection carries one explicit collection of its own, distinct from the timing observations.
+
+### What was tricky to build
+
+After compacting, pending arguments still have to be traced until the allocation completes. I kept that path, the stress mode and the maximum word check in place.
+
+### What warrants a second pair of eyes
+
+Check the growth tradeoff for large bounded sessions. The extra space saves rescans of live data and a useful first result is faster here, but it costs reserve capacity.
+
+### What should be done in the future
+
+Measure how much work can be moved from each load into the reusable compiled artifact. Keep both ordinary and specialized backends able to inspect Core.
+
+### Code review instructions
+
+Compare `Heap.make`, `relocate` and `test/heap.test.ts`. Inspect the three CSV files, JSONL rows and executor states. Run the Gate probe before the timing program.
+
+### Technical details
+
+Commands for the probes and timings follow.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/startup,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-eager; npm run -s gate -- unlink 94-startup-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-copy; npm run -s gate -- unlink 94-startup-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/startup; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/startup,cl/load-time,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-growth; npm run -s gate -- unlink 94-startup-timing.local.ts
+```

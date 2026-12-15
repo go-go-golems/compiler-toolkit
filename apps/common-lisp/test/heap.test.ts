@@ -290,3 +290,23 @@ test('a VM can prune external code only when the last closure releases its share
   h.collect();
   assert.equal(h.alive(key), false);
 });
+
+test('a dense live set leaves allocation room after pressure with an explicit ceiling', () => {
+  for (const limit of [8, 12, 16]) {
+    const h = new Heap({ initialWords: 8, maxWords: limit, verify: true });
+    const kept = h.allocate('vector', [nil, nil, nil, nil, nil]); // six of eight words live
+    const release = h.roots(() => [kept]);
+    h.allocate('cell', [nil]);
+    h.allocate('cell', [nil]); // exactly enough would be recovered for just one cell
+    const first = h.describe();
+    assert.equal(first.collections, 1);
+    assert.equal(first.reclaimedWords, 2);
+    assert(first.capacityWords <= limit);
+    if (limit > 8) {
+      h.allocate('cell', [nil]);
+      assert.equal(h.describe().collections, first.collections);
+    }
+    assert.equal(h.length(kept), 5);
+    release();
+  }
+});

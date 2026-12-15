@@ -35,6 +35,22 @@ export default (g: GateConfig) => {
     inputs: { paths: [ticket + '/scripts/04-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['cl/library-roles', 'cl/module-probe', 'cl/load-time', 'cl/library'], when: 'reached', strength: 'required',
+  g.suite({
+    name: 'cl/startup', what: 'Exercise source and linked startup with the same Lisp caller',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/06-measure.mjs'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/06-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.suite({
+    name: 'cl/compiler-calls', what: 'Check Lisp compiler operations, documentation and macro calls',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/08-compile.mjs'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/08-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['cl/library-roles', 'cl/module-probe', 'cl/load-time', 'cl/library', 'cl/startup', 'cl/compiler-calls'], when: 'reached', strength: 'required',
     why: 'Exercise the CTK-CL-014D semantic boundary' });
 };

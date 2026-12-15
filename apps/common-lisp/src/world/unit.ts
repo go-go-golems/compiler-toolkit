@@ -31,8 +31,11 @@ export function relocate(core: CoreProgram, word: (value: bigint) => bigint): Co
   function copy(x: unknown): unknown {
     if (typeof x === 'bigint') return word(x);
     if (Array.isArray(x)) return x.map(copy);
-    if (x && typeof x === 'object')
-      return Object.fromEntries(Object.entries(x).map(([key, value]) => [key, copy(value)]));
+    if (x && typeof x === 'object') {
+      const result: Record<string, unknown> = {};
+      for (const key of Object.keys(x)) result[key] = copy((x as Record<string, unknown>)[key]);
+      return result;
+    }
     return x;
   }
   return copy(core) as CoreProgram;

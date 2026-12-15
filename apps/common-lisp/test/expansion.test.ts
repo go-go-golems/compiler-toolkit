@@ -91,7 +91,8 @@ test('the macroexpand hook receives the function, original form and environment 
                      (setq log (cons (list form (null env)) log))
                      (funcall fn form env))))
         (values (macroexpand '(inc 4)) (macroexpand 'amount) log)))`),
-    ['(|1+| 4)', '8', '((AMOUNT T) ((INC 4) T))']);
+    ['(1+ 4)', '8', '((AMOUNT T) ((INC 4) T))']);
+  assert.deepEqual(run("(eq (first (read-from-string \"(1+ 4)\")) '1+)"), ['T']);
   assert.deepEqual(run(`
     (defmacro inspect-env (&environment e)
       (if (and (macro-function 'local e) (not (macro-function 'local))) 1 0))
@@ -127,6 +128,6 @@ test('an observation describes the expanded occurrence without executing the rep
   session.world.heap.collect();
   assert.deepEqual(events, [
     { file: 'scope.lisp', start: 5, end: 14, kind: 'macro', operator: 'OUTER', before: '(OUTER 4)', after: '(INNER 4)' },
-    { file: 'scope.lisp', start: 5, end: 14, kind: 'macro', operator: 'INNER', before: '(INNER 4)', after: '(|1+| 4)' },
+    { file: 'scope.lisp', start: 5, end: 14, kind: 'macro', operator: 'INNER', before: '(INNER 4)', after: '(1+ 4)' },
   ]);
 });

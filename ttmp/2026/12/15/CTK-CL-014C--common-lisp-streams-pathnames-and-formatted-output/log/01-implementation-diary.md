@@ -261,3 +261,63 @@ npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-cover
 python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/41-evidence.py /home/manuel/.cache/ctk-gate/gated/local-jobs/4662a4-j2/log
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/file-cursor,cl/streams,cl/stream-reference,typecheck/apps/common-lisp; npm run -s gate -- unlink 60-stream-reference.local.ts; npm run -s gate -- unlink 56-streams.local.ts
 ```
+
+## Step 5 — Separate read amplification from the cost of sharing text input
+
+In `21e1462` I replaced the two text traversal implementations with a shared scalar cursor. The file reader maintains its own byte window, which can stop in the middle of a scalar. I compared both implementations with the same text and file cases. The ANSI evidence in `c1a4c60` covers correctness independently.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Built a workload using the 978 standard names, a non-BMP suffix and one combined string. Counted provider calls, maximum read-ahead, and arena words after collection. Timed five paths on uu, changed the session's text path, added a stress test with recursive syntax and repeated the experiment.
+
+### Why
+
+I wanted to know whether the material cost was duplicating scalar handling or making an excessive number of read calls. A direct host cursor makes a useful comparison because it performs the same syntactic work without stream callbacks.
+
+### What worked
+
+The second corpus probe passed on `213f8e9aa9866602`. All five paths read 979 forms and 34,279 bytes with range checksum 29,389. In r7074, using a filesystem block reduced provider calls from 8,571 to 10 and median time from 28.965 ms to 17.204 ms. The two Session medians were 16.892 ms and 15.020 ms. The intervals overlap. Code sharing and the successful callback tests provide an independent reason to keep the change.
+
+### What didn't work
+
+Job `264096-j5` observed `(A #\\  B #\\c)` where a previous normalization expected `(A #\\Space B #\\c)`. The current printer and reference both emit the literal space. I removed the unnecessary conversion. The next tree `403e58314d23795f` passed all five items. The command `git diff --cached --check -- ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/cl-streams-03.state.txt` identified `sources/cl-streams-03.state.txt:3: trailing whitespace.` I trimmed the trailing blanks in the two state captures.
+
+### What I learned
+
+Read-ahead and retained bytes differ. Three leading octets of a four-byte scalar may precede a full block. The high-water distance was 4,099 bytes with a 4,096-byte block. Retained arena words above baseline fell from 13,229 to 21 after the next form and explicit collection.
+
+### What was tricky to build
+
+A character macro can invoke READ, inspect position, unread, peek and seek. Every path must agree about the next input character even when a supplementary scalar occupies two source offsets. The new test exercises these operations during forced collection.
+
+### What warrants a second pair of eyes
+
+Review the first and second CSV files together. Each median uses four warm observations, alternating traversal order. The filesystem result was measured on uu. It does not predict terminal performance.
+
+### What should be done in the future
+
+Keep the one-byte boundary workload and separate provider counts from application throughput. Measure end-to-end file compilation when it gains persistent artifacts.
+
+### Code review instructions
+
+Start in scripts/03-measure.mjs. Check the timer scope, each per-form assertion, scripts/04-timing-report.py and the two machine-state captures.
+
+### Technical details
+
+The two corpus attempts and the two focused integration runs each reused the same command. The timing label selects the artifact name.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/stream-corpus; npm run -s gate -- unlink 56-streams.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/93-streams-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources tools/bench/uu.sh cl-streams-03; npm run -s gate -- unlink 93-streams-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/59-reader.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/reader,cl/stream-corpus,cl/stream-reference,cl/streams,typecheck/apps/common-lisp; npm run -s gate -- unlink 60-stream-reference.local.ts; npm run -s gate -- unlink 59-reader.local.ts; npm run -s gate -- unlink 56-streams.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/93-streams-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources tools/bench/uu.sh cl-streams-03-shared; npm run -s gate -- unlink 93-streams-timing.local.ts
+```
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/04-timing-report.py cl-streams-03 |tee ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/cl-streams-03.csv
+python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/04-timing-report.py cl-streams-03-shared |tee ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/cl-streams-03-shared.csv
+```

@@ -38,7 +38,7 @@ await import('../../../../../../apps/common-lisp/test/reader-cursor.test.ts');
 
 // Both printers write a literal space character. SBCL omits the default
 // single-float marker, the only spelling change in this batch.
-assert.deepEqual(reference, [
+const expected = [
   "(12 5)",
   "(12 4)",
   "((A) 4)",
@@ -61,9 +61,19 @@ assert.deepEqual(reference, [
   "(4 13)",
   "((QUOTE FOO) 4)",
   "(255 4)"
-]);
+];
+// CLHS 2.1.4.4 passes the source sub-character (C2) to the function.
+// Older SBCL passes its uppercase lookup key. Keep both observations.
+// Always check the toolkit against the original lower-case character.
+const dispatch = forms.findIndex(source => source.includes('!23x'));
+const expectedReference = expected.slice();
+if (reference[dispatch] === '((#\\X 23) 4)') {
+  console.log('Reference differs on the dispatch sub-character', reference[dispatch], expected[dispatch]);
+  expectedReference[dispatch] = '((#\\X 23) 4)';
+}
+assert.deepEqual(reference, expectedReference);
 const { Session, printer } = await import('@go-go-golems/ctk-common-lisp');
-test('all original packets agree after normalizing single-float spelling', () => {
+test('reader preserves the dispatch sub-character and returns complete value packets', () => {
   const session = new Session(), show = printer(session.world);
   try {
     const actual = forms.map((form, index) => {
@@ -73,8 +83,7 @@ test('all original packets agree after normalizing single-float spelling', () =>
       } catch (error) { return { error: error.message, form }; }
     });
     console.log(JSON.stringify({ actual }));
-    const expected = reference.map(x => x.replace('1.5)', '1.5f0)'));
-    assert.deepEqual(actual, expected);
+    assert.deepEqual(actual, expected.map(x => x.replace('1.5)', '1.5f0)')));
   } finally { session.close(); }
 });
 await import('../../../../../../apps/common-lisp/test/reader-stream.test.ts');

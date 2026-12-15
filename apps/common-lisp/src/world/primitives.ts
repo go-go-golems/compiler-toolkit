@@ -176,7 +176,7 @@ export function primitives(world: World, extend?: (registration: Registration) =
   installIntegers(world, registration);
   installArithmetic(world, registration);
   one('COERCE', 2, args => coerce(world, args));
-  one('UPGRADED-COMPLEX-PART-TYPE', [1, 2], ([type]) => world.types.complexPart(type));
+  one('UPGRADED-COMPLEX-PART-TYPE', [1, 2], ([type, env]) => world.types.complexPart(type, env));
   extend?.(registration);
   one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(stringText(h, x)));
   for (const op of ['INTERN', 'FIND-SYMBOL']) define(op, [1, 2], ([x, pkg]) => {

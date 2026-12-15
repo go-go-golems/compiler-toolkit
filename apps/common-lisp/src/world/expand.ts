@@ -4,6 +4,7 @@ import type { Machine } from './machine.ts';
 import type { Occurrence } from './reader.ts';
 import type { World, Cell } from './world.ts';
 import { Environment, proclaim, splitBody } from './environment.ts';
+import { installTypes } from './type-operators.ts';
 import { destructure, macroLambda, patternPrimitives, quasiquote } from './pattern.ts';
 import { installRecoveryMacros } from './recovery-macros.ts';
 import { assignment, defsetf, modifyMacro, placeExpansion } from './places.ts';
@@ -130,6 +131,7 @@ export class MacroRuntime {
       scoped(e => placeExpansion(e.places(this.site(handle)), form)));
     machine.define('EVAL', 1, ([form]) => evaluate(occurrence(world, form, { ...synthetic, file: '<eval>' }), new Environment()));
     installRecoveryMacros(this);
+    installTypes(this);
   }
 
   /** Register an expander that builds ordinary source forms in the same
@@ -223,7 +225,7 @@ export class Expansion {
     switch (op) {
       case 'DEFMACRO': case 'DEFINE-COMPILER-MACRO': case 'DEFINE-SETF-EXPANDER': {
         if (args.length < 2) throw Error('expected a name and lambda list for ' + op);
-        const fn = macroLambda(s, functionName(world, name), spec, body, op === 'DEFINE-COMPILER-MACRO');
+        const fn = macroLambda(s, functionName(world, name), spec, body, op);
         return s.internal('DEFINE-EXPANDER', s.quote(head), s.quote(name), s.call('FUNCTION', fn));
       }
       case 'DEFINE-SYMBOL-MACRO':

@@ -569,6 +569,7 @@ export class Machine {
   private drive(start: () => Packet | undefined): Packet {
     const floor = this.frames.length, dynamic = this.dynamic.length;
     const previous = this.floor, outer = this.running;
+    const restoreTypes = this.world.types.enter(this);
     const release = outer ? undefined : this.world.heap.roots(() => this.roots());
     this.floor = floor;
     this.running = true;
@@ -602,6 +603,7 @@ export class Machine {
         }
       }
     } finally {
+      restoreTypes();
       release?.();
       this.frames.length = floor;
       this.dynamic.length = dynamic;

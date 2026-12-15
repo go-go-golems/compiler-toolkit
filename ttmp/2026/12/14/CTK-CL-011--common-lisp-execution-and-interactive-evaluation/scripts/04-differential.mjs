@@ -55,6 +55,24 @@ export function registry(args) {
   return { previous, read }
 }
 
+// Remove trailing powers of two from a finite IEEE significand. Use the
+// declared precision even when the number can also be represented in single.
+function binaryFloat(x, format) {
+  const view = new DataView(new ArrayBuffer(8))
+  const single = format === 'single'
+  if (single) view.setFloat32(0, x)
+  else view.setFloat64(0, x)
+  const bits = single ? BigInt(view.getUint32(0)) : view.getBigUint64(0)
+  const fraction = single ? 23n : 52n, width = single ? 8n : 11n
+  const sign = bits >> (fraction + width) ? -1 : 1
+  const field = (bits >> fraction) & ((1n << width) - 1n)
+  let m = bits & ((1n << fraction) - 1n)
+  if (field) m |= 1n << fraction
+  let e = m ? (field || 1n) - (single ? 127n : 1023n) - fraction : 0n
+  while (m && !(m & 1n)) { m >>= 1n; e++ }
+  return 'F' + (fraction + 1n) + ':' + sign + ':' + m + ':' + e
+}
+
 // Match the CTK-CL-004 ctk-value wire format. A packet remains an array even for zero or one result.
 export function observe(session, result) {
   const w = session.world, h = w.heap, active = new Set()
@@ -62,10 +80,15 @@ export function observe(session, result) {
     switch (h.kind(word)) {
       case 'character': return '#C' + h.characterValue(word).codePointAt(0)
       case 'string': return '#S' + [...h.text(word)].map(c => c.codePointAt(0)).join('.')
-      case 'pair': {
+      case 'ratio': return encode(h.get(word, 0)) + '/' + encode(h.get(word, 1))
+      case 'float': return binaryFloat(h.floatValue(word), h.floatFormat(word))
+      case 'complex': return '#C(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
+      case 'vector': case 'pair': {
         if (active.has(word)) throw Error('unexpected circular value')
         active.add(word)
-        const text = '(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
+        const text = h.kind(word) === 'pair'
+          ? '(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
+          : '#(' + Array.from({ length: h.length(word) }, (_, i) => encode(h.get(word, i))).join(',') + ')'
         active.delete(word)
         return text
       }

@@ -90,12 +90,28 @@
         ((characterp x) (format nil "#C~d" (char-code x)))
         ((stringp x) (format nil "#S~{~d~^.~}" (map 'list #'char-code x)))
         ((or (integerp x) (symbolp x)) (prin1-to-string x))
+        ((rationalp x) (format nil "~d/~d" (numerator x) (denominator x)))
+        ((floatp x)
+         ;; Canonical odd significand, preserving precision and the sign of zero.
+         (multiple-value-bind (m e sign) (integer-decode-float x)
+           (if (zerop m) (setf e 0)
+             (loop while (evenp m) do (setf m (ash m -1)) (incf e)))
+           (format nil "F~d:~d:~d:~d" (float-digits x) sign m e)))
+        ((complexp x) (format nil "#C(~a,~a)" (ctk-value (realpart x)) (ctk-value (imagpart x))))
+        ((simple-vector-p x) (format nil "#(~{~a~^,~})" (map 'list #'ctk-value x)))
         (t (error "Unexpected oracle result ~s" x))))
 
 (defun ctk-observe (entry)
   ;; Only specifically reviewed names enter this function.
   (let ((result (multiple-value-list (eval (rt::form entry)))))
-    (assert (equal result (rt::vals entry)) () "SBCL mismatch ~a" (rt::name entry))
+    ;; Some place tests return a freshly mutated vector. Apply the original
+    ;; registry predicate to those vectors. Retain EQUAL for every other value.
+    (assert (and (= (length result) (length (rt::vals entry)))
+                 (every (lambda (x y)
+                          (if (and (simple-vector-p x) (simple-vector-p y))
+                              (rt::equalp-with-case x y)
+                            (equal x y)))
+                        result (rt::vals entry))) () "SBCL mismatch ~a" (rt::name entry))
     (format nil "checked~{ ~a~}" (mapcar #'ctk-value result))))
 
 (let ((entries (make-hash-table :test #'eq)) (matches (make-hash-table :test #'eq))

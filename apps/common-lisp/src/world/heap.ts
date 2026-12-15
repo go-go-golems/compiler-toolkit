@@ -124,6 +124,14 @@ export class Heap extends Documented<HeapStats> {
     return String.fromCodePoint(Number(w >> 4n));
   }
   string(text: string): Word { return this.make('string', Array.from(text, c => this.character(c))); }
+  /** Fill in the arena after checking the budget, without a host-sized temporary. */
+  makeString(length: number, character: Word): Word {
+    // Retain the closed text backend's unsigned 32-bit size domain, including
+    // one header and alignment to an even number of 64-bit words (text.ts).
+    if (!Number.isInteger(length) || length < 0 || length > 0x1ffffffd) throw Error('invalid string length');
+    this.checkField('string', 0, character);
+    return this.make('string', { length, character });
+  }
   text(w: Word): string {
     const entry = this.entry(w, 'string');
     let s = '';
@@ -245,11 +253,11 @@ export class Heap extends Documented<HeapStats> {
     return this.make(kind, fields);
   }
 
-  private make(kind: Kind, fields: readonly Word[]): Word {
+  private make(kind: Kind, fields: readonly Word[] | { length: number; character: Word }): Word {
     const size = fields.length + 1;
     if (this.stress || this.used + size > this.arena.length) {
       // The weak referent must survive construction, even though the resulting field won't mark it.
-      this.compact(layouts[kind].firstStrong !== undefined || kind === 'weak' ? fields : []);
+      this.compact(!('character' in fields) && (layouts[kind].firstStrong !== undefined || kind === 'weak') ? fields : []);
     }
     const end = this.used + size;
     if (end > this.maxWords) throw Error('heap word limit exceeded');
@@ -262,7 +270,8 @@ export class Heap extends Documented<HeapStats> {
     if (serial === (1n << 59n) - 1n) throw Error('heap handle space exhausted');
     const w = (++serial << 4n) | tag(kind);
     this.arena[this.used] = w;
-    this.arena.set(fields, this.used + 1);
+    if ('character' in fields) this.arena.fill(fields.character, this.used + 1, end);
+    else this.arena.set(fields, this.used + 1);
     this.table.set(w, { kind, offset: this.used, length: fields.length });
     this.used = end;
     this.allocations++;

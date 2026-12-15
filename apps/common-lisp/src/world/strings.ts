@@ -1,0 +1,173 @@
+import { comparison } from '../text-forms.ts';
+import type { Word } from './heap.ts';
+import { parseKeywords } from './keywords.ts';
+import { standardNames } from './names.ts';
+import type { Registration } from './primitives.ts';
+import { characterNames } from './reader.ts';
+import type { World } from './world.ts';
+
+// The closed compiler and live world both use Unicode scalar indices and
+// ASCII classification. In particular, casing never changes string length.
+const upper = (c: string) => 'A' <= c && c <= 'Z';
+const lower = (c: string) => 'a' <= c && c <= 'z';
+const alpha = (c: string) => upper(c) || lower(c);
+const alnum = (c: string) => alpha(c) || ('0' <= c && c <= '9');
+const graphic = (c: string) => ' ' <= c && c <= '~';
+export const upcase = (c: string) => lower(c) ? c.toUpperCase() : c;
+const downcase = (c: string) => upper(c) ? c.toLowerCase() : c;
+const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const names = new Map(Array.from(characterNames, ([name, c]) => [name.toUpperCase(), c]));
+names.set('LINEFEED', '\n');
+
+const comparisons = standardNames.flatMap(name => comparison(name) ?? []);
+type Relation = typeof comparisons[number]['relation'];
+function holds(relation: Relation, order: number) {
+  switch (relation) {
+    case 'eq': return order === 0;
+    case 'ne': return order !== 0;
+    case 'lt_u': return order < 0;
+    case 'le_u': return order <= 0;
+    case 'gt_u': return order > 0;
+    case 'ge_u': return order >= 0;
+  }
+}
+
+/** Register the text procedures beside the list and sequence operations.
+ * The caller roots all arguments across allocations until results are live. */
+export function installStrings(world: World, { one, test, text }: Registration): void {
+  const { heap: h, nil } = world;
+  const char = (x: Word) => h.characterValue(x);
+  const string = (x: Word) => h.kind(x) === 'string';
+  const key = (name: string) => world.keyword(name);
+  const point = (c: string, fold = false) => (fold ? upcase(c) : c).codePointAt(0)!;
+  const radix = (x?: Word) => {
+    if (x === undefined) return 10;
+    const base = Number(h.integerValue(x));
+    if (base < 2 || base > digits.length) throw Error('expected a radix from 2 through 36');
+    return base;
+  };
+
+  test('CHARACTERP', 1, ([x]) => h.kind(x) === 'character');
+  test('STRINGP', 1, ([x]) => string(x));
+  test('SIMPLE-STRING-P', 1, ([x]) => string(x));
+  one('CHARACTER', 1, ([x]) => h.character(text(x)));
+  one('STRING', 1, ([x]) => string(x) ? x : h.string(text(x)));
+  one('SYMBOL-NAME', 1, ([x]) => h.string(world.symbol(x).name));
+  for (const op of ['CHAR-CODE', 'CHAR-INT']) one(op, 1, ([x]) => h.integer(BigInt(point(char(x)))));
+  one('CODE-CHAR', 1, ([x]) => {
+    const cp = h.integerValue(x);
+    return cp < 0n || cp > 0x10ffffn || (cp >= 0xd800n && cp <= 0xdfffn)
+      ? nil : h.character(String.fromCodePoint(Number(cp)));
+  });
+  one('CHAR-NAME', 1, ([x]) => {
+    const c = char(x);
+    for (const [name, value] of characterNames) if (value === c) return h.string(name);
+    return nil;
+  });
+  one('NAME-CHAR', 1, ([x]) => {
+    const c = names.get(text(x).toUpperCase());
+    return c === undefined ? nil : h.character(c);
+  });
+  one('CHAR-UPCASE', 1, ([x]) => h.character(upcase(char(x))));
+  one('CHAR-DOWNCASE', 1, ([x]) => h.character(downcase(char(x))));
+  test('UPPER-CASE-P', 1, ([x]) => upper(char(x)));
+  test('LOWER-CASE-P', 1, ([x]) => lower(char(x)));
+  test('BOTH-CASE-P', 1, ([x]) => alpha(char(x)));
+  test('ALPHA-CHAR-P', 1, ([x]) => alpha(char(x)));
+  test('ALPHANUMERICP', 1, ([x]) => alnum(char(x)));
+  test('GRAPHIC-CHAR-P', 1, ([x]) => graphic(char(x)));
+  test('STANDARD-CHAR-P', 1, ([x]) => char(x) === '\n' || graphic(char(x)));
+  one('DIGIT-CHAR', [1, 2], ([x, base]) => {
+    const n = Number(h.integerValue(x));
+    const limit = radix(base);
+    return n >= 0 && n < limit ? h.character(digits[n]) : nil;
+  });
+  one('DIGIT-CHAR-P', [1, 2], ([x, base]) => {
+    const n = digits.indexOf(upcase(char(x)));
+    const limit = radix(base);
+    return n >= 0 && n < limit ? h.integer(BigInt(n)) : nil;
+  });
+
+  function position(x: Word, index: Word) {
+    if (!string(x)) throw Error('expected a string');
+    const i = Number(h.integerValue(index));
+    if (i < 0 || i >= h.length(x)) throw Error('string index out of bounds');
+    return i;
+  }
+  for (const op of ['CHAR', 'SCHAR']) one(op, 2, ([x, i]) => h.get(x, position(x, i)));
+  one('SET-CHAR', 3, ([x, i, value]) => {
+    h.set(x, position(x, i), value);
+    return value;
+  });
+  const initial = key('INITIAL-ELEMENT'), elementType = key('ELEMENT-TYPE');
+  one('MAKE-STRING', [1], args => {
+    const options = parseKeywords(world, args, 1, [initial, elementType]);
+    // All supported element declarations share the character layout.
+    return h.makeString(Number(h.integerValue(args[0])), options.get(initial) ?? h.character('\0'));
+  });
+
+  // Existing strings support direct scalar indexing. Convert only symbol and
+  // character designators to host arrays, never a second temporary Lisp string.
+  function view(x: Word) {
+    if (string(x)) return { length: h.length(x), get: (i: number) => char(h.get(x, i)) };
+    const values = [...text(x)];
+    return { length: values.length, get: (i: number) => values[i] };
+  }
+  function range(length: number, start?: Word, end?: Word) {
+    const a = start === undefined ? 0 : Number(h.integerValue(start));
+    const b = end === undefined || end === nil ? length : Number(h.integerValue(end));
+    if (a < 0 || a > b || b > length) throw Error('string range out of bounds');
+    return [a, b];
+  }
+  const start = key('START'), end = key('END');
+  for (const prefix of ['', 'N']) for (const action of ['UPCASE', 'DOWNCASE', 'CAPITALIZE']) {
+    one(prefix + 'STRING-' + action, [1], args => {
+      const x = args[0];
+      if (prefix && !string(x)) throw Error('expected a string');
+      const input = view(x);
+      const options = parseKeywords(world, args, 1, [start, end]);
+      const [a, b] = range(input.length, options.get(start), options.get(end));
+      const result = prefix ? x : h.makeString(input.length, h.character('\0'));
+      let inWord = false;
+      for (let i = prefix ? a : 0; i < (prefix ? b : input.length); i++) {
+        let c = input.get(i);
+        if (a <= i && i < b) {
+          const capitalize = action === 'CAPITALIZE' && !inWord;
+          inWord = alnum(c);
+          c = action === 'UPCASE' || capitalize ? upcase(c) : downcase(c);
+        }
+        h.set(result, i, h.character(c));
+      }
+      return result;
+    });
+  }
+
+  const bounds = ['START1', 'END1', 'START2', 'END2'].map(key);
+  for (const { op, relation, fold } of comparisons) {
+    if (op.startsWith('CHAR')) {
+      test(op, [1], args => {
+        const points = args.map(x => point(char(x), fold));
+        // Inequality requires every pair to differ, including non-neighbors.
+        if (relation === 'ne') return new Set(points).size === points.length;
+        return points.every((x, i) => i === 0 || holds(relation, points[i - 1] - x));
+      });
+      continue;
+    }
+    one(op, [2], args => {
+      const x = view(args[0]), y = view(args[1]);
+      const options = parseKeywords(world, args, 2, bounds);
+      const [a, b] = range(x.length, options.get(bounds[0]), options.get(bounds[1]));
+      const [c, d] = range(y.length, options.get(bounds[2]), options.get(bounds[3]));
+      let i = a, j = c, order = 0;
+      while (i < b && j < d) {
+        order = point(x.get(i), fold) - point(y.get(j), fold);
+        if (order !== 0) break;
+        i++;
+        j++;
+      }
+      if (order === 0) order = (b - i) - (d - j);
+      if (!holds(relation, order)) return nil;
+      return relation === 'eq' ? world.t : h.integer(BigInt(i));
+    });
+  }
+}

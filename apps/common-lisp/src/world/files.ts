@@ -118,6 +118,9 @@ export class Paths {
       if (dir === 'PROBE') io.close(stream);
       return [stream];
     }));
+    // Unix time starts 70 years and 17 leap days after Universal Time.
+    const universal = (ms: number) => h.integer(BigInt(Math.floor(ms / 1000)) + 2208988800n);
+    machine.define('GET-UNIVERSAL-TIME', 0, () => [universal(Date.now())]);
     for (const name of ['TRUENAME', 'PROBE-FILE', 'FILE-WRITE-DATE', 'FILE-AUTHOR']) {
       machine.define(name, 1, ([x]) => {
         if (name === 'TRUENAME') {
@@ -130,9 +133,7 @@ export class Paths {
           error(p, 'file does not exist');
         }
         if (name === 'FILE-AUTHOR') return [info.author === undefined ? nil : h.string(info.author)];
-        // Unix time starts 70 years and 17 leap days after Universal Time.
-        if (name === 'FILE-WRITE-DATE') return [info.modified === undefined ? nil :
-          h.integer(BigInt(Math.floor(info.modified / 1000)) + 2208988800n)];
+        if (name === 'FILE-WRITE-DATE') return [info.modified === undefined ? nil : universal(info.modified)];
         return [pathname(w, real(path, info.directory))];
       });
     }
@@ -149,14 +150,17 @@ export class Paths {
     });
     machine.define('DELETE-FILE', 1, ([x]) => {
       const p = resolve(x);
+      if (!filename(p)) error(p, 'expected a file name');
       access(p, fs => fs.remove(coordinates(p)));
       return [w.t];
     });
     machine.define('RENAME-FILE', 2, ([x, y]) => h.scope(keep => {
-      const from = resolve(x), to = physical(merge(of(y), from));
+      const source = merge(of(x), defaults()), target = merge(of(y), source);
+      const from = physical(source), to = physical(target);
+      if (!filename(from) || !filename(to)) error(from, 'expected a file name');
       const a = access(from, () => coordinates(from)), b = access(to, () => coordinates(to));
       const old = keep(pathname(w, real(a, false))), next = keep(pathname(w, real(b, false)));
-      const dest = keep(pathname(w, to));
+      const dest = keep(pathname(w, target));
       access(from, fs => fs.rename(a, b));
       return [dest, old, next];
     }));

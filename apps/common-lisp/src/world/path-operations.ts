@@ -40,14 +40,17 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
   }
   const defaults = () => of(machine.value(special));
   function physical(p: Path): Path {
+    // A rule can repeatedly transform paths on its own host until an
+    // earlier, more specific rule applies. Only repeated states are cycles.
     const seen = new Set<string>();
     while (p.logical) {
       const name = String(p.host);
       const entry = hosts.get(name)?.find(([from]) => matches(p, from));
-      if (!entry || seen.has(name))
+      const key = JSON.stringify(p);
+      if (!entry || seen.has(key))
         fault(entry ? 'circular logical pathname translations' : 'no logical pathname translation',
           'FILE-ERROR', { PATHNAME: pathname(w, p) });
-      seen.add(name);
+      seen.add(key);
       p = translate(p, ...entry);
     }
     return p;
@@ -83,9 +86,7 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
     const parts: Part[] = [];
     for (const item of items) {
       const token = part(item, ['UP', 'BACK', 'WILD', 'WILD-INFERIORS'], convert);
-      if (!token || ((marked(token, 'UP') || marked(token, 'BACK')) &&
-        ((!parts.length && lead === kw('ABSOLUTE')) || (parts.length && marked(parts[parts.length - 1], 'WILD-INFERIORS')))))
-        fault('invalid pathname directory element');
+      if (!token) fault('invalid pathname directory element');
       parts.push(token);
     }
     return { absolute: lead === kw('ABSOLUTE'), parts };
@@ -97,7 +98,7 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
   const fields = ['host', 'device', 'directory', 'name', 'type', 'version'] as const;
   machine.define('MAKE-PATHNAME', [0], args => {
     const opt = options(w, args, 0, [...fields.map(s => s.toUpperCase()), 'CASE', 'DEFAULTS']);
-    const base = opt('DEFAULTS') === undefined ? parse('') : of(opt('DEFAULTS')!);
+    const base = opt('DEFAULTS') === undefined ? { ...parse(''), host: defaults().host } : of(opt('DEFAULTS')!);
     const supplied = opt('HOST');
     const hostName = supplied === undefined ? base.host : part(supplied, ['UNSPECIFIC', 'WILD'], s => s);
     const logical = typeof hostName === 'string' && (hosts.has(hostName.toUpperCase()) ||
@@ -111,7 +112,14 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
       if (x !== undefined) p[field] = part(x, ['UNSPECIFIC', 'WILD'], convert);
     }
     const dir = opt('DIRECTORY'), v = opt('VERSION');
-    if (dir !== undefined) p.directory = directory(dir, convert);
+    if (dir !== undefined) {
+      const d = directory(dir, convert);
+      p.directory = d ? merge({ ...p, directory: d }, base).directory : null;
+      if (d && d !== 'UNSPECIFIC' && d.parts.some((part, i) =>
+        (marked(part, 'UP') || marked(part, 'BACK')) &&
+        (i === 0 ? d.absolute : marked(d.parts[i - 1], 'WILD-INFERIORS'))))
+        fault('invalid pathname directory traversal', 'FILE-ERROR', { PATHNAME: pathname(w, p) });
+    }
     if (v !== undefined) p.version = version(v);
     return [pathname(w, p)];
   });
@@ -161,7 +169,12 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
     return [pathname(w, translate(of(args[0]), of(args[1]), of(args[2])))];
   });
   machine.define('LOGICAL-PATHNAME', 1, ([x]) => {
-    const p = of(x);
+    let p;
+    try { p = of(x); }
+    catch (e) {
+      if (e instanceof LispFault && e.type === 'PARSE-ERROR') typeFault(w, x, 'LOGICAL-PATHNAME', 'invalid logical pathname');
+      throw e;
+    }
     if (!p.logical) typeFault(w, x, 'LOGICAL-PATHNAME', 'expected a logical pathname');
     return [isPathname(w, x) ? x : pathname(w, p)];
   });

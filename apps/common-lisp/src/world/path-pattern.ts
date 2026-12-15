@@ -2,7 +2,7 @@ import { fault } from './faults.ts';
 import { marked, marker, namestring, same, type Directory, type Part, type Path } from './pathnames.ts';
 
 export function merge(p: Path, defaults: Path, version: Part = marker('NEWEST')): Path {
-  let directory = p.directory ?? defaults.directory;
+  let directory = p.directory;
   const base = defaults.directory;
   if (directory && directory !== 'UNSPECIFIC' && !directory.absolute && base && base !== 'UNSPECIFIC') {
     const parts = base.parts.slice();
@@ -14,7 +14,7 @@ export function merge(p: Path, defaults: Path, version: Part = marker('NEWEST'))
   }
   return { logical: p.host === null ? defaults.logical : p.logical,
     host: p.host ?? defaults.host, device: p.device ?? (p.host === null || same(p.host, defaults.host) ? defaults.device : null),
-    directory, name: p.name ?? defaults.name, type: p.type ?? defaults.type,
+    directory: directory ?? base, name: p.name ?? defaults.name, type: p.type ?? defaults.type,
     version: p.version ?? (p.name === null ? defaults.version : null) ?? version };
 }
 
@@ -66,6 +66,7 @@ function directories(d: Directory, pattern: Directory): Part[][] | undefined {
   let i = 0, j = 0, star = -1, start = 0, end = 0, reset = 0;
   while (i < src.length || j < pat.length) {
     if (j < pat.length && marked(pat[j], 'WILD-INFERIORS')) {
+      if (star !== -1) groups[reset] = src.slice(start, end);
       star = j++;
       start = end = i;
       reset = groups.length;
@@ -80,10 +81,10 @@ function directories(d: Directory, pattern: Directory): Part[][] | undefined {
     } else if (star !== -1 && end < src.length) {
       j = star + 1;
       i = ++end;
-      groups.length = reset;
-      groups.push(src.slice(start, end));
+      groups.length = reset + 1;
     } else return;
   }
+  if (star !== -1) groups[reset] = src.slice(start, end);
   return groups;
 }
 

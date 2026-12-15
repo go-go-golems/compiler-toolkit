@@ -42,6 +42,8 @@ I compared the existing application runtimes and discussed the consumer API with
 
 **Inferred user intent** — Use an actual Common Lisp implementation to identify good toolkit boundaries.
 
+**Commit (design)** — `22c264b` — “docs(common-lisp): design stable references and precise heap collection (CTK-CL-008)”
+
 ### What I did
 
 - Examined `atoms.ts`, the Scheme heap, JS verification, Mid roots and `Documented`.
@@ -54,10 +56,12 @@ I compared the existing application runtimes and discussed the consumer API with
 ### What worked
 
 - A Node probe of an overlapping `BigInt64Array.copyWithin(0,1)` on three words produced `[2n, 3n, 3n]`. Reading a shared float view of `4607182418800017408n` produced `1`.
+- `docmgr doctor --ticket CTK-CL-008 --stale-after 30` reported “All checks passed”. A second Node probe deleted the current item while visiting both entries of a Map, preserved the sign of `(-3n) >> 64n` and rounded `Math.fround(16777217)` to 16777216.
 
 ### What didn't work
 
-- No design-blocking failures. The initial proposal lacked numeric kinds needed by the reader. These are now part of the contract.
+- The initial proposal lacked numeric kinds needed by the reader. These are now part of the contract.
+- `git diff --cached --check -- "$d"` with `d` the ticket directory reported `01-precise-collection-and-stable-references-in-a-persistent-lisp-world.md:229: new blank line at EOF.`, `index.md:27: new blank line at EOF.` and `01-heap-design-and-implementation-diary.md:85: new blank line at EOF.` I stripped the extra newline from each and reran the check successfully.
 
 ### What I learned
 
@@ -82,3 +86,60 @@ I compared the existing application runtimes and discussed the consumer API with
 ### Technical details
 
 - Stable handles use 59 serial bits and four tag bits. Signed i64 storage preserves the existing immediate encodings. Generated linear memory remains outside this ticket.
+
+## Step 2: Implement relocation and detect an intentionally broken weak reference
+
+The arena keeps object handles in headers and the table in allocation order. A Set holds both the mark queue and the distinct set of live objects. The scan ends after processing all newly added handles. Weak clearing occurs during the slide, after strong reachability is known.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Implement the storage foundation used by several tickets, then exercise failure modes.
+
+**Inferred user intent** — Make collection behavior observable and independently testable.
+
+### What I did
+
+- Added `Heap` with registration, dynamic scopes, signed words, variable layouts, indexed access, strings, bits, bounded growth, in-place packing and verification.
+- Added five tests covering movement, lifetime, weak reachability, budgets and sequence elements.
+- The coordinator confirmed upload to `/ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-008 Precise collection.pdf`.
+- Disabled weak clearing by adding `false &&` to the conditional and requested `npm run -s gate -- test --here --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` via tmux. Restored clearing after submission.
+
+### Why
+
+- Referring to a dead object through a weak cell must never let a stale handle escape. A deliberately broken branch demonstrates whether the checks actually detect it.
+
+### What worked
+
+- A Node probe starting with `new Set([1])` appended the integers through four while visiting each one. The result was `[1, 2, 3, 4]`. This allows a single Set to implement tracing.
+- Both checks modes rejected the planted fault. See `sources/weak-fault.txt`.
+
+### What didn't work
+
+- `npm run -s gate -- plan test --base 6c90fb0` initially failed during the temporary Git index step with `error: unable to create temporary file: Read-only file system`. Rerunning with permission for temporary Git metadata succeeded.
+- The deliberately broken gate run `r1` on `41fda0a7b59b09e5` reported `weak reachability is decided only after all strong paths are traversed: unknown heap handle`. The stack in job `460b4a-j2` reached `Heap.verify` after the move. The typecheck in job `460b4a-j3` also saw unfinished parallel work, e.g. `src/world/resolve.ts(2,28): error TS2307: Cannot find module './world.ts' or its corresponding type declarations.`
+
+### What I learned
+
+- The weak mutation defect failed during verification before the explicit assertion. The invariant check found an invalid edge within a live object.
+
+### What was tricky to build
+
+- A weak referent is a temporary root at allocation time. Its weak status begins once the object exists. Distinguishing the two avoids a dangling field on creation under stress.
+
+### What warrants a second pair of eyes
+
+- Check that only live entries retain order while deleting dead entries. Re-inserting a live handle would violate the ordering invariant.
+
+### What should be done in the future
+
+- Add canonical numeric values and graph experiments. Rerun the gate with the weak branch restored and all consumers present.
+
+### Code review instructions
+
+- Read `Heap.compact` and the first three tests. The diagram in the guide is implemented with exactly seven arena words in the first test.
+
+### Technical details
+
+- Verification reads the arena before and after movement. Public inspection copies counters without enumerating roots.

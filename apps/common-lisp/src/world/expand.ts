@@ -25,7 +25,7 @@ const assignments = new Set(['SETF', 'PSETF', 'PSETQ', 'INCF', 'DECF', 'PUSH', '
   'SHIFTF', 'ROTATEF', 'MULTIPLE-VALUE-SETQ']);
 const builtin = new Set([...assignments, 'DEFMACRO', 'DEFINE-SYMBOL-MACRO', 'DEFINE-COMPILER-MACRO',
   'DEFINE-SETF-EXPANDER', 'DEFSETF', 'DEFINE-MODIFY-MACRO', 'DESTRUCTURING-BIND', 'DECLAIM',
-  'WHEN', 'UNLESS', 'RETURN', 'DOLIST', 'DOTIMES', 'MULTIPLE-VALUE-LIST']);
+  'WHEN', 'UNLESS', 'RETURN', 'DOLIST', 'DOTIMES', 'CASE', 'NTH-VALUE', 'MULTIPLE-VALUE-LIST']);
 
 /** Evaluate the driver once outside the variable's scope. Use a fresh
  * binding on each iteration so escaping closures retain their own item. */
@@ -234,6 +234,25 @@ export class Expansion {
       case 'DECLAIM': return s.internal('DECLAIM', ...args.map(arg => s.quote(arg)));
       case 'DESTRUCTURING-BIND': return destructure(s, name, spec, body);
       case 'QUASIQUOTE': return quasiquote(s, name);
+      case 'NTH-VALUE':
+        if (args.length !== 2) throw Error('expected an index and a form in NTH-VALUE');
+        return s.call('NTH', name, s.call('MULTIPLE-VALUE-LIST', spec));
+      case 'CASE': {
+        const key = s.fresh('KEY');
+        let result = world.nil;
+        for (let i = args.length - 1; i > 0; i--) {
+          const [keys, ...body] = s.items(args[i]);
+          const clause = s.call('PROGN', ...body);
+          if (keys === world.t || keys === world.cl('OTHERWISE')) {
+            if (i !== args.length - 1) throw Error('default CASE clause must be last');
+            result = clause;
+          } else if (keys !== world.nil) {
+            const test = world.heap.kind(keys) === 'pair' ? 'MEMBER' : 'EQL';
+            result = s.call('IF', s.call(test, key, s.quote(keys)), clause, result);
+          }
+        }
+        return s.call('LET', s.list(s.list(key, name)), result);
+      }
       case 'MULTIPLE-VALUE-LIST':
         return s.call('MULTIPLE-VALUE-CALL', s.call('FUNCTION', world.cl('LIST')), ...args);
       case 'WHEN': case 'UNLESS': {

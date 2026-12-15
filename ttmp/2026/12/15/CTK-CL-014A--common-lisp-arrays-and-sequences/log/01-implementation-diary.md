@@ -148,3 +148,67 @@ Inspect expand.ts::iteration and test/iteration.test.ts. Trace an empty DOLIST, 
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-reference; npm run -s gate -- unlink 68-array-contract.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-integration; npm run -s gate -- unlink 69-array-integration.local.ts
 ```
+
+## Step 3 — Give every consumer the same array semantics and compile the remaining fixture forms
+
+The first iteration expansion landed in `b89f93a`. The storage and sequence implementations arrived in `2747378` and `b488e50`. Integration in `13e2d1f` replaced the flat registrations. The reviewed upstream forms in `4f49eb3` subsequently needed two more ordinary macros.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Made Types.arrayType the common parser for allocation targets and membership. Preserved exact ranks and fixed dimensions. Added element upgrading and separated the empty type from both specializations.
+- Replaced flat readers, writers and string checks throughout the live world, including condition reports, name lookup, integer parsing and bounded output. Reused the integer BOOLE operations for all eleven bit-array operators.
+- Added #nA reading with a bound on label-driven expansion, iterative printing, active-length equality and array slots in compiled file graphs. Added unit tests for inactive cycles, separate loads and three linked views.
+- Registered two host closure bodies once, with CONSTANTLY and COMPLEMENT captures in traced heap slots. Added CASE by binding the key once and selecting ordered EQL or MEMBER clauses. Used existing multiple-value collection and NTH for NTH-VALUE.
+
+### Why
+
+The first ANSI attempt matched 3,155 expressions. The SIGNALS-ERROR helper needed CASE, accounting for 485 setup misses. VECTOR-PUSH-EXTEND.23 also needed NTH-VALUE. A fixture rewrite would have skipped the compiler behavior under review.
+
+### What worked
+
+`13e2d1f` integrates each ordinary procedure once. The 55-test suite and typecheck passed on `bcf4283ba324aa55`. All 15 earlier SBCL packets matched immediate evaluation and a separate session loading a compiled file under forced collection on `7356da820f81c7bf`. Gate r6995 ran 149 items on `f52e95ca17cf046f` with 387 passes in each mode on each host. See `sources/array-replay.jsonl`.
+
+### What didn't work
+
+`npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-integration,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-array-integration.local.ts` passed 26 tests while typechecking reported the following errors in the unfinished sequence family.
+
+```text
+src/world/sequences.ts(4,10): error TS6133: 'eql' is declared but its value is never read.
+src/world/sequences.ts(5,10): error TS6133: 'fault' is declared but its value is never read.
+src/world/sequences.ts(201,10): error TS6133: 'merge' is declared but its value is never read.
+src/world/sequences.ts(219,9): error TS6133: 'number' is declared but its value is never read.
+```
+
+`npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` next found `Error: unknown heap handle` in `test/arrays.test.ts:137:10` in both modes instead of the expected bounds check. The test held a borrowed word across an allocating assertion. The storage diary records the fixture fix in `ddf63f0`. A complete rerun passed.
+
+### What I learned
+
+A collector must follow the backing store even when the printer and equality ignore it. The file builder can preserve every slot using the existing shell protocol. A human-readable literal has no way to specify spare storage or multiple views.
+
+### What was tricky to build
+
+The source labels in #nA are graph edges. A small occurrence tree can repeat a row until an enormous rectangular backing store is requested. Bound expansion before allocation and let the common initializer check each branch. Keep lexical CASE keys literal even when they are symbols and distinguish NIL as an empty set from (NIL) as a matching key.
+
+### What warrants a second pair of eyes
+
+Review the in-memory literal type and displacement ownership, the shared logical text helper and the capture lifetime in Machine.binder. Verify that no Lisp data is retained in the code table.
+
+### What should be done in the future
+
+Address the upstream cases with actual #P syntax in CTK-CL-014C and support arbitrary SATISFIES predicates in CTK-CL-014B. Follow the reference replay with a checkpoint on the final implementation.
+
+### Code review instructions
+
+Start with `arrays.ts` and `types.ts`. Read the public behavior examples in `test/array-integration.test.ts` and then trace a compiled array with a self-reference through `unit.ts`. The separate agent diaries cover storage, sequence algorithms and the original expression ledger.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-integration,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-array-integration.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-reference; npm run -s gate -- unlink 68-array-contract.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7964fd9 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
+```

@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { Heap, printer, Session, World } from '@go-go-golems/ctk-common-lisp';
 
 const a = new BigInt64Array(3);
 a.fill(2n, 1);
@@ -34,4 +35,17 @@ const ref = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit',
 }).trim().split('\n');
 assert.equal(ref.length, forms.length);
 assert.equal(ref[0], '(2 4 30 90 2 3)');
-for (const [i, form] of forms.entries()) console.log(JSON.stringify({ form, reference: ref[i] }));
+const compiler = new Session();
+const runtime = new Session(new World(new Heap({ stress: true, verify: true })));
+const print = printer(runtime.world);
+const show = packet => '(' + packet.map(x => print.print(x)).join(' ') + ')';
+try {
+  for (const [i, form] of forms.entries()) {
+    const file = compiler.compile(form, 'array-probe.lisp');
+    const evaluated = show(runtime.evaluate(form));
+    const loaded = show(runtime.load(file));
+    console.log(JSON.stringify({ form, reference: ref[i], evaluated, loaded }));
+    assert.equal(evaluated, ref[i], form);
+    assert.equal(loaded, ref[i], form);
+  }
+} finally { runtime.close(); compiler.close(); }

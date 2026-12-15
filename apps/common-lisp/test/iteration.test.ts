@@ -3,6 +3,14 @@ import test from 'node:test';
 import { Heap, printer, Session, World } from '../src/index.ts';
 
 const examples: [string, string[]][] = [
+  [`(let ((n 0))
+      (case (incf n) ((0 1 2) (values :group n)) (1 :later) (otherwise :miss)))`, [':GROUP', '1']],
+  [`(values (case nil (nil :never) ((nil) :nil)) (case t ((t) :true) (t :default))
+            (case :z (:z)) (case 2 (1 :one)) (case 2.0 (2 :integer) (otherwise :float)))`,
+    [':NIL', ':TRUE', 'NIL', 'NIL', ':FLOAT']],
+  [`(let ((i 0)) (values (nth-value (incf i) (values :one (incf i) :three)) i
+                         (nth-value 2 (values :one :two)) (nth-value 0 (values))))`,
+    ['2', '2', 'NIL', 'NIL']],
   [`(let ((r nil)) (dolist (v '(a b c) (values v r))
       (if (eq v 'b) (go skip)) (push v r) skip))`, ['NIL', '(C A)']],
   [`(values (dotimes (i -1 i)) (dotimes (i 3 i)) (dolist (x nil x)))`, ['0', '3', 'NIL']],

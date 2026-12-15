@@ -1,0 +1,45 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/43-objects.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/43-objects.ts
+.gate.d/45-clients.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/45-clients.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 42-methods.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/42-methods.ts, 43-objects.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/43-objects.ts, 45-bench-js-programs.ts, 45-clients.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/45-clients.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 59d3d02d8e745d5b (HEAD e483b7e + changes): 2 demands, 2 items before listing
+  required    cl/ansi-objects                     x64
+  required    cl/ansi-class-clients               x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+  cl/ansi-objects, cl/ansi-class-clients: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+FAIL  test ctk/common-lisp-world (r1) on tree 59d3d02d8e745d5b after 0:16: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/ansi-objects,cl/ansi-class-clients: part of test's plan
+  (judged by the expectations it was submitted with, config 1b45b70f71bf; this checkout is tree bcd09fdf7bb1b5ae)
+pass  cl/ansi-objects @x64                 laptop    ok 1
+FAIL  cl/ansi-class-clients @x64           laptop    ok 0 (1 failed)
+      cl/ansi-class-clients on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/7559af-j3/log
+      cl/ansi-class-clients/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 2 required items: 1 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/ansi-class-clients @x64  cl/ansi-class-clients  [j3]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/ansi-class-clients@x64
+removed .gate.d/43-objects.local.ts
+removed .gate.d/45-clients.local.ts
+REFERENCE 805 MISSES 0
+REGISTRATION 805 SETUP-FAILURES 0
+SUMMARY {"registrations":805,"setupErrors":0,"total":805,"groups":{"match":805}}
+REFERENCE 13 GENERATED 71
+REGISTRATION 84 SETUP-FAILURES 0
+CPL-NOTE "\n"
+CPL-NOTE "Note: "
+CPL-NOTE "\"abcd\""
+CPL-NOTE " not a direct instance of "
+CPL-NOTE "STRING"
+CPL-NOTE "\n"
+SUMMARY {"registrations":84,"setupErrors":0,"total":84,"groups":{"match":76,"execution":2,"disagreement":6}}
+RESULT	FILE-ERROR-PATHNAME.5	files	new	files/file-error.lsp	execution	<string>:182: <eval>:0: file does not exist	["T","T","T"]	null
+RESULT	FILE-ERROR-PATHNAME.6	files	new	files/file-error.lsp	execution	<string>:182: <eval>:0: file does not exist	["T","T","T"]	null
+RESULT	READER-ERROR-CPL	types-and-classes	new	types-and-classes/class-precedence-lists.lsp@3213	disagreement	RT comparison failed	["T"]	["NIL"]
+RESULT	SIMPLE-ERROR-CPL	types-and-classes	new	types-and-classes/class-precedence-lists.lsp@3445	disagreement	RT comparison failed	["T"]	["NIL"]
+RESULT	SIMPLE-WARNING-CPL	types-and-classes	new	types-and-classes/class-precedence-lists.lsp@3708	disagreement	RT comparison failed	["T"]	["NIL"]
+RESULT	BIT-VECTOR-CPL	types-and-classes	new	types-and-classes/class-precedence-lists.lsp@4394	disagreement	RT comparison failed	["T"]	["NIL"]
+RESULT	STRING-CPL.1	types-and-classes	new	types-and-classes/class-precedence-lists.lsp@7018	disagreement	RT comparison failed	["T"]	["NIL"]
+RESULT	VECTOR-CPL	types-and-classes	new	types-and-classes/class-precedence-lists.lsp@7790	disagreement	RT comparison failed	["T"]	["NIL"]

@@ -8,8 +8,8 @@ export const fixtureFiles = [
   'cl-symbol-names.lsp', 'universe.lsp',
 ]
 
-export function fixtureSession() {
-  return new Session().files(memoryFiles(memFS({})))
+export function fixtureSession(files = {}) {
+  return new Session().files(memoryFiles(memFS(files)))
 }
 
 export function prepare(s, { sources, aux }) {
@@ -44,7 +44,7 @@ export function prepare(s, { sources, aux }) {
   try { load('universe.lsp') } finally { s.readEval(false) }
   load('auxiliary/ansi-aux.lsp', [12, 32], [74, 95], [200, 205], [287, 338], [395, 402], [409, 412],
     [805, 809], [826, 857], [1188, 1189])
-  load('cl-symbol-names.lsp', [1912, 1939], [2066, 2143])
+  load('cl-symbol-names.lsp')
   return load
 }
 
@@ -82,7 +82,7 @@ export function compare(s, chapter, entries, errors) {
              (rt::*in-test* t)
              (packet (multiple-value-list (eval (rt::form entry)))))
         (values-list (cons (rt::equalp-with-case packet (rt::vals entry)) packet))))`)
-  for (const { id, site, expected, history = 'new' } of entries) {
+  for (const { id, site, expected, history = 'new', chapter: source = chapter } of entries) {
     let actual = null, detail = '-', outcome = 'registration'
     try {
       assert(active.has(id), 'missing registration')
@@ -102,7 +102,7 @@ export function compare(s, chapter, entries, errors) {
       failures.push(id)
     }
     groups[outcome] = (groups[outcome] ?? 0) + 1
-    console.log(['RESULT', id, chapter, history, site, outcome, detail, JSON.stringify(expected), JSON.stringify(actual)].join('\t'))
+    console.log(['RESULT', id, source, history, site, outcome, detail, JSON.stringify(expected), JSON.stringify(actual)].join('\t'))
   }
   console.log('SUMMARY', JSON.stringify({ registrations: ids.length, setupErrors: errors.length, total: entries.length, groups }))
   assert.deepEqual(errors, [])

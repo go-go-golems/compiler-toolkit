@@ -19,7 +19,7 @@ export default (g: GateConfig) => {
       name, what, cwd: '.', argv: [...NODE, ticket + '/scripts/30-objects.mjs', '{thirdParty}', coverage, register, history, mode],
       report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
       workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
-      inputs: { paths: [ticket + '/scripts/3*', shared, history, register, coverage + '/scripts/registry.lisp',
+      inputs: { paths: [ticket + '/scripts/30-*', ticket + '/scripts/31-*', ticket + '/scripts/32-*', ticket + '/scripts/33-*', shared, history, register, coverage + '/scripts/registry.lisp',
         coverage + '/sources/ansi-registry.json'], tools: ['node'], npm: true },
       expect: { ok: at(1) }, fetch: ['ctk-ansi-registry'], tiers: ALL,
     })

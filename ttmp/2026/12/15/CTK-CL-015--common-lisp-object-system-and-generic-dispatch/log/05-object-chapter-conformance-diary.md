@@ -23,8 +23,16 @@ RelatedFiles:
       Note: Chapter registration and ordered VM observations
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/35-structures.mjs
       Note: Reuse first-party RT setup and previous expansion proof
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/36-clients.mjs
+      Note: Shared consumer fixture registration and additional ordering check
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/36-reference.lisp
+      Note: Macro origin proof for class precedence tests
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/30-results.tsv
+      Note: 805 ordered object registrations with VM and SBCL packets
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/35-results.tsv
       Note: Data for 1299 previous and 95 added paired identities
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/36-results.tsv
+      Note: 71 generated class precedence clients and 13 dependent registrations
 ExternalSources: []
 Summary: Trace object registrations through source, reference and VM evaluation.
 LastUpdated: 2026-12-15T16:37:25.54670711-05:00
@@ -268,3 +276,60 @@ Follow the CL-014D source hashes and packet history in 35-structures.mjs. Confir
 ### Technical details
 
 I extracted the rows by prepending the CL-014D header and applying `awk -F '\t' '$1=="RESULT" {print substr($0,8)}'` to the successful job log. The source references in the fixtures column identify the literal file or expansion site. The Gate submission transcripts retain the selected reference, setup and outcome summaries. This ticket changes no prior ledger.
+
+## Step 5 — Close the object chapter and check class precedence through its clients
+
+The prior full structure run and common RT support landed in 2090cac. The implementation owners resolved the recorded class, dispatch, initialization and externalization defects before this replay. I also audited the unpaired names in other chapters.
+
+### Prompt Context
+
+**User prompt (verbatim)** Continued from step 1.
+
+**Assistant interpretation** Evaluate the semantics visible outside the object chapter. Use existing client programs to exercise the shared class ordering and check the historical deferred identities.
+
+### What I did
+
+- Cross-referenced the CL-006 inventory against all 13,999 historical paired identities. The system-construction files have no matching CLOS fixture. The CL-014D review explicitly marked 12 class clients. I took these and the excluded CONDITION-27-READER-IS-GENERIC from CL-013. I also reviewed all 71 class precedence generator registrations.
+- Added [36-reference.lisp](../scripts/36-reference.lisp) to expand the two CPL producers, checking all pending names, original forms and expectations before observing any generated case. I reused CL-004 for the 13 literal tests. The only file reads are the upstream sandbox probe for class-precedence-lists.txt and the two reads of file-error.txt.
+- Added [36-clients.mjs](../scripts/36-clients.mjs) with the active class definitions, condition declarations from the CL-013 procedure, real CPL generators and actual standard symbol sources. The VM receives an in-memory copy of the required sandbox files. The gate uses this ticket's 45-clients.ts.
+- Captured the full object ledger and checked the disputed order of the string literal independently of the upstream conditional.
+
+### Why
+
+The upstream CPL generator builds one generic function with a LIST combination, specialized on the standard classes. Its returned list measures the method ordering a caller actually sees. A predicate which tests only membership of the same classes cannot distinguish two legal ancestors in the wrong order.
+
+### What worked
+
+The [object suite](../sources/36-clients.txt) passed all 805 identities on tree 59d3d02d8e745d5b, job 7559af-j2. There were no setup diagnostics and no exclusions. [30-results.tsv](../sources/30-results.tsv) has one row for each original and generated registration. The 25 initially unresolved cases are all paired, including the two read-time GENSYM cases.
+
+After the ordering fixes, job f65a37-j2 on tree 566a88e6aced2bc5 [passed](../sources/37-clients.txt) 84 of 84 class clients. [36-results.tsv](../sources/36-results.tsv) preserves their actual chapters. The result includes an independent check, counted as no extra registration, that the STRING, VECTOR, ARRAY, SEQUENCE and T ancestors of the literal appear in that order.
+
+### What didn't work
+
+The exact combined command `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/ansi-objects,cl/ansi-class-clients` in tmux with 43, 45 and 74 linked returned one failed item. Job 7559af-j3 matched 76 of 84 clients. FILE-ERROR-PATHNAME.5 and .6 hit `<string>:182: <eval>:0: file does not exist`. I supplied file-error.txt from the upstream sandbox. READER-ERROR-CPL, SIMPLE-ERROR-CPL, SIMPLE-WARNING-CPL, BIT-VECTOR-CPL, STRING-CPL.1 and VECTOR-CPL returned NIL instead of T. The class owner corrected the direct parent ordering for these six failures.
+
+I retained the 74-inventory link during the concurrent long combination campaign and then explicitly unlinked it. The second combined command used the same environment and arguments with `--suites cl/ansi-documentation,cl/ansi-class-clients` and links 46, 45 and 74. The class clients passed while documentation failed on two missing bindings, detailed in the next step.
+
+### What I learned
+
+The full universe and real RT setup work for independent chapters without replacing class predicates or changing expected values. The precedence defects surfaced in constructed adjustable vectors, because their direct class changes which branch of the upstream CPL test runs.
+
+### What was tricky to build
+
+The CPL producer emits a conditional branch when the types in the expected order do not form a subtype chain. In the VM the upstream STRING-CPL.2 test notes that the literal does not have STRING as its direct class and accepts that branch. I kept the upstream answer and added a separate test of the actual dispatch order, excluding that check from the paired count.
+
+### What warrants a second pair of eyes
+
+The conditions helper contributes the two exact DEFINE-CONDITION declarations, without its additional registration family. Only the CONDITION-27 reader query enters this new cohort. The other generated condition tests still require a distinct review.
+
+### What should be done in the future
+
+Review other clients of the class system independently, including the array, type, sequence and condition chapters. Avoid deriving coverage from a syntactic reference to a class.
+
+### Code review instructions
+
+Check the literal approvals against CL-014D/scripts/40-reviewed.tsv. Inspect the condition source spans before the 13 client registrations. Reproduce the CPL generator in the external archive, inspect the STRING-LITERAL-ORDER line, and compare both ledgers against the previous union.
+
+### Technical details
+
+The individual client suite can be rerun with 45-clients and 74-inventory linked. The object replay uses 43-objects and 74-inventory. Ledger extraction follows step 4.

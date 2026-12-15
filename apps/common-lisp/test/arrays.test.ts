@@ -223,3 +223,24 @@ test('specialized views distinguish active length from capacity and initializati
       ['1', '1', ':REJECTED', '7']);
   } finally { s.close(); }
 });
+
+test('detaching a ranked view uses both displacement offsets and keeps each row intersection', () => {
+  const { h, w, i, call } = fixture();
+  h.scope(keep => {
+    const text = keep(h.string('_-abcXYZ+'));
+    const middle = keep(makeArray(w, [8], 'CHARACTER', { displacedTo: text, offset: 1 }));
+    const view = keep(makeArray(w, [2, 3], 'CHARACTER', { adjustable: true, displacedTo: middle, offset: 1 }));
+    const dims = keep(list(h, [i(3), i(2)]));
+    const result = call('ADJUST-ARRAY', view, dims, w.keyword('INITIAL-ELEMENT'), h.character('!'));
+    assert.equal(result, view);
+    h.collect();
+    const content = () => [0, 1, 2, 3, 4, 5].map(j => h.characterValue(rowMajorRef(h, view, j))).join('');
+    assert.equal(content(), 'abXY!!');
+    h.set(text, 2, h.character('q'));
+    assert.equal(content(), 'abXY!!');
+    assert.equal(arrayInfo(h, view)!.displacedTo, undefined);
+    const contents = keep(list(h, [keep(h.string('12')), keep(h.string('34')), keep(h.string('56'))]));
+    call('ADJUST-ARRAY', view, dims, w.keyword('INITIAL-CONTENTS'), contents);
+    assert.equal(content(), '123456');
+  });
+});

@@ -161,13 +161,19 @@ function initialize(w: World, dims: readonly number[], item: Word, store: (x: Wo
 function retain(h: Heap, old: Previous, dims: readonly number[], storage: Word) {
   const before = old.info.dimensions;
   if (!old.info.totalSize || !h.length(storage)) return;
+  // No callbacks or allocations during retention. Resolve the old logical
+  // owner once, then copy contiguous last-axis spans into fresh storage.
+  let source = old.word, offset = 0;
+  while (h.kind(source) === 'array') {
+    offset += number(h.get(source, OFFSET));
+    source = h.get(source, TARGET);
+  }
+  if (!dims.length) return h.copyStorage(source, offset, storage, 0, 1);
   function copy(axis: number, src: number, dst: number) {
-    if (axis === dims.length) {
-      h.set(storage, dst, rowMajorRef(h, old.word, src));
-      return;
-    }
     const n = Math.min(before[axis], dims[axis]);
-    for (let i = 0; i < n; i++) copy(axis + 1, src * before[axis] + i, dst * dims[axis] + i);
+    const a = src * before[axis], b = dst * dims[axis];
+    if (axis === dims.length - 1) return h.copyStorage(source, offset + a, storage, b, n);
+    for (let i = 0; i < n; i++) copy(axis + 1, a + i, b + i);
   }
   copy(0, 0, 0);
 }

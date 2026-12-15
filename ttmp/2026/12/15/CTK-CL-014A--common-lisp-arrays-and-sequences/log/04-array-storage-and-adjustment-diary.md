@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/arrays.ts
+      Note: Descriptor, indexing and adjustment contracts
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Arena fill and checked same-kind bulk copy
+    - Path: repo://apps/common-lisp/test/arrays-storage.test.ts
+      Note: Collector and storage invariants
+    - Path: repo://apps/common-lisp/test/arrays.test.ts
+      Note: Tuple model and observable Lisp checks
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/10-bulk-log.txt
+      Note: Enforced final focused Gate evidence
 ExternalSources: []
-Summary: "Heap storage, adjustable array identity, shape and displacement validation under collection."
+Summary: Heap storage, adjustable array identity, shape and displacement validation under collection.
 LastUpdated: 2026-12-15T12:34:00.888287529-05:00
-WhatFor: "Implement the shared array protocol and qualify bounds and adjustment."
-WhenToUse: "Review CTK-CL-014A storage and operator contracts."
+WhatFor: Implement the shared array protocol and qualify bounds and adjustment.
+WhenToUse: Review CTK-CL-014A storage and operator contracts.
 ---
 
 # Array storage and adjustment diary
@@ -261,3 +271,59 @@ Compare arrayInfo and access with 2747378. Repeat the Step 3 suite after the nex
 ### Technical details
 
 The pure logical operation keeps only handles and a numeric offset. No arena pointer survives an allocation.
+
+## Step 5 — Retain contiguous last-axis spans through the heap
+
+I replaced repeated element-by-element reads during adjustment with one resolution of the source displacement chain and one checked copy for each surviving final-axis span. The same tuple workload passed under stress. The accompanying storage tests cover direct bounds, overlap, offsets, Unicode scalars and reinitialization after detachment.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Improve adjustment work separately from read costs while preserving the same array API and element semantics.
+
+**Inferred user intent** Compare implementation choices with reproducible workload identities and qualify actual language behavior separately from timing.
+
+**Commit (code)** a05d2e1 — Resolve row-major bounds without allocating detached shape metadata.
+
+### What I did
+
+- Added Heap.copyStorage, which validates direct matching leaf kinds and source and destination spans before using the arena's existing copyWithin operation.
+- Changed retain to follow a chain once and copy overlapping coordinate ranges by last-axis span. Rank zero copies one item. Zero-size intersections exit before traversing any axis.
+- Added a chain of two displaced character arrays over a string. Adjustment from two rows of three to three rows of two preserves the first two items of each old row. A second adjustment replaces every value with fresh initial contents.
+
+### Why
+
+Retention runs without Lisp callbacks or allocations after creating its target. It can use the source's logical handle and offset for the whole operation. The heap alone knows physical arena locations, so its existing copy primitive can move the contents without exposing raw addresses to array users.
+
+### What worked
+
+[Gate tree 4891ec3f743f59a7](../sources/10-bulk.txt) passed the application typecheck and focused storage suite. Its [job log](../sources/10-bulk-log.txt) shows 27 passing tests per mode, the unchanged 170 tuple transitions, 518 writes and 482 reads, and five matching SBCL packets. The collector continues tracing all physical general-array slots.
+
+### What didn't work
+
+No failures on the optimized tree. Timings printed by ordinary tests are not performance evidence.
+
+### What I learned
+
+The direct copy needs an accumulated logical offset. Copying only from the intermediate view's offset would read the wrong initial characters in the two-target regression. The terminal heap operation enforces bounds for both leaves.
+
+### What was tricky to build
+
+Source and destination strides differ on every axis whose dimension changed. The recursive prefix traversal carries a separate index for each shape. Only the final contiguous span of the smaller width can be copied as a block.
+
+### What warrants a second pair of eyes
+
+Review the allocation-free copy interval, including callers that previously held an adjustable array only through displacement. The implementation assumes the guide's valid input domain, in which adjustment of a target preserves the bounds of remaining dependent views.
+
+### What should be done in the future
+
+The coordinator will compare the two isolated changes with the baseline using the scheduled uu timing job and check the full integrated application on both hosts.
+
+### Code review instructions
+
+Inspect heap.ts at copyStorage and arrays.ts at retain. The combined command from Step 3 exercises both new regressions with the tuple model and previously registered operators.
+
+### Technical details
+
+The arena's earlier compaction use already established overlapping copyWithin behavior. The new entry point restricts copying to vector, string and bit-vector storage and keeps headers, closure records and descriptor contents out of this route.

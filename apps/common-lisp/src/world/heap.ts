@@ -134,6 +134,20 @@ export class Heap extends Documented<HeapStats> {
     return this.make(kind, { length, initial });
   }
 
+  /** Same-kind leaves guarantee valid element words. Resolve both handles
+   * here so no caller needs a physical arena offset, even across compaction. */
+  copyStorage(from: Word, src: number, to: Word, dst: number, count: number): void {
+    const source = this.entry(from), target = this.entry(to);
+    if (source.kind !== target.kind ||
+        (source.kind !== 'vector' && source.kind !== 'string' && source.kind !== 'bit-vector'))
+      throw Error('expected matching array storage');
+    if (!Number.isInteger(src) || !Number.isInteger(dst) || !Number.isInteger(count)
+        || src < 0 || dst < 0 || count < 0 || src + count > source.length || dst + count > target.length)
+      throw Error('storage range out of bounds');
+    const start = source.offset + 1 + src;
+    this.arena.copyWithin(target.offset + 1 + dst, start, start + count);
+  }
+
   text(w: Word): string {
     const entry = this.entry(w, 'string');
     let s = '';

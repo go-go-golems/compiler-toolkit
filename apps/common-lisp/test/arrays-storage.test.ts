@@ -103,3 +103,23 @@ test('views reject mismatched specialization and use physical capacity for displ
     assert.equal(rowMajorRef(h, x, 2), 0n);
   });
 });
+
+test('row copies use matching direct leaf kinds and stay inside both payloads after relocation', () => {
+  const h = stress();
+  h.scope(keep => {
+    const x = keep(h.string('α𐐀βγ')), y = keep(h.string('12345'));
+    const bits = keep(h.bits('0101')), pair = keep(h.cons(0n, 2n));
+    h.collect();
+    h.copyStorage(x, 1, y, 2, 2);
+    assert.equal(h.text(y), '12𐐀β5');
+    h.copyStorage(bits, 1, bits, 0, 3);
+    assert.deepEqual([0, 1, 2, 3].map(i => h.get(bits, i)), [2n, 0n, 2n, 2n]);
+    assert.throws(() => h.copyStorage(x, 0, bits, 0, 1), /matching array/);
+    assert.throws(() => h.copyStorage(pair, 0, pair, 0, 2), /matching array/);
+    assert.throws(() => h.copyStorage(x, -1, y, 0, 1), /bounds/);
+    assert.throws(() => h.copyStorage(x, 3, y, 0, 2), /bounds/);
+    assert.throws(() => h.copyStorage(x, 0, y, 4, 2), /bounds/);
+    assert.throws(() => h.copyStorage(x, 0, y, 0, -1), /bounds/);
+    h.verify();
+  });
+});

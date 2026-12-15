@@ -1,0 +1,7 @@
+# Tasks
+
+## TODO
+- [x] Inspect reader, heap and VM contracts, write and review an intern guide <!-- t:h7vc -->
+- [ ] Implement source resolution, ordinary lambda lists and control identities <!-- t:y96w -->
+- [ ] Plan closure captures, verify scope and expose documented graph stages <!-- t:mctk -->
+- [ ] Exercise semantic cases, measure closure layout alternatives and record integration evidence <!-- t:u86u -->

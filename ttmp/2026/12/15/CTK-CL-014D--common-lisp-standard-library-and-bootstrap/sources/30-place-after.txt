@@ -1,0 +1,57 @@
+#gate node_modules ready
+#gate cl/ansi-control: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/40-ansi-standard.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output ansi-control
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ebbd68-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:33:45.152Z
+#gate enforced: 447 of the tree's 8225 files (its declared inputs), traced
+SETF-EXPANDER.1 new accessor-5-1-2-6 match
+SETF-MACRO.1 new accessor-5-1-2-7 match
+SETF-MACRO.2 new accessor-5-1-2-7a match
+SETF-MACRO.3 new accessor-5-1-2-7b match
+SHIFTF.7 upstream-only - match
+DEFSETF.1 new defsetf.1 match
+DEFSETF.2A new defsetf.2 match
+DEFSETF.2B new defsetf.2 match
+DEFSETF.3A new defsetf.3 match
+DEFSETF.3B new notnot,equalt,defsetf.3 match
+DEFSETF.3C new defsetf.3 match
+DEFSETF.4A new defsetf.4 match
+DEFSETF.4B new notnot,equalt,defsetf.4 match
+DEFSETF.4C new defsetf.4 match
+DEFSETF.5A new defsetf.5 match
+DEFSETF.6A new defsetf.6 match
+DEFINE-SETF-EXPANDER.1 new my-car match
+DEFINE-SETF-EXPANDER.2 new my-car match
+DEFINE-SETF-EXPANDER.3 new notnot,equalt,my-car match
+DEFINE-SETF-EXPANDER.4 new my-car match
+DEFINE-SETF-EXPANDER.5 new my-assoc match
+DESTRUCTURING-BIND.ERROR.10 upstream-only evaluation,printable-p,signals-error match
+FBOUNDP.5 new not-mv-fn,not-mv,fboundp-5-fn match
+FBOUNDP.6 new not-mv-fn,not-mv,fboundp-6-accessor match
+FBOUNDP.ERROR.2 new evaluation,printable-p,signals-type-error match
+FBOUNDP.ERROR.3 new evaluation,printable-p,signals-type-error match
+FBOUNDP.ERROR.4 new evaluation,printable-p,signals-type-error match
+FBOUNDP.ERROR.5 new evaluation,printable-p,signals-type-error match
+FBOUNDP.ERROR.6 prior evaluation,printable-p,signals-error match
+FBOUNDP.ERROR.7 prior evaluation,printable-p,signals-error match
+FBOUNDP.ERROR.8 new evaluation,printable-p,signals-error match
+FBOUNDP.ERROR.9 new evaluation,printable-p,signals-type-error match
+FDEFINITION.ERROR.1 prior evaluation,printable-p,signals-error match
+FDEFINITION.ERROR.2 prior evaluation,printable-p,signals-error match
+FDEFINITION.ERROR.3 new evaluation,printable-p,signals-error match
+FDEFINITION.ERROR.6 new evaluation,printable-p,signals-error match
+FDEFINITION.1 new - match
+FDEFINITION.2 new - match
+FDEFINITION.3 new - match
+FDEFINITION.4 new notnot match
+FDEFINITION.5 new notnot match
+FDEFINITION.ORDER.1 new - match
+FMAKUNBOUND.ERROR.3 new evaluation,printable-p,signals-type-error match
+FMAKUNBOUND.ERROR.4 prior evaluation,printable-p,signals-error match
+FMAKUNBOUND.ERROR.5 prior evaluation,printable-p,signals-error match
+FMAKUNBOUND.ERROR.6 new evaluation,printable-p,signals-error match
+FUNCTION.7 new not-mv-fn,not-mv,function-7-accessor match
+FUNCTIONP.7 new not-mv-fn,not-mv,functionp-7-accessor match
+MULTIPLE-VALUE-SETQ.13 new - match
+MULTIPLE-VALUE-SETQ.15 new - match
+TYPECASE.18 new - match
+SUMMARY {"reviewed":1662,"compared":1655,"upstreamOnly":7,"allMatched":1626,"groups":{"eval-and-compile":{"match":289,"missing-binding":1,"disagreement":9,"execution":1},"data-and-control-flow":{"match":1337,"missing-binding":23,"disagreement":2}},"previous":8812,"distinct":9966,"additions":1154}
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:

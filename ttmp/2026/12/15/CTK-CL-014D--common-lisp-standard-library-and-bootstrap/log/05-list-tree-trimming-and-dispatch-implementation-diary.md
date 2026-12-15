@@ -434,3 +434,53 @@ Start with test/places.test.ts and test/pattern.test.ts. Trace declaration proce
 ### Technical details
 
 The pattern primitives detect missing elements and unexpected tails. Syntax-time malformed-pattern checks remain in the expander. Both runtime failures use the same condition path as other argument checks.
+
+## Step 8 — Close the assignment fixture review
+
+The shared control replay confirmed all 24 registrations using the place fixture installer. The previously identified malformed-name, key dispatch, destructuring and multiple-value assignment cases also matched. These findings close the work assigned here. The coordinator retains responsibility for unrelated control and compiler cases.
+
+### Prompt Context
+
+See Step 1. The final milestone verifies that the changes survive the shared isolated-fixture protocol.
+
+**Commit (code)** d9e6198 — Preserve SETF docstrings through linking and signal destructuring mismatches to Lisp handlers.
+
+### What I did
+
+Reviewed the [focused extract of ebbd68-j2](../sources/30-place-after.txt) including its exact command, installed fixture names and history markers. Compared the rows to the failures from Step 6.
+
+### Why
+
+A successful direct application test does not demonstrate that the original declarations are installed before an archive body executes. The shared run exercises their actual dependency order.
+
+### What worked
+
+All four accessor macro or expander tests, eleven DEFSETF registrations, five DEFINE-SETF-EXPANDER registrations and four FBOUNDP, FUNCTION and FUNCTIONP fixtures matched.
+
+### What didn't work
+
+The overall shared job still failed its aggregate assertion. Its summary recorded 1,626 matches from 1,662 reviewed cases. The remaining 36 are outside this assignment. The coordinator owns that diagnosis and final Gate verdict.
+
+### What I learned
+
+SHIFTF.7 and DESTRUCTURING-BIND.ERROR.10 both agree with the archived expectations and are explicitly marked upstream-only. They do not add live reference observations.
+
+### What was tricky to build
+
+The setup must retain the interaction between a writer and an ordinary macro on the same name. The fixture log records separate names for the distinct 7, 7a and 7b declarations.
+
+### What warrants a second pair of eyes
+
+Review the shared ledger for the two upstream-only cases before combining counts with earlier chapters.
+
+### What should be done in the future
+
+The coordinator will finish the remaining fixtures and run the combined gate.
+
+### Code review instructions
+
+Compare the before and after extracts in sources/30-place-before.txt and sources/30-place-after.txt, then trace the requested fixture names in scripts/32-places.mjs.
+
+### Technical details
+
+The extract contains observation metadata and no copied archive test bodies. The full ledger remains under the coordinator's control.

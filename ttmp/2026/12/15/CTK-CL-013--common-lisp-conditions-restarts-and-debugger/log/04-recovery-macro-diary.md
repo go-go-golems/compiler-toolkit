@@ -8,12 +8,18 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/recovery-macros.ts
+      Note: Source-level recovery expansions
+    - Path: repo://apps/common-lisp/test/recovery-macros.test.ts
+      Note: Session, debugger prompt and compiled-file exercises
+    - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/sources/recmacro-test-1.txt
+      Note: Extended local Gate verdict
 ExternalSources: []
-Summary: "Compiling recovery control into ordinary dynamic and lexical scopes."
+Summary: Compiling recovery control into ordinary dynamic and lexical scopes.
 LastUpdated: 2026-12-15T10:20:33.514183811-05:00
-WhatFor: "Track source-level handler, restart, ASSERT and CHECK-TYPE behavior."
-WhenToUse: "When reviewing CTK-CL-013 macro expansion, cleanup and restart association."
+WhatFor: Track source-level handler, restart, ASSERT and CHECK-TYPE behavior.
+WhenToUse: When reviewing CTK-CL-013 macro expansion, cleanup and restart association.
 ---
 
 # Recovery macro diary
@@ -247,3 +253,7 @@ Begin with the last test in `apps/common-lisp/test/recovery-macros.test.ts`. Com
 ### Technical details
 
 The relocated file returns NIL and T from WITH-SIMPLE-RESTART. RECOVER-IN-FILE returns 10, ((11 NIL)), NIL and NIL after correction. Its separately loaded SUPPRESSED function returns NIL and T. The ordered checks distinguish both missing associations and stale associations.
+
+**Commit (code)** d0632d4 — Signal recovery macro syntax faults and verify relocated restart associations.
+
+`docmgr doc relate --doc` linked the expansion, tests and verdict in this log's front matter. `docmgr doctor --ticket CTK-CL-013 --stale-after 30` reported all checks passed.

@@ -6,6 +6,7 @@ import { Streams, type Sink, type Source } from './streams.ts';
 import { installIteration } from './loop.ts';
 import { Classes } from './classes.ts';
 import { installDocumentation } from './documentation.ts';
+import type { Dispatch } from './generic-cache.ts';
 import { Generics } from './generics.ts';
 import { installClassNames, recordSlots } from './object-protocol.ts';
 import { installStructures } from './structures.ts';
@@ -88,6 +89,9 @@ export class KernelSession extends Documented {
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
   }
 
+  /** Control selection reuse for future calls, including already loaded code. */
+  dispatch(): Pick<Dispatch, 'policy' | 'clear' | 'describe'> { return this.generics.lookup; }
+
   /** Select a backend for future units. Existing functions retain their own code. */
   use(backend: Backend): this { this.backend = backend; return this; }
   /** Receive detached descriptions of actual expansions. Omit to stop observation. */
@@ -122,7 +126,8 @@ export class KernelSession extends Documented {
     }
   }
   describe() {
-    return { ...this.machine.describe(), heap: this.world.heap.describe(), streams: this.streams.describe() };
+    return { ...this.machine.describe(), heap: this.world.heap.describe(),
+      streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
   }
 
   private submit<T>(perform: () => T) {

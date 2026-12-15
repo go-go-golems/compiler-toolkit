@@ -49,7 +49,7 @@ contains them. Use `session.describe()` for code and arena counters.
 
 - [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
-- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The live machine supports [integer operations](src/world/integers.ts), [real arithmetic](src/world/real.ts) and [complex arithmetic](src/world/complex.ts). General CLOS dispatch and system loading remain open.
+- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The live machine supports [integer operations](src/world/integers.ts), [real arithmetic](src/world/real.ts) and [complex arithmetic](src/world/complex.ts). See [classes and generic functions](#classes-and-generic-functions) for CLOS. System loading remains open.
 - The [current registry matrix](../../ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/40-coverage.tsv) accounts for 13,999 distinct registered cases with matching archive, SBCL and VM observations. The [coverage notes](test/ANSI.md) describe the selection and remaining gaps.
 - The [initial execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
 
@@ -72,6 +72,42 @@ A [manifest](lib/manifest.json) orders the Lisp sources. A private compiler sess
 - [LOOP](src/world/loop.ts) parses clauses, plans iteration groups and emits ordinary control forms. The [plan](src/world/loop-plan.ts) distinguishes parallel stepping from sequential clauses. [Tests](test/loop.test.ts) exercise order and early exits.
 - [Structures](src/world/structures.ts) support nominal records, typed list and vector representations, inclusion, constructors, accessors and copying. [Definition expansion](src/world/structure-macros.ts) installs ordinary function bindings. The reader accepts `#S` with a known constructor. A compiled record checks its layout at load time.
 - [Compiler operations](src/world/compiler-symbols.ts) include `(compile nil '(lambda (n) (1+ n)))` and named definitions. `COMPILE` preserves live literals. `FUNCTION-LAMBDA-EXPRESSION` returns NIL for released source, a closure indicator and a debugging name when available. Use `DOCUMENTATION` on a function object to examine an old definition after rebinding the name.
+
+## Classes and generic functions
+
+Dispatch uses every required argument, including EQL specializers. The following definitions let an application choose a display scale for each measurement. A corrected reading adds its offset to the primary value without losing the unit returned by the next method.
+
+```lisp
+(defclass reading ()
+  ((amount :initarg :amount :accessor amount)
+   (unit :initform :ms :allocation :class :reader unit)))
+(defclass corrected (reading)
+  ((offset :initform 1 :accessor offset)))
+(defgeneric measure (sample scale))
+(defmethod measure ((sample reading) (scale number))
+  (values (* (amount sample) scale) (unit sample)))
+(defmethod measure ((sample corrected) (scale number))
+  (multiple-value-bind (n u) (call-next-method)
+    (values (+ n (offset sample)) u)))
+(defmethod measure ((sample corrected) (scale (eql :raw)))
+  (values (amount sample) :raw))
+(defparameter *sample* (make-instance 'corrected :amount 8))
+(measure *sample* 3)     ; 25 and :MS
+(measure *sample* :raw)  ; 8 and :RAW
+```
+
+A class and its current name are distinct. Removing a FIND-CLASS binding leaves existing objects and methods attached to the original class. Redefining a still-named class updates its instances on access. The [layout tests](test/classes.test.ts) cover unbound and shared slots, multiple inheritance, lexical initforms, CHANGE-CLASS and the update hooks. The [generic call tests](test/generics.test.ts) cover qualifier ordering, escaped next functions, custom method combinations and replacement. Condition accessors, DOCUMENTATION, PRINT-OBJECT and DESCRIBE-OBJECT also participate in dispatch. Custom metaclasses and a full Metaobject Protocol are outside the current implementation.
+
+For a literal instance produced by a macro, supply a MAKE-LOAD-FORM method. This example saves the local slots while leaving class slots under control of the receiving world's definitions.
+
+```lisp
+(defmethod make-load-form ((obj reading) &optional environment)
+  (make-load-form-saving-slots obj :environment environment))
+```
+
+The method must be available during compilation. Use EVAL-WHEN when the file itself establishes the compile-time definitions. A [compiled file](test/object-load.test.ts) gives each object a destination and orders creation and initialization programs by their dependencies. A cycle through initialization forms is permitted. Each reload constructs a fresh graph.
+
+For profiling use `session.dispatch().describe()` or `session.describe().dispatch`. `session.dispatch().policy('direct')` searches every method on each call. `policy('last')` retains the most recent selection for each generic. Changing policy or calling `clear()` resets the counters and entries. The [selection tests](test/generic-cache.test.ts) exercise changes to method sets, class precedence, EQL matches and combination definitions. The counts include internal generic calls, such as MAKE-INSTANCES-OBSOLETE during redefinition.
 
 ## Evaluating numbers
 

@@ -31,6 +31,7 @@ export class Dispatch {
   private hits = 0;
   private misses = 0;
   private comparisons = 0;
+  private selected = 0;
   private invalidations = 0;
   private replacements = 0;
 
@@ -44,7 +45,7 @@ export class Dispatch {
 
   clear() {
     this.entries.clear();
-    this.hits = this.misses = this.comparisons = this.invalidations = this.replacements = 0;
+    this.hits = this.misses = this.comparisons = this.selected = this.invalidations = this.replacements = 0;
   }
 
   retire(g: Generic) { this.entries.delete(g); }
@@ -62,7 +63,7 @@ export class Dispatch {
   describe() {
     let retained = 0;
     for (const [g, entry] of this.entries) if (this.valid(g, entry)) retained++;
-    return { mode: this.mode, hits: this.hits, misses: this.misses, comparisons: this.comparisons,
+    return { mode: this.mode, hits: this.hits, misses: this.misses, selected: this.selected, comparisons: this.comparisons,
       replacements: this.replacements, invalidations: this.invalidations, retained };
   }
 
@@ -73,6 +74,12 @@ export class Dispatch {
   }
 
   select(g: Generic, args: Word[]): Selection {
+    const selection = this.lookup(g, args);
+    this.selected += selection.methods.length;
+    return selection;
+  }
+
+  private lookup(g: Generic, args: Word[]): Selection {
     if (this.mode === 'direct') return this.search(g, args);
     const w = this.world;
     const last = this.entries.get(g);

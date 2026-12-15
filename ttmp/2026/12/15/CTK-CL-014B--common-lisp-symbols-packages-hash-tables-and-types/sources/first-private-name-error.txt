@@ -1,0 +1,6 @@
+✖ failing tests:
+
+test at apps/common-lisp/test/primitives.test.ts:33:1
+✖ bootstrap names resolve as CL externals, with no VM dispatch collisions (1.042473ms)
+  Error: unknown CL name CTK:REQUIRE-PACKAGE
+      at World.cl (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/a2f9d3-j3/enforce/apps/common-lisp/src/world/world.ts:496:80)

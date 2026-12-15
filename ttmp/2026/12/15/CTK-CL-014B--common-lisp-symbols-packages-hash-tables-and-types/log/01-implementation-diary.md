@@ -88,3 +88,61 @@ remarquee upload bundle ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-package
 ```
 
 OK: uploaded CTK-CL-014B Symbol identity, tables and types - revised implementation guide.pdf -> /ai/2026/12/15/Compiler-Toolkit/Common-Lisp
+
+## Step 2 — Trace file bindings and join package, hash and type services
+
+I connected the readtable and package handles to the reader and file entry points, installed the new runtime services and checked relocation. The variable holding a copied readtable survives repeated collection between two forms. Its binding ends at file return.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- In `3db3fbe` I added tracked readtable handles, copy semantics, current table access at read time and tracing of host-installed bindings outside the VM driver.
+- In `872bfd3` I connected the scoped type service and the DEFTYPE destructuring entry point from `f019cc9` to the active execution. `130c722` added the decision procedure.
+- Integrated the `d01684d` package graph and `157a8e8` hash tables in `80b7e38`. The package iterator and hash iterator share `Syntax.iterator`. DEFCONSTANT uses the existing phased execution machinery. CONSTANTP recognizes self-evaluating objects, constant cells and quoted forms. SPECIAL-OPERATOR-P checks language identity.
+
+### Why
+
+Callbacks must use the active bindings. A plain World is also used in host tests before a Machine is installed. Introducing a table on its heap for every reader would make that lifetime unnecessarily expensive. One grammar for two iterators eliminates repeated capture and MACROLET code.
+
+### What worked
+
+The first Gate request covered 42 tests. The next reached 44 with the two compiler-symbol cases. The corrected integration reached 45 of 45 and typechecking. All 15 reference packets matched after interactive initialization and fresh-world loading on local tree `be71e60e96a24ffa`. See `sources/identity-actual.jsonl`.
+
+### What didn't work
+
+The third binding request on `b2b0896f64ba1618` had `44` passes and one failure. The exact error was `Error: unknown CL name CTK:REQUIRE-PACKAGE` at `apps/common-lisp/test/primitives.test.ts:37:29`. The first package installer exposed private helpers in the bare function table. The package author restricted their registration to the running machine. The fourth binding request passed.
+
+### What I learned
+
+The heap's root provider must see the current contents of a binding entry. SETQ can replace the original handle. A fresh object in the current binding becomes vulnerable before the next bytecode dispatch if only its initial object was retained.
+
+### What was tricky to build
+
+A bound cell in the type service is an executable dependency. Running a SATISFIES predicate can allocate or leave by transfer. `Machine.drive` installs the active type context and restores the previous context in finally. A nested call therefore sees the right machine without retaining a closed session.
+
+### What warrants a second pair of eyes
+
+Review READTABLE-CASE mode assignment and collector retirement of host associations. Double-check that all phase-sensitive definitions register in the fresh loader. LOAD-TIME-VALUE is classified by the language as a special operator and its actual file initialization semantics are still scheduled for CL-014D.
+
+### What should be done in the future
+
+Replay the complete cumulative suite after the pending string classification changes. Keep symbols tested by package visibility distinct from functions verified by execution.
+
+### Code review instructions
+
+Start at `test/file-bindings.test.ts`. Follow `Session.fileScope` into `Machine.withBinding` and compare `World.readtable` with `Reader.table`. Review the two consumers of `Syntax.iterator` and the top-level constant expansion in `compiler-symbols.ts`.
+
+### Technical details
+
+The first four binding requests used the same command. After the additional SBCL probe, the last request combined both suites.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/67-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/identity-integration,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-integration.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/63-identity.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/identity; npm run -s gate -- unlink 63-identity.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/63-identity.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/67-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/identity,cl/identity-integration,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-integration.local.ts; npm run -s gate -- unlink 63-identity.local.ts
+```
+
+Tree `2d2017886f51599a` confirmed SBCL's answers for the three added probes. Only the printed representation of the single-float threshold differs between hosts. The runner checks its floating format and compares its exact value.

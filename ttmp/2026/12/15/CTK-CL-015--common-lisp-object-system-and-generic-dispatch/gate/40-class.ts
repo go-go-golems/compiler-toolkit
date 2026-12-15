@@ -11,6 +11,22 @@ export default (g: GateConfig) => {
     inputs: { paths: [ticket + '/scripts/01-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['cl/class-probe'], when: 'reached', strength: 'required',
+  g.suite({
+    name: 'cl/object-types', what: 'Check nominal identity and precedence in the object protocols',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/02-types.mjs'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/02-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.suite({
+    name: 'cl/redirect', what: 'Trace forward calls through collection and class identity changes',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/03-redirect.mjs'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/03-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['cl/class-probe', 'cl/object-types', 'cl/redirect'], when: 'reached', strength: 'required',
     why: 'Exercise the CTK-CL-015 semantic boundary' });
 };

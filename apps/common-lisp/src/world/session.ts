@@ -4,6 +4,7 @@ import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
 import { Streams, type Sink, type Source } from './streams.ts';
 import { installIteration } from './loop.ts';
+import { installClassNames } from './object-protocol.ts';
 import { installStructures } from './structures.ts';
 import { installStreamOperations } from './stream-ops.ts';
 import { installStreamMacros } from './stream-macros.ts';
@@ -49,6 +50,7 @@ export class KernelSession extends Documented {
     installStreamOperations(this.streams);
     installStreamMacros(this.macros);
     installIteration(this.macros);
+    installClassNames(world, this.machine);
     installStructures(this.machine, this.macros);
     this.reading = new Reading(world, this.machine, this.streams);
     this.paths = new Paths(world, this.machine, this.streams);

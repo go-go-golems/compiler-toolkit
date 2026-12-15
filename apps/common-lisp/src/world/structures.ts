@@ -200,24 +200,6 @@ export class Structures {
 
 export function installStructures(machine: Machine, macros: MacroRuntime) {
   const w = macros.world, layouts = w.structures;
-  w.types.ensureClass(w.cl('STRUCTURE-OBJECT'), w.cl('STRUCTURE-CLASS'));
-  w.types.ensureClass(w.cl('STRUCTURE-CLASS'), w.cl('STANDARD-CLASS'));
-  machine.define('FIND-CLASS', [1, 3], ([name, error = w.t]) => {
-    if (w.heap.kind(name) !== 'symbol') typeFault(w, name, 'SYMBOL', 'expected a class name');
-    const found = w.types.findClass(name);
-    if (found === undefined && error !== w.nil) fault('unknown class ' + w.symbol(name).name, 'ERROR');
-    return [found ?? w.nil];
-  });
-  machine.define('CLASS-NAME', 1, ([cls]) => {
-    const name = w.types.className(cls);
-    if (name === undefined) typeFault(w, cls, 'CLASS', 'expected a class');
-    return [name];
-  });
-  machine.define('CLASS-OF', 1, ([obj]) => {
-    const cls = w.types.findClass(w.types.of(obj));
-    if (cls === undefined) fault('class is not registered', 'ERROR');
-    return [cls];
-  });
   macros.macro('DEFSTRUCT', (s, args) => structureDefinition(machine, s, args));
   machine.define('CTK:INSTALL-STRUCTURE', 11, args => [layouts.install(args)]);
   machine.define('CTK:PUBLISH-CONSTRUCTOR', 2, ([name, fn]) => {

@@ -16,6 +16,11 @@ try {
   const show = printer(w);
   const run = form => s.evaluate(form, 'class-probe.lisp').map(word => show.print(word));
   const registered = output.split('\n').filter(row => row.startsWith('CLASS ')).map(row => row.split(' ')[1]);
+  for (const name of registered) {
+    const cls = w.types.requireClass(w.cl(name));
+    assert.equal(w.types.className(cls), w.cl(name));
+    assert.ok(w.types.classPrecedence(cls).includes(w.types.requireClass(w.t)), name);
+  }
   console.log('INVENTORY', registered.length, registered.filter(name => w.types.findClass(w.cl(name)) !== undefined).join(' '));
   console.log('BINDINGS', run("(values (fboundp 'defclass) (fboundp 'defmethod) (fboundp 'slot-value))"));
   console.log('STORAGE', JSON.stringify(s.describe().heap));

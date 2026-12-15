@@ -145,7 +145,7 @@ export class Machine {
 
   /** Register code once. Each instance keeps its captured word in a
    * traced closure slot and can be reclaimed independently of that code. */
-  binder(body: (capture: Word, args: Word[]) => Packet) {
+  binder(body: (capture: Word, args: Word[]) => Packet | Call) {
     const { heap } = this.world;
     const id = -this.host.push((args, self) => body(heap.get(self, 1), args));
     const code = heap.integer(BigInt(id));
@@ -307,39 +307,46 @@ export class Machine {
   /** FUNCALL and APPLY redirect this loop without borrowing host stack space. */
   private invoke(fn: Word, args: Word[]): Packet | undefined {
     const { heap } = this.world;
-    for (;;) {
-      if (heap.kind(fn) === 'symbol') fn = this.fn(fn);
-      if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
-      const id = Number(heap.integerValue(heap.get(fn, 0)));
-      this.calls++;
-      if (id < 0) {
-        const value = this.host[-1 - id](args, fn);
-        if (Array.isArray(value)) return value;
-        fn = value.fn;
-        args = value.args;
-        continue;
-      }
-      const pool = heap.get(fn, 1);
-      const unit = this.programs.get(pool);
-      if (!unit) throw Error('unknown code pool');
-      const { program, executable } = unit;
-      if (id !== 0 && executable) {
-        const packet = executable.invoke(id, args);
-        if (packet !== undefined) {
-          this.specialized++;
-          return packet;
+    let release: (() => void) | undefined;
+    try {
+      for (;;) {
+        if (heap.kind(fn) === 'symbol') fn = this.fn(fn);
+        if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
+        const id = Number(heap.integerValue(heap.get(fn, 0)));
+        this.calls++;
+        if (id < 0) {
+          const value = this.host[-1 - id](args, fn);
+          if (Array.isArray(value)) return value;
+          fn = value.fn;
+          args = value.args;
+          // A computed continuation may introduce a fresh function and new
+          // arguments absent from the caller's packets. Protect the current
+          // redirect through binding &REST or allocating in a host callback.
+          release ??= heap.roots(() => [fn, ...args]);
+          continue;
         }
-        this.declined++;
+        const pool = heap.get(fn, 1);
+        const unit = this.programs.get(pool);
+        if (!unit) throw Error('unknown code pool');
+        const { program, executable } = unit;
+        if (id !== 0 && executable) {
+          const packet = executable.invoke(id, args);
+          if (packet !== undefined) {
+            this.specialized++;
+            return packet;
+          }
+          this.declined++;
+        }
+        const code = program.functions[id];
+        const slots = new Map<number, Word>();
+        code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
+        const supplied = this.arguments(code, args);
+        this.frames.push({ code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
+          dynamic: this.dynamic.length, controls: [] });
+        this.depth = Math.max(this.frames.length, this.depth);
+        return undefined;
       }
-      const code = program.functions[id];
-      const slots = new Map<number, Word>();
-      code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
-      const supplied = this.arguments(code, args);
-      this.frames.push({ code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
-        dynamic: this.dynamic.length, controls: [] });
-      this.depth = Math.max(this.frames.length, this.depth);
-      return undefined;
-    }
+    } finally { release?.(); }
   }
 
   private slot(f: Frame, id: number, value: Word) {

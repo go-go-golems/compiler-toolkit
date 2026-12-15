@@ -265,6 +265,7 @@ export class ConditionClasses {
         slot.shared.value = value;
       }
       w.types.define(name, parents);
+      w.types.ensureClass(name, w.cl('STANDARD-CLASS'));
       this.register(name, d);
       return name;
     });

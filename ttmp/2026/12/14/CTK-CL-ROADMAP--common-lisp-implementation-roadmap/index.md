@@ -22,7 +22,9 @@ WhenToUse: "Read before planning or changing this subsystem."
 
 ## Current sequence
 
-The baseline is `6c90fb0`. The first integration target is a captured, mutable counter retained across compilation and collection. Changes in direction belong here and in the decision history below.
+The baseline is `6c90fb0`. The live counter now survives collection and redefinition. Try `npm run -s repl -w apps/common-lisp < apps/common-lisp/examples/counter.lisp` from the repository root. See the [application guide](../../../../../apps/common-lisp/README.md) and [execution ledger](../CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-fixed-set.tsv).
+
+The first five implementation tickets and two reviews define the initial milestone. CL-012 through CL-018 are reservations. Before opening the next set, use the blockers below to confirm its dependencies. Keep this ticket active and update the sequence as evidence changes.
 
 | Owner | Work | Dependency |
 |---|---|---|
@@ -43,3 +45,20 @@ The baseline is `6c90fb0`. The first integration target is a captured, mutable c
 - 2026-12-14. Opened the first five engineering tickets and two reviews. The later identifiers reserve work, with detailed scope chosen from measurements at each review. Adjust assignments here when knowledge changes. Preserve superseded decisions and point to their replacements.
 - [Baseline blocker census](sources/priority.txt) · [Reproduction](scripts/01-priorities.py)
 - 2026-12-15. CTK-CL-007 through 011 passed r6834. The 800-expression replay matched 766, with 34 unsupported names. RET1 saved a cell in direct and escaping FLET, passed r6840 and retained all prior matches. The existing closed Lisp tests bypass the public native wrapper for i64. Bring the first reuse review forward while two consumers are available. RET2 now evaluates the exact scalar boundary with guarded numeric code. Revisit native allocation and stack interfaces after 016.
+
+- 2026-12-15. RET2 unified signed i64 transport for the closed and live clients. The [experiment](../CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/sources/ablation-summary.txt) showed a held-out failure to optimize with two passes. Leave the numeric backend optional, with the standard Mid plan. Redefinition, guard failure and cleanup remain the VM's responsibility.
+
+## Decision for the next implementation ticket
+
+Develop expansion and compilation phases in CL-012. Reproduce the 24 compiler refusals and ten missing procedures before drafting its guide. The declaration and place cases give immediate tests. A macro returning a closure must work across separate interactive submissions and in a sequence compiled for a fresh world. Keep the later file format and system loader separate from this semantics experiment. If macro evaluation requires nonlocal signaling or debugger facilities, move the necessary part of CL-013 forward and record the dependency here.
+
+## Reading the evidence
+
+- [Registry replay](../CTK-CL-009--common-lisp-reader-and-printer/sources/registry.json) measures graph reconstruction and distinguishes original source from other inputs.
+- [Execution replay](../CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-guard.json) checks selected original bodies. The case set includes the 435 prior successes.
+- [Storage](../CTK-CL-RET1--review-lisp-runtime-and-compiler-boundaries/sources/after.txt) measures allocations, moves and live code pools under two collection policies.
+- [Specialization](../CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/sources/ablation.txt) compares generated expressions against SBCL. These do not count toward ANSI suite coverage.
+
+## Reading copy
+
+The [verified delivery list](sources/remarkable.txt) includes the eight guides and later editions. Use **CTK-CL Common Lisp - First milestone and complete design guides** in `/ai/2026/12/14/Compiler-Toolkit` for the latest reviewed set in one 53-page volume. Earlier separate files remain in same-named Common-Lisp folders. To regenerate the volume, run `scripts/02-volume.py` with a fresh staging directory, then use `remarquee upload bundle` on those Markdown files with `--toc-depth 2` and `--latex-header-file` pointing to `scripts/03-wrapping.tex`.

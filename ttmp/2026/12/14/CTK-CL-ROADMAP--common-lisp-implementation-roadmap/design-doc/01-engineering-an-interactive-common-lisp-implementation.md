@@ -114,9 +114,32 @@ The initial evaluator processes a single form per iteration. Later `process_top_
 | 009 | `world/reader.ts`, `readtable.ts` and `printer.ts` preserve object identity, source ranges and programmable syntax | Read escaped symbols and cyclic objects, print, read again and check sharing |
 | 010 | `world/resolve.ts`, `core.ts` and `analyze.ts` assign lexical IDs, demands for values and captures | Inspect a grandchild closure and reject an invalid capture plan |
 | 011 | Bytecode, explicit frames and a session implement one persistent calling convention | Run the counter, exits across cleanup forms, defaults, recursion and collection |
-| RET1 | Reassess lifetimes, ownership and toolkit ergonomics with executable evidence | Replay the counter through the complete path and vary a real design choice |
+| RET1 | `world/bytecode.ts` selects indirection from assignment, capture and recursive initialization | Compare direct, captured and escaped local functions with recursive definitions |
+| RET2 | `world/numeric.ts` attaches an optional Mid graph to the same Core and checks dependencies at the call | Run a bounded polynomial on native and WebAssembly, change a primitive, then restore its function cell |
 
 Paths in this table are relative to `apps/common-lisp/src`. The [ticket index](../index.md) links each implementation guide. Use `World.packages().describe()` for canonical membership and `World.package(name)` for nicknames. The public toolkit `Collection` constructor now serves this registry as well as definition views. `Heap.scope` limits temporary roots to a synchronous call. Use `World.retain` for a value kept by the host beyond it. A core program containing literal handles needs the original occurrence or another live owner until it has been materialized as executable data.
+
+## First milestone observations
+
+Run `npm run -s repl -w apps/common-lisp < apps/common-lisp/examples/counter.lisp` in the repository root. The CLI prints the name returned by each definition, the first result 11, the redefined function's name, then 16 and 5 on separate lines. In `apps/common-lisp/test/session.test.ts` the same computation includes explicit collection between submissions. The test also collects before allocations. The difference matters because an ordinary run can leave an object accessible accidentally until the heap fills.
+
+### Three measurements with different denominators
+
+| Question | Evidence | Interpretation |
+|---|---|---|
+| Can the reader recover the encoded graph? | 21,181 of 21,829 registered expressions read, printed and read back with matching identity relationships | The [reader study](../../CTK-CL-009--common-lisp-reader-and-printer/sources/registry.json) uses original source when established and an SBCL rendering otherwise. It does not run the bodies. |
+| Can the VM reproduce the selected observations? | 766 of 800 reviewed expressions matched, including 34 matches using specialized helpers | The [execution study](../../CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-fixed-set.tsv) checks original forms against SBCL. The selection deliberately includes the 435 previous successes. |
+| How does an alternate representation affect the work? | Direct, captured and escaped FLET each allocate one fewer cell. Only the escaping example changes movement, from eleven to nine words. | The [storage study](../../CTK-CL-RET1--review-lisp-runtime-and-compiler-boundaries/sources/after.txt) includes five controls with unchanged allocation counts. It measures no elapsed time. |
+
+A regression is the loss of a particular previously verified observation. The first live VM comparison found that INCF and DECF read the old value too early when their delta expression itself updated the same variable. Commit `5241d02` fixed the ordering and added tests. Keep the per-name record even when the aggregate rises.
+
+Twenty-four of the selected forms were refused during compilation. Twelve involve declarations, six require a symbol in the current implementation and six involve unsupported places. The ten remaining failures require MAPCAR, COPY-TREE, THE, SYMBOL-FUNCTION or ASSERT. Treat each label as the first obstacle encountered. A second missing feature can appear after the first becomes available. This evidence gives CL-012 concrete examples for expansion, declarations and places. Preserve CL-013 as a separate control-flow task. The larger registry has 2,801 exact SIGNALS-ERROR helper references.
+
+### What stays shared
+
+The ordered `Collection` API in the toolkit already supports named inspection of rules and operations. Exporting it allowed the world to present a package registry without implementing another selector. The scalar runner also has two Lisp clients. Both the closed ABI and the optional numeric backend use signed i64 packets. The host checks parameter and result signatures against the module and keeps i64 values as bigint. In contrast, Lisp keyword matching, guarded arithmetic and recursive closure initialization depend on the language or the bytecode convention. They remain local.
+
+A first numerical experiment used `mid.baseline` and `mid.standard` on fresh programs. A repeated multiplication fell from four operations including return to three through `function/initial-gvn`. Explicit LET sharing produced three in either plan. The [held-out comparison](../../CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/sources/ablation-summary.txt) shows why a client should test its chosen plan on different code. Keeping only the two leaf transformations observed to change the original 22 definitions left `(- (* x y) (* x y))` at 61 WebAssembly bytes. Adding a later simplification yielded 53 bytes. The bytecode VM and eight combinations of target and plan agreed with SBCL on 3,600 generated calls apiece. Keep pass observation configurable. The number of changed steps gives no estimate of compilation cost or execution time.
 
 ## Later implementation sequence and acceptance evidence
 
@@ -138,11 +161,11 @@ Extend the numeric storage to arithmetic and coercion, rounding and complex resu
 
 Model classes, effective slots, method specificity, method combinations and generic dispatch. Initialize instances, redefine a class and access an older instance. Check [instance updating](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm) before optimizing layout. Start with a direct method search, then measure whether a cache keyed by method and class revisions pays for itself. Separate the ANSI protocol from any additional metaobject protocol. Integrate conditions with the class representation.
 
-### CL-016 and RET2. Native compilation as an experiment
+### CL-016 and follow-up review. General native calls
 
-Start from the same verified Core. Compare direct bytecode execution with lowering selected functions through a Lisp-specific representation to Mid. Represent checks, live references, possible effects and result counts explicitly. Inspect `packages/mid/src/opt/gcroots.ts` and `apps/scheme/src/heap.ts`. The Scheme collector updates generated roots. A host-held stable handle uses different indirection. Resolve this difference at the calling convention. Check `packages/run/src/native/instance.ts` for host scalar and memory support before committing to a bridge. Change the runner where required.
+Start from the same verified Core. Compare direct bytecode execution with lowering selected functions through a Lisp-specific representation to Mid. Represent checks, live references, possible effects and result counts explicitly. Inspect `packages/mid/src/opt/gcroots.ts` and `apps/scheme/src/heap.ts`. The Scheme collector updates generated roots. A host-held stable handle uses different indirection. Resolve this difference at the calling convention. The RET2 pilot proved the scalar interface in `packages/run/src/native/instance.ts`. Native functions accessing moving data will also need a convention for publishing roots and retrieving values after a collection.
 
-For one workload, compile both general and guarded code. Mutate a function cell, take a guard failure and compare all resulting values and effects. Record compilation work, runtime and size alongside correctness. RET2 tests which representation and pass machinery applies to a second language. An optimization with no effect on one program can matter on another. Keep the measurement per pass and per workload.
+For one workload, compile both general and guarded code. Mutate a function cell, take a guard failure and compare all resulting values and effects. Record compilation work, runtime and size alongside correctness. The follow-up review should compare the conventions required by Lisp and Scheme before proposing a shared implementation. An optimization with no effect on one program can matter on another. Keep the measurement per pass and per workload.
 
 ### CL-017 and CL-018. System loading and qualification
 

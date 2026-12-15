@@ -135,3 +135,54 @@ Review the index, guides and Gate logs on each ticket.
 ### Technical details
 
 Parents retain forward reservations until evidence warrants opening the next set.
+
+## Step 3 — Deliver the measured guides and revise the next decision
+
+The VM, first runtime retrospective and first specialization experiment are implemented. The new evidence is organized in the roadmap and on reMarkable. The umbrella stays open for subsequent decisions.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Verified r6834 for 007–011 and r6840 for the storage refactor. See the corresponding ticket logs and the 766-case guard. Reports for 007–010 are in go-go-parc `60c17e5`, 011 in `3865df4`, RET1 in `d049b40`.
+- Moved the scalar pilot forward in `9b7b6cc`, kept the later cross-frame review separate and recorded the holdout study from `b7024bc`. Reworked the guide and tasks as the evidence changed.
+- Uploaded the updated roadmap with `remarquee upload bundle ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/design-doc/01-engineering-an-interactive-common-lisp-implementation.md --name "CTK-CL-ROADMAP Interactive Common Lisp implementation - first milestone" --remote-dir "/ai/2026/12/14/Compiler-Toolkit/Common-Lisp" --toc-depth 2 --non-interactive`. The measured RET2 upload was `remarquee upload bundle ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/design-doc/01-evaluating-compiler-reuse-after-specialization.md --name "CTK-CL-RET2 Numeric specialization and native scalar reuse - measured edition" --remote-dir "/ai/2026/12/14/Compiler-Toolkit/Common-Lisp" --toc-depth 2 --non-interactive`.
+- Staged print chapters via `python3 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/02-volume.py /tmp/ctk-cl-roadmap.U5r2fy8e`, ran the bundle dry run and checked the PDF with pdfinfo and pdftotext.
+
+### Why
+
+An industrial qualification claim requires a much larger set than this selected corpus. Separating registration, graph reconstruction, selected execution and generated arithmetic keeps the measurements interpretable.
+
+### What worked
+
+`remarquee upload bundle /tmp/ctk-cl-roadmap.U5r2fy8e/*.md --remote-dir /ai/2026/12/14/Compiler-Toolkit --name "CTK-CL Common Lisp - First milestone and complete design guides" --toc-depth 2 --non-interactive --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --pdf-only --output-dir /tmp/ctk-cl-roadmap.U5r2fy8e/wrap` produced 53 pages. `remarquee cloud put /tmp/ctk-cl-roadmap.U5r2fy8e/wrap/*.pdf /ai/2026/12/14/Compiler-Toolkit --non-interactive` returned OK. `remarquee cloud find /ai/2026/12/14/Compiler-Toolkit 'CTK-CL'` confirmed 15 entries including the original guides, six revisions and the complete volume. The list is in sources/remarkable.txt.
+
+### What didn't work
+
+An early `remarquee upload bundle ttmp/2026/12/14/CTK-CL-008--precise-common-lisp-heap-and-collection/design-doc/01-precise-collection-and-stable-references-in-a-persistent-lisp-world.md --name "CTK-CL-008 Precise collection - measured edition" --remote-dir "/ai/2026/12/14/Compiler-Toolkit/Common-Lisp" --toc-depth 2 --non-interactive` reported `context deadline exceeded`. Its retry succeeded. `remarquee cloud ls /ai/2026/12/14/Compiler-Toolkit/Common-Lisp` listed three identically named folders after the original concurrent uploads. Kept all originals to preserve annotations. The first local preview (`remarquee upload bundle /tmp/ctk-cl-roadmap.U5r2fy8e/*.md --remote-dir /ai/2026/12/14/Compiler-Toolkit --name "CTK-CL Common Lisp - First milestone and complete design guides" --toc-depth 2 --non-interactive --pdf-only --output-dir /tmp/ctk-cl-roadmap.U5r2fy8e`) clipped long shell arguments in the last section.
+
+### What I learned
+
+The installed fvextra package wrapped the long command in a one-command XeLaTeX probe. In the rerendered document pdftotext showed the full paths, including the end of scripts/03-summary.py.
+
+### What was tricky to build
+
+The measured guide copies occupy multiple original folders with the same remote path. A volume in the parent folder gives one unambiguous location.
+
+### What warrants a second pair of eyes
+
+Keep release milestones and actual execution coverage distinct. 34 helper-specialized matches and 34 refusals or missing procedures are separate groups in the 800-case study.
+
+### What should be done in the future
+
+Use the current refusal reasons to draft CL-012. Compare the first expansion across separate submissions and a fresh loading world. Retain the full native review after CL-016.
+
+### Code review instructions
+
+Start with the parent index, then inspect the selection ledger from 011 and the held-out results in RET2.
+
+### Technical details
+
+The full repository checkpoint is tracked in RET2. This step changes documentation and rendering only.

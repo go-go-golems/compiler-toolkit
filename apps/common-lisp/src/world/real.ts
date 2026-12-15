@@ -16,6 +16,12 @@ export const formats = {
 
 export function isFloat(x: Real): x is FloatValue { return 'format' in x; }
 
+export function zero(x: Real): boolean { return isFloat(x) ? x.value === 0 : x[0] === 0n; }
+/** Sign bit, including negative zero. MINUSP instead uses mathematical comparison. */
+export function negative(x: Real): boolean {
+  return isFloat(x) ? x.value < 0 || Object.is(x.value, -0) : x[0] < 0n;
+}
+
 export function commonFormat(a: Real, b: Real): FloatFormat | undefined {
   if (isFloat(a) && a.format === 'double' || isFloat(b) && b.format === 'double') return 'double';
   if (isFloat(a) || isFloat(b)) return 'single';
@@ -123,9 +129,8 @@ export function binary(op: Binary, a: Real, b: Real, fail: Fail): Real {
   const result = combine(op, asFraction(x), asFraction(y), fail);
   if (result[0]) return asFloat(result, format, fail);
   // Exact cancellation gives +0 unless the effective summands are both -0.
-  const negative = (v: number) => v < 0 || Object.is(v, -0);
   const minus = op === '+' || op === '-'
-    ? negative(x.value) && negative(op === '+' ? y.value : -y.value)
-    : negative(x.value) !== negative(y.value);
+    ? negative(x) && (op === '+' ? negative(y) : !negative(y))
+    : negative(x) !== negative(y);
   return { value: minus ? -0 : 0, format };
 }

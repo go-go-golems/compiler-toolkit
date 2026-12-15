@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/floats.ts
+      Note: Conversion, rational recovery and multiple results
+    - Path: repo://apps/common-lisp/src/world/real.ts
+      Note: Finite projections, exact arithmetic and precision policy
+    - Path: repo://apps/common-lisp/test/floats.test.ts
+      Note: Recovery and quotient matrix
+    - Path: repo://apps/common-lisp/test/real.test.ts
+      Note: Bit boundaries, format and sign assertions
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/sources/real-verify-log.txt
+      Note: Enforced Gate log and 120 signed division packets
 ExternalSources: []
-Summary: "Direct finite rounding, exact projections, arithmetic conditions and multiple-value packets."
+Summary: Direct finite rounding, exact projections, arithmetic conditions and multiple-value packets.
 LastUpdated: 2026-12-15T11:32:51.145111811-05:00
-WhatFor: "Review numeric algorithms and reproducible experiments in CTK-CL-014."
-WhenToUse: "Read while verifying heap conversions, rounding, quotients and subnormal arithmetic."
+WhatFor: Review numeric algorithms and reproducible experiments in CTK-CL-014.
+WhenToUse: Read while verifying heap conversions, rounding, quotients and subnormal arithmetic.
 ---
 
 # Real arithmetic and float packets diary
@@ -143,3 +153,79 @@ Inspect decompose, roundTo, asFloat and binary in real.ts. Then compare heap.ts 
 ### Technical details
 
 The product path cross-cancels the rational operands. Sum and difference form the least common denominator. A binary operation promotes operands before combining their exact components, with one result rounding. The fourth asFloat argument selects explicit conversion for FLOAT and preserves inexact nonzero subnormal conversions.
+
+## Step 3 — Recover rationals and compute multiple-value float packets
+
+I implemented all float operations in the guide and compared the resulting packets with SBCL. The focused Gate suite passed in both modes and the app typecheck passed separately. The combined application and cross-host checkpoint remain the coordinator's integration work.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Implement the conversion, recovery, scaling and signed quotient operations over the same real values consumed by the heap.
+
+**Inferred user intent** Give ordinary compiled Lisp code consistent observable values across exact numbers, both finite formats and the runtime's condition paths.
+
+**Commit (code)** 38b3bc3 — Share exact real arithmetic and direct finite rounding with the Lisp heap.
+
+### What I did
+
+- Added floats.ts, including the continued fraction search in simplest, width-aware decoding, bounded SCALE-FLOAT, explicit FLOAT conversion, and all ten quotient and remainder operators. Moved the signed-zero sign bit predicate and mathematical zero predicate into real.ts so the complex and float implementations share them.
+- Added floats.test.ts for the second and third values, both zero signs, subnormal widths, denominators representable as positive bytes, exact and F quotient conventions, exponent extremes, invalid divisors and direct recovery.
+- Extended the initial SBCL probe to compare the full signed division packets. The probe invokes the focused tests in both checks modes through Gate.
+
+### Why
+
+Integer division of positive numbers alone cannot separate the four rounding decisions. Signed numerators, signed divisors, both integral parities and the half neighbors determine whether a one-step correction is necessary. F forms can additionally preserve the sign when the first value rounds to zero.
+
+### What worked
+
+- Tree 5d0ee5264bd97517 passed the [initial focused run](../sources/real-core.txt) with 26 tests per mode.
+- Tree c3531f5e39d83ab1 passed the [expanded run](../sources/real-verify.txt) after centralizing sign handling. The [enforced log](../sources/real-verify-log.txt) shows 120 matching signed division packets across ten operators, six dividends and two divisor signs. It also shows 26 passing tests in each mode including all preexisting heap tests. This comparison is separate from the ticket's ANSI selection.
+- Tree be816f83933521a6 passed [typecheck/apps/common-lisp](../sources/real-types.txt). These are local Gate requests on x64.
+- The fraction grid checks 32,895 numerator and denominator pairs per format. Any two distinct reduced fractions in this grid are separated by at least 1/255². Every value is within [0,1], so a single-precision spacing is smaller than this separation. Recovering a different fraction with denominator at most that of the original would violate the separation bound.
+- The generated exact quotient matrix checks 160 signed decisions, each repeated with an F result. The fractions are placed immediately to either side of half with denominator 2^100, where binary64 conversion would discard that distinction. The paired results reconstruct the inputs exactly.
+
+### What didn't work
+
+The first staging attempt in Step 2 failed because the sandbox mounted the Git index read-only. The command was
+
+```sh
+git add -- apps/common-lisp/src/world/{real,heap}.ts apps/common-lisp/test/real.test.ts ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/{gate/81-real.ts,scripts/10-real.mjs,sources/real-{probe,reference}.txt,log/05*.md}
+git commit -m 'Share exact real arithmetic and direct finite rounding with the Lisp heap' -- apps/common-lisp/src/world/{real,heap}.ts apps/common-lisp/test/real.test.ts ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/{gate/81-real.ts,scripts/10-real.mjs,sources/real-{probe,reference}.txt,log/05*.md}
+```
+
+Git reported `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/index.lock': Read-only file system`. The unstaged pathspecs then produced `error: pathspec 'apps/common-lisp/src/world/real.ts' did not match any file(s) known to git`, repeated for the newly created files. Running the same scoped commands with access to Git metadata and conditional commit succeeded. No arithmetic or typecheck failure was observed in my scoped runs.
+
+### What I learned
+
+The directed floating quotient operations retain a signed zero. FROUND converts the nearest-even integer to a float and can return a positive zero with a negative zero remainder. For example, the SBCL probe of -0d0 divided by 2d0 distinguishes FTRUNCATE (-0d0, +0d0) and FROUND (+0d0, -0d0). Applying the identity x - q*y with the returned sign of q accounts for these packets.
+
+### What was tricky to build
+
+RATIONALIZE needs both neighbors of a finite binary value. An exact power of two above the first normal exponent has a lower spacing half as wide as its upper spacing. A subnormal uses the same spacing on each side. The code expresses both midpoints in units of a quarter of the upper spacing. The endpoints are admissible if the significand is even. Each iteration subtracts the common integer part and inverts the residual interval until an admissible integer is found. Two columns of numerators and denominators reconstruct that continued fraction without recursion.
+
+SCALE-FLOAT compares the proposed most significant exponent with the format bounds before shifting by any integer from the caller. This lets enormous scales fail or preserve signed zero without materializing a correspondingly large integer. A result very close to the smallest normal can round up to that normal. The shared arithmetic rounding step detects tininess after this carry.
+
+### What warrants a second pair of eyes
+
+- Each primitive caller must check the declared types before passing its arguments to floatOperation. The mandatory destination format of FLOAT-SIGN's second operand comes from that operand.
+- The integer quotient drives the exact residual before conversion of an F result. An enormous mathematical quotient can exceed the returned float's significand width. The F conversion still follows nearest-even rounding.
+- The SBCL script's observation format is deliberately restricted to integers, binary halves and double floats of small magnitude. More general comparisons need the separate ticket wire format.
+
+### What should be done in the future
+
+Inspect the combined machine results, especially inherited OPERATION and OPERANDS on overflow or zero division, and run both host checkpoints with the coordinated ticket configuration.
+
+### Code review instructions
+
+Read real.ts from decompose through asFloat, then floats.ts at simplest, scale and divide. Compare the expected packets in floats.test.ts to the independently collected SBCL output. Use the Step 1 link and unlink commands with these invocations in tmux.
+
+```sh
+npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/real
+npm run -s gate -- test --here --base 9619b91 --no-supersede --suites typecheck/apps/common-lisp
+```
+
+### Technical details
+
+The host arithmetic functions have no dependency on World or Machine. Only the fail callback can request an arithmetic condition. No Lisp words or allocation roots enter the pure layer.

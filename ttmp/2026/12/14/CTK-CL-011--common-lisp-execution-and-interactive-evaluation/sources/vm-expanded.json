@@ -1,0 +1,78 @@
+{
+  "selected": 650,
+  "matched": 473,
+  "outcomes": {
+    "match": 473,
+    "missing function": 157,
+    "compiler": 18,
+    "execution error": 2
+  },
+  "groups": {
+    "verified-with-helper": {
+      "match": 19,
+      "missing function": 8
+    },
+    "verified": {
+      "match": 262,
+      "missing function": 144,
+      "execution error": 2
+    },
+    "additional": {
+      "match": 192,
+      "missing function": 5,
+      "compiler": 18
+    }
+  },
+  "reasons": {
+    "MAPCAR": 3,
+    "ASSERT": 1,
+    "EQUALP": 5,
+    "expected a symbol": 6,
+    "unsupported declaration": 12,
+    "SYMBOL-FUNCTION": 1,
+    "TREE-EQUAL": 8,
+    "ENDP": 4,
+    "SET-CHAR": 4,
+    "MAKE-STRING": 21,
+    "SIMPLE-STRING-P": 2,
+    "STRING-UPCASE": 6,
+    "STRING-DOWNCASE": 6,
+    "STRING-CAPITALIZE": 7,
+    "wrong argument count for STRING=": 2,
+    "STRING<=": 4,
+    "STRING<": 3,
+    "STRING/=": 3,
+    "STRING>=": 2,
+    "STRING>": 3,
+    "STRING-EQUAL": 3,
+    "STRING-NOT-GREATERP": 3,
+    "STRING-LESSP": 3,
+    "STRING-NOT-EQUAL": 3,
+    "STRING-NOT-LESSP": 3,
+    "STRING-GREATERP": 3,
+    "ALPHA-CHAR-P": 1,
+    "ALPHANUMERICP": 1,
+    "DIGIT-CHAR": 2,
+    "DIGIT-CHAR-P": 2,
+    "GRAPHIC-CHAR-P": 1,
+    "STANDARD-CHAR-P": 1,
+    "CHAR-UPCASE": 1,
+    "CHAR-DOWNCASE": 1,
+    "UPPER-CASE-P": 1,
+    "LOWER-CASE-P": 1,
+    "BOTH-CASE-P": 1,
+    "CHAR-INT": 1,
+    "CHAR/=": 3,
+    "CHAR<=": 3,
+    "CHAR<": 4,
+    "CHAR>=": 4,
+    "CHAR>": 4,
+    "CHAR-EQUAL": 4,
+    "CHAR-NOT-EQUAL": 4,
+    "CHAR-NOT-GREATERP": 4,
+    "CHAR-LESSP": 4,
+    "CHAR-NOT-LESSP": 4,
+    "CHAR-GREATERP": 4
+  },
+  "disagreements": []
+}

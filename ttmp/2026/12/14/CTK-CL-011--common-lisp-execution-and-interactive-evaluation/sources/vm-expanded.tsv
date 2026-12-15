@@ -1,0 +1,651 @@
+name	group	helpers	outcome	reason
+SYMBOLP.1	verified-with-helper	NOTNOT-MV	match	-
+SETF-VAR	verified	-	match	-
+SETQ.1	verified	-	match	-
+SETQ.2	verified	-	match	-
+SETQ.3	verified	-	match	-
+SETQ.4	verified	-	match	-
+SETF.1	verified	-	match	-
+SETF.2	verified	-	match	-
+SETF.3	verified	-	match	-
+SETF.4	verified	-	match	-
+RETURN.1	verified	-	match	-
+RETURN.2	verified	-	match	-
+RETURN-FROM.1	verified	-	match	-
+RETURN-FROM.2	verified	-	match	-
+AND.1	verified	-	match	-
+AND.2	verified	-	match	-
+AND.3	verified	-	match	-
+AND.4	verified	-	match	-
+AND.5	verified	-	match	-
+AND.6	verified	-	match	-
+AND.7	verified	-	match	-
+AND.8	verified	-	match	-
+AND.9	verified	-	match	-
+AND.ORDER.1	verified	-	match	-
+AND.ORDER.2	verified	-	match	-
+APPLY.1	additional	-	match	-
+APPLY.2	additional	-	match	-
+APPLY.3	additional	-	match	-
+APPLY.5	additional	-	match	-
+APPLY.ORDER.1	additional	-	match	-
+BLOCK.1	verified	-	match	-
+BLOCK.2	verified	-	match	-
+BLOCK.3	additional	-	match	-
+BLOCK.4	verified	-	match	-
+BLOCK.5	additional	-	missing function	MAPCAR
+BLOCK.6	verified	-	match	-
+BLOCK.7	verified	-	match	-
+BLOCK.8	verified	-	match	-
+BLOCK.9	verified	-	match	-
+BLOCK.10	additional	-	missing function	MAPCAR
+BLOCK.11	additional	-	match	-
+CATCH.1	verified	-	match	-
+CATCH.2	verified	-	match	-
+CATCH.3	verified	-	match	-
+CATCH.4	verified	-	match	-
+CATCH.5	verified	-	match	-
+CATCH.7	verified	-	match	-
+CATCH.8	verified	-	match	-
+CATCH.9	additional	-	missing function	ASSERT
+CATCH.10	additional	-	match	-
+CATCH.11	verified	CATCH.11-FN	match	-
+CATCH.12	additional	-	match	-
+CATCH.13	additional	-	match	-
+COND.1	verified	-	match	-
+COND.2	verified	-	match	-
+COND.3	verified	-	match	-
+COND.4	verified	-	match	-
+COND.5	verified	-	match	-
+COND.6	verified	-	match	-
+COND.7	verified	-	match	-
+COND.8	verified	-	match	-
+COND.9	verified	-	match	-
+COND.10	verified	-	match	-
+COND.11	verified	-	match	-
+COND.12	verified	-	match	-
+COND.13	verified	-	match	-
+COND.14	verified	-	match	-
+EQL.2	verified-with-helper	EQLT	match	-
+EQL.3	verified	-	match	-
+EQL.4	verified-with-helper	EQLT	match	-
+EQL.9	verified-with-helper	EQLT	match	-
+EQL.10	verified	-	match	-
+EQL.ORDER.1	verified	-	match	-
+EQUAL.2	verified-with-helper	EQUALT	match	-
+EQUAL.3	verified-with-helper	EQUALT	match	-
+EQUAL.8	verified-with-helper	EQUALT	match	-
+EQUAL.9	verified-with-helper	EQUALT	match	-
+EQUAL.10	verified-with-helper	EQUALT	match	-
+EQUAL.ORDER.1	verified	-	match	-
+EQUALP.3	verified-with-helper	EQUALPT	missing function	EQUALP
+EQUALP.4	verified-with-helper	EQUALPT	missing function	EQUALP
+EQUALP.12	verified-with-helper	EQUALPT	missing function	EQUALP
+EQUALP.13	verified-with-helper	EQUALPT	missing function	EQUALP
+EQUALP.ORDER.1	verified	-	missing function	EQUALP
+FLET.1	additional	-	match	-
+FLET.2	additional	-	match	-
+FLET.3	additional	-	match	-
+FLET.4	additional	-	match	-
+FLET.4A	additional	-	match	-
+FLET.5	additional	-	match	-
+FLET.6	additional	-	match	-
+FLET.7	additional	-	match	-
+FLET.8	additional	-	match	-
+FLET.9	additional	-	match	-
+FLET.10	additional	-	match	-
+FLET.11	additional	-	match	-
+FLET.17	additional	-	compiler	expected a symbol
+FLET.18	additional	-	match	-
+FLET.19	additional	-	match	-
+FLET.21	additional	-	compiler	unsupported declaration
+FLET.22	additional	-	match	-
+FLET.23	additional	-	match	-
+FLET.24	additional	-	match	-
+FLET.25	additional	-	match	-
+FLET.26	additional	-	match	-
+FLET.27	additional	-	match	-
+FLET.28	additional	-	match	-
+FLET.29	additional	-	match	-
+FLET.30	additional	-	match	-
+FLET.31	additional	-	match	-
+FLET.32	additional	-	match	-
+FLET.33	additional	-	match	-
+FLET.34	additional	-	match	-
+FLET.35	additional	-	match	-
+FLET.36	additional	-	match	-
+FLET.37	additional	-	match	-
+FLET.38	additional	-	match	-
+FLET.39	additional	-	match	-
+FLET.40	additional	-	match	-
+FLET.45	additional	-	match	-
+FLET.46	additional	-	match	-
+FLET.47	additional	-	match	-
+FLET.48	additional	-	match	-
+FLET.52	additional	-	match	-
+FLET.53	additional	-	match	-
+FLET.54	additional	-	match	-
+FLET.55	additional	-	match	-
+FLET.56	additional	-	match	-
+FLET.57	additional	-	match	-
+FLET.58	additional	-	match	-
+FLET.59	additional	-	match	-
+FLET.60	additional	-	match	-
+FLET.62	additional	-	match	-
+FLET.63	additional	-	match	-
+FLET.64	additional	-	match	-
+FLET.65	additional	-	match	-
+FLET.66	additional	-	match	-
+FLET.67	additional	-	match	-
+FLET.68	additional	-	match	-
+FLET.69	additional	-	missing function	MAPCAR
+FLET.72	additional	-	match	-
+FLET.73	additional	-	match	-
+FLET.74	additional	-	match	-
+FUNCALL.1	additional	-	match	-
+FUNCALL.2	additional	-	missing function	SYMBOL-FUNCTION
+FUNCALL.3	additional	-	match	-
+FUNCALL.4	additional	-	match	-
+FUNCALL.5	additional	-	match	-
+FUNCALL.6	additional	-	match	-
+FUNCALL.8	additional	-	match	-
+FUNCALL.9	additional	-	match	-
+FUNCALL.ORDER.1	additional	-	match	-
+FUNCALL.ORDER.2	additional	-	match	-
+FUNCTION.14	additional	-	match	-
+FUNCTION.15	additional	-	compiler	unsupported declaration
+FUNCTION.16	additional	-	compiler	unsupported declaration
+FUNCTION.18	additional	-	compiler	unsupported declaration
+FUNCTION.20	additional	-	compiler	unsupported declaration
+FUNCTION.21	additional	-	compiler	unsupported declaration
+FUNCTION.22	additional	-	compiler	unsupported declaration
+FUNCTION.23	additional	-	compiler	unsupported declaration
+FUNCTION.24	additional	-	compiler	unsupported declaration
+IF.1	verified	-	match	-
+IF.2	verified	-	match	-
+IF.3	verified	-	match	-
+IF.4	verified	-	match	-
+IF.5	verified	-	match	-
+IF.6	verified	-	match	-
+IF.7	verified	-	match	-
+IF.ORDER.1	verified	-	match	-
+LABELS.1	additional	-	match	-
+LABELS.2	additional	-	match	-
+LABELS.3	additional	-	match	-
+LABELS.4	additional	-	match	-
+LABELS.4A	additional	-	match	-
+LABELS.5	additional	-	match	-
+LABELS.6	additional	-	match	-
+LABELS.7	additional	-	match	-
+LABELS.7B	additional	-	match	-
+LABELS.7C	additional	-	match	-
+LABELS.7D	additional	-	match	-
+LABELS.8	additional	-	match	-
+LABELS.9	additional	-	match	-
+LABELS.10	additional	-	match	-
+LABELS.11	additional	-	match	-
+LABELS.17	additional	-	compiler	expected a symbol
+LABELS.18	additional	-	match	-
+LABELS.21	additional	-	compiler	unsupported declaration
+LABELS.22	additional	-	match	-
+LABELS.23	additional	-	match	-
+LABELS.27	additional	-	match	-
+LABELS.28	additional	-	match	-
+LABELS.29	additional	-	match	-
+LABELS.30	additional	-	match	-
+LABELS.31	additional	-	match	-
+LABELS.32	additional	-	match	-
+LABELS.33	additional	-	match	-
+LABELS.34	additional	-	match	-
+LABELS.35	additional	-	match	-
+LABELS.41	additional	-	match	-
+LABELS.42	additional	-	match	-
+LABELS.43	additional	-	match	-
+LABELS.44	additional	-	match	-
+LABELS.45	additional	-	match	-
+LABELS.46	additional	-	match	-
+LABELS.47	additional	-	match	-
+LABELS.50	additional	-	match	-
+LABELS.51	additional	-	match	-
+LABELS.52	additional	-	match	-
+LET.1	verified	-	match	-
+LET.2	verified	-	match	-
+LET.3	additional	-	match	-
+LET.4	verified	-	match	-
+LET.5	additional	-	match	-
+LET.6	additional	-	match	-
+LET.7	additional	-	compiler	unsupported declaration
+LET.9	verified	-	match	-
+LET.11	additional	-	match	-
+LET.16	additional	-	match	-
+LET.17	additional	-	match	-
+LET.18	additional	-	match	-
+LET*.1	verified	-	match	-
+LET*.2	verified	-	match	-
+LET*.3	additional	-	match	-
+LET*.4	verified	-	match	-
+LET*.5	additional	-	match	-
+LET*.6	additional	-	match	-
+LET*.7	additional	-	compiler	unsupported declaration
+LET*.8	verified	-	match	-
+LET*.9	verified	-	match	-
+LET*.10	verified	-	match	-
+LET*.11	additional	-	match	-
+LET*.12	verified	-	match	-
+LET*.16	additional	-	match	-
+LET*.17	additional	-	match	-
+LET*.18	additional	-	match	-
+LET*.19	additional	-	match	-
+MULTIPLE-VALUE-BIND.1	additional	-	match	-
+MULTIPLE-VALUE-BIND.2	verified	-	match	-
+MULTIPLE-VALUE-BIND.3	verified	-	match	-
+MULTIPLE-VALUE-BIND.4	verified	-	match	-
+MULTIPLE-VALUE-BIND.5	verified	-	match	-
+MULTIPLE-VALUE-BIND.6	verified	-	match	-
+MULTIPLE-VALUE-BIND.8	additional	-	match	-
+MULTIPLE-VALUE-BIND.9	verified	-	match	-
+MULTIPLE-VALUE-BIND.10	verified	-	match	-
+MULTIPLE-VALUE-BIND.11	verified	-	match	-
+MULTIPLE-VALUE-BIND.12	verified	-	match	-
+MULTIPLE-VALUE-BIND.13	verified	-	match	-
+MULTIPLE-VALUE-CALL.1	additional	-	match	-
+MULTIPLE-VALUE-CALL.2	additional	-	match	-
+MULTIPLE-VALUE-CALL.3	additional	-	match	-
+MULTIPLE-VALUE-PROG1.1	verified	-	match	-
+MULTIPLE-VALUE-PROG1.2	verified	-	match	-
+MULTIPLE-VALUE-PROG1.3	additional	-	match	-
+MULTIPLE-VALUE-PROG1.4	verified	-	match	-
+MULTIPLE-VALUE-PROG1.5	verified	-	match	-
+MULTIPLE-VALUE-PROG1.6	additional	-	match	-
+MULTIPLE-VALUE-PROG1.7	additional	-	match	-
+MULTIPLE-VALUE-PROG1.9	verified	-	match	-
+MULTIPLE-VALUE-PROG1.10	additional	-	match	-
+MULTIPLE-VALUE-LIST.1	verified	-	match	-
+MULTIPLE-VALUE-LIST.2	verified	-	match	-
+MULTIPLE-VALUE-LIST.3	verified	-	match	-
+MULTIPLE-VALUE-LIST.4	verified	-	match	-
+MULTIPLE-VALUE-LIST.5	verified	-	match	-
+MULTIPLE-VALUE-LIST.6	verified	-	match	-
+MULTIPLE-VALUE-LIST.ORDER.1	verified	-	match	-
+NIL.4	verified	-	match	-
+NIL.5	verified	-	match	-
+NIL.8	verified-with-helper	EQT	match	-
+NULL.1	verified	-	match	-
+NULL.2	verified	-	match	-
+NOT.1	verified	-	match	-
+NOT.2	verified	-	match	-
+OR.1	verified	-	match	-
+OR.2	verified	-	match	-
+OR.3	verified	-	match	-
+OR.4	verified	-	match	-
+OR.5	verified	-	match	-
+OR.6	verified	-	match	-
+OR.7	verified	-	match	-
+OR.8	verified	-	match	-
+OR.9	verified	-	match	-
+PROG1.1	verified	-	match	-
+PROG1.2	verified	-	match	-
+PROG1.3	verified	-	match	-
+PROG1.4	verified	-	match	-
+PROG1.5	verified	-	match	-
+PROG2.1	verified	-	match	-
+PROG2.2	verified	-	match	-
+PROG2.3	verified	-	match	-
+PROG2.4	verified	-	match	-
+PROG2.5	verified	-	match	-
+PROG2.6	verified	-	match	-
+PROGN.1	verified	-	match	-
+PROGN.2	verified	-	match	-
+PROGN.3	verified	-	match	-
+PROGN.4	verified	-	match	-
+PROGN.5	verified	-	match	-
+PROGN.6	verified	-	match	-
+T.1	verified	-	match	-
+T.3	verified-with-helper	EQT	match	-
+TAGBODY.1	additional	-	match	-
+TAGBODY.2	additional	-	match	-
+TAGBODY.3	additional	-	match	-
+TAGBODY.4	additional	-	match	-
+TAGBODY.5	additional	-	match	-
+TAGBODY.6	additional	-	match	-
+TAGBODY.8	additional	-	match	-
+TAGBODY.9	additional	-	match	-
+TAGBODY.10	additional	-	match	-
+TAGBODY.11	additional	-	match	-
+TAGBODY.12	additional	-	match	-
+TAGBODY.13	additional	-	match	-
+TAGBODY.14	additional	-	match	-
+UNLESS.1	verified	-	match	-
+UNLESS.2	verified	-	match	-
+UNLESS.3	verified	-	match	-
+UNLESS.4	verified	-	match	-
+UNLESS.5	verified	-	match	-
+UNLESS.6	verified	-	match	-
+UNLESS.7	verified	-	match	-
+UNLESS.9	verified	-	match	-
+UNWIND-PROTECT.1	additional	-	compiler	expected a symbol
+UNWIND-PROTECT.2	additional	-	compiler	expected a symbol
+UNWIND-PROTECT.3	additional	-	compiler	expected a symbol
+UNWIND-PROTECT.4	additional	-	compiler	expected a symbol
+UNWIND-PROTECT.6	additional	-	match	-
+UNWIND-PROTECT.7	additional	-	match	-
+UNWIND-PROTECT.8	additional	-	match	-
+UNWIND-PROTECT.10	additional	-	match	-
+UNWIND-PROTECT.11	verified	-	match	-
+VALUES-LIST.1	additional	-	match	-
+VALUES-LIST.2	additional	-	match	-
+VALUES-LIST.3	additional	-	match	-
+VALUES-LIST.4	additional	-	match	-
+VALUES.0	verified	-	match	-
+VALUES.1	verified	-	match	-
+VALUES.2	verified	-	match	-
+VALUES.3	verified	-	match	-
+VALUES.4	verified	-	match	-
+VALUES.10	verified	-	match	-
+VALUES.15	verified	-	match	-
+VALUES.19	verified	-	match	-
+VALUES.A	verified	-	match	-
+VALUES.ORDER.1	verified	-	match	-
+WHEN.1	verified	-	match	-
+WHEN.2	verified	-	match	-
+WHEN.3	verified	-	match	-
+WHEN.4	verified	-	match	-
+WHEN.5	verified	-	match	-
+WHEN.6	verified	-	match	-
+WHEN.7	verified	-	match	-
+CONS-OF-SYMBOLS	verified	-	match	-
+CONS-WITH-NIL	verified	-	match	-
+CONS-EQ-EQUAL	verified-with-helper	EQT,EQUALT	match	-
+CONS-EQUAL-LIST	verified-with-helper	EQUALT	match	-
+CONS.ORDER.1	verified	-	match	-
+CONSP-LIST	verified-with-helper	NOTNOT-MV	match	-
+CONSP-CONS	verified-with-helper	NOTNOT-MV	match	-
+CONSP-NIL	verified	-	match	-
+CONSP-EMPTY-LIST	verified	-	match	-
+CONSP-SINGLE-ELEMENT-LIST	verified-with-helper	NOTNOT-MV	match	-
+CONSP.ORDER.1	verified	-	match	-
+ATOM.ORDER.1	verified	-	match	-
+CONS.23	verified	-	match	-
+CONS.24	verified	-	match	-
+CONS.25	verified	-	match	-
+CONS.26	verified	-	match	-
+CONS.27	verified	-	match	-
+CONS.28	verified	-	match	-
+CONS.29	verified	-	match	-
+CONS.30	verified	-	match	-
+CONS.31	verified	-	match	-
+CONS.32	verified	-	match	-
+CONS.33	verified	-	match	-
+CONS.34	verified	-	match	-
+CONS.36	verified	-	match	-
+CONS.37	verified	-	match	-
+CAR.1	verified	-	match	-
+CAR-NIL	verified	-	match	-
+CAR.ORDER.1	verified	-	match	-
+CDR.1	verified	-	match	-
+CDR-NIL	verified	-	match	-
+CDR.ORDER.1	verified	-	match	-
+TREE-EQUAL.1	verified-with-helper	NOTNOT-MV	missing function	TREE-EQUAL
+TREE-EQUAL.2	verified	-	missing function	TREE-EQUAL
+TREE-EQUAL.3	verified-with-helper	NOTNOT-MV	missing function	TREE-EQUAL
+TREE-EQUAL.4	verified	-	missing function	TREE-EQUAL
+TREE-EQUAL.12	verified	-	missing function	TREE-EQUAL
+TREE-EQUAL.13	verified	-	missing function	TREE-EQUAL
+TREE-EQUAL.14	verified	-	missing function	TREE-EQUAL
+TREE-EQUAL.16	verified	-	missing function	TREE-EQUAL
+COPY-LIST.4	verified	-	match	-
+LIST.1	verified	-	match	-
+LIST.2	verified	-	match	-
+LIST.ORDER.1	verified	-	match	-
+LIST.ORDER.2	verified	-	match	-
+LIST.ORDER.3	verified	-	match	-
+LIST*.1	verified	-	match	-
+LIST*.2	verified	-	match	-
+LIST-LIST*.1	verified	-	match	-
+LIST*.3	verified	-	match	-
+LIST*.ORDER.1	verified	-	match	-
+LIST*.ORDER.2	verified	-	match	-
+LISTP-NIL	verified-with-helper	NOTNOT-MV	match	-
+LISTP-SYMBOL	verified	-	match	-
+LISTP-SINGLETON-LIST	verified-with-helper	NOTNOT-MV	match	-
+LISTP-LONGER-LIST	verified-with-helper	NOTNOT-MV	match	-
+LISTP.ORDER.1	verified	-	match	-
+PUSH.1	verified	-	match	-
+PUSH.2	verified	-	match	-
+PUSH.ORDER.3	verified	-	match	-
+POP.2	verified	-	match	-
+ENDP-NIL	verified-with-helper	NOTNOT-MV	missing function	ENDP
+ENDP-CONS	verified	-	missing function	ENDP
+ENDP-SINGLETON-LIST	verified	-	missing function	ENDP
+ENDP.ORDER.1	verified	-	missing function	ENDP
+APPEND.1	verified	-	match	-
+APPEND.2	verified	-	match	-
+APPEND.4	verified	-	match	-
+APPEND.5	verified	-	match	-
+APPEND.7	verified	-	match	-
+APPEND.ORDER.1	verified	-	match	-
+APPEND.ORDER.2	verified	-	match	-
+REST.1	verified	-	match	-
+REST.ORDER.1	verified	-	match	-
+=.ORDER.1	verified	-	match	-
+=.ORDER.2	additional	-	match	-
+/=.10	additional	-	match	-
+/=.ORDER.1	additional	NOTNOT	match	-
+/=.ORDER.2	additional	NOTNOT	match	-
+<.ORDER.1	additional	NOTNOT	match	-
+<.ORDER.2	additional	NOTNOT	match	-
+<=.ORDER.1	additional	NOTNOT	match	-
+<=.ORDER.2	additional	NOTNOT	match	-
+>.ORDER.1	additional	NOTNOT	match	-
+>.ORDER.2	additional	NOTNOT	match	-
+>=.ORDER.1	additional	NOTNOT	match	-
+>=.ORDER.2	additional	NOTNOT	match	-
+MAX.ORDER.1	additional	-	match	-
+MAX.ORDER.2	additional	-	match	-
+MIN.ORDER.1	additional	-	match	-
+MIN.ORDER.2	additional	-	match	-
+*.1	additional	-	match	-
+TIMES.ORDER.1	additional	-	match	-
+TIMES.ORDER.2	additional	-	match	-
+PLUS.1	verified	-	match	-
+PLUS.ORDER.1	verified	-	match	-
+PLUS.ORDER.2	verified	-	match	-
+/.1	additional	-	match	-
+/.2	additional	-	match	-
+GCD.1	additional	-	match	-
+GCD.ORDER.1	additional	-	match	-
+GCD.ORDER.2	additional	-	match	-
+GCD.ORDER.3	additional	-	match	-
+INCF.1	verified	-	match	-
+INCF.ORDER.4	verified	-	match	-
+DECF.1	verified	-	match	-
+DECF.ORDER.4	verified	-	match	-
+LCM.1	additional	-	match	-
+LCM.9	additional	-	match	-
+LCM.10	additional	-	match	-
+LCM.11	additional	-	match	-
+LCM.12	additional	-	match	-
+LCM.ORDER.1	additional	-	match	-
+LCM.ORDER.2	additional	-	match	-
+LCM.ORDER.3	additional	-	match	-
+ASH.ORDER.1	additional	-	match	-
+COPY-SEQ.1	verified	-	match	-
+COPY-SEQ.15	verified	-	match	-
+COPY-SEQ.ORDER.1	verified	-	match	-
+REVERSE-LIST.1	verified	-	match	-
+REVERSE-LIST.2	verified	-	match	-
+REVERSE-STRING.1	verified	-	match	-
+REVERSE-STRING.2	verified	-	match	-
+REVERSE.ORDER.1	verified	-	match	-
+LENGTH.LIST.1	verified	-	match	-
+LENGTH.LIST.2	verified	-	match	-
+LENGTH.STRING.1	verified	-	match	-
+LENGTH.STRING.2	verified	-	match	-
+LENGTH.STRING.3	verified	-	match	-
+LENGTH.STRING.4	verified	-	match	-
+SUBSEQ-LIST.1	verified	-	match	-
+SUBSEQ-LIST.2	verified	-	match	-
+SUBSEQ-LIST.3	verified	-	match	-
+SUBSEQ.ORDER.1	verified	-	match	-
+SUBSEQ.ORDER.2	verified	-	match	-
+CHAR.1	verified	-	match	-
+CHAR.2	verified	-	missing function	SET-CHAR
+CHAR.5	verified	-	missing function	MAKE-STRING
+CHAR.6	verified	-	missing function	MAKE-STRING
+CHAR.7	verified	-	missing function	MAKE-STRING
+CHAR.9	verified	-	missing function	MAKE-STRING
+CHAR.10	verified	-	missing function	MAKE-STRING
+CHAR.ORDER.1	verified	-	match	-
+CHAR.ORDER.2	verified	-	missing function	MAKE-STRING
+SCHAR.1	verified	-	match	-
+SCHAR.2	verified	-	missing function	SET-CHAR
+SCHAR.3	verified	-	missing function	MAKE-STRING
+SCHAR.4	verified	-	missing function	MAKE-STRING
+SCHAR.5	verified	-	missing function	MAKE-STRING
+SCHAR.6	verified	-	missing function	MAKE-STRING
+SCHAR.7	verified	-	missing function	MAKE-STRING
+SCHAR.ORDER.1	verified	-	match	-
+SCHAR.ORDER.2	verified	-	missing function	SET-CHAR
+STRING.4	verified	NOTNOT	match	-
+STRING.5	verified	NOTNOT	match	-
+STRING.26	verified	-	match	-
+SIMPLE-STRING-P.3	verified	-	missing function	SIMPLE-STRING-P
+SIMPLE-STRING-P.10	verified	NOTNOT	missing function	SIMPLE-STRING-P
+STRINGP.2	verified	NOTNOT	match	-
+STRINGP.6	verified	-	match	-
+STRINGP.7	verified	-	match	-
+STRINGP.15	verified	NOTNOT	match	-
+STRING-UPCASE.1	verified	-	missing function	STRING-UPCASE
+STRING-UPCASE.2	verified	-	missing function	STRING-UPCASE
+STRING-UPCASE.3	verified	-	missing function	STRING-UPCASE
+STRING-UPCASE.4	verified	-	missing function	STRING-UPCASE
+STRING-UPCASE.ORDER.1	verified	-	missing function	STRING-UPCASE
+STRING-UPCASE.ORDER.2	verified	-	missing function	STRING-UPCASE
+STRING-DOWNCASE.1	verified	-	missing function	STRING-DOWNCASE
+STRING-DOWNCASE.2	verified	-	missing function	STRING-DOWNCASE
+STRING-DOWNCASE.3	verified	-	missing function	STRING-DOWNCASE
+STRING-DOWNCASE.4	verified	-	missing function	STRING-DOWNCASE
+STRING-DOWNCASE.ORDER.1	verified	-	missing function	STRING-DOWNCASE
+STRING-DOWNCASE.ORDER.2	verified	-	missing function	STRING-DOWNCASE
+STRING-CAPITALIZE.1	verified	-	missing function	STRING-CAPITALIZE
+STRING-CAPITALIZE.2	verified	-	missing function	STRING-CAPITALIZE
+STRING-CAPITALIZE.3	verified	-	missing function	STRING-CAPITALIZE
+STRING-CAPITALIZE.4	verified	-	missing function	STRING-CAPITALIZE
+STRING-CAPITALIZE.5	verified	-	missing function	STRING-CAPITALIZE
+STRING-CAPITALIZE.ORDER.1	verified	-	missing function	STRING-CAPITALIZE
+STRING-CAPITALIZE.ORDER.2	verified	-	missing function	STRING-CAPITALIZE
+STRING=.1	verified	-	match	-
+STRING=.2	verified	-	match	-
+STRING=.3	verified	-	match	-
+STRING=.6	verified	-	missing function	SET-CHAR
+STRING=.ORDER.1	verified	-	match	-
+STRING=.ORDER.2	verified	-	execution error	wrong argument count for STRING=
+STRING=.ORDER.3	verified	-	execution error	wrong argument count for STRING=
+STRING<=.ORDER.1	verified	-	missing function	STRING<=
+STRING<=.ORDER.2	verified	-	missing function	STRING<=
+STRING<=.ORDER.3	verified	-	missing function	STRING<=
+STRING<.ORDER.1	verified	-	missing function	STRING<
+STRING<.ORDER.2	verified	-	missing function	STRING<
+STRING<.ORDER.3	verified	-	missing function	STRING<
+STRING/=.ORDER.1	verified	-	missing function	STRING/=
+STRING/=.ORDER.2	verified	-	missing function	STRING/=
+STRING/=.ORDER.3	verified	-	missing function	STRING/=
+STRING>=.ORDER.1	verified	-	missing function	STRING<=
+STRING>=.ORDER.2	verified	-	missing function	STRING>=
+STRING>=.ORDER.3	verified	-	missing function	STRING>=
+STRING>.ORDER.1	verified	-	missing function	STRING>
+STRING>.ORDER.2	verified	-	missing function	STRING>
+STRING>.ORDER.3	verified	-	missing function	STRING>
+STRING-EQUAL.ORDER.1	verified	-	missing function	STRING-EQUAL
+STRING-EQUAL.ORDER.2	verified	-	missing function	STRING-EQUAL
+STRING-EQUAL.ORDER.3	verified	-	missing function	STRING-EQUAL
+STRING-NOT-GREATERP.ORDER.1	verified	-	missing function	STRING-NOT-GREATERP
+STRING-NOT-GREATERP.ORDER.2	verified	-	missing function	STRING-NOT-GREATERP
+STRING-NOT-GREATERP.ORDER.3	verified	-	missing function	STRING-NOT-GREATERP
+STRING-LESSP.ORDER.1	verified	-	missing function	STRING-LESSP
+STRING-LESSP.ORDER.2	verified	-	missing function	STRING-LESSP
+STRING-LESSP.ORDER.3	verified	-	missing function	STRING-LESSP
+STRING-NOT-EQUAL.ORDER.1	verified	-	missing function	STRING-NOT-EQUAL
+STRING-NOT-EQUAL.ORDER.2	verified	-	missing function	STRING-NOT-EQUAL
+STRING-NOT-EQUAL.ORDER.3	verified	-	missing function	STRING-NOT-EQUAL
+STRING-NOT-LESSP.ORDER.1	verified	-	missing function	STRING-NOT-LESSP
+STRING-NOT-LESSP.ORDER.2	verified	-	missing function	STRING-NOT-LESSP
+STRING-NOT-LESSP.ORDER.3	verified	-	missing function	STRING-NOT-LESSP
+STRING-GREATERP.ORDER.1	verified	-	missing function	STRING-GREATERP
+STRING-GREATERP.ORDER.2	verified	-	missing function	STRING-GREATERP
+STRING-GREATERP.ORDER.3	verified	-	missing function	STRING-GREATERP
+MAKE-STRING.2	verified	-	missing function	MAKE-STRING
+MAKE-STRING.3	verified	-	missing function	MAKE-STRING
+MAKE-STRING.4	verified	-	missing function	MAKE-STRING
+MAKE-STRING.5	verified	-	missing function	MAKE-STRING
+MAKE-STRING.6	verified	-	missing function	MAKE-STRING
+MAKE-STRING.10	verified-with-helper	NOTNOT,EQLT,EQUALT	missing function	MAKE-STRING
+MAKE-STRING.KEYWORDS.7	verified	-	missing function	MAKE-STRING
+MAKE-STRING.ORDER.1	verified	-	missing function	MAKE-STRING
+MAKE-STRING.ORDER.2	verified	-	missing function	MAKE-STRING
+MAKE-STRING.ORDER.3	verified	-	missing function	MAKE-STRING
+CHARACTER.ORDER.1	verified	-	match	-
+CHARACTERP.ORDER.1	verified	-	match	-
+ALPHA-CHAR-P.ORDER.1	verified	-	missing function	ALPHA-CHAR-P
+ALPHANUMERICP.ORDER.1	verified	-	missing function	ALPHANUMERICP
+DIGIT-CHAR.ORDER.1	verified	-	missing function	DIGIT-CHAR
+DIGIT-CHAR.ORDER.2	verified	-	missing function	DIGIT-CHAR
+DIGIT-CHAR-P.ORDER.1	verified	-	missing function	DIGIT-CHAR-P
+DIGIT-CHAR-P.ORDER.2	verified	-	missing function	DIGIT-CHAR-P
+GRAPHIC-CHAR-P.ORDER.1	verified	-	missing function	GRAPHIC-CHAR-P
+STANDARD-CHAR-P.ORDER.1	verified	-	missing function	STANDARD-CHAR-P
+CHAR-UPCASE.ORDER.1	verified	-	missing function	CHAR-UPCASE
+CHAR-DOWNCASE.ORDER.1	verified	-	missing function	CHAR-DOWNCASE
+UPPER-CASE-P.ORDER.1	verified	-	missing function	UPPER-CASE-P
+LOWER-CASE-P.ORDER.1	verified	-	missing function	LOWER-CASE-P
+BOTH-CASE-P.ORDER.1	verified	-	missing function	BOTH-CASE-P
+CHAR-CODE.ORDER.1	verified	-	match	-
+CODE-CHAR.ORDER.1	verified	-	match	-
+CHAR-INT.ORDER.1	verified	-	missing function	CHAR-INT
+CHAR=.ORDER.1	verified	-	match	-
+CHAR=.ORDER.2	verified	-	match	-
+CHAR=.ORDER.3	verified	-	match	-
+CHAR/=.ORDER.1	verified	-	missing function	CHAR/=
+CHAR/=.ORDER.2	verified	-	missing function	CHAR/=
+CHAR/=.ORDER.3	verified	-	missing function	CHAR/=
+CHAR<=.ORDER.1	verified	-	missing function	CHAR<=
+CHAR<=.ORDER.2	verified	-	missing function	CHAR<=
+CHAR<=.ORDER.3	verified	-	missing function	CHAR<=
+CHAR<.ORDER.1	verified	-	missing function	CHAR<
+CHAR<.ORDER.2	verified	-	missing function	CHAR<
+CHAR<.ORDER.3	verified	-	missing function	CHAR<
+CHAR<.ORDER.4	verified	-	missing function	CHAR<
+CHAR>=.ORDER.1	verified	-	missing function	CHAR>=
+CHAR>=.ORDER.2	verified	-	missing function	CHAR>=
+CHAR>=.ORDER.3	verified	-	missing function	CHAR>=
+CHAR>=.ORDER.4	verified	-	missing function	CHAR>=
+CHAR>.ORDER.1	verified	-	missing function	CHAR>
+CHAR>.ORDER.2	verified	-	missing function	CHAR>
+CHAR>.ORDER.3	verified	-	missing function	CHAR>
+CHAR>.ORDER.4	verified	-	missing function	CHAR>
+CHAR-EQUAL.ORDER.1	verified	-	missing function	CHAR-EQUAL
+CHAR-EQUAL.ORDER.2	verified	-	missing function	CHAR-EQUAL
+CHAR-EQUAL.ORDER.3	verified	-	missing function	CHAR-EQUAL
+CHAR-EQUAL.ORDER.4	verified	-	missing function	CHAR-EQUAL
+CHAR-NOT-EQUAL.ORDER.1	verified	-	missing function	CHAR-NOT-EQUAL
+CHAR-NOT-EQUAL.ORDER.2	verified	-	missing function	CHAR-NOT-EQUAL
+CHAR-NOT-EQUAL.ORDER.3	verified	-	missing function	CHAR-NOT-EQUAL
+CHAR-NOT-EQUAL.ORDER.4	verified	-	missing function	CHAR-NOT-EQUAL
+CHAR-NOT-GREATERP.ORDER.1	verified	-	missing function	CHAR-NOT-GREATERP
+CHAR-NOT-GREATERP.ORDER.2	verified	-	missing function	CHAR-NOT-GREATERP
+CHAR-NOT-GREATERP.ORDER.3	verified	-	missing function	CHAR-NOT-GREATERP
+CHAR-NOT-GREATERP.ORDER.4	verified	-	missing function	CHAR-NOT-GREATERP
+CHAR-LESSP.ORDER.1	verified	-	missing function	CHAR-LESSP
+CHAR-LESSP.ORDER.2	verified	-	missing function	CHAR-LESSP
+CHAR-LESSP.ORDER.3	verified	-	missing function	CHAR-LESSP
+CHAR-LESSP.ORDER.4	verified	-	missing function	CHAR-LESSP
+CHAR-NOT-LESSP.ORDER.1	verified	-	missing function	CHAR-NOT-LESSP
+CHAR-NOT-LESSP.ORDER.2	verified	-	missing function	CHAR-NOT-LESSP
+CHAR-NOT-LESSP.ORDER.3	verified	-	missing function	CHAR-NOT-LESSP
+CHAR-NOT-LESSP.ORDER.4	verified	-	missing function	CHAR-NOT-LESSP
+CHAR-GREATERP.ORDER.1	verified	-	missing function	CHAR-GREATERP
+CHAR-GREATERP.ORDER.2	verified	-	missing function	CHAR-GREATERP
+CHAR-GREATERP.ORDER.3	verified	-	missing function	CHAR-GREATERP
+CHAR-GREATERP.ORDER.4	verified	-	missing function	CHAR-GREATERP
+MISC.246	verified	-	match	-
+MISC.271	verified	-	match	-

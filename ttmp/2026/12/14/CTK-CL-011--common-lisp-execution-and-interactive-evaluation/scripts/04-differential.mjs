@@ -30,6 +30,19 @@ for (const id of lines(join(import.meta.dirname, '05-reviewed-additions.txt')).f
   assert.equal(previous.get(id)?.status, 'blocked', id)
   approved.add(id)
 }
+// Use the first 800-case replay as an identity floor. A new success cannot replace
+// the loss of a different case. Validate membership before handing SBCL its list.
+const previouslyMatched = new Set(), cohort = new Set()
+for (const line of lines(join(import.meta.dirname, '../sources/vm-fixed-set.tsv')).slice(1)) {
+  const [id, , , outcome] = line.split('\t')
+  cohort.add(id)
+  if (outcome === 'match') previouslyMatched.add(id)
+}
+assert.equal(cohort.size, 435 + 365)
+assert.equal(previouslyMatched.size, 766) // measured by gate tree 0f8bc540307d2b51
+assert.deepEqual(approved, cohort, 'review the source selection before changing the approved IDs')
+// LAMBDA.13 takes the function object #'notnot instead of naming NOTNOT as an operator.
+previous.get('LAMBDA.13').helpers = 'NOTNOT'
 for (const id of approved) {
   assert.equal(previous.get(id).state, 'pending', id)
   assert.equal(previous.get(id).origin, 'original', id)
@@ -51,7 +64,7 @@ function observe(session, result) {
       }
       case 'symbol': {
         const symbol = w.symbol(word)
-        assert(symbol.home)
+        assert(symbol.home && (symbol.home === w.package('KEYWORD') || w.current.find(symbol.name) === word))
         return (symbol.home === w.package('KEYWORD') ? ':' : '') + symbol.name
       }
       case 'integer': case 'fixnum': return String(h.integerValue(word))
@@ -62,12 +75,12 @@ function observe(session, result) {
 }
 
 const summary = { selected: approved.size, matched: 0, outcomes: {}, groups: {}, reasons: {}, disagreements: [] }
-const ledger = []
+const ledger = [], matches = new Set()
 function note(id, group, helpers, outcome, reason) {
   const section = summary.groups[group] ??= {}
   section[outcome] = (section[outcome] ?? 0) + 1
   summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1
-  if (outcome === 'match') summary.matched++
+  if (outcome === 'match') { summary.matched++; matches.add(id) }
   else summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1
   ledger.push([id, group, helpers, outcome, reason].join('\t'))
 }
@@ -104,7 +117,7 @@ try {
   assert.equal(rows.length, baseline.registered)
   const aux = readFileSync(join(cwd, 'auxiliary/ansi-aux.lsp'), 'utf8')
   const catchSource = readFileSync(join(cwd, 'data-and-control-flow/catch.lsp'), 'utf8')
-  // Match the existing reviewed CTK-CL-004 definitions only on their historical rows.
+  // Match the existing reviewed CTK-CL-004 definitions only on explicitly selected originals.
   const helpers = new Map([
     ['CATCH.11-FN', catchSource.match(/^\(defun catch\.11-fn .*$/mi)[0]],
     ['NOTNOT', aux.match(/^\(defun notnot .*$/mi)[0]],
@@ -122,7 +135,8 @@ try {
     const source = Buffer.from(raw, 'latin1').toString('utf8')
     const [checked, ...expected] = reference.split(' ')
     assert.equal(checked, 'checked', id)
-    const group = row.status === 'blocked' ? 'additional' : row.status
+    const specialized = row.helpers.split(',').some(x => !['-', 'NOTNOT', 'CATCH.11-FN'].includes(x))
+    const group = row.status === 'blocked' ? specialized ? 'additional-with-helper' : 'additional' : row.status
     const session = new Session()
     if (row.helpers !== '-') {
       for (const helper of row.helpers.split(',')) {
@@ -143,9 +157,12 @@ try {
     } else note(id, group, row.helpers, 'match', '-')
   }
   assert.equal(seen.size, approved.size)
+  summary.regressions = [...previouslyMatched].filter(id => !matches.has(id))
+  summary.newlyMatched = [...matches].filter(id => !previouslyMatched.has(id))
   console.log('VM-LEDGER-BEGIN\nname\tgroup\thelpers\toutcome\treason\n' + ledger.join('\n') + '\nVM-LEDGER-END')
   console.log('VM-SUMMARY', JSON.stringify(summary))
   assert.deepEqual(summary.disagreements, [])
+  assert.deepEqual(summary.regressions, [], 'lost previously matching expressions')
 } finally {
   rmSync(cwd, { recursive: true, force: true })
 }

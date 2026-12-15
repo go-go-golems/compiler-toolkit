@@ -13,7 +13,7 @@ export default (g: GateConfig) => {
     cwd: '.', argv: [...NODE, ticket + '/scripts/04-differential.mjs', '{thirdParty}', coverage, register, history],
     report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
     workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid'],
-    inputs: { paths: [ticket + '/scripts/**', history, register, coverage + '/scripts/registry.lisp',
+    inputs: { paths: [ticket + '/scripts/**', ticket + '/sources/vm-fixed-set.tsv', history, register, coverage + '/scripts/registry.lisp',
       coverage + '/sources/ansi-registry.json'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, fetch: ['ctk-ansi-registry'], tiers: ALL,
   })

@@ -191,3 +191,23 @@ Examine `apps/common-lisp/test/reader.test.ts` for graph invariants, then read `
 ### Technical details
 
 The suite inherits the architecture, job size and timeout used by the older registry suite. It runs only on x64 with local Gate. No AArch64 or compiler conformance claim follows from these requests. The coordinator handles the final integrated checkpoint.
+
+## Step 4 — Publish reproducible evidence and hand off the ticket
+
+The reader and printer changes are committed in `2bc46c5` and `7a0ad4d`. I updated the implementation guide with the concrete budget, fixture measurements, typecheck and replay instructions.
+
+### Prompt Context
+
+The original request calls for a detailed report after each ticket. The coordinator owns the integrated checkpoint, reMarkable publication and Obsidian commit.
+
+### Evidence and commits
+
+The guide started at `1428a27`. The [application request](../sources/reader-final.txt), [confirmed registry replay](../sources/registry-confirm.txt), [summary](../sources/registry.json) and [negative test](../sources/planted.txt) cover the ticket scope. The final rerun reproduced the previous summary exactly. Summing the seven historical reader categories gives 6,781 accepted rows out of 7,429.
+
+### Noteworthy decisions or failures
+
+The replay deliberately distinguishes printed fallback text from verified source. A fabricated parse of the 231 unreadable fallback objects would invalidate the measurement. The grade of evidence is separate from the raw accepted count.
+
+### Remaining requirements and next action
+
+The coordinator will publish the vault article and evaluate the combined branch. Follow-on work requires native array and pathname representations, package loading, macro expansion and an independent object oracle.

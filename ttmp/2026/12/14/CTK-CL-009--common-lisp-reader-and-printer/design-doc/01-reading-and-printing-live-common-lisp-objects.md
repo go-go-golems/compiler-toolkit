@@ -13,8 +13,18 @@ RelatedFiles:
       Note: Existing whole-file reader
     - Path: repo://apps/common-lisp/src/resolve.ts
       Note: Existing resolver and literal handoff
+    - Path: repo://apps/common-lisp/src/world/printer.ts
+      Note: Iterative graph printer
+    - Path: repo://apps/common-lisp/src/world/reader.ts
+      Note: Live cursor, source evidence and graph construction
+    - Path: repo://apps/common-lisp/src/world/readtable.ts
+      Note: Trusted macro callbacks
+    - Path: repo://apps/common-lisp/test/reader.test.ts
+      Note: Stress and graph fixtures
     - Path: repo://apps/scheme/src/write.ts
       Note: Two-pass rendering precedent
+    - Path: repo://ttmp/2026/12/14/CTK-CL-009--common-lisp-reader-and-printer/scripts/02-replay.mjs
+      Note: Data-only registry replay
 ExternalSources: []
 Summary: Live object construction, programmable syntax, source evidence and readable graph printing.
 LastUpdated: 2026-12-14T23:21:00.004764363-05:00
@@ -28,7 +38,7 @@ WhenToUse: ""
 
 A Common Lisp loader reads an object, processes it and only then asks for the next object. On the first call it might receive a request to change the current package. On the second call a name such as `X` must resolve in that new package. A package stores symbol identities under names. Resolving the name in advance could bind a later definition to a different symbol.
 
-This guide designs the reader, programmable syntax and printer for the persistent world in CTK-CL-008. CTK-CL-010 consumes the result during compilation. Processing a package declaration is a loader operation. We can test the boundary today by setting the current package between two reads. In this guide, interfaces under `src/world` are the implementation contract agreed by the three tickets. References to the earlier compiler describe commit `6c90fb0`.
+This guide explains the reader, programmable syntax and printer for the persistent world in CTK-CL-008. CTK-CL-010 consumes the result during compilation. Processing a package declaration is a loader operation. We can test the boundary today by setting the current package between two reads. In this guide, interfaces under `src/world` describe the implementation through commit `7a0ad4d`. References to the earlier compiler describe commit `6c90fb0`.
 
 ### What a read produces
 
@@ -72,7 +82,7 @@ The input is a finite Unicode string containing zero or more forms in an existin
 
 - Whitespace, semicolon comments, nested block comments, strings with backslash quoting and character names.
 - Symbols with single-character and multiple-character escapes, package qualification, keywords and fresh uninterned names. Case modes are upcase, downcase, preserve and invert.
-- Proper and dotted lists, quote, function quote and nested backquote with comma, comma-at and comma-dot. Backquote yields explicit syntax for the expander.
+- Proper and dotted lists, quote, function quote and nested backquote with comma, comma-at and comma-dot. Backquote yields CTK::QUASIQUOTE and the corresponding CTK::UNQUOTE, CTK::UNQUOTE-SPLICING or CTK::UNQUOTE-NSPLICING marker for the expander.
 - Exact decimal integers, ratios, radix rational syntax, finite single and double floats and complex numbers. Short and long markers use the available single and double representations respectively.
 - Vectors, bit vectors, numeric length prefixes, object labels and circular references within one form.
 - Feature selection by keyword and by AND, OR and NOT expressions. A skipped form must be consumed without package lookup or label publication.
@@ -82,11 +92,17 @@ The printer accepts the corresponding world objects. Readable output targets the
 
 Source is a resource boundary. A short decimal prefix can request a vector much larger than the input and every nested macro call can consume host stack. Check numeric dispatch lengths **before** allocating padded vectors or strings. Reject unbounded expansion, malformed delimiters and excessive nesting at the reader. A host importing untrusted files must also bound the input before building the JavaScript string, use a fresh world to limit retained names and refrain from installing untrusted callbacks. The reader exposes no evaluator.
 
+The host implementation budgets a total of 8,192 implicit padding fields per form, or a smaller explicit heap word budget. This limits unrequested payload expansion to one 65,536-byte linear-memory page at eight bytes per word. A written element needs no padding budget. This limit bounds extra payload, excluding headers, host metadata and the ordinary cost of the written source.
+
+The host cursor uses recursive calls for nested forms and macros. The depth limit is 256 simultaneous object reads, including the outer read. The [boundary test](../sources/reader-cases.txt) exercised a chain of 255 callbacks plus a leaf in both Gate modes and observed an ordinary nesting refusal when adding one more callback. The largest delivered occurrence depth in the pinned replay was 33. The budget leaves room for parser work that does not appear in the final occurrence tree. It is a tested host policy, not a language limit or a guarantee for arbitrary host callbacks.
+
 ## The public contract
 
-The following TypeScript examples are proposed callers for the application entry point. The field names also define what the compiler can consume. The spelling of a symbol remains a world lookup. No string key substitutes for its identity.
+The following TypeScript examples use the application entry point. The field names also define what the compiler can consume. The spelling of a symbol remains a world lookup. No string key substitutes for its identity.
 
 ```ts
+import { World, printer, reader } from '@go-go-golems/ctk-common-lisp'
+
 const w = new World()
 const input = reader(w, '(x x) x', 'session.lisp')
 try {
@@ -140,7 +156,7 @@ The reader consumes @ at offset zero. Its callback calls `next()` at the sharpsi
 
 Inspection reads metadata and the optional documentation callback. It never runs macro functions. `next()` reads recursively with the enclosing labels and roots. Calling the top-level operation from a callback would reset the state of that form. The application uses `Documented` from `@go-go-golems/compiler-toolkit` for `doc` and `help`, as defined in `packages/toolkit/src/docs.ts`.
 
-| Owner and proposed file under `apps/common-lisp/src/world/` | Key API | Responsibility |
+| Owner and file under `apps/common-lisp/src/world/` | Key API | Responsibility |
 | --- | --- | --- |
 | `world.ts` | `current`, `readtable`, `package`, `intern`, `keyword`, `uninterned`, `symbol`, `cl` | Name lookup and identity |
 | `heap.ts` | `roots`, `scope`, `allocate`, `cons`, `set`, `get`, `kind`, `length` | Protected, stable runtime words |
@@ -261,6 +277,47 @@ npm run -s gate -- test --here --no-supersede --base 6c90fb0 \
 ```
 
 Failures in a sibling implementation can affect this shared request. Keep diagnostics with the exact command and rerun on the integrated tree. A local verdict provides evidence for the tested host and revision only.
+
+## What the implementation verified
+
+The [application request](../sources/reader-final.txt) passed on tree `57109e6f58c31931` with 163 tests in each mode and a successful typecheck. The [thirteen reader tests](../sources/reader-cases.txt) included collection before each allocation, explicit inspection of graph fields, macro extension and hostile length prefixes. A deliberately broken test callback returned encoded zero for the numeric dispatch. In [both modes](../sources/planted.txt) the assertion caught an actual word of 0 instead of 16, the encoded integer 8.
+
+The printer experiment counted definitions in the output. A simple alternative labels every pair. The comparison column counts reachable pairs in the fixture, so no second printer is required.
+
+| Object | Every pair labeled | Actual labels | Output characters |
+| --- | ---: | ---: | ---: |
+| `(A B C D)` | 4 | 0 | 9 |
+| `((A . #1=(B C)) #1#)` | 5 | 1 | 20 |
+| `#1=(A . #1#)` | 1 | 1 | 12 |
+
+The self loop requires a label with either approach. The first traversal costs a visited set and a walk of the reachable graph. No speed claim follows from this size experiment.
+
+### Replaying the pinned registry
+
+The [reader replay script](../scripts/02-replay.mjs) asks the CTK-CL-004 registration helper to load the pinned test registry with an empty list of approved body evaluations. Each row uses the matching source that earlier work validated, or the registered SBCL-printed form when original evidence was insufficient. The script reads exactly one form and requires end-of-input. It then prints the graph, reads again and compares both directions of the identity mapping. This catches merging distinct values as well as accidentally copying a shared value. Fresh symbols must be uninterned with the corresponding name. Numeric components are checked by representation and value. After the last read, the heap must reclaim all unretained objects.
+
+On [tree 56ce4fee41dd9086](../sources/registry-confirm.txt) the second read matched the first graph on all 21,181 accepted expressions out of 21,829 registered names. Of the 7,429 historical reader-related blockers, 6,781 now read successfully. The [machine-readable summary](../sources/registry.json) distinguishes evidence quality and gives a representative name for each refusal.
+
+| Input origin | Accepted | Pathname | Array | Unreadable representation | Missing package |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Verified literal source | 16,795 | 84 | 130 | 0 | 6 |
+| Generated or unlocated | 4,370 | 159 | 0 | 225 | 38 |
+| Unverified literal | 16 | 0 | 0 | 6 | 0 |
+
+The graph check can pass when the first reader misinterpreted the source and the printer reproduced that interpretation. This experiment measures acceptance and internal consistency only. The 231 refusals of `#<...` all came from fallback text. They are evidence that the fallback lacks a readable representation. Accepting that syntax as a fabricated object would conceal missing data.
+
+For a local replay, use an idle worktree without existing ticket links. The linked fetch definition checks the pinned archive. The local path below is the cache used for this run. SBCL, Node, tar and the workspace dependencies must be available.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001*/gate
+npm run -s gate -- unlink 76-test262.local.ts
+npm run -s gate -- link ttmp/2026/12/14/CTK-CL-009*/gate
+CTK_THIRD_PARTY=/tmp/_third_party npm run -s gate -- test --here --no-supersede --base 6c90fb0 --suites cl/reader
+npm run -s gate -- unlink 77-reader.local.ts
+npm run -s gate -- unlink 74-inventory.local.ts
+```
+
+The local job log under `~/.cache/ctk-gate/gated/local-jobs/` contains a line starting with `READER ` followed by the JSON summary. Keep only the aggregate results and test names in the ticket.
 
 ## Later
 

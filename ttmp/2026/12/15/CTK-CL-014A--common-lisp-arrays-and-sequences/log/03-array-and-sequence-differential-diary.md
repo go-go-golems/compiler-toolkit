@@ -8,12 +8,18 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md
+      Note: Qualification and follow-up
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/30-first-findings.txt
+      Note: Initial mismatches and setup failures
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/30-summary.txt
+      Note: Qualified result counts and controls
 ExternalSources: []
-Summary: "Qualification of registered array and sequence expressions in the persistent VM."
+Summary: Qualification of registered array and sequence expressions in the persistent VM.
 LastUpdated: 2026-12-15T12:33:55.396752704-05:00
-WhatFor: "Record source review, comparisons and failures during CTK-CL-014A."
-WhenToUse: "Read before replaying this ticket or extending the reviewed set."
+WhatFor: Record source review, comparisons and failures during CTK-CL-014A.
+WhenToUse: Read before replaying this ticket or extending the reviewed set.
 ---
 
 # Array and sequence differential diary
@@ -199,3 +205,58 @@ Inspect `sources/30-first-findings.txt`. It contains the full summary, one repre
 ### Technical details
 
 The local array observer queries `arrayInfo(h, word)` and `rowMajorRef(h, word, i)` directly on the borrowed result. No session operation is allowed to invalidate this result during inspection.
+
+## Step 4 — Expand the integer-vector set and qualify the complete ledger
+
+The 38 additional integer-vector tests all use the same macro. Its compile-time LOOP expressions build a type list independent of the test values. This made it possible to precompute precisely that list and validate it against the original macro on every run. All nested runtime loops, type checks and user expressions stayed intact.
+
+### Prompt Context
+
+**User prompt (verbatim)** Same continuing request as step 1.
+
+**Assistant interpretation** Extend practical coverage where the only missing facility is an independently verifiable constant computation.
+
+**Inferred user intent** Probe many actual array layouts and callback interactions while keeping the claims auditable.
+
+### What I did
+
+- Reviewed the 38 source bodies, the integer-vector constructor and its expansion. Added the ordered literal in `scripts/30-types.lisp` and a proof using SBCL MACROEXPAND-1 before starting the VM. Reclassified precisely 38 ledger entries. Recorded every original setup and expected packet.
+- Replayed `npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/ansi-sequences` in tmux with the two owned links. After success I removed both and notified the coordinator.
+- Extracted the complete tables using `sh ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/30-results.sh /home/manuel/.cache/ctk-gate/gated/local-jobs/78e40c-j2/log`. The postprocessor checked both chapter sizes and unique names.
+- Committed the shared VM observer, driver, fixtures and evidence as 4f49eb3. Added the reference report and related the evidence via docmgr.
+
+### Why
+
+The comparison checks the actual fixture's type choices. The VM still expands the user's macro and executes the runtime loops. The result offers additional evidence about specializations and displacement without claiming general LOOP support.
+
+### What worked
+
+The Gate request on tree `7214d80a929b70bf` passed in 24 seconds. The preflight assertion reported `TYPES 64 equal to archive expansion`. It produced 3,682 verified reference packets. The VM matched 1,031 array and 2,648 sequence packets, preserving every earlier observation in these chapters. Six wire controls, 26 independent push witnesses and the direct empty NIL-vector copy control also passed. `docmgr doctor --ticket CTK-CL-014A` reported “All checks passed”.
+
+### What didn't work
+
+The three exact #P forms from step 3 remain unresolved. For these identities the ledger records the full expected packet, the reader error and a null observed packet. The name set and error text are checked independently. No other mismatch survived the run. The reference timeout remains outside the differential denominator and its VM-only witness is reported separately.
+
+### What I learned
+
+There are 3,581 new matches and 98 earlier matches, yielding 5,756 distinct executed and matched names across these evidence tables. The addition count excludes every unsupported input and every separate control. The 38 specialized integer tests account for 19,456 requested configuration combinations. Some choose the same representation after element upgrading.
+
+### What was tricky to build
+
+The upstream implementation generates its constant type expression with an APPEND containing two LOOP expressions. The replacement preserves the surrounding quotation and each runtime DOLIST. The fixed archive digest and SBCL equality assertion protect against drift in either input. The original helper also narrows or widens incompatible types based on minimum and maximum elements, so physical layout counts cannot be inferred from the requested type count.
+
+### What warrants a second pair of eyes
+
+Inspect the type-list proof and the exact pathname diagnostics. Read the 26 push checks beside the original broad handlers. The earlier aggregate is a set union of matched observations on separate trees. The coordinator owns the combined replay after all app edits.
+
+### What should be done in the future
+
+Use CTK-CL-014C to retire the three pathname reader exceptions and later use full LOOP expansion with the same type-list proof. Revisit COPY-SEQ.19 in a separately bounded reference process before reclassification.
+
+### Code review instructions
+
+Read `reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md`, then inspect `sources/30-type-probe.txt`, `sources/30-summary.txt`, `sources/30-results.tsv` and `sources/30-outside.tsv`. The identity manifest and result tables account for all 4,643 names.
+
+### Technical details
+
+The final manifest digest is `ccaec09e858af173dbd13961f13bc141213c60850e188e463f23fb3c9ecad994`. Timing refers to the Gate request wall duration, including orchestration. No target benchmark is inferred.

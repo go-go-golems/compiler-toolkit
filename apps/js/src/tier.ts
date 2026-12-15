@@ -63,7 +63,12 @@ interface Wasm {
 
 /** an engine for a lowered program */
 export function engineFor(program: Pick<CompiledProgram, 'ir' | 'module' | 'names' | 'runtime'>, name: EngineName): Engine {
-  const sig = (fn: string) => program.runtime.sig(fn) as { params: MidType[]; results: MidType[] };
+  const boundaryType = (t: MidType) => t === 'i32' || t === 'f64';
+  const sig = (fn: string) => {
+    const { params, results } = program.runtime.sig(fn);
+    if (!params.every(boundaryType) || !results.every(boundaryType)) throw Error('invalid number boundary for ' + fn);
+    return { params, results };
+  };
   if (name === 'wasm') {
     const W = (globalThis as unknown as { WebAssembly: Wasm }).WebAssembly;
     const exports = new W.Instance(new W.Module(encode(emitModule(program.module, program.ir.clone()).module))).exports;

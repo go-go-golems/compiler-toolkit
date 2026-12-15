@@ -14,17 +14,24 @@ An instance retains its globals, memory and tables between calls. A second insta
 
 ## Calling a compiled export
 
-The [Elixir](../../apps/elixir/README.md) and JavaScript frontends share a persistent native host. The Linux x86-64 or AArch64 process keeps memory and globals between calls. The host accepts i32 and f64 arguments and results. Supply the matching signature. Close the instance after the last call.
+The [Elixir](../../apps/elixir/README.md), JavaScript and [Common Lisp](../../apps/common-lisp/README.md) frontends share a persistent native host. The Linux x86-64 or AArch64 process keeps memory and globals between calls. Supply the exported function's parameter and result types and close the instance after the last call.
 
 ```ts
 import { nativeInstance } from '@go-go-golems/ctk-run/instance';
 const native = nativeInstance(program);
 try {
   const [value] = native.invoke('twice', [21], { params: ['i32'], results: ['i32'] });
+  // A module exporting a mixed result can preserve every bit of a signed word.
+  const packet: [number, bigint] = native.invoke('countAndWord', [(1n << 53n) + 1n],
+    { params: ['i64'], results: ['i32', 'i64'] });
 } finally {
   native.close();
 }
 ```
+
+`NativeInstance.invoke` maps each i64 to a signed `bigint` in the range −2⁶³ through 2⁶³−1. The other scalar types use `number`. An i32 result is signed, an f32 argument rounds to single precision and an f64 uses double precision. A literal signature infers the argument and result tuples. A dynamic signature from `funcTypes(program.module)[exportIndex]` produces a `(number | bigint)[]` packet.
+
+The runner checks the signature against the compiled function and verifies the reply count before decoding. The current host accepts at most 510 scalar arguments, 512 scalar results and a 2,047-byte UTF-8 export name. These bounds follow from the parser and slot array in [host.c](src/native/host.c). A compiled trap raises `NativeTrap`. Closing an instance releases its pipes and private work directory. Calling `close()` again is safe.
 
 Use `instantiateWeb(bytes, imports)` from `@go-go-golems/ctk-run/web` to create a WebAssembly instance with the host engine. Imports default to an empty object. Use `runWebAssembly` for complete WASI commands.
 

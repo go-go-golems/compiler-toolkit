@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
-import type { MidIR, MidType, WasmModule } from '@go-go-golems/ctk-mid';
+import { f32, f32bits, f64, f64bits, funcTypes } from '@go-go-golems/ctk-mid';
+import type { MidIR, MidType, NumType, WasmModule } from '@go-go-golems/ctk-mid';
 import { buildHost, buildRuntime, compileToSo, hostTarget } from './build.ts';
 
 /** a native trap: the host's message, and the reason compiled code recorded in its global `abort` (0: none) */
@@ -28,25 +29,42 @@ export class NativeTrap extends Error {
   }
 }
 
+type Scalar<T> = T extends 'i64' ? bigint : T extends NumType ? number : never;
+type Packet<T extends readonly MidType[]> = { -readonly [K in keyof T]: Scalar<T[K]> };
+
 export interface NativeInstance {
-  /** call an exported function with machine values (an i32 as a number, an f64 as a double; i64s do not cross): its
-   * results, or a NativeTrap */
-  invoke(name: string, args: number[], sig: { params: readonly MidType[]; results: readonly MidType[] }): number[];
+  /** Call an exported scalar function. i64 words are signed bigints; i32, f32 and f64 use numbers. */
+  invoke<const P extends readonly MidType[], const R extends readonly MidType[]>(
+    name: string, args: Readonly<Packet<P>>, sig: { params: P; results: R },
+  ): Packet<R>;
   /** end the host process */
   close(): void;
 }
 
 const hex = (s: string) => `x${Buffer.from(s).toString('hex')}`;
-const bitsOf = (x: number): bigint => {
-  const dv = new DataView(new ArrayBuffer(8));
-  dv.setFloat64(0, x, true);
-  return dv.getBigUint64(0, true);
-};
-const doubleOf = (bits: bigint): number => {
-  const dv = new DataView(new ArrayBuffer(8));
-  dv.setBigUint64(0, BigInt.asUintN(64, bits), true);
-  return dv.getFloat64(0, true);
-};
+const scalar = (t: MidType): t is NumType => t === 'i32' || t === 'i64' || t === 'f32' || t === 'f64';
+
+function encode(type: NumType, value: number | bigint): string {
+  if (type === 'i64') {
+    if (typeof value !== 'bigint' || BigInt.asIntN(64, value) !== value) throw Error('expected a signed i64 bigint');
+    return BigInt.asUintN(64, value).toString(16);
+  }
+  if (typeof value !== 'number') throw Error('expected a number for ' + type);
+  switch (type) {
+    case 'i32': return BigInt.asUintN(32, BigInt(value)).toString(16);
+    case 'f32': return f32bits(Math.fround(value)).toString(16);
+    case 'f64': return f64bits(value).toString(16);
+  }
+}
+
+function decode(type: NumType, bits: bigint): number | bigint {
+  switch (type) {
+    case 'i32': return Number(BigInt.asIntN(32, bits));
+    case 'i64': return BigInt.asIntN(64, bits);
+    case 'f32': return f32(Number(BigInt.asUintN(32, bits)));
+    case 'f64': return f64(bits);
+  }
+}
 
 /** whether native code cannot run here, and why (false when it can) */
 export const NO_NATIVE: string | false =
@@ -59,21 +77,14 @@ export const NATIVE_DIR = join(tmpdir(), `ctk-run-native-${createHash('sha256').
 /** Build a module as a shared object (the runtime and the host are built in `dir` once) and instantiate it in a host
  * process. */
 export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> }, dir: string = NATIVE_DIR): NativeInstance {
+  const types = funcTypes(mod.module);
+  const exports = new Map(mod.module.exports.filter(e => e.kind === 'func').map(e => [e.name, types[e.index]]));
   mkdirSync(dir, { recursive: true });
   buildRuntime(dir);
   const host = buildHost(dir);
   const work = mkdtempSync(join(tmpdir(), 'ctk-run-host-'));
   const so = join(work, 'program.so');
-  compileToSo({ module: mod.module, ir: mod.ir.clone() }, so, dir, { target: hostTarget() });
-  const req = join(work, 'req');
-  const resp = join(work, 'resp');
-  const made = spawnSync('mkfifo', [req, resp], { encoding: 'utf8' });
-  if (made.status !== 0) throw new Error(`mkfifo: ${made.stderr}`);
-  // the shell opens the request pipe, then the answer pipe; each open waits until this process opens the other end
-  const child = spawn('sh', ['-c', 'exec "$0" < "$1" > "$2"', host, req, resp], { stdio: 'ignore' });
-  child.unref();
-  const out = openSync(req, 'w');
-  const inp = openSync(resp, 'r');
+  let out = -1, inp = -1;
   let pending = '';
   const buf = Buffer.alloc(1 << 16);
   const ask = (line: string): string => {
@@ -93,35 +104,58 @@ export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> },
   let open = true;
   const instance: NativeInstance = {
     invoke(name, args, sig) {
-      const values = args.map((a, k) => (sig.params[k] === 'f64' ? bitsOf(a) : BigInt.asUintN(64, BigInt(a))).toString(16));
-      const answer = ask(`invoke 0 ${hex(name)} ${values.join(' ')}`);
+      if (!open) throw Error('native instance is closed');
+      const actual = exports.get(name);
+      if (!actual) throw Error('no exported function ' + name);
+      if (args.length !== actual.params.length || sig.params.length !== actual.params.length)
+        throw Error('wrong argument count for ' + name);
+      if (sig.results.length !== actual.results.length) throw Error('wrong result count for ' + name);
+      const { params, results } = actual;
+      if (!params.every(scalar) || !results.every(scalar)) throw Error('expected scalar types for ' + name);
+      if (params.some((type, i) => type !== sig.params[i]) || results.some((type, i) => type !== sig.results[i]))
+        throw Error('wrong native signature for ' + name);
+      // host.c reads %4095s, accepts scalar arguments while k < 510 and returns into slots[512].
+      const field = hex(name);
+      if (field.length > 4095 || args.length > 510 || sig.results.length > 512)
+        throw Error('native host capacity exceeded for ' + name);
+      const values = args.map((a, k) => encode(params[k], a));
+      const answer = ask(`invoke 0 ${field} ${values.join(' ')}`);
       const ok = /^ok((?: [0-9a-f]+)*)$/.exec(answer);
       if (!ok) {
         const reason = /^ok ([0-9a-f]+)$/.exec(ask(`get 0 ${hex('abort')}`));
         throw new NativeTrap(answer.replace(/^trap \d+ /, ''), reason ? Number(BigInt.asIntN(32, BigInt(`0x${reason[1]}`))) : 0);
       }
-      return ok[1]
-        .trim()
-        .split(' ')
-        .filter(Boolean)
-        .map((h, k) => (sig.results[k] === 'f64' ? doubleOf(BigInt(`0x${h}`)) : Number(BigInt.asIntN(32, BigInt(`0x${h}`)))));
+      const words = ok[1] ? ok[1].slice(1).split(' ') : [];
+      if (words.length !== sig.results.length) throw Error('wrong native reply length for ' + name);
+      return words.map((word, i) => decode(results[i], BigInt('0x' + word))) as Packet<typeof sig.results>;
     },
     close() {
       if (!open) return;
       open = false;
       OPEN.delete(instance);
-      closeSync(out);
-      closeSync(inp);
+      if (out >= 0) closeSync(out);
+      if (inp >= 0) closeSync(inp);
       rmSync(work, { recursive: true, force: true });
     },
   };
-  OPEN.add(instance);
-  const loaded = ask(`instantiate 0 ${so}`);
-  if (loaded !== 'ok') {
+  try {
+    compileToSo({ module: mod.module, ir: mod.ir.clone() }, so, dir, { target: hostTarget() });
+    const req = join(work, 'req');
+    const resp = join(work, 'resp');
+    const made = spawnSync('mkfifo', [req, resp], { encoding: 'utf8' });
+    if (made.status !== 0) throw new Error(`mkfifo: ${made.stderr}`);
+    // Both opens block until the shell opens the same pipes in the same order.
+    spawn('sh', ['-c', 'exec "$0" < "$1" > "$2"', host, req, resp], { stdio: 'ignore' }).unref();
+    out = openSync(req, 'w');
+    inp = openSync(resp, 'r');
+    const loaded = ask(`instantiate 0 ${so}`);
+    if (loaded !== 'ok') throw new Error(`the host did not load the module: ${loaded}`);
+    OPEN.add(instance);
+    return instance;
+  } catch (error) {
     instance.close();
-    throw new Error(`the host did not load the module: ${loaded}`);
+    throw error;
   }
-  return instance;
 }
 
 /** the instances not closed yet: closed when the process exits, so that their hosts end and their files go */

@@ -3,13 +3,18 @@ import { execFileSync } from 'node:child_process';
 
 const program = `(defpackage "MEASURES" (:use "COMMON-LISP") (:export "LOOKUP"))
 (in-package "MEASURES")
+(deftype positive-sample () '(integer 1 *))
 (defun lookup ()
   (let ((tab (make-hash-table :test 'equalp)))
     (setf (gethash (list 'sample 1) tab) nil)
     (multiple-value-bind (v present)
         (gethash (list 'sample 1.0d0) tab :missing)
       (values v present (typep tab 'hash-table)
-              (eq 'sample (intern "SAMPLE"))))))`;
+              (eq 'sample (intern "SAMPLE"))))))
+(defun qualifies (n)
+  (let ((types (make-hash-table)))
+    (setf (gethash 'sample types) 'positive-sample)
+    (typep n (gethash 'sample types))))`;
 const forms = [
   '(measures:lookup)',
   '(let ((*package* (find-package "MEASURES"))) (measures:lookup))',
@@ -47,6 +52,18 @@ const constants = [
 ];
 forms.push(...constants);
 expected.push('(T :PRESERVE T :UPCASE)', '(T T 17 T)', '(T T T)');
+forms.push(
+  '(values (measures::qualifies 0) (measures::qualifies 1))',
+  '(let ((x 5)) (values (prog ((x 7) (y x)) (return y)) (prog* ((x 7) (y x)) (return y))))',
+  '(prog ((counter 0)) again (incf counter) (when (< counter 3) (go again)) (return (values counter :done)))',
+  "(let ((a (list 2 4 6)) (b (list 1 4))) (values (subsetp b a) (sort (copy-list (union a b)) #'<) (intersection a b)" +
+    " (sort (copy-list (set-difference a b)) #'<) (sort (copy-list (set-exclusive-or a b)) #'<)))",
+  "(sort (set-exclusive-or (list 2 6) (list 1 4) :test #'<) #'<)",
+  "(let* ((a (cons 1 2)) (b (cons 3 4)) (items (list a b)))" +
+    " (values (eq (member 3 items :key #'car) (cdr items)) (eq a (rassoc 2 items))" +
+    " (eq b (assoc-if #'oddp (list nil b))) (eq items (adjoin '(1) items :key #'car))))",
+);
+expected.push('(NIL T)', '(5 7)', '(3 :DONE)', '(NIL (1 2 4 6) (4) (2 6) (1 2 6))', '((1 6))', '(T T T T)');
 const ref = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
   encoding: 'utf8', input: '(setq *print-pretty* nil)\n' + program + '\n(in-package "COMMON-LISP-USER")\n(defconstant test-constant-1 17)\n' +
     forms.map(form => '(format t "~s~%" (multiple-value-list ' + form + '))').join('\n')

@@ -326,6 +326,52 @@ Measure a second strategy on real keys. Compare starting with the chosen default
 
 For integration, run a request with the earlier CL-011 through CL-014A suites and this ticket's probes. Follow it with `checkpoint --base df8f90a` on the configured Gate hosts. During active implementation use `test --base df8f90a` with the current ticket's suites. Record the exact commands, measured tree and verdict in the diary. Tests of one representation in isolation cannot detect a broken dependency between the type expander, package visibility and a table key.
 
+## What the package originals require of the library
+
+The first usable differential run exposed missing operations outside chapter 11. Nine of the eleven outstanding package bodies call operations on sets of symbols or restarts. Two contain RETURN in PROG. Handling these forms in a test helper would bypass the same execution paths users need in their own programs. Move this portion of CL-014D forward.
+
+### Binding and transfer
+
+For a well-formed variable list, leading declarations and tagged statements, use the existing [PROG semantics](https://www.lispworks.com/documentation/HyperSpec/Body/m_prog_.htm). A block named NIL encloses the *initializers* as well as the statements. LET evaluates initializers in the outside environment while LET* exposes each new binding to later initializers. Extract declarations before constructing the TAGBODY so a SPECIAL declaration affects the binding introduced by LET. A fall-through returns NIL. A RETURN transfers the complete result packet.
+
+```text
+expand(PROG or PROG*, bindings, statements):
+    declarations, remainder = splitBody(statements, allowDocString = false)
+    bind = LET for PROG, otherwise LET*
+    return BLOCK(NIL, bind(bindings, declarations..., TAGBODY(remainder...)))
+```
+
+Add this rule in `world/expand.ts` beside DOLIST. A bytecode operation could combine these instructions. It would repeat the scope checks already present in the resolver and add no new semantics.
+
+### A shared selection operation
+
+Use proper finite lists, association lists of pairs or NIL, Lisp function designators and the ordinary sequence keyword rules. The leftmost occurrence of a keyword supplies its value. Keep the existing default EQL and the existing rejection of TEST supplied together with TEST-NOT. [MEMBER](https://www.lispworks.com/documentation/HyperSpec/Body/f_mem_m.htm) projects each element and returns the original tail. [ASSOC](https://www.lispworks.com/documentation/HyperSpec/Body/f_assocc.htm) and [RASSOC](https://www.lispworks.com/documentation/HyperSpec/Body/f_rassoc.htm) skip NIL entries. They project the car or cdr respectively and return the original pair. Only [ADJOIN](https://www.lispworks.com/documentation/HyperSpec/Body/f_adjoin.htm) in this single-item group projects the query item as well. A match returns the original list. Otherwise cons the original item onto that list. Preserve both kinds of identity through allocation and nonlocal transfer.
+
+Move sequence projection and comparison into a shared module consumed by the list and sequence installers. Preserve the low-level `primitives(world)` use without a machine for the default predicate. When a Lisp function is supplied, use the active machine. The simpler alternative of separate comparisons in each primitive had already produced different keyword handling in ADJOIN. The current sequence implementation protects the first projected key when the second may allocate. Reuse that protection.
+
+For [SUBSETP](https://www.lispworks.com/documentation/HyperSpec/Body/f_subset.htm), [INTERSECTION](https://www.lispworks.com/documentation/HyperSpec/Body/f_isec_.htm), [UNION](https://www.lispworks.com/documentation/HyperSpec/Body/f_unionc.htm), [SET-DIFFERENCE](https://www.lispworks.com/documentation/HyperSpec/Body/f_set_di.htm) and [SET-EXCLUSIVE-OR](https://www.lispworks.com/documentation/HyperSpec/Body/f_set_ex.htm), compare pairs with the first list's projected element first. An asymmetric test such as < exposes any reversal. A hash table cannot implement that general test. A nested scan suffices and can stop at the first match for each left element except where right-side matches must also be tracked. For exclusive-or record the indices of all matching right elements in the same traversal. The N variants permit mutation. Reuse this implementation because none of the specified results requires destructive sharing.
+
+```text
+                    query projects?    returned object
+member                    no           original tail
+assoc / rassoc            no           original pair
+adjoin                    yes          original or extended list
+subsetp                   yes          boolean
+difference / union        yes          left misses / left misses + right
+intersection              yes          left hits
+exclusive-or              yes          misses from both sides
+```
+
+First compare small Lisp probes on SBCL. Then run the same calls against both VM loading paths with collection on allocation. In sets with unspecified output order compare sorted copies of numeric results. Check identity with EQ separately, including shared list tails. Run the original package forms without altering their bodies.
+
+The first SBCL probe sorted a union directly and then reused the input lists. With (2 4 6) and (1 4) the next INTERSECTION returned (6 4 2). The sorted list had shared storage with an input. With COPY-LIST before destructive sorting the intersection was (4) as intended. The independent test for the directional exclusive-or of (2 6) and (1 4) under < gave (1 6) after sorting. The parallel and sequential initializers returned 5 and 7 respectively. This is also an example of using an observed discrepancy to correct the experiment before changing the implementation.
+
+### What a match means here
+
+The archive contains 2,429 registrations in these four chapters. A name check alone cannot prove its environment is available. The TAC-3 tests require the preceding class definitions even when a particular false subtype judgement happens to match. Leave the entire family in the CLOS ledger until the classes can be installed. Eight of those seventeen names would otherwise earn credit accidentally.
+
+A failed reference is independent of a VM result. The registration program now reports the upstream expected values with the exception text in review mode. Only identities explicitly examined in the ticket may use that route, and they remain outside the SBCL intersection. Test exposed properties in the symbol checker with both a fresh indicator and two standard-package indicators to show the checker can fail. This control guards every name tested through that helper.
+
 ## Later
 
 - CTK-CL-014C supplies stream and pathname classifiers, extends structural pathname equality and connects Lisp reader callbacks to streams.

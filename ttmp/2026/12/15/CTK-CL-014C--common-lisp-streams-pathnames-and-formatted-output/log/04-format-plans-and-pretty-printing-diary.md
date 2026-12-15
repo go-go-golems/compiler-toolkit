@@ -132,3 +132,59 @@ Start at `format-plan.ts::formatCompiler` and `format-numbers.ts::realField`, th
 ### Technical details
 
 For `~,2F` the implementation computes the quotient and remainder of the magnitude times 100 divided by its exact denominator. Twice the remainder determines direction and ties select the even candidate. See [CLHS fixed fields](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm), [exponential fields](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) and [general fields](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccc.htm).
+
+## Step 3 — Connect dynamic controls, printers, formatting and layout
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Execute the structured plan in an active machine, with nonlocal control transfers and the shared destination stream.
+
+**Inferred user intent** Give FORMAT, printer callbacks, debugging and ordinary stream writes one ownership model.
+
+**Commits** `18e37cd` added numeric formatting. `26db2a4` replaced the previous Output dispatcher and added the renderer, logical blocks and printer tests.
+
+### What I did
+
+Added `format.ts` with argument cursors, clause and iteration execution, named functions, dynamic parameters and nested control strings. Registered FORMATTER using a captured token traced by the heap. Its plan belongs to the closure's lifetime. Updated Printer for iterative streaming, dynamic symbol and radix rules, level and length control and pathname recognition. Replaced Output's stream implementations with calls to the coordinator's Streams. Added `pretty.ts` and `pretty-layout.ts` for logical block scope, local PPRINT-POP calls, dispatch table ownership, delayed measurement, line limits and indentation.
+
+### Why
+
+FORMAT and pretty layout share effects. For example, a callback can write through ordinary PRINC, explicitly force collection and then throw to its caller. A reverse traversal of events can measure text already written by the callback. Reinvoking the callback to measure it could write twice, signal a second condition or consume more arguments.
+
+### What worked
+
+`npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/format` passed on `00cd210dc90ddcee`, job `2394f5-j2`. Nine tests passed, including fresh-world compiled FORMATTER use, nonlocal exit from a control function, Unicode strings with fill pointers, nested iteration, dynamic dispatch priorities and graph labels. Thirty-one of 32 reference strings matched exactly. The character literal 🌍 appears in the VM as a single character. SBCL uses EARTH_GLOBE_EUROPE-AFRICA. The check admits just that explicit spelling difference on the named callback case, with the actual outputs retained separately.
+
+### What didn't work
+
+All requests used the same command above.
+
+- `26150f5ef8179ed3`, `44818b-j2`, reported `<string>:1: unbound function WITH-OUTPUT-TO-STRING` while that stream macro was in progress. The first comparison also exposed the Unicode spelling difference. The final check uses the installed macro.
+- `2b1df6040819ba5f`, `0011f5-j2`, reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal` because the test expected `(# d ...)`. Under print base 16 the D symbol needs escaping, giving `(# |D| ...)`.
+- `103ef4980bd67b2d`, `728f2d-j2`, and the following `bd336e-j2` both retained a doubled quote in the test form. It returned `(quote #1=(x . #1#))`. The attempted sed substitution `sed -i '80s/\.replace.*/),/),/' apps/common-lisp/test/format.test.ts` reported `sed: -e expression #1, char 20: unknown option to `s'`. I removed the redundant string replacement in a patch and reran.
+
+### What I learned
+
+A named function with dynamic parameters must see the real destination and the current cursor after parameter consumption. The probe records its stream identity, parameter values and call count under justification. The code that appends to a fill-pointer string must release the temporary stream without closing the caller's destination.
+
+### What was tricky to build
+
+A logical block needs two distinct actions on exhaustion. Its local macro can end the body normally. A nonlocal transfer from elsewhere must propagate unchanged. The implementation uses Machine.withEscape for the first case and relies on the existing control machine for the second. The pretty dispatch table traces each type, function and priority. Dispatch protects a snapshot if a SATISFIES predicate edits the table during lookup.
+
+### What warrants a second pair of eyes
+
+Check custom printer recursion, partial output around an exit, graph labels across logical blocks and width choices for omitted floating parameters.
+
+### What should be done in the future
+
+Audit nested printing and graph ownership. Review the integrated typecheck and archive evidence with the coordinator.
+
+### Code review instructions
+
+Start at `Output.write` and `Formatter.run`. Follow `Pretty.collect` and `LayoutTape.render`, then check the stress assertions in `test/format.test.ts`. See `sources/30-engine-fixed.txt` for the actual gate output.
+
+### Technical details
+
+[Logical block notation](https://www.lispworks.com/documentation/HyperSpec/Body/22_ceb.htm) uses a closing colon to select logical blocks. [Justification](https://www.lispworks.com/documentation/HyperSpec/Body/22_cfb.htm) applies to the ordinary closing delimiter. Both constructs preserve nested clauses in the plan.

@@ -40,13 +40,47 @@ session.close();
 
 A graph describes one live form and its current declarations. Inspection does not install
 definitions. Keep the reader open while using occurrences or compiler artifacts that refer
-to heap literals. The session holds the last result until its next evaluation. Use
+to heap literals. A session holds its result until the next evaluation, compilation or load. Use
 `session.world.retain(word)` for values needed longer. Run trusted code only.
 
 - [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
-- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, general macro expansion, conditions, CLOS and system loading remain open.
-- The [execution ledger](../../ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-fixed-set.tsv) records 766 matches among **800 selected** original expressions, including 34 matches with specialized helpers. Another 34 were unsupported. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, conditions, CLOS and system loading remain open.
+- The [execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+
+## Macros and in-memory file compilation
+
+Use a live session when the source can run macro functions. `Session.compile`
+processes top-level forms in order. It saves verified Core and a graph of
+relocatable literals in a `CompiledFile`. Loading the same file into two new
+worlds creates independent objects and runs the load-time forms in each world.
+The reader must be able to resolve the packages it encounters. File compilation
+can run trusted Lisp with side effects. Use separate sessions for independent
+compile-time definitions.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { printer, Session } from '@go-go-golems/ctk-common-lisp';
+
+const source = readFileSync('apps/common-lisp/examples/macro-counter.lisp', 'utf8');
+const compiler = new Session().observe(event => console.log(event.operator, event.start));
+const target = new Session();
+try {
+  const file = compiler.compile(source, 'counter.lisp');
+  console.log(file.describe());
+  const output = printer(target.world);
+  console.log(target.load(file).map(word => output.print(word))); // ['11', '16']
+  console.log(target.evaluate('(funcall *counter*)').map(word => output.print(word))); // ['17']
+} finally {
+  compiler.close();
+  target.close();
+}
+```
+
+- Follow [the example](examples/macro-counter.lisp) into [expansion](src/world/expand.ts), [destructuring](src/world/pattern.ts), [place expansion](src/world/places.ts), [top-level processing](src/world/session.ts) and [relocation](src/world/unit.ts).
+- `Session.observe(fn)` sees the operator, kind, before and after text, filename and source offsets for each accepted expansion. `Session.observe()` disables the observer. A graph description and `file.describe()` are passive.
+- `bytecodeCompiler(world, form)` is the lower-level graph for ordinary Core constructs and bootstrap syntax. It cannot call user-defined macros without the session's expansion environment. A backend can extend either graph. Its `FormStages` contract requires `core` and `bytecode`.
+- `CompiledFile` is a trusted in-process artifact. The compiler process can release its session after construction. There is no on-disk interchange format yet. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
 
 ## Selecting a second backend
 

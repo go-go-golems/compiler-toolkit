@@ -3,11 +3,17 @@ import type { World } from './world.ts';
 import type { Word } from './heap.ts';
 import type { Occurrence as Form } from './reader.ts';
 import type { Binding, Context, CoreProgram, Expr, Init, Lambda, Params } from './core.ts';
+import { Expansion } from './expand.ts';
+import type { ExpansionContext } from './expand.ts';
+import { Environment, declarations, situations } from './environment.ts';
+import type { Declarations } from './environment.ts';
+import { functionName, occurrence, Syntax } from './syntax.ts';
 import { analyze } from './analyze.ts';
 
 type Forms = readonly Form[];
 type Scope = {
   owner: number;
+  env: Environment;
   vars: Map<Word, number | undefined>;
   functions: Map<Word, number>;
   blocks: Map<Word, number>;
@@ -24,7 +30,8 @@ function params(): Params {
 
 // Every occurrence carries a heap value as well as a source range. Only syntax
 // traversal needs the children. In particular, never descend into quoted data.
-function resolve(world: World, syntax: Form): CoreProgram {
+function resolve(world: World, syntax: Form, { expansion, env, examined }: ExpansionContext): CoreProgram {
+  const builder = expansion.syntax;
   const { heap, nil } = world;
   const bindings: Binding[] = [];
   const lambdas: Lambda[] = [];
@@ -71,10 +78,11 @@ function resolve(world: World, syntax: Form): CoreProgram {
     const special = specials.has(name) || world.symbol(name).special;
     const id = bind(s, name, special ? 'special' : 'lexical');
     s.vars.set(name, special ? undefined : id);
+    s.env.variables.set(name, undefined);
     return id;
   }
   function read(f: Form, s: Scope, context: Context, fn = false): Expr {
-    const name = symbol(f);
+    const name = fn ? functionName(world, f.value) : symbol(f);
     const id = (fn ? s.functions : s.vars).get(name);
     return id === undefined
       ? { ...at(f, context), tag: fn ? 'function' : 'global', name }
@@ -88,33 +96,10 @@ function resolve(world: World, syntax: Form): CoreProgram {
   }
   // A bound special declaration applies to its binding, including subsequent
   // initializers. A free one starts in the body, after the bindings.
-  function declarations(forms: Forms, docs = false) {
-    const specials = new Set<Word>();
-    let i = 0;
-    while (i < forms.length) {
-      const f = forms[i];
-      if (docs && i + 1 < forms.length && heap.kind(f.value) === 'string') {
-        docs = false;
-        i++;
-        continue;
-      }
-      if (!f.children.length || standard(f.children[0]) !== 'DECLARE' || heap.kind(f.value) !== 'pair') break;
-      for (const declaration of list(f).slice(1)) {
-        const [kind, ...args] = list(declaration);
-        switch (kind && standard(kind)) {
-          case 'SPECIAL': for (const arg of args) specials.add(variable(arg)); break;
-          case 'IGNORE': case 'IGNORABLE': case 'OPTIMIZE': case 'TYPE': case 'INLINE': case 'NOTINLINE': break;
-          default: fail(declaration, 'unsupported declaration');
-        }
-      }
-      i++;
-    }
-    return { specials, forms: forms.slice(i) };
-  }
-  function bodyScope(s: Scope, specials: Set<Word>): Scope {
+  function bodyScope(s: Scope, info: Declarations): Scope {
     const vars = new Map(s.vars);
-    for (const name of specials) vars.set(name, undefined);
-    return { ...s, vars };
+    for (const name of info.specials) vars.set(name, undefined);
+    return { ...s, vars, env: s.env.body(info) };
   }
   function block(f: Form, name: Word, forms: Forms, s: Scope, context: Context): Expr {
     const id = bind(s, name, 'exit');
@@ -184,35 +169,39 @@ function resolve(world: World, syntax: Form): CoreProgram {
   function lambda(f: Form, args: Forms, s: Scope, name?: Word): number {
     if (!args.length) fail(f, 'expected a lambda list');
     const owner = lambdas.length;
-    const locals = { ...s, owner, vars: new Map(s.vars) };
-    const { specials, forms } = declarations(args.slice(1), true);
+    const locals = { ...s, owner, vars: new Map(s.vars), env: new Environment(s.env) };
+    const info = declarations(builder, args.slice(1), true);
+    const { specials, forms } = info;
     // Reserve the owner before resolving nested functions in defaults.
     lambdas.length++;
     const params = parameters(args[0], locals, specials);
-    const inner = bodyScope(locals, specials);
-    const body = name === undefined ? seq(f, forms, inner, 'all') : block(f, name, forms, inner, 'all');
+    const inner = bodyScope(locals, info);
+    const body = name === undefined ? seq(f, forms, inner, 'all') : block(f, world.symbol(name).accessor ?? name, forms, inner, 'all');
     lambdas[owner] = { params, body, name, captures: [] };
     return owner;
   }
   function fn(f: Form, s: Scope, context: Context): Expr {
     if (isSymbol(f)) return read(f, s, context, true);
     const [head, ...args] = list(f);
+    if (head && standard(head) === 'SETF') return read(f, s, context, true);
     if (!head || standard(head) !== 'LAMBDA') fail(f, 'expected a function name or lambda');
     return { ...at(f, context), tag: 'lambda', id: lambda(f, args, s) };
   }
   function local(f: Form, op: string, args: Forms, s: Scope, context: Context): Expr {
     if (!args.length) fail(f, 'expected a binding list');
-    const { specials, forms } = declarations(args.slice(1));
+    const info = declarations(builder, args.slice(1));
+    const { specials, forms } = info;
     const sequential = op === 'LET*';
     const recursive = op === 'LABELS';
     const entries = list(args[0]);
-    const inner = { ...s, vars: new Map(s.vars), functions: new Map(s.functions) };
+    const inner = { ...s, vars: new Map(s.vars), functions: new Map(s.functions), env: new Environment(s.env) };
     let bindings: Init[];
     if (op === 'FLET' || recursive) {
       const defs = entries.map(x => {
         const [v, ...args] = list(x);
         if (!v) fail(x, 'expected a function name');
-        const name = symbol(v);
+        const name = functionName(world, v.value);
+        inner.env.functions.set(name, undefined);
         const id = bind(s, name, 'function');
         inner.functions.set(name, id);
         return { x, name, id, args };
@@ -229,7 +218,7 @@ function resolve(world: World, syntax: Form): CoreProgram {
       });
     }
     return { ...at(f, context), tag: 'let', bindings, sequential, recursive,
-      body: seq(f, forms, bodyScope(inner, specials), context) };
+      body: seq(f, forms, bodyScope(inner, info), context) };
   }
 
   function tagKey(f: Form) {
@@ -275,7 +264,8 @@ function resolve(world: World, syntax: Form): CoreProgram {
     return rest;
   }
 
-  function expression(f: Form, s: Scope, context: Context): Expr {
+  function expression(input: Form, s: Scope, context: Context): Expr {
+    const f = examined && input === syntax ? input : expansion.head(input, s.env);
     const base = at(f, context);
     if (isSymbol(f)) return constant(f.value) ? literal(f, context, f.value) : read(f, s, context);
     if (heap.kind(f.value) !== 'pair') return literal(f, context, f.value);
@@ -289,13 +279,7 @@ function resolve(world: World, syntax: Form): CoreProgram {
     }
     const one = (x: Form) => expression(x, s, 'one');
     const all = (x: Form) => expression(x, s, 'all');
-    const builtin = (name: string): Expr => ({ ...at(f, 'one'), tag: 'function', name: world.cl(name) });
     const check = (min: number, max = min) => arity(f, args, min, max);
-    function temporary(init: Expr, body: (read: Expr) => Expr): Expr {
-      const id = bind(s, nil, 'lexical');
-      return { ...base, tag: 'let', sequential: false, recursive: false, bindings: [{ id, init }],
-        body: body({ ...at(f, 'one'), tag: 'read', id }) };
-    }
     function assign(x: Form, value: Expr, demand: Context): Expr {
       const name = variable(x);
       return { ...at(x, demand), tag: 'set', target: s.vars.get(name) ?? name, value };
@@ -306,13 +290,6 @@ function resolve(world: World, syntax: Form): CoreProgram {
         check(2, 3);
         return { ...base, tag: 'if', test: one(args[0]), then: expression(args[1], s, context),
           else: args[2] ? expression(args[2], s, context) : literal(f, context) };
-      }
-      case 'WHEN': case 'UNLESS': {
-        check(1, Infinity);
-        const body = seq(f, args.slice(1), s, context);
-        const empty = literal(f, context);
-        return { ...base, tag: 'if', test: one(args[0]), then: op === 'WHEN' ? body : empty,
-          else: op === 'WHEN' ? empty : body };
       }
       case 'AND': case 'OR': case 'COND': return conditional(f, op, args, s, context);
       case 'PROGN': return seq(f, args, s, context);
@@ -325,53 +302,41 @@ function resolve(world: World, syntax: Form): CoreProgram {
         return i ? { ...base, tag: 'seq', forms: [expression(args[0], s, 'discard'), keep] } : keep;
       }
       case 'LET': case 'LET*': case 'LABELS': case 'FLET': return local(f, op, args, s, context);
-      case 'LOCALLY': {
-        const { forms, specials } = declarations(args);
-        return seq(f, forms, bodyScope(s, specials), context);
+      case 'LOCALLY': case 'MACROLET': case 'SYMBOL-MACROLET': {
+        const local = op !== 'LOCALLY';
+        if (local) check(1, Infinity);
+        const env = local ? expansion.scope(op, args[0], s.env) : s.env;
+        const info = declarations(builder, local ? args.slice(1) : args);
+        return seq(f, info.forms, bodyScope({ ...s, env }, info), context);
       }
-      case 'SETQ': case 'SETF': {
+      case 'THE': check(2); return expression(args[1], s, context);
+      case 'EVAL-WHEN':
+        check(1, Infinity);
+        return situations(builder, args[0].value).execute ? seq(f, args.slice(1), s, context) : literal(f, context);
+      case 'SETQ': {
         if (args.length % 2) fail(f, 'expected variable and value pairs');
         if (!args.length) return literal(f, context);
         const forms: Expr[] = [];
         for (let i = 0; i < args.length; i += 2) {
           const demand = i + 2 === args.length ? context : 'discard';
           const place = args[i];
-          if (op === 'SETF' && heap.kind(place.value) === 'pair') {
-            const [accessor, ...indices] = list(place);
-            const name = standard(accessor);
-            if (name !== 'CHAR' && name !== 'SCHAR') fail(place, 'unsupported place');
-            arity(place, indices, 2);
-            const fn: Expr = { ...at(place, 'one'), tag: 'function', name: readerSyntax.intern('SET-CHAR') };
-            forms.push({ ...at(place, demand), tag: 'call', fn, args: [...indices, args[i + 1]].map(one) });
+          if (expansion.symbol(s.env, variable(place)) !== undefined) {
+            const form = builder.call('SETF', place.value, args[i + 1].value);
+            forms.push(expression(occurrence(world, form, f, args), s, demand));
           } else forms.push(assign(place, one(args[i + 1]), demand));
         }
         return forms.length === 1 ? forms[0] : { ...base, tag: 'seq', forms };
-      }
-      case 'INCF': case 'DECF': {
-        check(1, 2);
-        const delta = args[1] ? one(args[1]) : literal(f, 'one', heap.integer(1n));
-        // A delta can itself update the place. Read the variable only after it runs.
-        const update = (value: Expr) => assign(args[0], { ...at(f, 'one'), tag: 'call',
-          fn: builtin(op === 'INCF' ? '+' : '-'), args: [read(args[0], s, 'one'), value] }, context);
-        return delta.tag === 'literal' ? update(delta) : temporary(delta, update);
-      }
-      case 'PUSH':
-        check(2);
-        return assign(args[1], { ...at(f, 'one'), tag: 'call', fn: builtin('CONS'),
-          args: [one(args[0]), read(args[1], s, 'one')] }, context);
-      case 'POP': {
-        check(1);
-        return temporary(read(args[0], s, 'one'), saved => ({ ...base, tag: 'seq', forms: [
-          assign(args[0], { ...at(f, 'one'), tag: 'call', fn: builtin('CDR'), args: [saved] }, 'discard'),
-          { ...base, tag: 'call', fn: builtin('CAR'), args: [saved] },
-        ] }));
       }
       case 'FUNCTION': check(1); return fn(args[0], s, context);
       case 'LAMBDA': return fn(f, s, context);
       case 'DEFUN': {
         check(2, Infinity);
-        const name = symbol(args[0]);
-        return { ...base, tag: 'defun', name, id: lambda(f, args.slice(1), s, name) };
+        const name = functionName(world, args[0].value);
+        const id = lambda(f, args.slice(1), s, name);
+        if (name === args[0].value) return { ...base, tag: 'defun', name, id };
+        return { ...base, tag: 'seq', forms: [
+          { ...at(f, 'discard'), tag: 'defun', name, id }, literal(f, context, args[0].value),
+        ] };
       }
       case 'DEFVAR': case 'DEFPARAMETER': {
         const always = op === 'DEFPARAMETER';
@@ -383,27 +348,23 @@ function resolve(world: World, syntax: Form): CoreProgram {
         return { ...base, tag: 'values', args: args.map(one) };
       case 'MULTIPLE-VALUE-BIND': {
         check(2, Infinity);
-        const { forms, specials } = declarations(args.slice(2));
-        const inner = { ...s, vars: new Map(s.vars) };
+        const info = declarations(builder, args.slice(2));
+        const { forms, specials } = info;
+        const inner = { ...s, vars: new Map(s.vars), env: new Environment(s.env) };
         const ids = list(args[0]).map(v => declare(inner, v, specials));
-        return { ...base, tag: 'mvBind', ids, value: all(args[1]), body: seq(f, forms, bodyScope(inner, specials), context) };
+        return { ...base, tag: 'mvBind', ids, value: all(args[1]), body: seq(f, forms, bodyScope(inner, info), context) };
       }
       case 'MULTIPLE-VALUE-CALL':
         check(1, Infinity);
         return { ...base, tag: 'mvCall', fn: one(args[0]), args: args.slice(1).map(all) };
-      case 'MULTIPLE-VALUE-LIST':
-        check(1);
-        return { ...base, tag: 'mvCall', fn: builtin('LIST'), args: [all(args[0])] };
       case 'BLOCK':
         check(1, Infinity);
         return block(f, symbol(args[0]), args.slice(1), s, context);
-      case 'RETURN': case 'RETURN-FROM': {
-        const named = op === 'RETURN-FROM';
-        check(named ? 1 : 0, named ? 2 : 1);
-        const id = s.blocks.get(named ? symbol(args[0]) : nil);
+      case 'RETURN-FROM': {
+        check(1, 2);
+        const id = s.blocks.get(symbol(args[0]));
         if (id === undefined) fail(f, 'unknown block');
-        const x = args[named ? 1 : 0];
-        return { ...base, tag: 'return', id, value: x ? all(x) : literal(f, 'all') };
+        return { ...base, tag: 'return', id, value: args[1] ? all(args[1]) : literal(f, 'all') };
       }
       case 'CATCH':
         check(1, Infinity);
@@ -426,17 +387,20 @@ function resolve(world: World, syntax: Form): CoreProgram {
   }
 
   lambdas.length++;
-  const entry: Scope = { owner: 0, vars: new Map(), functions: new Map(), blocks: new Map(), tags: new Map() };
+  const entry: Scope = { owner: 0, env, vars: new Map(), functions: new Map(), blocks: new Map(), tags: new Map() };
   lambdas[0] = { body: expression(syntax, entry, 'all'), params: params(), captures: [] };
   return { bindings, lambdas };
 }
 
 /** One live occurrence, compiled against the declarations in its originating world. */
-export function compiler(world: World, syntax: Form) {
+export function compiler(world: World, syntax: Form, context?: ExpansionContext) {
   const graph = tk.graph('Common Lisp')
     .doc({ summary: 'Resolve one live form and plan its lexical captures.' })
     .node('syntax', () => syntax)
-    .node('resolved', ['syntax'], form => resolve(world, form))
+    .node('resolved', ['syntax'], form => context ? resolve(world, form, context) :
+      world.heap.scope(keep => resolve(world, form, {
+        expansion: new Expansion(new Syntax(world, keep)), env: new Environment(),
+      })))
     .node('core', ['resolved'], analyze);
   const stages = graph.stages();
   stages.get('syntax').doc({ summary: 'Keep the reader occurrence rooted for the duration of compilation.' });

@@ -1,0 +1,292 @@
+import type { Span } from './core.ts';
+import type { Word } from './heap.ts';
+import type { Machine } from './machine.ts';
+import type { Occurrence } from './reader.ts';
+import type { World, Cell } from './world.ts';
+import { Environment, proclaim } from './environment.ts';
+import { destructure, macroLambda, patternPrimitives, quasiquote } from './pattern.ts';
+import { assignment, defsetf, modifyMacro, placeExpansion } from './places.ts';
+import type { PlaceContext } from './places.ts';
+import { printer } from './printer.ts';
+import { functionName, occurrence, Syntax } from './syntax.ts';
+
+export type ExpansionEvent = Span & {
+  kind: 'macro' | 'symbol-macro' | 'compiler-macro';
+  operator: string; before: string; after: string;
+};
+export type ExpansionContext = { expansion: Expansion; env: Environment; examined?: boolean };
+type Mode = 'once' | 'repeat' | 'compile';
+type Evaluate = (form: Occurrence, env: Environment) => Word[];
+type Site = { env: Environment; span: Span };
+const synthetic = { file: '<macroexpand>', start: 0, end: 0 };
+const read = (cell: Cell) => cell.bound ? cell.get() : undefined;
+const assignments = new Set(['SETF', 'PSETF', 'PSETQ', 'INCF', 'DECF', 'PUSH', 'PUSHNEW', 'POP', 'REMF',
+  'SHIFTF', 'ROTATEF', 'MULTIPLE-VALUE-SETQ']);
+const builtin = new Set([...assignments, 'DEFMACRO', 'DEFINE-SYMBOL-MACRO', 'DEFINE-COMPILER-MACRO',
+  'DEFINE-SETF-EXPANDER', 'DEFSETF', 'DEFINE-MODIFY-MACRO', 'DESTRUCTURING-BIND', 'DECLAIM',
+  'WHEN', 'UNLESS', 'ASSERT', 'RETURN', 'MULTIPLE-VALUE-LIST']);
+
+function lookup(world: World, env: Environment, name: Word, kind: 'macro' | 'compilerMacro' | 'symbolMacro') {
+  if (kind === 'symbolMacro' && env.variables.has(name)) return env.variables.get(name);
+  if (kind !== 'symbolMacro' && env.functions.has(name)) return kind === 'macro' ? env.functions.get(name) : undefined;
+  return read(world.symbol(name)[kind]);
+}
+
+/** The lifetime of a lexical environment handle is exactly one invocation
+ * of the expansion function, including calls made through the hook. */
+export class MacroRuntime {
+  readonly machine: Machine;
+  readonly world: World;
+  readonly evaluate: Evaluate;
+  readonly hook: Word;
+  readonly symbolExpander: Word;
+  readonly definition: Word;
+  readonly declaim: Word;
+  observe?: (event: ExpansionEvent) => void;
+  private readonly handles = new Map<Word, Site>();
+
+  constructor(world: World, machine: Machine, evaluate: Evaluate) {
+    this.world = world;
+    this.machine = machine;
+    this.evaluate = evaluate;
+    const { heap, nil, t } = world;
+    const ctk = world.package('CTK');
+    const scoped = <T>(body: (e: Expansion) => T) =>
+      heap.scope(keep => body(new Expansion(new Syntax(world, keep), this)));
+
+    for (const [name, f] of patternPrimitives(world)) machine.install(name, f);
+    this.hook = world.cl('*MACROEXPAND-HOOK*');
+    world.symbol(this.hook).special = true;
+    machine.assign(this.hook, world.symbol(world.cl('FUNCALL')).function.get());
+    this.symbolExpander = machine.install('CTK:EXPAND-SYMBOL', ([name, handle]) =>
+      [lookup(world, this.site(handle).env, name, 'symbolMacro') ?? name]);
+    for (const name of [...builtin, 'QUASIQUOTE']) {
+      const id = name === 'QUASIQUOTE' ? ctk.intern(name) : world.cl(name);
+      world.symbol(id).macro.set(machine.procedure(([form, handle]) =>
+        scoped(e => [e.bootstrap(name, form, this.site(handle))])));
+    }
+
+    this.definition = ctk.intern('DEFINE-EXPANDER');
+    machine.install(this.definition, ([kind, source, fn]) => {
+      const sym = world.symbol(functionName(world, source));
+      if (kind === world.cl('DEFMACRO')) {
+        sym.function.clear();
+        sym.macro.set(fn);
+      } else if (kind === world.cl('DEFINE-SYMBOL-MACRO')) {
+        if (sym.special || sym.value.constant) throw Error('invalid symbol macro name');
+        sym.symbolMacro.set(fn);
+      } else if (kind === world.cl('DEFINE-COMPILER-MACRO')) sym.compilerMacro.set(fn);
+      else if (kind === world.cl('DEFINE-SETF-EXPANDER')) sym.setfExpander.set(fn);
+      else throw Error('unknown expansion kind');
+      return [source];
+    });
+    this.declaim = ctk.intern('DECLAIM');
+    for (const name of ['PROCLAIM', this.declaim]) machine.install(name, specs => scoped(e => {
+      proclaim(e.syntax, specs);
+      return [nil];
+    }));
+    for (const [name, kind] of [['MACRO-FUNCTION', 'macro'], ['COMPILER-MACRO-FUNCTION', 'compilerMacro']] as const) {
+      machine.install(name, ([source, handle]) =>
+        [lookup(world, this.site(handle).env, functionName(world, source), kind) ?? nil]);
+      machine.install(world.setter(world.cl(name)), ([fn, source]) => {
+        const sym = world.symbol(functionName(world, source));
+        if (kind === 'macro') sym.function.clear();
+        if (fn === nil) sym[kind].clear();
+        else sym[kind].set(fn);
+        return [fn];
+      });
+    }
+    for (const name of ['MACROEXPAND', 'MACROEXPAND-1']) {
+      machine.install(name, ([form, handle = nil]) => scoped(e => {
+        const { env, span } = this.site(handle);
+        const result = e.expand(occurrence(world, form, span), env, name === 'MACROEXPAND' ? 'repeat' : 'once', handle);
+        return [result.value, result.expanded ? t : nil];
+      }));
+    }
+    machine.install('GET-SETF-EXPANSION', ([form, handle]) =>
+      scoped(e => placeExpansion(e.places(this.site(handle)), form)));
+    machine.install('EVAL', ([form]) => evaluate(occurrence(world, form, { ...synthetic, file: '<eval>' }), new Environment()));
+  }
+
+  private site(handle = this.world.nil): Site {
+    if (handle === this.world.nil) return { env: new Environment(), span: synthetic };
+    const site = this.handles.get(handle);
+    if (!site) throw Error('inactive macro environment');
+    return site;
+  }
+
+  invoke(fn: Word, value: Word, site: Site, custom = false, handle?: Word): Word[] {
+    const key = handle ?? this.world.heap.allocate('record', []);
+    if (handle === undefined) this.handles.set(key, site);
+    try {
+      return custom ? this.machine.call(fn, [value, key])
+        : this.machine.call(this.machine.value(this.hook), [fn, value, key]);
+    } finally {
+      if (handle === undefined) this.handles.delete(key);
+    }
+  }
+}
+
+export class Expansion {
+  readonly syntax: Syntax;
+  readonly host?: MacroRuntime;
+  constructor(syntax: Syntax, host?: MacroRuntime) {
+    this.syntax = syntax;
+    this.host = host;
+  }
+  private runtime() {
+    if (!this.host) throw Error('Lisp macro functions require a live session');
+    return this.host;
+  }
+
+  scope(op: string, bindings: Occurrence, env: Environment) {
+    const inner = new Environment(env);
+    const { syntax: s } = this;
+    for (const definition of s.items(bindings.value)) {
+      const [name, params, ...body] = s.items(definition);
+      if (name === undefined || params === undefined || s.world.heap.kind(name) !== 'symbol')
+        throw Error('invalid binding in ' + op);
+      if (op === 'SYMBOL-MACROLET') {
+        if (body.length || s.world.symbol(name).special || s.world.symbol(name).value.constant)
+          throw Error('invalid symbol macro binding');
+        inner.variables.set(name, params);
+      } else {
+        const fn = macroLambda(s, name, params, body);
+        const result = this.runtime().evaluate(occurrence(s.world, fn, bindings), env);
+        inner.functions.set(name, s.keep(result[0]));
+      }
+    }
+    return inner;
+  }
+
+  symbol(env: Environment, name: Word) { return lookup(this.syntax.world, env, name, 'symbolMacro'); }
+
+  places(site: Site): PlaceContext {
+    const { syntax } = this;
+    const { world, keep } = syntax;
+    return {
+      syntax,
+      expand: word => this.expand(occurrence(world, word, site.span), site.env, 'once').value,
+      custom: place => {
+        if (world.heap.kind(place) !== 'pair') return;
+        const operator = world.heap.get(place, 0);
+        if (world.heap.kind(operator) !== 'symbol' || site.env.functions.has(operator)) return;
+        const fn = read(world.symbol(operator).setfExpander);
+        if (fn !== undefined) return this.runtime().invoke(fn, place, site, true).map(keep);
+      },
+    };
+  }
+
+  /** Shared by session-backed expansion and passive compilation of bootstrap syntax. */
+  bootstrap(op: string, form: Word, site: Site): Word {
+    const { syntax: s } = this;
+    const { world } = s;
+    const [head, ...args] = s.items(form);
+    if (assignments.has(op)) return assignment(this.places(site), op, args);
+    const [name, spec, ...body] = args;
+    switch (op) {
+      case 'DEFMACRO': case 'DEFINE-COMPILER-MACRO': case 'DEFINE-SETF-EXPANDER': {
+        if (args.length < 2) throw Error('expected a name and lambda list for ' + op);
+        const fn = macroLambda(s, functionName(world, name), spec, body, op === 'DEFINE-COMPILER-MACRO');
+        return s.internal('DEFINE-EXPANDER', s.quote(head), s.quote(name), s.call('FUNCTION', fn));
+      }
+      case 'DEFINE-SYMBOL-MACRO':
+        if (args.length !== 2) throw Error('expected a name and expansion');
+        return s.internal('DEFINE-EXPANDER', s.quote(head), s.quote(name), s.quote(spec));
+      case 'DEFSETF': return defsetf(s, args);
+      case 'DEFINE-MODIFY-MACRO': return modifyMacro(s, args);
+      case 'DECLAIM': return s.internal('DECLAIM', ...args.map(arg => s.quote(arg)));
+      case 'DESTRUCTURING-BIND': return destructure(s, name, spec, body);
+      case 'QUASIQUOTE': return quasiquote(s, name);
+      case 'MULTIPLE-VALUE-LIST':
+        return s.call('MULTIPLE-VALUE-CALL', s.call('FUNCTION', world.cl('LIST')), ...args);
+      case 'WHEN': case 'UNLESS': {
+        const body = s.call('PROGN', ...args.slice(1));
+        return op === 'WHEN' ? s.call('IF', name, body) : s.call('IF', name, world.nil, body);
+      }
+      case 'ASSERT':
+        return s.call('IF', name, world.nil, s.call('ERROR', ...(body.length ? body :
+          [s.keep(world.heap.string('assertion failed'))])));
+      case 'RETURN': return s.call('RETURN-FROM', world.nil, ...args);
+      default: throw Error('unknown bootstrap macro ' + op);
+    }
+  }
+
+  /** Expand only the outermost operator. The resolver controls recursion
+   * into expression positions and supplies the environment at each one. */
+  expand(form: Occurrence, env: Environment, mode: Mode, handle?: Word) {
+    const { syntax: s, host } = this;
+    const { world, keep } = s;
+    const { heap, nil } = world;
+    const { file, start, end } = form;
+    const span = { file, start, end }, site = { env, span };
+    const seen = new Set<Word>();
+    let value = form.value;
+    function record(kind: ExpansionEvent['kind'], name: Word, result: Word) {
+      keep(result);
+      if (host?.observe) {
+        const output = printer(world);
+        host.observe({ ...span, kind, operator: world.symbol(name).name,
+          before: output.print(value), after: output.print(result) });
+      }
+      if (mode !== 'once' && seen.has(value)) throw Error(file + ':' + start + ': cyclic macro expansion');
+      seen.add(value);
+      value = result;
+    }
+    do {
+      const type = heap.kind(value);
+      if (type === 'symbol') {
+        const replacement = this.symbol(env, value);
+        if (replacement === undefined) break;
+        record('symbol-macro', value, host
+          ? host.invoke(host.symbolExpander, value, site, false, handle)[0] ?? nil : replacement);
+        continue;
+      }
+      if (type !== 'pair') break;
+      const name = heap.get(value, 0);
+      if (heap.kind(name) !== 'symbol') break;
+      if (mode === 'compile' && host) {
+        const target = this.compilerTarget(value, name);
+        if (target !== undefined && !(env.notinline.get(target) ?? world.symbol(target).notinline)) {
+          const fn = lookup(world, env, target, 'compilerMacro');
+          if (fn !== undefined) {
+            const result = host.invoke(fn, value, site)[0] ?? nil;
+            if (result !== value) {
+              record('compiler-macro', target, result);
+              continue;
+            }
+          }
+        }
+      }
+      const op = s.name(name);
+      if (!host && !env.functions.has(name) && (op && builtin.has(op) || name === world.package('CTK').find('QUASIQUOTE'))) {
+        record('macro', name, this.bootstrap(op ?? 'QUASIQUOTE', value, site));
+        continue;
+      }
+      const fn = lookup(world, env, name, 'macro');
+      if (fn === undefined) break;
+      record('macro', name, this.runtime().invoke(fn, value, site, false, handle)[0] ?? nil);
+    } while (mode !== 'once');
+    return { value, expanded: seen.size !== 0 };
+  }
+
+  head(form: Occurrence, env: Environment) {
+    const { value, expanded } = this.expand(form, env, 'compile');
+    return expanded ? occurrence(this.syntax.world, value, form, form.children) : form;
+  }
+
+  private compilerTarget(value: Word, name: Word) {
+    const { syntax: s } = this;
+    const { world } = s;
+    const { heap } = world;
+    if (name !== world.cl('FUNCALL')) return name;
+    const tail = heap.get(value, 1);
+    if (heap.kind(tail) !== 'pair') return;
+    const fn = heap.get(tail, 0);
+    if (heap.kind(fn) !== 'pair' || heap.get(fn, 0) !== world.cl('FUNCTION')) return;
+    const [, target] = s.items(fn);
+    if (target === undefined) return;
+    if (heap.kind(target) === 'symbol') return target;
+    if (heap.kind(target) === 'pair' && heap.get(target, 0) === world.cl('SETF')) return functionName(world, target);
+  }
+}

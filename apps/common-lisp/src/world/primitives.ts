@@ -19,7 +19,7 @@ const integer = (k: WordKind) => k === 'fixnum' || k === 'integer';
 const rational = (k: WordKind) => integer(k) || k === 'ratio';
 const real = (k: WordKind) => rational(k) || k === 'float';
 const numeric = (k: WordKind) => real(k) || k === 'complex';
-const vector = (k: WordKind) => k === 'vector' || k === 'string' || k === 'bit-vector';
+export const vector = (k: WordKind) => k === 'vector' || k === 'string' || k === 'bit-vector';
 
 /** Arguments belong to the caller. Each cons protects its own new tail during allocation. */
 export function list(heap: Heap, words: readonly Word[], tail: Word = NIL): Word {
@@ -32,7 +32,7 @@ function pair(heap: Heap, w: Word): Word {
   return w;
 }
 
-function spine(heap: Heap, value: Word) {
+export function spine(heap: Heap, value: Word) {
   const cells: Word[] = [], seen = new Set<Word>();
   while (heap.kind(value) === 'pair') {
     if (seen.has(value)) return { cells, tail: value, circular: true };

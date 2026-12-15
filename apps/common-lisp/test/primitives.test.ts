@@ -28,10 +28,10 @@ function fixture() {
   return { h, w, i, r, keep, same, functions, packet, call };
 }
 
-test('bootstrap names resolve as CL externals except the private CTK setter, with no VM dispatch collisions', t => {
+test('bootstrap names resolve as CL externals, with no VM dispatch collisions', t => {
   const { w, functions } = fixture();
   for (const name of functions.keys()) {
-    if (name !== 'SET-CHAR') assert.equal(w.symbol(w.cl(name)).name, name);
+    assert.equal(w.symbol(w.cl(name)).name, name);
   }
   for (const name of ['APPLY', 'FUNCALL', 'BOUNDP', 'SYMBOL-VALUE']) assert.equal(functions.has(name), false);
   t.diagnostic('bootstrap functions ' + functions.size + ': ' + [...functions.keys()].sort().join(' '));

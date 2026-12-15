@@ -95,10 +95,6 @@ export function installStrings(world: World, { one, test, text }: Registration):
     return i;
   }
   for (const op of ['CHAR', 'SCHAR']) one(op, 2, ([x, i]) => h.get(x, position(x, i)));
-  one('SET-CHAR', 3, ([x, i, value]) => {
-    h.set(x, position(x, i), value);
-    return value;
-  });
   const initial = key('INITIAL-ELEMENT'), elementType = key('ELEMENT-TYPE');
   one('MAKE-STRING', [1], args => {
     const options = parseKeywords(world, args, 1, [initial, elementType]);

@@ -1,3 +1,5 @@
+import { tk } from '@go-go-golems/compiler-toolkit';
+import type { ExpansionContext } from './expand.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
 import type { Occurrence } from './reader.ts';
@@ -230,12 +232,19 @@ export function compileBytecode(core: CoreProgram): Bytecode {
 }
 
 /** Extend the form compiler without installing definitions or creating a VM. */
-export function bytecodeCompiler(world: World, occurrence: Occurrence) {
-  const graph = compiler(world, occurrence).node('bytecode', ['core'], compileBytecode);
+export function bytecodeCompiler(world: World, occurrence: Occurrence, context?: ExpansionContext) {
+  const graph = compiler(world, occurrence, context).node('bytecode', ['core'], compileBytecode);
   graph.stages().get('bytecode').output('Bytecode').doc({
     summary: 'Inspect verified packet instructions, control destinations and shared literal slots.',
   });
   return graph;
+}
+
+/** Relocation supplies already resolved code. This graph has no source stages. */
+export function fromCore(core: CoreProgram) {
+  return tk.graph('Common Lisp load')
+    .node('core', () => core)
+    .node('bytecode', ['core'], compileBytecode);
 }
 
 type Region = { base: number; outer?: Region } & (

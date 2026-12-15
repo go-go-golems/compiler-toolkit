@@ -135,3 +135,58 @@ Read callbacks.test.ts first, then machine.ts, world.ts and syntax.ts. The callb
 ### Technical details
 
 The callback receives the same function object, locator and dynamic state as a Lisp caller. Normal bytecode recursion continues to use the explicit frame stack.
+
+## Step 3 — Integrate lexical expansion, top-level processing and relocation
+
+`2666b16` established the nested VM boundary. I completed the resolver and file driver against the three separately tested components. The first combined replay eliminated all 34 previously unsupported cases on the reviewed 800-case cohort.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Connected macro, symbol macro and compiler macro cells and *MACROEXPAND-HOOK* to the resolver. A lexical binding masks its corresponding macro namespace. A temporary environment handle is valid through the invocation.
+- Integrated `eed4ce0` for macro lambda lists, `7720853` and `0c5b526` for place plans and functions, and `4021221` and `7322d0d` for compiled files. Read the individual logs under this ticket for each probe.
+- Added a session entry point for evaluation, compilation and load. Introduced a common type parameter for Core and bytecode stages at the backend boundary.
+- Ran `npm run -s gate -- test --here --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` and `npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate && npm run -s gate -- link ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate && npm run -s gate -- unlink 76-test262.local.ts && npm run -s gate -- test --here --base 8345863 --no-supersede --suites cl/vm-oracle; npm run -s gate -- unlink 79-vm-oracle.local.ts; npm run -s gate -- unlink 74-inventory.local.ts`.
+- Checked all eight EVAL-WHEN situations as direct evaluation, file input, nested compile-time-too input, and ordinary subexpressions. Compared the example across two heaps with collection before allocation.
+
+### Why
+
+A user macro executes Lisp and can call GET-SETF-EXPANSION or inspect the local macro environment. The lexical resolver knows which subforms it should visit. The file processor must preserve top-level semantics through an expanded PROGN and must never repeat compiler macro effects during load.
+
+### What worked
+
+Gate tree `3f7f38de3cb1f3c2` passed all 45 local items, 276 tests per mode and typechecking. The replay on `556504ede2f1f5dd` matched all 800. See sources/vm-fixed-set.tsv and sources/oracle-summary.txt. A separate Gate probe `574174df9688ce54` confirmed that SBCL COMPILE-FILE and a second process loading the FASL can observe the macro-generated function returning 42.
+
+### What didn't work
+
+- `git diff --cached --check -- apps/common-lisp/src/world/world.ts apps/common-lisp/src/world/machine.ts apps/common-lisp/src/world/primitives.ts apps/common-lisp/src/world/syntax.ts apps/common-lisp/src/world/callbacks.ts apps/common-lisp/test/callbacks.test.ts ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/log/01-implementation-diary.md ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/cl012-calls.txt` reported `new blank line at EOF.` for callbacks.ts:65, syntax.ts:79 and callbacks.test.ts:67. Removed trailing blank lines before committing.
+- During integration the first unit run reported `TS2345` for StageGraph with the missing syntax property and `TS2307: Cannot find module './place-primitives.ts' or its corresponding type declarations.` See sources/unit-first-diagnostics.txt. The module was in progress. A type parameter constrained by FormStages now preserves the original graph type and covers the shorter loader graph.
+- `npm run -s gate -- test --here --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` on tree f439aa98303e3493 reported `places.lisp:406: unexpected )`. The places author fixed the fixture. On b7a1fcb4c29f1121 it reported `Expected values to be strictly deep-equal:` for the hook and trace assertions. The printer conservatively rendered `(|1+| 4)` rather than `(1+ 4)`. Corrected those expected renderings. See sources/cl012-integration.txt and sources/cl012-phases.txt.
+- The automatic review for the first tmux phase request expired with `The automatic permission approval review did not finish before its deadline.` The authorized retry completed. `tmux list-sessions -F '#{session_name}'` in the restricted shell reported `error connecting to /tmp/tmux-1000/default (Operation not permitted)`. `npm run -s gate -- plan test --base 8345863 --suites test/apps/common-lisp,typecheck/apps/common-lisp` reported `error: unable to create temporary file: Read-only file system`. The approved plan succeeded outside that boundary.
+
+### What I learned
+
+The framework graph is invariant in the stage schema. An execution backend consumes a graph with at least Core and bytecode and can preserve the rest with a generic type. No new toolkit API was required.
+
+### What was tricky to build
+
+A macro that declines returns its input object. Processing the same root twice calls it twice. The file driver examines one root, passes the examined flag to resolution and stores the resulting Core. A compiled macro definition still supplies a load action.
+
+### What warrants a second pair of eyes
+
+Review expansion.ts (named expand.ts), the lexical mask changes in resolve.ts, and the predicates selecting compile-time side effects in Session.process. Check fresh session loading with the example in apps/common-lisp/examples/macro-counter.lisp.
+
+### What should be done in the future
+
+Require all 800 identities on future executions, exercise independent processes with a larger phase matrix and checkpoint both architectures.
+
+### Code review instructions
+
+Start with tests in expansion.test.ts and phases.test.ts and the new Common Lisp README section. Cross-check the exact ledger with the inventory from CTK-CL-011.
+
+### Technical details
+
+The full registry contains 21,829 tests. The 800 reviewed expressions include 35 with specialized helpers. This is a bounded differential result. The printed trace retains no Lisp heap objects.

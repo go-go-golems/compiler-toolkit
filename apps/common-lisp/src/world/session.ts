@@ -1,16 +1,25 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
 import type { Backend } from './backend.ts';
-import { bytecodeCompiler } from './bytecode.ts';
+import { bytecodeCompiler, fromCore } from './bytecode.ts';
+import { declarations, Environment, situations } from './environment.ts';
+import { Expansion, MacroRuntime } from './expand.ts';
+import type { ExpansionEvent } from './expand.ts';
 import type { Word } from './heap.ts';
 import { Machine } from './machine.ts';
 import type { Occurrence } from './reader.ts';
 import { reader } from './reader.ts';
+import { Syntax } from './syntax.ts';
+import { UnitBuilder } from './unit.ts';
+import type { CompiledFile } from './unit.ts';
 import { World } from './world.ts';
+
+type FileMode = { builder: UnitBuilder; alsoNow: boolean };
 
 /** One synchronous evaluator. Results are borrowed until the next submission. */
 export class Session extends Documented {
   readonly world: World;
   private readonly machine: Machine;
+  private readonly macros: MacroRuntime;
   private result: Word[] = [];
   private running = false;
   private backend?: Backend;
@@ -20,11 +29,16 @@ export class Session extends Documented {
     super();
     this.world = world;
     this.machine = new Machine(world);
+    this.macros = new MacroRuntime(world, this.machine, (form, env) => this.process(form, env));
     this.release = world.heap.roots(() => this.result);
-    this.doc({ summary: 'Evaluate successive forms in one world. Retain words needed beyond the next evaluation.' });
+    this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
   }
+
   /** Select a backend for future units. Existing functions retain their own code. */
   use(backend: Backend): this { this.backend = backend; return this; }
+  /** Receive detached descriptions of actual expansions. Omit to stop observation. */
+  observe(observer?: (event: ExpansionEvent) => void): this { this.macros.observe = observer; return this; }
+
   close() {
     if (this.running) throw Error('cannot close an active session');
     this.release?.();
@@ -35,29 +49,100 @@ export class Session extends Documented {
   describe() {
     return { ...this.machine.describe(), heap: this.world.heap.describe() };
   }
-  private execute(form: Occurrence) {
-    this.result = [];
-    const graph = bytecodeCompiler(this.world, form);
-    this.result = this.machine.run(graph, this.backend);
-  }
-  /** The reader owns the occurrence until execution finishes. */
-  evaluate(source: string | Occurrence, file = '<string>'): readonly Word[] {
+
+  private submit<T>(perform: () => T) {
     if (!this.release) throw Error('session is closed');
     if (this.running) throw Error('session is already evaluating');
     this.running = true;
     this.result = [];
     try {
-      if (typeof source === 'string') {
-        const input = reader(this.world, source, file);
-        try {
-          for (let form = input.read(); form; form = input.read()) this.execute(form);
-        } finally {
-          input.close();
-        }
-      } else this.execute(source);
-      return this.result.slice();
+      return perform();
     } finally {
       this.running = false;
     }
+  }
+
+  /** Read only after the preceding top-level form has taken effect. */
+  private read(source: string, file: string, mode?: FileMode) {
+    const input = reader(this.world, source, file);
+    try {
+      for (let form = input.read(); form; form = input.read()) {
+        this.result = [];
+        const values = this.process(form, new Environment(), mode);
+        if (!mode) this.result = values;
+      }
+    } finally {
+      input.close();
+    }
+  }
+
+  private process(input: Occurrence, env: Environment, mode?: FileMode): Word[] {
+    const { world, macros, machine } = this;
+    const { heap, nil } = world;
+    return heap.scope(keep => {
+      const syntax = new Syntax(world, keep);
+      const expansion = new Expansion(syntax, macros);
+      const form = expansion.head(input, env);
+      const group = (forms: readonly Occurrence[], inner: Environment, phase?: FileMode) => {
+        let packet = [nil];
+        for (const child of forms) packet = this.process(child, inner, phase);
+        return packet;
+      };
+
+      let define = false;
+      if (heap.kind(form.value) === 'pair' && !form.tail) {
+        const [head, ...args] = form.children;
+        const op = syntax.name(head.value);
+        switch (op) {
+          case 'PROGN': return group(args, env, mode);
+          case 'LOCALLY': case 'MACROLET': case 'SYMBOL-MACROLET': {
+            const outer = op === 'LOCALLY' ? env : expansion.scope(op, args[0], env);
+            const info = declarations(syntax, op === 'LOCALLY' ? args : args.slice(1));
+            return group(info.forms, outer.body(info), mode);
+          }
+          case 'EVAL-WHEN': {
+            const { compile, load, execute } = situations(syntax, args[0].value);
+            if (!mode) return execute ? group(args.slice(1), env) : [nil];
+            const alsoNow = compile || (execute && mode.alsoNow);
+            if (load) return group(args.slice(1), env, { builder: mode.builder, alsoNow });
+            return alsoNow ? group(args.slice(1), env) : [nil];
+          }
+          case 'DEFVAR': case 'DEFPARAMETER':
+            if (mode) world.symbol(args[0].value).special = true;
+            break;
+        }
+        define = head.value === macros.definition || head.value === macros.declaim;
+      }
+
+      const graph = bytecodeCompiler(world, form, { env, expansion, examined: true });
+      if (mode) {
+        mode.builder.add(graph.get('core'));
+        if (!mode.alsoNow && !define) return [];
+      }
+      return machine.run(graph, this.backend);
+    });
+  }
+
+  evaluate(source: string | Occurrence, file = '<string>'): readonly Word[] {
+    return this.submit(() => {
+      if (typeof source === 'string') this.read(source, file);
+      else this.result = this.process(source, new Environment());
+      return this.result.slice();
+    });
+  }
+  compile(source: string, file = '<string>'): CompiledFile {
+    return this.submit(() => {
+      const builder = new UnitBuilder(this.world, file);
+      this.read(source, file, { builder, alsoNow: false });
+      return builder.finish();
+    });
+  }
+  load(file: CompiledFile): readonly Word[] {
+    return this.submit(() => {
+      file.instantiate(this.world, core => {
+        this.result = this.machine.run(fromCore(core), this.backend);
+      });
+      return this.result.slice();
+    });
   }
 }

@@ -178,8 +178,10 @@ export type { CoreProgram, Binding, Context, Expr, Init, Lambda, Optional, Param
 export { bytecodeCompiler, compileBytecode, verifyBytecode } from './world/bytecode.ts';
 export type { Bytecode, Code, Instruction } from './world/bytecode.ts';
 export { Session } from './world/session.ts';
+export type { ExpansionEvent } from './world/expand.ts';
+export type { CompiledFile } from './world/unit.ts';
 export { Repl } from './world/repl.ts';
-export type { Backend, Executable, FormGraph } from './world/backend.ts';
+export type { Backend, Executable, FormGraph, FormStages } from './world/backend.ts';
 export { Numeric, numeric } from './world/numeric.ts';
 export type { NumericLink } from './world/numeric.ts';
 export type { Kernel } from './world/kernel.ts';

@@ -1,8 +1,9 @@
-import type { Backend, Executable, FormGraph } from './backend.ts';
+import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
 import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import type { Context } from './core.ts';
 import type { Word } from './heap.ts';
 import { eql, list, primitives, unpack } from './primitives.ts';
+import { installPlaces } from './place-primitives.ts';
 import { installCalls } from './callbacks.ts';
 import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
@@ -91,7 +92,12 @@ export class Machine {
     this.world = world;
     const { heap } = world;
     const install = (name: string, procedure: Primitive) => this.install(name, procedure);
-    for (const [name, procedure] of primitives(world, r => installCalls(world, this, r))) install(name === 'SET-CHAR' ? 'CTK:SET-CHAR' : name, procedure);
+    const builtins = primitives(world, r => {
+      installCalls(world, this, r);
+      installPlaces(world, this, r);
+    });
+    for (const [name, procedure] of builtins)
+      this.install(name.startsWith('SETF:') ? world.setter(world.cl(name.slice(5))) : name, procedure);
     install('FUNCALL', ([fn, ...args]) => {
       if (fn === undefined) throw Error('FUNCALL requires a function');
       return { fn, args };
@@ -107,11 +113,16 @@ export class Machine {
     const { world } = this;
     const symbol = typeof name === 'bigint' ? name : name.startsWith('CTK:')
       ? world.package('CTK').intern(name.slice(4)) : world.cl(name);
-    const id = -this.host.push(procedure);
-    const value = world.heap.allocate('closure', [world.heap.integer(BigInt(id))]);
+    const value = this.procedure(procedure);
     world.symbol(symbol).function.set(value);
     this.installed.set(symbol, value);
     return value;
+  }
+
+  procedure(procedure: Primitive) {
+    const { heap } = this.world;
+    const id = -this.host.push(procedure);
+    return heap.allocate('closure', [heap.integer(BigInt(id))]);
   }
 
   private prune() {
@@ -418,7 +429,7 @@ export class Machine {
     return cell.bound && this.installed.get(symbol) === cell.get();
   };
 
-  run(graph: FormGraph, backend?: Backend): Word[] {
+  run<N extends FormStages>(graph: FormGraph<N>, backend?: Backend): Word[] {
     const program = graph.get('bytecode');
     const { heap } = this.world;
     return this.drive(() => {

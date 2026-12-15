@@ -58,6 +58,7 @@ export class LispSymbol {
     if (!cell) defs.set(kind, cell = new Cell(kind + ' ' + this.name, this.live));
     return cell;
   }
+  get plist() { return this.definition('property list'); }
   get macro() { return this.definition('macro'); }
   get compilerMacro() { return this.definition('compiler macro'); }
   get symbolMacro() { return this.definition('symbol macro'); }

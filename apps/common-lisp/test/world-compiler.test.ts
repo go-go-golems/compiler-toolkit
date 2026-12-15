@@ -243,9 +243,10 @@ test('no key section and an empty one remain distinguishable', () => {
   assert.deepEqual(p.lambdas[2].params.keys, []);
 });
 
-test('quasiquote markers remain data in a quote and need expansion in operator position', () => {
+test('quasiquote markers remain data in a quote and expand only in operator position', () => {
   assert.equal(parse("'`(,x)").lambdas[0].body.tag, 'literal');
-  assert.throws(() => parse('`(,x)'), /unexpanded reader syntax QUASIQUOTE/);
+  assert.equal(parse('`(,x)').lambdas[0].body.tag, 'call');
+  assert.throws(() => parse('(ctk::unquote x)'), /unexpanded reader syntax UNQUOTE/);
 });
 
 test('a special parameter is dynamically visible to later default expressions and assignments', () => {

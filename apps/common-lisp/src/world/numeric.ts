@@ -1,7 +1,7 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidPlan, MidProgram } from '@go-go-golems/ctk-mid';
-import type { Backend, Executable, FormGraph } from './backend.ts';
+import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
 import type { Word } from './heap.ts';
 import { kernel, lowerKernel } from './kernel.ts';
 import type { World } from './world.ts';
@@ -23,7 +23,7 @@ export class Numeric extends Documented implements Backend {
 
   plan(plan: MidPlan) { this.selected = plan; return this; }
 
-  extend(graph: FormGraph, world: World) {
+  extend<N extends FormStages>(graph: FormGraph<N>, world: World) {
     const plan = this.selected;
     const g = graph
       .node('kernel', ['core'], core => kernel(world, core))
@@ -39,7 +39,7 @@ export class Numeric extends Documented implements Backend {
     return g;
   }
 
-  compile(graph: FormGraph, world: World, original: (name: Word) => boolean): Executable | undefined {
+  compile<N extends FormStages>(graph: FormGraph<N>, world: World, original: (name: Word) => boolean): Executable | undefined {
     const g = this.extend(graph, world);
     const candidate = g.get('kernel');
     if (!candidate || !candidate.dependencies.every(original)) return;

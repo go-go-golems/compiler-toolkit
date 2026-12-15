@@ -83,3 +83,55 @@ Read scripts/30-library-probe.mjs, then the TREE-EQUAL branch in list-sets.ts an
 ### Technical details
 
 References include [LAST](https://www.lispworks.com/documentation/HyperSpec/Body/f_last.htm), [BUTLAST](https://www.lispworks.com/documentation/HyperSpec/Body/f_butlas.htm), [TREE-EQUAL](https://www.lispworks.com/documentation/HyperSpec/Body/f_tree_e.htm) and [SUBLIS](https://www.lispworks.com/documentation/HyperSpec/Body/f_sublis.htm).
+
+## Step 2 — Compile the list and tree modules through the ordinary language
+
+Both source modules now live in the package CTK.LIBRARY. They define seventeen public functions on inherited COMMON-LISP symbols and five implementation helpers. The explicit linker check matched all 53 SBCL result packets, including tests for TREE-EQUAL from 9e87430.
+
+### Prompt Context
+
+See Step 1. The goal is substantive library behavior implemented in the language the project compiles.
+
+**Commit (code)** 9e87430 — Compare TREE-EQUAL leaves through the active predicate and trace pending work.
+
+### What I did
+
+- Added split-tail, scan-prefix, and the nine list operations in lib/lists.lisp. The distance between two cursors determines how much to retain. NBUTLAST can cut the selected link without modifying a shorter input.
+- Added rewrite-tree and eight public replacements in lib/trees.lisp. The traversal stores a pending parent while descending into the car. It saves the replacement and a NIL marker before descending into the cdr.
+- Compiled both sources using the real loader. Closed the compiler session and collected its heap before instantiating the files in another session. Compared complete result packets with a separate SBCL script.
+
+### Why
+
+The recursive definition is shorter but runs into the call-depth problem demonstrated in Step 1. The stack encoding needs one unambiguous marker. Its other possible top value is a parent cons, so NIL suffices even when the replacement itself is NIL. A matched entry holds the new value in its cdr. ASSOC already produces this representation.
+
+### What worked
+
+With gate/54-list-library.ts linked, `npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/list-library` passed on tree fde86b955163bbe6. The [log](../sources/30-sources-log.txt) shows 12 units each for lists and trees with 98 and 63 literal records respectively. The TREE-EQUAL collection test passed. See the [verdict](../sources/30-sources.txt).
+
+### What didn't work
+
+No failures during this step. The earlier probe corrected two candidate assumptions about dotted tails and predicate order before coding.
+
+### What I learned
+
+A very large N requires no conversion to a host number. Stop advancing the leading cursor as soon as it reaches an atom.
+
+### What was tricky to build
+
+The destructive traversal waits until both children are available before updating the parent. Non-destructive replacement preserves an untouched parent by identity, including SUBLIS with no matches. A replacement at a matching root suppresses all recursive work in that subtree.
+
+### What warrants a second pair of eyes
+
+Review behavior of cuts on dotted tails at zero and at the number of conses. Distinguish comparison order in SUBST from the projection in SUBLIS. The shared worklist traverses trees by occurrence.
+
+### What should be done in the future
+
+Exercise the installed library under stress collection, test skewed trees and transfers, and finish trimming and key dispatch.
+
+### Code review instructions
+
+Follow lib/lists.lisp and lib/trees.lisp from their private helpers to the public functions. The command above runs scripts/30-library.mjs with the declared inputs.
+
+### Technical details
+
+The cross-product includes empty, proper and dotted lists at cut boundaries of zero, interior, exact length and beyond length, including 2^100. Equality of printed packets checks results, with separate tests for shared storage required to establish identity.

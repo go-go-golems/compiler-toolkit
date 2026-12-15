@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap, printer, reader, Session, World } from '../src/index.ts';
-import { arrayInfo } from '../src/world/arrays.ts';
+import { arrayDimensionLimit, arrayInfo, makeArray } from '../src/world/arrays.ts';
 
 function stress() { return new World(new Heap({ stress: true, verify: true })); }
 
@@ -54,6 +54,13 @@ test('the reader bounds label-driven expansion before allocating rectangular sto
     input.close();
     assert.equal(w.heap.collect().objects, 0);
   }
+});
+
+test('a zero-size array cannot expand a small descriptor past the Lisp string limit', () => {
+  const w = stress(), out = printer(w);
+  assert.equal(out.print(makeArray(w, [2, 3, 0], 'T')), '#3A((() () ()) (() () ()))');
+  const huge = makeArray(w, [arrayDimensionLimit - 1, 0], 'T');
+  assert.throws(() => out.print(huge), /string length limit/);
 });
 
 test('element upgrading, wildcard rank and physical dimensions agree across predicates and constructors', () => {

@@ -1,0 +1,16 @@
+{"name":"unit","commit":"a3fc66a+","count":1024,"sum":523776,"copied":523776,"capacity":1024,"ms":506.22162599999956}
+{"name":"geometric","commit":"a3fc66a+","count":1024,"sum":523776,"copied":1023,"capacity":1024,"ms":5.6174330000003465}
+{"name":"read-owner","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":761.6645180000005}
+{"name":"read-view","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":2149.735345}
+{"name":"read-view","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":2179.4488500000007}
+{"name":"read-owner","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":773.7116170000008}
+{"name":"geometric","commit":"a3fc66a+","count":1024,"sum":523776,"copied":1023,"capacity":1024,"ms":4.294708999999784}
+{"name":"unit","commit":"a3fc66a+","count":1024,"sum":523776,"copied":523776,"capacity":1024,"ms":496.0556830000005}
+{"name":"unit","commit":"a3fc66a+","count":1024,"sum":523776,"copied":523776,"capacity":1024,"ms":489.05291599999873}
+{"name":"geometric","commit":"a3fc66a+","count":1024,"sum":523776,"copied":1023,"capacity":1024,"ms":3.1245939999989787}
+{"name":"read-owner","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":767.5560559999994}
+{"name":"read-view","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":2182.881584999999}
+{"name":"read-view","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":2186.9779130000006}
+{"name":"read-owner","commit":"a3fc66a+","count":1048576,"sum":536346624,"copied":1023,"capacity":1024,"ms":872.6642300000021}
+{"name":"geometric","commit":"a3fc66a+","count":1024,"sum":523776,"copied":1023,"capacity":1024,"ms":3.337333999999828}
+{"name":"unit","commit":"a3fc66a+","count":1024,"sum":523776,"copied":523776,"capacity":1024,"ms":483.253431000001}

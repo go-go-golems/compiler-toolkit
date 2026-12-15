@@ -1,5 +1,5 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
-import { arrayInfo, rowMajorRef } from './arrays.ts'
+import { arrayDimensionLimit, arrayInfo, rowMajorRef } from './arrays.ts'
 import { text } from './array-text.ts'
 import type { Word } from './heap.ts'
 import type { World } from './world.ts'
@@ -19,6 +19,22 @@ function escaped(name: string): string {
 function floating(x: number, format: 'single' | 'double') {
   const [mantissa, exponent] = (Object.is(x, -0) ? '-0' : String(x)).split('e')
   return mantissa + (format === 'single' ? 'f' : 'd') + (exponent ?? '0')
+}
+
+/** No storage is needed for a zero axis. Check the size of the entire
+ * printed shape before expanding any of the (possibly huge) prefixes. */
+function emptyArray(shape: readonly number[]) {
+  const prefix = '#' + shape.length + 'A'
+  const zero = shape.indexOf(0)
+  let length = 2
+  for (let i = zero - 1; i >= 0; i--) {
+    // Parentheses, d children, and one separator between neighbors.
+    length = 1 + shape[i] * (length + 1)
+    if (length + prefix.length >= arrayDimensionLimit) throw Error('array text exceeds string length limit')
+  }
+  let body = '()'
+  for (let i = zero - 1; i >= 0; i--) body = '(' + (body + ' ').repeat(shape[i] - 1) + body + ')'
+  return prefix + body
 }
 
 /** Standard-syntax, readable output. No callbacks run while traversing the graph. */
@@ -41,9 +57,16 @@ export class Printer extends Documented {
 
   private repeats(root: Word) {
     const heap = this.world.heap, seen = new Set<Word>(), repeated = new Set<Word>()
-    const todo = [root]
+    const todo: (Word | { array: Word; index: number; length: number })[] = [root]
     while (todo.length) {
-      const word = todo.pop()!, kind = heap.kind(word)
+      const word = todo.pop()!
+      if (typeof word === 'object') {
+        const value = rowMajorRef(heap, word.array, word.index++)
+        if (word.index < word.length) todo.push(word)
+        todo.push(value)
+        continue
+      }
+      const kind = heap.kind(word)
       if (kind === 'fixnum' || kind === 'character' || (kind === 'symbol' && this.world.symbol(word).home)) continue
       if (seen.has(word)) { repeated.add(word); continue }
       seen.add(word)
@@ -52,8 +75,8 @@ export class Printer extends Documented {
       } else {
         const array = arrayInfo(heap, word)
         if (array?.element !== 'T') continue
-        const limit = array.fillPointer ?? array.totalSize
-        for (let i = 0; i < limit; i++) todo.push(rowMajorRef(heap, word, i))
+        const length = array.fillPointer ?? array.totalSize
+        if (length) todo.push({ array: word, index: 0, length })
       }
     }
     return repeated
@@ -137,6 +160,8 @@ export class Printer extends Documented {
           } else if (info.element === 'NIL' && length) {
             if (mode === 'readable') throw Error('cannot print an array of empty element type readably')
             output.push('#<ARRAY NIL>')
+          } else if (!length && rank > 1) {
+            output.push(emptyArray(info.dimensions))
           } else if (!rank) {
             output.push('#0A')
             todo.push(rowMajorRef(heap, item, 0))

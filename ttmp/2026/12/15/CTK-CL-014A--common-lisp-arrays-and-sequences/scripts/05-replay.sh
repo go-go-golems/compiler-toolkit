@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Run from the repository root. Preserve any links already owned by another request.
+set -euo pipefail
+client=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate
+links=()
+cleanup() {
+  for link in "${links[@]}"; do npm run -s gate -- unlink "$link"; done
+}
+trap cleanup EXIT
+for script in \
+  ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts \
+  ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts \
+  ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts \
+  ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts \
+  ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/83-expansion.ts \
+  ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/84-pattern.ts \
+  ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/85-places.ts \
+  ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts \
+  ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/89-stages.ts \
+  ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/76-numeric-boundary.ts \
+  ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/80-numbers.ts \
+  ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/81-real.ts \
+  ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/82-complex.ts \
+  ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts \
+  ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts \
+  ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/70-array-storage.ts \
+  ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/71-sequences.ts \
+  ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/72-ansi-sequences.ts
+do
+  file=${script##*/}
+  link=${file%.ts}.local.ts
+  if [[ -L ".gate.d/$link" || -e ".gate.d/$link" ]]; then
+    echo "Configuration already present: $link" >&2
+    exit 1
+  fi
+  npm run -s gate -- link "$script"
+  links+=("$link")
+done
+"$client" test --base 7964fd9 --no-supersede --suites cl/vm-oracle,cl/ansi-recovery,cl/recovery,cl/expansion,cl/pattern-oracle,cl/places-oracle,cl/owners,cl/stages,cl/inventory,cl/numeric-boundary,cl/quotients,cl/numbers,cl/real,cl/complex,cl/array-reference,cl/array-integration,cl/array-storage,cl/sequences,cl/ansi-sequences

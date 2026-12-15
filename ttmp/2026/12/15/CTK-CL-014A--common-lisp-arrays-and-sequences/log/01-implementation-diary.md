@@ -212,3 +212,57 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequ
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-reference; npm run -s gate -- unlink 68-array-contract.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7964fd9 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
 ```
+
+## Step 4 — Measure storage resolution and eliminate repeated heap traversals
+
+After the fixture macros in `934c3f8`, I reviewed the timing data taken on both sides of the two storage changes `a05d2e1` and `3b8ca2c`. Both timings ran on uu CPU 15. The combined treatment avoids constructing a detached metadata object per access and uses checked span copying for rows whose storage is compatible.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Used exactly 1,024 pushes, the standard minimum exclusive dimension limit, and the same number of scans to collect 1,048,576 observations in each read case. Checked identical capacities and arithmetic sums and calculated the retained elements at every growth point.
+- Reused the RET3 schedule with one warm-up and two pairs in opposite orders. Saved full output, host state, Gate verdict and independent report script.
+- Reworked printer repetition detection to visit one array element at a time. Added a closed-form length check and construction for zero-product shapes before repeating a huge prefix.
+
+### Why
+
+Fixed growth by one is permitted as an explicit extension request. Comparing it to the default measures the benefit of spare capacity. A repeated view read measures the cost retained when ownership remains observable. A rank-two array of shape (very-large 0) can consume almost no heap while requesting an unrepresentable printed string.
+
+### What worked
+
+Gate r6991 on `6ae54bdb2fbc745e` and r6993 on `5dc4f96293ac708a` passed with zero competing scheduled work in the timing group. Across the combined implementation change, medians fell from 492.55 to 33.24 ms for one-slot growth, 3.82 to 2.39 ms for geometric growth, 770.63 to 422.17 ms for owner reads and 2,181.17 to 988.13 ms for reads through two views. The geometric ranges overlap. Both growth schedules produced checksum 523,776 and final capacity 1,024. The retained element counts were 523,776 and 1,023.
+
+### What didn't work
+
+The first follow-up command `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/91-array-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources tools/bench/uu.sh cl-arrays-bulk; npm run -s gate -- unlink 91-array-timing.local.ts` failed before submission with `gate: ssh to manuel@uu.local failed (exit 255): ssh: connect to host 100.126.28.113 port 22: Connection timed out`. Tailscale probes to both hosts timed out. The first automated approval check for the dashboard probe also timed out. The subsequent probe reported HTTP 000, and the earlier tunnel's pane had exited. Reopened the requested dashboard in tmux, verified HTTP 200 and both API hosts, and submitted the timing request again with a distinct label.
+
+### What I learned
+
+The read cases have separate, non-overlapping ranges across the two implementations. View resolution is still a material part of access time. The timing records compare the combined implementation. They do not isolate the speedup from each change.
+
+### What was tricky to build
+
+Commit labels with a trailing plus in the timing results identify dirty trees. Use the submitted content hashes and raw records to disambiguate. The live and active counts differ in the read cases. Only the reads themselves are in those intervals.
+
+### What warrants a second pair of eyes
+
+Check that the second view was retained at the end of setup, and that geometric growth really doubles positive capacities. The empty output calculation is length = 2 for the innermost empty branch followed by 1 + dimension × (child length + 1) outward.
+
+### What should be done in the future
+
+Reconsider the read cursor in the stream and library work. Any optimization that retains a backing address across a Lisp callback would need a lifetime guarantee.
+
+### Code review instructions
+
+Read scripts/03-measure.mjs, then reproduce the CSV using scripts/04-timing-report.py. Compare the array read path in `2747378` with `3b8ca2c`. Review the new large shape control in test/array-integration.test.ts.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/91-array-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources tools/bench/uu.sh cl-arrays-baseline; npm run -s gate -- unlink 91-array-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/91-array-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources tools/bench/uu.sh cl-arrays-bulk-retry; npm run -s gate -- unlink 91-array-timing.local.ts
+python3 ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/04-timing-report.py
+```

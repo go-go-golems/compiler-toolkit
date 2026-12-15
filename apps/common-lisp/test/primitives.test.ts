@@ -62,7 +62,7 @@ test('exact operations retain large integers and ratios through variadic arithme
   assert.equal(call('=', x, y), w.nil);
   assert.throws(() => call('-'), /argument count/);
   assert.throws(() => call('/', x, i(0)), /division by zero/);
-  assert.throws(() => call('<', w.nil), /exact rational/);
+  assert.throws(() => call('<', w.nil), /expected a real/);
 });
 
 test('quotient and remainder agree with SBCL for signs, half ties and rationals', () => {
@@ -121,7 +121,7 @@ test('EQL distinguishes numeric type, precision and signed zero while comparing 
   assert.equal(eql(h, z1, z2), true);
   assert.equal(call('NUMBERP', z1), w.t);
   assert.equal(call('REALP', z1), w.nil);
-  assert.throws(() => call('+', f(1)), /exact rational/);
+  assert.equal(h.floatValue(call('+', f(1))), 1);
 });
 
 test('selectors, packet/list conversion and APPEND preserve tail identity', () => {

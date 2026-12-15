@@ -1,0 +1,25 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree a94fc3e99e64760c (HEAD 0484d0b + changes): 2 demands, 2 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/common-lisp)
+submitted r1: test ctk/common-lisp-world: 63 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+FAIL  test ctk/common-lisp-world (r1) on tree a94fc3e99e64760c after 0:37: 63 items, 63 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 91d624dbb6b498cb)
+FAIL  test/apps/common-lisp @x64           laptop    checks-off 333 (10 failed), checks-on 333 (10 failed)
+      test/apps/common-lisp/checks-off on laptop: 10 failed (333 passed): checks-off/test/reader.test.ts: fail: radix, ratios, decimal points, exponent markers and complex components survive stress collection: Expected values to be strictly equal:; checks-off/test/unit.test.ts: fail: a file snapshots aliases and cycles across units, with independent mutable literals per load: Expected values to be strictly equal:; checks-off/test/world.test.ts: fail: independent global roots and retained old definitions survive collection until release: Expected values to be strictly equal:
+      test/apps/common-lisp/checks-on on laptop: 10 failed (333 passed): checks-on/test/reader.test.ts: fail: radix, ratios, decimal points, exponent markers and complex components survive stress collection: Expected values to be strictly equal:; checks-on/test/unit.test.ts: fail: a file snapshots aliases and cycles across units, with independent mutable literals per load: Expected values to be strictly equal:; checks-on/test/world.test.ts: fail: independent global roots and retained old definitions survive collection until release: Expected values to be strictly equal:
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+ledger: 63 required items: 57 passed, 0 known failures (suites that allow them), 6 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/reader.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-off/test/unit.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-off/test/world.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/reader.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/unit.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/world.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/common-lisp@x64

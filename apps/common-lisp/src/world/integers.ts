@@ -1,14 +1,15 @@
 import { fault, typeFault } from './faults.ts';
-import type { Word } from './heap.ts';
+import type { Word, WordKind } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import type { Registration } from './primitives.ts';
 import { gcd } from './real.ts';
 import { digitWeight } from './strings.ts';
 import type { World } from './world.ts';
 
+export const integer = (kind: WordKind) => kind === 'fixnum' || kind === 'integer';
+
 export function integerValue(w: World, x: Word): bigint {
-  const kind = w.heap.kind(x);
-  if (kind !== 'fixnum' && kind !== 'integer') typeFault(w, x, 'INTEGER', 'expected an integer');
+  if (!integer(w.heap.kind(x))) typeFault(w, x, 'INTEGER', 'expected an integer');
   return w.heap.integerValue(x);
 }
 

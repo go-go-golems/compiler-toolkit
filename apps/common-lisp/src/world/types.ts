@@ -1,6 +1,7 @@
 import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
-import { compareReal, eql } from './primitives.ts';
+import { compareReal } from './arithmetic.ts';
+import { eql } from './primitives.ts';
 import { unpack } from './list.ts';
 import type { World } from './world.ts';
 
@@ -150,6 +151,15 @@ export class Types {
     }
   }
 
+  /** Rational complex parts retain their exact words and ranges. A floating
+   * alias names the same format as the corresponding heap tag. */
+  complexPart(spec: Word): Word {
+    const w = this.world;
+    if (spec === w.cl('SHORT-FLOAT')) return w.cl('SINGLE-FLOAT');
+    if (spec === w.cl('LONG-FLOAT')) return w.cl('DOUBLE-FLOAT');
+    return spec;
+  }
+
   matches(value: Word, spec: Word): boolean {
     const w = this.world, h = w.heap;
     const parts = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
@@ -170,7 +180,10 @@ export class Types {
       case 'BASE-CHAR': return h.kind(value) === 'character';
       case 'EXTENDED-CHAR': return false;
       case 'CONS': return h.kind(value) === 'pair' && fits(h.get(value, 0), args[0]) && fits(h.get(value, 1), args[1]);
-      case 'COMPLEX': return h.kind(value) === 'complex' && fits(h.get(value, 0), args[0]) && fits(h.get(value, 1), args[0]);
+      case 'COMPLEX': {
+        const part = this.complexPart(args[0] ?? any);
+        return h.kind(value) === 'complex' && fits(h.get(value, 0), part) && fits(h.get(value, 1), part);
+      }
       case 'MOD': case 'SIGNED-BYTE': case 'UNSIGNED-BYTE': {
         if (!this.derives(actual, w.cl('INTEGER'))) return false;
         const x = h.integerValue(value);

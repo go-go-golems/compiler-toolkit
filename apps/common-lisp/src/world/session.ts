@@ -86,7 +86,7 @@ export class Session extends Documented {
 
   /** Read only after the preceding top-level form has taken effect. */
   private read(source: string, file: string, mode?: FileMode) {
-    const input = reader(this.world, source, file);
+    const input = reader(this.world, source, file).bindings(name => this.machine.value(name));
     try {
       for (let form = input.read(); form; form = input.read()) {
         this.result = [];

@@ -83,3 +83,58 @@ Start at the guide's implementation contract after the recovery and ownership re
 ### Technical details
 
 The Gate base is `9619b91`. Use measured references for precision. Every ad hoc execution goes through a ticket Gate configuration. Remote runs use the scoped route described in the parent ticket.
+
+## Step 2 — Centralize integer procedures, numeric constants and field operations
+
+The integer procedures and the representation of a named constant are now in the live world. The direct language probe also isolated an input value that requires a single rounding to binary32.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Moved byte specifier operations next to integer logic. Shared the record shape with the existing place expander and the digit-weight rule with character functions. Added BOOLE, ISQRT, bit and length operations, PARSE-INTEGER, fixnum limits and signed field tests in commit `3b5e85d`. Constant installation runs once per World.
+
+### Why
+
+A mathematical operator and its SETF use must agree. The existing live symbol cell can publish an immutable value different from the symbol. The resolver must substitute that value when the symbol is an expression.
+
+### What worked
+
+`npm run -s gate -- test --here --base 9619b91 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` on `f65ef4e4bdd38d11` passed 342 tests per mode and typechecking. The numeric source replay matched all 41 PARSE-INTEGER cases before the arithmetic integration.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 9619b91 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` on `cb162f8fa0ece26f` reported these diagnostics as another implementation was still being written. The follow-up passed without exclusions.
+
+```text
+src/world/complex.ts(1,56): error TS6133: 'roundTo' is declared but its value is never read.
+src/world/complex.ts(2,54): error TS6196: 'FloatValue' is declared but never used.
+src/world/complex.ts(4,7): error TS6133: 'ZERO' is declared but its value is never read.
+src/world/complex.ts(57,10): error TS6133: 'integerPower' is declared but its value is never read.
+```
+
+### What I learned
+
+The probe at `1 + 2^-24 + 2^-54` produced 1 through the host decimal reader and Math.fround. Rounding the exact rational directly gives the next single. SBCL on this machine followed the two-step path for that decimal.
+
+### What was tricky to build
+
+A large position is easy to shift past. Building a mask of that width first may exhaust the host. The implemented bit test inspects the lowest set bit and width, and writes XOR only the changed bits.
+
+### What warrants a second pair of eyes
+
+The integer square root also has a private implementation inside RV32 f32 emulation. An application should not import that backend's internals. Both implementations are small and have different input contracts. The Lisp loop brackets an arbitrary natural by successive Newton steps.
+
+### What should be done in the future
+
+Exercise the constant root with heap-valued float limits. Integrate the exact and complex cores through the existing procedure registry.
+
+### Code review instructions
+
+Start at `integers.ts` and `test/integers.test.ts`. For constant binding check `world.ts` and the symbol arm in `resolve.ts`. Verify both the parser index and the returned integer.
+
+### Technical details
+
+The initial experiment is `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/76-numeric-boundary.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/numeric-boundary; npm run -s gate -- unlink 76-numeric-boundary.local.ts`. See `sources/boundary-initial.txt` and `sources/n14-integer-world.txt`. The 16 BOOLE selectors are the truth tables themselves. Each named operation is checked over the two sign-extended bit choices on both inputs.

@@ -1,4 +1,6 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
+import { floatFormat } from './float-formats.ts'
+import { formats, roundTo, type FloatFormat } from './real.ts'
 import type { Heap, Word } from './heap.ts'
 import type { Readtable, ReadMacro } from './readtable.ts'
 import type { World } from './world.ts'
@@ -32,15 +34,34 @@ export const characterNames = new Map([
 const characters = new Map(Array.from(characterNames, ([name, c]) => [name.toUpperCase(), c]))
 characters.set('LINEFEED', '\n')
 
-function decimal(heap: Heap, token: string): Word | undefined {
+function decimal(heap: Heap, token: string, defaultFormat: () => FloatFormat): Word | undefined {
   if (/^[+-]?\d+\.?$/.test(token)) return heap.integer(BigInt(token.replace(/\.$/, '')))
   const ratio = /^([+-]?\d+)\/(\d+)$/.exec(token)
   if (ratio) return heap.ratio(BigInt(ratio[1]), BigInt(ratio[2]))
   const literal = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:([esfdl])([+-]?\d+))?$/i.exec(token)
   if (!literal) return
   const [, mantissa, marker, exponent] = literal
-  const value = Number(mantissa + (marker ? 'e' + exponent : ''))
-  return heap.float(value, marker && /[dl]/i.test(marker) ? 'double' : 'single')
+  const format = !marker || /e/i.test(marker) ? defaultFormat() : /[dl]/i.test(marker) ? 'double' : 'single'
+  const minus = mantissa[0] === '-'
+  const point = mantissa.indexOf('.')
+  const fraction = point === -1 ? 0 : mantissa.length - point - 1
+  const raw = mantissa.replace(/^[+-]/, '').replace('.', '').replace(/^0+/, '')
+  if (!raw) return heap.float(minus ? -0 : 0, format)
+  // Refuse an impossible decimal magnitude before exponentiation. A possible
+  // order lies between half the least subnormal and the next power above max.
+  const { digits, min, max } = formats[format]
+  const order = Number(exponent ?? 0) - fraction + raw.length - 1
+  if (order > Math.floor((max + 1) * Math.log10(2))) throw Error('float literal overflow')
+  if (order < Math.floor((min - digits) * Math.log10(2))) throw Error('float literal underflow')
+  let end = raw.length
+  while (raw[end - 1] === '0') end--
+  const significand = raw.slice(0, end)
+  const scale = BigInt(order + 1 - significand.length)
+  const m = BigInt(significand)
+  const { value } = scale < 0n ? roundTo(m, 10n ** -scale, format) : roundTo(m * 10n ** scale, 1n, format)
+  if (!Number.isFinite(value)) throw Error('float literal overflow')
+  if (!value) throw Error('float literal underflow')
+  return heap.float(minus ? -value : value, format)
 }
 
 function rational(heap: Heap, radix: number, token: string): Word {
@@ -70,6 +91,7 @@ export class Reader extends Documented {
   declare readonly file: string
   declare private readonly text: string
   private override?: Readtable
+  private lookup?: (name: Word) => Word
   private enabled = new Set(['COMMON-LISP', 'CTK'])
   private pos = 0
   private needsInput = false
@@ -101,6 +123,15 @@ export class Reader extends Documented {
   get suppressed() { return this.suppress }
   get table() { return this.override ?? this.world.readtable }
   using(table: Readtable): this { this.override = table; return this }
+  /** Look up special variables at the read that uses them. */
+  bindings(lookup: (name: Word) => Word): this { this.lookup = lookup; return this }
+  private defaultFormat = () => {
+    const name = this.world.cl('*READ-DEFAULT-FLOAT-FORMAT*')
+    const value = this.lookup ? this.lookup(name) : this.world.symbol(name).value.get()
+    const format = floatFormat(this.world, value)
+    if (!format) throw Error('expected a float format in *READ-DEFAULT-FLOAT-FORMAT*')
+    return format
+  }
   features(...names: string[]): this { this.enabled = new Set(names); return this }
 
   peek(): string | undefined {
@@ -292,7 +323,7 @@ export class Reader extends Documented {
     if (!quoted && !fresh) {
       if (token === '.') return dot
       if (/^\.+$/.test(token)) throw Error('invalid dot token')
-      const n = decimal(this.world.heap, token)
+      const n = decimal(this.world.heap, token, this.defaultFormat)
       if (n !== undefined) return this.occurrence(start, n)
     }
     const separators: number[] = []

@@ -46,6 +46,10 @@ for (const [name, link] of [['WebAssembly', web], ['native', native]] as const) 
       check('*seen*');
       assert.equal(s.describe().specialized, 2);
       assert.equal(s.describe().declined, 4);
+      check('(polynomial -1.5f0 3/4)');
+      check('(polynomial 2.25d0 1f0)');
+      check('(polynomial #c(1 -2) #c(-4 7))');
+      assert.equal(s.describe().declined, 7);
       check('(defun polynomial (x y) (- x y))');
       check('(values (polynomial 3 5) (funcall *old* 3 5))');
       assert.equal(s.describe().specialized, 4);

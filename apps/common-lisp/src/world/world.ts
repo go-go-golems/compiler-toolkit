@@ -1,6 +1,7 @@
 import { Collection, Documented } from '@go-go-golems/compiler-toolkit';
 import { Heap } from './heap.ts';
 import type { Word } from './heap.ts';
+import { floatConstants } from './float-formats.ts';
 import { integerConstants } from './integers.ts';
 import { Types } from './types.ts';
 import { standardNames } from './names.ts';
@@ -8,7 +9,7 @@ import { Readtable } from './readtable.ts';
 
 /** A bound cell may contain NIL. Bindings carry independent invalidation tokens. */
 export class Cell {
-  private content?: Word;
+  private content?: Word | (() => Word);
   private revision = 0;
   private readonly label: string;
   private immutable?: 'self' | 'constant';
@@ -24,12 +25,18 @@ export class Cell {
   publish(roots?: Set<Cell>) {
     this.roots?.delete(this);
     this.roots = roots;
-    if (this.bound && this.immutable !== 'self') roots?.add(this);
+    if (this.reference !== undefined && this.immutable !== 'self') roots?.add(this);
   }
   get bound() { return this.content !== undefined; }
   get version() { return this.revision; }
+  /** @internal Edges visited by the collector must never force allocation. */
+  get reference() { return typeof this.content === 'bigint' ? this.content : undefined; }
   get(): Word {
     if (this.content === undefined) throw Error('unbound ' + this.label);
+    if (typeof this.content === 'function') {
+      this.content = this.content();
+      this.roots?.add(this);
+    }
     return this.content;
   }
   set(word: Word): this {
@@ -39,9 +46,14 @@ export class Cell {
     this.revision++;
     return this;
   }
-  /** A named constant can own a heap value, unlike NIL or a keyword. */
-  defineConstant(word: Word): this {
-    this.set(word);
+  /** @internal A deferred initializer may capture host data only. Low-level
+   * worlds can read and link without allocating the unused float library. */
+  defineConstant(word: Word | (() => Word)): this {
+    if (this.constant) throw Error('cannot set constant ' + this.label);
+    this.content = word;
+    this.revision++;
+    if (typeof word === 'function') this.roots?.delete(this);
+    else this.roots?.add(this);
     this.immutable = 'constant';
     return this;
   }
@@ -95,7 +107,10 @@ export class LispSymbol {
     if (this.definitions) yield* this.definitions.values();
   }
   private *references() {
-    for (const cell of this.cells()) if (cell.bound) yield cell.get();
+    for (const cell of this.cells()) {
+      const edge = cell.reference;
+      if (edge !== undefined) yield edge;
+    }
   }
   /** @internal A package or the world itself has acquired an entry.
    * Bound cells can now be visited directly, skipping every empty name. */
@@ -291,6 +306,7 @@ export class World extends Documented {
     const { live } = this.symbols;
     heap.roots(function* () { for (const cell of live) yield cell.get(); });
     integerConstants(this);
+    floatConstants(this);
     this.doc({ summary: 'One live Lisp namespace with independent value and function definitions.' });
   }
   /** Count actual symbol records. The identifier counter includes retired names. */

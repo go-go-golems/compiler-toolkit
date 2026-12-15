@@ -9,6 +9,7 @@ import { parseKeywords } from './keywords.ts';
 import { spine } from './list.ts';
 import type { Machine } from './machine.ts';
 import { LayoutTape, type BreakKind, type TabKind } from './pretty-layout.ts';
+import { width } from './format-numbers.ts';
 import { isFloat, roundTo } from './real.ts';
 import type { Streams } from './streams.ts';
 import type { World } from './world.ts';
@@ -157,6 +158,12 @@ export class Pretty {
     }
   }
 
+  hasDispatch() {
+    if (!this.enabled()) return false;
+    const table = this.machine.value(this.world.cl('*PRINT-PPRINT-DISPATCH*'));
+    return table !== this.world.nil && this.entries(table).length > 0;
+  }
+
   private mode<T extends string>(value: Word, names: T[]): T {
     return names.find(k => value === this.world.keyword(k)) ?? fault('invalid pretty printing mode');
   }
@@ -184,14 +191,27 @@ export class Pretty {
     }
   }
 
-  collect(stream: Word, execute: (tape?: LayoutTape) => void) {
+  padded(stream: Word, write: () => void, pad: (size: number) => string, left = false) {
+    const tape = this.tapes.get(stream);
+    if (tape) return tape.padded(write, pad, left);
+    const { text } = this.field(stream, write);
+    const spaces = pad(width(text));
+    this.streams.write(stream, left ? spaces + text : text + spaces);
+  }
+
+  // Deferred circular labels need a single tape even when an inner writer
+  // toggles *PRINT-PRETTY*. Leave plain text outside logical blocks.
+  collect(stream: Word, execute: (tape?: LayoutTape) => void, defer = false) {
     const io = this.streams;
-    if (!this.enabled() || this.tapes.has(stream)) return execute(this.tape(stream));
+    const pretty = this.enabled();
+    if (!pretty && !defer) return execute();
+    const prior = this.tapes.get(stream);
+    if (prior) return execute(prior);
     const tape = new LayoutTape(s => io.write(stream, s)), column = io.column(stream);
     this.tapes.set(stream, tape);
     try { io.withOutput(stream, chunk => tape.text(chunk), () => execute(tape)); }
     finally { this.tapes.delete(stream); }
-    const readable = this.machine.value(this.world.cl('*PRINT-READABLY*')) !== this.world.nil;
+    const readable = !pretty || this.machine.value(this.world.cl('*PRINT-READABLY*')) !== this.world.nil;
     tape.render({ lines: readable ? Infinity : this.limit('LINES', Infinity),
       margin: this.limit('RIGHT-MARGIN', 80), miser: this.limit('MISER-WIDTH', -1) }, column, s => io.write(stream, s));
   }

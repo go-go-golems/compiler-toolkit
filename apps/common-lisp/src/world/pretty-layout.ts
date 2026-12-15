@@ -22,6 +22,7 @@ type Frame = {
 export class LayoutTape {
   private readonly marks: Mark[] = [];
   private readonly suffixes: string[] = [];
+  private readonly fields: (() => void)[] = [];
 
   private readonly write: (s: string) => void;
   constructor(write: (s: string) => void) { this.write = write; }
@@ -32,6 +33,30 @@ export class LayoutTape {
     const mark = { kind: 'text' as const, text: '' };
     this.marks.push(mark);
     return (text: string) => { mark.text = text; };
+  }
+  /** A later reference may insert #n= into a field already written by
+   * FORMAT. Recompute only its padding, inner fields first. */
+  padded(write: () => void, pad: (size: number) => string, left: boolean) {
+    const before = left && this.reserve();
+    const start = this.marks.length;
+    write();
+    const end = this.marks.length;
+    const fill = before || this.reserve();
+    const measure = () => {
+      let size = 0;
+      for (let i = start; i < end; i++) {
+        const m = this.marks[i];
+        if (m.kind === 'text') size += width(m.text);
+      }
+      return pad(size);
+    };
+    // Advance the intercepted column for subsequent directives while
+    // keeping the padding itself in the reserved position.
+    const value = measure(), length = this.marks.length;
+    this.write(value);
+    this.marks.length = length;
+    fill(value);
+    this.fields.push(() => fill(measure()));
   }
   text(text: string) { this.marks.push({ kind: 'text', text }); }
   open(prefix: string, suffix: string, perLine = false) {
@@ -82,6 +107,7 @@ export class LayoutTape {
   }
 
   render(layout: Layout, column: number, emit: (text: string) => void) {
+    for (const fill of this.fields) fill();
     this.measure();
     const stack: Frame[] = [];
     let frame: Frame | undefined, spaces = 0, lines = 1;

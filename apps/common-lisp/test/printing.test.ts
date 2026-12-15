@@ -142,3 +142,32 @@ test('DESCRIBE selects stream designators without requesting input or returning 
                     (get-output-stream-string *standard-output*)
                     (read-line input)))`, '7  [FIXNUM]\n', '8  [FIXNUM]\n9  [FIXNUM]\n', 'q');
 });
+
+test('field widths and mixed pretty settings preserve circular references through a live stream', t => {
+  const { run, check } = fixture(t);
+  run(`(defclass recursive () ((control :initarg :control :reader render-control)))
+  (defvar *drawing* nil)
+  (defmethod print-object ((o recursive) stream)
+    (if *drawing* (write-string "detached" stream)
+        (let ((*drawing* t)) (format stream (render-control o) o))) o)
+  (defvar *persistent-list* (list :x))
+  (defclass in-field () ())
+  (defmethod print-object ((o in-field) s)
+    (format s "<~10S>/~W" *persistent-list* *persistent-list*) o)
+  (defclass alternating () ())
+  (defmethod print-object ((o alternating) s)
+    (let ((child (list :x)))
+      (write-string "begin/" s)
+      (write child :stream s :pretty (not *print-pretty*))
+      (write-string "/" s)
+      (write child :stream s)) o)`);
+  check(`(values (write-to-string (make-instance 'recursive :control "<~7S>") :circle t)
+                 (write-to-string (make-instance 'recursive :control "<~5D>") :circle t :pretty t)
+                 (write-to-string (make-instance 'alternating) :circle t :pretty nil)
+                 (write-to-string (make-instance 'alternating) :circle t :pretty t))`,
+      '#1=<#1#    >', '#1=<#1#>', 'begin/#1=(:X)/#1#', 'begin/#1=(:X)/#1#');
+  check("(write-to-string (make-instance 'in-field) :circle t)", '<#1=(:X)   >/#1#');
+  run(`(defvar *table* (copy-pprint-dispatch nil))
+       (set-pprint-dispatch 'cons (lambda (s x) (format s "(~W)" x)) 1 *table*)`);
+  check(`(write-to-string (list 1) :circle t :pretty t :pprint-dispatch *table*)`, '#1=(#1#)');
+});

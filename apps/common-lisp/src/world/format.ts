@@ -277,11 +277,8 @@ export class Formatter {
         const x = next();
         const print = (out: Word) => colon && x === nil ? io.write(out, '()') : object(x, code === 'S', out);
         if (!p.length) print(stream);
-        else {
-          const s = io.capture(print);
-          const pad = repeat(character(p[3]), padding(width(s), count(p[0], 0, true), count(p[1], 1), count(p[2])));
-          put(at ? pad + s : s + pad);
-        }
+        else pretty.padded(stream, () => print(stream), size =>
+          repeat(character(p[3]), padding(size, count(p[0], 0, true), count(p[1], 1), count(p[2]))), at);
         break;
       }
       case 'W': {
@@ -301,9 +298,12 @@ export class Formatter {
         else if (!floating && integer(kind)) put(integerField(h.integerValue(x), code, p, colon, at));
         else {
           const base = code === 'R' ? count(p[0], 10) : code === 'B' ? 2 : code === 'X' ? 16 : code === 'O' ? 8 : 10;
-          const result = io.capture(out => bind('BASE', h.integer(BigInt(base)), () =>
-            bind('RADIX', nil, () => object(x, false, out))));
-          put(repeat(' ', count(p[code === 'R' ? 1 : code === '$' ? 2 : 0]) - width(result)) + result);
+          // CLHS 22.3.2.2 uses ~A for nonintegers. A floating directive
+          // additionally requests a minimum field width (22.3.3).
+          const write = () => bind('BASE', h.integer(BigInt(base)), () =>
+            bind('RADIX', nil, () => object(x, false, stream)));
+          if (!floating) write();
+          else pretty.padded(stream, write, size => repeat(' ', count(p[code === '$' ? 2 : 0]) - size));
         }
         break;
       }

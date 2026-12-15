@@ -205,27 +205,17 @@ export class Output {
     const labels = this.printer.labels(x, settings.circle, prior?.labels, settings.length);
     const state: Printing = { labels, depth };
     const release = this.world.heap.roots(() => [x, stream]);
-    const reserve = settings.circle && !labels.late && labels.opaque;
+    const reserve = settings.circle && !labels.late && (labels.opaque || this.pretty.hasDispatch());
     this.printing.set(stream, state);
     const run = () => body(state, prior?.active?.value === x ? prior.active.level : undefined);
     try {
-      // Only opaque records can hide references from the ordinary graph
-      // walk. Reserve a prefix on the first emission, without replaying a
-      // Lisp method and its effects to discover what it chooses to write.
-      if (reserve) {
-        const parts: string[] = [];
-        labels.late = { marks: new Map(), reserve: () => {
-          const tape = this.pretty.tape(stream);
-          if (tape) return tape.reserve();
-          const index = parts.push('') - 1;
-          return text => { parts[index] = text; };
-        } };
-        if (this.pretty.tape(stream)) run();
-        else {
-          this.streams.withOutput(stream, s => parts.push(s), run);
-          this.streams.write(stream, parts.join(''));
-        }
-      } else run();
+      // Arbitrary writes in user methods can reveal a repeat after its first
+      // occurrence. Retain a single tape until those callbacks have returned.
+      if (reserve) this.pretty.collect(stream, tape => {
+        labels.late = { marks: new Map(), reserve: () => tape!.reserve() };
+        run();
+      }, true);
+      else run();
     } finally {
       release();
       if (reserve) labels.late = undefined;

@@ -15,14 +15,20 @@ RelatedFiles:
       Note: Effective class layouts and storage
     - Path: repo://apps/common-lisp/src/world/classes.ts
       Note: Slot protocol and initialization
+    - Path: repo://apps/common-lisp/src/world/output.ts
+      Note: Generic printer and noninteractive descriptions
     - Path: repo://apps/common-lisp/test/classes.test.ts
       Note: Standard class behavior under collection
+    - Path: repo://apps/common-lisp/test/printing.test.ts
+      Note: Stream and dispatch regressions
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-classes.mjs
       Note: SBCL comparison
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/11-records.tsv
       Note: Comparison of CLHS, SBCL and current image
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/11-transitions.mjs
       Note: Finite standard slot transitions
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/12-print.mjs
+      Note: Independent SBCL comparison
 ExternalSources: []
 Summary: Implement and qualify the CLOS instance protocol, effective slots, class revisions and initialization.
 LastUpdated: 2026-12-15T16:37:17.892060758-05:00
@@ -357,4 +363,70 @@ Read Output.write, the default method installation, Printer.emit and LayoutTape.
 ```sh
 tmux new-session -d -s c15-layout-print '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print.txt 2>&1'
 tmux new-session -d -s c15-layout-print2 '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print,cl/classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print2.txt 2>&1'
+```
+
+**Implementation commit** `b45cc41` includes the generic output protocol, class method flag and first comparison.
+
+## Step 7 — Resolve recursive FORMAT fields against the actual stream
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Qualify the full nested printer call, including formatting operations that buffer output and temporarily change dynamic controls.
+
+**Inferred user intent** Preserve circularity, observable stream identity and callback count across compositions of the printer and formatter.
+
+### What I did
+
+I verified [decimal directives](https://www.lispworks.com/documentation/HyperSpec/Body/22_cbb.htm), [fixed-point directives](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm) and [sharing in user methods](https://www.lispworks.com/documentation/HyperSpec/Body/v_pr_cir.htm). I extended the reference script with recursive width-bearing directives, alternate pretty settings, fallback printing and a first occurrence inside a padded field. The self-reference probe contains an explicit dynamic guard that prints `detached` if a broken protocol attempts to call the method again.
+
+One layout tape now owns deferred insertions across local changes of *PRINT-PRETTY*. An installed pretty dispatch function can reveal cycles in a graph with no records. I included it in the decision to retain labels, with an object containing a cons as a direct regression. The field records its text range, reserves an insertion point at the appropriate end, and recalculates padding before line layout. Recalculation reads the completed text and never calls the method again. Normal fields with no outer tape use the existing Pretty.field stream interceptor.
+
+### Why
+
+A new string output stream changes the destination identity. The recursive output receives an unrelated definition table and loses references to the outer object. Capturing just text also fixes the field width too early. For a field printed before its later reference, the prefix itself occupies three columns in the test case.
+
+### What worked
+
+- `4c0cb9-j3` on `66c37e2e69b42d49` matched 16 independent reference results and passed the grouped tests.
+- `63ce50-j3` on `c9054f230ff4b4ae` matched all 17 stable SBCL observations and passed 32 printer, recovery and formatter tests. The companion typecheck passed. The extra observed text was `<#1=(:X)   >/#1#`.
+- `docmgr doctor --ticket CTK-CL-015` reported all checks passed after relating output.ts, printing.test.ts and scripts/12-print.mjs. The coordinator now owns any subsequent use of the local Gate link.
+
+### What didn't work
+
+- `330f59-j3` reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal`. Recursive noninteger ~5D gave `#1=<  #1#>` against `#1=<#1#>`. The method writing a fresh list twice gave `begin/#1=(:X)/#1#` against `begin/(:X)/(:X)` for both pretty settings.
+- `63d9a8-j2` produced the same assertion failure on the noninteger fallback. An independent symbol probe yielded `<    X>|<    X>|<    X>|<    X>` against `<X>|<X>|<X>|<X    >`. I changed the integer fallback to ordinary aesthetic printing and kept the extra floating field width. With a persistent shared list both engines agreed about sharing.
+- `452439-j2` reported `src/world/format.ts(311,54): error TS1002: Unterminated string literal.` and the companion job could not parse the file. A replacement string containing a dollar sign followed by a quote accidentally repeated the suffix of the file. I removed that duplicate and used a literal callback replacement.
+- `89df70-j2` failed the new padded occurrence with `<#1=(:X)      >/#1#` against `<#1=(:X)   >/#1#`. I added the width recalculation above.
+
+### What I learned
+
+The identity of a list freshly allocated inside a method changes between executions of that method. Replacing the one allocation with a persistent list isolated that difference and left the two writes intact. The fresh-list result remains a separate regression in printing.test.ts. The two exploratory mismatches are excluded from the 17 stable exact comparisons and retained in scripts/12-fields.txt. I kept the single-execution implementation because it preserves actual identity within the method call, including when creating a list has visible side effects.
+
+### What was tricky to build
+
+The tape initially advances the stream's intercepted column using the then-current padding. Before layout, fields finalize inner ranges before enclosing ranges. A character count includes only the text that reaches the stream. The cost of adjusting fields is proportional to the sum of their nested text lengths and can be quadratic with deeply nested padded directives. Ordinary unpadded writes have no field work.
+
+### What warrants a second pair of eyes
+
+Review interactions between delayed prefixes, tabs depending on the provisional column, and line breaks inside a padded pretty block. The reference set does not cover every combination. Case conversion and multi-clause justification still use completed text fields.
+
+### What should be done in the future
+
+Use actual application workloads to decide whether deeply nested alignment needs a cumulative width index. Run the broader reference cohorts in the coordinated qualification.
+
+### Code review instructions
+
+Read the layout and formatter changes together with the last test in printing.test.ts. Replay cl/object-print through the ticket link. Compare the 17 paired outputs with the earlier failures in scripts/12-fields.txt.
+
+### Technical details
+
+```sh
+tmux new-session -d -s c15-layout-print3 '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print3.txt 2>&1'
+tmux new-session -d -s c15-layout-print4 '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print4.txt 2>&1'
+tmux new-session -d -s c15-layout-print5 '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print5.txt 2>&1'
+tmux new-session -d -s c15-layout-print6 '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print6.txt 2>&1'
+tmux new-session -d -s c15-layout-print7 '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print7.txt 2>&1'
+tmux new-session -d -s c15-layout-print8 '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-print,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-print8.txt 2>&1'
 ```

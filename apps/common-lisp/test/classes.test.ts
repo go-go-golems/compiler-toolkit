@@ -199,3 +199,58 @@ test('malformed definitions are reported through ordinary Lisp conditions', t =>
     '(defclass dup () () (:metaclass :invalid))',
   ]) check("(handler-case (eval '" + form + ") (program-error () :invalid))", ':INVALID');
 });
+
+test('pending inconsistent precedence is reported without poisoning later declarations', t => {
+  const { run, check } = fixture(t);
+  run(`(defclass root-1 () ())
+       (defclass root-2 () ())
+       (defclass future (one two) ())
+       (defclass one (root-1 root-2) ())`);
+  check("(handler-case (defclass two (root-2 root-1) ()) (error () :conflict))", ':CONFLICT');
+  check("(class-name (defclass unrelated () (x)))", 'UNRELATED');
+  run("(defclass two (root-1 root-2) ())");
+  check("(typep (make-instance 'future) 'root-1)", 'T');
+});
+
+test('all initialization, function and method keyword names are symbols, even in open calls', t => {
+  const { run, check } = fixture(t);
+  run(`(defclass probe () ((x :initarg nil :accessor px)))
+       (defvar *obj* (make-instance 'probe nil 8))
+       (defun fun (&key &allow-other-keys) :ok)
+       (defmethod open-method ((o probe) &key &allow-other-keys) :ok)`);
+  for (const head of ["(make-instance 'probe", '(shared-initialize *obj* nil', '(fun', '(open-method *obj*']) {
+    for (const args of ["'(a b) nil", "23 50 :allow-other-keys t"])
+      check('(handler-case ' + head + ' ' + args + ') (program-error () :rejected))', ':REJECTED');
+  }
+  check("(values (px *obj*) (fun 'user-name t) (open-method *obj* nil nil))", '8', ':OK', ':OK');
+});
+
+test('forward-only history handles discarded values, NIL and reentrant access under stress collection', t => {
+  const { run, check, heap } = fixture(t, true);
+  run(`(defvar *result* nil)
+       (defclass track () ((removed :initform (list 1)) kept blank))
+       (defvar *tracked* (make-instance 'track))
+       (defmethod update-instance-for-redefined-class :after ((obj track) added gone props &key)
+          (setf *result* (list added (sort (copy-list gone) #'string<) (getf props 'removed)
+                               (getf props 'blank :absent) (slot-value obj 'new))))
+       (defclass track () ((kept :initform :unused) (new :initform (list 2))))
+       (defclass next-track () ((new :initform :unused) (more :initform :next)))`);
+  heap.collect();
+  check("(values (slot-boundp *tracked* 'kept) *result*)", 'NIL', '((NEW) (BLANK REMOVED) (1) :ABSENT (2))');
+  check(`(let ((next (change-class *tracked* 'next-track)))
+          (values (eq next *tracked*) (slot-value next 'new) (slot-value next 'more)))`, 'T', '(2)', ':NEXT');
+  heap.verify();
+});
+
+test('replaced methods are weakly indexed and obsolete class identities become collectible', t => {
+  const { run, heap } = fixture(t);
+  run("(defclass traced () ((x :reader trace-x :initform 3)))");
+  const method = run("(find-method #'trace-x nil (list (find-class 'traced)))")[0];
+  run("(defmethod trace-x ((o traced)) 33)");
+  heap.collect();
+  assert.equal(heap.alive(method), false);
+  const removed = run("(defclass transient () ((value :initform 6)))")[0];
+  run("(setf (find-class 'transient) nil)");
+  heap.collect();
+  assert.equal(heap.alive(removed), false);
+});

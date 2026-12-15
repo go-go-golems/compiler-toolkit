@@ -17,7 +17,7 @@ type Descriptor = {
 
 function* directEdges(d: Descriptor) {
   if (d.layout) yield d.layout.owner;
-  yield* d.methods;
+  // Accessor handles are a weak removal index. Generics own active methods.
   const { slots, defaults, access, doc } = d.direct;
   if (doc !== undefined) yield doc;
   yield* defaults.keys();
@@ -65,7 +65,7 @@ export class Layouts {
 
   close() { this.release(); }
 
-  register(cls: Word) {
+  private register(cls: Word) {
     const old = this.classes.get(cls);
     if (old) return old;
     const descriptor: Descriptor = { direct: definition(), methods: [] };
@@ -125,7 +125,13 @@ export class Layouts {
       if (!slot.shared) continue;
       const old = d.direct.slots.get(slot.name)?.shared;
       if (old) slot.shared = old;
-      else fresh.push(slot);
+      else {
+        // A shared slot inherited before this definition must retain its
+        // value but an overriding definition owns a distinct cell.
+        const inherited = d.layout?.slots.get(slot.name)?.shared;
+        if (inherited) slot.shared.value = inherited.value;
+        else fresh.push(slot);
+      }
     }
     d.direct = direct;
     const { types, heap } = this.world;
@@ -142,10 +148,12 @@ export class Layouts {
         const pending = entry.pending ?? [];
         const resolved = types.classResolved(child);
         if (resolved) {
+          // This forward reference has resolved. If precedence is
+          // inconsistent, a later unrelated DEFCLASS must not retry it.
+          entry.pending = undefined;
           const prior = entry.layout;
           if (prior) obsolete(child);
           if (entry.layout === prior) this.build(child, entry);
-          entry.pending = undefined;
         } else {
           // A local :INITFORM can run now. Only inherited forms must wait.
           entry.pending = pending.filter(slot => slot.init === undefined);

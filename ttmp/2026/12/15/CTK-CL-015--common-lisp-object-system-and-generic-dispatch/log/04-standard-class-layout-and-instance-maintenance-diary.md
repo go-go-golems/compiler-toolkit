@@ -8,9 +8,19 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/class-forms.ts
+      Note: Shared DEFCLASS and DEFINE-CONDITION syntax
+    - Path: repo://apps/common-lisp/src/world/class-layouts.ts
+      Note: Effective class layouts and storage
+    - Path: repo://apps/common-lisp/src/world/classes.ts
+      Note: Slot protocol and initialization
+    - Path: repo://apps/common-lisp/test/classes.test.ts
+      Note: Standard class behavior under collection
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-classes.mjs
+      Note: SBCL comparison
 ExternalSources: []
-Summary: ""
+Summary: "Implement and qualify the CLOS instance protocol, effective slots, class revisions and initialization."
 LastUpdated: 2026-12-15T16:37:17.892060758-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -143,4 +153,58 @@ Read class-forms.ts, then Layouts.build, Layouts.define, Classes.installProtocol
 ```sh
 tmux new-session -d -s c15-layout-initial '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-initial.txt 2>&1'
 tmux new-session -d -s c15-layout-versions '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-versions.txt 2>&1'
+```
+
+## Step 3 — Isolate failed forward resolution and trace only live generated methods
+
+The first implementation landed in `2ba6508`. The archive replay exposed two defects outside the direct examples. Both are fixed in the shared paths, with new regressions. Heap checks now cover migration in both directions with every allocation collecting.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Use independent evidence to repair semantic and lifetime issues that isolated examples did not cover.
+
+**Inferred user intent** A failed declaration should not affect later valid work. Removed methods should have the same lifetime as other replaced callables.
+
+### What I did
+
+Read the other worker's object suite log `a55639-j2`. The nine FIND-CLASS failures followed a deliberate conflict in DEFCLASS.FORWARD-REF.4. I moved the end of the pending declaration state to the point where all parents exist, before attempting their linearization. I added a single check to the shared keyword parser, with approval from the coordinator. I made the generated method removal index weak, retained a prior inherited shared value when a new definition supplies its own cell, and added stress tests that read slots from update callbacks.
+
+### Why
+
+The forward declaration already has every parent once resolution becomes possible. If the class is then inconsistent, unrelated declarations must not retry its invalid ordering. For keywords, [CLHS 3.4.1.4](https://www.lispworks.com/documentation/HyperSpec/Body/03_dad.htm) and [3.5.1.5](https://www.lispworks.com/documentation/HyperSpec/Body/03_eae.htm) require the name itself to be a symbol. The shared parser already owns ordinary lambda lists, generic calls and initializer argument lists. Checking once there also handles open lists and calls supplying :ALLOW-OTHER-KEYS.
+
+### What worked
+
+[Gate](../scripts/10-stress.txt) tree `70fda7221769f439` passed typecheck and cl/classes. Job `3e5deb-j3` passed all 15 direct groups and all 11 paired SBCL observations. The coordinator fixed STANDARD-OBJECT root membership. New checks prove the replaced method and a detached unreferenced class are dead after collection. Repeated collections during slot migration preserved the discarded value list, the updated vector, the reentrant after method's result and the unboundness of a retained slot.
+
+### What didn't work
+
+The object worker's first workload `cl/ansi-objects` in job `a55639-j2` reported `<string>:192: <eval>:0: <eval>:0: inconsistent class precedence` in FIND-CLASS.15 through .23. SHARED-INITIALIZE.ERROR.4 reached observation and failed with `cannot print record readably` because an invalid call returned an object instead of raising PROGRAM-ERROR. A direct regression now checks the actual condition for functions, generic methods, MAKE-INSTANCE and SHARED-INITIALIZE. The worker retains the full archive invocation and records its independent results.
+
+### What I learned
+
+An invalid pending hierarchy could appear to be nine unavailable operations if each registration was treated independently. Reproducing the order of definitions and looking at the first deliberate conflict isolated the cause.
+
+### What was tricky to build
+
+An accessor definition remembers method identities to retire exactly the generated definitions. Tracing those identities as strong references kept already-replaced methods alive until redefinition. The generic now owns each active method. The removal index stores stable handle numbers only and retiring a superseded method is harmless.
+
+### What warrants a second pair of eyes
+
+Review the interaction between pending state and the class registry. The shared parser change also reaches the built-in keyword APIs and deserves full-suite checks by the coordinator.
+
+### What should be done in the future
+
+Qualify the archive with the condition, documentation, class identity and file work assembled. The coordinator owns both architecture gates and the archive worker owns the original registrations.
+
+### Code review instructions
+
+Check the final four tests in classes.test.ts and inspect the scope that protects an update's arguments before replacing the local vector.
+
+### Technical details
+
+```sh
+tmux new-session -d -s c15-layout-stress '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-stress.txt 2>&1'
 ```

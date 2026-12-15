@@ -226,26 +226,28 @@ export class Classes {
     const { layouts, methods, w } = this, h = w.heap;
     let old = layouts.of(obj);
     if (!old || this.updating.has(obj)) return old;
-    for (let next = layouts.next(old); next; next = layouts.next(old)) {
+    let next = layouts.next(old);
+    while (next) {
       this.updating.add(obj);
       try {
-        const previous = old;
+        const previous = old, revision = next;
         h.scope(keep => {
           const gone: Word[] = [], properties: Word[] = [];
           for (const slot of previous.slots.values()) {
             if (slot.shared) continue;
-            const target = next!.slots.get(slot.name);
+            const target = revision.slots.get(slot.name);
             if (target && !target.shared) continue;
             gone.push(slot.name);
             const value = layouts.read(obj, slot);
             if (value !== undefined) properties.push(slot.name, value);
           }
-          const args = [obj, keep(list(h, added(previous, next!))), keep(list(h, gone)), keep(list(h, properties))];
-          layouts.move(obj, previous, next!);
+          const args = [obj, keep(list(h, added(previous, revision))), keep(list(h, gone)), keep(list(h, properties))];
+          layouts.move(obj, previous, revision);
           methods.call(w.cl(update), args);
         });
       } finally { this.updating.delete(obj); }
       old = layouts.of(obj)!;
+      next = layouts.next(old);
     }
     return old;
   }

@@ -153,3 +153,139 @@ test('cyclic pair graphs compare iteratively, with proper-list operations detect
   assert.equal(call('EQUAL', a, b), w.nil);
   assert.throws(() => packet('VALUES-LIST', a), /proper list/);
 });
+
+test('list indexing handles bignum indices, dotted tails and periodic spines', () => {
+  const { call, i, w } = fixture();
+  const xs = call('LIST', i(0), i(1), i(2));
+  const big = i(1n << 100n);
+  assert.equal(call('NTH', big, xs), w.nil);
+  assert.equal(call('NTHCDR', i(1), call('CONS', w.t, i(5))), i(5));
+  assert.throws(() => call('NTH', i(-1), xs), /nonnegative/);
+  call('RPLACD', call('CDDR', xs), call('CDR', xs));
+  assert.equal(call('NTH', big, xs), i(2));
+  assert.equal(call('NTHCDR', i((1n << 100n) + 1n), xs), call('CDR', xs));
+  assert.throws(() => call('LENGTH', xs), /proper list/);
+});
+
+test('default EQL association and membership retain the original cell identities', () => {
+  const { i, call, w } = fixture();
+  const key = i(1n << 80n), other = i(1n << 80n);
+  const alist = call('ACONS', key, i(1), call('ACONS', key, i(2), w.nil));
+  const keys = call('LIST', w.nil, key);
+  assert.equal(call('MEMBER', other, keys), call('CDR', keys));
+  assert.equal(call('ASSOC', other, alist), call('CAR', alist));
+  assert.equal(call('ASSOC', i(0), alist), w.nil);
+  assert.throws(() => call('ASSOC', key, keys), /cons/);
+});
+
+test('sequence operations retain the input kind and enforce bounds without rounding indices', () => {
+  const { h, keep, call, i, w } = fixture();
+  const text = keep(h.string('α𝄞C')), bits = keep(h.bits('011'));
+  const xs = call('LIST', i(1), i(2), i(3)), v = call('VECTOR', i(1), i(2), i(3));
+  for (const x of [text, bits, xs, v]) {
+    const rev = call('REVERSE', x), copy = call('COPY-SEQ', x);
+    const suffix = call('SUBSEQ', x, i(1), w.nil);
+    assert.equal(h.kind(suffix), h.kind(x));
+    assert.equal(call('LENGTH', suffix), i(2));
+    assert.equal(call('ELT', suffix, i(0)), call('ELT', x, i(1)));
+    assert.equal(call('ELT', rev, i(0)), call('ELT', x, i(2)));
+    assert.notEqual(copy, x);
+    assert.equal(call('EQUAL', copy, x), x === v ? w.nil : w.t);
+    assert.throws(() => call('ELT', x, i(1n << 90n)), /bounds/);
+    assert.throws(() => call('SUBSEQ', x, i(2), i(1)), /bounds/);
+  }
+  assert.equal(call('SVREF', v, i(2)), i(3));
+  assert.equal(call('CHAR', text, i(1)), h.character('𝄞'));
+  assert.equal(call('SBIT', bits, i(2)), i(1));
+  assert.equal(call('AREF', bits, i(0)), i(0));
+  assert.throws(() => call('SVREF', text, i(0)), /simple vector/);
+  assert.throws(() => call('AREF', xs, i(1)), /vector/);
+  assert.throws(() => call('CHAR', bits, i(0)), /string/);
+  assert.throws(() => call('BIT', v, i(0)), /bit vector/);
+});
+
+test('symbol lookup exposes status as a second value and preserves exact spelling', () => {
+  const { w, h, keep, packet, call } = fixture();
+  const name = keep(h.string('New')), car = keep(h.string('CAR'));
+  assert.deepEqual(packet('FIND-SYMBOL', name), [w.nil, w.nil]);
+  const [created, status] = packet('INTERN', name);
+  assert.equal(status, w.nil);
+  assert.equal(w.symbol(created).name, 'New');
+  assert.deepEqual(packet('INTERN', name), [created, w.keyword('INTERNAL')]);
+  assert.deepEqual(packet('FIND-SYMBOL', car), [w.cl('CAR'), w.keyword('INHERITED')]);
+  assert.deepEqual(packet('FIND-SYMBOL', car, w.keyword('CL')), [w.cl('CAR'), w.keyword('EXTERNAL')]);
+  const fresh = call('MAKE-SYMBOL', name);
+  assert.notEqual(fresh, created);
+  assert.equal(w.symbol(fresh).home, undefined);
+  assert.equal(h.text(call('SYMBOL-NAME', fresh)), 'New');
+  assert.equal(call('STRING=', fresh, name), w.t);
+  assert.equal(call('SYMBOLP', w.nil), w.t);
+  assert.equal(call('KEYWORDP', w.keyword('TEST')), w.t);
+});
+
+test('character conversion and simple errors reject unsupported inputs at dispatch', () => {
+  const { h, call, i, w } = fixture();
+  const c = h.character('𝄞');
+  assert.equal(call('CHAR-CODE', c), i(0x1d11e));
+  assert.equal(call('CODE-CHAR', i(0x1d11e)), c);
+  assert.equal(call('CODE-CHAR', i(0xd800)), w.nil);
+  assert.equal(call('CHARACTER', call('STRING', c)), c);
+  assert.equal(call('CHAR=', c, c, c), w.t);
+  assert.throws(() => call('ERROR', h.string('bad argument')), /^Error: bad argument$/);
+  assert.throws(() => call('ERROR', h.string('control'), c), /argument count/);
+  assert.throws(() => call('CHARACTER', h.string('ab')), /one character/);
+  assert.throws(() => call('STRING', i(4)), /string designator/);
+});
+
+test('all composed selectors agree with a binary tree read from root to leaf', () => {
+  const { call, i } = fixture();
+  // Every possible path up through the four-letter limit has a unique code:
+  // start at 1 and append 0 for car or 1 for cdr.
+  function tree(code: number): Word {
+    if (code >= 1 << 4) return i(code);
+    return call('CONS', tree(code * 2), tree(code * 2 + 1));
+  }
+  const root = tree(1);
+  for (let depth = 1; depth <= 4; depth++) {
+    for (let bits = 0; bits < 1 << depth; bits++) {
+      let name = 'C';
+      for (let j = 0; j < depth; j++) name += bits & (1 << j) ? 'D' : 'A';
+      const subtree = call(name + 'R', root);
+      // Descending only through left children completes the numeric leaf code.
+      let leaf = subtree;
+      for (let j = depth; j < 4; j++) leaf = call('CAR', leaf);
+      assert.equal(leaf, i(((1 << depth) + bits) << (4 - depth)), name);
+    }
+  }
+  const names = ['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH', 'TENTH'];
+  const xs = call('LIST', ...names.map((_, index) => i(index)));
+  names.forEach((name, index) => assert.equal(call(name, xs), i(index)));
+  assert.equal(call('REST', xs), call('CDR', xs));
+});
+
+test('all four integer division conventions satisfy signed quotient and remainder constraints', () => {
+  const { h, packet, i } = fixture();
+  const abs = (n: bigint) => n < 0n ? -n : n;
+  // Four gives an exact midpoint and neighbors, five gives the two nearest
+  // residues without an exact tie. Cover both quotient parities and every sign.
+  for (const den of [4n, -4n, 5n, -5n]) {
+    for (const parity of [2n, 3n]) for (let residue = 0n; residue < abs(den); residue++) {
+      for (const sign of [-1n, 1n]) {
+        const num = sign * (parity * abs(den) + residue);
+        for (const op of ['FLOOR', 'CEILING', 'TRUNCATE', 'ROUND']) {
+          const [q, r] = packet(op, i(num), i(den)).map(x => h.integerValue(x));
+          const label = op + ' ' + num + '/' + den;
+          assert.equal(q * den + r, num, label);
+          assert.ok(abs(r) < abs(den), label);
+          if (op === 'FLOOR') assert.ok(r * den >= 0n, label);
+          if (op === 'CEILING') assert.ok(r * den <= 0n, label);
+          if (op === 'TRUNCATE') assert.ok(r * num >= 0n, label);
+          if (op === 'ROUND') {
+            assert.ok(2n * abs(r) <= abs(den), label);
+            if (2n * abs(r) === abs(den)) assert.equal(q & 1n, 0n, label);
+          }
+        }
+      }
+    }
+  }
+});

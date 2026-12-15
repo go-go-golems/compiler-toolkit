@@ -145,3 +145,62 @@ The registry now installs 111 named procedures. The VM receives ordinary host fu
 ### Technical details
 
 - The gate was narrowed to the two Common Lisp suites on x64. Wider integration belongs to the coordinator.
+
+## Step 3: Cover sequence representations, symbol lookup and signed arithmetic
+
+The direct tests now compare all thirty CA...R and CD...R paths through a binary tree, plus FIRST through TENTH and REST. They check 288 quotient/remainder packets independently of Lisp arithmetic, using sign conditions and the quotient identity. The registry at this point contains 139 names.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Test the actual heap kinds and package rules before fuller library integration.
+
+**Inferred user intent** — Provide reproducible coverage for the less obvious branches of the host procedures.
+
+**Previous commit** — `26afd2a` — “feat(common-lisp): implement exact arithmetic, packet results and pair operations”.
+
+### What I did
+
+- Added indexing and copying for lists, strings, bit vectors and simple vectors. Added MEMBER and ASSOC with EQL, ACONS, symbol creation and lookup, character conversion and plain-string ERROR.
+- Implemented large indices on circular lists by storing the remaining count at each visited cell and skipping whole periods upon repetition.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` in tmux twice.
+
+### Why
+
+- Character positions are Unicode scalar indices. The heap already represents strings as scalar elements. Rebuilding via its public constructors preserves element kinds and rejects invalid contents.
+- Two adjacent divisors, four and five, cover exact and inexact midpoints. Whole-part magnitudes two and three cover both quotient parities. Each residue and sign combination exercises all four division conventions.
+
+### What worked
+
+- Local x64 request `r1` on `4d0e5bd52ac05f7e` passed 198 tests per mode plus typecheck. After adding path and arithmetic sweeps, `r1` on `bc743294b6de4a44` passed all 27 requested items, 200 tests per mode plus typecheck. The 14 direct tests in job `e5eccb-j2` took 277.631334 and 744.98513 ms.
+- The new ERROR test checks the actual message from a primitive call without a cleanup masking a different failure.
+
+### What didn't work
+
+- Automatic review of the previous combined `git add`, `git diff --cached --check` and `git commit` command reported “The automatic permission approval review did not finish before its deadline.” I retried with the same three paths and separate commands. The commit succeeded.
+- The coordinator's broader VM oracle exposed missing comparisons and string operations. The shared branch only supported two-argument STRING= at this stage. The next step will transfer all text ownership to the separate string module.
+
+### What I learned
+
+- An EQUALP comparison may span different vector representations. SBCL returned `(T T T NIL T T T NIL)` for the cross-type checks described in the next step.
+
+### What was tricky to build
+
+- The first match for MEMBER returns the original list tail. ASSOC returns the original pair. The dotted tail of APPEND must be shared with the last argument.
+
+### What warrants a second pair of eyes
+
+- The sequence routines currently copy through host arrays. Revisit large traversals at the library milestone if allocation evidence warrants it.
+
+### What should be done in the future
+
+- Add EQUALP, TREE-EQUAL and ENDP. Integrate the string module and recheck names and oracle coverage.
+
+### Code review instructions
+
+- See the final two tests in `primitives.test.ts` for enumerations. Compare `INTERN` with `LispPackage.status` in `world.ts`.
+
+### Technical details
+
+- No change to the public application entry module was needed.

@@ -260,5 +260,112 @@ export function primitives(world: World): Map<string, Primitive> {
     if (tail !== NIL) throw Error('expected a proper list');
     return h.integer(BigInt(cells.length));
   });
+  function nonnegative(w: Word): bigint {
+    const n = int(w);
+    if (n < 0n) throw Error('expected a nonnegative index');
+    return n;
+  }
+
+  function nthTail(index: Word, value: Word) {
+    let n = nonnegative(index);
+    const seen = new Map<Word, bigint>();
+    while (n && value !== NIL) {
+      // A circular input may be indexed by a bignum. Skip full periods on the first repeat.
+      const prior = seen.get(value);
+      if (prior !== undefined) {
+        n %= prior - n;
+        if (!n) break;
+      }
+      seen.set(value, n);
+      value = h.get(pair(h, value), 1);
+      n--;
+    }
+    return value;
+  }
+  one('NTHCDR', 2, ([n, xs]) => nthTail(n, xs));
+  one('NTH', 2, ([n, xs]) => {
+    const cell = nthTail(n, xs);
+    return cell === NIL ? NIL : h.get(pair(h, cell), 0);
+  });
+  one('ACONS', 3, ([key, value, alist]) => h.cons(h.cons(key, value), alist));
+  for (const op of ['MEMBER', 'ASSOC']) one(op, 2, ([key, xs]) => {
+    const { cells, tail } = spine(h, xs);
+    if (tail !== NIL) throw Error('expected a proper list');
+    for (const cell of cells) {
+      const entry = h.get(cell, 0);
+      if (op === 'MEMBER') {
+        if (eql(h, key, entry)) return cell;
+      } else if (entry !== NIL && eql(h, key, h.get(pair(h, entry), 0))) return entry;
+    }
+    return NIL;
+  });
+
+  function elements(x: Word): Word[] {
+    if (!vector(h.kind(x))) return unpack(h, x);
+    return Array.from({ length: h.length(x) }, (_, i) => h.get(x, i));
+  }
+  function rebuild(x: Word, fields: Word[]): Word {
+    switch (h.kind(x)) {
+      case 'vector': return h.allocate('vector', fields);
+      case 'string': return h.string(fields.map(c => h.characterValue(c)).join(''));
+      case 'bit-vector': return h.bits(fields.map(bit => bit ? '1' : '0').join(''));
+      default: return list(h, fields);
+    }
+  }
+  one('LENGTH', 1, ([x]) => h.integer(BigInt(vector(h.kind(x)) ? h.length(x) : unpack(h, x).length)));
+  one('VECTOR', [0], args => h.allocate('vector', args));
+  one('COPY-SEQ', 1, ([x]) => rebuild(x, elements(x)));
+  one('REVERSE', 1, ([x]) => rebuild(x, elements(x).reverse()));
+  one('SUBSEQ', [2, 3], ([x, start, end = NIL]) => {
+    const fields = elements(x);
+    const first = nonnegative(start), limit = end === NIL ? BigInt(fields.length) : nonnegative(end);
+    if (limit < first || limit > fields.length) throw Error('invalid subsequence bounds');
+    return rebuild(x, fields.slice(Number(first), Number(limit)));
+  });
+  for (const op of ['ELT', 'AREF', 'SVREF', 'CHAR', 'SCHAR', 'BIT', 'SBIT']) one(op, 2, ([x, index]) => {
+    const n = nonnegative(index), kind = h.kind(x);
+    if (op === 'ELT' && !vector(kind)) {
+      const fields = unpack(h, x);
+      if (n >= fields.length) throw Error('sequence index out of bounds');
+      return fields[Number(n)];
+    }
+    if (!vector(kind)) throw Error('expected a vector');
+    if (op === 'SVREF' && kind !== 'vector') throw Error('expected a simple vector');
+    if ((op === 'CHAR' || op === 'SCHAR') && kind !== 'string') throw Error('expected a string');
+    if ((op === 'BIT' || op === 'SBIT') && kind !== 'bit-vector') throw Error('expected a bit vector');
+    if (n >= h.length(x)) throw Error('sequence index out of bounds');
+    return h.get(x, Number(n));
+  });
+
+  function text(x: Word): string {
+    switch (h.kind(x)) {
+      case 'character': return h.characterValue(x);
+      case 'symbol': return world.symbol(x).name;
+      case 'string': return h.text(x);
+      default: throw Error('expected a string designator');
+    }
+  }
+  one('STRING', 1, ([x]) => h.kind(x) === 'string' ? x : h.string(text(x)));
+  test('STRING=', 2, ([a, b]) => text(a) === text(b));
+  one('CHARACTER', 1, ([x]) => h.character(text(x)));
+  one('CHAR-CODE', 1, ([x]) => h.integer(BigInt(h.characterValue(x).codePointAt(0)!)));
+  one('CODE-CHAR', 1, ([x]) => {
+    const cp = nonnegative(x);
+    if (cp > 0x10ffffn || (cp >= 0xd800n && cp <= 0xdfffn)) return NIL;
+    return h.character(String.fromCodePoint(Number(cp)));
+  });
+  test('CHAR=', [1], args => args.map(w => h.characterValue(w)).every((x, _, xs) => x === xs[0]));
+  one('SYMBOL-NAME', 1, ([x]) => h.string(world.symbol(x).name));
+  one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(h.text(x)));
+  for (const op of ['INTERN', 'FIND-SYMBOL']) define(op, [1, 2], ([x, pkg]) => {
+    const name = h.text(x), p = pkg === undefined ? world.current : world.package(text(pkg));
+    const status = p.status(name);
+    if (status) return [p.find(name)!, world.keyword(status.toUpperCase())];
+    return [op === 'INTERN' ? p.intern(name) : NIL, NIL];
+  });
+
+  // The bootstrap supports a plain message. Conditions, format control and restarts
+  // require the later condition system and are intentionally absent here.
+  define('ERROR', 1, ([message]) => { throw Error(h.text(message)); });
   return procedures;
 }

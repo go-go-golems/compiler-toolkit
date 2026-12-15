@@ -1,0 +1,3 @@
+Full first read, before implementation
+A reader can follow the two uses of RATE and the transfer from per-module to world ownership. The missing example is a concrete late-export conflict and why simply checking USE-PACKAGE fails. Show retention through replacement with actual handle lifetimes.
+Correction: Collection is only a type at the package boundary. Its implementation already serves IR operations, rule sets, plans and graph stages. Export its constructor and document key selection and live Map membership. Don't implement another registry view. Use one file for mutually dependent package/symbol/world operations. Clarify scope for the keyword package.

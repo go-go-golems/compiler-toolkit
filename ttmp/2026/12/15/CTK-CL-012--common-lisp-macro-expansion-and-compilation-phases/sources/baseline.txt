@@ -1,0 +1,35 @@
+LAMBDA.13	additional	NOTNOT	missing function	MAPCAR
+BLOCK.5	additional	-	missing function	MAPCAR
+BLOCK.10	additional	-	missing function	MAPCAR
+CATCH.9	additional	-	missing function	ASSERT
+FLET.17	additional	-	compiler	expected a symbol
+FLET.21	additional	-	compiler	unsupported declaration
+FLET.69	additional	-	missing function	MAPCAR
+FUNCALL.2	additional	-	missing function	SYMBOL-FUNCTION
+FUNCTION.15	additional	-	compiler	unsupported declaration
+FUNCTION.16	additional	-	compiler	unsupported declaration
+FUNCTION.18	additional	-	compiler	unsupported declaration
+FUNCTION.20	additional	-	compiler	unsupported declaration
+FUNCTION.21	additional	-	compiler	unsupported declaration
+FUNCTION.22	additional	-	compiler	unsupported declaration
+FUNCTION.23	additional	-	compiler	unsupported declaration
+FUNCTION.24	additional	-	compiler	unsupported declaration
+LABELS.17	additional	-	compiler	expected a symbol
+LABELS.21	additional	-	compiler	unsupported declaration
+LET.7	additional	-	compiler	unsupported declaration
+LET*.7	additional	-	compiler	unsupported declaration
+UNWIND-PROTECT.1	additional	-	compiler	expected a symbol
+UNWIND-PROTECT.2	additional	-	compiler	expected a symbol
+UNWIND-PROTECT.3	additional	-	compiler	expected a symbol
+UNWIND-PROTECT.4	additional	-	compiler	expected a symbol
+LIST-LENGTH-CIRCULAR-LIST	additional	-	compiler	unsupported place
+NTH.ORDER.1	additional-with-helper	EQLT	compiler	unsupported place
+NTHCDR.1	additional	-	missing function	COPY-TREE
+NTHCDR.2	additional	-	missing function	COPY-TREE
+SETF-AREF.4	additional	-	compiler	unsupported place
+SIGNUM.11	additional	-	missing function	THE
+ELT.7	additional	-	compiler	unsupported place
+ELT.8	additional	-	compiler	unsupported place
+ELT.9	additional	-	compiler	unsupported place
+LENGTH.STRING.5	additional	-	missing function	THE
+VM-SUMMARY {"selected":800,"matched":766,"outcomes":{"match":766,"missing function":10,"compiler":24},"groups":{"verified-with-helper":{"match":27},"additional":{"match":324,"missing function":10,"compiler":23},"verified":{"match":408},"additional-with-helper":{"match":7,"compiler":1}},"reasons":{"MAPCAR":4,"ASSERT":1,"expected a symbol":6,"unsupported declaration":12,"SYMBOL-FUNCTION":1,"unsupported place":6,"COPY-TREE":2,"THE":2},"disagreements":[],"regressions":[],"newlyMatched":[]}

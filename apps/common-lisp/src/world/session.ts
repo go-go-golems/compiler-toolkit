@@ -1,7 +1,9 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
+import { installCompilation } from './compiler-symbols.ts';
 import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
 import { Streams, type Sink, type Source } from './streams.ts';
+import { installIteration } from './loop.ts';
 import { installStructures } from './structures.ts';
 import { installStreamOperations } from './stream-ops.ts';
 import { installStreamMacros } from './stream-macros.ts';
@@ -46,6 +48,7 @@ export class KernelSession extends Documented {
     this.streams = new Streams(world, this.machine);
     installStreamOperations(this.streams);
     installStreamMacros(this.macros);
+    installIteration(this.macros);
     installStructures(this.machine, this.macros);
     this.reading = new Reading(world, this.machine, this.streams);
     this.paths = new Paths(world, this.machine, this.streams);
@@ -61,6 +64,7 @@ export class KernelSession extends Documented {
         release();
       }
     }, this.streams);
+    installCompilation(this.macros, this.conditions);
     this.release = world.heap.roots(() => this.result);
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
   }

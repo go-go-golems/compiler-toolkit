@@ -1,3 +1,7 @@
+import type { Conditions } from './conditions.ts';
+import { Environment } from './environment.ts';
+import { list } from './list.ts';
+import { functionName, occurrence, Syntax } from './syntax.ts';
 import { isString } from './array-text.ts';
 import { eql } from './equality.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -50,5 +54,37 @@ export function installCompilerSymbols(macros: MacroRuntime) {
       fault('expected a constant name, value and optional documentation string');
     const phases = s.list(w.keyword('COMPILE-TOPLEVEL'), w.keyword('LOAD-TOPLEVEL'), w.keyword('EXECUTE'));
     return s.call('EVAL-WHEN', phases, s.internal('DEFINE-CONSTANT', s.quote(name), value, doc));
+  });
+}
+
+/** COMPILE receives live Lisp objects. Compiling the FUNCTION form in an
+ * empty lexical environment preserves literal identity. A compiled file,
+ * in contrast, must relocate its constants into a destination world. */
+export function installCompilation(macros: MacroRuntime, conditions: Conditions) {
+  const { world: w, machine } = macros, { heap, nil, t } = w;
+  machine.define('COMPILE', [1, 2], ([name, definition]) => heap.scope(keep => {
+    const id = functionName(w, name), sym = w.symbol(id);
+    const binding = sym.macro.bound ? sym.macro : sym.function;
+    return conditions.compiling(() => {
+      let fn = definition;
+      if (fn === undefined) fn = binding.bound ? binding.get() : machine.fn(id);
+      if (heap.kind(fn) !== 'closure') {
+        if (heap.kind(fn) !== 'pair' || heap.get(fn, 0) !== w.cl('LAMBDA'))
+          fault('COMPILE expected a function or lambda expression');
+        const form = new Syntax(w, keep).call('FUNCTION', fn);
+        const site = { file: '<compile>', start: 0, end: 0 };
+        fn = keep(macros.evaluate(occurrence(w, form, site), new Environment())[0]);
+      }
+      if (name === nil) return fn;
+      binding.set(fn);
+      return name;
+    });
+  }));
+  machine.define('FUNCTION-LAMBDA-EXPRESSION', 1, ([fn]) => {
+    const { name, closes } = machine.functionInfo(fn);
+    const accessor = name === undefined ? undefined : w.symbol(name).accessor;
+    // Source forms are released after resolution. The code and capture
+    // list remain live as long as this closure reaches its pool.
+    return [nil, closes ? t : nil, accessor === undefined ? name ?? nil : list(heap, [w.cl('SETF'), accessor])];
   });
 }

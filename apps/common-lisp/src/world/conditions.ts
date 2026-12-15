@@ -141,8 +141,27 @@ export class Conditions {
       this.restarts.offer(condition, 'CONTINUE', () => text, () => this.enter(condition)));
   }
 
+  private compilation?: { warnings: boolean; failed: boolean };
+
+  /** Count even a warning handled or muffled by a caller. A nested
+   * compilation has its own diagnostic packet and dynamic extent. */
+  compiling(body: () => Word): Word[] {
+    const outer = this.compilation;
+    const status = { warnings: false, failed: false };
+    this.compilation = status;
+    try {
+      const { nil, t } = this.world;
+      return [body(), status.warnings ? t : nil, status.failed ? t : nil];
+    } finally { this.compilation = outer; }
+  }
+
   private signal(condition: Word) {
     const { machine, world, handlers } = this, { heap: h, nil } = world;
+    if (this.compilation && (world.types.matches(condition, world.cl('WARNING')) ||
+        world.types.matches(condition, world.cl('ERROR')))) {
+      this.compilation.warnings = true;
+      if (!world.types.matches(condition, world.cl('STYLE-WARNING'))) this.compilation.failed = true;
+    }
     const stop = machine.value(this.breaks);
     if (stop !== nil && world.types.matches(condition, stop))
       machine.withBinding(this.breaks, nil, () => this.pause(condition, 'Continue signaling.'));

@@ -1,6 +1,8 @@
 import { fault, typeFault } from './faults.ts';
 import { integerValue } from './bounds.ts';
-import type { Word } from './heap.ts';
+import { storageLengthLimit, type Word } from './heap.ts';
+import { list } from './list.ts';
+import { standardNames } from './names.ts';
 import { bitOperation } from './bit-arrays.ts';
 import { rowMajorRef } from './arrays.ts';
 import { stringLength } from './array-text.ts';
@@ -47,6 +49,13 @@ export function integerConstants(w: World) {
   // The low tag bit leaves a signed 63-bit immediate.
   constant('MOST-POSITIVE-FIXNUM', (1n << 62n) - 1n);
   constant('MOST-NEGATIVE-FIXNUM', -(1n << 62n));
+  // All lists of arguments, parameter descriptors and value packets must
+  // fit the same indexed word-vector representation as the literal pool.
+  for (const name of ['CALL-ARGUMENTS-LIMIT', 'LAMBDA-PARAMETERS-LIMIT', 'MULTIPLE-VALUES-LIMIT'])
+    constant(name, BigInt(storageLengthLimit));
+  constant('CHAR-CODE-LIMIT', 0x110000n); // exclusive bound of Unicode
+  w.symbol(w.cl('LAMBDA-LIST-KEYWORDS')).value.defineConstant(() =>
+    list(w.heap, standardNames.filter(name => name.startsWith('&')).map(name => w.cl(name))));
   for (const [code, [name]] of logical.entries()) constant('BOOLE-' + name, BigInt(code));
 }
 

@@ -1,0 +1,439 @@
+import { Documented } from '@go-go-golems/compiler-toolkit'
+import type { Heap, Word } from './heap.ts'
+import type { Readtable, ReadMacro } from './readtable.ts'
+import type { World } from './world.ts'
+
+export interface Occurrence {
+  readonly value: Word
+  readonly file: string
+  readonly start: number
+  readonly end: number
+  readonly children: readonly Occurrence[]
+  readonly tail?: Occurrence
+}
+
+export function reader(world: World, text: string, file = '<string>'): Reader {
+  return new Reader(world, text, file)
+}
+
+export const characterNames = new Map([
+  ['Space', ' '], ['Newline', '\n'], ['Tab', '\t'], ['Return', '\r'],
+  ['Page', '\f'], ['Backspace', '\b'], ['Rubout', '\x7f'],
+])
+const characters = new Map(Array.from(characterNames, ([name, c]) => [name.toUpperCase(), c]))
+characters.set('LINEFEED', '\n')
+
+function decimal(heap: Heap, token: string): Word | undefined {
+  if (/^[+-]?\d+\.?$/.test(token)) return heap.integer(BigInt(token.replace(/\.$/, '')))
+  const ratio = /^([+-]?\d+)\/(\d+)$/.exec(token)
+  if (ratio) return heap.ratio(BigInt(ratio[1]), BigInt(ratio[2]))
+  const literal = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:([esfdl])([+-]?\d+))?$/i.exec(token)
+  if (!literal) return
+  const [, mantissa, marker, exponent] = literal
+  const value = Number(mantissa + (marker ? 'e' + exponent : ''))
+  return heap.float(value, marker && /[dl]/i.test(marker) ? 'double' : 'single')
+}
+
+function rational(heap: Heap, radix: number, token: string): Word {
+  const parts = /^([+-]?)([0-9a-z]+)(?:\/([0-9a-z]+))?$/i.exec(token)
+  if (radix < 2 || radix > 36 || !parts) throw Error('expected a rational in radix 2 through 36')
+  function digits(s: string) {
+    let n = 0n
+    for (const c of s) {
+      const d = parseInt(c, radix)
+      if (Number.isNaN(d)) throw Error('invalid digit in base ' + radix)
+      n = n * BigInt(radix) + BigInt(d)
+    }
+    return n
+  }
+  const num = digits(parts[2]) * (parts[1] === '-' ? -1n : 1n)
+  return parts[3] ? heap.ratio(num, digits(parts[3])) : heap.integer(num)
+}
+
+type Label = { value?: Word; pending?: Word }
+const dot = Symbol('dotted tail')
+
+/** Cursor and temporary roots belong to a single input. Close it when stopping before EOF. */
+export class Reader extends Documented {
+  declare readonly world: World
+  declare readonly file: string
+  declare private readonly text: string
+  private override?: Readtable
+  private enabled = new Set(['COMMON-LISP', 'CTK'])
+  private pos = 0
+  private depth = 0
+  private quasi = 0
+  private suppress = false
+  private padding = 0
+  private readonly labels = new Map<number, Label>()
+  private readonly replacements = new Map<Word, Word>()
+  private readonly held = new Set<Word>()
+  private release?: () => void
+
+  constructor(world: World, text: string, file = '<string>') {
+    super()
+    this.world = world
+    this.text = text
+    this.file = file
+    this.doc({ summary: 'Read a single object with half-open source ranges. Close to release the last form.' })
+  }
+
+  get offset() { return this.pos }
+  get suppressed() { return this.suppress }
+  get table() { return this.override ?? this.world.readtable }
+  using(table: Readtable): this { this.override = table; return this }
+  features(...names: string[]): this { this.enabled = new Set(names); return this }
+
+  peek(): string | undefined {
+    const cp = this.text.codePointAt(this.pos)
+    return cp === undefined ? undefined : String.fromCodePoint(cp)
+  }
+
+  take(): string {
+    const c = this.peek()
+    if (c === undefined) throw Error('unexpected end of input')
+    this.pos += c.length
+    return c
+  }
+
+  close(): void {
+    if (this.depth) throw Error('cannot close during a read')
+    this.release?.()
+    this.release = undefined
+    this.held.clear()
+    this.labels.clear()
+    this.replacements.clear()
+  }
+
+  read(): Occurrence | undefined {
+    if (this.depth) throw Error('use next() inside a reader macro')
+    this.close()
+    this.release = this.world.heap.roots(() => this.held)
+    // One CL linear-memory page of implicit 64-bit fields per form.
+    this.padding = Math.min(65536 / 8, this.world.heap.describe().maxWords)
+    try {
+      const result = this.object()
+      if (result === dot) throw Error('unexpected dot')
+      if (!result) this.close()
+      else if (this.replacements.size) this.finishLabels(result)
+      return result
+    } catch (error) {
+      this.close()
+      throw Error(this.file + ':' + this.pos + ': ' + (error instanceof Error ? error.message : String(error)))
+    }
+  }
+
+  /** Read a required operand with the current label table and temporary roots. */
+  next(): Occurrence {
+    if (!this.depth) throw Error('use read() for a top-level form')
+    const child = this.object()
+    if (!child || child === dot) throw Error('expected an object')
+    return child
+  }
+
+  private occurrence(start: number, value: Word, children: readonly Occurrence[] = [], tail?: Occurrence): Occurrence {
+    this.held.add(value)
+    return { value, file: this.file, start, end: this.pos, children, tail }
+  }
+
+  private invoke(start: number, callback: ReadMacro, c: string, prefix?: number) {
+    const x = callback(this, c, prefix)
+    if (x === undefined) return
+    if (this.suppress) return this.occurrence(start, this.world.nil)
+    return typeof x === 'bigint' ? this.occurrence(start, x) : this.occurrence(start, x.value, x.children, x.tail)
+  }
+
+  /** Stop at the current list delimiter even after a macro produces no object. */
+  private object(list = false): Occurrence | typeof dot | undefined {
+    if (this.depth >= 256) throw Error('reader nesting limit exceeded')
+    this.depth++
+    try {
+      while (this.pos < this.text.length) {
+        const start = this.pos, c = this.peek()!
+        if (/\s/.test(c)) { this.take(); continue }
+        const entry = this.table.entry(c)
+        if (!entry) return this.atom(start)
+        this.take()
+        if (entry.read) {
+          const item = this.invoke(start, entry.read, c)
+          if (item) return item
+        } else if (c === ';') {
+          while (this.pos < this.text.length && !/[\r\n]/.test(this.take())) {}
+        } else if (c === ')') {
+          if (list) return
+          throw Error('unexpected )')
+        } else if (c === '(') {
+          return this.sequence(start)
+        } else if (c === '"') {
+          let text = ''
+          for (let ch = this.take(); ch !== '"'; ch = this.take()) text += ch === '\\' ? this.take() : ch
+          return this.occurrence(start, this.suppress ? this.world.nil : this.world.heap.string(text))
+        } else if (c === '#') {
+          const item = this.dispatch(start)
+          if (item) return item
+        } else {
+          return this.prefix(start, c)
+        }
+      }
+      if (list) throw Error('missing )')
+    } finally {
+      this.depth--
+    }
+  }
+
+  private prefix(start: number, c: string): Occurrence {
+    const depth = this.quasi
+    let name: string
+    if (c === "'") name = 'QUOTE'
+    else if (c === "#'") name = 'FUNCTION'
+    else if (c === '`') { name = 'QUASIQUOTE'; this.quasi++ }
+    else {
+      if (!this.quasi && !this.suppress) throw Error('comma outside backquote')
+      this.quasi--
+      const modifier = this.peek()
+      if (modifier === '@' || modifier === '.') this.take()
+      name = modifier === '@' ? 'UNQUOTE-SPLICING' : modifier === '.' ? 'UNQUOTE-NSPLICING' : 'UNQUOTE'
+    }
+    try {
+      const head = this.suppress ? this.world.nil : name === 'QUOTE' || name === 'FUNCTION'
+        ? this.world.cl(name) : this.world.package('CTK').intern(name)
+      return this.list(start, [this.occurrence(start, head), this.next()])
+    } finally {
+      this.quasi = depth
+    }
+  }
+
+  private list(start: number, children: Occurrence[], tail?: Occurrence) {
+    let result = tail?.value ?? this.world.nil
+    if (!this.suppress) {
+      for (let i = children.length - 1; i >= 0; i--) result = this.world.heap.cons(children[i].value, result)
+    }
+    return this.occurrence(start, result, children, tail)
+  }
+
+  private length(written: number, count?: number) {
+    const extra = (count ?? written) - written
+    if (extra < 0 || (extra && !written)) throw Error('wrong number of vector elements')
+    if (extra > this.padding) throw Error('vector padding budget exceeded')
+    this.padding -= extra
+    return written + extra
+  }
+
+  private sequence(start: number, vector = false, count?: number) {
+    const children: Occurrence[] = []
+    for (;;) {
+      const child = this.object(true)
+      if (!child) break
+      if (child === dot) {
+        if (vector || !children.length) throw Error('unexpected dot')
+        const tail = this.next()
+        if (this.object(true)) throw Error('expected ) after dotted tail')
+        return this.list(start, children, tail)
+      }
+      children.push(child)
+    }
+    if (!vector) return this.list(start, children)
+    if (this.suppress) return this.occurrence(start, this.world.nil)
+    const n = this.length(children.length, count), values = children.map(x => x.value)
+    while (values.length < n) values.push(values[values.length - 1])
+    return this.occurrence(start, this.world.heap.allocate('vector', values), children)
+  }
+
+  private boundary() {
+    const c = this.peek()
+    return c === undefined || /\s/.test(c) || this.table.entry(c)?.terminating
+  }
+
+  private raw() {
+    const start = this.pos
+    while (!this.boundary()) this.take()
+    return this.text.slice(start, this.pos)
+  }
+
+  private atom(start: number, fresh = false): Occurrence | typeof dot {
+    const chars: string[] = [], escaped: boolean[] = []
+    let bars = false, quoted = false
+    const tokenStart = this.pos
+    let lastColon = -1
+    while (bars || !this.boundary()) {
+      const c = this.take()
+      if (c === '|') { bars = !bars; quoted = true; continue }
+      if (c === '\\') quoted = true
+      if (c === ':' && !bars) lastColon = this.pos
+      chars.push(c === '\\' ? this.take() : c)
+      escaped.push(bars || c === '\\')
+    }
+    if (this.pos === tokenStart) throw Error('expected symbol name')
+    if (this.suppress) return this.occurrence(start, this.world.nil)
+    const folded = this.table.fold(chars, escaped)
+    const token = folded.join('')
+    if (!quoted && !fresh) {
+      if (token === '.') return dot
+      if (/^\.+$/.test(token)) throw Error('invalid dot token')
+      const n = decimal(this.world.heap, token)
+      if (n !== undefined) return this.occurrence(start, n)
+    }
+    const separators: number[] = []
+    chars.forEach((c, i) => { if (c === ':' && !escaped[i]) separators.push(i) })
+    const w = this.world
+    if (!separators.length) return this.occurrence(start, fresh ? w.uninterned(token) : w.intern(token))
+    const [a, b] = separators
+    if (fresh || lastColon === this.pos || separators.length > 2 || (b !== undefined && b !== a + 1))
+      throw Error('invalid package marker')
+    const name = folded.slice((b ?? a) + 1).join('')
+    if (!a && this.text[tokenStart] === ':') {
+      if (b !== undefined) throw Error('expected a package before ::')
+      return this.occurrence(start, w.keyword(name))
+    }
+    const pkg = w.package(folded.slice(0, a).join(''))
+    if (b !== undefined) return this.occurrence(start, pkg.intern(name))
+    if (pkg.status(name) !== 'external') throw Error(name + ' is not external in ' + pkg.name)
+    return this.occurrence(start, pkg.find(name)!)
+  }
+
+  private dispatch(start: number): Occurrence | undefined {
+    const digits = this.pos
+    while (/[0-9]/.test(this.peek() ?? '')) this.take()
+    const n = this.pos === digits ? undefined : Number(this.text.slice(digits, this.pos))
+    if (n !== undefined && !Number.isSafeInteger(n)) throw Error('dispatch prefix exceeds safe integer range')
+    const c = this.take(), key = c.toUpperCase()
+    const callback = this.table.submacro(c)
+    if (callback) return this.invoke(start, callback, c, n)
+    const w = this.world, h = w.heap
+    const result = (word: Word) => this.occurrence(start, word)
+    if (n !== undefined && !['(', '*', 'R', '=', '#'].includes(key)) throw Error('unexpected dispatch prefix')
+    switch (key) {
+      case '|': {
+        let nesting = 1
+        while (nesting) {
+          const ch = this.take()
+          if (ch === '#' && this.peek() === '|') { this.take(); nesting++ }
+          else if (ch === '|' && this.peek() === '#') { this.take(); nesting-- }
+        }
+        return
+      }
+      case "'": return this.prefix(start, "#'")
+      case '(': return this.sequence(start, true, n)
+      case ':': {
+        const name = this.atom(start, true)
+        if (name === dot) throw Error('expected an uninterned name')
+        return name
+      }
+      case '\\': {
+        const name = this.take() + this.raw()
+        if (this.suppress) return result(w.nil)
+        const ch = [...name].length === 1 ? name : characters.get(name.toUpperCase())
+        if (!ch) throw Error('unknown character ' + name)
+        return result(h.character(ch))
+      }
+      case '*': {
+        const bits = this.raw()
+        if (this.suppress) return result(w.nil)
+        if (/[^01]/.test(bits)) throw Error('expected bit digits')
+        return result(h.bits(bits.padEnd(this.length(bits.length, n), bits.slice(-1))))
+      }
+      case 'B': case 'O': case 'X': case 'R': {
+        const radix = key === 'B' ? 2 : key === 'O' ? 8 : key === 'X' ? 16 : n
+        const token = this.raw()
+        if (this.suppress) return result(w.nil)
+        if (radix === undefined) throw Error('expected radix before R')
+        return result(rational(h, radix, token))
+      }
+      case 'C': {
+        const pair = this.next()
+        if (this.suppress) return result(w.nil)
+        if (h.kind(pair.value) !== 'pair') throw Error('expected two complex components')
+        const rest = h.get(pair.value, 1)
+        if (h.kind(rest) !== 'pair' || h.get(rest, 1) !== w.nil) throw Error('expected two complex components')
+        return this.occurrence(start, h.complex(h.get(pair.value, 0), h.get(rest, 0)), [pair])
+      }
+      case '=': case '#': {
+        if (this.suppress) {
+          if (key === '=') this.next()
+          return result(w.nil)
+        }
+        if (n === undefined) throw Error('expected label number')
+        const known = this.labels.get(n)
+        if (key === '#') {
+          if (!known) throw Error('undefined label ' + n)
+          if (known.value !== undefined) return result(known.value)
+          known.pending ??= h.allocate('cell', [w.nil])
+          return result(known.pending)
+        }
+        if (known) throw Error('duplicate label ' + n)
+        const label: Label = {}
+        this.labels.set(n, label)
+        const body = this.next()
+        if (body.value === label.pending) throw Error('label cannot define itself')
+        label.value = body.value
+        if (label.pending !== undefined) this.replacements.set(label.pending, body.value)
+        return this.occurrence(start, body.value, body.children, body.tail)
+      }
+      case '+': case '-': return this.conditional(key === '+')
+      case '.':
+        if (this.suppress) { this.next(); return result(w.nil) }
+        throw Error('read-time evaluation is disabled')
+      default: throw Error('unknown dispatch #' + c)
+    }
+  }
+
+  private conditional(positive: boolean) {
+    if (this.suppress) {
+      this.next()
+      return this.next()
+    }
+    const w = this.world, pkg = w.current
+    let enabled: boolean
+    try {
+      w.current = w.package('KEYWORD')
+      enabled = this.feature(this.next())
+    } finally {
+      w.current = pkg
+    }
+    if (enabled === positive) return this.next()
+    this.suppress = true
+    try { this.next() } finally { this.suppress = false }
+  }
+
+  private feature(form: Occurrence): boolean {
+    const w = this.world
+    if (w.heap.kind(form.value) === 'symbol') {
+      const s = w.symbol(form.value)
+      return s.home === w.package('KEYWORD') && this.enabled.has(s.name)
+    }
+    const [op, ...args] = form.children
+    if (op && !form.tail) {
+      if (op.value === w.keyword('AND')) return args.every(arg => this.feature(arg))
+      if (op.value === w.keyword('OR')) return args.some(arg => this.feature(arg))
+      if (op.value === w.keyword('NOT') && args.length === 1) return !this.feature(args[0])
+    }
+    throw Error('expected feature expression')
+  }
+
+  /** A pending word exists only for a reference inside its own definition.
+   * Walk both shapes. The occurrence traversal has no back edges, the heap traversal does. */
+  private finishLabels(root: Occurrence) {
+    const h = this.world.heap, seen = new Set<Word>(), pending: Word[] = []
+    const resolve = (word: Word) => this.replacements.get(word) ?? word
+    const visit = (x: Occurrence) => {
+      const word = resolve(x.value)
+      if (word !== x.value) (x as { value: Word }).value = word
+      pending.push(word)
+      x.children.forEach(visit)
+      if (x.tail) visit(x.tail)
+    }
+    visit(root)
+    while (pending.length) {
+      const word = pending.pop()!
+      if (seen.has(word)) continue
+      seen.add(word)
+      const kind = h.kind(word)
+      if (kind !== 'pair' && kind !== 'vector') continue
+      for (let i = 0; i < h.length(word); i++) {
+        const old = h.get(word, i), value = resolve(old)
+        if (value !== old) h.set(word, i, value)
+        pending.push(value)
+      }
+    }
+  }
+}

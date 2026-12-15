@@ -81,3 +81,56 @@ Start at `apps/common-lisp/src/read.ts` and `resolve.ts`, then review the two di
 Base `6c90fb0`. New application tests must use Gate. The coordinator owns the upload, final integrated checkpoint and vault publication.
 
 The initial `docmgr doctor --ticket CTK-CL-009 --stale-after 30` reported `frontmatter delimiters '---' not found` for `various/design-review.md`. I moved the plain review evidence to `sources/design-review.txt`. The initial `ls apps/common-lisp/src/world` returned `ls: cannot access 'apps/common-lisp/src/world': No such file or directory`. Runtime files are still in preparation.
+
+## Step 2 — Establish reader ownership and recursive syntax
+
+The coordinator uploaded the guide and authorized implementation. Once the neighboring heap and compiler contracts were written, I checked the actual `Word` type, heap statistics and origin consumption in `resolve.ts` against the proposal.
+
+### Prompt Context
+
+The original request for substantive implementation and toolkit reuse continues. The coordinator asked me to own the reader, printer and tests, to coordinate the handoff before coding and to leave the index and vault to the coordinator.
+
+### What I did
+
+- Implemented `Readtable` as a documented definition with copy, case modes, host callbacks and passive inspection.
+- Added the scanner and one-form API, live package resolution, occurrence ranges, root registration, exact radix and float syntax, quotation, feature suppression, vector padding checks and label patching.
+- Coordinated CTK package markers with the world and compiler owners. Inspected `Heap.describe` for a hard arena size limit. The default may be much larger than the desired source expansion limit.
+- Read Gate user guide chapters 1 and 8 and the feature-test playbook.
+
+### Why
+
+The compiler asks for an actual occurrence with stable identities. Duplicate reader objects or a name-based conversion layer would lose some of the information needed by callers.
+
+### What worked
+
+The initial design commit was `1428a27`. The coordinator confirmed the PDF reached `/ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-009 Reader and printer.pdf`. The runtime supplies the CTK package for internal syntax and the heap exposes the predicted root provider API.
+
+### What didn't work
+
+- `git add -- ttmp/2026/12/14/CTK-CL-009--common-lisp-reader-and-printer` failed with `fatal: Unable to create '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/.git/index.lock': Read-only file system`. Repeating under the workspace approval mechanism succeeded.
+- `sed -n '1,100p' apps/common-lisp/src/world/world.ts` reported `sed: can't read apps/common-lisp/src/world/world.ts: No such file or directory` while the neighboring code was still in progress. I checked the actual definitions after they appeared.
+- My first file-writing tool call stopped at `SyntaxError: missing ) after argument list` because a backquote inside a template string terminated it. I corrected the escaping before writing the file.
+
+### What I learned
+
+The runtime exposes an explicit maximum word count, so the reader can cap a short decimal prefix independently of the available host memory. Numeric and vector payloads are handled by real heap constructors.
+
+### What was tricky to build
+
+An unfinished reference inside its own definition needs a temporary identity. The reader allocates a temporary only at the first early use. A separate fixup traverses both syntax and pair/vector fields with a visited set for heap identities. During a skipped conditional the parser still consumes the complete form but avoids resolving unknown package names.
+
+### What warrants a second pair of eyes
+
+Review implicit vector padding and nesting budgets during testing. Check suppression across nested conditionals, repeated uninterned symbols and the lifetime of discarded numeric operands.
+
+### What should be done in the future
+
+Run the printer round-trip and deliberately break a reader property to verify detection with Gate once the numeric constructors are present.
+
+### Code review instructions
+
+Inspect `Readtable.describe`, then `Reader.read`, `object` and `finishLabels`. Follow `#1=(x . #1#)` through the reserved label and both fixup walks.
+
+### Technical details
+
+Scope is local to Common Lisp. `Documented` is the shared toolkit API. A one-form reader and the existing Scheme reader both own a cursor. They use different case, package, suppression, callback and runtime conventions. No new toolkit abstraction was added.

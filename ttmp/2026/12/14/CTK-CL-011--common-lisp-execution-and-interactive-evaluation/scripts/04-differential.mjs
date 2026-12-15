@@ -24,7 +24,7 @@ export function registry(args) {
     return [fields[0], { state: fields[2], chapter: fields[1], origin: fields[3], status: fields[5], helpers: fields[10], mentions: fields[8], file: fields[4] }]
   }))
   assert.equal(previous.size, baseline.registered)
-  function read(approved) {
+  function read(approved, { extraSources = [], driver, mode, timeout } = {}) {
     for (const id of approved) {
       assert.equal(previous.get(id).state, 'pending', id)
       assert.equal(previous.get(id).origin, 'original', id)
@@ -35,12 +35,18 @@ export function registry(args) {
       const files = readdirSync(cwd, { recursive: true }).filter(f => f.endsWith('.lsp')).sort()
       writeFileSync(join(cwd, 'files.txt'), files.join('\n') + '\n')
       writeFileSync(join(cwd, 'approved.txt'), [...approved].join('\n') + '\n')
-      execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script',
-        resolve(register), resolve(coverage, 'scripts/registry.lisp')], { cwd, stdio: ['ignore', 'ignore', 'inherit'] })
+      const loader = resolve(coverage, 'scripts/registry.lisp')
+      const script = driver ? [driver, loader, resolve(register), mode] : [resolve(register), loader]
+      execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script', ...script],
+        { cwd, timeout, stdio: ['ignore', 'ignore', 'inherit'] })
       const rows = lines(join(cwd, 'expressions.ndjson'))
       assert.equal(rows.length, baseline.registered)
       const aux = readFileSync(join(cwd, 'auxiliary/ansi-aux.lsp'), 'utf8')
-      return { rows: rows.map(line => JSON.parse(line)), aux,
+      const sources = new Map(extraSources.map(file => {
+        assert(files.includes(file), file)
+        return [file, readFileSync(join(cwd, file), 'utf8')]
+      }))
+      return { rows: rows.map(line => JSON.parse(line)), aux, sources,
         catchSource: readFileSync(join(cwd, 'data-and-control-flow/catch.lsp'), 'utf8') }
     } finally {
       rmSync(cwd, { recursive: true, force: true })

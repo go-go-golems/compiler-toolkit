@@ -91,3 +91,60 @@ npm run -s gate -- test --here --base c94d12a --no-supersede --suites cl/ansi-re
 ```
 
 The initial request on tree c0934484167e8bb3 failed during preparation. The job emitted `Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/home/manuel/code/wesen/go-go-golems/compiler-toolkit/apps/common-lisp/src/world/types.ts' imported from /home/manuel/code/wesen/go-go-golems/compiler-toolkit/apps/common-lisp/src/world/world.ts`. Once that file appeared in the shared worktree, the same request on a7db29e3a5491308 passed on x64 in five seconds. Both links were removed after each run. See `sources/ansi-catalog{,2}.txt`. The captured catalog contains 2,572 pending originals, of which 300 are in the conditions chapter, 2,296 mention SIGNALS-ERROR, and 24 satisfy both criteria. This result is solely a registration check.
+
+## Step 2 — Qualify the pinned reference and close the list of authorized test bodies
+
+The manifest lists 866 original identities. SBCL has produced exactly the upstream expected packets for all 866. Four cases forced an explicit decision about debugger entry. A list index test exposed a concrete dependency on SBCL safety policy.
+
+### Prompt Context
+
+**User prompt (verbatim)** Same continuing request as step 1.
+
+**Assistant interpretation** Include verified condition definitions, control and debugger behavior, direct call failures, typed list failures and named cells with a reproducible oracle.
+
+**Inferred user intent** Treat a reference implementation's setup as part of the evidence.
+
+### What I did
+
+- Committed the registration and reusable wire functions in f732a49. The first `git diff --cached --check` identified `new blank line at EOF` in this diary. Removed it before committing.
+- Read the registered bodies by operation and argument shape, combining duplicate literal argument patterns across selectors, strings and wrong arities. Reviewed the condition cases separately, including callbacks, finite recursions, error handler exits and the original slot definitions. Excluded code requiring file or process effects, additional harness functions, or unsupported domain operations.
+- Recorded names in `scripts/03-ansi-reviewed.tsv`. Each identity belongs to exactly one group. Of 258 condition chapter entries, 24 also invoke SIGNALS-ERROR. Another 608 use the macro outside the chapter. Across both groups the requested types are 477 PROGRAM-ERROR, 150 TYPE-ERROR, three named UNDEFINED-FUNCTION and two CONTROL-ERROR. The remaining 234 exercise condition behavior directly.
+- Extended the existing registry reader to return named sources from the pinned archive and to run a scoped reference driver. Recorded exact returned packets in `sources/ansi-reference.tsv` from the successful Gate job b00864-j2. The token `[]` denotes zero values.
+
+### Why
+
+A block that catches any error would report success for a missing function, a wrong condition family or a malformed helper. Executing the real upstream definitions first makes that risk testable.
+
+### What worked
+
+All three trials used `npm run -s gate -- test --here --base c94d12a --no-supersede --suites cl/ansi-recovery` in tmux with the two local links from step 1. Tree 118364005f75a71a passed x64 in ten seconds. The reference split the four explicit debugger entries into a separate child with ignored stdin, the suite timeout and a dynamic binding of `sb-ext:*invoke-debugger-hook*` to NIL. All other tests retained the batch hook. The individual test forms were unchanged.
+
+### What didn't work
+
+- Tree 73fc5e90495e10a2, job 151d51-j2, ended with `Unhandled SIMPLE-ERROR` while observing INVOKE-DEBUGGER.1. The backtrace entered SB-EXT:*INVOKE-DEBUGGER-HOOK* before the dynamically bound CL hook.
+- Tree e9ee0c95f00a194d, job 82d348-j2, isolated the remaining 862 and aborted on `SBCL mismatch ELT.14`. The registered packet was (T), but evaluating the invalid ELT under the default batch policy yielded (NIL NIL) from SIGNALS-ERROR.
+- See `sources/ansi-reference{,2,3}.txt` for request results. The final driver declares `(optimize (safety 3))` before loading CTK-CL-004, matching the upstream helper's default safety request even on its EVAL branch.
+
+### What I learned
+
+A reference can fail the upstream suite for reasons outside the language comparison. Testing the driver first made this distinguishable from VM errors.
+
+### What was tricky to build
+
+Keep the second SBCL process isolated without introducing a second scanner. Both children use the same 004 registration code. Each emits empty observations outside its own authorized set. The merge checks identity order and empty observations.
+
+### What warrants a second pair of eyes
+
+Check the four-name hook set, declared safety and reviewed source list before admitting additional names.
+
+### What should be done in the future
+
+Apply typed VM handlers, verify negative controls and compare the whole packet for every name.
+
+### Code review instructions
+
+Inspect `scripts/03-ansi-reference.lisp`, the two `read` calls and the manifest. The declaration-only source texts are returned separately from executable test bodies.
+
+### Technical details
+
+The SHA-256 of the reviewed TSV is `f177cf4aa05defde2f3853a100d78a1386511448e1313d6b698db2405b849dd1`. This is a review boundary for input authorization. Generated compiler output is evaluated solely by behavior.

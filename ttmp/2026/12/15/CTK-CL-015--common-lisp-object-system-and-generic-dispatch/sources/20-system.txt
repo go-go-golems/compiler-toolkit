@@ -1,0 +1,13 @@
+#gate node_modules ready
+#gate cl/methods: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/20-methods.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/2b4497-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T21:42:36.590Z
+#gate enforced: 435 of the tree's 8299 files (its declared inputs), traced
+✔ system methods are ordinary callable generic objects with traced captures and replaceable ownership (462.505227ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 476.213239

@@ -1,0 +1,190 @@
+import { specialOperator } from './compiler-symbols.ts';
+import type { MacroRuntime } from './expand.ts';
+import { fault, typeFault } from './faults.ts';
+import { agreement, arity, congruent, select, validateKeys, type Generic, type Method, type Specializer } from './generic-dispatch.ts';
+import type { Word } from './heap.ts';
+import { list, unpack } from './list.ts';
+import type { Machine } from './machine.ts';
+import type { World } from './world.ts';
+
+type SystemMethod = {
+  optional?: number; rest?: boolean; keys?: Word[]; allowOtherKeys?: boolean; captures?: Word[];
+};
+export interface MethodTable {
+  builtin(name: Word, specializers: Word[], body: (args: Word[]) => Word[], options?: SystemMethod): Word;
+  remove(method: Word): void;
+  keywords(name: Word, required: Word[]): Set<Word> | undefined;
+  call(name: Word, args: Word[]): Word[];
+}
+
+function* edges(g: Generic) {
+  yield g.name;
+  yield* g.combination;
+  yield* g.signature?.keys ?? [];
+  for (const method of g.methods) yield method.object;
+}
+function* methodEdges(m: Method) {
+  if (m.owner) yield m.owner.fn;
+  if (typeof m.body === 'bigint') yield m.body;
+  yield* m.signature.keys ?? [];
+  yield* m.qualifiers;
+  yield* m.captures;
+  for (const spec of m.specializers) yield 'cls' in spec ? spec.cls : spec.eql;
+}
+
+/** System methods and Lisp definitions share the same collectible objects.
+ * The two indexes below are weak with respect to the Lisp heap. */
+export class Generics implements MethodTable {
+  private readonly world: World;
+  private readonly machine: Machine;
+  private readonly functions = new Map<Word, Generic>();
+  private readonly methods = new Map<Word, Method>();
+  private readonly callable: (capture: Word) => Word;
+
+  constructor(world: World, machine: Machine, _macros: MacroRuntime) {
+    this.world = world;
+    this.machine = machine;
+    this.callable = machine.binder((fn, args) => this.dispatch(this.generic(fn), args));
+    this.protocol();
+  }
+
+  close() {
+    this.functions.clear();
+    this.methods.clear();
+  }
+
+  private generic(fn: Word) {
+    return this.functions.get(fn) ?? typeFault(this.world, fn, 'GENERIC-FUNCTION', 'expected a generic function');
+  }
+  private method(object: Word) {
+    return this.methods.get(object) ?? typeFault(this.world, object, 'METHOD', 'expected a method');
+  }
+
+  private ensure(name: Word, system = false) {
+    const w = this.world, h = w.heap, symbol = w.symbol(name);
+    if (symbol.function.bound) {
+      const existing = this.functions.get(symbol.function.get());
+      if (existing) return existing;
+    }
+    if (!system && (symbol.function.bound || symbol.macro.bound || specialOperator(w, name)))
+      fault('cannot redefine a non-generic binding as a generic function', 'ERROR');
+    const fn = this.callable(w.nil);
+    h.set(fn, 1, fn);
+    const g: Generic = { fn, name, methods: [], order: [], revision: 0, combination: [] };
+    const retire = w.types.registerGeneric(fn);
+    this.functions.set(fn, g);
+    h.attach(fn, () => edges(g), () => { retire(); this.functions.delete(fn); });
+    symbol.function.set(fn);
+    return g;
+  }
+
+  private create(data: Omit<Method, 'object'>) {
+    const w = this.world;
+    const object = w.heap.allocate('record', [w.cl('STANDARD-METHOD')]);
+    const m = { object, ...data };
+    this.methods.set(object, m);
+    w.heap.attach(object, () => methodEdges(m), () => { this.methods.delete(object); });
+    return m;
+  }
+
+  private add(g: Generic, method: Method) {
+    if (method.owner && method.owner !== g) fault('method already belongs to a generic function', 'ERROR');
+    if (g.signature) congruent(g.signature, method.signature);
+    else {
+      const { required, optional, rest, keys } = method.signature;
+      g.signature = { required, optional, rest, keys: keys && [], allowOtherKeys: false };
+      g.order = method.specializers.map((_, i) => i);
+    }
+    const prior = g.methods.find(m => agreement(this.world, m, method.qualifiers, method.specializers));
+    if (prior === method) return;
+    if (prior) this.remove(prior.object);
+    g.methods.push(method);
+    method.owner = g;
+    g.revision++;
+  }
+
+  builtin(name: Word, specializers: Word[], body: (args: Word[]) => Word[], options: SystemMethod = {}) {
+    const { optional = 0, rest = false, keys, allowOtherKeys = false, captures = [] } = options;
+    return this.world.heap.scope(keep => {
+      keep(name);
+      specializers.forEach(keep);
+      captures.forEach(keep);
+      keys?.forEach(keep);
+      const g = this.ensure(name, true);
+      keep(g.fn);
+      const signature = { required: specializers.length, optional, rest, keys, allowOtherKeys };
+      const m = this.create({ body, captures, signature, qualifiers: [], specializers: specializers.map(cls => ({ cls })) });
+      this.add(g, m);
+      return m.object;
+    });
+  }
+
+  remove(object: Word) {
+    const m = this.methods.get(object);
+    if (!m?.owner) return;
+    const g = m.owner;
+    g.methods.splice(g.methods.indexOf(m), 1);
+    m.owner = undefined;
+    m.inline = false;
+    g.revision++;
+  }
+
+  keywords(name: Word, required: Word[]) {
+    const g = this.generic(this.machine.fn(name));
+    return select(this.world, g, required).keys;
+  }
+
+  call(name: Word, args: Word[]) { return this.machine.call(name, args); }
+
+  private dispatch(g: Generic, args: Word[]) {
+    arity(g, args);
+    const selected = select(this.world, g, args);
+    const first = selected.methods[0];
+    if (!first) {
+      const name = this.world.cl('NO-APPLICABLE-METHOD');
+      if (name === g.name) fault('no applicable method', 'ERROR');
+      return { fn: name, args: [g.fn, ...args] };
+    }
+    validateKeys(this.world, g, selected, args);
+    return typeof first.body === 'function' ? first.body(args) : { fn: first.body, args };
+  }
+
+  private protocol() {
+    const w = this.world, { heap: h, nil, t } = w;
+    const install = (name: string, classes: string[], fn: (args: Word[]) => Word[], options?: SystemMethod) =>
+      this.builtin(w.cl(name), classes.map(c => w.types.requireClass(w.cl(c))), fn, options);
+    const gf = 'STANDARD-GENERIC-FUNCTION', method = 'STANDARD-METHOD';
+    install('NO-APPLICABLE-METHOD', ['T'], () => fault('no applicable method', 'ERROR'), { rest: true });
+    install('NO-NEXT-METHOD', ['T', 'T'], () => fault('no next method', 'ERROR'), { rest: true });
+    install('ADD-METHOD', [gf, method], ([fn, m]) => { this.add(this.generic(fn), this.method(m)); return [fn]; });
+    install('REMOVE-METHOD', [gf, method], ([fn, m]) => {
+      if (this.method(m).owner?.fn === fn) this.remove(m);
+      return [fn];
+    });
+    install('COMPUTE-APPLICABLE-METHODS', [gf, 'T'], ([fn, actual]) => {
+      const g = this.generic(fn), args = unpack(w, actual);
+      if (args.length < g.order.length) fault('too few required arguments');
+      return [list(h, select(w, g, args).methods.map(m => m.object))];
+    });
+    install('METHOD-QUALIFIERS', [method], ([m]) => [list(h, this.method(m).qualifiers)]);
+    install('FUNCTION-KEYWORDS', [method], ([m]) => {
+      const { keys, allowOtherKeys } = this.method(m).signature;
+      return [list(h, keys ?? []), allowOtherKeys ? t : nil];
+    });
+    install('FIND-METHOD', [gf, 'T', 'T'], ([fn, quals, specs, errorp = t]) => {
+      const g = this.generic(fn), qualifiers = unpack(w, quals);
+      const specializers = unpack(w, specs).map((value): Specializer => {
+        if (w.types.isClass(value)) return { cls: value };
+        if (h.kind(value) === 'pair') {
+          const [kind, literal, ...rest] = unpack(w, value);
+          if (kind === w.cl('EQL') && literal !== undefined && !rest.length) return { eql: literal };
+        }
+        return typeFault(w, value, 'CLASS', 'expected a class or EQL specializer');
+      });
+      if (specializers.length !== g.order.length) fault('wrong number of specializers', 'ERROR');
+      const found = g.methods.find(m => agreement(w, m, qualifiers, specializers));
+      if (!found && errorp !== nil) fault('no matching method', 'ERROR');
+      return [found?.object ?? nil];
+    }, { optional: 1 });
+  }
+}

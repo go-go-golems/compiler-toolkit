@@ -1,0 +1,32 @@
+#gate node_modules ready
+#gate cl/methods: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/20-methods.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T21:42:07.546Z
+#gate enforced: 435 of the tree's 8297 files (its declared inputs), traced
+✖ system methods are ordinary callable generic objects with traced captures and replaceable ownership (175.6046ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 182.734377
+
+✖ failing tests:
+
+test at apps/common-lisp/test/generics.test.ts:8:1
+✖ system methods are ordinary callable generic objects with traced captures and replaceable ownership (175.6046ms)
+  LispFault [Error]: unknown class T
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at Types.requireClass (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce/apps/common-lisp/src/world/nominal-types.ts:158:30)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce/apps/common-lisp/src/world/generics.ts:155:57
+      at Array.map (<anonymous>)
+      at install (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce/apps/common-lisp/src/world/generics.ts:155:40)
+      at Generics.protocol (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce/apps/common-lisp/src/world/generics.ts:157:5)
+      at new Generics (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce/apps/common-lisp/src/world/generics.ts:48:10)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bce7d5-j2/enforce/apps/common-lisp/test/generics.test.ts:12:17)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25) {
+    type: 'ERROR',
+    fields: {}
+  }

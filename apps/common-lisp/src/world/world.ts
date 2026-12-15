@@ -46,9 +46,28 @@ export class LispSymbol {
   readonly value: Cell;
   readonly function: Cell;
   special = false;
+  notinline = false;
+  /** Present on the internal function identity for (SETF accessor). */
+  accessor?: Word;
+  private writer?: Word;
+  private readonly live: Set<Cell>;
+  private definitions?: Map<string, Cell>;
+  private definition(kind: string) {
+    const defs = this.definitions ??= new Map();
+    let cell = defs.get(kind);
+    if (!cell) defs.set(kind, cell = new Cell(kind + ' ' + this.name, this.live));
+    return cell;
+  }
+  get macro() { return this.definition('macro'); }
+  get compilerMacro() { return this.definition('compiler macro'); }
+  get symbolMacro() { return this.definition('symbol macro'); }
+  get setfExpander() { return this.definition('place expander'); }
+  /** @internal */
+  setter(create: () => Word) { return this.writer ??= create(); }
   constructor(name: string, word: Word, live: Set<Cell>, constant: boolean) {
     this.name = name;
     this.word = word;
+    this.live = live;
     this.value = new Cell('variable ' + name, live, constant ? word : undefined);
     this.function = new Cell('function ' + name, live);
   }
@@ -241,6 +260,14 @@ export class World extends Documented {
   keyword(name: string) { return this.keywords.intern(name); }
   intern(name: string, pkg = this.current) { return pkg.intern(name); }
   uninterned(name: string) { return this.fresh(name, false).word; }
+  setter(accessor: Word) {
+    const symbol = this.symbol(accessor);
+    return symbol.setter(() => {
+      const name = this.uninterned('(SETF ' + symbol.name + ')');
+      this.symbol(name).accessor = accessor;
+      return name;
+    });
+  }
   retain(word: Word) {
     const detach = this.heap.roots(() => [word]);
     let active = true;

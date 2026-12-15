@@ -1,0 +1,64 @@
+import type { World } from './world.ts';
+import type { Machine } from './machine.ts';
+import type { Word } from './heap.ts';
+import type { Registration } from './primitives.ts';
+import { list, nconc } from './primitives.ts';
+import { functionName } from './syntax.ts';
+
+/** Operations requiring access to the active dynamic environment or the VM. */
+export function installCalls(world: World, machine: Machine, { one, test }: Registration) {
+  const { heap, nil } = world;
+  one('SYMBOL-VALUE', 1, ([name]) => machine.value(name));
+  test('BOUNDP', 1, ([name]) => machine.bound(name));
+  one('SET', 2, ([name, value]) => { machine.assign(name, value); return value; });
+  one('MAKUNBOUND', 1, ([name]) => { machine.assign(name); return name; });
+  one('SYMBOL-FUNCTION', 1, ([name]) => world.symbol(name).function.get());
+  one('FDEFINITION', 1, ([name]) => world.symbol(functionName(world, name)).function.get());
+  test('FBOUNDP', 1, ([name]) => {
+    const sym = world.symbol(functionName(world, name));
+    return sym.function.bound || sym.macro.bound;
+  });
+  one('FMAKUNBOUND', 1, ([name]) => {
+    const sym = world.symbol(functionName(world, name));
+    sym.function.clear();
+    sym.macro.clear();
+    return name;
+  });
+  for (const op of ['FDEFINITION', 'SYMBOL-FUNCTION']) {
+    machine.install(world.setter(world.cl(op)), ([fn, name]) => {
+      const sym = world.symbol(op === 'FDEFINITION' ? functionName(world, name) : name);
+      sym.macro.clear();
+      sym.function.set(fn);
+      return [fn];
+    });
+  }
+
+  const counter = world.cl('*GENSYM-COUNTER*');
+  world.symbol(counter).special = true;
+  if (!machine.bound(counter)) machine.assign(counter, heap.integer(0n));
+  one('GENSYM', [0, 1], ([arg]) => {
+    const prefix = arg !== undefined && heap.kind(arg) === 'string' ? heap.text(arg) : undefined;
+    const increment = arg === undefined || prefix !== undefined;
+    const n = heap.integerValue(increment ? machine.value(counter) : arg);
+    if (n < 0n) throw Error('expected a nonnegative gensym counter');
+    if (increment) machine.assign(counter, heap.integer(n + 1n));
+    return world.uninterned((prefix ?? 'G') + n);
+  });
+
+  for (const op of ['MAPCAR', 'MAPLIST', 'MAPC', 'MAPL', 'MAPCAN', 'MAPCON']) {
+    const tails = op === 'MAPLIST' || op === 'MAPL' || op === 'MAPCON';
+    const discard = op === 'MAPC' || op === 'MAPL';
+    const destructive = op === 'MAPCAN' || op === 'MAPCON';
+    one(op, [2], ([fn, ...cursors]) => heap.scope(keep => {
+      const first = cursors[0], results: Word[] = [];
+      while (!cursors.includes(nil)) {
+        if (cursors.some(x => heap.kind(x) !== 'pair')) throw Error('expected a list in ' + op);
+        const args = tails ? cursors : cursors.map(cell => heap.get(cell, 0));
+        const packet = machine.call(fn, args);
+        if (!discard) results.push(keep(packet[0] ?? nil));
+        cursors = cursors.map(cell => heap.get(cell, 1));
+      }
+      return discard ? first : destructive ? nconc(heap, results) : list(heap, results);
+    }));
+  }
+}

@@ -43,6 +43,19 @@ function spine(heap: Heap, value: Word) {
   return { cells, tail: value, circular: false };
 }
 
+export function nconc(h: Heap, args: Word[]): Word {
+  let result = NIL, last = NIL;
+  for (const [i, x] of args.entries()) {
+    if (last === NIL) result = x;
+    else h.set(last, 1, x);
+    if (i + 1 === args.length || x === NIL) continue;
+    const { cells, circular } = spine(h, x);
+    if (!cells.length || circular) throw Error('expected a finite list in NCONC');
+    last = cells[cells.length - 1];
+  }
+  return result;
+}
+
 /** Proper-list arguments for APPLY, VALUES-LIST and sequence operations. */
 export function unpack(heap: Heap, value: Word): Word[] {
   const { cells, tail } = spine(heap, value);
@@ -162,7 +175,7 @@ function divide(op: string, [a, b]: Rational, [c, d]: Rational): [bigint, Ration
 }
 
 /** Synchronous bootstrap procedures. The caller roots all arguments until the result packet is published. */
-export function primitives(world: World): Map<string, Primitive> {
+export function primitives(world: World, extend?: (registration: Registration) => void): Map<string, Primitive> {
   const h = world.heap;
   const procedures = new Map<string, Primitive>();
   function define(name: string, arity: Arity, body: Primitive) {
@@ -290,6 +303,28 @@ export function primitives(world: World): Map<string, Primitive> {
     for (let i = args.length - 2; i >= 0; i--) tail = list(h, unpack(h, args[i]), tail);
     return tail;
   });
+  one('COPY-TREE', 1, ([x]) => {
+    if (h.kind(x) !== 'pair') return x;
+    // Duplicate every occurrence of a cons. The root keeps the growing
+    // tree alive, including a subtree whose children are still pending.
+    return h.scope(keep => {
+      const root = keep(h.cons(NIL, NIL));
+      const pending = [[x, root]];
+      while (pending.length) {
+        const [source, target] = pending.pop()!;
+        for (const i of [0, 1]) {
+          const part = h.get(source, i);
+          if (h.kind(part) === 'pair') {
+            const child = h.cons(NIL, NIL);
+            h.set(target, i, child);
+            pending.push([part, child]);
+          } else h.set(target, i, part);
+        }
+      }
+      return root;
+    });
+  });
+  one('NCONC', [0], args => nconc(h, args));
   one('COPY-LIST', 1, ([x]) => {
     const { cells, tail, circular } = spine(h, x);
     if (circular || (!cells.length && tail !== NIL)) throw Error('expected a finite list');
@@ -385,7 +420,9 @@ export function primitives(world: World): Map<string, Primitive> {
       default: throw Error('expected a string designator');
     }
   }
-  installStrings(world, { define, one, test, text });
+  const registration = { define, one, test, text };
+  installStrings(world, registration);
+  extend?.(registration);
   one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(h.text(x)));
   for (const op of ['INTERN', 'FIND-SYMBOL']) define(op, [1, 2], ([x, pkg]) => {
     const name = h.text(x), p = pkg === undefined ? world.current : world.package(text(pkg));

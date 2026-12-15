@@ -3,6 +3,7 @@ import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import type { Context } from './core.ts';
 import type { Word } from './heap.ts';
 import { eql, list, primitives, unpack } from './primitives.ts';
+import { installCalls } from './callbacks.ts';
 import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
 
@@ -15,6 +16,13 @@ type Destination =
 type Transfer =
   | { destination: Control; packet: Packet; index?: number }
   | { error: Error };
+// A nonlocal exit through a synchronous host callback must leave the host
+// before it can resume dispatch in the suspended bytecode caller.
+class Crossing {
+  readonly transfer: Transfer;
+  constructor(transfer: Transfer) { this.transfer = transfer; }
+}
+
 type Control = {
   depth: number;
   locals: number;
@@ -70,24 +78,20 @@ export class Machine {
   private readonly host: Primitive[] = [];
   private collections = 0;
   private readonly frames: Frame[] = [];
-  private readonly dynamic: { name: Word; value: Word }[] = [];
+  private readonly dynamic: { name: Word; value?: Word }[] = [];
   private exitSerial = 0n;
   private executed = 0;
   private depth = 0;
   private calls = 0;
   private cells = 0;
+  private floor = 0;
+  private running = false;
 
   constructor(world: World) {
     this.world = world;
-    const { heap, nil, t } = world;
-    const install = (name: string, procedure: Primitive) => {
-      const id = -this.host.push(procedure);
-      const symbol = name === 'SET-CHAR' ? world.package('CTK').intern(name) : world.cl(name);
-      const value = heap.allocate('closure', [heap.integer(BigInt(id))]);
-      world.symbol(symbol).function.set(value);
-      this.installed.set(symbol, value);
-    };
-    for (const [name, procedure] of primitives(world)) install(name, procedure);
+    const { heap } = world;
+    const install = (name: string, procedure: Primitive) => this.install(name, procedure);
+    for (const [name, procedure] of primitives(world, r => installCalls(world, this, r))) install(name === 'SET-CHAR' ? 'CTK:SET-CHAR' : name, procedure);
     install('FUNCALL', ([fn, ...args]) => {
       if (fn === undefined) throw Error('FUNCALL requires a function');
       return { fn, args };
@@ -96,14 +100,18 @@ export class Machine {
       if (!args.length) throw Error('APPLY requires a function and argument list');
       return { fn, args: args.slice(0, -1).concat(unpack(heap, args[args.length - 1])) };
     });
-    install('SYMBOL-VALUE', args => {
-      if (args.length !== 1) throw Error('SYMBOL-VALUE requires a symbol');
-      return [this.value(args[0])];
-    });
-    install('BOUNDP', args => {
-      if (args.length !== 1) throw Error('BOUNDP requires a symbol');
-      return [this.bound(args[0]) ? t : nil];
-    });
+  }
+
+  /** Bootstrap a procedure in the same machine as Lisp functions. */
+  install(name: string | Word, procedure: Primitive) {
+    const { world } = this;
+    const symbol = typeof name === 'bigint' ? name : name.startsWith('CTK:')
+      ? world.package('CTK').intern(name.slice(4)) : world.cl(name);
+    const id = -this.host.push(procedure);
+    const value = world.heap.allocate('closure', [world.heap.integer(BigInt(id))]);
+    world.symbol(symbol).function.set(value);
+    this.installed.set(symbol, value);
+    return value;
   }
 
   private prune() {
@@ -129,17 +137,26 @@ export class Machine {
   }
   private *roots() {
     for (const frame of this.frames) yield* roots(frame);
-    for (const entry of this.dynamic) yield entry.value;
+    for (const entry of this.dynamic) if (entry.value !== undefined) yield entry.value;
   }
   private binding(name: Word) {
     for (let i = this.dynamic.length - 1; i >= 0; i--)
       if (this.dynamic[i].name === name) return this.dynamic[i];
   }
-  private value(name: Word) { return this.binding(name)?.value ?? this.world.symbol(name).value.get(); }
-  private bound(name: Word) { return !!this.binding(name) || this.world.symbol(name).value.bound; }
-  private assign(name: Word, value: Word) {
+  value(name: Word) {
+    const entry = this.binding(name);
+    if (!entry) return this.world.symbol(name).value.get();
+    if (entry.value === undefined) throw Error('unbound variable ' + this.world.symbol(name).name);
+    return entry.value;
+  }
+  bound(name: Word) {
+    const entry = this.binding(name);
+    return entry ? entry.value !== undefined : this.world.symbol(name).value.bound;
+  }
+  assign(name: Word, value?: Word) {
     const entry = this.binding(name);
     if (entry) entry.value = value;
+    else if (value === undefined) this.world.symbol(name).value.clear();
     else this.world.symbol(name).value.set(value);
   }
 
@@ -238,7 +255,7 @@ export class Machine {
   }
 
   private unwind(transfer: Transfer) {
-    while (this.frames.length) {
+    while (this.frames.length > this.floor) {
       const f = this.frames[this.frames.length - 1];
       while (f.controls.length) {
         const record = f.controls.pop()!;
@@ -267,6 +284,7 @@ export class Machine {
       this.frames.pop();
     }
     if ('error' in transfer) throw transfer.error;
+    if (this.floor) throw new Crossing(transfer);
     throw Error('lost transfer destination');
   }
 
@@ -297,6 +315,7 @@ export class Machine {
         break;
       }
       case 'defun':
+        world.symbol(op.name).macro.clear();
         world.symbol(op.name).function.set(stack.pop()![0]);
         stack.push([op.name]);
         break;
@@ -329,7 +348,7 @@ export class Machine {
         const packet = stack.pop()!;
         this.dynamic.length = f.dynamic;
         this.frames.pop();
-        if (!this.frames.length) return packet;
+        if (this.frames.length === this.floor) return packet;
         this.frames[this.frames.length - 1].stack.push(packet);
         break;
       }
@@ -402,8 +421,7 @@ export class Machine {
   run(graph: FormGraph, backend?: Backend): Word[] {
     const program = graph.get('bytecode');
     const { heap } = this.world;
-    const release = heap.roots(() => this.roots());
-    try {
+    return this.drive(() => {
       const pool = heap.allocate('vector', program.literals);
       const entry = heap.allocate('closure', [0n, pool]);
       const unit: Unit = { program };
@@ -411,6 +429,30 @@ export class Machine {
       this.invoke(entry, []);
       // Link after the entry frame publishes its pool, before executing any code.
       if (backend) unit.executable = backend.compile(graph, this.world, this.original);
+      return undefined;
+    });
+  }
+
+  /** A synchronous host operation may apply a Lisp closure. Both share all
+   * live dynamic bindings, explicit control destinations and heap roots. */
+  call(fn: Word, args: Word[]) {
+    const detach = this.world.heap.roots(() => [fn, ...args]);
+    try {
+      return this.drive(() => this.invoke(fn, args));
+    } finally {
+      detach();
+    }
+  }
+
+  private drive(start: () => Packet | undefined): Packet {
+    const floor = this.frames.length, dynamic = this.dynamic.length;
+    const previous = this.floor, outer = this.running;
+    const release = outer ? undefined : this.world.heap.roots(() => this.roots());
+    this.floor = floor;
+    this.running = true;
+    try {
+      const direct = start();
+      if (direct !== undefined) return direct;
       for (;;) {
         const frame = this.frames[this.frames.length - 1];
         const op = frame.code.instructions[frame.pc++];
@@ -419,15 +461,22 @@ export class Machine {
           const result = this.step(frame, op);
           if (result) return result;
         } catch (cause) {
-          if (!this.frames.length) throw cause;
+          if (this.frames.length === floor) throw cause;
+          if (cause instanceof Crossing) {
+            this.unwind(cause.transfer);
+            continue;
+          }
           const message = cause instanceof Error ? cause.message : String(cause);
           this.unwind({ error: Error(op.span.file + ':' + op.span.start + ': ' + message, { cause }) });
         }
       }
     } finally {
-      release();
-      this.frames.length = this.dynamic.length = 0;
-      this.prune();
+      release?.();
+      this.frames.length = floor;
+      this.dynamic.length = dynamic;
+      this.floor = previous;
+      this.running = outer;
+      if (!outer) this.prune();
     }
   }
 }

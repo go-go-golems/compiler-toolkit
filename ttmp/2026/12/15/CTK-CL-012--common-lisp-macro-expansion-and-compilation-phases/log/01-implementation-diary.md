@@ -85,3 +85,53 @@ Start with design-doc/01-*.md and the baseline evidence.
 ### Technical details
 
 The integrated branch already contains the previous milestone. Use 8345863 to isolate new work for subsequent checks. The baseline uses 6c90fb0 so the planner sees the existing application.
+
+## Step 2 — Call Lisp from a live host operation
+
+The design and delivery are recorded in `ecb51dd`. I added the invocation boundary used by both library callbacks and macro functions, and exercised it first on list traversal.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Introduced rooted syntax constructors, generated occurrences and canonical SETF names. Kept dynamic lookup and transfer handling in Machine.
+- Reused the primitive arity registration for mapping, function and variable operations. Added COPY-TREE and NCONC and made MAKUNBOUND honor dynamic bindings.
+- Ran `npm run -s gate -- test --here --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` in tmux. See [Gate transcript](../sources/cl012-calls.txt).
+
+### Why
+
+An ordinary VM frame can call a synchronous host primitive, which in turn calls a Lisp closure. The VM must stop at exactly the suspended caller on return and leave the host callback if a transfer targets an earlier frame.
+
+### What worked
+
+Gate tree `028f14aa236274a1` passed all 35 items with 233 tests in each mode and a passing typecheck. This probe confirmed that the nested driver can transfer two heap results through both cleanup scopes. It also proved that a stale exit fails without breaking the next submission.
+
+### What didn't work
+
+No failure in this run. The baseline ledger still needs a replay after expansion is integrated.
+
+### What I learned
+
+The existing pending-control record already roots suspended results. The new code only transports the pending transfer out of the current host invocation.
+
+### What was tricky to build
+
+The dynamic environment can contain a binding with no value after MAKUNBOUND. A nullish fallback to the outer value would read the wrong binding.
+
+### What warrants a second pair of eyes
+
+Review Machine.drive and its floor test on both success and error. Check when a returned value becomes visible to the collector.
+
+### What should be done in the future
+
+Use this path to run expansion functions and ordinary EVAL.
+
+### Code review instructions
+
+Read callbacks.test.ts first, then machine.ts, world.ts and syntax.ts. The callback workflow uses the existing primitive registration.
+
+### Technical details
+
+The callback receives the same function object, locator and dynamic state as a Lisp caller. Normal bytecode recursion continues to use the explicit frame stack.

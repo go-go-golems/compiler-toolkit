@@ -1,0 +1,78 @@
+import type { Word } from './heap.ts';
+import type { Occurrence } from './reader.ts';
+import { list, unpack } from './primitives.ts';
+import type { World } from './world.ts';
+
+/** Generated syntax consists of ordinary Lisp objects. The caller supplies a
+ * root scope covering construction, resolution and materializing literals. */
+export class Syntax {
+  readonly world: World;
+  readonly keep: (word: Word) => Word;
+
+  constructor(world: World, keep: (word: Word) => Word) {
+    this.world = world;
+    this.keep = keep;
+  }
+
+  list(...words: Word[]) { return this.keep(list(this.world.heap, words)); }
+  call(name: string, ...args: Word[]) { return this.list(this.world.cl(name), ...args); }
+  internal(name: string, ...args: Word[]) { return this.list(this.world.package('CTK').intern(name), ...args); }
+  quote(value: Word) { return this.call('QUOTE', value); }
+  fresh(prefix = 'TEMP') { return this.world.uninterned(prefix); }
+  items(value: Word) { return unpack(this.world.heap, value); }
+  name(value: Word) {
+    if (this.world.heap.kind(value) !== 'symbol') return;
+    const symbol = this.world.symbol(value);
+    if (symbol.home === this.world.package('CL')) return symbol.name;
+  }
+}
+
+/** Give generated forms the source site of their expansion. Preserve reused
+ * subtrees where the original occurrence is unique. Never walk quoted data
+ * eagerly: a literal can contain cycles or an arbitrarily long spine. */
+export function occurrence(world: World, value: Word, site: Pick<Occurrence, 'file' | 'start' | 'end'>,
+  originals: readonly Occurrence[] = []): Occurrence {
+  const { heap, nil } = world;
+  const { file, start, end } = site;
+  const known = new Map<Word, Occurrence | undefined>();
+  for (const child of originals)
+    if (heap.kind(child.value) === 'pair') known.set(child.value, known.has(child.value) ? undefined : child);
+  function wrap(word: Word): Occurrence {
+    const original = known.get(word);
+    if (original) return original;
+    let children: Occurrence[] | undefined, tail: Occurrence | undefined;
+    function split() {
+      if (children) return;
+      const result: Occurrence[] = [];
+      if (heap.kind(word) === 'pair') {
+        let cursor = word;
+        const seen = new Set<Word>();
+        while (heap.kind(cursor) === 'pair') {
+          if (seen.has(cursor)) throw Error(file + ':' + start + ': cyclic form in expression position');
+          seen.add(cursor);
+          result.push(wrap(heap.get(cursor, 0)));
+          cursor = heap.get(cursor, 1);
+        }
+        if (cursor !== nil) tail = wrap(cursor);
+      }
+      children = result;
+    }
+    return { value: word, file, start, end,
+      get children() { split(); return children!; },
+      get tail() { split(); return tail; },
+    };
+  }
+  return wrap(value);
+}
+
+/** CL has one function namespace. Both the compiler and FDEFINITION use
+ * the accessor symbol's identity to resolve a compound writer name. */
+export function functionName(world: World, name: Word): Word {
+  if (world.heap.kind(name) === 'symbol') return name;
+  if (world.heap.kind(name) === 'pair') {
+    const parts = unpack(world.heap, name);
+    if (parts.length === 2 && parts[0] === world.cl('SETF') && world.heap.kind(parts[1]) === 'symbol')
+      return world.setter(parts[1]);
+  }
+  throw Error('expected a function name');
+}

@@ -1,0 +1,13 @@
+Review of draft 1, CTK-CL-008 (2,538 words including headings and metadata)
+
+Reading as an intern, I can trace the example by hand but the transition between
+a live reader local and the registered constant table needs a lifecycle diagram.
+Explain the difference between used and reachable words, define whether counts
+are totals, and give a numerical example tied to the movement diagram.
+The pseudocode specifies allocation order without saying which data structure
+preserves it. State why compaction is safe with deletion and how to avoid sorting.
+The "get" contract could expose raw limbs as tagged handles. Explicitly hide raw
+storage in the user-facing API and document the distinction for closure code too.
+The numeric section risks overflow for ratios even with finite input. Require
+integer quotient rounding to a significand before converting to a JS number.
+Prioritize these corrections before delivering the design for implementation.

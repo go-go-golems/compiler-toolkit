@@ -1,0 +1,259 @@
+---
+Title: Implementing package identity hashing and type relations
+Ticket: CTK-CL-014B
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: apps/common-lisp/src/world/world.ts
+      Note: "Symbol cells, use graph, package registry and identities."
+    - Path: apps/common-lisp/src/world/reader.ts
+      Note: "Name resolution and feature expressions."
+    - Path: apps/common-lisp/src/world/printer.ts
+      Note: "Readable symbol qualification."
+    - Path: apps/common-lisp/src/world/session.ts
+      Note: "Top-level effects and file processing."
+    - Path: apps/common-lisp/src/world/unit.ts
+      Note: "Late symbolic relocation in a fresh world."
+    - Path: apps/common-lisp/src/world/machine.ts
+      Note: "Dynamic lookup, primitive registration and callback invocation."
+    - Path: apps/common-lisp/src/world/primitives.ts
+      Note: "Symbol lookup and structural equality."
+    - Path: apps/common-lisp/src/world/place-primitives.ts
+      Note: "Property lists and canonical SETF functions."
+    - Path: apps/common-lisp/src/world/expand.ts
+      Note: "Compile-time macro and declaration support."
+ExternalSources:
+    - https://www.lispworks.com/documentation/HyperSpec/Body/m_defpkg.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/m_in_pkg.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/v_pkg.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_has.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/f_sxhash.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/f_maphas.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/f_typep.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/f_subtpp.htm
+    - https://www.lispworks.com/documentation/HyperSpec/Body/m_deftp.htm
+Summary: "Unify package identity and dynamic lookup, traced hash tables and type relations across the compiler and runtime."
+LastUpdated: 2026-12-15T10:04:24.652010596-05:00
+WhatFor: "Unify package identity and dynamic lookup, traced hash tables and type relations across the compiler and runtime."
+WhenToUse: "Read before implementing CTK-CL-014B or revising its contracts."
+---
+
+# Implementing package identity hashing and type relations
+
+## What identifies a Lisp object?
+
+A symbol is an object with a name and independently mutable definitions. A package associates names with symbols and controls which names other packages can inherit. Two symbols can have the same spelling and remain distinct. A hash table chooses a relation that decides when two keys designate the same entry. A type denotes a set of objects. These three features interact whenever the reader resolves a name, a table compares keys and a type predicate inspects the result.
+
+Use this file as the first proposed acceptance case. The outputs below are design targets. The source baseline `ca43b40` predates the implementation.
+
+```lisp
+(defpackage "MEASURES" (:use "COMMON-LISP") (:export "LOOKUP"))
+(in-package "MEASURES")
+
+(defun lookup ()
+  (let ((tab (make-hash-table :test 'equalp)))
+    (setf (gethash (list 'sample 1) tab) nil)
+    (multiple-value-bind (v present)
+        (gethash (list 'sample 1.0d0) tab :missing)
+      (values v present (typep tab 'hash-table)
+              (eq 'sample (intern "SAMPLE"))))))
+```
+
+Call `(measures:lookup)` from COMMON-LISP-USER after loading the file. In a fresh target the intended results are NIL, T, T and NIL. The first result is the stored value. The second confirms the entry exists. EQUALP compares the lists recursively, including numerical equality between 1 and its double representation. The symbol SAMPLE in the two quoted lists was resolved in MEASURES when the program was read. The final INTERN runs in the caller's current package. It creates COMMON-LISP-USER::SAMPLE, which is distinct from MEASURES::SAMPLE. In the following call a dynamic binding temporarily makes MEASURES current. Only the fourth value changes, from NIL to T. The two distinct runtime calls therefore test the same compiled code without recompilation.
+
+```lisp
+(let ((*package* (find-package "MEASURES")))
+  (measures:lookup))
+```
+
+### Supported domain
+
+Design for synchronous, trusted Lisp code in one world at a time, including loading independently compiled files into a fresh world. Implement package construction and mutation, ordinary symbol operations and property lists, dynamic package selection, the four standard hash-table tests, mutation and iteration, and type operations over the Lisp objects provided through CTK-CL-014A. Include user conditions and type aliases, numerical intervals, array shapes and element upgrading. Coordinate future class and stream registration through the same type service. A file can contain ordinary portable literals. Mutable runtime services must be constructed by executable forms at load time.
+
+Use valid type specifiers in the context where the standard admits them. Runtime predicates inspect concrete objects. A declaration specifying a function signature can be meaningful to the compiler even when it cannot be passed to `TYPEP`. Table keys must remain stable under their selected equivalence relation while present. The initial implementation uses strong references for entries.
+
+## What already exists
+
+Read `apps/common-lisp/src/world/` in the following order. A `Word` is a Lisp value encoded as a signed bigint. Heap handles are stable identities for objects whose payloads can move. A heap root is a Lisp value that the collector must treat as reachable. Any host container of words surviving an allocation must participate in the heap's tracing protocol.
+
+| File and entry point | Existing behavior to preserve or extend |
+|---|---|
+| `world.ts`, `World.symbol`, `LispSymbol`, `Cell` | Each symbol has independent value and function cells. Property lists, macros, symbol macros, compiler macros and place expanders have their own cells. Bound contents are roots. |
+| `world.ts`, `LispPackage` | Tracks present symbols, external names, shadows, directly used packages and reverse users. `find` checks present names before inheritance. `status` returns internal, external or inherited. |
+| `reader.ts`, `atom` and feature conditional code | Reader case folding and escaping precede name resolution. Unqualified names use the current package. One colon requires an external name, two permit interning. `#:` creates an uninterned symbol. |
+| `printer.ts`, symbol printing | Qualification depends on whether the current package resolves the name to that same word. |
+| `session.ts`, `read`, `process`, `compile` and `load` | Reads each next form after processing its predecessor. The file compiler emits analyzed expressions called Core. |
+| `unit.ts`, `capture` and `instantiate` | Saves symbol home and spelling, fresh symbols by slot and SETF function identities by accessor. Resolves each unit immediately before visiting it. Rejects incompatible target shadows. |
+| `primitives.ts`, `place-primitives.ts` and `callbacks.ts` | Existing `INTERN`, `FIND-SYMBOL`, membership helpers, property-list operations, symbol cells and dynamic lookup should migrate to the shared implementation. |
+| `machine.ts`, `value`, `assign` and `call` | Resolves dynamic bindings and supports Lisp calls from inside host procedures, including nonlocal transfers. |
+
+The preceding designs introduce `world.types` in `types.ts` with `define` and `derives` for named types and `of` and `matches` for conditions and restarts, exact numeric comparisons in CTK-CL-014 and logical array access in CTK-CL-014A. At implementation time re-read the landed signatures and tests. Extend their existing owners. A private package map inside the reader or a second type hierarchy for `CHECK-TYPE` would make these consumers disagree.
+
+## Package identity and dynamic selection
+
+Distinguish the home of a symbol from all the packages where it is accessible. A name is present if a package directly holds it. A present name can be internal or external. An inherited symbol is accessible through a directly used package's external names. Importing a symbol into another package makes it present there and normally keeps its original home. A newly interned symbol has an owning package. A fresh symbol has none until installed. Never infer identity from the name alone.
+
+```text
+world canonical names  ──> MEASURES package <── nickname index
+                               |
+                        present["SAMPLE"] ───> symbol S
+                               |                home = MEASURES
+                        external["LOOKUP"]      value cell, function cell, plist
+
+COMMON-LISP-USER        present["SAMPLE"] ───> symbol U
+                                                home = COMMON-LISP-USER
+S and U have the same spelling and different Word identities.
+```
+
+The baseline package object is a TypeScript `LispPackage`. Lisp code needs an ordinary word to bind, pass and compare. Associate each registered package with one traced nominal PACKAGE record and retain the same handle throughout renaming. Keep the current package maps as the authoritative graph. Store a registry of live associations, rooted while registered. A detached package can keep its classifier in the record, with no live registry entry. [DELETE-PACKAGE](https://www.lispworks.com/documentation/HyperSpec/Body/f_del_pk.htm) preserves the object as a package with NIL name. An old handle must never resolve to a newly created package of the same spelling. Using an interned package name as a stand-in would fail both deletion and rename.
+
+Prefer lazy creation of the Lisp handle when first requested if it preserves the existing bare World allocation profile. Root newly allocated handles before any further allocation. Implement registration and deregistration inside World. Rename updates the canonical map and nickname index used by `packages()` and `package(name)`. Make the read-only name and nickname properties derive from one replaceable definition owned by the package. Unlink both sides of each use relation on deletion and review the home of each present symbol. A package that other packages use needs the continuable package condition defined by the [deletion rules](https://www.lispworks.com/documentation/HyperSpec/Body/f_del_pk.htm).
+
+Proposed internal operations are shown here. The `Machine` owns dynamic bindings. The `World` owns identity and namespace state.
+
+```ts
+// Proposed methods on World
+packageWord(pkg: LispPackage): Word
+packageOf(designator: Word): LispPackage
+renamePackage(pkg: LispPackage, name: string, aliases: string[]): LispPackage
+deletePackage(pkg: LispPackage): boolean
+
+// Proposed installation alongside installCalls and installPlaces
+function installPackages(world: World, machine: Machine, r: Registration): void
+function installTables(world: World, machine: Machine, r: Registration): void
+```
+
+A package designator may be the package object itself or a string designator. Reuse CTK-CL-014A's logical string access, including displaced strings. Preserve escaping and case. Keep `FIND-PACKAGE`'s absence result distinct from operations requiring an existing package. For [FIND-SYMBOL](https://www.lispworks.com/documentation/HyperSpec/Body/f_find_s.htm) return two values, including the keyword status even when the found symbol is NIL. For [INTERN](https://www.lispworks.com/documentation/HyperSpec/Body/f_intern.htm) a newly created symbol has NIL status on that call. Test explicit keywords, inherited NIL, uninterned duplicates and imported symbols without previous homes.
+
+### Establish a single source of current-package state
+
+Make [*PACKAGE*](https://www.lispworks.com/documentation/HyperSpec/Body/v_pkg.htm) special and initialize its global cell to the package word for COMMON-LISP-USER. Preserve `world.current` for standalone host reading by making it reflect that global choice. Within active Lisp execution read the current binding through `machine.value`. Supply a current-package lookup callback to reader and printer contexts created for the machine. Consult it at token or print time. A callback capturing a single package at reader construction would miss changes between top-level forms. Replace the feature-expression reader's temporary assignment of KEYWORD to `world.current` with a scoped reader context or a dynamic binding.
+
+[IN-PACKAGE](https://www.lispworks.com/documentation/HyperSpec/Body/m_in_pkg.htm) treats its argument as syntax. Have it expand through the existing top-level phase mechanism, assigning the current binding both while compiling and while loading. For file operations establish local dynamic bindings initialized from the caller for `*PACKAGE*` and `*READTABLE*`, then restore them on normal and nonlocal return. Use the same dynamic binding facility as CTK-CL-013. See [COMPILE-FILE](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp_fi.htm) and [LOAD](https://www.lispworks.com/documentation/HyperSpec/Body/f_load.htm). An interactive top-level IN-PACKAGE persists between submissions.
+
+[DEFPACKAGE](https://www.lispworks.com/documentation/HyperSpec/Body/m_defpkg.htm) has a prescribed operation order regardless of its source option order. Normalize names to literal strings before recording the definition so the loader does not need the new package in order to execute its creator.
+
+```text
+expand top-level DEFPACKAGE into compile, load and execute effects
+    create or find the package and establish its names
+    apply shadows and shadowing imports
+    attach used packages
+    process imports and requested interned names
+    export the selected symbols
+    return the package word
+
+process IN-PACKAGE in the current dynamic scope
+read the next source form using that package
+emit symbolic references for that form
+on load link only the next unit and run it before linking its successor
+```
+
+Reuse `LispPackage.checkIncoming` for conflict detection and `unintern`'s check for newly exposed conflicts. Surface name conflicts through package conditions with the affected package and symbol choices. For batch mutations validate the affected name set before publication and use the actual condition protocol to select any recovery. Cover imports, shadowing imports, export and unexport, use and unuse, package discovery, iteration and symbol enumeration. Implement `WITH-PACKAGE-ITERATOR` on the same accessibility walk used by `DO-SYMBOLS` and `DO-EXTERNAL-SYMBOLS`. Include a home-package distinction in the observations.
+
+There is no portable package-lock API in these operations. Keep user packages mutable. Start without a new global lock extension. Respect standard package restrictions and retain KEYWORD self-values and external status. Audit existing tests that intentionally replace definitions to exercise native guards. A broad lock on all symbol cells would break that use and conflate a namespace operation with a definition update. Coordinate any additional protection for internal CTK names with library bootstrap.
+
+Keep symbol behavior in its current cells. Audit `COPY-SYMBOL` with and without properties, `GENSYM`, `GENTEMP`, `SYMBOL-PACKAGE`, name and binding operations, and the plist operations `GET`, `REMPROP` and `GET-PROPERTIES`. A copied plist must not alias the old list spine. Reuse the existing place protocol for assignments. Check the lifetime of uninterned symbols and their bound cells. The existing World keeps a symbol registry for the world's lifetime. Heap reclamation alone does not reclaim those host entries.
+
+## Hash tables that respect their test
+
+A hash table uses a hash code to select a group of candidate entries and a test to find the matching key in that group. Unequal keys may collide. Keys equivalent under the selected test must produce the same group. A JavaScript Map keyed by Word directly implements identity lookup but fails for separately allocated equal ratios, lists, strings and composite keys.
+
+For [MAKE-HASH-TABLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_has.htm) resolve the supplied symbol or function designator to one of the four standard tests. Default to EQL. Represent a table as a traced nominal record containing the test identity, count, size and growth settings, and a reference to its bucket vector. Each bucket names a chain of traced key, value and next fields. NIL is an empty link and is a valid key and value. A host-only map of entries would need an extra trace and reclamation protocol for every table. The heap already provides both.
+
+| Test | Matching and hash inputs |
+|---|---|
+| EQ | Compare word identities. Use the stable word for the table's internal identity hash. |
+| EQL | Compare like-typed numbers by value and characters by identity. Include numeric format and the signed-zero choice of CTK-CL-014. Other objects use identity. |
+| EQUAL | Follow pair contents, active string characters and bit-vector bits. Incorporate EQL numeric values, symbol spelling and the supported structural cases. |
+| EQUALP | Use exact mathematical components for numbers, case-folded characters and the same logical array dimensions and active elements as the equality predicate. Compare table contents independent of bucket order. |
+
+Move the existing iterative equality worklist from `primitives.ts` to an internal shared operation if needed by both GETHASH and equality primitives. Reuse CTK-CL-014's reduced fractions and CTK-CL-014A's logical accessors. Handle EQUALP table comparison by testing counts and test identities, looking up each key under the table test and comparing corresponding values recursively. A table's own EQUALP hash can conservatively mix only count and test. This sacrifices distribution for keys that are tables while preserving the [required implication](https://www.lispworks.com/documentation/HyperSpec/Body/f_equalp.htm). Do not feed insertion order into that hash.
+
+For [SXHASH](https://www.lispworks.com/documentation/HyperSpec/Body/f_sxhash.htm), compute a deterministic, nonnegative fixnum compatible with EQUAL and similar literals across sessions. A symbol's spelling is stable across home changes. The permanent numeric serial of its word is unsuitable for this operation. Select a documented integer mixing function, preserve order for pairs and elements, and measure bucket occupancy on real symbol names and structured data. Hashing by object identity on a shared child would change the result when the same subtree appears twice without sharing. Use an explicit traversal with completed-node memoization. Distinguish an active back edge from an already completed child. For a structural cycle choose a conservative hash for the entire cyclic traversal instead of using visit depth or allocation addresses. Test that equal cyclic graphs accepted by the existing equality walk reach the same bucket.
+
+```text
+lookup(table, key, default):
+    slot = hash(table.test, key) modulo table.bucketCount
+    entry = table.buckets[slot]
+    while entry is not NIL:
+        if equivalent(table.test, key, entry.key):
+            return packet(entry.value, T)
+        entry = entry.next
+    return packet(default, NIL)
+```
+
+[GETHASH](https://www.lispworks.com/documentation/HyperSpec/Body/f_gethas.htm) exposes the presence bit in its second result. Use `Registration.define` for that packet. Its ordinary `SETF:GETHASH` writer receives the new value first, then key, table and optional evaluated default. Updating an entry does not change the count. Insertion allocates a rooted entry, grows if indicated, links the entry and increments the count. `REMHASH` unlinks one entry. `CLRHASH` must release references to all previous keys and values, even if bucket storage is reused.
+
+Use a nonempty bucket vector even for a size hint of zero. Interpret an integer rehash size as additive growth and a floating rehash size as a factor. Preserve the reported settings. Treat the threshold as a hint and decide growth once per insertion. A threshold of zero must not trigger an unbounded retry loop. When growing, root both old and new storage until relinking finishes. Recompute the bucket from the hash, never from an arena address. Test occupancy, counts, getter values and liveness rather than a particular growth schedule.
+
+For [MAPHASH](https://www.lispworks.com/documentation/HyperSpec/Body/f_maphas.htm), save the next entry before invoking `machine.call` with the current key and value. The callback may update or remove its current entry. Root any saved handle that can otherwise become unreachable across nested execution. Provide `WITH-HASH-TABLE-ITERATOR` through the same traversal and preserve its multiple-value protocol. Do not assume a particular visit order.
+
+## Type relations over actual representations
+
+A type specifier is Lisp syntax denoting a set of objects. A type predicate tests a particular object. A subtype query asks whether every member of one set belongs to another. It has an additional result reporting whether the implementation proved its answer. A small set of named predicates alone cannot decide interval inclusion, array specialization or derived types.
+
+Extend CTK-CL-013's world-owned nominal type service. A nominal type is identified by a name or class identity and its declared ancestors, as with a user-defined condition. A compound type such as `(integer 0 9)` is described by constraints. Keep both cases in the same service. Use symbol identity in operator position so a user symbol named INTEGER cannot become the language's standard integer type by spelling alone.
+
+Proposed internal operations follow. Keep type parsing separate from evaluation of predicates. A normalized type is a private representation of the name, constraints and subtypes after expansion.
+
+```ts
+type Answer = 'yes' | 'no' | 'unknown'
+// Extend world.types. The context provides lexical expansion and machine calls.
+normalize(spec: Word, context: TypeContext): Type
+matches(object: Word, spec: Word, context?: TypeContext): boolean
+of(object: Word): Word
+subtype(left: Type, right: Type): Answer
+```
+
+[DEFTYPE](https://www.lispworks.com/documentation/HyperSpec/Body/m_deftp.htm) creates an expander. Use CTK-CL-012's destructuring and compilation machinery, including type-specific optional argument defaults. Make top-level definitions available to subsequent declarations and reinstall their functions on load. Record the expander in a rooted definition cell. Expand in the supplied environment, including nested type positions. Start without cross-call memoization to avoid stale results after redefinition. Never cache a borrowed Lisp word without retaining it.
+
+- Normalize built-in aliases, condition and class names, open or closed numeric endpoints, exact member objects, cons components, complex part types and array shapes. Preserve the semantic distinction between `*` as a wildcard and T as an actual element type.
+- Evaluate `AND`, `OR` and `NOT` over membership. Use EQL for `MEMBER` and `EQL` types. A `SATISFIES` predicate must run through the machine when checking a concrete value. Do not invoke arbitrary user predicates to guess a subset relation.
+- For [TYPEP](https://www.lispworks.com/documentation/HyperSpec/Body/f_typep.htm), apply the same element upgrading as MAKE-ARRAY. Compare dimensions against array capacity, including dimensions hidden by the fill pointer. For [TYPE-OF](https://www.lispworks.com/documentation/HyperSpec/Body/f_tp_of.htm), produce a valid type specifier accepted by TYPEP for the object. Use actual named condition types and prepare CTK-CL-015's class relation.
+- Reuse membership for `CHECK-TYPE`, handler discrimination and the type selection operations in the library. Use the established numeric and sequence constructors in `COERCE`. The compiler must not treat a local user predicate as a proof that it may erase a check.
+
+[SUBTYPEP](https://www.lispworks.com/documentation/HyperSpec/Body/f_subtpp.htm) has a stricter certainty rule than a generic three-valued solver. The uncertain result is permitted only when at least one expanded input involves AND, EQL, a compound FUNCTION specifier, MEMBER, NOT, OR, SATISFIES or VALUES in type position. Simple names, supported class names, intervals and ordinary shapes require definite answers. Retain the source-level category after expansion so internal normalization of a built-in type into a union cannot accidentally weaken this rule.
+
+```text
+prove(left, right):
+    compare normalized identities, empty set and universal type
+    compare nominal ancestors and built-in set relations
+    compare numeric domains, endpoint inclusion and representable formats
+    compare array rank, dimensions, simplicity and upgraded representations
+    compare complex part types by inclusion or equivalent upgraded representation
+    compare cons products and finite enumerations
+    use Boolean decomposition where sound
+    if still unresolved and permitted: unknown
+    otherwise the mandatory decision procedure is incomplete
+```
+
+Treat the last line as a missing implementation case to find during development. It is not a language result. A proof gives `(T,T)`, a refutation gives `(NIL,T)` and permissible uncertainty gives `(NIL,NIL)`. For `(subtypep '(integer 0 9) '(integer 0 (10)))` the exclusive upper endpoint 10 denotes the same integer set as an inclusive 9. The result is T,T. The reverse containment from `(integer 0 10)` to `(integer 0 9)` fails on 10 and is certain. For arrays with explicit element types, two distinct storage specializations are disjoint even when one expressed type is a subtype of the other. Test `(array bit (*))` against `(array t (*))` and separately against `(array * (*))`.
+
+## Implementation order and qualification
+
+1. Reconcile the scope with `world.types`, CTK-CL-014 numeric normalization, array metadata and the CTK-CL-014D symbol inventory. Add package handles and package designators. Verify canonical names, nicknames, import and inheritance, then rename, delete, shadowing conflicts and dangling handles. Extend `apps/common-lisp/test/world.test.ts`.
+2. Add dynamic package binding to session, reader, printer and primitives. Run the opening example interactively and as separate compilation and load. Compare the target's current package before and after loading. Test escaped names, keyword feature expressions, nested dynamic bindings and unwind. Extend `test/{reader,unit,phases,places}.test.ts`.
+3. Add equality-compatible hashes and traced tables. Compare generated operation traces with a test-only association list using the selected equality operation. Deliberately collide keys with one bucket, update and remove entries in callbacks, inspect second results and release dead keys under stress collection. Compare separately loaded SXHASH values in two worlds using different allocation orders. Track collision distributions and table growth.
+4. Extend type normalization, membership and mandatory subtype coverage. Generate all pairs of supported named type categories. Check aliases, empty intervals, overlap, inclusive and exclusive bounds, upgrades and condition ancestry. Test effectful SATISFIES predicates and DEFTYPE redefinition in two worlds. Require `(typep x (type-of x))` for every supported concrete kind.
+5. Use the CTK-CL-006 archived `sources/inventory.tsv` as a planning index. It includes 1,145 symbol, 500 package, 158 hash-table and 626 type-and-class rows. Rebuild the reviewed execution set against the actual ticket-entry revision. Separate CLOS dependencies and unsupported harness forms from incorrect results. Reuse CTK-CL-011 `scripts/04-differential.mjs` and CTK-CL-012 `scripts/01-phases.mjs` for the SBCL comparison pattern. Compare logical names, relations, values and conditions. Hash numbers across different Lisp implementations and iteration order are unsuitable oracle values.
+
+For host inspection, `world.packages().describe()` and `world.package('MEASURES').describe()` should expose current names without interning. The minimal application uses `new Session().evaluate(source)`. For a composed test create independent compiling and loading sessions, using `new Session(new World(new Heap({ stress: true, verify: true })))` for the target. Inspect `file.describe()` without executing its forms. Close both sessions. Keep script sources, inclusion lists and raw observations in the ticket. Register the test suite in its `gate/` folder. Use `npm run gate -- plan test --base <branch-start>`, then `npm run gate -- test --base <branch-start>` and the coordinated two-host checkpoint. Record the measured revision, pass and failure counts, exact diagnostics and reclassification reasons.
+
+## Open decisions at activation
+
+- Confirm the concrete CTK-CL-013 receiver and type classifier representation. Ensure conditions, ordinary values, array descriptors, tables and packages share one membership path.
+- Revisit package and uninterned-symbol lifetime with stress data. Keep the existing World lifetime explicit unless a change to the collector can account for immediate symbols referenced through arbitrary Lisp values.
+- Decide rehash defaults using operation traces on the standard symbol inventory and ordinary application keys. Retain the supplied controls and document any rounding.
+- Coordinate the type expander environment, package iteration macros and source-library installation order with CTK-CL-014D.
+
+## Later
+
+- CTK-CL-014C supplies stream and pathname classifiers and extends structural pathname equality.
+- CTK-CL-014D supplies source-library control forms and bootstrap sequencing.
+- CTK-CL-015 supplies class metaobjects, inheritance and dispatch.
+- CTK-CL-017 owns persistent systems and external compiled-file dependencies.

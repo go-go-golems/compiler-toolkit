@@ -15,6 +15,10 @@ RelatedFiles:
       Note: Early negative results and probe outputs
     - Path: repo://ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/sources/ansi-partial.tsv
       Note: First integrated integer and parser comparison
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/sources/ansi-qualified.txt
+      Note: Local Gate evidence
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/sources/ansi-registration-gaps.tsv
+      Note: 42 missing bindings before registration
 ExternalSources: []
 Summary: Numerical observation probes, archived ANSI identity selection and comparison diary.
 LastUpdated: 2026-12-15T11:32:41.866164287-05:00
@@ -208,3 +212,60 @@ Inspect `residual`, `controls`, the reviewed TSV and `30-results.sh`. The script
 ### Technical details
 
 The final 509-name manifest digest is `2f5991856a3213eca031bb8cd89560be612d3e729dbe6ed14b84e426fa0223e6`. The operator test witnesses count separately from registered cases.
+
+## Step 4 — Qualify the registered numeric operations and shared observers
+
+The coordinator registered the real and complex operators before the remaining coercion functions were installed. The first run established that the improved arithmetic and the condition probes worked, while 42 reviewed identities still needed the missing functions. The subsequent combined run checked the complete approved set and both earlier suites.
+
+### Prompt Context
+
+**User prompt (verbatim)** Same continuing user goal as step 1.
+
+**Assistant interpretation** Require all 663 numeric observations and verify the old suites after extending their shared comparison code.
+
+**Inferred user intent** Establish practical evidence of improved behavior and a precise basis for continuing implementation.
+
+### What I did
+
+- Submitted `npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/numbers` in tmux with 74 and 80 linked. Saved job dc699f-j2 from tree `2960cacb1d44f57f` and identified each failure.
+- After registration, submitted `npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/numbers,cl/vm-oracle,cl/ansi-recovery` in tmux with 74, 80, 79 and 87 linked. Unlinked those four files immediately afterwards and notified the coordinator.
+- Ran `sh ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/scripts/30-results.sh /home/manuel/.cache/ctk-gate/gated/local-jobs/c5869c-j3/log` to collect the successful observations and classifications. Saved the older summaries from c5869c-j2 and c5869c-j4.
+- Joined the two earlier tables and the new results by identity. There were 2,175 distinct names, with 154 repeated numeric comparisons.
+- Committed the closed manifest, controls and observations as fe58b58. Added the detailed reference report and related the evidence with docmgr.
+
+### Why
+
+A passing new suite alone could miss changes in previously supported observations. A staged failure also tests whether a missing handler can be mistaken for the intended condition.
+
+### What worked
+
+All three jobs ran on tree `7e1e43766b4a15e3` in the combined 19-second request. Results were 800 of 800, 663 of 663 and 866 of 866. The separate direct checks covered seven finite word encodings, ten division faults with cleanup and both negative controls. The recovery job retained its six controls. `docmgr doctor --ticket CTK-CL-014` reported “All checks passed”.
+
+### What didn't work
+
+- The first command above failed with `cl/numbers/ok on laptop: 0 passed, expected at least 1; 1 failed`. Representative VM errors were `numbers/sin.lsp#SIN.12:17: unbound function COERCE` and `numbers/upgraded-complex-part-type.lsp#UPGRADED-COMPLEX-PART-TYPE.ERROR.1:2: <eval>:0: unbound function UPGRADED-COMPLEX-PART-TYPE`. The 621 matching cases and independent witnesses were retained. The remaining 40 plus two are in `sources/ansi-registration-gaps.tsv`.
+- In a one-shot zsh command, using `path` as a loop variable before `head -12 ../sources/ansi-previous.txt | cut -c1-180` produced `zsh:1: command not found: head` and `zsh:1: command not found: cut`. Repeating the link review with loop variable `p` worked and found no missing Markdown paths.
+
+### What I learned
+
+The observations on upgraded complex-part types require the function binding to be present before testing its arity. Wrong-arity checks rejected the unrelated failure. This is a practical negative result for the condition helper.
+
+### What was tricky to build
+
+The total includes repeated registrations across suites. Counting successful comparisons directly would claim 2,329 cases. Joining on names avoids that error. The checkout changed concurrently with the request, so the recorded submission fingerprint matters.
+
+### What warrants a second pair of eyes
+
+Review the first dependency assigned to each residual group and the narrow specialization of EPSILON. Confirm the underflow trap setting when replaying the reference on a different SBCL installation.
+
+### What should be done in the future
+
+Replay the original iterating and array-dependent fixtures as the corresponding tickets land. Keep independent division controls even if the upstream test changes.
+
+### Code review instructions
+
+Read `reference/01-exact-numeric-observations-and-reviewed-ansi-matrix.md`, inspect `sources/numbers-results.tsv` and `sources/numbers-outside.tsv`, then compare the two stages in `sources/ansi-registration.txt` and `sources/ansi-qualified.txt`.
+
+### Technical details
+
+The suite's successful observer checks do not provide a target benchmark. Test request wall durations include orchestration. The coordinator owns cross-host qualification, publication, ticket status and the article.

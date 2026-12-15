@@ -197,7 +197,7 @@ test('interrupted loads release pending shells, completed graphs and callback ro
   }), /interrupted visit/);
   assert.equal(target.heap.collect().objects, 0);
   const keep: ReturnType<World['retain']>[] = [];
-  file.instantiate(target, core => keep.push(target.retain(value(core))));
+  file.instantiate(target, core => { keep.push(target.retain(value(core))); });
   assert.equal(target.heap.collect().objects, 2);
   assert.equal(target.heap.text(target.heap.get(keep[0].get(), 0)), 'x');
   keep[0].release();

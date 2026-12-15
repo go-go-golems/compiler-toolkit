@@ -30,7 +30,7 @@ function params(): Params {
 
 // Every occurrence carries a heap value as well as a source range. Only syntax
 // traversal needs the children. In particular, never descend into quoted data.
-function resolve(world: World, syntax: Form, { expansion, env, examined }: ExpansionContext): CoreProgram {
+function resolve(world: World, syntax: Form, { expansion, env, examined, initialize }: ExpansionContext): CoreProgram {
   const builder = expansion.syntax;
   const { heap, nil } = world;
   const bindings: Binding[] = [];
@@ -285,6 +285,13 @@ function resolve(world: World, syntax: Form, { expansion, env, examined }: Expan
     }
     switch (op) {
       case 'QUOTE': check(1); return literal(f, context, args[0].value);
+      case 'LOAD-TIME-VALUE': {
+        check(1, 2);
+        const flag = args[1]?.value ?? nil;
+        if (flag !== nil && flag !== world.t) fail(f, 'LOAD-TIME-VALUE expects a literal T or NIL flag');
+        if (!initialize) fail(f, 'LOAD-TIME-VALUE requires a compilation session');
+        return literal(f, context, initialize(args[0], flag === world.t));
+      }
       case 'IF': {
         check(2, 3);
         return { ...base, tag: 'if', test: one(args[0]), then: expression(args[1], s, context),

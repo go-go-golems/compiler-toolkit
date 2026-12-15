@@ -20,7 +20,10 @@ export type ExpansionEvent = Span & {
   kind: 'macro' | 'symbol-macro' | 'compiler-macro';
   operator: string; before: string; after: string;
 };
-export type ExpansionContext = { expansion: Expansion; env: Environment; examined?: boolean };
+export type ExpansionContext = {
+  expansion: Expansion; env: Environment; examined?: boolean;
+  initialize?: (form: Occurrence, readOnly: boolean) => Word;
+};
 type Mode = 'once' | 'repeat' | 'compile';
 type Evaluate = (form: Occurrence, env: Environment) => Word[];
 type Site = { env: Environment; span: Span };

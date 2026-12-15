@@ -7,7 +7,7 @@ export default (g: GateConfig) => {
     name: 'cl/library-roles', what: 'Compare reference name roles and bootstrap effects',
     cwd: '.', argv: [...NODE, ticket + '/scripts/01-roles.mjs'],
     report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
-    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid'],
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
     inputs: { paths: [ticket + '/scripts/01-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
@@ -15,10 +15,18 @@ export default (g: GateConfig) => {
     name: 'cl/module-probe', what: 'Check independent compile and load of two interacting library modules',
     cwd: '.', argv: [...NODE, ticket + '/scripts/02-module.mjs'],
     report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
-    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid'],
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
     inputs: { paths: [ticket + '/scripts/02-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['cl/library-roles', 'cl/module-probe'], when: 'reached', strength: 'required',
+  g.suite({
+    name: 'cl/load-time', what: 'Check load-time initialization, portable files and macro phases',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/03-sites.mjs'],
+    report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/03-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['cl/library-roles', 'cl/module-probe', 'cl/load-time'], when: 'reached', strength: 'required',
     why: 'Exercise the CTK-CL-014D semantic boundary' });
 };

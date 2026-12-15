@@ -6,7 +6,9 @@ import { components, isPathname, pathname, type Path } from './pathnames.ts';
 import type { World } from './world.ts';
 
 type Slot = number;
+type Unit = { program: CoreProgram; destination?: Slot };
 type Literal =
+  | { kind: 'load-time-value'; readOnly: boolean }
   | { kind: 'pathname'; value: Path }
   | { kind: 'integer'; value: bigint }
   | { kind: 'float'; value: number; format: FloatFormat }
@@ -21,7 +23,7 @@ type Literal =
 // Core is a tree of plain data. Every bigint leaf is a Lisp Word, including
 // global SET targets, names and lambda-list keywords. Binding IDs are numbers.
 // Inside a file, bigint leaves encode slot indices instead of live Words.
-function relocate(core: CoreProgram, word: (value: bigint) => bigint): CoreProgram {
+export function relocate(core: CoreProgram, word: (value: bigint) => bigint): CoreProgram {
   function copy(x: unknown): unknown {
     if (typeof x === 'bigint') return word(x);
     if (Array.isArray(x)) return x.map(copy);
@@ -36,7 +38,7 @@ export class UnitBuilder {
   private readonly world: World;
   private readonly file: string;
   private readonly ids = new Map<Word, Slot>();
-  private readonly units: CoreProgram[] = [];
+  private readonly units: Unit[] = [];
   private readonly literals: Literal[] = [];
 
   constructor(world: World, file: string) {
@@ -46,7 +48,7 @@ export class UnitBuilder {
 
   /** Snapshot while the caller still owns the source roots. The first encounter
    * of an object fixes its contents and identity for the entire file. */
-  add(core: CoreProgram): void {
+  add(core: CoreProgram, initializer?: { key: Word; readOnly: boolean }): void {
     verifyCore(core);
     const pending: Word[] = [];
     const ref = (word: Word): Slot => {
@@ -63,7 +65,15 @@ export class UnitBuilder {
       const slot = this.ids.get(word)!;
       this.literals[slot] ??= this.capture(word, slot, ref);
     }
-    this.units.push(unit);
+    // A generated symbol is only a compile-time key. Reserve the result
+    // after capturing this initializer so a site cannot depend on itself.
+    if (initializer) {
+      if (this.ids.has(initializer.key)) throw Error('duplicate load-time result slot');
+      const destination = this.ids.size;
+      this.ids.set(initializer.key, destination);
+      this.literals[destination] = { kind: 'load-time-value', readOnly: initializer.readOnly };
+      this.units.push({ program: unit, destination });
+    } else this.units.push({ program: unit });
   }
 
   private capture(word: Word, slot: Slot, ref: (w: Word) => Slot): Literal {
@@ -110,15 +120,15 @@ export class UnitBuilder {
   }
 }
 
-type Summary = { file: string; units: number; literals: number };
+type Summary = { file: string; units: number; literals: number; initializers: number };
 
 /** Verified Core templates and a literal graph. No reader, heap or session is retained. */
 export class CompiledFile extends Documented<Summary> {
   readonly file: string;
-  private readonly units: CoreProgram[];
+  private readonly units: Unit[];
   private readonly literals: Literal[];
 
-  constructor(file: string, units: CoreProgram[], literals: Literal[]) {
+  constructor(file: string, units: Unit[], literals: Literal[]) {
     super();
     this.file = file;
     this.units = units;
@@ -128,12 +138,14 @@ export class CompiledFile extends Documented<Summary> {
 
   protected settings() { return this.describe(); }
   describe(): Summary {
-    return { file: this.file, units: this.units.length, literals: this.literals.length };
+    return { file: this.file, units: this.units.length, literals: this.literals.length,
+      initializers: this.units.filter(unit => unit.destination !== undefined).length };
   }
 
   /** Link just before each visit. An earlier unit can establish a package
-   * required by a later one. Retain any escaping values in the target world. */
-  instantiate(world: World, visit: (core: CoreProgram) => void): void {
+   * required by a later one. An initializer needs the visitor's packet to
+   * fill its slot. Retain any escaping values in the target world. */
+  instantiate(world: World, visit: (core: CoreProgram) => void | readonly Word[]): void {
     const h = world.heap;
     const loaded = new Map<Slot, Word>();
     const pending: { shell: Word; fields: Slot[] }[] = [];
@@ -141,8 +153,10 @@ export class CompiledFile extends Documented<Summary> {
       const known = loaded.get(slot);
       if (known !== undefined) return known;
       const literal = this.literals[slot];
+      if (!literal) throw Error('unknown compiled literal slot');
       let word: Word;
       switch (literal.kind) {
+        case 'load-time-value': throw Error('uninitialized load-time result slot');
         case 'pathname': word = pathname(world, literal.value); break;
         case 'integer': word = h.integer(literal.value); break;
         case 'ratio': word = h.ratio(literal.numerator, literal.denominator); break;
@@ -177,14 +191,21 @@ export class CompiledFile extends Documented<Summary> {
 
     const release = h.roots(() => loaded.values());
     try {
-      for (const unit of this.units) {
-        const core = relocate(unit, slot => load(Number(slot)));
+      for (const { program, destination } of this.units) {
+        if (destination !== undefined &&
+            (this.literals[destination]?.kind !== 'load-time-value' || loaded.has(destination)))
+          throw Error('invalid load-time result slot');
+        const core = relocate(program, slot => load(Number(slot)));
         while (pending.length) {
           const { shell, fields } = pending.pop()!;
           for (let i = 0; i < fields.length; i++) h.set(shell, i, load(fields[i]));
         }
         verifyCore(core);
-        visit(core);
+        const packet = visit(core);
+        if (destination !== undefined) {
+          if (!packet) throw Error('missing value packet for load-time initializer');
+          loaded.set(destination, packet[0] ?? world.nil);
+        }
       }
     } finally {
       release();

@@ -15,7 +15,7 @@ import type { Word } from './heap.ts';
 import { Machine } from './machine.ts';
 import type { Occurrence, Reader } from './reader.ts';
 import { Syntax } from './syntax.ts';
-import { UnitBuilder } from './unit.ts';
+import { relocate, UnitBuilder } from './unit.ts';
 import type { CompiledFile } from './unit.ts';
 import { World } from './world.ts';
 
@@ -161,12 +161,31 @@ export class Session extends Documented {
         define = head.value === macros.definition || head.value === macros.declaim;
       }
 
-      const graph = bytecodeCompiler(world, form, { env, expansion, examined: true });
-      if (mode) {
-        mode.builder.add(graph.get('core'));
-        if (!mode.alsoNow && !define) return [];
-      }
-      return machine.run(graph, this.backend);
+      // File initializers precede their consumer, including across nested
+      // sites. A form requested in both phases must use live results now
+      // without serializing them into the target file.
+      const execute = !mode || mode.alsoNow || define;
+      let live: Map<Word, Word> | undefined;
+      const initialize = (body: Occurrence, readOnly: boolean): Word => {
+        const init = bytecodeCompiler(world, body, { env: new Environment(), expansion, initialize });
+        if (!mode) return keep(machine.run(init, this.backend)[0] ?? nil);
+        const key = syntax.fresh('LOAD-TIME-VALUE');
+        mode.builder.add(init.get('core'), { key, readOnly });
+        if (execute) {
+          const value = keep(run(init)[0] ?? nil);
+          (live ??= new Map()).set(key, value);
+        }
+        return key;
+      };
+      const run = (graph: ReturnType<typeof bytecodeCompiler>): Word[] => {
+        const core = graph.get('core'); // resolution can populate live
+        if (!live) return machine.run(graph, this.backend);
+        const values = live;
+        return machine.run(fromCore(relocate(core, key => values.get(key) ?? key)), this.backend);
+      };
+      const graph = bytecodeCompiler(world, form, { env, expansion, examined: true, initialize });
+      if (mode) mode.builder.add(graph.get('core'));
+      return execute ? run(graph) : [];
     });
   }
 
@@ -194,6 +213,7 @@ export class Session extends Documented {
     return this.submit(() => this.fileScope(() => {
       file.instantiate(this.world, core => {
         this.result = this.machine.run(fromCore(core), this.backend);
+        return this.result;
       });
       return this.result.slice();
     }));

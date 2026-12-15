@@ -2,6 +2,7 @@ import { BUCKETS, COUNT, HASH, KEY, NEXT, TEST, VALUE, isTable, nextEntry, slot,
 import { equalNumbers, numeric } from './arithmetic.ts';
 import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import { upcase } from './strings.ts';
+import { isPathname, pathnameKey } from './pathnames.ts';
 import type { World } from './world.ts';
 import type { Heap, Word } from './heap.ts';
 
@@ -81,6 +82,8 @@ export function equal(w: World, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, 
     const [x, y] = item;
     if (eql(h, x, y)) return true;
     const left = h.kind(x), right = h.kind(y);
+    if (op !== 'TREE-EQUAL' && left === 'record' && isPathname(w, x))
+      return isPathname(w, y) && pathnameKey(w, x, op === 'EQUALP') === pathnameKey(w, y, op === 'EQUALP');
     if (op === 'EQUALP') {
       if (numeric(left) && numeric(right)) return equalNumbers(h, x, y);
       if (left === 'character' && right === 'character')

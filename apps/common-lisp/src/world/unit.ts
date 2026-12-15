@@ -2,10 +2,12 @@ import { Documented } from '@go-go-golems/compiler-toolkit';
 import { verifyCore } from './analyze.ts';
 import type { CoreProgram } from './core.ts';
 import type { FloatFormat, Word } from './heap.ts';
+import { components, isPathname, pathname, type Path } from './pathnames.ts';
 import type { World } from './world.ts';
 
 type Slot = number;
 type Literal =
+  | { kind: 'pathname'; value: Path }
   | { kind: 'integer'; value: bigint }
   | { kind: 'float'; value: number; format: FloatFormat }
   | { kind: 'ratio'; numerator: bigint; denominator: bigint }
@@ -95,7 +97,10 @@ export class UnitBuilder {
       }
       case 'pair': case 'vector': case 'array':
         return { kind, fields: Array.from({ length: h.length(word) }, (_, i) => ref(h.get(word, i))) };
-      case 'closure': case 'cell': case 'weak': case 'record':
+      case 'record':
+        if (isPathname(this.world, word)) return { kind: 'pathname', value: components(this.world, word) };
+        throw Error('cannot save record literal');
+      case 'closure': case 'cell': case 'weak':
         throw Error('cannot save ' + kind + ' literal');
     }
   }
@@ -138,6 +143,7 @@ export class CompiledFile extends Documented<Summary> {
       const literal = this.literals[slot];
       let word: Word;
       switch (literal.kind) {
+        case 'pathname': word = pathname(world, literal.value); break;
         case 'integer': word = h.integer(literal.value); break;
         case 'ratio': word = h.ratio(literal.numerator, literal.denominator); break;
         case 'component': word = h.get(load(literal.ratio), literal.index); break;

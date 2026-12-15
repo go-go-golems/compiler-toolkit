@@ -2,6 +2,7 @@ import { numberKey, numeric } from './arithmetic.ts';
 import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import type { Heap, Word } from './heap.ts';
 import { upcase } from './strings.ts';
+import { isPathname, pathnameKey } from './pathnames.ts';
 import { COUNT, isTable, tableTest, type TableTest } from './table-storage.ts';
 import type { World } from './world.ts';
 
@@ -41,6 +42,7 @@ function node(w: World, test: Test, x: Word): bigint | Frame {
   const h = w.heap, kind = h.kind(x);
   if (numeric(kind)) return test === 'EQUALP' ? text(numberKey(h, x)) : typedNumber(h, x);
   if (test === 'EQL') return BigInt.asUintN(64, x);
+  if (kind === 'record' && isPathname(w, x)) return text(pathnameKey(w, x, test === 'EQUALP'));
   if (kind === 'character') return test === 'EQUALP' ? h.character(upcase(h.characterValue(x))) : x;
   if (kind === 'symbol') return mix(text('symbol'), text(w.symbol(x).name));
   if (kind === 'pair') return { x, pair: true, limit: 2, index: 0, hash: text('pair') };

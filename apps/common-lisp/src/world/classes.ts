@@ -1,0 +1,263 @@
+import { text } from './array-text.ts';
+import { classForm, decodeDefinition } from './class-forms.ts';
+import { added, Layouts, type Layout } from './class-layouts.ts';
+import type { MacroRuntime } from './expand.ts';
+import { fault, typeFault } from './faults.ts';
+import type { MethodTable } from './generics.ts';
+import type { Word } from './heap.ts';
+import { parseKeywords } from './keywords.ts';
+import { list, unpack } from './list.ts';
+import type { Machine } from './machine.ts';
+import { checked } from './primitives.ts';
+import type { World } from './world.ts';
+
+export interface ForeignSlots {
+  names(obj: Word): Word[] | undefined;
+  read(obj: Word, key: Word): Word | undefined;
+  write(obj: Word, key: Word, value: Word | undefined): void;
+  make?(cls: Word, args: Word[]): Word | undefined;
+}
+
+type Operation = 'SLOT-EXISTS-P' | 'SLOT-BOUNDP' | 'SLOT-VALUE' | 'SLOT-MAKUNBOUND' | 'SETF';
+const update = 'UPDATE-INSTANCE-FOR-REDEFINED-CLASS';
+const change = 'UPDATE-INSTANCE-FOR-DIFFERENT-CLASS';
+
+/** Session-level operations. Storage is independent of the generic method
+ * protocol so the same public slot functions work for existing records. */
+export class Classes {
+  private readonly w: World;
+  private readonly machine: Machine;
+  private readonly methods: MethodTable;
+  private readonly layouts: Layouts;
+  private readonly updating = new Set<Word>();
+  foreign?: ForeignSlots;
+
+  constructor(w: World, machine: Machine, macros: MacroRuntime, methods: MethodTable) {
+    this.w = w;
+    this.machine = machine;
+    this.methods = methods;
+    this.layouts = new Layouts(w);
+    macros.macro('DEFCLASS', (s, args) => classForm(s, args, false));
+    machine.define('CTK:DECLARE-CLASS', 2, ([name, supers]) =>
+      [w.types.findClass(name) ?? w.types.defineStandard(name, unpack(w, supers))]);
+    machine.define('CTK:INSTALL-CLASS', [3], args => [this.define(args)]);
+    for (const op of ['WITH-SLOTS', 'WITH-ACCESSORS']) {
+      macros.macro(op, (s, args) => {
+        if (args.length < 2) fault(op + ' expects bindings and an instance');
+        const [specs, expression, ...body] = args, temp = s.fresh('INSTANCE');
+        const slots = op === 'WITH-SLOTS';
+        const bindings = s.items(specs).map(spec => {
+          const pair = slots && w.heap.kind(spec) === 'symbol' ? [spec, spec] : s.items(spec);
+          if (pair.length !== 2 || pair.some(x => w.heap.kind(x) !== 'symbol')) fault('invalid ' + op + ' binding');
+          const [name, target] = pair;
+          return s.list(name, slots ? s.call('SLOT-VALUE', temp, s.quote(target)) : s.list(target, temp));
+        });
+        return s.call('LET', s.list(s.list(temp, expression)), s.call('SYMBOL-MACROLET', s.list(...bindings), ...body));
+      });
+    }
+    for (const op of ['SLOT-VALUE', 'SLOT-BOUNDP', 'SLOT-EXISTS-P', 'SLOT-MAKUNBOUND'] as const)
+      machine.define(op, 2, ([obj, key]) => [this.access(op, obj, key)]);
+    machine.install(w.setter(w.cl('SLOT-VALUE')), checked('(SETF SLOT-VALUE)', 3,
+      ([value, obj, key]) => [this.access('SETF', obj, key, value)]));
+    this.installProtocol();
+  }
+
+  close() { this.layouts.close(); }
+
+  private define([name, parents, specs, ...options]: Word[]) {
+    const { w, methods, layouts, machine } = this;
+    const d = decodeDefinition(w, specs, options, false);
+    const cls = w.types.defineStandard(name, unpack(w, parents));
+    const descriptor = layouts.define(cls, d, fn => machine.call(fn, [])[0] ?? w.nil,
+      current => { methods.call(w.cl('MAKE-INSTANCES-OBSOLETE'), [current]); });
+    machine.documentation(cls, d.doc === undefined ? null : text(w.heap, d.doc));
+    for (const method of descriptor.methods) methods.remove(method);
+    descriptor.methods = [];
+    for (const [fn, { slot, write }] of d.access) {
+      const specializers = write ? [w.types.requireClass(w.t), cls] : [cls];
+      const method = methods.builtin(fn, specializers,
+        ([a, b]) => [write ? this.access('SETF', b, slot, a) : this.access('SLOT-VALUE', a, slot)],
+        { captures: [slot] });
+      descriptor.methods.push(method);
+    }
+    return cls;
+  }
+
+  slotNames(obj: Word, localOnly = false): Word[] {
+    const layout = this.ensure(obj);
+    if (!layout) return this.foreign?.names(obj) ?? [];
+    return [...layout.slots.values()].filter(s => !localOnly || !s.shared).map(s => s.name);
+  }
+
+  private access(op: Operation, obj: Word, key: Word, value?: Word): Word {
+    const { w, layouts, methods, foreign } = this;
+    if (w.heap.kind(key) !== 'symbol') typeFault(w, key, 'SYMBOL', 'expected a slot name');
+    const layout = this.ensure(obj), slot = layout?.slots.get(key);
+    const exists = layout ? !!slot : foreign?.names(obj)?.includes(key);
+    if (op === 'SLOT-EXISTS-P') return exists ? w.t : w.nil;
+    if (!exists) {
+      const args = [w.types.classOf(obj), obj, key, w.cl(op)];
+      if (value !== undefined) args.push(value);
+      const primary = methods.call(w.cl('SLOT-MISSING'), args)[0] ?? w.nil;
+      if (op === 'SETF') return value!;
+      if (op === 'SLOT-MAKUNBOUND') return obj;
+      return op === 'SLOT-BOUNDP' && primary !== w.nil ? w.t : primary;
+    }
+    if (op === 'SETF' || op === 'SLOT-MAKUNBOUND') {
+      if (slot) layouts.write(obj, slot, value);
+      else foreign!.write(obj, key, value);
+      return value ?? obj;
+    }
+    const found = slot ? layouts.read(obj, slot) : foreign!.read(obj, key);
+    if (op === 'SLOT-BOUNDP') return found === undefined ? w.nil : w.t;
+    return found ?? methods.call(w.cl('SLOT-UNBOUND'), [w.types.classOf(obj), obj, key])[0] ?? w.nil;
+  }
+
+  private installProtocol() {
+    const { w, methods, layouts } = this;
+    const cls = (name: string) => w.types.requireClass(w.cl(name));
+    const any = cls('T'), symbol = cls('SYMBOL'), standard = cls('STANDARD-CLASS'), obj = cls('STANDARD-OBJECT');
+    const install = (op: string, types: Word[], body: (args: Word[]) => Word[], rest = true) =>
+      methods.builtin(w.cl(op), types, body, { rest });
+    install('SLOT-UNBOUND', [any, any, any], ([, instance, name]) =>
+      fault('unbound slot ' + w.symbol(name).name, 'UNBOUND-SLOT', { NAME: name, INSTANCE: instance }), false);
+    methods.builtin(w.cl('SLOT-MISSING'), [any, any, any, any], ([, , name]) =>
+      fault('missing slot ' + w.symbol(name).name, 'ERROR'), { optional: 1 });
+    install('MAKE-INSTANCE', [symbol], ([name, ...args]) =>
+      methods.call(w.cl('MAKE-INSTANCE'), [w.types.requireClass(name), ...args]));
+    install('MAKE-INSTANCE', [standard], ([c, ...args]) => [this.make(c, args)]);
+    install('ALLOCATE-INSTANCE', [standard], ([c]) => [layouts.allocate(c)]);
+    install('INITIALIZE-INSTANCE', [obj], ([x, ...args]) => {
+      methods.call(w.cl('SHARED-INITIALIZE'), [x, w.t, ...args]);
+      return [x];
+    });
+    install('REINITIALIZE-INSTANCE', [obj], ([x, ...args]) =>
+      this.initialize(x, w.nil, args, 'REINITIALIZE-INSTANCE', [x]));
+    install('SHARED-INITIALIZE', [obj, any], ([x, selection, ...args]) => [this.shared(x, selection, args)]);
+    install('MAKE-INSTANCES-OBSOLETE', [symbol], ([name]) =>
+      methods.call(w.cl('MAKE-INSTANCES-OBSOLETE'), [w.types.requireClass(name)]), false);
+    install('MAKE-INSTANCES-OBSOLETE', [standard], ([c]) => { layouts.obsolete(c); return [c]; }, false);
+    install(update, [obj, any, any, any], ([x, added, gone, plist, ...args]) =>
+      this.initialize(x, added, args, update, [x, added, gone, plist]));
+    install('CHANGE-CLASS', [any, symbol], ([x, name, ...args]) =>
+      methods.call(w.cl('CHANGE-CLASS'), [x, w.types.requireClass(name), ...args]));
+    install('CHANGE-CLASS', [obj, standard], ([x, c, ...args]) => [this.change(x, c, args)]);
+    install(change, [obj, obj], ([old, x, ...args]) => w.heap.scope(keep => {
+      const names = keep(list(w.heap, added(this.require(old), this.require(x))));
+      return this.initialize(x, names, args, change, [old, x]);
+    }));
+  }
+
+  /** Keep the argument packet intact, including duplicates. Only the
+   * validation pass and the slot projection use leftmost keyword lookup. */
+  private validate(layout: Layout, args: Word[], participants: [string, Word[]][]) {
+    const recognized = new Set<Word>();
+    for (const slot of layout.slots.values()) for (const key of slot.keys) recognized.add(key);
+    let open = false;
+    for (const [name, required] of participants) {
+      const keys = this.methods.keywords(this.w.cl(name), required);
+      if (!keys) { open = true; break; }
+      for (const key of keys) recognized.add(key);
+    }
+    parseKeywords(this.w, args, 0, [...recognized], open);
+  }
+
+  private make(cls: Word, args: Word[]) {
+    const { w, methods, layouts, machine } = this;
+    if (!layouts.has(cls)) {
+      const other = this.foreign?.make?.(cls, args);
+      if (other !== undefined) return other;
+      fault('cannot construct this class', 'ERROR');
+    }
+    return w.heap.scope(keep => {
+      const layout = layouts.current(cls);
+      keep(layout.owner);
+      const supplied = parseKeywords(w, args, 0, [], true);
+      for (const [key, fn] of layout.defaults)
+        if (!supplied.has(key)) args.push(key, keep(machine.call(fn, [])[0] ?? w.nil));
+      if (args.length) {
+        // A private class-only witness lets method applicability be checked
+        // before ALLOCATE-INSTANCE. No user method can observe this record.
+        const probe = keep(w.heap.allocate('record', [w.types.instanceTag, cls]));
+        this.validate(layout, args, [['ALLOCATE-INSTANCE', [cls]], ['INITIALIZE-INSTANCE', [probe]],
+          ['SHARED-INITIALIZE', [probe, w.t]]]);
+      }
+      const obj = keep(methods.call(w.cl('ALLOCATE-INSTANCE'), [cls, ...args])[0] ?? w.nil);
+      methods.call(w.cl('INITIALIZE-INSTANCE'), [obj, ...args]);
+      return obj;
+    });
+  }
+
+  private initialize(obj: Word, names: Word, args: Word[], method: string, required: Word[]) {
+    const { w, methods } = this;
+    if (args.length) this.validate(this.require(obj), args, [[method, required], ['SHARED-INITIALIZE', [obj, names]]]);
+    methods.call(w.cl('SHARED-INITIALIZE'), [obj, names, ...args]);
+    return [obj];
+  }
+
+  private shared(obj: Word, names: Word, args: Word[]) {
+    const { w, layouts, machine } = this;
+    const layout = this.require(obj), selected = names === w.t ? undefined : new Set(unpack(w, names));
+    const supplied = parseKeywords(w, args, 0, [], true);
+    for (const slot of layout.slots.values()) {
+      for (const [key, value] of supplied) {
+        if (!slot.keys.has(key)) continue;
+        layouts.write(obj, slot, value);
+        break;
+      }
+    }
+    for (const slot of layout.slots.values()) {
+      if (slot.init === undefined || selected && !selected.has(slot.name) || layouts.read(obj, slot) !== undefined)
+        continue;
+      layouts.write(obj, slot, machine.call(slot.init, [])[0] ?? w.nil);
+    }
+    return obj;
+  }
+
+  private require(obj: Word): Layout {
+    const layout = this.ensure(obj);
+    if (!layout) typeFault(this.w, obj, 'STANDARD-OBJECT', 'expected a standard instance');
+    return layout;
+  }
+
+  /** Publish each replacement before calling Lisp. A hook can reenter the
+   * object while another version is still queued for the same instance. */
+  private ensure(obj: Word) {
+    const { layouts, methods, w } = this, h = w.heap;
+    let old = layouts.of(obj);
+    if (!old || this.updating.has(obj)) return old;
+    for (let next = layouts.next(old); next; next = layouts.next(old)) {
+      this.updating.add(obj);
+      try {
+        const previous = old;
+        h.scope(keep => {
+          const gone: Word[] = [], properties: Word[] = [];
+          for (const slot of previous.slots.values()) {
+            if (slot.shared) continue;
+            const target = next!.slots.get(slot.name);
+            if (target && !target.shared) continue;
+            gone.push(slot.name);
+            const value = layouts.read(obj, slot);
+            if (value !== undefined) properties.push(slot.name, value);
+          }
+          const args = [obj, keep(list(h, added(previous, next!))), keep(list(h, gone)), keep(list(h, properties))];
+          layouts.move(obj, previous, next!);
+          methods.call(w.cl(update), args);
+        });
+      } finally { this.updating.delete(obj); }
+      old = layouts.of(obj)!;
+    }
+    return old;
+  }
+
+  private change(obj: Word, cls: Word, args: Word[]) {
+    const { w, methods, layouts } = this, h = w.heap;
+    return h.scope(keep => {
+      const from = this.require(obj), to = layouts.current(cls);
+      const previous = keep(h.allocate('record', [w.types.instanceTag, h.get(obj, 1), from.owner, h.get(obj, 3)]));
+      layouts.move(obj, from, to);
+      methods.call(w.cl(change), [previous, obj, ...args]);
+      return obj;
+    });
+  }
+}

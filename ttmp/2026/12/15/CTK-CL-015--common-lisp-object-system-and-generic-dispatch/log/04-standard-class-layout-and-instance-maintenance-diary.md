@@ -83,3 +83,64 @@ Compare class-forms.ts with the condition implementation at `9eb47fc`, then foll
 ```sh
 tmux new-session -d -s c15-layout-probe '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes-reference; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-probe.txt 2>&1'
 ```
+
+## Step 2 — Define, migrate and trace standard instances
+
+The reference and shared class grammar landed in `c25cb78`. I implemented the private storage model and standard protocols, then exercised them against SBCL and direct tests. The first two integrated runs identified a second reference anomaly and a root-class type bug respectively.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Implement creation, slot access, subclass propagation and redefinition using the common registry and method table. Coordinate ordinary class integration with the other record backends.
+
+**Inferred user intent** Provide one observable Lisp dispatch path for system and user methods, with explicit evidence for callback order and memory retention.
+
+### What I did
+
+Classes installs DEFCLASS, WITH-SLOTS and WITH-ACCESSORS, the functions implementing the public slot protocol and the generic methods for allocation, initialization, obsolescence and class changes. The shared MethodTable installs generated readers and writers and resolves method keyword declarations before construction. Actual initialization arguments preserve duplicates and leftmost alias precedence. A private two-word record carries only the class of an unallocated instance into applicability checks. The probe never enters a user method.
+
+Layouts tracks the direct definition on a class identity and builds effective slots from the precedence order. Local data occupies a separate vector so that the same instance record can change classes. The heap traces each version, its effective slot names, thunks, shared cells and its successor. Rebuilding a class publishes new layouts for existing descendants. An instance retaining an old version can follow each intervening transition on first access, even if a slot was dropped then reintroduced. The new vector becomes visible before the update hook. A guard prevents another migration during a callback. Class changes instead keep a separate temporary previous-state record while invoking the different-class hook.
+
+### Why
+
+A map from a slot name directly to the most recent offset loses the value in an obsolete shared cell. An old-to-new copy by name alone accidentally retains a field that was removed and later reintroduced. Version links preserve the required path. The class roots only its current version, allowing the obsolete path and the lexical scope captured in its initforms to be collected when no instance needs them.
+
+### What worked
+
+Typecheck passed on both requests. [The first request](../scripts/10-initial.txt), tree `ae6c20a05e4f7336`, job `55f341-j3`, passed seven direct groups. [The next request](../scripts/10-versions.txt), tree `53cce458d585d383`, job `9f94c8-j3`, paired [all eleven direct SBCL packets](../scripts/10-observed.jsonl). The 10 passing test groups include lexical scope under stress collection, inherited readers accessing local replacements for shared slots, lost and newly introduced slots, forced migration, observing an old instance after name detachment, prior-object visibility during CHANGE-CLASS, method replacement and a fresh-world compiled file. The weak lifetime assertion proved an obsolete initializer's result remained live before access and was gone once the record migrated and the update log was cleared.
+
+### What didn't work
+
+The initial invocation first received “The automatic permission approval review did not finish before its deadline.” A read of the pending `10-initial.txt` before the retry reported “No such file or directory”. The retry succeeded in submitting the test.
+
+The first request preserved BLANK as unbound across a redefinition. The [reference result](../scripts/10-unbound.jsonl) was `(BLANK ADDED)` for the new slots, and the toolkit reported `(ADDED)`. [CLHS 4.3.6.1](https://www.lispworks.com/documentation/HyperSpec/Body/04_cfa.htm) defines additions through the absence of a name and preserves a retained unbound state. The current paired program supplies 55 to BLANK in the original instance. Separate local regressions retain the discarded unbound slot and the unbound retained case.
+
+The second request had one failing group. `(typep (make-instance 'standard-object) 'standard-object)` returned NIL rather than T. The shared registry already classifies subclasses correctly. I reported the tagged root case to the registry owner.
+
+### What I learned
+
+A shared slot changing to local preserves its value, while the reverse direction discards the local value into the property list. A slot containing NIL contributes a pair. An unbound local contributes its name only. The old object's vector can be held as-is for CHANGE-CLASS because publishing the replacement swaps in a different vector.
+
+### What was tricky to build
+
+The class identity is also the object used for method dispatch. Parent redefinition must rebuild all affected layouts without running obsolete instance methods before a particular object is ready. Forward parents complicate timing further. A direct shared initializer can run immediately. An inherited value form may require the parent definition and runs at resolution.
+
+### What warrants a second pair of eyes
+
+Check which objects own generated method references, how heap metadata releases historic layouts and the selection of keywords for MAKE-INSTANCE, REINITIALIZE-INSTANCE and the two update hooks.
+
+### What should be done in the future
+
+Recheck the root-class fix with the owner. Stress accessors and class changes with a collection on every allocation, including dynamic protocol hooks.
+
+### Code review instructions
+
+Read class-forms.ts, then Layouts.build, Layouts.define, Classes.installProtocol and Classes.ensure. Finally compare the direct test for discarded unbound locals with both observations of BLANK.
+
+### Technical details
+
+```sh
+tmux new-session -d -s c15-layout-initial '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-initial.txt 2>&1'
+tmux new-session -d -s c15-layout-versions '(npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/41-classes.ts && npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 41-classes.local.ts) > ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/10-versions.txt 2>&1'
+```

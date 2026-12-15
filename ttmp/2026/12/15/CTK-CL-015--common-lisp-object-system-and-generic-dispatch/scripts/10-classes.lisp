@@ -12,7 +12,7 @@
   (push (list added (sort (copy-list gone) #'string<)
               (getf plist 'z) (getf plist 'empty :absent) (getf plist 'blank :absent)
               (slot-boundp obj 'added) (slot-value obj 'y)) *calls*))
-(defvar *item* (make-instance 'child :x 11 :empty nil))
+(defvar *item* (make-instance 'child :x 11 :empty nil :blank 55))
 (defclass old ()
   ((x :initarg :x :accessor x)
    (y :initform 22 :accessor y)

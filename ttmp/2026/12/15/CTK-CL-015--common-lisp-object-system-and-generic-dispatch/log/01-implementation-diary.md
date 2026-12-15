@@ -90,3 +90,58 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-an
 remarquee upload bundle ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/design-doc/01-implementing-classes-generic-functions-and-method-combination.md --name "CTK-CL-015 Object protocols and dispatch - integrated implementation guide" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 docmgr doctor --ticket CTK-CL-015 --stale-after 30
 ```
+
+## Step 2 — Use one precedence rule and retain a redirected call through argument binding
+
+After uploading the revised guide I committed the updated design and baseline in `12f672b`. I implemented the class registry, object type recognition and safe VM redirection in `dcd7fe0`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I extracted the existing precedence algorithm into `nominal-types.ts` and parameterized it by ordered direct parents. The symbol hierarchy used for condition and derived type queries and the identity graph used for standard classes now call that same function. A bare World remains free of class allocations. The session installs public classes before user forms. I moved the shared class operations out of the structure implementation and added a probe over every class on the reference list. I extended `Machine.binder` to return the existing call redirection and reproduced a collector issue before repairing it.
+
+### Why
+
+Reusing the mutable FIND-CLASS association would let an unrelated new class replace a live method specializer. An instance tagged only by name would also make a record containing a class in another field appear to be an instance. The private tag identifies the instance representation. The second field is the class object itself. Its direct parents are traced through an immutable-by-convention vector whose replacement changes the graph revision.
+
+### What worked
+
+The named probe found all 85 registered reference names, with a valid class precedence list ending at T for each. Job `349213-j4` passed 37 focused tests including the preexisting condition, structure and type groups. After the redirect fix the follow-up `0da3b9-j4` passed five direct tests and the same request passed typecheck and the class probe. Tree `3344eafd6f6227ee` is the fixed follow-up.
+
+### What didn't work
+
+The first typecheck in `68e7f4-j2` reported `src/world/types.ts(11,15): error TS6196: 'World' is declared but never used.` I removed the obsolete import. The deliberately failing redirect job `a310bb-j2` reported `AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: assert(target !== undefined && h.alive(target))` at `object-types.test.ts:115`. The command sequences are below.
+
+### What I learned
+
+The calling bytecode retains the original packets during a primitive call. A newly created continuation or argument in a redirected call is absent from those packets. A host entry can allocate while interpreting actuals or while making a rest list for a compiled method. I now root only the current redirected target and its arguments until a frame takes over or the entry returns.
+
+### What was tricky to build
+
+The method body can return a second redirect. The registered provider must refer to the current target and arguments on every collection. Rooting the first target and accumulating all successive ones would prevent collection through a long sequence of calls. A finally block releases that provider on both return and transfer.
+
+### What warrants a second pair of eyes
+
+Check the direct superclass projection for names whose type is more precise than their class, including BOOLEAN and KEYWORD. Check the weak forward reference index and the invalidation of cached orders when redefining an ancestor.
+
+### What should be done in the future
+
+The next steps are generic registration of CLASS-NAME, shared condition and standard slot operations, class-aware print methods and load form compilation for literal instances.
+
+### Code review instructions
+
+Read [the class census](../sources/01-registry.txt), then `test/object-types.test.ts`. Follow the two instances of `linearize` and inspect the target lifetime in `Machine.invoke`. Test cases are also registered in the app for both check modes.
+
+### Technical details
+
+The tests use the local scheduler for development. I split the narrow redirect group out of the type, condition and structure group after reproducing the ownership bug.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/class-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/class-probe,cl/object-types,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/redirect; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/redirect,cl/class-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+```

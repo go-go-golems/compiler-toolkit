@@ -27,6 +27,14 @@ export default (g: GateConfig) => {
     inputs: { paths: [ticket + '/scripts/03-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['cl/class-probe', 'cl/object-types', 'cl/redirect'], when: 'reached', strength: 'required',
+  g.suite({
+    name: 'cl/object-random', what: 'Test random state identity, sampling, binding and readable structure literals',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/04-random.mjs'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/04-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['cl/class-probe', 'cl/object-types', 'cl/redirect', 'cl/object-random'], when: 'reached', strength: 'required',
     why: 'Exercise the CTK-CL-015 semantic boundary' });
 };

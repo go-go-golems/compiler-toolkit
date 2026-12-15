@@ -17,6 +17,7 @@ test('every shipped Lisp source is the input of its own generated module', () =>
   assert.deepEqual(sources.flatMap(m => m.functions).sort(), [
     'LAST', 'BUTLAST', 'NBUTLAST', 'TAILP', 'LDIFF', 'REVAPPEND', 'NRECONC', 'COPY-ALIST', 'PAIRLIS',
     'SUBST', 'SUBST-IF', 'SUBST-IF-NOT', 'NSUBST', 'NSUBST-IF', 'NSUBST-IF-NOT', 'SUBLIS', 'NSUBLIS',
+    'MAKE-RANDOM-STATE', 'RANDOM', 'RANDOM-STATE-P',
   ].sort());
 });
 
@@ -25,7 +26,7 @@ test('prepared units link real Lisp functions into independent worlds before fir
   t.after(() => { a.close(); b.close(); });
   const show = output(a), view = output(b);
   const description = a.describe();
-  assert.deepEqual(description.library.map(m => m.name), ['package', 'lists', 'trees']);
+  assert.deepEqual(description.library.map(m => m.name), ['package', 'lists', 'trees', 'random']);
   for (const s of [a, b]) {
     for (const module of description.library) {
       for (const name of module.functions) {

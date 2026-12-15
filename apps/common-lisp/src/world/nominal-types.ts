@@ -135,7 +135,7 @@ export abstract class NominalTypes {
     for (const name of classifiers) names.delete(w.cl(name));
     for (const name of names) {
       if (this.classes.has(name)) continue;
-      const meta = name === w.cl('STRUCTURE-OBJECT') ? 'STRUCTURE-CLASS'
+      const meta = name === w.cl('STRUCTURE-OBJECT') || name === w.cl('RANDOM-STATE') ? 'STRUCTURE-CLASS'
         : standard.includes(w.symbol(name).name) || this.derives(name, w.cl('CONDITION')) ? 'STANDARD-CLASS'
         : 'BUILT-IN-CLASS';
       this.ensureClass(name, w.cl(meta));
@@ -248,6 +248,19 @@ export abstract class NominalTypes {
     };
     for (const parent of this.parents.get(key) ?? []) add(parent);
     return result.length ? result : [this.requireClass(w.t)];
+  }
+
+  /** Inspect the reachable identity edges without finalizing a layout.
+   * An indirect forward declaration is as relevant as a missing parent. */
+  classResolved(cls: Word): boolean {
+    const w = this.world;
+    const seen = new Set([cls]);
+    for (const item of seen) {
+      if (!this.isStandard(item)) continue;
+      if (w.heap.get(item, 4) === w.nil) return false;
+      for (const parent of this.direct(item)) seen.add(parent);
+    }
+    return true;
   }
 
   classPrecedence(cls: Word): readonly Word[] {

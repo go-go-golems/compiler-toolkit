@@ -29,9 +29,11 @@ test('a forward name resolves once, detached identities and existing subtype edg
   t.bootstrap();
   const a = w.intern('A'), b = w.intern('B'), c = w.intern('C');
   const derived = t.defineStandard(b, [a]);
+  assert.equal(t.classResolved(derived), false);
   assert.throws(() => t.classPrecedence(derived), /unresolved superclass A/);
   h.collect();
   const base = t.defineStandard(a, []);
+  assert.equal(t.classResolved(derived), true);
   assert.equal(t.classPrecedence(derived)[1], base);
   h.scope(keep => {
     const receiver = keep(h.allocate('record', [t.instanceTag, derived]));

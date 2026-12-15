@@ -510,3 +510,30 @@ The development base is `9eb47fc`. The first probe used `npm run -s gate -- test
 - CL-017 validates persisted units and runs them in an independent process with explicit host capabilities.
 - CL-018 handles the remaining conformance fixtures and the integrated release criteria.
 - Portable CLOS is the scope here. A separate MOP proposal would require a stated compatibility target and programs that depend on it.
+
+## Additional prerequisite from the object fixtures
+
+The initial source review uncovered a dependency on `universe.lsp`. Its random-state collection is instantiated with MAKE-RANDOM-STATE. That object participates in checks of class identity and predicates. Supplying NIL or a dummy record in a reduced fixture would change that domain. Bring the standard operations forward from the remaining data work into CL-015. This change also tests whether the newly bootstrapped library can supply a readable standard data representation and its operations without adding a special kind to the collector.
+
+[MAKE-RANDOM-STATE](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_rnd.htm) makes a fresh object, either copying the selected state (including the dynamic default on NIL) or seeding it when the argument is T. [RANDOM](https://www.lispworks.com/documentation/HyperSpec/Body/f_random.htm) accepts a positive integer or positive finite supported float and an optional state. Results are nonnegative, strictly below the limit and of the corresponding numeric kind. The [printing requirement](https://www.lispworks.com/documentation/HyperSpec/Body/22_acj.htm) calls for a state that the same implementation can read back. The reference's private sequence or printed representation is not part of the result.
+
+Use the existing ordinary DEFSTRUCT mechanism for RANDOM-STATE with a single unsigned 64-bit counter. The system can then use its existing constructor, predicate, read syntax, checked slot writer, target-world structure relocations and managed storage. A private helper obtains an initial seed from two 32-bit host samples. The minimal Node probe verified that the combined bigint lies in the unsigned 64-bit interval. This is ordinary pseudorandomness. There is no security application in this task.
+
+Implement the generator and sampling in `apps/common-lisp/lib/random.lisp`, registered in `lib/manifest.json`. The fixed-increment [SplitMix64 generator](https://prng.di.unimi.it/splitmix.c) supplies the word transition, mixing constants and shift distances. Every counter value is valid. A counter copy therefore gives an exact independent sequence. Delegating every draw to a host random function would make the state uncopyable. An application-local copy of the binary float layout is also unnecessary. The current INTEGER-DECODE-FLOAT operation returns the exact integer significand and power-of-two exponent, including subnormal floats, as implemented in `src/world/real.ts` and `floats.ts`.
+
+```text
+below integer n
+    draw enough generator words for integer-length(n - 1) bits
+    keep that many bits
+    reject and draw again if the candidate is at least n
+    return the candidate
+
+below floating n
+    decode n as m times 2 raised to e
+    sample an integer q below m
+    convert q to the format of n and scale by 2 raised to e
+```
+
+The integer method avoids modulo bias and uses the least bit width covering the range. With that width the acceptance probability exceeds one half under uniform draws, or is one for a power of two. The float sample is exactly representable because it uses fewer than or as many bits as the finite significand and the same power of two. Even when the limit is the smallest subnormal the operation remains defined and returns zero. The algorithm uses an evenly spaced grid, not a uniform distribution over float encodings.
+
+Check a known sequence from a fixed counter, two independent copies under alternating integer and float limits, mutation isolation under a dynamic binding, the smallest subnormals, a limit spanning more than one generator word, a read/write round trip with reader evaluation disabled and a file link into an independent session. SBCL comparisons should use bounds, types and reproducibility properties. Recheck the earlier library suite as well as the original object fixtures. The shared state adds one unit of library work to the integrated startup comparison.

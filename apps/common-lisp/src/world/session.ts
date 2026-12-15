@@ -4,6 +4,7 @@ import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
 import { Streams, type Sink, type Source } from './streams.ts';
 import { installIteration } from './loop.ts';
+import { Generics } from './generics.ts';
 import { installClassNames } from './object-protocol.ts';
 import { installStructures } from './structures.ts';
 import { installStreamOperations } from './stream-ops.ts';
@@ -32,6 +33,7 @@ export class KernelSession extends Documented {
   readonly world: World;
   private readonly machine: Machine;
   private readonly macros: MacroRuntime;
+  private readonly generics: Generics;
   private readonly conditions: Conditions;
   private readonly streams: Streams;
   private readonly paths: Paths;
@@ -45,12 +47,18 @@ export class KernelSession extends Documented {
     super();
     this.world = world;
     this.machine = new Machine(world);
+    // One host operation creates a fresh seed. The library owns the
+    // generator, its copyable state and the default dynamic binding.
+    const half = () => BigInt(Math.floor(Math.random() * 2 ** 32));
+    this.machine.define('CTK:RANDOM-SEED', 0, () => [world.heap.integer(half() << 32n | half())]);
     this.macros = new MacroRuntime(world, this.machine, (form, env) => this.process(form, env));
     this.streams = new Streams(world, this.machine);
     installStreamOperations(this.streams);
     installStreamMacros(this.macros);
     installIteration(this.macros);
-    installClassNames(world, this.machine);
+    world.types.bootstrap();
+    this.generics = new Generics(world, this.machine, this.macros);
+    installClassNames(world, this.machine, this.generics);
     installStructures(this.machine, this.macros);
     this.reading = new Reading(world, this.machine, this.streams);
     this.paths = new Paths(world, this.machine, this.streams);
@@ -99,6 +107,7 @@ export class KernelSession extends Documented {
     try { this.streams.dispose(); }
     finally {
       this.conditions.close();
+      this.generics.close();
       this.machine.close();
     }
   }

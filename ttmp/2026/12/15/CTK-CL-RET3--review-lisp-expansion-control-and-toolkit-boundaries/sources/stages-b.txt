@@ -1,0 +1,56 @@
+#gate node_modules ready
+#gate cl/stages: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/scripts/02-stages.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9427b4-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T15:53:28.602Z
+#gate enforced: 464 of the tree's 7532 files (its declared inputs), traced
+GRAPH {"label":"lisp","inputs":{"syntax":[],"resolved":["syntax"],"core":["resolved"],"bytecode":["core"]}}
+DEMAND {"label":"lisp","phase":"describe","ran":[],"counts":{"syntax":0,"resolved":0,"core":0,"bytecode":0}}
+DEMAND {"label":"lisp","phase":"core","ran":["syntax","resolved","core"],"counts":{"syntax":1,"resolved":1,"core":1,"bytecode":0}}
+DEMAND {"label":"lisp","phase":"bytecode","ran":["bytecode"],"counts":{"syntax":1,"resolved":1,"core":1,"bytecode":1}}
+DEMAND {"label":"lisp","phase":"unchanged","ran":[],"counts":{"syntax":1,"resolved":1,"core":1,"bytecode":1}}
+DEMAND {"label":"lisp","phase":"invalidate resolved","ran":[],"counts":{"syntax":1,"resolved":1,"core":1,"bytecode":1}}
+DEMAND {"label":"lisp","phase":"rebuild","ran":["resolved","core","bytecode"],"counts":{"syntax":1,"resolved":2,"core":2,"bytecode":2}}
+DEMAND {"label":"lisp","phase":"unchanged after rebuild","ran":[],"counts":{"syntax":1,"resolved":2,"core":2,"bytecode":2}}
+GRAPH {"label":"scheme","inputs":{"source":[],"file":[],"modules":[],"forms":["source","file"],"expanded":["forms","modules"],"L0":["expanded"],"L1":["L0"],"L2":["L1"],"L3":["L2"],"heap":[],"direct":["forms","expanded","heap"],"checked":["forms","L3","heap"]}}
+DEMAND {"label":"scheme","phase":"describe","ran":[],"counts":{"source":0,"file":0,"modules":0,"forms":0,"expanded":0,"L0":0,"L1":0,"L2":0,"L3":0,"heap":0,"direct":0,"checked":0}}
+DEMAND {"label":"scheme","phase":"forms","ran":["source","file","forms"],"counts":{"source":1,"file":1,"modules":0,"forms":1,"expanded":0,"L0":0,"L1":0,"L2":0,"L3":0,"heap":0,"direct":0,"checked":0}}
+DEMAND {"label":"scheme","phase":"expanded","ran":["modules","expanded"],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":1,"L0":0,"L1":0,"L2":0,"L3":0,"heap":0,"direct":0,"checked":0}}
+DEMAND {"label":"scheme","phase":"direct","ran":["heap","direct"],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":1,"L0":0,"L1":0,"L2":0,"L3":0,"heap":1,"direct":1,"checked":0}}
+DEMAND {"label":"scheme","phase":"checked","ran":["L0","L1","L2","L3","checked"],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":1,"L0":1,"L1":1,"L2":1,"L3":1,"heap":1,"direct":1,"checked":1}}
+DEMAND {"label":"scheme","phase":"unchanged","ran":[],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":1,"L0":1,"L1":1,"L2":1,"L3":1,"heap":1,"direct":1,"checked":1}}
+DEMAND {"label":"scheme","phase":"invalidate L2 then direct","ran":[],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":1,"L0":1,"L1":1,"L2":1,"L3":1,"heap":1,"direct":1,"checked":1}}
+DEMAND {"label":"scheme","phase":"checked after L2","ran":["L2","L3","checked"],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":1,"L0":1,"L1":1,"L2":2,"L3":2,"heap":1,"direct":1,"checked":2}}
+DEMAND {"label":"scheme","phase":"invalidate expanded","ran":[],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":1,"L0":1,"L1":1,"L2":2,"L3":2,"heap":1,"direct":1,"checked":2}}
+DEMAND {"label":"scheme","phase":"direct after expansion","ran":["expanded","direct"],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":2,"L0":1,"L1":1,"L2":2,"L3":2,"heap":1,"direct":2,"checked":2}}
+DEMAND {"label":"scheme","phase":"checked after expansion","ran":["L0","L1","L2","L3","checked"],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":2,"L0":2,"L1":2,"L2":3,"L3":3,"heap":1,"direct":2,"checked":3}}
+BINDINGS {"client":"scheme","expansion":1,"tmp":[0,3,4],"answers":[42,42]}
+BINDINGS {"client":"scheme","expansion":2,"tmp":[0,3,4],"answers":[42,42]}
+DEMAND {"label":"scheme","phase":"after execution","ran":[],"counts":{"source":1,"file":1,"modules":1,"forms":1,"expanded":2,"L0":2,"L1":2,"L2":3,"L3":3,"heap":1,"direct":2,"checked":3}}
+BINDINGS {"client":"lisp","stress":false,"observe":false,"tmp":3,"uninterned":2,"expanded":0,"answer":42}
+OBSERVE {"name":"decline","stress":false,"observe":false,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"accept","stress":false,"observe":false,"counts":[1,1,0,0],"reported":[],"packet":[42]}
+OBSERVE {"name":"nested","stress":false,"observe":false,"counts":[2,2,1,1],"reported":[],"packet":[42,42]}
+OBSERVE {"name":"funcall","stress":false,"observe":false,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"notinline","stress":false,"observe":false,"counts":[0,0,1,1],"reported":[],"packet":[42]}
+LINKS {"stress":false,"observe":false,"linked":6,"counts":[5,5,4,4]}
+BINDINGS {"client":"lisp","stress":false,"observe":true,"tmp":3,"uninterned":2,"expanded":2,"answer":42}
+OBSERVE {"name":"decline","stress":false,"observe":true,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"accept","stress":false,"observe":true,"counts":[1,1,0,0],"reported":[{"file":"accept.lisp","start":0,"end":10,"kind":"compiler-macro","operator":"TWICE","before":"(TWICE 21)","after":"42"}],"packet":[42]}
+OBSERVE {"name":"nested","stress":false,"observe":true,"counts":[2,2,1,1],"reported":[{"file":"nested.lisp","start":23,"end":33,"kind":"compiler-macro","operator":"TWICE","before":"(TWICE 21)","after":"42"}],"packet":[42,42]}
+OBSERVE {"name":"funcall","stress":false,"observe":true,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"notinline","stress":false,"observe":true,"counts":[0,0,1,1],"reported":[],"packet":[42]}
+LINKS {"stress":false,"observe":true,"linked":6,"counts":[5,5,4,4]}
+BINDINGS {"client":"lisp","stress":true,"observe":false,"tmp":3,"uninterned":2,"expanded":0,"answer":42}
+OBSERVE {"name":"decline","stress":true,"observe":false,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"accept","stress":true,"observe":false,"counts":[1,1,0,0],"reported":[],"packet":[42]}
+OBSERVE {"name":"nested","stress":true,"observe":false,"counts":[2,2,1,1],"reported":[],"packet":[42,42]}
+OBSERVE {"name":"funcall","stress":true,"observe":false,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"notinline","stress":true,"observe":false,"counts":[0,0,1,1],"reported":[],"packet":[42]}
+LINKS {"stress":true,"observe":false,"linked":6,"counts":[5,5,4,4]}
+BINDINGS {"client":"lisp","stress":true,"observe":true,"tmp":3,"uninterned":2,"expanded":2,"answer":42}
+OBSERVE {"name":"decline","stress":true,"observe":true,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"accept","stress":true,"observe":true,"counts":[1,1,0,0],"reported":[{"file":"accept.lisp","start":0,"end":10,"kind":"compiler-macro","operator":"TWICE","before":"(TWICE 21)","after":"42"}],"packet":[42]}
+OBSERVE {"name":"nested","stress":true,"observe":true,"counts":[2,2,1,1],"reported":[{"file":"nested.lisp","start":23,"end":33,"kind":"compiler-macro","operator":"TWICE","before":"(TWICE 21)","after":"42"}],"packet":[42,42]}
+OBSERVE {"name":"funcall","stress":true,"observe":true,"counts":[1,1,1,1],"reported":[],"packet":[42]}
+OBSERVE {"name":"notinline","stress":true,"observe":true,"counts":[0,0,1,1],"reported":[],"packet":[42]}
+LINKS {"stress":true,"observe":true,"linked":6,"counts":[5,5,4,4]}
+VERDICT {"passive":true,"singleDemand":true,"noRepeatedMacroEffects":true}

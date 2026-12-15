@@ -145,3 +145,119 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-an
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/redirect; npm run -s gate -- unlink 40-class.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/redirect,cl/class-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
 ```
+
+## Step 3 — Run the real object fixtures with a copyable random state
+
+The upstream universe constructs random states when it prepares instances for dispatch. Skipping that class would have changed the input population. I added the design supplement and uploaded the revised guide, then implemented the random state as an ordinary Lisp structure in commit `64f2b0b`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Registered generic CLASS-NAME methods and used the same canonical name for its writer.
+- Added one host seed operation. The library implements state copying, the SplitMix64 transition, integer rejection sampling and scaling to the result format.
+- Regenerated the embedded library and tested bindings, representation, relocation and independent state copies.
+
+### Why
+
+The library already knows how to define a structure and how to relocate it. Keeping the algorithm in Lisp exercises those paths and makes the state inspectable.
+
+### What worked
+
+The minimal host seed probe worked. The first combined check passed on tree `674c23f464a0d5a7`. The second check on `bd75a994efeac8e8` included all seven focused library tests. Both runs used the x64 development gate. The cloud upload reported OK.
+
+### What didn't work
+
+The preceding typecheck at job `5ad78d-j2` reported `src/world/generics.ts(4,93): error TS6133: 'Signature' is declared but its value is never read.` The method implementation removed the unused import. See the first command below.
+
+### What I learned
+
+A copied state needs an independent mutable slot. Its current integer contents can be shared. The bottom of the floating-point range also needs a representable number of steps strictly below the argument.
+
+### What was tricky to build
+
+A fixed width remainder favors some results for a non-power-of-two bound. Masking a sufficiently wide draw and rejecting out-of-range draws works for multiword bounds as well.
+
+### What warrants a second pair of eyes
+
+Inspect the subnormal grid and the entropy source. The generator is for Common Lisp sampling and reproducibility. It makes no cryptographic claim.
+
+### What should be done in the future
+
+Keep distribution checks separate from deterministic replay with two copies of one state.
+
+### Code review instructions
+
+Follow `lib/random.lisp` to the host method in `session.ts` and examine the copy and relocation tests. Verify the generated source matches the library.
+
+### Technical details
+
+```sh
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/design-doc/01-implementing-classes-generic-functions-and-method-combination.md --name "CTK-CL-015 Class and method implementation including shared object fixtures" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+npm run -s embed-library -w apps/common-lisp
+```
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/redirect,cl/class-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/class-probe,cl/redirect,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-random,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+```
+
+## Step 4 — Use the same operations on classes, conditions and generic functions
+
+I introduced an optional selector experiment in `c450807` and brought the existing condition and documentation operations into the same method protocol in `130ded2`. The initial selection policy continues to run the direct selector until comparison data is available.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Reused the definition decoder for DEFINE-CONDITION, then installed condition readers and writers as specialized methods. The existing condition representation still owns its report functions and inherited fields.
+- Moved documentation from package primitives into methods. Class and method objects keep their own documentation after replacement.
+- Used two names for a detached class in the regression test. DEFCLASS can create a new binding while old objects keep their descriptor.
+- Added generic selection metadata with revision, class generation, combination definition and EQL matches.
+
+### Why
+
+A shared accessor can have one method for a condition and another for a standard instance. Replacing the whole function when installing the second accessor would discard valid behavior.
+
+### What worked
+
+The combined condition, type, redirect and library run passed four demands on `7121b6adabf19925`. The introductory example and object documentation tests passed alongside the compiler and package tests on `ee4ce6962d857681`, 26 cases.
+
+### What didn't work
+
+The first protocol run (`c3b826-j3`) reported `LispFault [Error]: cannot print record readably` twice. The test helper tried to print class objects returned by setup definitions. I changed those setup calls to evaluate directly and asserted the relevant identities as Lisp values.
+
+### What I learned
+
+A reported name, the symbol's class binding, and the class that an instance belongs to are three observations. They can disagree during a legal edit.
+
+### What was tricky to build
+
+Only retain a selected plan while all of its defining data still agree. An arbitrary argument used in a missed EQL test must never become a root.
+
+### What warrants a second pair of eyes
+
+Review method captures and ownership on replacement. The method-combination definition lives in the normal versioned symbol namespace.
+
+### What should be done in the future
+
+Measure both selector policies with real argument mixtures. Add compiler processing of load forms and print methods next.
+
+### Code review instructions
+
+Follow `object-protocol.ts` from session installation into `Classes.access`, inspect `documentation.ts` and run the test file through the suite below.
+
+### Technical details
+
+
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-types,cl/redirect,cl/object-random,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-protocol,typecheck/apps/common-lisp; npm run -s gate -- unlink 40-class.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-protocol; npm run -s gate -- unlink 40-class.local.ts
+```

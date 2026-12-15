@@ -104,3 +104,37 @@ test('the introductory class history agrees with the recorded independent refere
                                       (slot-value *sample* 'tag) (measure *sample* 3))`),
     ['T', ':NEW', '25', ':MS']);
 });
+
+test('load forms reconstruct bound, absent, shared, read-only and condition slots without reinitializing', t => {
+  const { s, run } = fixture(t, true);
+  const definitions = `(defvar *times* 0)
+    (defclass node ()
+      ((x :initform (incf *times*))
+       (a :initarg :a) (b) (ignored :initform 9) (shared :allocation :class :initform :early)))
+    (defstruct token (code 7 :read-only t :type integer))
+    (define-condition tagged (error)
+      ((x :initform (incf *times*)) (other :allocation :class :initform :old)))
+    (defun rebuild (obj &rest keys)
+      (multiple-value-bind (build fill) (apply #'make-load-form-saving-slots obj keys)
+        (let ((other (eval build)))
+          (eval (subst other obj fill))
+          other)))`;
+  s.evaluate(definitions);
+  assert.deepEqual(run(`(let* ((a (make-instance 'node :a nil)) (b (rebuild a :slot-names '(x a b))))
+    (values (not (eq a b)) (eq (class-of a) (class-of b)) (slot-value b 'x)
+       (slot-boundp b 'a) (slot-value b 'a) (slot-boundp b 'b)
+       (slot-boundp b 'ignored) (slot-value b 'shared) *times*))`),
+    ['T', 'T', '1', 'T', 'NIL', 'NIL', 'NIL', ':EARLY', '1']);
+  assert.deepEqual(run(`(let ((a (make-condition 'tagged)))
+    (multiple-value-bind (create fill) (make-load-form-saving-slots a)
+      (setf (slot-value a 'other) :new)
+      (let ((other (eval create)))
+        (eval (subst other a fill))
+        (values (slot-value other 'x) (slot-value other 'other) *times*))))`),
+    ['2', ':NEW', '2']);
+  assert.deepEqual(run(`(let* ((a (make-token :code 42)) (b (rebuild a)))
+    (values (not (eq a b)) (token-code b) (eq (eval (make-load-form (class-of a))) (class-of a))
+            (handler-case (make-load-form a) (error () :missing))
+            (handler-case (make-load-form (make-instance 'node)) (error () :missing))))`),
+    ['T', '42', 'T', ':MISSING', ':MISSING']);
+});

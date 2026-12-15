@@ -143,10 +143,23 @@ export class ConditionClasses {
 
   /** Look up a slot by symbol even for an inherited accessor. Redefining a
    * slot in the child keeps its inherited readers, keys and missing initform. */
-  names(condition: Word): Word[] | undefined {
+  names(condition: Word, localOnly = false): Word[] | undefined {
     const w = this.world;
     const name = w.types.of(condition);
-    if (w.types.derives(name, w.cl('CONDITION'))) return [...fields(this.lineage(name)).keys()];
+    if (w.types.derives(name, w.cl('CONDITION'))) return this.keys(name, localOnly);
+  }
+
+  private keys(name: Word, localOnly: boolean) {
+    const result: Word[] = [];
+    for (const [key, [slot]] of fields(this.lineage(name)))
+      if (!localOnly || !slot.shared) result.push(key);
+    return result;
+  }
+
+  allocate(name: Word) {
+    const data = [name];
+    for (const key of this.keys(name, true)) data.push(key, this.unbound);
+    return this.world.heap.allocate('record', data);
   }
 
   read(condition: Word, key: Word, lineage = this.lineage(this.world.types.of(condition))): Word | undefined {

@@ -19,6 +19,7 @@ import { declarations, Environment, situations } from './environment.ts';
 import { Expansion, MacroRuntime } from './expand.ts';
 import type { ExpansionEvent } from './expand.ts';
 import type { Word } from './heap.ts';
+import { installLoadForms } from './load-forms.ts';
 import { Machine } from './machine.ts';
 import type { Occurrence, Reader } from './reader.ts';
 import { Syntax } from './syntax.ts';
@@ -80,6 +81,7 @@ export class KernelSession extends Documented {
     }, this.streams, this.generics);
     this.classes = new Classes(world, this.machine, this.macros, this.generics);
     this.classes.foreign = recordSlots(world, this.conditions.classes);
+    installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
     this.release = world.heap.roots(() => this.result);
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });

@@ -18,6 +18,12 @@ export function installClassNames(w: World, m: Machine, generics: MethodTable) {
   });
   m.install(w.setter(w.cl('FIND-CLASS')), checked('(SETF FIND-CLASS)', [2, 4],
     ([cls, name]) => [types.bindClass(name, cls)]));
+  generics.builtin(w.cl('ALLOCATE-INSTANCE'), [types.requireClass(w.cl('STRUCTURE-CLASS'))], ([cls]) => {
+    const shape = w.structures.get(types.className(cls)!);
+    if (!shape || shape.identity !== cls || shape.shape !== 'record') fault('expected a structure definition', 'ERROR');
+    const data = shape.fields.map(() => w.nil);
+    return [w.heap.allocate('record', [shape.name, cls, ...data])];
+  }, { rest: true });
   m.define('CLASS-OF', 1, ([value]) => [types.classOf(value)]);
   generics.builtin(w.cl('CLASS-NAME'), [meta], ([cls]) => {
     const name = types.className(cls);
@@ -33,7 +39,11 @@ export function installClassNames(w: World, m: Machine, generics: MethodTable) {
 export function recordSlots(w: World, conditions: ConditionClasses): ForeignSlots {
   const { structures, heap, types } = w;
   return {
-    names: obj => structures.of(obj)?.fields.map(f => f.name) ?? conditions.names(obj),
+    names: (obj, localOnly) => structures.of(obj)?.fields.map(f => f.name) ?? conditions.names(obj, localOnly),
+    allocate(cls) {
+      const name = types.className(cls);
+      if (name !== undefined && types.derives(name, w.cl('CONDITION'))) return conditions.allocate(name);
+    },
     read(obj, key) {
       const shape = structures.of(obj);
       if (!shape) return conditions.read(obj, key);

@@ -1,0 +1,8 @@
+CHECK COPY-SEQ.16
+CHECK COPY-SEQ.17
+CHECK COPY-SEQ.19
+node:fs:441
+    return binding.readFileUtf8(path, stringToFlags(options.flag));
+                   ^
+
+Error: ENOENT: no such file or directory, open '/home/manuel/.cache/ctk-gate/gated/local-jobs/db7697-j2/tmp/ctk-cl-ansi-ICugnK/expressions.ndjson'

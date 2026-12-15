@@ -88,6 +88,7 @@
 (defun ctk-value (x)
   (cond ((consp x) (format nil "(~a,~a)" (ctk-value (car x)) (ctk-value (cdr x))))
         ((characterp x) (format nil "#C~d" (char-code x)))
+        ((and (vectorp x) (null (array-element-type x))) (format nil "#N~d" (length x)))
         ((stringp x) (format nil "#S~{~d~^.~}" (map 'list #'char-code x)))
         ((or (integerp x) (symbolp x)) (prin1-to-string x))
         ((rationalp x) (format nil "~d/~d" (numerator x) (denominator x)))
@@ -98,17 +99,24 @@
              (loop while (evenp m) do (setf m (ash m -1)) (incf e)))
            (format nil "F~d:~d:~d:~d" (float-digits x) sign m e)))
         ((complexp x) (format nil "#C(~a,~a)" (ctk-value (realpart x)) (ctk-value (imagpart x))))
-        ((simple-vector-p x) (format nil "#(~{~a~^,~})" (map 'list #'ctk-value x)))
+        ((bit-vector-p x) (format nil "#*~{~d~}" (coerce x 'list)))
+        ((vectorp x) (format nil "#(~{~a~^,~})" (map 'list #'ctk-value x)))
+        ((arrayp x)
+         (format nil "#A[~{~d~^,~}](~{~a~^,~})"
+                 (array-dimensions x)
+                 (loop for i below (array-total-size x) collect (ctk-value (row-major-aref x i)))))
         (t (error "Unexpected oracle result ~s" x))))
 
 (defun ctk-observe (entry)
   ;; Only specifically reviewed names enter this function.
   (let ((result (multiple-value-list (eval (rt::form entry)))))
-    ;; Some place tests return a freshly mutated vector. Apply the original
-    ;; registry predicate to those vectors. Retain EQUAL for every other value.
+    ;; The arrays chapter also returns nested collections of allocated arrays.
+    ;; Use the upstream predicate throughout those packets. Retain prior checks
+    ;; on every other chapter, including the simple vectors in place tests.
     (assert (and (= (length result) (length (rt::vals entry)))
                  (every (lambda (x y)
-                          (if (and (simple-vector-p x) (simple-vector-p y))
+                          (if (or (equal (fourth sb-ext:*posix-argv*) "arrays")
+                                  (and (simple-vector-p x) (simple-vector-p y)))
                               (rt::equalp-with-case x y)
                             (equal x y)))
                         result (rt::vals entry))) () "SBCL mismatch ~a" (rt::name entry))
@@ -130,7 +138,14 @@
         (write-char #\[ out)
         (loop for value in (list id (or (car direct) (gethash name literal) "")
                                  (or (cdr direct) "") (ctk-print body) (ctk-features body)
-                                 (if run (ctk-observe entry) ""))
+                                 (cond ((not run) "")
+                                       ;; The reviewed array cohort hit a nonreturning
+                                       ;; VECTOR-SUBSEQ* on a zero-length NIL array.
+                                       ;; Bound each call by the time of a whole
+                                       ;; registration-only job on the review host.
+                                       ((equal (fourth sb-ext:*posix-argv*) "arrays")
+                                        (sb-ext:with-timeout 5 (ctk-observe entry)))
+                                       (t (ctk-observe entry))))
               for first = t then nil
               do (unless first (write-char #\, out)) (ctk-string out value))
         (write-line "]" out)))))

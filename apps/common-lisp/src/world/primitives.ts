@@ -7,7 +7,7 @@ import { equal, eql } from './equality.ts';
 import { installListSets } from './list-sets.ts';
 import { installIntegers } from './integers.ts';
 import { installArithmetic } from './arithmetic.ts';
-import { text as stringText } from './array-text.ts';
+import { spelling } from './package-macros.ts';
 import { installArrays } from './arrays.ts';
 import { installSequences, installSequenceCalls } from './sequences.ts';
 import { installTables } from './hash-tables.ts';
@@ -39,21 +39,13 @@ export type Registration = {
 /** Both boot primitives and services installed on a live machine use
  * the same calling convention and predicate result conversion. */
 export function registration(world: World, define: Registration['define']): Registration {
-  const h = world.heap;
   function one(name: string, arity: Arity, body: (args: Word[]) => Word) {
     define(name, arity, args => [body(args)]);
   }
   function test(name: string, arity: Arity, body: (args: Word[]) => boolean) {
     one(name, arity, args => body(args) ? world.t : NIL);
   }
-  function text(x: Word): string {
-    switch (h.kind(x)) {
-      case 'character': return h.characterValue(x);
-      case 'symbol': return world.symbol(x).name;
-      default: return stringText(h, x);
-    }
-  }
-  return { define, one, test, text };
+  return { define, one, test, text: x => spelling(world, x) };
 }
 
 /** Synchronous bootstrap procedures. The caller roots all arguments until the result packet is published. */

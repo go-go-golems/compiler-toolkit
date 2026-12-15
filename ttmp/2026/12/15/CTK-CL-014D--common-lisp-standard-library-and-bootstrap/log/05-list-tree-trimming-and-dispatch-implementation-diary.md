@@ -8,9 +8,23 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/lib/lists.lisp
+      Note: List suffixes, tail membership, copying and mutation
+    - Path: repo://apps/common-lisp/lib/trees.lisp
+      Note: Occurrence traversal and replacement protocol
+    - Path: repo://apps/common-lisp/src/world/list-sets.ts
+      Note: Leaf comparison and GC roots
+    - Path: repo://apps/common-lisp/src/world/strings.ts
+      Note: Directional scalar trimming
+    - Path: repo://apps/common-lisp/src/world/type-operators.ts
+      Note: Shared dispatch and correctable place expansion
+    - Path: repo://apps/common-lisp/test/library-lists.test.ts
+      Note: Installed behavior and deep stress tests
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/30-library.mjs
+      Note: Direct linking and SBCL differential comparison
 ExternalSources: []
-Summary: "Implement ordinary list and tree algorithms, text trimming and key dispatch."
+Summary: Implement ordinary list and tree algorithms, text trimming and key dispatch.
 LastUpdated: 2026-12-15T15:05:19.444473699-05:00
 WhatFor: ""
 WhenToUse: ""
@@ -135,3 +149,62 @@ Follow lib/lists.lisp and lib/trees.lisp from their private helpers to the publi
 ### Technical details
 
 The cross-product includes empty, proper and dotted lists at cut boundaries of zero, interior, exact length and beyond length, including 2^100. Equality of printed packets checks results, with separate tests for shared storage required to establish identity.
+
+## Step 3 — Exercise the installed library and correctable dispatch
+
+I extended the existing type-dispatch expander to accept literal keys, sharing the generalized-place plan and STORE-VALUE restart with CTYPECASE. I also implemented character-bag trimming and checked the installed Lisp modules in ordinary sessions. All 212 independent comparisons and ten focused tests passed.
+
+### Prompt Context
+
+See Step 1. The specific target is a composable implementation with observable effects, data sharing and clear evidence.
+
+**Commit (code)** 5486666 — Compile list and tree operations in Lisp with explicit traversal state.
+
+### What I did
+
+- Used one clause normalization in type-operators.ts. A key selector contributes zero or more keys to a MEMBER test. A type clause contributes one type to OR. The failed choice receives the entire expected type and the actual datum.
+- Implemented STRING-TRIM, STRING-LEFT-TRIM and STRING-RIGHT-TRIM in strings.ts. The common sequence reader handles bag displacement and fill pointers. The string view uses scalar indices even for character and symbol designators. Reused spelling from package-macros.ts in primitive registration, removing duplicate string conversion and preserving Lisp diagnostics for invalid designators.
+- Added installed-session tests for the measured depth, callback effects, list and alist identity, cycle hits, type failures, trimming and case correction. Used a private KernelSession in the separate differential experiment to avoid having definitions available in a compiler or target before the tested sources are loaded.
+- Added all 147 trees over NIL, 1 and 2 with at most two levels of conses. These cover both child positions and nested simultaneous replacements. Checked three trimming operations with three bags, two ECASE selections and an array-element CCASE repair against SBCL.
+
+### Why
+
+The place protocol already evaluates address forms once, records readers and writers and supplies STORE-VALUE to the handler. A separate CCASE implementation would duplicate the most error-prone part of CTYPECASE. The array view and existing sequence implementation already agree on active length.
+
+### What worked
+
+The initial [integrated run](../sources/30-integrated-log.txt) passed nine tests. The final [verdict](../sources/30-corpus.txt) on tree 669dc23ff94dd91c and [job output](../sources/30-corpus-log.txt) report 212 packet matches and ten tests with zero failures. The skewed tree at depth 65,536 survived both substitution and comparison. The correctable place logged one address computation, one read, two writes for two STORE-VALUE calls, and both values returned by the successful clause.
+
+### What didn't work
+
+No failures in these Gate requests. During test review I noticed that returning a mutable root twice would show the final state twice. I changed the intermediate observation to COPY-TREE so the test verifies both states independently.
+
+### What I learned
+
+The focused installed-session tests establish behavior that printed packet comparisons alone cannot check. They distinguish identity from a fresh equal tail, and a missing selection from the literal NIL key.
+
+### What was tricky to build
+
+A failed key selection must flatten list designators in the original clause order. A type selector such as (OR INTEGER STRING) must stay intact. Preserving the selector category until the test and expected type are both constructed avoids changing compound type semantics.
+
+### What warrants a second pair of eyes
+
+The stack test uses the regular heap so the collector does not have to trace a growing tree after each individual allocation. The other tests enable collection and verification on allocations. TAILP handles a circular input when its argument is an actual tail. The implementation assumes a finite spine for a miss. Tree substitution operates on finite trees by occurrence. This run does not qualify arbitrary cyclic graphs.
+
+### What should be done in the future
+
+The coordinator owns the cumulative archive comparison, both type-check modes and the two-host checkpoint. No laptop benchmark was taken.
+
+### Code review instructions
+
+Read the case expansion and place bindings alongside the CCASE fixture, then follow the trimming input and bag through the two views. Reproduce the final command in tmux from the repository root.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/54-list-library.ts
+npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/list-library
+npm run -s gate -- unlink 54-list-library.ts
+```
+
+### Technical details
+
+The finite generator has three atoms and 3 × 3 depth-one cons pairs. Its depth-two domain contains 3 + (3 + 9)² = 147 trees. This gives 53 initial cases plus 147 tree packets plus 12 text and dispatch packets. The tests are independent of the cumulative ANSI registration count. See [CASE, CCASE and ECASE](https://www.lispworks.com/documentation/HyperSpec/Body/m_case_.htm), [STRING-TRIM](https://www.lispworks.com/documentation/HyperSpec/Body/f_stg_tr.htm) and the circular-input notes for [TAILP and LDIFF](https://www.lispworks.com/documentation/HyperSpec/Body/f_ldiffc.htm).

@@ -19,15 +19,25 @@ function defineType(s: Syntax, [name, params, ...body]: Word[]) {
 }
 
 function cases(s: Syntax, op: string, [key, ...clauses]: Word[], ctx: PlaceContext) {
-  if (key === undefined) fault('missing type dispatch key');
+  if (key === undefined) fault('missing dispatch key');
   const { world: w } = s;
   const value = s.fresh('KEY');
-  const options = clauses.map(c => s.items(c));
-  const place = op === 'CTYPECASE' ? plan(ctx, key) : undefined;
+  const keys = op === 'ECASE' || op === 'CCASE';
+  const options = clauses.map(c => {
+    const [head, ...body] = s.items(c);
+    if (head === undefined) fault('missing clause selector');
+    // NIL designates no keys. (NIL) designates one. A compound type
+    // always stays intact, even if its first symbol is MEMBER.
+    const selectors = keys && (head === w.nil || w.heap.kind(head) === 'pair') ? s.items(head) : [head];
+    const test = keys ? s.call('MEMBER', value, s.quote(s.list(...selectors)))
+      : s.call('TYPEP', value, s.quote(head));
+    return { head, selectors, test, action: s.call('PROGN', ...body) };
+  });
+  const place = op === 'CTYPECASE' || op === 'CCASE' ? plan(ctx, key) : undefined;
   const retry = s.fresh('RETRY');
   let choice = w.nil;
   if (op !== 'TYPECASE') {
-    const expected = s.call('OR', ...options.map(([type]) => type));
+    const expected = s.call(keys ? 'MEMBER' : 'OR', ...options.flatMap(option => option.selectors));
     choice = s.call('ERROR', s.quote(w.cl('TYPE-ERROR')), w.keyword('DATUM'), value,
       w.keyword('EXPECTED-TYPE'), s.quote(expected));
     if (place) {
@@ -39,13 +49,11 @@ function cases(s: Syntax, op: string, [key, ...clauses]: Word[], ctx: PlaceConte
     }
   }
   for (let i = options.length - 1; i >= 0; i--) {
-    const [type, ...body] = options[i];
-    if (type === undefined) fault('missing clause type');
-    const action = s.call('PROGN', ...body);
-    if (op === 'TYPECASE' && (type === w.t || type === w.cl('OTHERWISE'))) {
+    const { head, test, action } = options[i];
+    if (op === 'TYPECASE' && (head === w.t || head === w.cl('OTHERWISE'))) {
       if (i !== options.length - 1) fault('default type clause must be last');
       choice = action;
-    } else choice = s.call('IF', s.call('TYPEP', value, s.quote(type)), action, choice);
+    } else choice = s.call('IF', test, action, choice);
   }
   if (!place) return s.call('LET', s.list(s.list(value, key)), choice);
   const done = s.fresh('DONE');
@@ -73,5 +81,6 @@ export function installTypes(macros: MacroRuntime) {
     return [name];
   });
   macros.macro('DEFTYPE', defineType);
-  for (const op of ['TYPECASE', 'ETYPECASE', 'CTYPECASE']) macros.macro(op, (s, args, ctx) => cases(s, op, args, ctx));
+  for (const op of ['TYPECASE', 'ETYPECASE', 'CTYPECASE', 'ECASE', 'CCASE'])
+    macros.macro(op, (s, args, ctx) => cases(s, op, args, ctx));
 }

@@ -1,11 +1,12 @@
 import { arrayDimension, isStringElement, makeArray, rowMajorRef, rowMajorSet } from './arrays.ts';
-import { fault } from './faults.ts';
+import { fault, typeFault } from './faults.ts';
 import { isString, stringLength } from './array-text.ts';
 import { comparison } from '../text-forms.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import { standardNames } from './names.ts';
 import type { Registration } from './primitives.ts';
+import { sequence } from './sequences.ts';
 import { characterNames } from './reader.ts';
 import type { World } from './world.ts';
 
@@ -109,6 +110,24 @@ export function installStrings(world: World, { one, test, text }: Registration):
     if (length !== undefined) return { length, get: (i: number) => char(rowMajorRef(h, x, i)) };
     const values = [...text(x)];
     return { length: values.length, get: (i: number) => values[i] };
+  }
+  for (const op of ['STRING-TRIM', 'STRING-LEFT-TRIM', 'STRING-RIGHT-TRIM']) {
+    one(op, 2, ([bag, x]) => {
+      const chars = sequence(world, bag), members = new Set<string>();
+      for (let i = 0; i < chars.length; i++) {
+        const item = chars.read(i);
+        if (h.kind(item) !== 'character') typeFault(world, item, 'CHARACTER', 'expected a character in the trim bag');
+        members.add(char(item));
+      }
+      const input = view(x);
+      let a = 0, b = input.length;
+      if (op !== 'STRING-RIGHT-TRIM') while (a < b && members.has(input.get(a))) a++;
+      if (op !== 'STRING-LEFT-TRIM') while (a < b && members.has(input.get(b - 1))) b--;
+      if (a === 0 && b === input.length && string(x)) return x;
+      const result = h.makeString(b - a, h.character('\0'));
+      for (let i = a; i < b; i++) rowMajorSet(h, result, i - a, h.character(input.get(i)));
+      return result;
+    });
   }
   function range(length: number, start?: Word, end?: Word) {
     const a = start === undefined ? 0 : Number(h.integerValue(start));

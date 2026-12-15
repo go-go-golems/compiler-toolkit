@@ -1,5 +1,5 @@
 // CTK-CL-010 design contract. Imports relative to apps/common-lisp/src/world/core.ts.
-import type { Word } from './heap.ts'
+type Word = bigint
 
 export type Context = 'one' | 'all' | 'discard'
 export type Span = { file: string; start: number; end: number }

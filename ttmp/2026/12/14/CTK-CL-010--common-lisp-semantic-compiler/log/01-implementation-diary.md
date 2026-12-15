@@ -141,3 +141,64 @@ Inspect `resolve.ts` functions `parameters`, `local` and `expression` beside `an
 ### Technical details
 
 Resolution extends maps when entering lexical regions. Analysis uses a stack of binding IDs with marks. Scope exit drops precisely the IDs above each mark. Result records are freshly allocated for bindings and lambdas, leaving the resolved representation independently inspectable.
+
+## Step 3: Verify scope failures and compare closure sizes
+
+I tested the resolver against the live World, Reader and Heap assembled in this worktree. I also checked the closure analysis against every subset of three parameters in a nested function. Three is the smallest parameter set with a possible gap between two referenced positions. Reversing source use order tests whether capture layout remains sorted.
+
+### Prompt Context
+
+**User prompt (verbatim):** See Step 1.
+
+**Assistant interpretation:** Exercise the public graph as a compiler author and the Core output as a VM consumer.
+
+**Inferred user intent:** Report a measurable result and its limitation.
+
+**Commit (code):** 7119220 — feat(cl): resolve ordinary lambdas, values and lexical transfers into checked Core
+
+### What I did
+
+- Added semantic tests in `apps/common-lisp/test/world-compiler.test.ts`. Introduced invalid capture, assignment, lexical read, jump index and value-context metadata in test-owned plans. Each test expects the verifier to reject the particular defect.
+- Added an explicit compile-time diagnostic for unexpanded reader syntax in operator position. Quoted syntax remains available as data.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` twice in detached tmux sessions `cl010-1` and `cl010-2`. The first run checked the initial ten semantic tests. The second covered the expanded set of eighteen.
+
+### Why
+
+The current VM consumes numeric lexical IDs. A stale plan can compile and type-check while addressing an unrelated activation. Corrupting a plan in its own test avoids changing the shared worktree's compiler while other tickets are integrating.
+
+### What worked
+
+| Log | Local request and tree | Result |
+|---|---|---|
+| `sources/test-1.txt` | r1, `a2e0deccebb8ca87` | PASS in 20 s, 19 items, checks-off 137, checks-on 137, typecheck OK |
+| `sources/test-2.txt` | r1, `d2a98278b0b16e4d` | PASS in 18 s, 21 items, checks-off 157, checks-on 157, typecheck OK |
+
+Both runs used x64, with the two named suites only. The aggregate counts include the rest of the workspace. The shared tree advanced during both runs, so these verdicts apply to the listed trees. The coordinator owns the integrated milestone checkpoint.
+
+### What didn't work
+
+No Gate failure. The dense layout retained three words out of three available. Selective capture gave no space saving for that case. The local summary reports aggregate wall time only. I could not recover a separate elapsed time for the new file from `rg -A16 'sparse and dense closures' /home/manuel/.cache/ctk-gate/gated/jobs/*/log`, which returned no match.
+
+### What I learned
+
+A sparse closure used one of three parameters. The graph extension returned field counts `[0, 0, 1, 1]` for a parent, intermediate and inner lambda plus the synthetic entry. The intermediate function receives the outer variable despite never reading it directly.
+
+### What was tricky to build
+
+A special parameter is bound before defaults to its right run. A write to an outer variable from a closure created in a default still constitutes a capture even with zero reads. A final tag can target the statement count itself. The fixtures exercise all three cases.
+
+### What warrants a second pair of eyes
+
+The verifier validates typed Core and expects the structural union from `core.ts`. It is not a deserializer for untrusted data. The VM must arrange dynamic extent and root lifetime separately.
+
+### What should be done in the future
+
+CTK-CL-012 should expand reader syntax before resolution. CTK-CL-011 must demonstrate execution across collection and redefinition. The layout comparison establishes a field count only. A timing claim requires a separate scheduled benchmark.
+
+### Code review instructions
+
+Start with the test named “all subsets of a three-variable environment propagate through a nested closure”. Then read `analyze.ts` at the child capture loop. Reproduce the workspace run with the Gate command above.
+
+### Technical details
+
+The no-capture case has an empty result vector of binding IDs. Cases with repeated or reverse-order reads retain ascending unique IDs. The baseline is the count of enclosing required parameters. There is no second runtime implementation.

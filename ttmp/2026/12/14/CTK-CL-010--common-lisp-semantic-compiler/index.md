@@ -8,7 +8,15 @@ Topics:
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/analyze.ts
+      Note: Plan verifier and capture analysis
+    - Path: repo://apps/common-lisp/src/world/core.ts
+      Note: Binding and expression types
+    - Path: repo://apps/common-lisp/src/world/resolve.ts
+      Note: Compiler graph and lexical name resolution
+    - Path: repo://apps/common-lisp/test/world-compiler.test.ts
+      Note: Semantic coverage and layout measurements
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-14T23:19:03.29225131-05:00

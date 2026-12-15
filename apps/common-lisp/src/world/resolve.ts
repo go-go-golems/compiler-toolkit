@@ -30,6 +30,7 @@ function resolve(world: World, syntax: Form): CoreProgram {
   const lambdas: Lambda[] = [];
   const cl = world.package('COMMON-LISP');
   const keywords = world.package('KEYWORD');
+  const readerSyntax = world.package('CTK');
   const isSymbol = (f: Form) => heap.kind(f.value) === 'symbol';
   function standard(f: Form): string | undefined {
     if (!isSymbol(f)) return;
@@ -280,6 +281,12 @@ function resolve(world: World, syntax: Form): CoreProgram {
     if (heap.kind(f.value) !== 'pair') return literal(f, context, f.value);
     const [head, ...args] = list(f);
     const op = standard(head);
+    if (!op && isSymbol(head)) {
+      const symbol = world.symbol(head.value);
+      if (symbol.home === readerSyntax && ['QUASIQUOTE', 'UNQUOTE', 'UNQUOTE-SPLICING', 'UNQUOTE-NSPLICING'].includes(symbol.name)) {
+        fail(f, 'unexpanded reader syntax ' + symbol.name);
+      }
+    }
     const one = (x: Form) => expression(x, s, 'one');
     const all = (x: Form) => expression(x, s, 'all');
     const builtin = (name: string): Expr => ({ ...at(f, 'one'), tag: 'function', name: world.cl(name) });

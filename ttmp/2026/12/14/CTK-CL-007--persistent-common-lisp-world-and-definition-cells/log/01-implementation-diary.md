@@ -79,3 +79,53 @@ Review scripts/01-names.lisp and the compiler's existing per-module atoms.
 ### Technical details
 
 Use a single bootstrap name inventory. Defer prebinding functions until executable code exists.
+
+## Step 2 — Link the package graph and make definition roots precise
+
+The two concrete consumers of an ordered view were package lookup and existing toolkit definitions. I exposed the existing class and checked it in both distribution and source form.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Reviewed and delivered `907548f` with `remarquee upload bundle ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md --name "CTK-CL-007 Persistent Common Lisp world" --remote-dir "/ai/2026/12/14/Compiler-Toolkit/Common-Lisp" --toc-depth 2 --non-interactive`. The cloud returned `OK: uploaded CTK-CL-007 Persistent Common Lisp world.pdf`.
+- `2f91345` exports Collection with a type and runtime test. `a6eb992` implements symbol identity, definitions and host roots. Added CTK for private reader markers by agreement with the reader owner.
+
+### Why
+
+A bound global is a GC root. Scanning a set of currently bound cells also avoids walking all 978 names on each allocation. Self-valued symbols are immediate.
+
+### What worked
+
+- `npm run -s gate -- link ttmp/2026/12/13/CTK-API-001--composable-compiler-api/gate && CTK_THIRD_PARTY=/tmp/ctk-api-quickjs.ueeU113n npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites test/packages/toolkit,typecheck/packages/toolkit,definitions/dist,definitions/quickjs; npm run -s gate -- unlink` passed 87 tests per mode, types, dist and QuickJS.
+- `npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` passed 123 per mode plus types in a shared snapshot. See sources/cl007-*.txt.
+
+### What didn't work
+
+A probe for `packages/toolkit/src/tk.ts` returned `No such file or directory`. Public exports are in index.ts. The toolkit constructor was type-only at that boundary. No test failures in these requests.
+
+### What I learned
+
+The package graph requires a reverse use edge. An export can introduce a conflict after use succeeds. Two incoming paths to the same symbol do not conflict.
+
+### What was tricky to build
+
+Removing a shadow can expose two inherited names. A shadowing import replaces the present entry directly without exposing the intermediate ambiguity.
+
+### What warrants a second pair of eyes
+
+Review home package changes, names with multiple paths and root transfer during a redefinition.
+
+### What should be done in the future
+
+Qualify again after integration and publish the project article. Trace uninterned symbols when expansion starts producing large numbers.
+
+### Code review instructions
+
+Start in apps/common-lisp/test/world.test.ts, then review world.ts and packages/toolkit/src/collection.ts.
+
+### Technical details
+
+Local Gate used the existing CTK-API-001 definition suites and a previously built qjs-run. The temporary link was removed.

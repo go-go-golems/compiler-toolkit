@@ -166,3 +166,12 @@ function observe({ atoms }: Resolved, { program, decode }: Compilation) {
 export { World, LispPackage, LispSymbol, Cell } from './world/world.ts';
 export { Heap } from './world/heap.ts';
 export type { Word, HeapOptions, HeapStats } from './world/heap.ts';
+export type { WordKind, FloatFormat } from './world/heap.ts';
+export { Reader, reader } from './world/reader.ts';
+export type { Occurrence } from './world/reader.ts';
+export { Printer, printer } from './world/printer.ts';
+export { Readtable } from './world/readtable.ts';
+export type { CaseMode, ReadMacro } from './world/readtable.ts';
+export { compileForm, compiler as formCompiler } from './world/resolve.ts';
+export { verifyCore } from './world/analyze.ts';
+export type { CoreProgram, Binding, Context, Expr, Init, Lambda, Optional, Params } from './world/core.ts';

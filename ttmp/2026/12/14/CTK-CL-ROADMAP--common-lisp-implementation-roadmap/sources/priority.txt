@@ -1,0 +1,5 @@
+21829 registered Counter({'blocked': 21393, 'verified': 408, 'verified-with-helper': 27, 'compiled': 1})
+reader 7429 Counter({'harness-and-reader': 3978, 'reader': 3451})
+signals-error 2801 Counter({'harness-and-language': 2101, 'harness-and-reader': 700})
+intersection 700 Counter({'harness-and-reader': 700})
+union 9530 Counter({'harness-and-reader': 3978, 'reader': 3451, 'harness-and-language': 2101})

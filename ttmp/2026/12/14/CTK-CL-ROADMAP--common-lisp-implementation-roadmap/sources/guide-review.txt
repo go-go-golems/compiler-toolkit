@@ -1,0 +1,1 @@
+The central example explains ownership and compile order. The later units state the contracts that would retire the incompatible closed representation. Ambiguity for beginners: a compile-file experiment appears before a portable loader. Separate the minimum phase test from the versioned artifact project. Clarify the reason for a VM first.

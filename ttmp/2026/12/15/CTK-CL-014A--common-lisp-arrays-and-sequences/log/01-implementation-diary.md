@@ -95,3 +95,56 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequ
 ```
 
 Guide verification and delivery succeeded before coding. `docmgr doctor --ticket CTK-CL-014A --stale-after 30` passed. `remarquee upload bundle ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/design-doc/01-sharing-array-storage-across-displaced-views-and-sequence-operations.md --name "CTK-CL-014A Arrays and sequences - live storage contract" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive` reported `uploaded CTK-CL-014A Arrays and sequences - live storage contract.pdf -> /ai/2026/12/15/Compiler-Toolkit/Common-Lisp`.
+
+## Step 2 — Separate value checks and compile the iteration forms used by fixtures
+
+The preflight and initial guide landed in `e8df641`. The first implementation change, `cae1c94`, moved exact integer bounds and EQL into modules shared by the storage, type and sequence code. The ANSI inventory then exposed DOLIST as a dependency of ordinary fixtures.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Extended the design and reference probe with DOLIST and DOTIMES.
+- Reused splitBody and Syntax for two drivers, each lowering to BLOCK, LET, TAGBODY, GO and SETQ. Bound the variable anew for each body and result.
+- Tested empty, negative and positive counts, single input evaluation, user GO, captured bindings, dynamic restoration and zero or many result values.
+
+### Why
+
+Importing integer helpers through integers.ts pulled in string registration. A smaller dependency graph permits storage and lookup to share exact checks. Implementing these two iteration forms once in the compiler lets the fixtures use the original helper code.
+
+### What worked
+
+`npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites typecheck/apps/common-lisp` passed on `d5cee37d0051d329`. The additional SBCL examples returned `(NIL (C A))`, `(0 3 NIL)` and `(2 7)`. Local Gate tree `b4b90bfb1dee80cb` passed seven programs in two execution paths with collection stress. The one Node test reported 396.152653 ms locally, a scheduling observation only.
+
+### What didn't work
+
+No failing evaluation in this step. The earlier plan would have required the fixture harness to compensate for missing iteration.
+
+### What I learned
+
+The nil result binding for DOLIST needs its own scope. DOTIMES must report the number of iterations, including zero for negative input.
+
+### What was tricky to build
+
+Keep private state outside the user binding. User GO resolves within an inner tagbody and RETURN crosses it to the outer NIL block. Preserve SPECIAL declarations on both bindings.
+
+### What warrants a second pair of eyes
+
+Review closure lifetime and the dynamic binding in the result form.
+
+### What should be done in the future
+
+Use the same operations in the original upstream helper code and recheck these forms alongside the aggregate app.
+
+### Code review instructions
+
+Inspect expand.ts::iteration and test/iteration.test.ts. Trace an empty DOLIST, a GO and an early RETURN on paper.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-reference; npm run -s gate -- unlink 68-array-contract.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/array-integration; npm run -s gate -- unlink 69-array-integration.local.ts
+```

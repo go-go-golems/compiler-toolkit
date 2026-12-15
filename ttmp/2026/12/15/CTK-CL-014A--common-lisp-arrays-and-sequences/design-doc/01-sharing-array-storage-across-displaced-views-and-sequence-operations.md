@@ -276,6 +276,29 @@ Gate ran `scripts/01-reference.mjs` through `gate/68-array-contract.ts` on tree 
 
 For final review, keep recorded registration IDs separate from cases actually executed. Take a set difference against the 2,175 distinct registrations established through CTK-CL-014. Count unsupported helpers, skipped requirements, unexpected failures and successful comparisons separately. Rerun the pre-existing differential suites, the app in both check modes on both hosts and the dependent Workbench checkpoint. Measure growth policies on uu with identical contents and published work counts. Attribute the choice to both copy counts and measured time.
 
+### Calling the upstream array fixtures unchanged
+
+The original array fixtures also exercise [DOLIST](https://www.lispworks.com/documentation/HyperSpec/Body/m_dolist.htm). Bring that macro and [DOTIMES](https://www.lispworks.com/documentation/HyperSpec/Body/m_dotime.htm) into this increment. A fixture-local substitute could collect example answers but would neither compile the same body nor exercise lexical transfers through it. Expand both into the existing Lisp control primitives in `expand.ts` using `Syntax.fresh` for private cursor variables and tags. Accept a proper finite list or integer count respectively, declarations followed by tags and statements, and an optional result form. Select fresh bindings for each iteration, a permitted choice which allows a closure to retain its own value.
+
+```text
+BLOCK NIL
+    LET private state = evaluate input once
+        TAGBODY
+            next
+            IF finished GO done
+            LET variable = current item
+                declarations
+                TAGBODY user tags and statements
+            advance private state
+            GO next
+            done
+        LET variable = NIL or count executed
+            declarations
+            evaluate result form preserving the result packet
+```
+
+The additional reference probe on Gate tree `a0416ba6c9710e32` produced `(NIL (C A))` for a body with GO, `(0 3 NIL)` for negative, positive and empty iteration, and `(2 7)` for early RETURN. Compare compilation with evaluation, check dynamic restoration and retain the original helper source for qualification. CTK-CL-014D can reuse these operations when implementing the remaining iteration library.
+
 ## Later
 
 - CTK-CL-014B owns full type algebra and structural hash agreement.

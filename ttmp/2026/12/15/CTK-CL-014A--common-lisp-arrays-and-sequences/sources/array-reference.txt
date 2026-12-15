@@ -11,3 +11,6 @@ Host tagged-fill and identity probe passed
 {"form":"(let ((a (make-array 0 :element-type 'nil))) (values (length a) (stringp a) (equal a \"\")))","reference":"(0 NIL NIL)"}
 {"form":"(values (upgraded-array-element-type 'nil) (upgraded-array-element-type '(unsigned-byte 1)) (upgraded-array-element-type '(integer 0 1)))","reference":"(NIL BIT BIT)"}
 {"form":"(let* ((x (make-array 3 :initial-contents '(1 2 3) :fill-pointer 2)) (y (make-array 5 :fill-pointer 2 :initial-contents '(1 2 4 5 6)))) (equalp x y))","reference":"(T)"}
+{"form":"(let ((r nil)) (dolist (v '(a b c) (values v r)) (if (eq v 'b) (go skip)) (push v r) skip))","reference":"(NIL (C A))"}
+{"form":"(values (dotimes (i -1 i)) (dotimes (i 3 i)) (dolist (x nil x)))","reference":"(0 3 NIL)"}
+{"form":"(dolist (x '(1 2 3)) (if (eql x 2) (return (values 2 7))))","reference":"(2 7)"}

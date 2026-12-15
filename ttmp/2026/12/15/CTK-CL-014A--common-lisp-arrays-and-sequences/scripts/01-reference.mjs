@@ -23,7 +23,10 @@ const forms = [
   "(values (array-dimensions #0A42) (aref #0A42) (array-dimensions #3A(() ())))",
   "(let ((a (make-array 0 :element-type 'nil))) (values (length a) (stringp a) (equal a \"\")))",
   "(values (upgraded-array-element-type 'nil) (upgraded-array-element-type '(unsigned-byte 1)) (upgraded-array-element-type '(integer 0 1)))",
-  "(let* ((x (make-array 3 :initial-contents '(1 2 3) :fill-pointer 2)) (y (make-array 5 :fill-pointer 2 :initial-contents '(1 2 4 5 6)))) (equalp x y))"
+  "(let* ((x (make-array 3 :initial-contents '(1 2 3) :fill-pointer 2)) (y (make-array 5 :fill-pointer 2 :initial-contents '(1 2 4 5 6)))) (equalp x y))",
+  "(let ((r nil)) (dolist (v '(a b c) (values v r)) (if (eq v 'b) (go skip)) (push v r) skip))",
+  "(values (dotimes (i -1 i)) (dotimes (i 3 i)) (dolist (x nil x)))",
+  "(dolist (x '(1 2 3)) (if (eql x 2) (return (values 2 7))))"
 ];
 const ref = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
   encoding: 'utf8', input: '(setq *print-pretty* nil)\n' + forms.map(form =>

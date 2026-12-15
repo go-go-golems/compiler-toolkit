@@ -3,7 +3,7 @@ import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import type { Occurrence } from './reader.ts';
 import type { World, Cell } from './world.ts';
-import { Environment, proclaim } from './environment.ts';
+import { Environment, proclaim, splitBody } from './environment.ts';
 import { destructure, macroLambda, patternPrimitives, quasiquote } from './pattern.ts';
 import { installRecoveryMacros } from './recovery-macros.ts';
 import { assignment, defsetf, modifyMacro, placeExpansion } from './places.ts';
@@ -25,7 +25,29 @@ const assignments = new Set(['SETF', 'PSETF', 'PSETQ', 'INCF', 'DECF', 'PUSH', '
   'SHIFTF', 'ROTATEF', 'MULTIPLE-VALUE-SETQ']);
 const builtin = new Set([...assignments, 'DEFMACRO', 'DEFINE-SYMBOL-MACRO', 'DEFINE-COMPILER-MACRO',
   'DEFINE-SETF-EXPANDER', 'DEFSETF', 'DEFINE-MODIFY-MACRO', 'DESTRUCTURING-BIND', 'DECLAIM',
-  'WHEN', 'UNLESS', 'RETURN', 'MULTIPLE-VALUE-LIST']);
+  'WHEN', 'UNLESS', 'RETURN', 'DOLIST', 'DOTIMES', 'MULTIPLE-VALUE-LIST']);
+
+/** Evaluate the driver once outside the variable's scope. Use a fresh
+ * binding on each iteration so escaping closures retain their own item. */
+function iteration(s: Syntax, op: 'DOLIST' | 'DOTIMES', [driver, ...body]: Word[]) {
+  const spec = s.items(driver);
+  if (spec.length < 2 || spec.length > 3) throw Error('expected a variable, input and optional result in ' + op);
+  const { nil } = s.world, [variable, input, result = nil] = spec;
+  const { declarations, start } = splitBody(s, body, false);
+  const next = s.fresh('NEXT'), done = s.fresh('DONE'), cursor = s.fresh('CURSOR');
+  const list = op === 'DOLIST', limit = list ? nil : s.fresh('LIMIT');
+  const state = list ? s.list(s.list(cursor, input)) : s.list(s.list(limit, input), s.list(cursor, 0n));
+  const finished = list ? s.call('ENDP', cursor) : s.call('>=', cursor, limit);
+  const bind = (value: Word, form: Word) =>
+    s.call('LET', s.list(s.list(variable, value)), ...declarations, form);
+  return s.call('BLOCK', nil, s.call('LET', state,
+    s.call('TAGBODY', next,
+      s.call('IF', finished, s.call('GO', done)),
+      bind(list ? s.call('CAR', cursor) : cursor, s.call('TAGBODY', ...body.slice(start))),
+      s.call('SETQ', cursor, s.call(list ? 'CDR' : '1+', cursor)),
+      s.call('GO', next), done),
+    bind(list ? nil : cursor, result)));
+}
 
 function lookup(world: World, env: Environment, name: Word, kind: 'macro' | 'compilerMacro' | 'symbolMacro') {
   if (kind === 'symbolMacro' && env.variables.has(name)) return env.variables.get(name);
@@ -218,6 +240,7 @@ export class Expansion {
         const body = s.call('PROGN', ...args.slice(1));
         return op === 'WHEN' ? s.call('IF', name, body) : s.call('IF', name, world.nil, body);
       }
+      case 'DOLIST': case 'DOTIMES': return iteration(s, op, args);
       case 'RETURN': return s.call('RETURN-FROM', world.nil, ...args);
       default: throw Error('unknown bootstrap macro ' + op);
     }

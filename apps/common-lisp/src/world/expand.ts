@@ -30,7 +30,7 @@ const assignments = new Set(['SETF', 'PSETF', 'PSETQ', 'INCF', 'DECF', 'PUSH', '
   'SHIFTF', 'ROTATEF', 'MULTIPLE-VALUE-SETQ']);
 const builtin = new Set([...assignments, 'DEFMACRO', 'DEFINE-SYMBOL-MACRO', 'DEFINE-COMPILER-MACRO',
   'DEFINE-SETF-EXPANDER', 'DEFSETF', 'DEFINE-MODIFY-MACRO', 'DESTRUCTURING-BIND', 'DECLAIM',
-  'WHEN', 'UNLESS', 'RETURN', 'DOLIST', 'DOTIMES', 'CASE', 'NTH-VALUE', 'MULTIPLE-VALUE-LIST']);
+  'WHEN', 'UNLESS', 'RETURN', 'PROG', 'PROG*', 'DOLIST', 'DOTIMES', 'CASE', 'NTH-VALUE', 'MULTIPLE-VALUE-LIST']);
 
 /** Evaluate the driver once outside the variable's scope. Use a fresh
  * binding on each iteration so escaping closures retain their own item. */
@@ -267,6 +267,12 @@ export class Expansion {
       case 'WHEN': case 'UNLESS': {
         const body = s.call('PROGN', ...args.slice(1));
         return op === 'WHEN' ? s.call('IF', name, body) : s.call('IF', name, world.nil, body);
+      }
+      case 'PROG': case 'PROG*': {
+        if (!args.length) throw Error('expected bindings in ' + op);
+        const body = args.slice(1), { declarations, start } = splitBody(s, body, false);
+        return s.call('BLOCK', world.nil, s.call(op === 'PROG' ? 'LET' : 'LET*', name,
+          ...declarations, s.call('TAGBODY', ...body.slice(start))));
       }
       case 'DOLIST': case 'DOTIMES': return iteration(s, op, args);
       case 'RETURN': return s.call('RETURN-FROM', world.nil, ...args);

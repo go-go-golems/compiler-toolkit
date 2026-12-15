@@ -4,6 +4,7 @@ import { NIL } from '../atoms.ts';
 import { selector } from '../lists.ts';
 import { integerValue } from './bounds.ts';
 import { equal, eql } from './equality.ts';
+import { installListSets } from './list-sets.ts';
 import { installIntegers } from './integers.ts';
 import { installArithmetic } from './arithmetic.ts';
 import { text as stringText } from './array-text.ts';
@@ -152,17 +153,6 @@ export function primitives(world: World, machine?: Machine): Map<string, Primiti
     return cell === NIL ? NIL : h.get(pair(cell), 0);
   });
   one('ACONS', 3, ([key, value, alist]) => h.cons(h.cons(key, value), alist));
-  for (const op of ['MEMBER', 'ASSOC']) one(op, 2, ([key, xs]) => {
-    const { cells, tail } = spine(h, xs);
-    if (tail !== NIL) typeFault(world, tail, 'LIST', 'expected a proper list');
-    for (const cell of cells) {
-      const entry = h.get(cell, 0);
-      if (op === 'MEMBER') {
-        if (eql(h, key, entry)) return cell;
-      } else if (entry !== NIL && eql(h, key, h.get(pair(entry), 0))) return entry;
-    }
-    return NIL;
-  });
 
   one('VECTOR', [0], args => h.allocate('vector', args));
 
@@ -176,6 +166,7 @@ export function primitives(world: World, machine?: Machine): Map<string, Primiti
   const registration = { define, one, test, text };
   installArrays(world, registration);
   installSequences(world, registration);
+  installListSets(world, machine, registration);
   installStrings(world, registration);
   installIntegers(world, registration);
   installArithmetic(world, registration);

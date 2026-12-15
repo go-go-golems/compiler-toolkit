@@ -1,12 +1,10 @@
 import { typeFault } from './faults.ts';
 import { selector } from '../lists.ts';
 import type { Word } from './heap.ts';
-import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
 import { standardNames } from './names.ts';
 import { modifyExpansion } from './places.ts';
 import type { Registration } from './primitives.ts';
-import { eql } from './equality.ts';
 import { list, spine, unpack } from './list.ts';
 import { Syntax } from './syntax.ts';
 import type { World } from './world.ts';
@@ -14,7 +12,7 @@ import type { World } from './world.ts';
 /** Ordinary SETF functions take the new value first, including when called
  * as functions from APPLY. Composite locations stay in the expander. */
 export function installPlaces(world: World, machine: Machine, r: Registration) {
-  const { heap: h, nil } = world;
+  const h = world.heap;
   const { one } = r;
   one('CTK:MODIFY-EXPANSION', 3, ([packet, fn, forms]) =>
     h.scope(keep => modifyExpansion(new Syntax(world, keep), packet, fn, forms)));
@@ -39,21 +37,6 @@ export function installPlaces(world: World, machine: Machine, r: Registration) {
     return value;
   });
 
-  const key = world.keyword('KEY'), test = world.keyword('TEST'), testNot = world.keyword('TEST-NOT');
-  one('ADJOIN', [2], args => h.scope(keep => {
-    const [item, xs] = args, options = parseKeywords(world, args, 2, [key, test, testNot]);
-    const project = options.get(key) ?? nil, predicate = options.get(test) ?? options.get(testNot);
-    if (options.has(test) && options.has(testNot)) throw Error('conflicting tests in ADJOIN');
-    const apply = (x: Word) => project === nil ? x : machine.call(project, [x])[0] ?? nil;
-    const sought = keep(apply(item));
-    for (const entry of unpack(world, xs)) {
-      const value = apply(entry);
-      const equal = predicate === undefined ? eql(h, sought, value) :
-        (machine.call(predicate, [sought, value])[0] ?? nil) !== nil;
-      if (equal !== options.has(testNot)) return xs;
-    }
-    return h.cons(item, xs);
-  }));
   properties(world, r);
 }
 

@@ -1,10 +1,9 @@
 import { arrayDimension, arrayInfo, checkElement, makeArray, rowMajorRef, rowMajorSet, setFillPointer } from './arrays.ts';
 import type { Element } from './arrays.ts';
 import { index, indexFault, integerValue } from './bounds.ts';
-import { eql } from './equality.ts';
-import { fault, typeFault } from './faults.ts';
+import { typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
-import { parseKeywords } from './keywords.ts';
+import { options, selection, type KeywordLookup, type Predicate } from './selection.ts';
 import { spine } from './list.ts';
 import type { Machine } from './machine.ts';
 import type { Registration } from './primitives.ts';
@@ -55,16 +54,6 @@ function range(w: World, seq: Sequence, first: Word = 0n, last: Word = w.nil) {
   const end = last === w.nil ? seq.length : index(w, last, seq.length + 1);
   if (start > end) indexFault(w, first, end + 1);
   return { start, end };
-}
-
-function options(w: World, args: Word[], offset: number, ...names: string[]) {
-  const pkg = w.package('KEYWORD');
-  const known = names.map(name => pkg.find(name)).filter(key => key !== undefined);
-  const pairs = parseKeywords(w, args, offset, known);
-  return (name: string) => {
-    const key = pkg.find(name);
-    return key === undefined ? undefined : pairs.get(key);
-  };
 }
 
 /** Produce and publish one element at a time. Only the head of the private
@@ -194,10 +183,8 @@ export function installSequences(w: World, { one }: Registration) {
   });
 }
 
-type Get = (name: string) => Word | undefined;
 type Read = (x: Word) => Sequence;
 type Input = Pick<Sequence, 'length' | 'read'>;
-type Predicate = (a: Word, b: Word) => boolean;
 
 function* indices(start: number, end: number, reverse: boolean) {
   if (reverse) for (let i = end - 1; i >= start; i--) yield i;
@@ -220,13 +207,8 @@ function merge(a: Input, b: Input, takeLeft: Predicate) {
 
 export function installSequenceCalls(w: World, machine: Machine, r: Registration) {
   const h = w.heap, { nil, t } = w;
-  const identity = (x: Word) => x;
-  const call = (fn: Word, ...args: Word[]) => machine.call(fn, args)[0] ?? nil;
-  const key = (get: Get) => {
-    const fn = get('KEY') ?? nil;
-    return fn === nil ? identity : (x: Word) => call(fn, x);
-  };
-  const reverse = (get: Get) => (get('FROM-END') ?? nil) !== nil;
+  const { call, key, comparison, keyed, tests, matches } = selection(w, machine);
+  const reverse = (get: KeywordLookup) => (get('FROM-END') ?? nil) !== nil;
   const number = (n: number) => h.integer(BigInt(n));
   const one = (op: string, min: number, body: (args: Word[], seq: Read) => Word) =>
     r.one(op, [min], args => h.scope(keep => body(args, x => sequence(w, x, keep))));
@@ -271,25 +253,6 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
       return acc ?? call(args[0]);
     } finally { release(); }
   });
-
-  const tests = ['TEST', 'TEST-NOT'];
-  function comparison(get: Get): Predicate {
-    const fn = get('TEST'), reject = get('TEST-NOT');
-    if (fn !== undefined && reject !== undefined) fault('cannot supply both :test and :test-not');
-    if (fn !== undefined) return (a, b) => call(fn, a, b) !== nil;
-    if (reject !== undefined) return (a, b) => call(reject, a, b) === nil;
-    return (a, b) => eql(h, a, b);
-  }
-  function keyed(get: Get, test: Predicate): Predicate {
-    const project = key(get);
-    if (project === identity) return test;
-    // Protect the second element during the first callback, then the first
-    // key while generating the second. MERGE can call its predicate twice.
-    return (a, b) => h.scope(keep => {
-      keep(b);
-      return test(keep(project(a)), keep(project(b)));
-    });
-  }
 
   for (const op of ['SEARCH', 'MISMATCH']) one(op, 2, (args, seq) => {
     const get = options(w, args, 2, ...twoRanges, 'KEY', 'FROM-END', ...tests);
@@ -336,9 +299,7 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
       const get = options(w, args, required, ...scan, ...(suffix ? [] : tests), ...(edit ? ['COUNT'] : []));
       const item = args[required - 2], s = seq(args[required - 1]), project = key(get);
       const { start, end } = range(w, s, get('START'), get('END'));
-      const equal = suffix ? undefined : comparison(get);
-      const match = equal ? (x: Word) => equal(item, x)
-        : (x: Word) => (call(item, x) !== nil) === (suffix === '-IF');
+      const match = matches(get, item, suffix);
       const count = edit ? get('COUNT') ?? nil : nil;
       const limit = count === nil ? Infinity : Number(integerValue(w, count));
       const selected = new Set<number>();

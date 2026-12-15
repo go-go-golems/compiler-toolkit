@@ -133,3 +133,57 @@ Read `method-syntax.ts`, `Generics.definitions`, `MethodCalls.advance` and `Meth
 ### Technical details
 
 A generic call validates count before selecting required arguments, branches to NO-APPLICABLE-METHOD when necessary, then validates names. A per-method record retains the owning callable, all selected method objects and actual argument words. The token's collector retirement callback removes its weak host entry.
+
+## Step 3. Compile effective forms and retain the selected methods
+
+Short combinations can designate a macro or special operator. Long combinations produce arbitrary Lisp using CALL-METHOD and MAKE-METHOD. Both now use the normal expansion and compilation entry point. A test that deliberately fails on an evaluated second operand demonstrates that OR can suppress evaluation.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Complete the standard and programmable method protocols with actual callable methods, and test interaction with file compilation, caching and class redefinition.
+
+**Inferred user intent** Reuse the Lisp compiler for executable forms, leave choice of caching policy measurable, and validate semantics with a separate implementation.
+
+**Commits** Step 2 landed in `b87f71e`. The coordinator's selection cache landed in `c450807`.
+
+### What I did
+
+Added `method-groups.ts` to parse options, qualify methods into the first matching group, enforce required groups and order the members. Added `method-effective.ts` to project arguments, bind lexical aliases and expand local CALL-METHOD. Added `method-combinations.ts` to combine groups or invoke a long-form generator, compile the generated form and use the selected invocation's arguments. Wired the coordinator's cache to selection, owner tracing, retirement and session shutdown. Added `overridden` for the PRINT-OBJECT and MAKE-LOAD-FORM integrations.
+
+### Why
+
+[DEFINE-METHOD-COMBINATION](https://www.lispworks.com/documentation/HyperSpec/Body/m_defi_4.htm) separates the time of method grouping from the invocation of an effective form. Compiling operands into ordinary Lisp preserves non-strict operators, complete result packets, lexical variables, normal error transfers and the existing compiler's relocation behavior. The implementation of [CALL-METHOD](https://www.lispworks.com/documentation/HyperSpec/Body/m_call_m.htm) uses the same lexical next chain for real and synthetic methods.
+
+### What worked
+
+`cl/methods` passed 11/11 on `4c151e-j2` and `fc2fea-j2`. The focused probe `d0630c-j2` on tree `5810314803584ea3` also passed 11/11 and reproduced the SBCL observations `(T T T)`, `(2 :PRIMARY)` and `(:LAST (1/2))`. They cover a class name, class object and EQL designator in FIND-METHOD, the identity policy through an around method, and a user-defined NO-NEXT-METHOD. The combined object replay by the object agent reached 777/805 on `3ab99f-j2` and 805/805 on `7559af-j2` after separate class integration.
+
+### What didn't work
+
+The first integrated `cl/ansi-objects` run `a55639-j2` found 658/805 before combination support, with `invalid standard method qualifier` and missing combination definitions. DEFGENERIC.ERROR.1–3 also disagreed after `cannot redefine a non-generic binding as a generic function`. The new parser uses the existing PROGRAM-ERROR path there. The MAKE-LOAD-FORM fixture also exposed the class-name form of FIND-METHOD. The SBCL probe established that an integer symbol was accepted in this context. The code resolves that symbol to a class before testing agreement.
+
+### What I learned
+
+Standard qualifiers do not apply to methods of an explicit short or long combination. Validation of the effective callable must happen under the selected combination. A method-group predicate may call Lisp, allocate or change definitions during construction.
+
+### What was tricky to build
+
+A long-form generator returns code referencing live method identities. The compiler needs relocatable code for the definition and ordinary scoped variables in the generated invocation. Substitute lexical arguments for identity-bearing method records in CALL-METHOD, keep the whole applicable method set during compilation, and give the resulting closure exactly that set at invocation.
+
+### What warrants a second pair of eyes
+
+Review the lexical variable projection and CALL-METHOD argument path for synthesized methods that escape with a next continuation. Check that a generator which replaces its own generic table cannot invalidate the selected list during compilation.
+
+### What should be done in the future
+
+Check the omitted long-form programs independently. Measure the host stack risk with recursive calls under after methods.
+
+### Code review instructions
+
+Read `method-groups.ts`, `method-effective.ts`, `method-combinations.ts`, then `test/generics.test.ts`. Review `sources/20-{combine,protocol,paired}.txt` and their corresponding Gate summaries.
+
+### Technical details
+
+All three focused runs used `npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/methods` in tmux. The script calls one source through SBCL and a new Session and asserts exact output equality.

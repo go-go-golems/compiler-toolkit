@@ -2,11 +2,13 @@ import { isString, text } from './array-text.ts';
 import { specialOperator } from './compiler-symbols.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
+import { Dispatch } from './generic-cache.ts';
 import { agreement, arity, congruent, select, validateKeys, type Generic, type Method, type Specializer } from './generic-dispatch.ts';
 import type { Word } from './heap.ts';
 import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { parseKeywords } from './keywords.ts';
+import { Combinations } from './method-combinations.ts';
 import { MethodCalls } from './method-call.ts';
 import { classDesignator, defineGeneric, defineMethod, parameters } from './method-syntax.ts';
 import { functionName, Syntax } from './syntax.ts';
@@ -20,6 +22,7 @@ export interface MethodTable {
   remove(method: Word): void;
   keywords(name: Word, required: Word[]): Set<Word> | undefined;
   call(name: Word, args: Word[]): Word[];
+  overridden(name: Word, args: Word[], defaultMethod: Word): boolean;
 }
 
 function* edges(g: Generic) {
@@ -41,23 +44,28 @@ function* methodEdges(m: Method) {
 /** System methods and Lisp definitions share the same collectible objects.
  * The two indexes below are weak with respect to the Lisp heap. */
 export class Generics implements MethodTable {
+  readonly lookup: Dispatch;
   private readonly world: World;
   private readonly machine: Machine;
-  private readonly calls: MethodCalls;
+  private readonly combinations: Combinations;
   private readonly functions = new Map<Word, Generic>();
   private readonly methods = new Map<Word, Method>();
   private readonly callable: (capture: Word) => Word;
 
   constructor(world: World, machine: Machine, macros: MacroRuntime) {
     this.world = world;
+    this.lookup = new Dispatch(world);
     this.machine = machine;
     this.callable = machine.binder((fn, args) => this.dispatch(this.generic(fn), args));
-    this.calls = new MethodCalls(world, machine);
+    this.combinations = new Combinations(macros, new MethodCalls(world, machine), x => this.method(x),
+      body => this.create({ signature: { required: 0, optional: 0, rest: true, allowOtherKeys: false },
+        qualifiers: [], specializers: [], body, captures: [] }));
     this.protocol();
     this.definitions(macros);
   }
 
   close() {
+    this.lookup.clear();
     this.functions.clear();
     this.methods.clear();
   }
@@ -76,13 +84,18 @@ export class Generics implements MethodTable {
       if (existing) return existing;
     }
     if (!system && (symbol.function.bound || symbol.macro.bound || specialOperator(w, name)))
-      fault('cannot redefine a non-generic binding as a generic function', 'ERROR');
+      fault('cannot redefine a non-generic binding as a generic function');
     const fn = this.callable(w.nil);
     h.set(fn, 1, fn);
     const g: Generic = { fn, name, methods: [], order: [], revision: 0, combination: [] };
     const retire = w.types.registerGeneric(fn);
     this.functions.set(fn, g);
-    h.attach(fn, () => edges(g), () => { retire(); this.functions.delete(fn); });
+    const { lookup } = this;
+    h.attach(fn, function* () { yield* edges(g); yield* lookup.references(g); }, () => {
+      lookup.retire(g);
+      retire();
+      this.functions.delete(fn);
+    });
     symbol.function.set(fn);
     return g;
   }
@@ -145,9 +158,18 @@ export class Generics implements MethodTable {
 
   call(name: Word, args: Word[]) { return this.machine.call(name, args); }
 
+  /** Avoid running the default printer or literal externalizer twice.
+   * Additional around/before/after methods count as overrides as well. */
+  overridden(name: Word, args: Word[], defaultMethod: Word) {
+    const g = this.functions.get(this.machine.fn(name));
+    if (!g) return true;
+    if (g.methods.length === 1 && g.methods[0].object === defaultMethod) return false;
+    return this.lookup.select(g, args).methods.some(m => m.object !== defaultMethod);
+  }
+
   private dispatch(g: Generic, args: Word[]) {
     arity(g, args);
-    const selected = select(this.world, g, args);
+    const selected = this.lookup.select(g, args);
     const first = selected.methods[0];
     if (!first) {
       const name = this.world.cl('NO-APPLICABLE-METHOD');
@@ -155,13 +177,16 @@ export class Generics implements MethodTable {
       return { fn: name, args: [g.fn, ...args] };
     }
     validateKeys(this.world, g, selected, args);
-    return this.calls.standard({ generic: g, methods: selected.methods }, args);
+    return this.combinations.apply(g, selected, args);
   }
 
   private specializers(specs: Word) {
     const w = this.world, h = w.heap;
     return unpack(w, specs).map((value): Specializer => {
       if (w.types.isClass(value)) return { cls: value };
+      // SBCL also admits a class name in FIND-METHOD. Resolve it once,
+      // so a detached class never compares equal by spelling alone.
+      if (h.kind(value) === 'symbol') return { cls: w.types.requireClass(value) };
       if (h.kind(value) === 'pair') {
         const [kind, literal, ...rest] = unpack(w, value);
         if (kind === w.cl('EQL') && literal !== undefined && !rest.length) return { eql: literal };

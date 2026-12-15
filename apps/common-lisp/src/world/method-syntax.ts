@@ -66,12 +66,15 @@ export function parameters(s: Syntax, params: Word, method: boolean) {
     signature.allowOtherKeys = take('&ALLOW-OTHER-KEYS');
   }
   const aux = i;
-  if (method && take('&AUX')) group(() => {});
+  if (method && take('&AUX')) group(v => {
+    if (h.kind(v) !== 'pair') variable(v);
+    else variable(s.items(v)[0]);
+  });
   if (i < words.length) fault('invalid generic lambda-list keyword');
   const ordinary = [...required, ...words.slice(required.length, aux)];
   if (signature.keys && !signature.allowOtherKeys) ordinary.push(w.cl('&ALLOW-OTHER-KEYS'));
   ordinary.push(...words.slice(aux));
-  return { signature, required, specializers, ordinary };
+  return { signature, required, specializers, ordinary, variables: [...variables] };
 }
 
 function specialized(s: Syntax, form: Word) {

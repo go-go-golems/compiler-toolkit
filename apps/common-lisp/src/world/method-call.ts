@@ -7,8 +7,8 @@ import type { World } from './world.ts';
 
 export type Result = Word[] | { fn: Word; args: Word[] };
 export type Entry = (args: Word[]) => Result;
-export type Plan = { generic: Generic; methods: Method[] };
-type Invocation = { plan: Plan; method: Method; args: Word[]; next?: Entry | false };
+export type Plan = { generic: Generic; methods: Method[]; captures?: Word[] };
+type Invocation = { plan: Plan; args: Word[]; method?: Method; next?: Entry | false };
 
 /** Only a continuation surviving its enclosing method needs the saved
  * packet after return. A traced token owned by the lexical activation
@@ -26,9 +26,26 @@ export class MethodCalls {
       this.advance(this.invocations.get(token)!, unpack(world, supplied)));
   }
 
+  context(token: Word) {
+    return this.invocations.get(token) ?? fault('expected a method invocation');
+  }
+
+  private token(invocation: Invocation) {
+    const { plan, args } = invocation, h = this.world.heap;
+    const token = h.allocate('record', [plan.generic.fn, ...plan.methods.map(m => m.object),
+      ...plan.captures ?? [], ...args]);
+    this.invocations.set(token, invocation);
+    h.attach(token, () => [], () => { this.invocations.delete(token); });
+    return token;
+  }
+
+  effective(plan: Plan, fn: Word, args: Word[]): Result {
+    return { fn, args: [this.token({ plan, args }), ...plan.methods.map(m => m.object)] };
+  }
+
   private advance({ plan, method, args, next }: Invocation, replacement: Word[]): Result {
     const { generic: g, methods } = plan, w = this.world;
-    if (next === false) fault('CALL-NEXT-METHOD is unavailable in this method', 'ERROR');
+    if (!method || next === false) fault('CALL-NEXT-METHOD is unavailable in this method', 'CONTROL-ERROR');
     if (replacement.length) {
       arity(g, replacement);
       const current = select(w, g, replacement);
@@ -46,11 +63,7 @@ export class MethodCalls {
    * invokes the user's NO-NEXT-METHOD protocol. */
   enter(plan: Plan, method: Method, args: Word[], next?: Entry | false): Result {
     if (typeof method.body === 'function') return method.body(args);
-    const h = this.world.heap;
-    const token = h.allocate('record', [plan.generic.fn, ...plan.methods.map(m => m.object), ...args]);
-    this.invocations.set(token, { plan, method, args, next });
-    h.attach(token, () => [], () => { this.invocations.delete(token); });
-    return { fn: method.body, args: [token, ...args] };
+    return { fn: method.body, args: [this.token({ plan, method, args, next }), ...args] };
   }
 
   resolve(value: Result) {

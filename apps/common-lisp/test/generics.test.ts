@@ -14,12 +14,15 @@ test('system methods are ordinary callable generic objects with traced captures 
   try {
     const name = w.intern('DESCRIBE-WORD'), x = h.integer(12n);
     const integer = w.types.requireClass(w.cl('INTEGER'));
-    table.builtin(name, [w.types.requireClass(w.t)], () => [w.nil]);
+    const fallback = table.builtin(name, [w.types.requireClass(w.t)], () => [w.nil]);
+    assert.equal(table.overridden(name, [x], fallback), false);
     const word = h.string('traced');
     const original = table.builtin(name, [integer], args => [word, ...args], { captures: [word] });
     const fn = machine.fn(name);
     h.scope(keep => {
       keep(original);
+      assert.equal(table.overridden(name, [x], fallback), true);
+      assert.equal(table.overridden(name, [w.nil], fallback), false);
       h.collect();
       assert.equal(w.types.of(fn), w.cl('STANDARD-GENERIC-FUNCTION'));
       assert.equal(w.types.of(original), w.cl('STANDARD-METHOD'));
@@ -35,6 +38,7 @@ test('system methods are ordinary callable generic objects with traced captures 
       assert.equal(h.text(table.call(name, [x])[0]), 'traced');
       machine.call(w.cl('REMOVE-METHOD'), [fn, original]);
       assert.deepEqual(table.call(name, [x]), [w.nil]);
+      assert.equal(table.overridden(name, [x], fallback), false);
     });
     h.collect();
     h.verify();
@@ -163,4 +167,64 @@ test('recursive generic calls redirect through the same explicit stack as DEFUN'
                         (defmethod descend ((x (eql 0))) 0)
                         (descend ${n})`), [String(n)]);
   assert.equal(session.describe().maximumDepth, n + 2);
+});
+
+test('built-in operators preserve ordering, evaluation control and around behavior', t => {
+  const { session, run } = fixture();
+  t.after(() => session.close());
+  assert.deepEqual(run(`(defvar *calls* nil)
+    (defgeneric any-match (x) (:method-combination or))
+    (defmethod any-match or (x) (error "not reached"))
+    (defmethod any-match or ((x integer)) (push x *calls*) :hit)
+    (defmethod any-match :around (x) (values (call-next-method (1+ x)) :after))
+    (values (multiple-value-list (any-match 3)) *calls*)`), ['(:HIT :AFTER)', '(4)']);
+  assert.deepEqual(run(`(defgeneric collect-tags (x) (:method-combination list :most-specific-last))
+    (defmethod collect-tags list ((x integer)) :integer)
+    (defmethod collect-tags list (x) :any)
+    (collect-tags 1)`), ['(:ANY :INTEGER)']);
+  assert.deepEqual(run(`(define-method-combination collect-singly :operator list :identity-with-one-argument t)
+    (defgeneric collect-value (x) (:method-combination collect-singly))
+    (defmethod collect-value collect-singly (x) (values x 9))
+    (collect-value 1)`), ['1', '9']);
+});
+
+test('long method combination projects actual arguments into lexical generated code', t => {
+  const { session, run } = fixture();
+  t.after(() => session.close());
+  assert.deepEqual(run(`(let ((prefix :prefix))
+    (define-method-combination chain (&optional (order :most-specific-first))
+      ((around (:around)) (primary () :required t :order order))
+      (:arguments &whole all a &optional (b 9 bp) &rest more &key x &aux (z (+ a b)))
+      (:generic-function gf)
+      (let ((value \`(list ',prefix ,a ,b ,bp ,z ,x ,more ,all
+                       ,(eq gf #'long-example)
+                       (call-method ,(car primary) ,(cdr primary)))))
+        (if around
+            \`(call-method ,(car around) (,@(cdr around) (make-method ,value)))
+            value))))
+    (defgeneric long-example (a &optional b &key x) (:method-combination chain))
+    (defmethod long-example (a &optional b &key x) a)
+    (defmethod long-example ((a integer) &optional b &key x) (1+ (call-next-method)))
+    (defmethod long-example :around (a &optional b &key x) (call-next-method))
+    (values (long-example 4) (long-example 2 3 :x 7))`),
+    ['(:PREFIX 4 9 NIL 13 NIL NIL (4) T 5)', '(:PREFIX 2 3 T 5 7 (:X 7) (2 3 :X 7) T 3)']);
+});
+
+test('short and long definitions relocate into a fresh receiving world', t => {
+  const compiler = new Session(), { session, run } = fixture(true);
+  t.after(() => { compiler.close(); session.close(); });
+  session.load(compiler.compile(`(define-method-combination collect-using :operator list)
+    (defgeneric simple (a) (:method-combination collect-using))
+    (defmethod simple collect-using (x) x)
+    (defun collect-all (q) (eq (car q) :tag))
+    (define-method-combination vectorize ()
+      ((head (:before * . *)) (middle collect-all :required t) (tail *))
+      (declare (optimize speed))
+      \`(vector ,@(loop for m in (append head middle tail) collect \`(call-method ,m))))
+    (defgeneric composite (x) (:method-combination vectorize))
+    (defmethod composite :tag ((x integer)) (simple x))
+    (defmethod composite :before a b ((x number)) :marker)
+    (defmethod composite (x) :last)`));
+  assert.deepEqual(run('(composite 42)'), ['#(:MARKER (42) :LAST)']);
+  assert.deepEqual(run('(handler-case (composite :a) (error () :required))'), [':REQUIRED']);
 });

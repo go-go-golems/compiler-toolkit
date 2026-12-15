@@ -1,0 +1,25 @@
+#gate node_modules ready
+#gate cl/methods: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/20-methods.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d0630c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T22:01:33.352Z
+#gate enforced: 448 of the tree's 8354 files (its declared inputs), traced
+SBCL protocol examples [ '(T T T)', '(2 :PRIMARY)', '(:LAST (1/2))' ]
+VM and SBCL agree on FIND-METHOD, around pass-through and fallback packets
+✔ system methods are ordinary callable generic objects with traced captures and replaceable ownership (251.504249ms)
+✔ EQL and multiple class specializers obey argument precedence with first-class methods (1279.905933ms)
+✔ method order, replacement arguments, repeated next and complete packets (32.051402ms)
+✔ generic keyword union is validated before dispatch and does not rewrite the rest list (31.042187ms)
+✔ lexical next methods retain old ordered methods and arguments after redefinition and collection (1121.264445ms)
+✔ inline methods, canonical writer names and load-time lexical captures (31.091348ms)
+✔ every entry follows the selected method list, even when its own binding is replaced (2039.684717ms)
+✔ recursive generic calls redirect through the same explicit stack as DEFUN (561.235351ms)
+✔ built-in operators preserve ordering, evaluation control and around behavior (26.662388ms)
+✔ long method combination projects actual arguments into lexical generated code (24.683898ms)
+✔ short and long definitions relocate into a fresh receiving world (1196.198372ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6842.575311

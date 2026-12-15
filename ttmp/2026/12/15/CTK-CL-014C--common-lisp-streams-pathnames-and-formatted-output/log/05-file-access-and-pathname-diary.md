@@ -8,12 +8,34 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/node-files.ts
+      Note: Linux provider.
+    - Path: repo://apps/common-lisp/src/world/file-system.ts
+      Note: Shared policy and memory provider.
+    - Path: repo://apps/common-lisp/src/world/files.ts
+      Note: Physical file operations and OPEN decisions.
+    - Path: repo://apps/common-lisp/src/world/path-operations.ts
+      Note: Pathname primitives and logical translation lists.
+    - Path: repo://apps/common-lisp/src/world/path-pattern.ts
+      Note: Merge, wildcard and translation semantics.
+    - Path: repo://apps/common-lisp/src/world/pathnames.ts
+      Note: Pure pathname parsing and component identity.
+    - Path: repo://apps/common-lisp/src/world/unit.ts
+      Note: Compiled pathname literal relocation.
+    - Path: repo://apps/common-lisp/test/files-provider.test.ts
+      Note: Provider boundary tests.
+    - Path: repo://apps/common-lisp/test/files.test.ts
+      Note: Stream integration tests.
+    - Path: repo://apps/common-lisp/test/pathnames.test.ts
+      Note: Pattern and host regression tests.
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/20-logical-log.txt
+      Note: SBCL and VM result packets plus both focused test modes.
 ExternalSources: []
-Summary: "Pathname semantics, translation and provider authority."
+Summary: Pathname semantics, translation and provider authority.
 LastUpdated: 2026-12-15T13:55:35.123735597-05:00
-WhatFor: "Review file operations through both providers."
-WhenToUse: "Changing the runtime path or provider services."
+WhatFor: Review file operations through both providers.
+WhenToUse: Changing the runtime path or provider services.
 ---
 
 # File access and pathname diary
@@ -145,3 +167,81 @@ Read the policy in file-system.ts, then node-files.ts alongside files-provider.t
 ### Technical details
 
 File metadata reports Unix milliseconds to the Lisp layer and converts to whole seconds from 1900 there. Files written outside the memory adapter can lack an available timestamp. USER-HOMEDIR-PATHNAME returns NIL since the provider grants no home directory. An installed logical host can be reused without a loader. Unknown translation tables need an explicit SETF because this session has no external host catalog.
+
+## Step 3 — Execute real file operations and verify packets against SBCL
+
+I connected the focused test suite to the coordinator's live Session and Streams integration. The memory and Linux adapters now execute the same VM file operations under collection stress. The file system effects of a small portable program are compared independently with SBCL.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Demonstrate that portable literals, dynamic defaults, logical host policy and ownership rules compose with real file operations and nonlocal control transfers.
+
+**Inferred user intent** Establish reproducible behavior for applications that load and process files from multiple sessions and host providers.
+
+**Commit (code)** f020b99 — Add logical hosts, positioned memory and Linux providers and Common Lisp file operations.
+
+**Commit (code)** 32223cf — Verify VM file outcomes against SBCL and preserve logical and relative rename targets.
+
+### What I did
+
+- Compared thirteen pathname forms through both implementations. The reference and VM both normalize generalized boolean values before printing.
+- Added fourteen filesystem forms to the supplemental comparison. Each run creates a new temporary directory for SBCL and an empty MemFS for the VM. The programs use their own relative paths. Compared the final bytes of the renamed text file and a two-byte binary file before cleaning up the fixtures.
+- Exercised selected Linux and memory operations through Machine.call with the real Streams instance. Checked file metadata, direct and displaced names, closed-stream queries, UTF-8 seek positions, NIL returns, append, explicit supersession abort, recursive enumeration and cleanup.
+- Checked source compilation into a new stress-collecting Session. Checked #P in EQUAL and SXHASH and the FILE-ERROR-PATHNAME payload before installing any provider.
+- Added [GET-UNIVERSAL-TIME](https://www.lispworks.com/documentation/HyperSpec/Body/f_get_un.htm) using the same conversion from Unix milliseconds as FILE-WRITE-DATE. Corrected [RENAME-FILE](https://www.lispworks.com/documentation/HyperSpec/Body/f_rn_fil.htm) so the primary result can be a logical pathname and the remaining two are physical truenames.
+
+### Why
+
+The Lisp program needs the requested pathname to retain host information, while filesystem operations must use a physical identity. A filename comparison alone cannot catch silent corruption in append, overwrite or element-width conversion. The two byte comparisons check the actual data retained at the end of the program.
+
+### What worked
+
+| Run | Result |
+|---|---|
+| [047f9325e5973dcf](../sources/20-packets.txt) | 13 SBCL pathname result packets, six focused tests per check mode |
+| [d08c8f5e5d976c2a](../sources/20-resolved.txt) | Relative rename corrected and nine tests per mode |
+| [b4333458590083a1](../sources/20-roundtrip.txt) | 27 packets, two byte comparisons, nine tests per mode |
+| [21ba36cd7e766a51](../sources/20-logical.txt) | 27 packets, two byte comparisons, ten tests per mode |
+
+The [final focused job](../sources/20-logical-log.txt) observed text octets 88, 108, 112, 104, 97 and 33. They spell Xlpha! after overwriting the first letter and appending punctuation. Binary output contained 0 and 255. The file produced by an aborted creation was absent in both systems. The coordinator's earlier [integration run](../sources/c14-join1.txt) passed 479 application tests in both check modes and typechecked tree cb808487d8fc6c2e. That run predates the final edits.
+
+### What didn't work
+
+The [namespace request](../sources/20-namespace.txt) failed both VM fixtures at RENAME-FILE. The exact command was `npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/files` with 58-files.ts linked. The [Linux error](../sources/20-namespace-log.txt) was `Error: ENOENT: no such file or directory, open '/proc/self/fd/24/src'`. The memory error was `Error: directory does not exist`. When merging the name part into src/a.txt, the missing directory first inherited src and then entered the relative-directory path, producing src/src/part.txt. I now merge relative segments only when the supplied pathname has a directory.
+
+### What I learned
+
+The logical translation loop must permit multiple rules within the same host. A host can direct a source subtree under a second prefix and match a more specific rule there. Cycle detection now uses the full current component state. The new test covers a same-host transition and final physical target. Nonterminating user rules that grow forever without repeating an exact state are outside this protection.
+
+### What was tricky to build
+
+The lexical binding of a stream inside WITH-OPEN-FILE does not confer filesystem authority. The stream acquires a handle only from the selected provider. On a THROW, cleanup aborts the staged replacement and the old file remains. The test reads the old byte sequence directly from MemFS after the transfer.
+
+### What warrants a second pair of eyes
+
+The pinned ANSI archive has SHA-256 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9. I reviewed the selected chapters by reading archive source, without executing their bodies outside Gate. I sent the following candidate and fixture findings to the coordinator.
+
+- The inventory locates 214 original pathname and 87 original file forms. These are source counts. The coordinator owns selection, execution and classification.
+- Include auxiliary/pathnames-aux.lsp for could-be-pathname-designator and explode-pathname. Include the *null-pathname* definition before make-pathname-test in pathnames/make-pathname.lsp. Preserve the conditional definitions of delete-all-versions. Auxiliary macros include signals-error, signals-error-always, notnot-mv, notnot, equalt, equalpt and do-special-strings.
+- Use a private directory and isolated corresponding memory tree. Supply CLTEST and CLTESTROOT translations for both, rooted within their own fixtures. Create the .txt fixtures named directory-namestring, enough-namestring, ensure-directories-exist, file-author, file-error, file-namestring, file-write-date, host-namestring, logical-pathname, pathname, probe-file and truename. Keep nonexistent and scratch absent before their tests.
+- Separate tests requiring LOOP over *pathnames* or *logical-pathnames*, FILE-ERROR-PATHNAME.1 through .6 using CLASS-OF and FIND-CLASS, and DIRECTORY.8 requiring at least thirty directory entries. Do not interpret an empty directory as the intended DIRECTORY.8 baseline.
+
+### What should be done in the future
+
+The coordinator will record cumulative differential and multi-host qualification. Further deployments should choose a host-controlled translation catalog before using LOAD-LOGICAL-PATHNAME-TRANSLATIONS for new names. The current service uses explicit SETF declarations. A concurrent multi-writer service would need a stronger publication and conflict contract than the current trusted root.
+
+### Code review instructions
+
+Read the three app files files.test.ts, files-provider.test.ts and pathnames.test.ts. Review the paired SBCL forms and temporary tree ownership in scripts/20-files.mjs. Compare the failed and corrected logs. The focused command is repeated here with configuration management.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/58-files.ts
+npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/files
+npm run -s gate -- unlink 58-files.ts
+```
+
+### Technical details
+
+The tests reuse Heap stress collection and the existing byte stream layout. The Linux fixture opens an explicit temporary root. The host closes each provider independently after stream disposal. The positioned read cache is owned by the stream service with a Linux block size from fstat. Timing and cross-host qualification remain separate coordinator activities.

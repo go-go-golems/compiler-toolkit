@@ -1,0 +1,109 @@
+# Incremental Datalog
+
+[Application catalog](../README.md) · [Planner](src/plan.ts) · [Database](src/incremental.ts) · [Example](examples/paths.ts)
+
+Datalog rules define a set of facts. This compiler turns the rules into indexed joins and computes the least fixed point of each recursive component. An open database maintains those results as you insert and delete input facts.
+
+Use Node.js 22.18 or newer and run `npm ci` once at the repository root. Then run `npm run -s example -w apps/datalog`. The example prints the stage graph, physical joins, changes and work for three versions of an edge relation. There are six reachable pairs in a chain of four vertices, sixteen after closing the cycle and six again after removing that edge.
+
+## Compile once and change facts
+
+Save this example as `paths.mjs` at the repository root and run `node --conditions=ctk-source paths.mjs`.
+
+```js
+import { datalog } from '@go-go-golems/ctk-datalog';
+
+const g = datalog.compiler(`
+  edge(a,b). edge(b,c). edge(c,d).
+  path(X,Y) :- edge(X,Y).
+  path(X,Z) :- path(X,Y), edge(Y,Z).
+`);
+
+const program = g.get('program');
+const db = datalog.open(program);
+const chain = db.relation('path');
+db.apply(b => b.insert('edge', 'd', 'a'));
+console.log(chain.size, db.relation('path').size); // 6 16
+console.log(db.changes('path').added.length); // 10
+
+db.apply(b => b.remove('edge', 'd', 'a'));
+console.log(db.changes('path').removed.length); // 10
+console.log(db.report.components[0].mode); // rebuild
+```
+
+Each `open` creates isolated facts and indexes. `relation(name)` returns an immutable snapshot with `size` and `rows()`. Order has no semantic significance. `changes(name)` holds the net `added` and `removed` rows of the last completed batch. At version zero the initial rows count as additions.
+
+An `apply` callback runs synchronously. Writes become visible together after the callback returns. Repeated writes to a tuple take effect in callback order. Inside the callback a read sees the preceding version. Do not use asynchronous callbacks. Updates accept input predicates only.
+
+## Compose schema and update fragments
+
+The compiler infers each predicate's arity from its occurrences. An atom with no defining rule names an input, which may be empty. A schema fragment can declare additional empty inputs and constrain the arity of others.
+
+```js
+const schema = s => s.input('alloc', 2).input('copy', 2);
+const analysis = datalog.compiler(`
+  points(V,S) :- alloc(V,S).
+  points(D,S) :- copy(D,V), points(V,S).
+`, s => s.use(schema).input('note', 2));
+
+const facts = datalog.open(analysis.get('program'));
+const assign = b => b.insert('copy', 'q', 'p').insert('copy', 'r', 'q');
+facts.apply(b => b
+  .insert('alloc', 'p', datalog.integer('9007199254740993'))
+  .use(assign)
+  .insert('note', 'q', datalog.string('copied pointer')));
+console.log(facts.relation('points').size); // 3
+```
+
+A schema callback runs during graph construction. The compiler snapshots its declarations. A batch fragment runs in the active batch. For a larger example see the [allocation, load and store analysis](test/analysis.test.ts), which requires mutual recursion and tests deletion of cyclic support.
+
+## Inspect and edit the compiler
+
+```js
+const outputs = g.stages().filter(s => !!s.label);
+console.table(outputs.describe());
+console.log(outputs.get('plans').help({ revision: 2 }));
+
+const deltaFirst = datalog.strategy('delta first', candidate =>
+  candidate.view === 'delta' ? Infinity : candidate.key.length
+).doc({ summary: 'Start each variant with its new rows.' });
+g.set('strategy', deltaFirst);
+const alternative = datalog.open(g.get('program'));
+console.log(g.runs('components')); // 1, shared across both policies
+console.log(alternative.relation('path').size); // 6
+```
+
+Inspecting a handle or requesting help runs no compiler stage. A strategy callback runs during planning. It receives one candidate at a time and returns a score. The highest score wins, with ties going to the first remaining source occurrence. The default `datalog.strategies.indexed` prefers the most bound columns. `datalog.strategies.source` gives every candidate the same score. Setting another strategy invalidates `plans` and `program`. Previously opened instances keep their original plans.
+
+| Stage | Result |
+| --- | --- |
+| `source`, `inputs`, `strategy` | Independent text, schema and policy inputs |
+| `syntax` | Parsed clauses with source offsets |
+| `bound` | Interned predicates, ground facts, checked rules and rule-local variable slots |
+| `components` | Strongly connected groups in dependency order |
+| `plans` | Schedules with a seed variant where applicable and one delta variant per body occurrence |
+| `program` | Immutable execution plan with reverse edges for scheduling consumers |
+
+## Supported syntax
+
+```text
+fact   = groundAtom "."
+rule   = atom ":-" atom { "," atom } "."
+atom   = predicate "(" term { "," term } ")"
+term   = Variable | symbol | signedInteger | quotedString
+```
+
+- Predicates and symbols begin with a lowercase ASCII letter. Variables start with uppercase. Remaining characters are letters, digits or underscores. `%` introduces a line comment.
+- Symbols are bare JavaScript strings. Quoted strings use JSON escaping in Datalog and `datalog.string(text)` in JavaScript. Signed decimal integers use `bigint` or `datalog.integer(decimalText)`. These three domains stay distinct in joins.
+- Predicate arities must be consistent and positive. Each variable in a rule's head must occur in its body. A repeated variable constrains all its occurrences to the same value.
+- Rules are positive and function-free. The language excludes negation, aggregates and term constructors. Facts define inputs, and derived predicates start from the conclusions of rules. The active domain remains finite within a batch.
+
+## What the executor does
+
+[Dependency analysis](src/components.ts) uses `tk.std.scc`. A component starts with rules whose bodies read only completed inputs. Each recursive round extends the known sets using the rows newly added in the previous round. [The planner](src/plan.ts) partitions matches by the first new occurrence in logical order. Earlier occurrences read the old rows, the selected occurrence reads the delta and later ones read all current rows. Physical execution may reorder these tests. Distinct insertion also collapses conclusions with different witnesses.
+
+[Insertion](src/incremental.ts) starts with a delta of changed external inputs, so a new edge can join paths from earlier batches. When input rows disappear the database clears the affected component and recomputes it. Even a cycle needs a surviving external derivation. Only actual output changes activate downstream consumers.
+
+Read `db.report` for the version, materialized row count, peak logical rows and per-component work. Peak rows include both old and replacement tables during a rebuild. This is a tuple count, not a memory estimate. Each component reports its mode, recursive rounds, scans, probes, index builds, candidates visited, head tuples attempted and novel tuples. During a rebuild novel tuples include previously supported rows that were rederived. Use `changes` for the observable difference.
+
+[Tests](test/incremental.test.ts) compare fresh and maintained results with breadth-first search over every directed graph on three vertices, with both single and repeated recursive occurrences.

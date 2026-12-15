@@ -1,0 +1,1 @@
+select j.id,j.host,j.workers,j.cores,j.cpu_p90,j.peak_procs,i.outcome,i.ms from items i join jobs j on j.id=i.job and j.server=i.server where i.item='checks-off/test/stress/gc-native-3.test.ts' and j.suite='stress/js-gc' order by j.started_at desc limit 24

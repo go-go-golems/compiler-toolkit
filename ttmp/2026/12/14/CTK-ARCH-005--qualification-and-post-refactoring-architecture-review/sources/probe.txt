@@ -1,0 +1,3 @@
+x64 { belowMinimum: 35, missingRelativeToIsolated: 207 }
+arm64 { belowMinimum: 35, missingRelativeToIsolated: 205 }
+required ledger total 85427

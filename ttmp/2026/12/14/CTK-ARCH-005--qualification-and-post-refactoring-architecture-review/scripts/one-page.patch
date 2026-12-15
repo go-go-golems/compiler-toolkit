@@ -1,0 +1,10 @@
+diff --git a/apps/js/test/stress/gc-helpers.ts b/apps/js/test/stress/gc-helpers.ts
+index a4ba1cd..8d5c58e 100644
+--- a/apps/js/test/stress/gc-helpers.ts
++++ b/apps/js/test/stress/gc-helpers.ts
+@@ -27 +27,4 @@ import { WHOLE, balanced } from '../whole-helpers.ts';
+-const STRESS = { interval: 1, verify: true };
++// Start with one Wasm page as in gc.test.ts. The collector grows spaces
++// with live data. Poisoning a default 4 MiB space on every allocation makes
++// diagnostic work scale with reserved bytes even for tiny live heaps.
++const STRESS = { interval: 1, verify: true, semispace: 64 << 10 };

@@ -84,6 +84,16 @@ test('the items: each file in each mode, `<mode>/<file>`, the script\'s runs in 
   ]);
 });
 
+test('listing waits for buffered output before exiting', () => {
+  // Model a full pipe deterministically. This lets the OS choose its pipe size and
+  // avoids a race with how quickly the parent process reads the manifest.
+  const dir = workspace();
+  const hold = join(tmp, 'hold.mjs');
+  writeFileSync(hold, "process.stdout.cork(); process.once('beforeExit', () => process.stdout.uncork());");
+  const stdout = execFileSync(process.execPath, ['--import', hold, RUNNER, '--list-items'], { cwd: dir, encoding: 'utf8' });
+  assert.deepEqual(stdout.split('\n').filter(Boolean), listTestItems(dir));
+});
+
 test('a run: exactly GATED_ITEMS, a record per file keyed by its mode, counts summed per mode; a failing file named with its mode in the verdict', () => {
   const dir = workspace();
   const results = join(tmp, 'results.jsonl');

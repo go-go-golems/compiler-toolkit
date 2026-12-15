@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-datalog-timing.local.ts -> ttmp/2026/12/14/CTK-DATALOG-001--incremental-datalog/gate/86-datalog-timing.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ctk-datalog-001-v1 for compiler-toolkit on tree 0eb6fba484e11031 (HEAD fb51bcc + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 0eb6fba484e11031 in 13.3 s
+submitted r6787: timing timing/ctk-datalog-001-v1: 1 items, expected about 1 min (measured times)
+PASS  timing timing/ctk-datalog-001-v1 (r6787) on tree 0eb6fba484e11031 after 0:14: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 4f766be85276; this checkout is tree d298bb8cc9729d3e)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6788: at its start 5 cores of other work (j6783 task/strfast; j6785 test/apps/js), load 9.84 3.90 2.60
+timed job j6788: at its end 5 cores of other work (j6783 task/strfast; j6785 test/apps/js), load 11.88 4.53 2.82
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-DATALOG-001--incremental-datalog/sources/ctk-datalog-001-v1.jsonl, ctk-datalog-001-v1.state.txt

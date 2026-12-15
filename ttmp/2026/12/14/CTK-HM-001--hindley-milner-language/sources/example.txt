@@ -1,0 +1,8 @@
+Solver { constraints: 15, visits: 109, variables: 12 }
+Instances { requests: 7, hits: 3, emitted: 4 }
+f Int -> Int
+id Int -> Int
+f Bool -> Bool
+id Bool -> Bool
+Maximum capture width 1
+[ 21, [ true, 22 ] ]

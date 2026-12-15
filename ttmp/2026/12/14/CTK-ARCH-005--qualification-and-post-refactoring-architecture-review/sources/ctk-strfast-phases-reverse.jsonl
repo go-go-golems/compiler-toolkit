@@ -1,0 +1,2 @@
+{"commit":"5c3b197+","interval":1,"verify":false,"stdoutBytes":1908,"frontendMs":4147.946669999999,"midMs":4881.418956,"nativeBuildMs":10686.06603,"childMs":22180.073619000003}
+{"commit":"5c3b197+","interval":1,"verify":true,"stdoutBytes":1908,"frontendMs":3838.335202000002,"midMs":3244.7548769999994,"nativeBuildMs":6765.473317000004,"childMs":161847.682553}

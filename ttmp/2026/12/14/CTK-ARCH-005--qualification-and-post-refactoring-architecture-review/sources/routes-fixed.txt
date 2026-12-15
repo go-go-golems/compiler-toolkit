@@ -1,0 +1,53 @@
+image pipeline direct cold {
+  kernel: 1,
+  algorithm: 1,
+  shape: 1,
+  domain: 1,
+  schedule: 1,
+  plan: 1,
+  direct: 1,
+  mid: 0,
+  x64: 0,
+  a64: 0
+} rebuilt [ 'plan', 'direct' ]
+halide pixels [
+   63,  72,  81, 108,
+  117, 126, 153, 162,
+  171
+]
+minikanren specialized cold { query: 1, checked: 1, specialized: 1 } rebuilt []
+Yul to Cancun listing cold {
+  source: 1,
+  plan: 1,
+  syntax: 1,
+  checked: 1,
+  ir: 1,
+  optimized: 1,
+  stack: 1,
+  layout: 1,
+  listing: 1,
+  bytecode: 0
+} rebuilt [ 'optimized', 'stack', 'layout', 'listing' ]
+Hindley-Milner closures cold {
+  source: 1,
+  entry: 0,
+  syntax: 1,
+  resolved: 1,
+  inferred: 1,
+  schemes: 0,
+  core: 1,
+  instances: 1,
+  closures: 1
+} rebuilt [ 'instances', 'closures' ]
+Datalog program cold {
+  source: 1,
+  inputs: 1,
+  strategy: 1,
+  syntax: 1,
+  bound: 1,
+  components: 1,
+  plans: 1,
+  program: 1
+} rebuilt [ 'plans', 'program' ]
+classify decision cold { cases: 1, strategy: 1, matrix: 1, coverage: 0, decision: 1 } rebuilt [ 'decision' ]
+replacement { producer: 9, consumer: 10, fresh: 10, sameHandle: true }

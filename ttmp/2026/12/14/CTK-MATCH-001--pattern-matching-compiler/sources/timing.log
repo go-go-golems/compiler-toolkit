@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 87-match-timing.local.ts -> ttmp/2026/12/14/CTK-MATCH-001--pattern-matching-compiler/gate/87-match-timing.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ctk-match-compile for compiler-toolkit on tree b0d10edbb63fbea4 (HEAD 4a1dd13 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree b0d10edbb63fbea4 in 14.8 s
+submitted r6792: timing timing/ctk-match-compile: 1 items, expected under a minute (measured times)
+PASS  timing timing/ctk-match-compile (r6792) on tree b0d10edbb63fbea4 after 0:11: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config f7c923569bfa; this checkout is tree a21e6162dbf90bb3)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6793: at its start 2 cores of other work (j6790 stress/js-gc), load 21.25 12.43 6.21
+timed job j6793: at its end 2 cores of other work (j6790 stress/js-gc), load 22.93 13.07 6.48
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-MATCH-001--pattern-matching-compiler/sources/ctk-match-compile.jsonl, ctk-match-compile.state.txt

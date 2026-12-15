@@ -23,3 +23,7 @@ Qualified Mid, browser and guide examples. Compared 50 Typed projects under four
 ## 2026-12-14
 
 Removed configuration unions from Typed and Mid compiler inputs. Callers pass concrete plans. Decoding lives in the CLI, driver and Workbench.
+
+## 2026-12-14
+
+Recorded the r6549 manifest shortfall and the r6620 passing rerun with direct evidence in CTK-ARCH-005. The original combined verdict remains failed.

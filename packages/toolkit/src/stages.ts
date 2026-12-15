@@ -108,7 +108,16 @@ export class StageGraph<N extends Record<string, unknown> = {}> extends Document
     if (typeof deps === 'function') [f, deps] = [deps, []];
     if (typeof f !== 'function') throw new TypeError(`node('${name}', …) needs a function, got ${describe(f)}`);
     for (const d of deps as string[]) this._get(d, name);
-    this._nodes.set(name, new Node(this, name, deps as string[], f as (...a: any[]) => unknown));
+    const inputs = deps as string[];
+    const compute = f as (...a: any[]) => unknown;
+    const existing = this._nodes.get(name);
+    if (existing) {
+      // Consumers remember the producer's version. Keep that clock and the
+      // public handle alive when replacing the computation behind a name.
+      existing.deps = inputs.slice();
+      existing.f = compute;
+      this.invalidate(name);
+    } else this._nodes.set(name, new Node(this, name, inputs, compute));
     return this;
   }
   /** Live handles in declaration order, without invoking computations or documentation callbacks. */

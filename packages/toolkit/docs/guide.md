@@ -1732,6 +1732,13 @@ or executing a compiler. A dependency view retains repeated inputs. A filtered v
 members. Operation descriptions contain the name, argument count, attribute names and static representation.
 Operations stay indexed as definitions are added. Stage and step views capture membership at selection time.
 
+Application authors can use the same view with `new Collection(missing, source, item => item.name)`
+from `@go-go-golems/compiler-toolkit`. Items implement `describe()`. Supply the start of the missing-key
+diagnostic as `missing`, for example `'no package named'`. A `Map` keyed by the selected names exposes
+live membership in insertion order. For an array, pass an immutable traversal order with stable keys.
+Repeated keys keep their first item for lookup. Filtering selects a new membership list while the
+items remain live.
+
 
 A stage graph names each stage of a compiler and the stages it depends on: `tk.graph(name)`, then
 `.node(name, deps, f)`, where `f` receives the values of `deps` in order (`.node(name, f)` for a stage without

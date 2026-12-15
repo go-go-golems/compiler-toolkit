@@ -3,7 +3,7 @@
 // or the check fails. The code also runs, so the types describe what the run time does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tk } from '@go-go-golems/compiler-toolkit';
+import { Collection, tk } from '@go-go-golems/compiler-toolkit';
 import type { Fn, Module, Stages } from '@go-go-golems/compiler-toolkit';
 import type { Combinator, Instrument, PassDone, PassEvent, PassTime, StepKind, TraceInstrument, TraceStep } from '@go-go-golems/compiler-toolkit';
 import type {
@@ -384,4 +384,19 @@ test('an occurrence carries the guard context across edits and replay', () => {
     // @ts-expect-error the replay context must match the pipeline
     tk.replay(mod).run(plan, { context: { hot: 1 } });
   }
+});
+
+test('application collections preserve typed live members and select ordered subsets', () => {
+  const item = { name: 'A' as const, describe: () => 1 };
+  const source = new Map<'A', typeof item>();
+  const view = new Collection('no member', source, member => member.name);
+  const empty = view.filter(() => true);
+  source.set('A', item);
+  expect<Equal<ReturnType<typeof view.get>, typeof item>>();
+  expect<Equal<ReturnType<typeof view.describe>, number[]>>();
+  assert.equal(view.get('A'), item);
+  assert.deepEqual(view.describe(), [1]);
+  assert.equal(empty.has('A'), false);
+  // @ts-expect-error: named membership
+  assert.throws(() => view.get('B'), /no member/);
 });

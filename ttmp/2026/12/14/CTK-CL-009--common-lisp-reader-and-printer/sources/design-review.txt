@@ -1,0 +1,16 @@
+# CTK-CL-009 design review
+
+This is the author's review of the saved first draft before the code exists.
+
+## Comprehension
+
+- The first explanation uses "collection roots" before explaining what one does. Define it when introducing words and mention the difference between a JavaScript reference and a root.
+- "Prefix" in the callback example could mean a package prefix. Trace the exact cursor positions of @#7! and identify the numeric argument.
+- The suppression paragraph needs a concrete false branch that refers to a missing package and an explanation of the resulting cursor.
+
+## Technical corrections
+
+- Both example blocks declare input. Give the second example a distinct name so they compose.
+- Explain how generated padding affects the number of written vector elements. A compiler walking syntax must not infer an occurrence for an unwritten repeated value.
+- Spell out why hard limits are necessary for decimal lengths and recursive callbacks, and record their measured or derived basis in the implementation evidence.
+- Verify the ANSI link and the count script from the checkout. The older source reader does accept a dot inside quoted lists as an array marker.

@@ -10,7 +10,7 @@ import type { Word } from './heap.ts';
 import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import type { Pretty } from './pretty.ts';
-import { displayChar } from './printer.ts';
+import { displayChar, literalChar } from './printer.ts';
 import type { Streams } from './streams.ts';
 import type { World } from './world.ts';
 
@@ -317,7 +317,7 @@ export class Formatter {
         const x = next();
         if (h.kind(x) !== 'character') typeFault(w, x, 'CHARACTER', 'expected character in FORMAT');
         const c = h.characterValue(x);
-        put(colon ? displayChar(c) : at ? '#\\' + displayChar(c) : c);
+        put(colon ? displayChar(c) : at ? literalChar(c) : c);
         break;
       }
       case '%': case '~': case '|': put(repeat(code === '%' ? '\n' : code === '|' ? '\f' : '~', count(p[0], 1))); break;

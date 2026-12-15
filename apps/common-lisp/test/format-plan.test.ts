@@ -30,3 +30,11 @@ test('FORMAT separates logical affixes from justification and diagnoses unmatche
     ['a~/', 1], ['~;', 0], ['a~', 1], ['~K', 0]] as const)
     assert.throws(() => formatCompiler(text).get('plan'), new RegExp('FORMAT at ' + offset));
 });
+
+test('justification rejects layout nested in its fields or sharing an overflow control', () => {
+  for (const control of ['~W', '~_', '~I', '~:T', '~:@T', '~<~:>']) {
+    for (const text of ['~<~{' + control + '~}~>', '~<~:;~>' + control, control + '~<~:;~>'])
+      assert.throws(() => formatCompiler(text).get('plan'), /pretty printing/, text);
+    assert.equal(formatCompiler('~<~A~;~A~>' + control).get('plan').body.length, 2);
+  }
+});

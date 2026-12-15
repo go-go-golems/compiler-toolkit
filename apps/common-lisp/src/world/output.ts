@@ -89,7 +89,10 @@ export class Output {
       if (op === 'PRIN1' || op === 'PRINC')
         machine.define(op + '-TO-STRING', 1, ([x]) => [h.string(this.capture(s => write(x, s)))]);
     }
-    machine.define('CTK:UNREADABLE', 5, ([x, dest, type, identity, fn]) => {
+    machine.define('CTK:UNREADABLE', [3], ([x, dest, fn, ...params]) => {
+      const keys = [world.keyword('TYPE'), world.keyword('IDENTITY')];
+      const options = parseKeywords(world, params, 0, keys);
+      const [type, identity] = keys.map(k => options.get(k) ?? nil);
       if (machine.value(readable) !== nil) fault('object has no readable representation', 'PRINT-NOT-READABLE', { OBJECT: x });
       const s = streams.output(dest);
       streams.write(s, '#<');
@@ -104,10 +107,8 @@ export class Output {
     });
     macros.macro('PRINT-UNREADABLE-OBJECT', (s, [spec, ...body]) => {
       const [x, dest, ...params] = s.items(spec);
-      const type = world.keyword('TYPE'), identity = world.keyword('IDENTITY');
-      const opts = parseKeywords(world, params, 0, [type, identity]);
       const fn = body.length ? s.call('LAMBDA', nil, ...body) : nil;
-      return s.internal('UNREADABLE', x, dest, opts.get(type) ?? nil, opts.get(identity) ?? nil, fn);
+      return s.internal('UNREADABLE', x, dest, fn, ...params);
     });
     macros.macro('WITH-STANDARD-IO-SYNTAX', (s, body) => {
       const binding = (name: string, value: Word) => s.list(world.cl('*' + name + '*'), value);
@@ -133,7 +134,7 @@ export class Output {
       readably, array: readably || flag('ARRAY'), gensym: readably || flag('GENSYM'), escape: readably || flag('ESCAPE'),
       circle: readably || flag('CIRCLE'), radix: flag('RADIX'), base: Number(integerValue(w, get('BASE'))),
       length: limit('LENGTH'), level: limit('LEVEL'), letterCase: w.symbol(get('CASE')).name,
-      defaultFloat: floatFormat(w, m.value(w.cl('*READ-DEFAULT-FLOAT-FORMAT*'))) ?? 'single',
+      lisp: { defaultFloat: floatFormat(w, m.value(w.cl('*READ-DEFAULT-FLOAT-FORMAT*'))) ?? 'single' },
     };
   }
 

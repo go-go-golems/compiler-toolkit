@@ -181,3 +181,57 @@ test('conditional breaks, character readback and explicit unreadability', () => 
     ['127757', '"#<FIXNUM value>"', '"[AB  CD]"', '"(ABC\n XYZ)"', '"(ABC ..)"', 'OOPS']);
   } finally { s.close(); }
 });
+
+test('PPRINT-POP counts requests even when NIL supplies all popped values', () => {
+  const s = stress();
+  try {
+    for (const [limit, output] of ['{...}', '{1 ...}', '{1 2 ...}', '{1 2 3}'].entries()) {
+      const [value] = s.evaluate(`(let ((*print-length* ${limit}))
+        (with-output-to-string (s)
+          (pprint-logical-block (s nil :prefix "{" :suffix "}")
+            (pprint-pop) (write-string "1 " s)
+            (pprint-pop) (write-string "2 " s)
+            (pprint-pop) (write-string "3" s))))`);
+      assert.equal(s.world.heap.text(value), output);
+    }
+    assert.deepEqual(sample(s, `(let ((*print-length* 2))
+      (with-output-to-string (s) (pprint-linear s '(a b))))`), ['"(A B)"']);
+  } finally { s.close(); }
+});
+
+test('PRINC changes only letters affected by readtable case and recognizes digits inside words', () => {
+  const s = stress();
+  try {
+    for (const [mode, string] of [
+      ['upcase', 'Xyz xyz xyz X1z-Xz x z'],
+      ['downcase', 'XYZ Xyz XYZ X1Z-XZ X Z'],
+      ['preserve', 'XYZ xyz xYZ X1Z-XZ x z'],
+      ['invert', 'XYZ xyz xYZ X1Z-XZ x z'],
+    ]) {
+      const [word] = s.evaluate(`(let ((*print-case* :capitalize) (*readtable* (copy-readtable nil)))
+        (setf (readtable-case *readtable*) :${mode})
+        (princ-to-string (make-symbol "XYZ xyz xYZ X1Z-XZ x z")))`);
+      assert.equal(s.world.heap.text(word), string, mode);
+    }
+    assert.deepEqual(sample(s, String.raw`(with-standard-io-syntax
+      (let ((*readtable* (copy-readtable nil)))
+        (make-dispatch-macro-character #\! t)
+        (values (prin1-to-string (read-from-string "123!"))
+          (prin1-to-string (make-symbol "123JSON"))
+          (prin1-to-string (make-symbol "3E+4"))
+          (prin1-to-string (make-symbol "1/2"))
+          (prin1-to-string (make-symbol "...")))))`),
+    ['"123!"', '"#:123JSON"', '"#:|3E+4|"', '"#:|1/2|"', '"#:|...|"']);
+    const [space] = s.evaluate(String.raw`(format nil "~S ~@C ~:C" #\Space #\Space #\Space)`);
+    assert.equal(s.world.heap.text(space), '#\\  #\\  Space');
+  } finally { s.close(); }
+});
+
+test('printing a huge empty array bounds repeated prefixes by both level and length', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, `(let ((a (make-array (list (1- array-dimension-limit) 0))))
+      (values (write-to-string a :length 2) (write-to-string a :length 2 :level 1)
+        (write-to-string a :level 0)))`), ['"#2A(() () ...)"', '"#2A(# # ...)"', '"#"']);
+  } finally { s.close(); }
+});

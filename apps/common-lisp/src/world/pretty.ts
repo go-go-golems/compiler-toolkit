@@ -82,7 +82,7 @@ export class Pretty {
             if (op === 'PPRINT-TABULAR') this.tab(stream, 'SECTION-RELATIVE', 0, step === undefined ? 16 : Number(integerValue(w, step)));
             this.line(stream, op === 'PPRINT-LINEAR' ? 'LINEAR' : 'FILL');
           }
-          cursor.before(items.length);
+          if (cursor.tail !== nil) cursor.before(items.length);
         });
         return [nil];
       });
@@ -214,7 +214,7 @@ export class Pretty {
               this.print(tail, stream);
               exit();
             }
-            if (i >= max && i < items.length) { io.write(stream, '...'); exit(); }
+            if (i >= max) { io.write(stream, '...'); exit(); }
           } }));
         } finally {
           if (depth) this.levels.set(stream, depth);

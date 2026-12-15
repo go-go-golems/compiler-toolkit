@@ -7,20 +7,23 @@ import { digits, realField } from './format-numbers.ts'
 import { fault } from './faults.ts'
 import { isPathname, parsePathname, pathnameKey, pathnameText } from './pathnames.ts'
 import type { FloatFormat } from './real.ts'
+import { digitWeight } from './strings.ts'
 import { characterNames } from './reader.ts'
 
 export function printer(world: World): Printer { return new Printer(world) }
 
 const names = new Map(Array.from(characterNames, ([name, c]) => [c, name]))
 
-
 export const displayChar = (c: string) => names.get(c) ?? c
+export const literalChar = (c: string) => '#\\' + (c === ' ' ? c : displayChar(c))
 const quoted = (s: string) => '"' + s.replace(/["\\]/g, c => '\\' + c) + '"'
 
 export type PrintSettings = {
   escape: boolean, readably: boolean, gensym: boolean, array: boolean, circle: boolean,
   level: number, length: number, base: number, radix: boolean, letterCase: string,
-  defaultFloat?: FloatFormat
+  /** Host inspection names both float formats explicitly. Lisp output uses
+   * the active default and enforces *PRINT-READABLY* on array storage. */
+  lisp?: { defaultFloat: FloatFormat }
 }
 
 export type PrintTarget = {
@@ -50,8 +53,30 @@ function numeric(value: bigint, denominator: bigint | undefined, p: PrintSetting
   return (p.base === 2 ? '#b' : p.base === 8 ? '#o' : p.base === 16 ? '#x' : '#' + p.base + 'r') + body
 }
 
-function capitalize(name: string) {
-  return name.toLowerCase().replace(/(^|[^a-z0-9])([a-z])/g, (_, start: string, c: string) => start + c.toUpperCase())
+// Only letters that would normally be folded by this readtable can be
+// changed by *PRINT-CASE*. Digits participate in word boundaries.
+function capitalize(name: string, upper: boolean) {
+  return name.replace(/[a-z0-9]+/gi, word => upper
+    ? word[0] + word.slice(1).toLowerCase()
+    : word[0].toUpperCase() + word.slice(1))
+}
+
+// CLHS 2.3.1.1. A non-digit letter can mark an exponent or extension
+// only when neither neighbour is another letter. Decimal points prevent
+// interpreting letters as digits, even in a non-decimal radix.
+function potentialNumber(s: string, radix: number) {
+  const base = s.includes('.') ? 10 : Math.max(10, radix)
+  let digit = false
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (digitWeight(c, base) >= 0) digit = true
+    else if (!'+-.^_'.includes(c)) {
+      if (i === 0) return false
+      if (c === '/') continue
+      if (!/[a-z]/i.test(c) || /[a-z]/i.test(s[i - 1] + s.charAt(i + 1))) return false
+    }
+  }
+  return digit && !/[+-]$/.test(s)
 }
 
 function floating(x: number, format: 'single' | 'double') {
@@ -61,17 +86,22 @@ function floating(x: number, format: 'single' | 'double') {
 
 /** No storage is needed for a zero axis. Check the size of the entire
  * printed shape before expanding any of the (possibly huge) prefixes. */
-function emptyArray(shape: readonly number[]) {
+function emptyArray(shape: readonly number[], levels: number, length: number) {
   const prefix = '#' + shape.length + 'A'
   const zero = shape.indexOf(0)
-  let length = 2
-  for (let i = zero - 1; i >= 0; i--) {
-    // Parentheses, d children, and one separator between neighbors.
-    length = 1 + shape[i] * (length + 1)
-    if (length + prefix.length >= arrayDimensionLimit) throw Error('array text exceeds string length limit')
+  const last = Math.min(levels, zero)
+  const leaf = levels <= zero ? '#' : '()'
+  let size = leaf.length
+  for (let i = last - 1; i >= 0; i--) {
+    // Parentheses, children and separators. An ellipsis occupies three
+    // columns plus a separator, even when every element is abbreviated.
+    size = 1 + Math.min(length, shape[i]) * (size + 1) + (shape[i] > length ? 4 : 0)
+    if (size + prefix.length >= arrayDimensionLimit) throw Error('array text exceeds string length limit')
   }
-  let body = '()'
-  for (let i = zero - 1; i >= 0; i--) body = '(' + (body + ' ').repeat(shape[i] - 1) + body + ')'
+  let body = leaf
+  for (let i = last - 1; i >= 0; i--)
+    body = shape[i] > length ? '(' + (body + ' ').repeat(length) + '...)'
+      : '(' + (body + ' ').repeat(shape[i] - 1) + body + ')'
   return prefix + body
 }
 
@@ -95,17 +125,15 @@ export class Printer extends Documented {
     const display = (s: string) => {
       if (table.caseMode === 'preserve') return s
       if (table.caseMode === 'invert') return table.fold(Array.from(s), []).join('')
-      if (options.letterCase === 'CAPITALIZE') return capitalize(s)
+      if (options.letterCase === 'CAPITALIZE') return capitalize(s, table.caseMode === 'upcase')
       if (table.caseMode === 'downcase') return options.letterCase === 'UPCASE' ? s.toUpperCase() : s
       return options.letterCase === 'DOWNCASE' ? s.toLowerCase() : s
     }
     if (!options.escape) return display(name)
     const token = (s: string) => {
       const printed = display(s), chars = Array.from(printed)
-      const potential = /^[+-]?[\d.]/.test(s) || (options.base > 10 &&
-        Array.from(s).every(c => parseInt(c, options.base) >= 0))
-      if (!potential && !['invert', 'downcase'].includes(table.caseMode)
-          && /^[A-Za-z!$%&*+\/<=>?@^_~-][A-Za-z0-9!$%&*+.\/<=>?@^_~-]*$/.test(s)
+      if (/^[A-Za-z0-9!$%&*+.\/<=>?@^_~-]+$/.test(s) && !/^\.+$/.test(s)
+          && !potentialNumber(s, options.base)
           && table.fold(chars, []).join('') === s && !chars.some((c, i) =>
             table.kind(c) !== 'constituent' || (i ? table.entry(c)?.terminating : table.entry(c) !== undefined)))
         return printed
@@ -154,10 +182,10 @@ export class Printer extends Documented {
 
   print(root: Word, mode: 'readable' | 'escape' | 'aesthetic' = 'readable'): string {
     const chunks: string[] = []
-    this.emit(root, {
+    this.world.heap.scope(keep => this.emit(keep(root), {
       escape: mode !== 'aesthetic', readably: mode === 'readable', array: true, gensym: true, circle: true,
       length: Infinity, level: Infinity, base: 10, radix: false, letterCase: 'UPCASE',
-    }, { text: s => chunks.push(s) })
+    }, { text: s => chunks.push(s) }))
     return chunks.join('')
   }
 
@@ -216,11 +244,11 @@ export class Printer extends Documented {
         case 'fixnum': case 'integer': out(numeric(h.integerValue(value), undefined, p)); break
         case 'float': {
           const x = h.floatValue(value), format = h.floatFormat(value)
-          if (p.defaultFloat === undefined) out(floating(x, format))
+          if (!p.lisp) out(floating(x, format))
           else {
             const plain = !x || (Math.abs(x) >= 1e-3 && Math.abs(x) < 1e7)
-            const s = realField({ value: x, format }, plain ? 'F' : 'E', [], false, false, p.defaultFloat)
-            out(plain ? s + (p.defaultFloat === format ? '' : format === 'single' ? 'f0' : 'd0') :
+            const s = realField({ value: x, format }, plain ? 'F' : 'E', [], false, false, p.lisp.defaultFloat)
+            out(plain ? s + (p.lisp.defaultFloat === format ? '' : format === 'single' ? 'f0' : 'd0') :
               s.replace(/([efd])\+/, '$1'))
           }
           break
@@ -232,7 +260,7 @@ export class Printer extends Documented {
           break
         case 'character': {
           const c = h.characterValue(value)
-          out(p.escape ? '#\\' + displayChar(c) : c)
+          out(p.escape ? literalChar(c) : c)
           break
         }
         case 'pair':
@@ -244,7 +272,7 @@ export class Printer extends Documented {
         case 'vector': case 'string': case 'bit-vector': case 'array': {
           const info = arrayInfo(h, value)!, rank = info.dimensions.length
           const length = info.fillPointer ?? info.totalSize
-          if (p.readably && p.defaultFloat !== undefined && (info.fillPointer !== undefined ||
+          if (p.readably && p.lisp && (info.fillPointer !== undefined ||
               (rank !== 1 && info.element !== 'T') || info.element === 'NIL' ||
               info.dimensions.some((d, i, dims) => d > 0 && dims.indexOf(0) >= 0 && dims.indexOf(0) < i)))
             unreadable(value, 'specialized array')
@@ -259,7 +287,7 @@ export class Printer extends Documented {
             if (p.readably) unreadable(value, 'an array of empty element type')
             out('#<ARRAY NIL>')
           } else if (level >= p.level) out('#')
-          else if (!length && rank > 1 && p.length === Infinity && p.level === Infinity) out(emptyArray(info.dimensions))
+          else if (!length && rank > 1) out(emptyArray(info.dimensions, p.level - level, p.length))
           else if (!rank) {
             out('#0A')
             todo.push({ word: rowMajorRef(h, value, 0), level: level + 1 })

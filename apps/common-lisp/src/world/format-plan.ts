@@ -84,8 +84,12 @@ function structure(tokens: Token[]) {
   type Frame = Pick<Block, 'open' | 'clauses' | 'separators'> & { parent: FormatOp[] };
   const stack: Frame[] = [];
   let current = body;
+  let layout = -1, prefix = false;
   for (const op of tokens) {
     if (op.kind === 'literal') { current.push(op); continue; }
+    // Layout inside justification, or anywhere in a control using a
+    // justification overflow prefix, is ambiguous (CLHS 22.3.5.2).
+    if ('WI_'.includes(op.code) || (op.colon && 'T>'.includes(op.code))) layout = op.start;
     const frame = stack[stack.length - 1];
     if (pairs.has(op.code)) {
       const parent = current;
@@ -101,6 +105,10 @@ function structure(tokens: Token[]) {
       const { open, clauses, separators } = frame;
       const kind = op.code === ')' ? 'case' : op.code === '}' ? 'iterate'
         : op.code === ']' ? 'choose' : op.colon ? 'logical' : 'justify';
+      if (kind === 'justify') {
+        if (layout > open.start) invalid(layout, 'pretty printing directive inside justification');
+        if (separators[0]?.colon) prefix = true;
+      }
       if (kind === 'logical') {
         if (clauses.length > 3) invalid(op.start, 'too many logical block clauses');
         const affixes = clauses.length > 1 ? [clauses[0], clauses[2] ?? []] : [];
@@ -115,6 +123,7 @@ function structure(tokens: Token[]) {
     const { open } = stack.pop()!;
     invalid(open.start, 'missing ~' + pairs.get(open.code));
   }
+  if (prefix && layout >= 0) invalid(layout, 'incompatible justification prefix and pretty printing');
   return body;
 }
 

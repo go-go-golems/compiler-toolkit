@@ -265,3 +265,7 @@ The differential oracle found additional language behavior that can be implement
 ### Technical details
 
 - Numeric conversion uses 52 stored fraction bits and the 11-bit binary64 exponent with bias 1023. A zero exponent selects the subnormal scale without adding an implicit leading one. The signed-zero distinction is retained in EQL but removed by the numeric comparison used for EQUALP.
+
+**Commit (code)** — `e05b664` — “feat(common-lisp): integrate text procedures and structural equality across layouts”.
+
+`docmgr doctor --ticket CTK-CL-011 --stale-after 30` reported “All checks passed” after the implementation commit.

@@ -13,8 +13,12 @@ RelatedFiles:
       Note: Sequence views and callbacks
     - Path: repo://apps/common-lisp/test/sequences.test.ts
       Note: Sequence tests and transfer coverage
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/20-audit.mjs
+      Note: Bounded window and transfer audit
     - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/20-sequences.mjs
       Note: Focused SBCL comparison
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-final.txt
+      Note: Final traces and test results
 ExternalSources: []
 Summary: Compare sequence results and callback order against SBCL and implement the operators over shared storage.
 LastUpdated: 2026-12-15T12:34:15.359965789-05:00
@@ -205,3 +209,66 @@ Read `test/sequences.test.ts` from the table of directional edits through the re
 Each callback uses the existing `Machine.call`. The partial result root, reducer root and any projected-key roots end at synchronous lexical boundaries. The compiled test runs the operation under forced collection after its producing Session closes.
 
 **Commit retry** The combined scoped `git add -- … && git diff --cached --check -- … && git commit -m 'test(common-lisp): verify sequence variants, relocation and callback lifetimes with shared bounds' -- …` request timed out before execution. Diagnostic was `The automatic permission approval review did not finish before its deadline. Do not assume the action is unsafe based on the timeout alone. You may retry once, or ask the user for guidance or explicit approval.` The exact path list in each position was `apps/common-lisp/src/world/sequences.ts apps/common-lisp/test/sequences.test.ts ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-family.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-shared.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-gate-shared.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/20-gate-family.txt ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/log/05-sequence-operations-and-callback-order-diary.md`. Retried with separate path-scoped commands.
+
+## Step 4 — Audit predicate order, transfers and bounded scans against the HyperSpec
+
+The reference implementation and our first implementation used the same single reverse predicate call in MERGE. That supplies stable results, but the description of [MERGE](https://www.lispworks.com/documentation/HyperSpec/Body/f_merge.htm) assigns the first comparison operand to the first sequence. I changed the public operator to compare left to right first and distinguish equality from greater-than with a second call only when needed. This has a measurable cost of at most one extra predicate call per output element selected while both inputs are live.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Recheck destructive updates, traversal direction, control transfers, tie handling and GC boundaries against the primary specification and a real implementation.
+
+**Inferred user intent** Maintain a serious semantic implementation with explicit evidence about choices where different implementations have different observable traces.
+
+**Commit (code)** `9303ea8` — test(common-lisp): verify sequence variants, relocation and callback lifetimes with shared bounds
+
+**Commit (code)** `9751416` — fix(common-lisp): honor MERGE operand order and root keys through tie detection
+
+### What I did
+
+- Read [MAP-INTO](https://www.lispworks.com/documentation/HyperSpec/Body/f_map_in.htm), [DELETE](https://www.lispworks.com/documentation/HyperSpec/Body/f_rm_rm.htm), [NSUBSTITUTE](https://www.lispworks.com/documentation/HyperSpec/Body/f_sbs_s.htm) and the traversal limits in [section 3.6](https://www.lispworks.com/documentation/HyperSpec/Body/03_f.htm). Checked the point where a fill pointer is updated and the ownership of arrays during callbacks.
+- Checked [MISMATCH](https://www.lispworks.com/documentation/HyperSpec/Body/f_mismat.htm), [SEARCH](https://www.lispworks.com/documentation/HyperSpec/Body/f_search.htm), [REMOVE-DUPLICATES](https://www.lispworks.com/documentation/HyperSpec/Body/f_rm_dup.htm) and [two-argument tests](https://www.lispworks.com/documentation/HyperSpec/Body/17_ba.htm). Added an exhaustive range experiment over a length-three list and a length-four vector containing repeated keys.
+- Retained a single interleaving algorithm for [stable sorting](https://www.lispworks.com/documentation/HyperSpec/Body/f_sort_.htm) and external MERGE. The comparator for the latter protects both projected keys through both predicate calls.
+- Verified nested projections, escaping map and deletion callbacks, and a tie which requires a second allocating predicate call. The expression logs each predicate's operands. The log itself allocates enough to trigger the stress collector before the next comparison.
+
+### Why
+
+Checking only result packets would miss the distinction between a predicate called directly and the one-call reverse shortcut. Separating trace observations from portable results also lets us verify stable order while recording the cost of the decision. A destructive call interrupted by THROW is useful for checking this implementation's publication boundaries. Intermediate mutations can differ between implementations.
+
+### What worked
+
+- `npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/sequences` in tmux passed on `3f86182f00c1469d` and `849b42c10a9ce49b`. The latter uses fresh lists. The final request with `--suites cl/sequences,typecheck/apps/common-lisp` passed on `5b2723f191055587`. All 15 repository tests, 15 separate SBCL checks and 330 bounded comparisons passed. Gate link 71 is removed.
+- The count is derived from 10 list windows multiplied by 15 vector windows and two directions, yielding 300 paired SEARCH and MISMATCH packets. The vector's 15 windows in each direction add 30 duplicate-removal packets. Both implementations returned identical results throughout that matrix. These are exhaustive for the selected input pair only.
+- The separate coverage replay `78e40c-j2` before the final operand-order refinement had 2,648 matching sequence packets including the previously blocked condition fixtures and integer vector cases. `sources/30-summary.txt` records the three remaining deferred pathname reader forms.
+
+### What didn't work
+
+The first audit's SBCL process reported `Destructive function MERGE called on constant data: (1)`. The original ticket command above used quoted singleton lists. I replaced them with calls to LIST and reran before relying on the observation. The first warning is retained in `sources/20-audit.txt`.
+
+The fresh-list observation in `sources/20-fresh.txt` showed identical SBCL and original VM traces. The final VM differs on purpose. For input keys 1 and 2 the VM records `((1 2))`, while SBCL records `((2 1))`. For 2 and 1 the VM records `((2 1) (1 2))` against SBCL's single `((1 2))`. Both outputs sort to `(1 2)`. On equal keys the VM uses two comparisons and emits the left item first. Stable sorting is free to use the one-call reverse comparison internally.
+
+### What I learned
+
+On the interrupted DELETE-IF, both implementations retained length three. The original vector had contents `#(1 2 3)`. SBCL's transient result printed as `#(2 2 3)`. The VM kept the original contents in this example because predicate evaluation collects positions before compaction. MAP-INTO stored its first result in both implementations and had not yet published a new length.
+
+### What was tricky to build
+
+A predicate can call a second sequence operator and trigger collection before returning false. To perform the reverse comparison the VM needs both projected keys even after the first call releases its argument root. The pairwise key projection scope now keeps both. A second regression test projects with MAP and checks with EVERY while SEARCH, MISMATCH or REMOVE-DUPLICATES is active.
+
+### What warrants a second pair of eyes
+
+Review adjusted-vector reads as an implementation lifetime invariant only. A user callback that adjusts the traversed vector is outside the portable scope of section 3.6. The test does not prescribe that behavior for other implementations.
+
+### What should be done in the future
+
+Repeat the three deferred COUNT cases when the #P pathname reader exists. The independent SBCL timeout on a zero-length vector of element type NIL remains separately documented by the coverage agent.
+
+### Code review instructions
+
+Read `scripts/20-audit.mjs` beside `sources/20-fresh.txt` and `sources/20-final.txt`. Search `world/sequences.ts` for `takeLeft` and `keyed`. Review the final three tests in `test/sequences.test.ts`. The same Gate suite runs all these cases.
+
+### Technical details
+
+The stable merge selects the left input if `less(x, y) || !less(y, x)`, consuming exactly one item per choice. A right-end MISMATCH returns `end1 - matched` when the comparison terminates without full equality. The rightmost SEARCH candidate begins at `end2 - windowLength1`. Empty patterns therefore return `end2` in that direction. Duplicate filtering keeps the first occurrence when FROM-END is true and the last otherwise. Selections operate on absolute indices, and compaction publishes kept values in original order.

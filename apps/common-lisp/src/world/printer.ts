@@ -1,5 +1,6 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
 import { arrayDimensionLimit, arrayInfo, isStringElement, rowMajorRef } from './arrays.ts'
+import { structureStart, type Definition } from './structures.ts'
 import { text } from './array-text.ts'
 import type { Word } from './heap.ts'
 import type { World } from './world.ts'
@@ -169,6 +170,8 @@ export class Printer extends Documented {
       if (!circle) { active.add(word); todo.push({ leave: word }) }
       if (kind === 'pair' || kind === 'complex') {
         todo.push(heap.get(word, 0), heap.get(word, 1))
+      } else if (kind === 'record' && this.world.structures.of(word)) {
+        for (let i = structureStart; i < heap.length(word); i++) todo.push(heap.get(word, i))
       } else {
         const array = arrayInfo(heap, word)
         if (array?.element !== 'T') continue
@@ -200,6 +203,7 @@ export class Printer extends Documented {
       'PRINT-NOT-READABLE', { OBJECT: value })
     type Item = { word: Word, level: number, defined?: boolean } | { tail: Word, level: number, count: number }
       | { array: Word, level: number, shape: readonly number[], axis: number, index: number, offset: number }
+      | { instance: Word, shape: Definition, index: number, level: number }
       | 'close' | ' '
     const todo: Item[] = [{ word: root, level: depth, defined }]
     while (todo.length) {
@@ -218,6 +222,16 @@ export class Printer extends Documented {
           out(' . ')
           todo.push('close', { word: tail, level: level + 1 })
         }
+        continue
+      }
+      if ('instance' in item) {
+        const { instance, shape, index } = item
+        if (index === shape.fields.length) { close(); continue }
+        gap()
+        if (index >= p.length) { out('...'); close(); continue }
+        out(this.symbol(shape.fields[index].keyword, p))
+        item.index++
+        todo.push(item, { word: h.get(instance, structureStart + index), level: level + 1 }, ' ')
         continue
       }
       if ('array' in item) {
@@ -298,6 +312,16 @@ export class Printer extends Documented {
           break
         }
         default: {
+          const shape = w.structures.of(value)
+          if (shape) {
+            if (p.readably && (shape.standard === w.nil || !w.symbol(shape.name).home))
+              unreadable(value, 'a structure without a readable constructor')
+            if (level >= p.level) { out('#'); break }
+            open('#S(')
+            out(this.symbol(shape.name, p))
+            todo.push({ instance: value, shape, index: 0, level })
+            break
+          }
           if (isPathname(w, value)) {
             const path = pathnameText(w, value)
             if (p.readably && pathnameKey(w, value, false) !== pathnameKey(w, parsePathname(w, path), false))

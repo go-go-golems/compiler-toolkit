@@ -137,3 +137,58 @@ Follow `structureDefinition` → `Structures.install` → `CTK:MAKE-STRUCTURE`. 
 ### Technical details
 
 Neither typed representation adds its name to `Types`. The existing `Types.define` and `Types.of` already handle the nominal tag and its ancestry.
+
+## Step 3 — Preserve nominal identity through input, output, hash keys and file relocation
+
+Core registration landed in `e4d5d0a`. This step handles instances crossing the same boundaries as the existing Lisp data graph.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Preserve standard constructor invocation, shared labels, nominal equality, custom output and fresh-world loading.
+
+**Inferred user intent** Support actual reusable libraries whose data and field accessors survive compilation.
+
+### What I did
+
+- Reused the session's reader invocation to apply the public or private keyword constructor. Extended label patching only over the data prefix's successors. Handled structure labels, inherited or reset printer methods, depth and reentrant printing in the active stream graph.
+- Extended the work lists in `equality.ts` and `hashing.ts`. EQUALP tests matching nominal class identity and recursively compares fields. The existing hash cycle fallback is also used for structural keys.
+- Added compiled-file capture of ancestry, owners, names, read-only flags, declared types and data references. The loader validates shape before allocating the instance. It checks type syntax after filling pending references, since type names may be lists.
+- Reused Step 2's tmux and Gate command for both trials. Added direct phase, graph and relocation tests. The paired comparison now requires exact agreement on every result packet.
+
+### Why
+
+A constructor replay during loading would repeat effects and could not represent a cycle through the newly allocated instance. A target class word is available after the preceding declaration, and existing literal IDs suffice to preserve cycles.
+
+### What worked
+
+Job `63c68c-j3` matched the 24 SBCL packets plus the five core groups on tree `fc521a5d15864823`. Job `ccb3b9-j3` on `3bcddb4d4feb8439` matched the packets again and passed all eleven groups after adding relocation tests. Both requests passed type checking. Compare [the VM observations](../sources/20-actual.json) with [the reference](../sources/20-reference.json).
+
+### What didn't work
+
+No failures in these Gate trials. The negative tests rejected changed layout, parent and declared slot type, use of #S for a BOA-only constructor, and unreadable output under *PRINT-READABLY*.
+
+### What I learned
+
+An ordinary same-file #S forms an instance in the compilation world even when FBOUNDP reports no constructor there. The destination loads that value with a zero initializer count. Loading the same file again creates a separate literal graph.
+
+### What was tricky to build
+
+The reader uses a cell as a pending label. A declaration such as `(or null ring)` must check the resolved instance, since the pending cell is a private reader object. EQUALP allows equal unfoldings of cycles with different lengths, so the structural hash must omit cycle length.
+
+### What warrants a second pair of eyes
+
+Review graph traversal during output callbacks. The default structure printer descends through ordered data fields, while custom callbacks can write any subset of those fields.
+
+### What should be done in the future
+
+Audit the generated ANSI structure family independently of the literal bodies the coordinator is testing.
+
+### Code review instructions
+
+Trace `#1=#S(node :next #1#)` through `Reader.standardDispatch`, `finishLabels`, `UnitBuilder.capture`, the pending shell loop in `CompiledFile.instantiate` and `Printer.labels`.
+
+### Technical details
+
+For arrays, vectors and conses the pending offset is zero. Nominal records start two words later to preserve both their type tag and target class identity.

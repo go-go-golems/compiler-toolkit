@@ -85,3 +85,110 @@ test('declaration options control prefixes, writers, copiers and constructors', 
                     (fboundp 'make-payload) (fboundp 'payload-p) (fboundp 'copy-payload)))`,
         '10', 'T', 'NIL', 'NIL', 'NIL');
 });
+
+test('reader invokes the standard constructor once, preserving labels and suppression', t => {
+  const { check, run } = fixture(t, true);
+  run(`(defvar *calls* 0)
+       (defstruct (ring (:constructor circle)) (next nil :type (or null ring)) (tag (incf *calls*)))`);
+  check(`(let ((*read-eval* nil))
+           (let ((a (read-from-string "#1=#S(ring next #1#)")))
+             (values (eq a (ring-next a)) (ring-tag a) *calls*)))`, 'T', '1', '1');
+  check(`(ring-tag #S(ring "TAG" (+ 1 2)))`, '(+ 1 2)');
+  check(`(ring-tag #S(ring :tag nil))`, 'NIL');
+  check(`(let ((*read-suppress* t)) (read-from-string "#S(ring)"))`, 'NIL', '8');
+  check('*calls*', '1');
+  run('(defstruct (raw (:constructor raw-value (n))) n)');
+  check(`(handler-case (read-from-string "#S(raw :n 1)") (reader-error () :no-keyword-constructor))`,
+        ':NO-KEYWORD-CONSTRUCTOR');
+  check(`(handler-case (write-to-string (raw-value 9) :readably t) (print-not-readable () :unreadable))`, ':UNREADABLE');
+  run(`(defun circle (&key tag) (list :from tag))`);
+  check("'#S(ring :tag changed)", '(:FROM CHANGED)');
+});
+
+test('EQUALP and hash lookup traverse matching nominal layouts with cycles and sharing', t => {
+  const { check, run } = fixture(t);
+  run(`(defstruct knot next value)
+       (defstruct (other (:include knot)))
+       (defvar *a* #1=#S(knot :next #1# :value "here"))
+       (defvar *b* #1=#S(knot :next #S(knot :next #1# :value "HERE") :value "HERE"))`);
+  check(`(values (equal *a* *b*) (equalp *a* *b*) (equalp (make-other) (make-knot)))`, 'NIL', 'T', 'NIL');
+  check(`(let ((h (make-hash-table :test 'equalp)))
+            (setf (gethash *a* h) :hit)
+            (gethash *b* h))`, ':HIT', 'T');
+  check(`(let* ((s (write-to-string *a* :readably t :circle t :pretty t))
+                (r (read-from-string s)))
+           (values (eq r (knot-next r)) (equalp r *a*)))`, 'T', 'T');
+  check(`(let* ((item (list 1)) (p (make-knot :next item :value item))
+                (q (read-from-string (write-to-string p :circle t))))
+           (eq (knot-next q) (knot-value q)))`, 'T');
+  check(`(let ((h (make-hash-table :test 'equalp)))
+            (setf (gethash (make-knot :value (list 2)) h) :found)
+            (gethash (make-knot :value (list 2.0)) h))`, ':FOUND', 'T');
+});
+
+test('printer methods inherit, reset and reenter with the same stream graph', t => {
+  const { check, run } = fixture(t);
+  run(`(defstruct (foo (:print-function (lambda (obj stream depth)
+                (princ depth stream) (princ "/" stream) (prin1 (foo-next obj) stream)))) next)
+       (defstruct (bar (:include foo)) more)
+       (defstruct (baz (:include foo) (:print-object)))`);
+  check(`(write-to-string (list (make-bar :next 9)) :pretty nil)`, '"(1/9)"');
+  check(`(write-to-string (make-baz :next 1) :pretty nil)`, '"#S(BAZ :NEXT 1)"');
+  check(`(let ((x (make-foo))) (setf (foo-next x) x)
+           (write-to-string x :circle t :pretty nil))`, '"#1=0/#1#"');
+  check(`(write-to-string (list (make-baz)) :level 1 :pretty nil)`, '"(#)"');
+});
+
+test('compile exposes type and private constructor, fresh load links public functions and cyclic literals', t => {
+  const { session: compiler, check } = fixture(t);
+  const file = compiler.compile(`
+    (eval-when (:compile-toplevel :load-toplevel :execute) (defparameter *calls* 0))
+    (defstruct root (payload (incf *calls*) :type (integer 0 20)))
+    (defstruct (node (:include root)) next)
+    (defparameter *obj* #1=#S(node :next #1#))
+    (defun bump (x) (incf (root-payload x)))
+    (defun snapshot () (values (eq *obj* (node-next *obj*)) (root-payload *obj*) *calls*))`, 'nodes.lisp');
+  check("(values (subtypep 'node 'root) (fboundp 'make-root) (fboundp 'root-payload) *calls*)", 'T', 'NIL', 'NIL', '1');
+  compiler.close();
+  for (const stress of [false, true]) {
+    const { session: target, check: verify, world } = fixture(t, stress);
+    target.load(file);
+    world.heap.collect();
+    verify('(snapshot)', 'T', '1', '0');
+    verify('(bump *obj*)', '2');
+    verify('(root-payload (make-node))', '1');
+    verify('(snapshot)', 'T', '2', '1');
+    target.load(file);
+    verify('(snapshot)', 'T', '1', '0');
+    world.heap.verify();
+  }
+});
+
+test('relocation checks identity, parent layout and slot types before running a consumer', t => {
+  const { session: compiler, run } = fixture(t);
+  run('(defstruct root x) (defstruct (cell (:include root)) (y 1 :type integer))');
+  const file = compiler.compile('(defvar *obj* #S(cell :x 7))');
+  for (const definition of ['(defstruct cell x y)', '(defstruct root z) (defstruct (cell (:include root)) y)',
+    '(defstruct root x) (defstruct (cell (:include root)) (y 1 :type number))']) {
+    const { session, run: declare, check } = fixture(t);
+    declare(definition);
+    assert.throws(() => session.load(file), /incompatible structure/);
+    check("(boundp '*obj*)", 'NIL');
+  }
+});
+
+test('defining package controls generated names and independent worlds share no literal words', t => {
+  const { session: compiler } = fixture(t);
+  const file = compiler.compile(`
+      (defpackage #:storage (:use #:cl))
+      (defpackage #:api (:use #:cl))
+      (in-package #:api)
+      (defstruct storage::thing value)
+      (defmacro literal () '#S(storage::thing :value (1 2)))
+      (defparameter *left* (literal))
+      (defparameter *right* (literal))`);
+  const { session, check } = fixture(t);
+  session.load(file);
+  check("(values (eq api::*left* api::*right*) (api::thing-value api::*right*) (fboundp 'storage::make-thing))", 'T', '(1 2)', 'NIL');
+  check("(type-of (api::make-thing))", 'STORAGE::THING');
+});

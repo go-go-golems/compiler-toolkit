@@ -36,3 +36,16 @@ const reference = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-user
 console.log(JSON.stringify({ forms, reference }));
 assert.equal(reference.length, forms.length);
 await import('../../../../../../apps/common-lisp/test/structures.test.ts');
+
+const { Session, printer } = await import('@go-go-golems/ctk-common-lisp');
+const session = new Session(), show = printer(session.world);
+try {
+  const actual = forms.map((form, i) => {
+    try {
+      const packet = session.evaluate(form, 'structures-' + i + '.lisp');
+      return '(' + packet.map(x => show.print(x)).join(' ') + ')';
+    } catch (error) { return { form, error: error.message }; }
+  });
+  console.log(JSON.stringify({ actual }));
+  assert.deepEqual(actual, reference);
+} finally { session.close(); }

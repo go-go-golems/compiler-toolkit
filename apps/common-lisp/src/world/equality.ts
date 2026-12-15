@@ -1,3 +1,4 @@
+import { structureStart } from './structures.ts';
 import { BUCKETS, COUNT, HASH, KEY, NEXT, TEST, VALUE, isTable, nextEntry, slot, tableTest, type TableTest } from './table-storage.ts';
 import { equalNumbers, numeric } from './arithmetic.ts';
 import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
@@ -92,6 +93,9 @@ export function equal(w: World, op: 'EQUAL' | 'EQUALP', a: Word, b: Word): boole
     if (seen.get(x)?.has(y)) return true;
     if (left === 'pair' && right === 'pair') {
       pending.push([h.get(x, 1), h.get(y, 1)], [h.get(x, 0), h.get(y, 0)]);
+    } else if (op === 'EQUALP' && left === 'record' && w.structures.of(x)) {
+      if (w.structures.of(x) !== w.structures.of(y)) return false;
+      for (let i = h.length(x) - 1; i >= structureStart; i--) pending.push([h.get(x, i), h.get(y, i)]);
     } else if (op === 'EQUALP' && isTable(w, x)) {
       if (!isTable(w, y) || h.get(x, COUNT) !== h.get(y, COUNT) || h.get(x, TEST) !== h.get(y, TEST))
         return false;

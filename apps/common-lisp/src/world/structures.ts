@@ -15,7 +15,7 @@ type Slot = {
   name: Word; keyword: Word; owner: Word; type: Word; fixed: boolean; init: Word; offset: number;
 };
 type Shape = 'record' | 'list' | Element;
-type Definition = {
+export type Definition = {
   name: Word; identity: Word; shape: Shape; width: number; markers: Map<number, Word>;
   readers: Set<Word>; fields: Slot[]; lineage: Word[];
   standard: Word; constructorFn: Word; published: boolean;

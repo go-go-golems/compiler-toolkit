@@ -1,4 +1,6 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
+import { structureStart } from './structures.ts';
+import { equal } from './equality.ts';
 import { verifyCore } from './analyze.ts';
 import type { CoreProgram } from './core.ts';
 import type { FloatFormat, Word } from './heap.ts';
@@ -10,6 +12,8 @@ type Unit = { program: CoreProgram; destination?: Slot };
 type Literal =
   | { kind: 'load-time-value'; readOnly: boolean }
   | { kind: 'pathname'; value: Path }
+  | { kind: 'structure'; name: Slot; lineage: Slot[]; fields: Slot[];
+      layout: { name: Slot; owner: Slot; type: Slot; fixed: boolean }[] }
   | { kind: 'integer'; value: bigint }
   | { kind: 'float'; value: number; format: FloatFormat }
   | { kind: 'ratio'; numerator: bigint; denominator: bigint }
@@ -109,7 +113,15 @@ export class UnitBuilder {
         return { kind, fields: Array.from({ length: h.length(word) }, (_, i) => ref(h.get(word, i))) };
       case 'record':
         if (isPathname(this.world, word)) return { kind: 'pathname', value: components(this.world, word) };
-        throw Error('cannot save record literal');
+        {
+          const d = this.world.structures.of(word);
+          if (!d) throw Error('cannot save record literal');
+          return {
+            kind: 'structure', name: ref(d.name), lineage: d.lineage.map(ref),
+            layout: d.fields.map(f => ({ name: ref(f.name), owner: ref(f.owner), type: ref(f.type), fixed: f.fixed })),
+            fields: d.fields.map((_, i) => ref(h.get(word, structureStart + i))),
+          };
+        }
       case 'closure': case 'cell': case 'weak':
         throw Error('cannot save ' + kind + ' literal');
     }
@@ -148,7 +160,8 @@ export class CompiledFile extends Documented<Summary> {
   instantiate(world: World, visit: (core: CoreProgram) => void | readonly Word[]): void {
     const h = world.heap;
     const loaded = new Map<Slot, Word>();
-    const pending: { shell: Word; fields: Slot[] }[] = [];
+    const pending: { shell: Word; fields: Slot[]; offset: number }[] = [];
+    const specs: { expected: Word; actual: Word }[] = [];
     const load = (slot: Slot): Word => {
       const known = loaded.get(slot);
       if (known !== undefined) return known;
@@ -180,9 +193,27 @@ export class CompiledFile extends Documented<Summary> {
           break;
         }
         case 'setter': word = world.setter(load(literal.accessor)); break;
+        case 'structure': {
+          // The earlier definition has already run. Never replay a constructor
+          // or copy a class identity from the compiler's heap.
+          const name = load(literal.name), d = world.structures.get(name);
+          if (!d || d.shape !== 'record' || literal.lineage.length !== d.lineage.length ||
+              literal.lineage.some((base, i) => load(base) !== d.lineage[i]) ||
+              literal.fields.length !== d.fields.length || literal.layout.length !== d.fields.length ||
+              literal.layout.some(({ name, owner, fixed }, i) => load(name) !== d.fields[i].name ||
+                load(owner) !== d.fields[i].owner || fixed !== d.fields[i].fixed))
+            throw Error('incompatible structure layout for ' + world.symbol(name).name);
+          word = h.allocate('record', [name, d.identity, ...Array<Word>(d.fields.length).fill(world.nil)]);
+          loaded.set(slot, word);
+          pending.push({ shell: word, offset: structureStart, fields: literal.fields });
+          // Type syntax can itself be a list. Compare only after the pending
+          // shells of this unit have been populated.
+          literal.layout.forEach(({ type }, i) => specs.push({ expected: load(type), actual: d.fields[i].type }));
+          return word;
+        }
         case 'pair': case 'vector': case 'array':
           word = h.allocate(literal.kind, Array<Word>(literal.fields.length).fill(world.nil));
-          pending.push({ shell: word, fields: literal.fields });
+          pending.push({ shell: word, fields: literal.fields, offset: 0 });
           break;
       }
       loaded.set(slot, word);
@@ -197,9 +228,12 @@ export class CompiledFile extends Documented<Summary> {
           throw Error('invalid load-time result slot');
         const core = relocate(program, slot => load(Number(slot)));
         while (pending.length) {
-          const { shell, fields } = pending.pop()!;
-          for (let i = 0; i < fields.length; i++) h.set(shell, i, load(fields[i]));
+          const { shell, fields, offset } = pending.pop()!;
+          for (let i = 0; i < fields.length; i++) h.set(shell, i + offset, load(fields[i]));
         }
+        for (const { expected, actual } of specs)
+          if (!equal(world, 'EQUAL', expected, actual)) throw Error('incompatible structure slot type');
+        specs.length = 0;
         verifyCore(core);
         const packet = visit(core);
         if (destination !== undefined) {

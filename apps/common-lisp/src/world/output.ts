@@ -172,6 +172,14 @@ export class Output {
                 return true;
               }
             }
+            const shape = w.structures.of(obj);
+            if (shape && shape.printer !== w.nil && level < settings.level) {
+              const args = [obj, stream];
+              if (shape.depth) args.push(w.heap.integer(BigInt(level)));
+              state.depth = level + 1;
+              this.machine.call(shape.printer, args);
+              return true;
+            }
             if (!settings.escape && w.heap.kind(obj) === 'record') {
               const report = this.report(obj);
               if (report !== undefined) { text(report); return true; }

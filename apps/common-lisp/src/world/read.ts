@@ -105,12 +105,7 @@ export class Reading {
     return {
       stream, peek: () => io.peek(stream), take: () => io.take(stream),
       allowed: () => this.authority,
-      evaluate: (frame, expression) => invoke(frame, w.cl('EVAL'), [expression]) ?? w.nil,
-      call: (frame, fn, c, dispatch, prefix) => {
-        const args = [stream, w.heap.character(c)];
-        if (dispatch) args.push(prefix === undefined ? w.nil : w.heap.integer(prefix));
-        return invoke(frame, fn, args);
-      },
+      invoke,
     };
   }
 

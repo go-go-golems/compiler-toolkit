@@ -1,6 +1,7 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
 import { arrayInfo, arrayRankLimit, makeArray, rowMajorRef } from './arrays.ts'
 import { isString, text } from './array-text.ts'
+import { structureStart } from './structures.ts'
 import { textCursor } from './text-cursor.ts'
 import { fault } from './faults.ts'
 import { occurrence as generated } from './syntax.ts'
@@ -95,8 +96,7 @@ export interface ReaderInput {
   offset?(): number
   close?(): void
   stream?: Word
-  call?(frame: Reader, fn: Word, c: string, dispatch: boolean, n?: bigint): Word | undefined
-  evaluate?(frame: Reader, value: Word): Word
+  invoke?(frame: Reader, fn: Word, args: Word[]): Word | undefined
   allowed?(): boolean
 }
 
@@ -316,8 +316,10 @@ export class Reader extends Documented {
     let x: Word | Occurrence | undefined
     if (typeof handler === 'function') x = handler(this, c, prefix)
     else {
-      if (!this.input.call) this.invalid('a Lisp reader function requires a session')
-      x = this.input.call(this, handler, c, dispatch, digits)
+      if (!this.input.invoke || this.input.stream === undefined) this.invalid('a Lisp reader function requires a session')
+      const w = this.world, args = [this.input.stream, w.heap.character(c)]
+      if (dispatch) args.push(digits === undefined ? w.nil : w.heap.integer(digits))
+      x = this.input.invoke(this, handler, args)
     }
     if (x === undefined) return
     if (this.suppress) return this.occurrence(start, this.world.nil)
@@ -537,7 +539,21 @@ export class Reader extends Documented {
         const descriptor = this.next().value
         if (h.kind(descriptor) !== 'pair' || h.kind(h.get(descriptor, 0)) !== 'symbol')
           this.invalid('expected a named structure description')
-        this.invalid('unknown structure ' + w.symbol(h.get(descriptor, 0)).name)
+        const name = h.get(descriptor, 0), d = w.structures.get(name)
+        if (!d || d.shape !== 'record') this.invalid('unknown structure ' + w.symbol(name).name)
+        if (d.standard === w.nil) this.invalid('structure has no standard constructor')
+        if (!this.input.invoke) this.invalid('a structure constructor requires a session')
+        const args = this.literal(() => unpack(w, h.get(descriptor, 1)))
+        if (args.length % 2) this.invalid('expected structure slot and value pairs')
+        for (let i = 0; i < args.length; i += 2) {
+          const key = args[i], kind = h.kind(key)
+          const spelling = kind === 'symbol' ? w.symbol(key).name : kind === 'character' ? h.characterValue(key)
+            : isString(h, key) ? text(h, key) : this.invalid('expected a structure slot name')
+          args[i] = w.keyword(spelling)
+        }
+        // Preserve call-time defaults and lexical captures without an EVAL.
+        const fn = d.published ? d.standard : d.constructorFn
+        return this.computed(start, this.input.invoke(this, fn, args) ?? w.nil)
       }
       case 'P': {
         const form = this.next()
@@ -603,12 +619,12 @@ export class Reader extends Documented {
       case '+': case '-': return this.conditional(key === '+')
       case '.':
         if (this.suppress) { this.next(); return result(w.nil) }
-        if (!this.input.allowed?.() || !this.input.evaluate || this.setting('*READ-EVAL*', w.nil) === w.nil)
+        if (!this.input.allowed?.() || !this.input.invoke || this.setting('*READ-EVAL*', w.nil) === w.nil)
           this.invalid('read-time evaluation is disabled')
         const expression = this.next().value
         if (!this.input.allowed() || this.setting('*READ-EVAL*', w.nil) === w.nil)
           this.invalid('read-time evaluation is disabled')
-        return this.computed(start, this.input.evaluate(this, expression))
+        return this.computed(start, this.input.invoke(this, w.cl('EVAL'), [expression]) ?? w.nil)
       default: this.invalid('unknown dispatch #' + c)
     }
   }
@@ -666,10 +682,14 @@ export class Reader extends Documented {
       if (seen.has(word)) continue
       seen.add(word)
       const kind = h.kind(word)
-      if (kind !== 'pair' && kind !== 'vector' && kind !== 'array') continue
-      for (let i = 0; i < h.length(word); i++) {
+      const structure = kind === 'record' && this.world.structures.of(word)
+      if (!structure && kind !== 'pair' && kind !== 'vector' && kind !== 'array') continue
+      for (let i = structure ? structureStart : 0; i < h.length(word); i++) {
         const old = h.get(word, i), value = resolve(old)
-        if (value !== old) h.set(word, i, value)
+        if (value !== old) {
+          h.set(word, i, value)
+          if (structure) this.world.structures.check(structure.fields[i - structureStart], value)
+        }
         pending.push(value)
       }
     }

@@ -1,3 +1,4 @@
+import { structureStart } from './structures.ts';
 import { numberKey, numeric } from './arithmetic.ts';
 import { arrayInfo, isStringElement, rowMajorRef } from './arrays.ts';
 import type { Heap, Word } from './heap.ts';
@@ -35,7 +36,7 @@ function typedNumber(h: Heap, x: Word): bigint {
   }
 }
 
-type Frame = { x: Word; pair: boolean; limit: number; index: number; hash: bigint };
+type Frame = { x: Word; direct: boolean; limit: number; index: number; hash: bigint };
 type Test = TableTest | 'SXHASH';
 
 function node(w: World, test: Test, x: Word): bigint | Frame {
@@ -43,9 +44,13 @@ function node(w: World, test: Test, x: Word): bigint | Frame {
   if (numeric(kind)) return test === 'EQUALP' ? text(numberKey(h, x)) : typedNumber(h, x);
   if (test === 'EQL') return BigInt.asUintN(64, x);
   if (kind === 'record' && isPathname(w, x)) return text(pathnameKey(w, x, test === 'EQUALP'));
+  if (test === 'EQUALP' && kind === 'record') {
+    const d = w.structures.of(x);
+    if (d) return { x, direct: true, limit: h.length(x), index: structureStart, hash: text(w.symbol(d.name).name) };
+  }
   if (kind === 'character') return test === 'EQUALP' ? h.character(upcase(h.characterValue(x))) : x;
   if (kind === 'symbol') return mix(text('symbol'), text(w.symbol(x).name));
-  if (kind === 'pair') return { x, pair: true, limit: 2, index: 0, hash: text('pair') };
+  if (kind === 'pair') return { x, direct: true, limit: 2, index: 0, hash: text('pair') };
   const a = arrayInfo(h, x);
   if (a) {
     const vector = a.dimensions.length === 1, limit = a.fillPointer ?? a.totalSize;
@@ -53,7 +58,7 @@ function node(w: World, test: Test, x: Word): bigint | Frame {
       let hash = text(test === 'EQUALP' ? 'array' : a.element === 'BIT' ? 'BIT' : 'CHARACTER');
       hash = mix(hash, BigInt(a.dimensions.length));
       if (!vector) for (const d of a.dimensions) hash = mix(hash, BigInt(d));
-      return { x, pair: false, limit, index: 0, hash: mix(hash, BigInt(limit)) };
+      return { x, direct: false, limit, index: 0, hash: mix(hash, BigInt(limit)) };
     }
   }
   // Table keys compare by their own test, and values can be cyclic. Only
@@ -88,7 +93,7 @@ export function hashCode(w: World, test: Test, root: Word): bigint {
       const frame = stack[stack.length - 1];
       if (frame.index < frame.limit) {
         const i = frame.index++;
-        x = frame.pair ? w.heap.get(frame.x, i) : rowMajorRef(w.heap, frame.x, i);
+        x = frame.direct ? w.heap.get(frame.x, i) : rowMajorRef(w.heap, frame.x, i);
         break;
       }
       stack.pop();

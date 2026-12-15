@@ -93,3 +93,56 @@ Start with the archive digest and chapter filter in the shared registry and the 
 ### Technical details
 
 The register-only job used the normal Gate fetch and stored no test text in the ticket. Its stdout remains in the Gate cache. Only the submission transcript and reviewed metadata enter version control.
+
+## Step 2 — Prove the missing source identities and collect a complete reference
+
+Catalog work landed in d894c0c. A second Gate configuration now uses the same pin and an explicit ordered manifest. It requires all 805 registry entries to have source evidence before evaluating the first test.
+
+### Prompt Context
+
+**User prompt (verbatim)** Continued from step 1.
+
+**Assistant interpretation** No generated case should be approved on the basis of a name alone. Preserve the upstream input and the distinction between reference and VM results.
+
+### What I did
+
+- Recorded the reviewed identities with `awk -F '\t' '$1=="CATALOG"{print $2}' /home/manuel/.cache/ctk-gate/gated/local-jobs/e57e49-j2/log` redirected into [31-approved.txt](../scripts/31-approved.txt). Verified the SHA-256 of those ordered names and the independently regenerated membership list from the coverage loader.
+- Added [31-reference.lisp](../scripts/31-reference.lisp) on top of CL-004's inert registrar. I reused its syntax scanner, packet encoding and body observer and followed the CL-014D generated-structure driver for appending extra fields. I retained the registrar's review timeout for individual bodies.
+- Required all 780 direct names to be found by an objects-only scan. I re-expanded the two approved producers after dynamically resetting their macro bookkeeping. I checked exact body and expected values for 21 + 2 registrations.
+- For the other two names I disabled general reader evaluation, installed a local reader for exactly the argument-free GENSYM expression, and verified a unique fresh uninterned symbol at the same position. I compared the rest of each body and all expected values exactly.
+
+### Why
+
+Replaying generated definitions alone could repeat a source-selection mistake. The live registry and the source proof must agree independently. Comparing a printed representation of a generated symbol would make an accident of the serial counter part of the contract.
+
+### What worked
+
+With the same two links as step 1, `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-reference` in tmux [passed](../sources/30-reference.txt) on tree f9bcecef55c0b28c, job f5b020-j2. The summary was `REFERENCE 805 MISSES 0`. This is reference evidence only.
+
+### What didn't work
+
+The registration-only approach in step 1 cannot supply comparison packets. The first complete source proof and reference request succeeded without exceptions. Inspecting a long inventory header via `sed -n '1,60p' .../inventory.tsv | head -1` closed the producer early with `sed: couldn't flush stdout: Broken pipe`.
+
+### What I learned
+
+Every active identity returns a packet accepted by the existing encoder. Comparisons of class identity, mutations and generated names are already performed inside the tests. No portable replacement for implementation-specific object printing is needed.
+
+### What was tricky to build
+
+I kept the original CL-004 diagnostic role of the raw form and reused its explicit archive approval boundaries. A separate source proof is limited to this chapter, checks the independent pending list, and completes before observation. No Lisp object is shipped to the VM for execution.
+
+### What warrants a second pair of eyes
+
+Review the binding of the producer bookkeeping, the dispatch reader, and the distinction between the CLOS generator source file and the test registration sites.
+
+### What should be done in the future
+
+Execute the pinned registry and complete object loader through the VM. Confirm the VM's archive expectations as well as actual observations. Report setup and execution errors separately.
+
+### Code review instructions
+
+Compare the source registration proof against the object loader and archived DEFCLASS-AUX. Then trace the added fields to the exact packet comparison in the JavaScript driver.
+
+### Technical details
+
+Reviewed manifest SHA-256 318d1d49b6ea6532e7651cbae26a4456fe47a6827551469408736ba500b9b7d5. The comparison has no exception set. Both pending status and insertion order are checked.

@@ -10,6 +10,7 @@ const coverage = 'ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-ag
 export default (g: GateConfig) => {
   for (const [mode, what] of [
     ['object-catalog', 'Register object cases and inspect syntax without executing test bodies'],
+    ['object-reference', 'Prove each source and run the complete object chapter against SBCL'],
   ]) {
     const name = 'cl/' + mode
     g.suite({

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { registry } from '../../../14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs'
 
 const args = process.argv.slice(2)
@@ -24,5 +27,41 @@ if (mode === 'object-catalog') {
   }
   assert.deepEqual(seen, new Set(objects.keys()))
   console.log('INVENTORY', JSON.stringify(origins))
+  process.exit(0)
+}
+
+const here = name => fileURLToPath(new URL(name, import.meta.url))
+const reviewed = readFileSync(here('31-approved.txt'), 'utf8')
+assert.equal(createHash('sha256').update(reviewed).digest('hex'), '318d1d49b6ea6532e7651cbae26a4456fe47a6827551469408736ba500b9b7d5')
+const names = reviewed.trimEnd().split('\n')
+assert.deepEqual(names, [...objects.keys()])
+const { rows } = read(new Set(), { driver: here('31-reference.lisp'), mode: 'review', timeout })
+const entries = []
+const unavailable = []
+for (const [id, file, raw, printed, , unused, site, archive, observed] of rows) {
+  assert.equal(unused, '')
+  if (!objects.has(id)) {
+    assert.equal(site, undefined)
+    continue
+  }
+  const record = objects.get(id)
+  assert.equal(!!raw, record.origin === 'original', id)
+  assert(site, id)
+  if (raw) assert(file === record.file && site === file, id)
+  const expected = archive ? archive.split(' ') : []
+  const [status, ...actual] = observed.split(' ')
+  if (status === 'checked') {
+    assert.deepEqual(actual, expected, id)
+    console.log(['SBCL', id, site, JSON.stringify(expected)].join('\t'))
+  } else {
+    unavailable.push(id)
+    console.log(['UNAVAILABLE', id, site, JSON.stringify(expected), JSON.stringify(observed)].join('\t'))
+  }
+  entries.push({ id, site, printed, expected })
+}
+assert.deepEqual(entries.map(x => x.id), names)
+console.log('REFERENCE', entries.length - unavailable.length, 'MISSES', unavailable.length)
+if (mode === 'object-reference') {
+  assert.deepEqual(unavailable, [])
   process.exit(0)
 }

@@ -113,7 +113,13 @@ export function subset(w: World, left: Type, right: Type,
       return decide(is(b, w.cl('NUMBER')));
     }
     if (a.kind === 'complex') {
-      if (b.kind === 'complex') return prove(a.part, b.part);
+      if (b.kind === 'complex') {
+        // A part outside the requested type need not occur in a complex.
+        // E.g. (OR (EQL 0) SINGLE-FLOAT) adds no nonzero imaginary rational.
+        // Numeric bands remove such zeros during normalization.
+        const answer = prove(a.part, b.part);
+        return answer === 'no' ? negative() : answer;
+      }
       return is(b, w.cl('NUMBER')) ? 'yes' : negative();
     }
     if (a.kind === 'array') {

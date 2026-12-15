@@ -25,7 +25,8 @@ const mandatory = [
   'stream', 'string-stream', 'stream-error', 'reader-error', 'parse-error', 'cell-error', 'unbound-variable',
 ];
 const restricted = ['(member 0 1)', '(eql 1)', '(not integer)', '(or fixnum bignum)', '(and symbol cons)',
-  '(and bit character)', '(and atom (not string))', '(or symbol number)', '(cons (member 1) *)'];
+  '(and bit character)', '(and atom (not string))', '(or symbol number)', '(cons (member 1) *)',
+  '(complex (or (eql 0) single-float))', '(complex (member 0))'];
 const opaque = ['(satisfies trap)', '(and (satisfies trap) integer)', '(cons (satisfies trap) *)',
   '(or (satisfies trap) integer)', '(function (fixnum) character)', '(values fixnum)'];
 const values = [
@@ -39,6 +40,7 @@ const values = [
   "(make-condition 'reader-error)", "(make-condition 'simple-type-error)", "(make-condition 'style-warning)",
   "(make-condition 'division-by-zero)", "(make-condition 'unbound-variable)", "(make-string-output-stream)",
   "#'car", "(lambda (x) x)", "(find-restart 'again)",
+  '*package*', '(copy-readtable)', '(make-hash-table)',
 ];
 const session = new Session(new World(new Heap({ verify: true })));
 try {

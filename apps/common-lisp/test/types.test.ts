@@ -28,6 +28,7 @@ test('DEFTYPE optional and keyword defaults, nested destructuring, phases and fr
     target.load(file);
     target.world.heap.collect();
     assert.deepEqual(run(target, '(inspect-types)'), ['T', 'T', 'NIL', 'T', 'T', 'T']);
+    assert.deepEqual(run(target, "(documentation 'between 'type)"), ['"Interval."']);
     assert.deepEqual(run(target, `(deftype digit-type () 'keyword)
       (values (typep 4 'digit-type) (typep :x 'digit-type) (boundp '*during*))`), ['NIL', 'T', 'NIL']);
   } finally { target.close(); }
@@ -137,6 +138,7 @@ test('array shapes, cons products, nominal conditions and opaque predicates have
     for (const [a, b] of [
       ['integer', '(satisfies effect)'], ['(satisfies effect)', 'integer'],
       ['(eql 2)', '(satisfies effect)'], ['(cons (satisfies effect) t)', 'atom'],
+      ['(complex (or (eql 0) single-float))', '(complex single-float)'],
       ['(function (integer) integer)', 'function'], ['(values integer)', '(values symbol)'],
     ]) assert.deepEqual(run(s, "(subtypep '" + a + " '" + b + ")"), ['NIL', 'NIL'], a);
     assert.deepEqual(run(s, `(values *calls* (typep 3 '(satisfies effect)) *calls*
@@ -208,7 +210,8 @@ test('TYPE-OF returns a recognizable type for every visible representation inclu
           (every (lambda (x) (typep x (type-of x)))
             (list nil t 'word :key 0 -1 4611686018427387904 -4/3 1d0 -0f0 #c(1 2) #c(0f0 1f0)
                '(1 . 2) #\\a #\\🌎 #*01 "string" #(1) #0A1 v (make-array 0 :element-type nil)
-               (make-condition 'warning) (find-restart 'retry) (make-string-output-stream) #'car)))))`),
+               (make-condition 'warning) (find-restart 'retry) (make-string-output-stream) #'car
+               *package* (copy-readtable) (make-hash-table))))))`),
     ['(ARRAY BIT (4))', '(SIMPLE-ARRAY CHARACTER (2))', '(SIMPLE-ARRAY T NIL)', '(SIMPLE-ARRAY T (1 3))',
       'T', 'T', 'NIL', 'T']);
   } finally { s.close(); }

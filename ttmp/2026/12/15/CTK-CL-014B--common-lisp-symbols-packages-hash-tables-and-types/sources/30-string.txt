@@ -1,0 +1,62 @@
+#gate node_modules ready
+#gate cl/types: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/30-types.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9d28c5-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:26:15.035Z
+#gate enforced: 373 of the tree's 7841 files (its declared inputs), traced
+{"form":"(values (typep 0 'window) (typep -1 '(window 0)) (typep '* 'check-key) (typep nil '(check-key :k nil)))","reference":"(T NIL T T)","actual":"(T NIL T T)","exactBoundary":false}
+{"form":"(subtypep 'narrow '(integer (2) (6)))","reference":"(T T)","actual":"(T T)","exactBoundary":false}
+{"form":"(subtypep '(window 2 5) '(window 3 5))","reference":"(NIL T)","actual":"(NIL T)","exactBoundary":false}
+{"form":"(subtypep '(cons narrow string) '(cons integer vector))","reference":"(T T)","actual":"(T T)","exactBoundary":false}
+{"form":"(subtypep '(array bit (2 *)) '(array * 2))","reference":"(T T)","actual":"(T T)","exactBoundary":false}
+{"form":"(subtypep '(array bit (2 *)) '(array t 2))","reference":"(NIL T)","actual":"(NIL T)","exactBoundary":false}
+{"form":"(subtypep 'integer '(satisfies oddp))","reference":"(NIL NIL)","actual":"(NIL NIL)","exactBoundary":false}
+{"form":"(subtypep '(integer 1 1) 'bit)","reference":"(T T)","actual":"(T T)","exactBoundary":false}
+{"form":"(typecase 3 (narrow (values :small 2)) (otherwise :outside))","reference":"(:SMALL 2)","actual":"(:SMALL 2)","exactBoundary":false}
+{"form":"(subtypep '(complex integer) '(complex rational))","reference":"(T T)","actual":"(T T)","exactBoundary":false}
+{"form":"(values (upgraded-complex-part-type 'integer) (upgraded-complex-part-type 'bit))","reference":"(INTEGER BIT)","actual":"(INTEGER BIT)","exactBoundary":false}
+{"form":"(values (typep #c(1/2 1) '(complex integer)) (typep #c(5 1) '(complex bit)))","reference":"(NIL NIL)","actual":"(NIL NIL)","exactBoundary":false}
+{"form":"(values (typep 1/10 '(real (0.1d0) *)) (typep 0.1d0 '(real (1/10) *)))","reference":"(NIL NIL)","actual":"(NIL T)","exactBoundary":true}
+{"mandatory":10404,"pairs":13689,"witnesses":51,"chains":16235,"yes":1681,"no":10324,"unknown":1684}
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (171.981758ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (472.110626ms)
+✔ SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints (144.964647ms)
+✔ exact real bounds honor representable float neighbors and canonical rational complexes (7.177173ms)
+✖ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (215.17789ms)
+✔ DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments (428.585305ms)
+✔ STRING is a union when discriminating and creates CHARACTER storage when constructing (177.969997ms)
+✔ TYPE-OF returns a recognizable type for every visible representation including rank and capacity (205.685404ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2390.296785
+
+✖ failing tests:
+
+test at apps/common-lisp/test/types.test.ts:117:1
+✖ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (215.17789ms)
+  AssertionError [ERR_ASSERTION]: simple-string
+  + actual - expected
+
+    [
+  +   'NIL',
+      'T',
+  -   'T'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/9d28c5-j3/enforce/apps/common-lisp/test/types.test.ts:136:15)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [Array],
+    expected: [Array],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

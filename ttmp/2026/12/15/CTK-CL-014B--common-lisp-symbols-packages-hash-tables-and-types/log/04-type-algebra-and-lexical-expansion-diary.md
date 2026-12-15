@@ -144,3 +144,58 @@ Start with `types.ts::parse`, `type-proof.ts::subset` and `type-ranges.ts::range
 ### Technical details
 
 The type classification is private to the world. A scoped query may allocate normalized host nodes and root Lisp expansion forms. No normalized node outlives the query. See [TYPE-OF](https://www.lispworks.com/documentation/HyperSpec/Body/f_tp_of.htm), [UPGRADED-ARRAY-ELEMENT-TYPE](https://www.lispworks.com/documentation/HyperSpec/Body/f_upgr_1.htm), [UPGRADED-COMPLEX-PART-TYPE](https://www.lispworks.com/documentation/HyperSpec/Body/f_upgrad.htm) and [COERCE](https://www.lispworks.com/documentation/HyperSpec/Body/f_coerce.htm).
+
+## Step 3 — Discriminate string families and exercise the subtype relation
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Check the relation across constructor combinations and investigate contradictions from independent ANSI tests.
+
+**Inferred user intent** Make the representation choice explicit, compare with the external suite and correct every affected consumer.
+
+**Commit (code)** `130c722` added representation-aware normalization and proof. `5a597c1` separated recognition of string families from construction and added tests for type-of and compiled closures.
+
+### What I did
+
+- Added `scripts/30-matrix.mjs`, executed from `scripts/30-types.mjs`. It builds a table for 102 mandatory and 15 restricted types, checks every mandatory pair for a definite answer, looks for counterexamples to positive answers among 51 live objects and composes every pair of positive edges. A SATISFIES predicate signals an error if the proof attempts to execute it.
+- Investigated the coordinator's first differential run in `sources/40-first-summary.txt`. The types-and-classes partition had 415 matches, 15 disagreements and one missing binding. Nine failures used the unavailable TAC-3 class fixture. The six STRING and SIMPLE-STRING discrepancies were real.
+- Updated `arrays.ts` and the type service to share `stringElements` and `isStringElement`. Array types carry a set of possible storage classes. Construction uses the first class. The parent and other agent are coordinating string I/O, equality and hashing.
+- Added direct tests for type-of round trips, physical capacity, strings of element type NIL and implicit compiled function identity.
+
+### Why
+
+A rank-one NIL array has an element type that is a subtype of CHARACTER. It is a string under discrimination. The operation creating a STRING uses CHARACTER storage. BASE-STRING specifically names VECTOR of BASE-CHAR and this implementation identifies BASE-CHAR with CHARACTER. A NIL vector therefore belongs to STRING without belonging to BASE-STRING. BIT-VECTOR still requires BIT storage.
+
+### What worked
+
+Ran `npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/types,typecheck/apps/common-lisp` in tmux with the ticket's 66 link. The initial matrix passed on `5c7889c50fbd7111`. The corrected string run passed on `326cacaa2866ca2e`, job `865871-j3`, including typecheck and all eight focused application tests. Of 13,689 pairs, 1,681 yielded yes, 10,324 no, and 1,684 unknown. All 10,404 mandatory pairs were definite. The 16,235 composed positive chains had no definite negative endpoint. The arithmetic discrepancy from Step 1 was unchanged.
+
+### What didn't work
+
+The same command on `42eaf331cfb7ccf0`, job `9d28c5-j3`, failed with `AssertionError [ERR_ASSERTION]: simple-string`. The previous test expected `[ 'T', 'T' ]` for `(subtypep 'simple-string '(simple-array character 1))`. The revised answer `[ 'NIL', 'T' ]` reflects the NIL vector counterexample. I updated this expectation and tested both directions and explicit lengths. See `sources/30-string.txt` and `sources/30-string-fixed.txt`.
+
+### What I learned
+
+Three checks serve different purposes. A transitive closure check can detect inconsistent negative decisions. A membership witness can disprove a positive answer. The ANSI differential can reveal an incorrect rule shared by both membership and proof.
+
+### What was tricky to build
+
+The representation must retain the difference between an absent constraint, a singleton storage class, and a family of admissible storage classes. Reusing the same selection order for allocation keeps string results writable. It also preserves the information needed by SUBTYPEP and TYPEP.
+
+### What warrants a second pair of eyes
+
+Review predicate agreement on NIL vectors with a nonzero declared length and zero active elements. There is no valid element of type NIL. Classification must avoid reading any element.
+
+### What should be done in the future
+
+Rerun the integrated upstream partition after sibling changes. Track TAC-3 in the CLOS milestone.
+
+### Code review instructions
+
+Compare `sources/30-matrix.txt` and `sources/30-string-fixed.txt`. Trace `Types.arraySpec`, `arraySubset` and `sequences.ts::resultKind`. Link `gate/66-types.ts` before the command above and unlink `66-types.local.ts` after the verdict.
+
+### Technical details
+
+[STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_string.htm) and [SIMPLE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_smp_st.htm) distinguish construction and discrimination. [BASE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_s.htm) and [BIT-VECTOR](https://www.lispworks.com/documentation/HyperSpec/Body/t_bt_vec.htm) refer to specific array element types. The [BASE-CHAR](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_c.htm) choice remains unchanged.

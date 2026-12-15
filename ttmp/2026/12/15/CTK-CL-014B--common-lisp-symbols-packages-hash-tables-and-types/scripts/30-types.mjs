@@ -41,3 +41,4 @@ try {
     assert.equal(actual, exactBoundary ? '(NIL T)' : reference[i]);
   }
 } finally { session.close(); }
+await import('./30-matrix.mjs');

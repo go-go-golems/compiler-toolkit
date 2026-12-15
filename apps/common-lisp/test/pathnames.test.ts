@@ -1,3 +1,4 @@
+import { fromCore } from '../src/world/bytecode.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { equal } from '../src/world/equality.ts';
@@ -24,13 +25,13 @@ test('preserve component identity, exact versions and sharing across compiled wo
     assert.equal(equal(w, 'EQUAL', a, b), false);
     assert.equal(equal(w, 'EQUALP', a, parsePathname(w, '/path/File.ext')), false);
     const pair = keep(h.cons(x, x)), builder = new UnitBuilder(w, 'paths.lisp');
-    for (const value of [pair, b]) builder.add({ bindings: [], lambdas: [{
+    for (const value of [pair, b]) builder.add(fromCore({ bindings: [], lambdas: [{
       params: { required: [], optional: [], aux: [], allowOtherKeys: false }, captures: [],
       body: { tag: 'literal', value, context: 'all', span: { file: 'paths.lisp', start: 0, end: 1 } },
-    }] });
+    }] }));
     const target = new World(new Heap({ stress: true, verify: true })), th = target.heap;
-    builder.finish().instantiate(target, core => {
-      const body = core.lambdas[0].body;
+    builder.finish().instantiate(target, graph => {
+      const body = graph.get('core').lambdas[0].body;
       assert(body.tag === 'literal');
       const root = body.value;
       th.collect();

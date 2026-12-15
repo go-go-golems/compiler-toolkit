@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { arrayInfo, makeArray, rowMajorRef, rowMajorSet, setFillPointer } from '../src/world/arrays.ts';
-import { compileBytecode } from '../src/world/bytecode.ts';
-import type { CoreProgram } from '../src/world/core.ts';
+import { fromCore, verifyBytecode } from '../src/world/bytecode.ts';
+import type { FormGraph } from '../src/world/backend.ts';
 import { Heap } from '../src/world/heap.ts';
 import type { Word } from '../src/world/heap.ts';
 import { reader } from '../src/world/reader.ts';
@@ -12,15 +12,15 @@ import { World } from '../src/world/world.ts';
 
 const stress = () => new World(new Heap({ stress: true, verify: true }));
 
-function literal(value: Word): CoreProgram {
-  return { bindings: [], lambdas: [{
+function literal(value: Word) {
+  return fromCore({ bindings: [], lambdas: [{
     params: { required: [], optional: [], aux: [], allowOtherKeys: false }, captures: [],
     body: { tag: 'literal', value, context: 'all', span: { file: 'unit.lisp', start: 0, end: 1 } },
-  }] };
+  }] });
 }
 
-function value(core: CoreProgram): Word {
-  const body = core.lambdas[0].body;
+function value(graph: FormGraph): Word {
+  const body = graph.get('core').lambdas[0].body;
   assert(body.tag === 'literal');
   return body.value;
 }
@@ -33,9 +33,9 @@ test('a file snapshots aliases and cycles across units, with independent mutable
     const pair = keep(h.cons(text, source.nil));
     const v = h.allocate('vector', [pair, pair, bits, text, source.nil, source.t, 0n, h.character('🦉')]);
     h.set(pair, 1, v);
-    const core = literal(v);
-    builder.add(core);
-    core.lambdas.length = 0;
+    const graph = literal(v);
+    builder.add(graph);
+    graph.get('core').lambdas.length = 0;
     h.set(text, 0, h.character('x')).set(v, 0, source.nil);
     builder.add(literal(pair));
   });
@@ -50,9 +50,9 @@ test('a file snapshots aliases and cycles across units, with independent mutable
   for (const target of [first, first, stress()]) {
     const th = target.heap;
     const roots: Word[] = [];
-    file.instantiate(target, core => {
+    file.instantiate(target, graph => {
       th.collect();
-      const root = value(core);
+      const root = value(graph);
       if (!roots.length) {
         assert(!handles.has(root));
         handles.add(root);
@@ -69,7 +69,7 @@ test('a file snapshots aliases and cycles across units, with independent mutable
         assert.equal(root, th.get(roots[0], 0));
         assert.equal(th.text(th.get(root, 0)), '🦉🦉');
       }
-      core.lambdas.length = 0;
+      graph.get('core').lambdas.length = 0;
       roots.push(root);
     });
     assert.equal(roots.length, 2);
@@ -92,8 +92,8 @@ test('late package creation, fresh symbols and canonical SETF names link per ins
   assert.equal(target.heap.collect().objects, 0);
   for (let load = 0; load < 2; load++) {
     let fresh: Word | undefined;
-    file.instantiate(target, core => {
-      const root = value(core);
+    file.instantiate(target, graph => {
+      const root = value(graph);
       if (fresh === undefined) {
         fresh = root;
         names.push(fresh);
@@ -135,8 +135,8 @@ test('numeric components retain aliases across units even when a bignum precedes
   assert.equal(h.collect().objects, 0);
   const target = stress(), th = target.heap;
   let numerator: Word | undefined;
-  builder.finish().instantiate(target, core => {
-    const root = value(core);
+  builder.finish().instantiate(target, graph => {
+    const root = value(graph);
     if (numerator === undefined) { numerator = root; return; }
     const [exact, ratio, den, floating, single, wide] = Array.from({ length: 6 }, (_, i) => th.get(root, i));
     assert.equal(th.get(exact, 0), ratio);
@@ -170,12 +170,13 @@ test('relocated Core agrees with fresh resolution, including lexical IDs and glo
     "(catch 'key (unwind-protect (throw 'key (values :a :b)) (setq *g* nil)))",
     "(multiple-value-bind (a b) (values 1 2) (multiple-value-prog1 (multiple-value-call #'list (values a b)) a))",
   ];
-  for (const form of forms) builder.add(parse(source, form));
+  for (const form of forms) builder.add(fromCore(parse(source, form)));
   const target = stress();
   let index = 0;
-  builder.finish().instantiate(target, core => {
-    assert.deepEqual(core, parse(target, forms[index++]));
-    compileBytecode(core);
+  builder.finish().instantiate(target, graph => {
+    assert.deepEqual(graph.get('core'), parse(target, forms[index++]));
+    verifyBytecode(graph.get('bytecode'));
+    assert.equal(graph.runs('bytecode'), 0);
   });
   assert.equal(index, forms.length);
 });
@@ -190,14 +191,14 @@ test('interrupted loads release pending shells, completed graphs and callback ro
   assert.equal(small.heap.collect().objects, 0);
 
   const target = stress();
-  assert.throws(() => file.instantiate(target, core => {
+  assert.throws(() => file.instantiate(target, graph => {
     target.heap.collect();
-    assert.equal(target.heap.text(target.heap.get(value(core), 0)), 'x');
+    assert.equal(target.heap.text(target.heap.get(value(graph), 0)), 'x');
     throw Error('interrupted visit');
   }), /interrupted visit/);
   assert.equal(target.heap.collect().objects, 0);
   const keep: ReturnType<World['retain']>[] = [];
-  file.instantiate(target, core => { keep.push(target.retain(value(core))); });
+  file.instantiate(target, graph => { keep.push(target.retain(value(graph))); });
   assert.equal(target.heap.collect().objects, 2);
   assert.equal(target.heap.text(target.heap.get(keep[0].get(), 0)), 'x');
   keep[0].release();
@@ -207,7 +208,7 @@ test('interrupted loads release pending shells, completed graphs and callback ro
 test('the file boundary rejects stale analysis and machine-local objects', () => {
   const source = stress();
   const invalid = literal(source.nil);
-  invalid.lambdas[0].captures = [0];
+  invalid.get('core').lambdas[0].captures = [0];
   assert.throws(() => new UnitBuilder(source, 'stale').add(invalid), /stale capture plan/);
   const closure = source.heap.allocate('closure', [0n]);
   const graph = source.heap.allocate('vector', [closure]);
@@ -224,10 +225,10 @@ test('a list with one cons per unsigned 16-bit value loads without recursive des
   assert.equal(source.heap.collect().objects, 0);
   const file = builder.finish();
   assert.equal(file.describe().literals, 2 * count + 1); // conses, distinct fixnums, NIL
-  file.instantiate(target, core => {
+  file.instantiate(target, graph => {
     const h = target.heap;
     assert.equal(h.collect().objects, count);
-    let cursor = value(core);
+    let cursor = value(graph);
     for (let i = 0; i < count; i++) {
       assert.equal(h.integerValue(h.get(cursor, 0)), BigInt(i));
       cursor = h.get(cursor, 1);
@@ -249,9 +250,9 @@ test('linking diagnoses inherited or imported collisions until the target establ
       /symbol home mismatch for COMMON-LISP-USER::CAR/);
     if (relation === 'imported') target.current.unintern(target.cl('CAR'));
     target.current.shadow('CAR');
-    file.instantiate(target, core => {
-      assert.equal(value(core), target.intern('CAR'));
-      assert.notEqual(value(core), target.cl('CAR'));
+    file.instantiate(target, graph => {
+      assert.equal(value(graph), target.intern('CAR'));
+      assert.notEqual(value(graph), target.cl('CAR'));
     });
   }
 });
@@ -277,9 +278,9 @@ test('array literal shells preserve displacement identity and inactive cycles ac
   try {
     for (const destination of [target, target, stress()]) {
       const heap = destination.heap, loaded: Word[] = [];
-      file.instantiate(destination, core => {
+      file.instantiate(destination, graph => {
         heap.collect();
-        const word = value(core);
+        const word = value(graph);
         assert(!retained.has(word));
         if (destination === target) retained.add(word);
         loaded.push(word);
@@ -299,4 +300,23 @@ test('array literal shells preserve displacement identity and inactive cycles ac
     }
   } finally { detach(); }
   assert.equal(th.collect().objects, 0);
+});
+
+test('the linked code and Core use one literal graph and fresh mutable templates per load', () => {
+  const first = stress(), builder = new UnitBuilder(first, 'linked.lisp');
+  builder.add(literal(first.heap.string('portable')));
+  const file = builder.finish();
+  first.heap.collect();
+  const w = stress();
+  for (let i = 0; i < 2; i++) file.instantiate(w, graph => {
+    const program = graph.get('bytecode');
+    const string = value(graph);
+    assert.equal(w.heap.text(string), 'portable');
+    assert.equal(program.literals[0], string);
+    assert(program.functions[0].instructions.length);
+    program.literals.length = 0;
+    program.functions[0].instructions.length = 0;
+    graph.get('core').lambdas.length = 0;
+    w.heap.set(string, 0, w.heap.character('x'));
+  });
 });

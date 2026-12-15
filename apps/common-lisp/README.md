@@ -50,7 +50,28 @@ contains them. Use `session.describe()` for code and arena counters.
 - [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
 - The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The live machine supports [integer operations](src/world/integers.ts), [real arithmetic](src/world/real.ts) and [complex arithmetic](src/world/complex.ts). General CLOS dispatch and system loading remain open.
-- The [execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+- The [current registry matrix](../../ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/40-coverage.tsv) accounts for 13,999 distinct registered cases with matching archive, SBCL and VM observations. The [coverage notes](test/ANSI.md) describe the selection and remaining gaps.
+- The [initial execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+
+## The standard library
+
+A [manifest](lib/manifest.json) orders the Lisp sources. A private compiler session prepares each file once per process. Every public session links the compiled units into its own world before the first call. Changes to a function cell or a quoted object are local to that world. Use `session.describe().library` to see each module's dependencies, public names, source digest and unit counts. After editing the Lisp files run `npm run -s embed-library -w apps/common-lisp` from the repository root. [The source test](test/library.test.ts) checks that the embedded copy matches.
+
+```lisp
+(defstruct sample name (count 0 :type integer))
+(defun busy (samples)
+  (loop for s in samples
+        when (plusp (sample-count s))
+          collect (sample-name s)))
+(busy (list (make-sample :name 'x)
+            (make-sample :name 'y :count 3)))
+; (Y)
+```
+
+- [List operations](lib/lists.lisp) and [tree traversal](lib/trees.lisp) are ordinary Lisp definitions. The latter use explicit traversal state for deep trees. [Place operations](src/world/places.ts) preserve multiple values and evaluate address forms once.
+- [LOOP](src/world/loop.ts) parses clauses, plans iteration groups and emits ordinary control forms. The [plan](src/world/loop-plan.ts) distinguishes parallel stepping from sequential clauses. [Tests](test/loop.test.ts) exercise order and early exits.
+- [Structures](src/world/structures.ts) support nominal records, typed list and vector representations, inclusion, constructors, accessors and copying. [Definition expansion](src/world/structure-macros.ts) installs ordinary function bindings. The reader accepts `#S` with a known constructor. A compiled record checks its layout at load time.
+- [Compiler operations](src/world/compiler-symbols.ts) include `(compile nil '(lambda (n) (1+ n)))` and named definitions. `COMPILE` preserves live literals. `FUNCTION-LAMBDA-EXPRESSION` returns NIL for released source, a closure indicator and a debugging name when available. Use `DOCUMENTATION` on a function object to examine an old definition after rebinding the name.
 
 ## Evaluating numbers
 
@@ -224,7 +245,7 @@ additional evidence.
 ## Macros and in-memory file compilation
 
 Use a live session when the source can run macro functions. `Session.compile`
-processes top-level forms in order. It saves verified Core and a graph of
+processes top-level forms in order. It saves verified Core and bytecode with a shared graph of
 relocatable literals in a `CompiledFile`. Loading the same file into two new
 worlds creates independent objects and runs the load-time forms in each world.
 The reader must be able to resolve the packages it encounters. File compilation
@@ -253,6 +274,8 @@ try {
 - Follow [the example](examples/macro-counter.lisp) into [expansion](src/world/expand.ts), [destructuring](src/world/pattern.ts), [place expansion](src/world/places.ts), [top-level processing](src/world/session.ts) and [relocation](src/world/unit.ts).
 - `Session.observe(fn)` sees the operator, kind, before and after text, filename and source offsets for each accepted expansion. `Session.observe()` disables the observer. A graph description and `file.describe()` are passive.
 - `bytecodeCompiler(world, form)` is the lower-level graph for ordinary Core constructs and bootstrap syntax. It cannot call user-defined macros without the session's expansion environment. A backend can extend either graph. Its `FormStages` contract requires `core` and `bytecode`.
+- `file.instantiate(world, graph => …)` visits a fresh [stage graph](src/world/backend.ts) for each linked unit. Read `graph.get('core')` for the resolved program and `graph.get('bytecode')` for its relocated instructions. The visitor must return the actual result packet for an initializer. `Session.load` supplies that visitor and the appropriate dynamic bindings for ordinary use. Code that previously received a Core object directly must use the graph. If a tool changes Core, invalidate the supplied bytecode stage before reading it again.
+- `LOAD-TIME-VALUE` compiles its expression in an empty lexical environment. A compiled file computes the primary result once per site per load. A closure can reuse the resulting object across calls. A second load evaluates the site again.
 - `CompiledFile` is a trusted in-process artifact. The compiler process can release its session after construction. There is no on-disk interchange format yet. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
 
 ## Selecting a second backend

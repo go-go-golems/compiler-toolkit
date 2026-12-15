@@ -70,3 +70,15 @@ test('the machine that prepares a library can use earlier macros and then be dis
     assert.throws(() => prepareLibrary(target, [{ ...first, macros: ['LAST'] }]), /did not install macro LAST/);
   } finally { compiler.close(); target.close(); }
 });
+
+test('the introductory library example filters structures through LOOP', t => {
+  const session = new Session();
+  t.after(() => session.close());
+  assert.deepEqual(output(session)(session.evaluate(`(defstruct sample name (count 0 :type integer))
+(defun busy (samples)
+  (loop for s in samples
+        when (plusp (sample-count s))
+          collect (sample-name s)))
+(busy (list (make-sample :name 'x)
+            (make-sample :name 'y :count 3)))`)), ['(Y)']);
+});

@@ -1,14 +1,14 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
 import { structureStart } from './structures.ts';
 import { equal } from './equality.ts';
-import { verifyCore } from './analyze.ts';
-import type { CoreProgram } from './core.ts';
+import { fromCore } from './bytecode.ts';
+import type { FormGraph, FormStages } from './backend.ts';
 import type { FloatFormat, Word } from './heap.ts';
 import { components, isPathname, pathname, type Path } from './pathnames.ts';
 import type { World } from './world.ts';
 
 type Slot = number;
-type Unit = { program: CoreProgram; destination?: Slot };
+type Unit = { program: FormStages; destination?: Slot };
 type Literal =
   | { kind: 'load-time-value'; readOnly: boolean }
   | { kind: 'pathname'; value: Path }
@@ -24,10 +24,10 @@ type Literal =
   | { kind: 'setter'; accessor: Slot }
   | { kind: 'pair' | 'vector' | 'array'; fields: Slot[] };
 
-// Core is a tree of plain data. Every bigint leaf is a Lisp Word, including
+// Core and bytecode are trees of plain data. Every bigint leaf is a Lisp Word, including
 // global SET targets, names and lambda-list keywords. Binding IDs are numbers.
 // Inside a file, bigint leaves encode slot indices instead of live Words.
-export function relocate(core: CoreProgram, word: (value: bigint) => bigint): CoreProgram {
+function relocate(program: FormStages, word: (value: bigint) => bigint): FormStages {
   function copy(x: unknown): unknown {
     if (typeof x === 'bigint') return word(x);
     if (Array.isArray(x)) return x.map(copy);
@@ -38,7 +38,18 @@ export function relocate(core: CoreProgram, word: (value: bigint) => bigint): Co
     }
     return x;
   }
-  return copy(core) as CoreProgram;
+  return copy(program) as FormStages;
+}
+
+// Only these verified stages are portable. Resolving live words first
+// includes any literals introduced by lowering, such as implicit NIL.
+export function snapshot<N extends FormStages>(graph: FormGraph<N>): FormStages {
+  return { core: graph.get('core'), bytecode: graph.get('bytecode') };
+}
+
+export function link(program: FormStages, value: (slot: bigint) => Word): FormGraph {
+  const { core, bytecode } = relocate(program, value);
+  return fromCore(core).set('bytecode', bytecode);
 }
 
 export class UnitBuilder {
@@ -55,8 +66,8 @@ export class UnitBuilder {
 
   /** Snapshot while the caller still owns the source roots. The first encounter
    * of an object fixes its contents and identity for the entire file. */
-  add(core: CoreProgram, initializer?: { key: Word; readOnly: boolean }): void {
-    verifyCore(core);
+  add<N extends FormStages>(graph: FormGraph<N>, initializer?: { key: Word; readOnly: boolean }): void {
+    const program = snapshot(graph);
     const pending: Word[] = [];
     const ref = (word: Word): Slot => {
       const known = this.ids.get(word);
@@ -66,7 +77,7 @@ export class UnitBuilder {
       pending.push(word);
       return id;
     };
-    const unit = relocate(core, word => BigInt(ref(word)));
+    const unit = relocate(program, word => BigInt(ref(word)));
     // Reserve IDs before following edges. The loop includes newly queued children.
     for (const word of pending) {
       const slot = this.ids.get(word)!;
@@ -137,7 +148,7 @@ export class UnitBuilder {
 
 type Summary = { file: string; units: number; literals: number; initializers: number };
 
-/** Verified Core templates and a literal graph. No reader, heap or session is retained. */
+/** Verified Core and bytecode templates and a shared literal graph. No reader, heap or session is retained. */
 export class CompiledFile extends Documented<Summary> {
   readonly file: string;
   private readonly units: Unit[];
@@ -160,7 +171,7 @@ export class CompiledFile extends Documented<Summary> {
   /** Link just before each visit. An earlier unit can establish a package
    * required by a later one. An initializer needs the visitor's packet to
    * fill its slot. Retain any escaping values in the target world. */
-  instantiate(world: World, visit: (core: CoreProgram) => void | readonly Word[]): void {
+  instantiate(world: World, visit: (graph: FormGraph) => void | readonly Word[]): void {
     const h = world.heap;
     const loaded = new Map<Slot, Word>();
     const pending: { shell: Word; fields: Slot[]; offset: number }[] = [];
@@ -229,7 +240,7 @@ export class CompiledFile extends Documented<Summary> {
         if (destination !== undefined &&
             (this.literals[destination]?.kind !== 'load-time-value' || loaded.has(destination)))
           throw Error('invalid load-time result slot');
-        const core = relocate(program, slot => load(Number(slot)));
+        const graph = link(program, slot => load(Number(slot)));
         while (pending.length) {
           const { shell, fields, offset } = pending.pop()!;
           for (let i = 0; i < fields.length; i++) h.set(shell, i + offset, load(fields[i]));
@@ -237,8 +248,7 @@ export class CompiledFile extends Documented<Summary> {
         for (const { expected, actual } of specs)
           if (!equal(world, 'EQUAL', expected, actual)) throw Error('incompatible structure slot type');
         specs.length = 0;
-        verifyCore(core);
-        const packet = visit(core);
+        const packet = visit(graph);
         if (destination !== undefined) {
           if (!packet) throw Error('missing value packet for load-time initializer');
           loaded.set(destination, packet[0] ?? world.nil);

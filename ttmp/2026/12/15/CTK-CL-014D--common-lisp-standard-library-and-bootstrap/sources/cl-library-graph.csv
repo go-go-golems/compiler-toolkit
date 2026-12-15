@@ -1,0 +1,6 @@
+kind,samples,startup_ms,first_ms,inclusive_ms,startup_range_ms,peak_arena_words,allocations,collections,retained_words
+first session,1,125.090,8.611,133.702,125.090-125.090,4096,849,12,-
+kernel,4,3.706,0.214,3.992,2.813-5.350,2048,759,11,1559
+source,4,32.568,1.044,34.527,18.105-45.514,8192,2745,13,1964
+session,4,9.402,1.206,17.064,6.721-22.985,4096,849,12,1964
+session stress,1,299.640,39.492,339.132,299.640-299.640,2048,849,849,1964

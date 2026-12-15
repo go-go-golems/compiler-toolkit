@@ -10,7 +10,7 @@ import { installStreamMacros } from './stream-macros.ts';
 import { Paths, type FileSystem } from './files.ts';
 import { Reading } from './read.ts';
 import type { Backend } from './backend.ts';
-import { bytecodeCompiler, fromCore } from './bytecode.ts';
+import { bytecodeCompiler } from './bytecode.ts';
 import { declarations, Environment, situations } from './environment.ts';
 import { Expansion, MacroRuntime } from './expand.ts';
 import type { ExpansionEvent } from './expand.ts';
@@ -18,7 +18,7 @@ import type { Word } from './heap.ts';
 import { Machine } from './machine.ts';
 import type { Occurrence, Reader } from './reader.ts';
 import { Syntax } from './syntax.ts';
-import { relocate, UnitBuilder } from './unit.ts';
+import { link, snapshot, UnitBuilder } from './unit.ts';
 import type { CompiledFile } from './unit.ts';
 import { World } from './world.ts';
 import { describeLibrary, prepareLibrary } from './library.ts';
@@ -178,7 +178,7 @@ export class KernelSession extends Documented {
         const init = bytecodeCompiler(world, body, { env: new Environment(), expansion, initialize });
         if (!mode) return keep(machine.run(init, this.backend)[0] ?? nil);
         const key = syntax.fresh('LOAD-TIME-VALUE');
-        mode.builder.add(init.get('core'), { key, readOnly });
+        mode.builder.add(init, { key, readOnly });
         if (execute) {
           const value = keep(run(init)[0] ?? nil);
           (live ??= new Map()).set(key, value);
@@ -186,13 +186,13 @@ export class KernelSession extends Documented {
         return key;
       };
       const run = (graph: ReturnType<typeof bytecodeCompiler>): Word[] => {
-        const core = graph.get('core'); // resolution can populate live
+        graph.get('core'); // resolution can populate live
         if (!live) return machine.run(graph, this.backend);
         const values = live;
-        return machine.run(fromCore(relocate(core, key => values.get(key) ?? key)), this.backend);
+        return machine.run(link(snapshot(graph), key => values.get(key) ?? key), this.backend);
       };
       const graph = bytecodeCompiler(world, form, { env, expansion, examined: true, initialize });
-      if (mode) mode.builder.add(graph.get('core'));
+      if (mode) mode.builder.add(graph);
       return execute ? run(graph) : [];
     });
   }
@@ -219,8 +219,8 @@ export class KernelSession extends Documented {
   }
   load(file: CompiledFile): readonly Word[] {
     return this.submit(() => this.fileScope(() => {
-      file.instantiate(this.world, core => {
-        this.result = this.machine.run(fromCore(core), this.backend);
+      file.instantiate(this.world, graph => {
+        this.result = this.machine.run(graph, this.backend);
         return this.result;
       });
       return this.result.slice();

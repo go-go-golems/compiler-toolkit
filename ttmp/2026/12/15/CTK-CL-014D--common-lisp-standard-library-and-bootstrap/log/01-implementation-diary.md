@@ -397,3 +397,63 @@ bash ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scr
 node ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/41-select.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/b3d8e5-j2/log
 python3 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/42-evidence.py /home/manuel/.cache/ctk-gate/gated/local-jobs/bedd8a-j2/log /home/manuel/.cache/ctk-gate/gated/local-jobs/b0b4b4-j3/log
 ```
+
+## Step 7 — Relocate a verified stage graph once per load
+
+The archive work is `5d51c6c`. I then investigated the eager Core-only artifact. Reconstructing resolved syntax on each load and repeatedly lowering the same functions consumed a sizeable part of startup. The final artifact contains Core and bytecode over one literal slot namespace.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Probed `StageGraph.set` and `invalidate`. Gate confirmed that reading the supplied bytecode stage does not run its producer and that explicit invalidation causes one recomputation.
+- Measured the Core artifact in r7234, implemented and measured a preliminary pair of portable stages in r7236, then made `UnitBuilder.add` take a graph and `CompiledFile.instantiate` give its visitor a graph. The same `snapshot` and `link` functions now support the dual-phase case.
+- Updated the file, pathname and initializer callers, and made the library example from the README executable as a regression. Documented the changed callback contract and the available evidence.
+
+### Why
+
+The simplest option was to save just Core. That made every session repeat control verification and lowering. The next experiment retained both forms but passed separate positional arguments around. A supplied stage on the existing graph retains the tools for inspection and a single dependency model. It also lets compilation and immediate execution share the exact bytecode stage.
+
+### What worked
+
+- Gate confirmed the stage behavior in `bf85ed27c5a86647` and passed the linked pair in `c12b4cae9f26d52a`. The finished graph passed five local demands in `52b16c799571c964`.
+- Timed startup medians in ms went from 21.876 to 8.349 in the first pair experiment and to 9.402 after graph integration. Median times through the first result were 22.794, 15.757 and 17.064. Each case used 849 Lisp allocations and retained 1,964 Lisp arena words. Recompiling the sources every time on the last run retained the same words but used 2,745 allocations and took 34.527 ms through the first result.
+
+### What didn't work
+
+Elapsed timings have substantial variation. The control-only kernel also varied across requests. The state files report other cores executing tests during two measurements. The common timer and ordered packets permit a descriptive comparison only. The first public session still paid a one-off 125.090 ms and the two templates require more JavaScript storage than Core alone. The Lisp word count does not measure that host overhead.
+
+### What I learned
+
+The graph already has an operation for supplying a verified stage. It keeps its value until explicitly invalidated. The correct scope for a supplied bytecode stage is one linked graph per unit in one destination world.
+
+### What was tricky to build
+
+The bytecode compiler can introduce literal words. Lowering a Core that has already been encoded using slot numbers would mix the two domains. Both source stages must be observed in the live world before either is mapped into the file.
+
+### What warrants a second pair of eyes
+
+Verify that changing a visitor's instructions, Core body or mutable string cannot alter the template or a second load. Confirm that the numeric backend still reads the relocated Core. Clients replacing Core must invalidate the assigned bytecode to recompute it.
+
+### What should be done in the future
+
+CL-017 must validate serialized input before treating any saved stage as trusted. For the in-process boundary the compiler retains the artifacts privately and passes fresh copies to callers.
+
+### Code review instructions
+
+Review `unit.ts`, then `session.ts`. In `test/unit.test.ts` compare the linked binding references with a fresh resolution and inspect the explicit bytecode verification. See the new graph callback example in the README.
+
+### Technical details
+
+The temporary replay configuration supplied the 51-library link during the two overlapping checks.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-core; npm run -s gate -- unlink 94-startup-timing.local.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/load-time;
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/library,cl/startup,cl/load-time,cl/compiler-calls,typecheck/apps/common-lisp;
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-linked; npm run -s gate -- unlink 94-startup-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/library,cl/startup,cl/load-time,cl/compiler-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-graph; npm run -s gate -- unlink 94-startup-timing.local.ts
+```

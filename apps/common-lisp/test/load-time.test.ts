@@ -95,14 +95,14 @@ test('linking requires an initializer result packet and retains the target acros
   const h = s.world.heap;
   assert.throws(() => file.instantiate(s.world, () => {}), /missing value packet/);
   let stored: Word | undefined;
-  file.instantiate(s.world, core => {
+  file.instantiate(s.world, graph => {
     if (stored === undefined) {
       stored = h.string('held');
       return [stored];
     }
     h.collect();
     assert.ok(h.alive(stored));
-    const body = core.lambdas[0].body;
+    const body = graph.get('core').lambdas[0].body;
     assert.equal(body.tag, 'literal');
     assert.equal(body.value, stored);
   });

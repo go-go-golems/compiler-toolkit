@@ -43,6 +43,10 @@ definitions. Keep the reader open while using occurrences or compiler artifacts 
 to heap literals. A session holds its result until the next evaluation, compilation or load. Use
 `session.world.retain(word)` for values needed longer. Run trusted code only.
 
+`session.world.describe()` counts packages, symbol records and symbols without a home
+package. This last count includes imported symbols whose original home no longer
+contains them. Use `session.describe()` for code and arena counters.
+
 - [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
 - The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, general CLOS dispatch and system loading remain open.

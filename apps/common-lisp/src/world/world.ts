@@ -234,6 +234,12 @@ export class World extends Documented {
     heap.roots(function* () { for (const cell of live) yield cell.get(); });
     this.doc({ summary: 'One live Lisp namespace with independent value and function definitions.' });
   }
+  /** Count actual symbol records. The identifier counter includes retired names. */
+  describe() {
+    let withoutHome = 0;
+    for (const symbol of this.symbols.values()) if (!symbol.home) withoutHome++;
+    return { packages: this.canonical.size, symbols: this.symbols.size, withoutHome };
+  }
   packages() { return this.view; }
   package(name: string) { return this.aliases.get(name) ?? this.view.get(name); }
   makePackage(name: string, ...nicknames: string[]): LispPackage {

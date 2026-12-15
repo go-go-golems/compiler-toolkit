@@ -88,3 +88,53 @@ remarquee upload bundle ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-contr
 ```
 
 The final CL-013 ledger establishes 311 Common Lisp and 56 Workbench tests per mode on x64 as well as 1,666 reviewed test identities. All future comparisons must report the two original cohorts separately.
+
+## Step 2 — Measure fresh compilations and isolated cycles
+
+The design in `b33701b` predicted that code and symbol counters could disagree. I added a world description and measured named source programs in the normal and collection-before-allocation modes. The initial ledger reproduced both a metadata leak and an arena leak.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added `World.describe()` to report the number of package and symbol records and count records without a home package. The count measures actual map entries, independently of the global ID counter.
+- Implemented `scripts/01-owners.mjs` and `gate/88-owners.ts`. Each workload runs in a new world and repeats the same series after initialization. The ten different argument values cover the same number of inputs as the ten behavioral families in this experiment.
+- Preserved the raw `SERIES`, `RETAINED` and `GRAPH` observations from job `75cea8-j2` in `sources/before.txt`.
+
+### Why
+
+Direct execution, a declining compiler macro, compilation generating new names and temporary cyclic data have different lifetimes. A combined result would hide which path kept an owner alive.
+
+### What worked
+
+`npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners; npm run -s gate -- unlink 88-owners.local.ts` passed the behavior comparisons on `0369fcc003943410`. Both heap policies produced the same increments in both measured rounds. Retained syntax kept its shared symbols. The reader stayed open during graph inspection.
+
+### What didn't work
+
+The retention experiment failed the intended bounded-growth criterion. `restart` added 40 symbol records per round, `handler` added 30, and `load` added 20. `cycle` added ten records and ten heap objects per round. `property` added 40 records and 30 objects. The baseline reports rather than asserting zero growth, so Gate's exit result alone is insufficient evidence of a fix.
+
+### What I learned
+
+An ordinary call and a declining compiler macro showed zero growth. Even otherwise successful submissions retain the host record for each generated lexical temporary. A symbol whose cell refers to a list containing that same symbol is also a root under the old policy.
+
+### What was tricky to build
+
+Graph lifetime cannot be tested simply by dropping the reader. That would violate its public contract. The script keeps the reader open, forces collection, checks the generated binding names and repeats after explicit invalidation.
+
+### What warrants a second pair of eyes
+
+Check that a graph can still expose a name after collection and that a name reachable through a package edge survives removing its original home entry. Confirm the condition class table and the dynamic stack root every non-package name they own.
+
+### What should be done in the future
+
+Introduce conditional metadata reachability. Keep both the original input population and the negative findings. Turn the two stable rounds into exact assertions only once the representation supports them.
+
+### Code review instructions
+
+Inspect `World.describe`, `sources/before.txt` and `scripts/01-owners.mjs`. The first and second deltas are measured after resetting the session's borrowed result to a scalar and collecting.
+
+### Technical details
+
+The one code path is tested in two heap policies. Every workload retained three code pools for its setup definitions. `property` additionally accumulated 90 words per round. The output numbers exclude storage used by JavaScript strings and collection infrastructure.

@@ -29,6 +29,15 @@ test('bootstrap uses exact names, aliases and world-local identities', () => {
   assert.deepEqual(detached.present, []);
 });
 
+test('world descriptions count actual symbol records independently of the arena', () => {
+  const world = new World();
+  const before = world.describe();
+  const name = world.uninterned('TEMP');
+  assert.deepEqual(world.describe(), { ...before, symbols: before.symbols + 1, withoutHome: before.withoutHome + 1 });
+  world.current.import(name);
+  assert.deepEqual(world.describe(), { ...before, symbols: before.symbols + 1 });
+});
+
 test('late exports, shadow removal and direct use all check competing identities', () => {
   const w = new World(), a = w.makePackage('A'), b = w.makePackage('B');
   const x = a.intern('X'), y = b.intern('X'), client = w.makePackage('C').use(a).use(b);

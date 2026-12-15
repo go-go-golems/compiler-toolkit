@@ -1,0 +1,11 @@
+#gate node_modules ready
+#gate cl/format: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/30-format.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/90cbf5-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:56:25.962Z
+#gate enforced: 375 of the tree's 7928 files (its declared inputs), traced
+Unhandled SB-C::INPUT-ERROR-IN-LOAD in thread #<SB-THREAD:THREAD "main thread" RUNNING
+                                                 {1001348003}>:
+  READ error during LOAD:
+
+    no dispatch function defined for #\!
+
+      Stream: #<SB-SYS:FD-STREAM for "standard input" {1001344293}>

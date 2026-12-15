@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+// Compare scalar values. Printed string escaping differs between implementations.
+const setup = `(defun tag (s obj colon at &rest args)
+  (format s "[~A~A~A/~{~S~^ ~}]" obj colon at args))`;
+const programs = [
+  String.raw`(format nil "~8,'0D ~:@D ~:B ~@X ~16,5,'-,',,2:R" 12 1000000 127 255 255)`,
+  String.raw`(format nil "~R|~:R|~@R|~:@R" 201203 -1040 1994 49)`,
+  String.raw`(format nil "~{~A~^, ~}" '(a b c))`,
+  String.raw`(format nil "~:{~{~A~^:~}~:^ / ~}" '(((1 2)) ((3 4))))`,
+  String.raw`(format nil "~2@{~A~}~A ~:*~A ~0@*~A" 1 2 3)`,
+  String.raw`(format nil "~:@{~A~^ and ~A~:^; ~}" '(a b) '(c) '(d e))`,
+  String.raw`(format nil "~{~}" "~A~^!" '(1 2 3))`,
+  String.raw`(format nil "~? ~@?/~A" "~A~^ignored" '(a) "~A" 'b 'c)`,
+  String.raw`(format nil "~[no~;one~:;many~]/~:[no~;yes~] ~@[~A~]" 5 t 17)`,
+  String.raw`(format nil "~:(a-b ~A~) ~@(thIS is IT~) ~:@(åø~)" "hELLO")`,
+  String.raw`(format nil "~A ~A~:P, ~A berr~:@P. ~:A ~:S" 2 'test 1 nil nil)`,
+  String.raw`(format nil "~,'.,v,#,4:@/tag/" #\! 'item 'unused)`,
+  String.raw`(format nil "~v,v,v,vA ~5@A ~'🌍/cl-user::tag/" 8 3 1 #\. "ab" :c :d)`,
+  String.raw`(format nil "~:C ~@C ~C" #\Space #\X #\λ)`,
+  String.raw`(format nil "a~2&b~3%~2|~~")`,
+  String.raw`(format nil "a~7Tb~2,4@Tc")`,
+  String.raw`(format nil "~10<~A~;~A~> ~10:<~A~> ~10@<~A~>" 42 3 4 5)`,
+  String.raw`(format nil "~10,2,1,'.:@<a~;b~>")`,
+  String.raw`(format nil "~10<~A~;~A~;~^~A~>" 17 19)`,
+  String.raw`(format nil "~10,3F ~8,2@F ~6,2,0,'*F" 1.25d0 -13.5 12345.0)`,
+  String.raw`(format nil "~10,3,2E ~,3,2,2E ~,2,2,0E" 123.5 23.5 123.0)`,
+  String.raw`(format nil "~10,4G|~10,4G|~10,4G" 23.25 123456.0 0.12)`,
+  String.raw`(format nil "~2,4,10,'0:@$ ~@F" 73.5 0.0)`,
+  String.raw`(format nil "~F|~F|~F|~F|~F" 1 1/8 -0d0 0.1 1.2345d0)`,
+  String.raw`(let ((*print-pretty* t) (*print-right-margin* 8)) (format nil "~:<~@{~A~^ ~_~}~:>" '(aa bb cc)))`,
+  String.raw`(let ((*print-pretty* t) (*print-right-margin* 8)) (format nil "~:<~@{~A~^ ~:_~}~:>" '(aa bb cc)))`,
+  String.raw`(let ((*print-pretty* t) (*print-right-margin* 8)) (format nil "~<|~@;~A ~:@_~A~;!~:>" '(a b)))`,
+  String.raw`(with-output-to-string (s) (format s "~S" (funcall (formatter "~A ~A ") s 'first 'second 'third)))`,
+  String.raw`(write-to-string '#(1 2 3) :length 2 :base 2 :radix t)`,
+  String.raw`(write-to-string '((a (b)) c) :level 2 :case :downcase)`,
+  String.raw`(write-to-string '(abc 2 9 1/2) :base 16 :radix t)`,
+  String.raw`(write-to-string '(1/2 12 -3) :base 10 :radix t)`,
+];
+const results = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
+  encoding: 'utf8', input: setup + '\n' + programs.map(p =>
+    '(format t "~{~D~^ ~}~%" (map \'list #\'char-code ' + p + '))').join('\n'),
+}).trimEnd().split('\n').map(s => s ? s.split(' ').map(x => String.fromCodePoint(+x)).join('') : '');
+assert.equal(results.length, programs.length);
+for (const [i, form] of programs.entries()) console.log(JSON.stringify({ form, reference: results[i] }));

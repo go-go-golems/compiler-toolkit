@@ -1,0 +1,77 @@
+{
+    "registered": 21829,
+    "read": 21181,
+    "roundTrip": 21181,
+    "byOrigin": {
+        "original": {
+            "total": 17015,
+            "read": 16795
+        },
+        "generated-or-unlocated": {
+            "total": 4792,
+            "read": 4370
+        },
+        "unverified-literal": {
+            "total": 22,
+            "read": 16
+        }
+    },
+    "readerBlockers": {
+        "reader:backquote": {
+            "total": 564,
+            "read": 564
+        },
+        "reader:dispatch-or-function": {
+            "total": 3720,
+            "read": 3713
+        },
+        "reader:other": {
+            "total": 45,
+            "read": 45
+        },
+        "reader:dispatch": {
+            "total": 2194,
+            "read": 1589
+        },
+        "reader:package": {
+            "total": 74,
+            "read": 42
+        },
+        "reader:radix": {
+            "total": 28,
+            "read": 28
+        },
+        "reader:number-or-symbol": {
+            "total": 804,
+            "read": 800
+        }
+    },
+    "refused": {
+        "dispatch <": 231,
+        "package missing": 44,
+        "numeric dispatch A": 130,
+        "dispatch P": 243
+    },
+    "reasonsByOrigin": {
+        "unverified-literal": {
+            "dispatch <": 6
+        },
+        "original": {
+            "package missing": 6,
+            "numeric dispatch A": 130,
+            "dispatch P": 84
+        },
+        "generated-or-unlocated": {
+            "package missing": 38,
+            "dispatch P": 159,
+            "dispatch <": 225
+        }
+    },
+    "examples": {
+        "dispatch <": "CTYPECASE.13",
+        "package missing": "MAKE-LOAD-FORM-SAVINGS-SLOTS.11",
+        "numeric dispatch A": "AREF.1",
+        "dispatch P": "COUNT.ALLOW-OTHER-KEYS.2"
+    },
+    "maxDepth": 33
+}

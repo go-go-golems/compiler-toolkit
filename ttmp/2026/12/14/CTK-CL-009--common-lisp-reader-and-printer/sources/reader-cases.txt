@@ -1,0 +1,50 @@
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/reader.test.ts
+✔ successive reads resolve in the current package and retain separate UTF-16 occurrences (8.584971ms)
+✔ package separators survive escaping and external references check visibility (4.367068ms)
+✔ readtable callbacks are synchronous and copied syntax can be inspected without reading (4.688275ms)
+✔ feature selection consumes skipped forms without resolving symbols or leaking labels (3.529041ms)
+✔ quotation records synthetic head ranges and nested comma depth (5.490573ms)
+✔ radix, ratios, decimal points, exponent markers and complex components survive stress collection (5.963718ms)
+✔ circular pairs, vector padding, repeated strings and fresh symbols keep graph topology (2.126246ms)
+✔ labels end with the form, and malformed input cannot reserve unbounded vectors or stack (2.554411ms)
+✔ standard syntax preserves escaped names, package status, case, strings and Unicode characters (2.845991ms)
+✔ repeated identities in dotted tails and complex components survive readable output (2.398292ms)
+✔ a form can change syntax, skip typed literals or share a pending label across recursive callbacks (2.810239ms)
+✔ macro recursion reaches the documented boundary and implicit padding is cumulative (7.094473ms)
+✔ the graph scan needs labels only for repeated identities (3.322227ms)
+ℹ {"shape":"proper list","allPairs":4,"labels":0,"characters":9,"text":"(A B C D)"}
+ℹ {"shape":"shared tail","allPairs":5,"labels":1,"characters":20,"text":"((A . #1=(B C)) #1#)"}
+ℹ {"shape":"self loop","allPairs":1,"labels":1,"characters":12,"text":"#1=(A . #1#)"}
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 495.204914
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/reader.test.ts
+✔ successive reads resolve in the current package and retain separate UTF-16 occurrences (9.550362ms)
+✔ package separators survive escaping and external references check visibility (3.389702ms)
+✔ readtable callbacks are synchronous and copied syntax can be inspected without reading (8.967761ms)
+✔ feature selection consumes skipped forms without resolving symbols or leaking labels (2.017427ms)
+✔ quotation records synthetic head ranges and nested comma depth (2.662673ms)
+✔ radix, ratios, decimal points, exponent markers and complex components survive stress collection (6.421822ms)
+✔ circular pairs, vector padding, repeated strings and fresh symbols keep graph topology (2.940694ms)
+✔ labels end with the form, and malformed input cannot reserve unbounded vectors or stack (2.274159ms)
+✔ standard syntax preserves escaped names, package status, case, strings and Unicode characters (1.957357ms)
+✔ repeated identities in dotted tails and complex components survive readable output (2.597344ms)
+✔ a form can change syntax, skip typed literals or share a pending label across recursive callbacks (5.348091ms)
+✔ macro recursion reaches the documented boundary and implicit padding is cumulative (5.321177ms)
+✔ the graph scan needs labels only for repeated identities (4.950639ms)
+ℹ {"shape":"proper list","allPairs":4,"labels":0,"characters":9,"text":"(A B C D)"}
+ℹ {"shape":"shared tail","allPairs":5,"labels":1,"characters":20,"text":"((A . #1=(B C)) #1#)"}
+ℹ {"shape":"self loop","allPairs":1,"labels":1,"characters":12,"text":"#1=(A . #1#)"}
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 493.62914

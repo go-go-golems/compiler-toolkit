@@ -52,6 +52,8 @@ function rational(heap: Heap, radix: number, token: string): Word {
 
 type Label = { value?: Word; pending?: Word }
 const dot = Symbol('dotted tail')
+// The gate exercises the complete nesting budget, including recursive macro invocation.
+const nestingLimit = 256
 
 /** Cursor and temporary roots belong to a single input. Close it when stopping before EOF. */
 export class Reader extends Documented {
@@ -115,7 +117,7 @@ export class Reader extends Documented {
       const result = this.object()
       if (result === dot) throw Error('unexpected dot')
       if (!result) this.close()
-      else if (this.replacements.size) this.finishLabels(result)
+      else if (this.replacements.size) return this.finishLabels(result)
       return result
     } catch (error) {
       this.close()
@@ -145,7 +147,7 @@ export class Reader extends Documented {
 
   /** Stop at the current list delimiter even after a macro produces no object. */
   private object(list = false): Occurrence | typeof dot | undefined {
-    if (this.depth >= 256) throw Error('reader nesting limit exceeded')
+    if (this.depth >= nestingLimit) throw Error('reader nesting limit exceeded')
     this.depth++
     try {
       while (this.pos < this.text.length) {
@@ -301,6 +303,8 @@ export class Reader extends Documented {
     if (callback) return this.invoke(start, callback, c, n)
     const w = this.world, h = w.heap
     const result = (word: Word) => this.occurrence(start, word)
+    // Skipped pathnames, structures and arrays each own one following datum.
+    if (this.suppress && ['A', 'S', 'P'].includes(key)) { this.next(); return result(w.nil) }
     if (n !== undefined && !['(', '*', 'R', '=', '#'].includes(key)) throw Error('unexpected dispatch prefix')
     switch (key) {
       case '|': {
@@ -415,14 +419,12 @@ export class Reader extends Documented {
   private finishLabels(root: Occurrence) {
     const h = this.world.heap, seen = new Set<Word>(), pending: Word[] = []
     const resolve = (word: Word) => this.replacements.get(word) ?? word
-    const visit = (x: Occurrence) => {
-      const word = resolve(x.value)
-      if (word !== x.value) (x as { value: Word }).value = word
-      pending.push(word)
-      x.children.forEach(visit)
-      if (x.tail) visit(x.tail)
+    const visit = (x: Occurrence): Occurrence => {
+      const value = resolve(x.value)
+      pending.push(value)
+      return { ...x, value, children: x.children.map(visit), tail: x.tail && visit(x.tail) }
     }
-    visit(root)
+    const result = visit(root)
     while (pending.length) {
       const word = pending.pop()!
       if (seen.has(word)) continue
@@ -435,5 +437,7 @@ export class Reader extends Documented {
         pending.push(value)
       }
     }
+    for (const temp of this.replacements.keys()) this.held.delete(temp)
+    return result
   }
 }

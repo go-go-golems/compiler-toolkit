@@ -134,3 +134,60 @@ Inspect `Readtable.describe`, then `Reader.read`, `object` and `finishLabels`. F
 ### Technical details
 
 Scope is local to Common Lisp. `Documented` is the shared toolkit API. A one-form reader and the existing Scheme reader both own a cursor. They use different case, package, suppression, callback and runtime conventions. No new toolkit abstraction was added.
+
+## Step 3 — Exercise the printer, roots and corpus replay
+
+I completed the graph printer and tested the reader on both synthetic graphs and the existing pinned registry. The original closure and Mid tests share this Gate request, so the counts below are application totals. I used a separate suite to measure the reader on every registry entry.
+
+### Prompt Context
+
+The original implementation request continues. The coordinator requested a separate reader-only replay of the ANSI source inventory with reasons for each refusal.
+
+### What I did
+
+- Reader implementation commit `2bc46c5`. Added two iterative printer walks for discovering graph sharing and rendering standard syntax. Reused the CTK-CL-004 registration code and CTK-COVERAGE-001 archive fetcher in the ticket Gate suite.
+- Ran `npm run -s gate -- test --here --no-supersede --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp` in tmux on this host with local Gate. The first run passed on `fc5c96680684e6d0` with 145 checks off and 145 checks on. The final run passed on `57109e6f58c31931` with 163 checks off and 163 checks on. Typechecking passed both times. Each local temporary scheduler assigned `r1`.
+- Temporarily inserted `table.dispatch('z', r => r.world.heap.integer(0n))` into the readtable test, repeated the same Gate command, then immediately removed the fault once Gate had copied its inputs. The fixture deliberately violated the expected prefix behavior.
+- Ran `CTK_THIRD_PARTY=/tmp/_third_party npm run -s gate -- test --here --no-supersede --base 6c90fb0 --suites cl/reader` using ticket links as described in the guide. The first pass on `c0a8cae96a2a8e77` established observed minima. The second on `b0fd7d6cb296477f` resolved the numeric dispatch subtype. The final pass on `56ce4fee41dd9086` confirmed the reported numbers after the final code changes. The reader-only request completed in ten seconds and all links were removed.
+- Compared the final log record using `grep '^READER ' /home/manuel/.cache/ctk-gate/gated/local-jobs/2cc7bb-j2/log | cut -c8- | python3 -m json.tool | diff -u ttmp/2026/12/14/CTK-CL-009--common-lisp-reader-and-printer/sources/registry.json -`. No differences.
+
+### Why
+
+A reader can produce superficially plausible strings while destroying sharing. A round trip therefore compares each value and both directions of the object correspondence. Expression execution is outside this measurement.
+
+### What worked
+
+- [The final cases](../sources/reader-cases.txt) include thirteen reader tests per mode. The test file measured 495.204914 ms and 493.62914 ms respectively in the enforced local jobs. These are runner diagnostics, not speed benchmarks.
+- The proper list needed zero label definitions for four pairs, the shared tail one for five pairs, and the self loop one for its one pair. The self loop gains no labels over unconditional labeling.
+- Every accepted body survived the topology check. Of 21,829 names, 21,181 read and printed successfully. The maximum observed source depth was 33.
+
+### What didn't work
+
+- `npm run -s gate -- plan test --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp` initially reported `error: unable to create temporary file: Read-only file system`. The approved invocation succeeded. The plan includes toolkit tests for a sibling change, which the coordinator owns.
+- The planted fault on `7fcbb93dbc452f6f` produced `Expected values to be strictly deep-equal:` in both modes. Actual `[0, 4, 0n]`, expected `[0, 4, 16n]`. See [the failure record](../sources/planted.txt).
+- `ls -lh /home/manuel/.cache/ctk-gate/_third_party/archives` reported `No such file or directory`. The pinned archive was available in `/tmp/_third_party/archives`. Gate rechecked its SHA-256 before extraction. The registration helper emitted `WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|` and `caught 1 fatal ERROR condition` in an internal compilation unit while the SBCL process completed successfully. The script independently checked all registered identities.
+- The 648 first refusals were 243 pathnames, 231 unreadable printer representations, 130 numeric array dispatches and 44 unknown packages. Of these only 220 arose from verified literal expression sources.
+
+### What I learned
+
+The old mixed dispatch/function category contained 3,720 rows. Reading and reprinting succeeded for 3,713. The result says nothing about resolving or calling those functions. All 231 unreadable printed representations came from rows without verified original text.
+
+### What was tricky to build
+
+Recursive syntax callbacks may themselves produce an occurrence containing a pending label. The final fixup creates replacement occurrences without mutating callback-provided values, then patches the heap and drops temporary roots. The printer also visits the actual components of complex values so an external reference to a shared floating component stays shared.
+
+### What warrants a second pair of eyes
+
+Registration recovers original text only when the older source audit validated the name, chapter and expression. Coverage of printed fallbacks is reported independently. The numerical replay minima are the first measured counts. They do not assert that the same subset always succeeds.
+
+### What should be done in the future
+
+Build actual array and pathname representations before accepting these dispatches in active forms. Recheck source coverage once the package loader exists. Add a differential object comparison against an independent reader for a portable subset.
+
+### Code review instructions
+
+Examine `apps/common-lisp/test/reader.test.ts` for graph invariants, then read `scripts/02-replay.mjs` and [the summary](../sources/registry.json). Check that the approved evaluation list is empty and that the `original` and fallback paths use distinct input selection.
+
+### Technical details
+
+The suite inherits the architecture, job size and timeout used by the older registry suite. It runs only on x64 with local Gate. No AArch64 or compiler conformance claim follows from these requests. The coordinator handles the final integrated checkpoint.

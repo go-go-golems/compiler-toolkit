@@ -11,6 +11,8 @@ Owners: []
 RelatedFiles:
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/43-objects.ts
       Note: Gate configuration for inert registration and execution
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/44-structures.ts
+      Note: Gate certification of the complete pinned structures chapter
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/30-objects.mjs
       Note: Pinned manifest and archive checks
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/31-reference.lisp
@@ -19,6 +21,10 @@ RelatedFiles:
       Note: Shared RT and full universe fixture setup
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/33-class-suite.mjs
       Note: Chapter registration and ordered VM observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/35-structures.mjs
+      Note: Reuse first-party RT setup and previous expansion proof
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/35-results.tsv
+      Note: Data for 1299 previous and 95 added paired identities
 ExternalSources: []
 Summary: Trace object registrations through source, reference and VM evaluation.
 LastUpdated: 2026-12-15T16:37:25.54670711-05:00
@@ -208,3 +214,57 @@ Trace the required fixture grants in prepare, then follow register and the order
 ### Technical details
 
 The submission transcripts include selected status lines from their Gate job logs. I extracted misses with `awk -F '\t' '$1=="RESULT" && $6!="match" {print substr($0,8)}'` and the same header as the CL-014D results. No executable body is included.
+
+## Step 4 — Reuse the real upstream registry on the complete structures chapter
+
+The first object replay landed in e12c96c. After the universe probe passed, I took on the earlier unpaired structure cases. The chapter exercises generated tests, constructor lambdas and lexical captures, giving a second implementation-level reason to keep RT setup and registration comparison separate from CLOS-specific loading.
+
+### Prompt Context
+
+**User prompt (verbatim)** Continued from step 1.
+
+**Assistant interpretation** Extend conformance only when an executable proof covers each previously excluded case and preserves the earlier packet set.
+
+### What I did
+
+- Inspected structures/load.lsp and its five source files, the CL-014D identities, original approvals, producer proof and packets. The read-time expression computes an integer bound. EVAL constructs definitions from in-archive arguments and reads the reviewed argument-error forms. No input needs a host filesystem mounted in the VM.
+- Added [gate/44-structures.ts](../gate/44-structures.ts) and [35-structures.mjs](../scripts/35-structures.mjs). I reused CL-014D's 21-reference.lisp with the 115 reviewed originals passed via CL-011. I required the expected source digests for all 1,279 generated identities and preserved every prior observation. For each of the 95 additions I checked that *UNIVERSE* occurs in the registered body.
+- Moved the common ordered replay into the exported compare function in [32-vm.mjs](../scripts/32-vm.mjs). The VM loads all five files directly via the Session reader, including the real DEFSTRUCT-WITH-TESTS generator. It also executes the two literal universe-dependent registrations, so the VM and reference both evaluate the full 1,394 identities.
+
+### Why
+
+The earlier approach checked generated bodies in isolation from a manually prepared list of declarations. The new experiment varied how the declarations and registrations reach the VM. It therefore adds evidence for the VM's own macro expander, lexical environments, shared registration state and the true universe.
+
+### What worked
+
+The second combined [submission](../sources/30-second.txt) ran 805 object registrations with zero setup failures on tree 737f7de6a83d0521. Job 3ab99f-j2 matched 777, leaving ALLOCATE-INSTANCE.5 and 27 object externalization cases for the implementation owners. Job 3ab99f-j3 registered all 1,394 structures with the full universe. All 95 previously unpaired registrations passed on that run.
+
+After the helper correction, `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/ansi-structure-universe` in tmux with only 74-inventory and 44-structures from this campaign [passed](../sources/35-structures.txt) on tree 851977e94c6ec9af, job 07ff45-j2. The exact result was `{"registrations":1394,"setupErrors":0,"total":1394,"groups":{"match":1394}}`. The [ledger](../sources/35-results.tsv) records 1,299 previous identities and 95 added. Of those, 93 are generated and two are original.
+
+### What didn't work
+
+The combined command `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/ansi-objects,cl/ansi-structure-universe` with 43, 44 and 74 linked returned two failed items. Three previously passing identities STRUCT-TEST-27/12, 28/12 and 29/12 had `<string>:182: <eval>:0: unbound function NOT-MV`. The imported subset ended at line 22. I extended the original helper span through line 32, covering both NOT-MV and NOT-MV-FN. The second failure concerned the 28 outstanding CLOS cases above.
+
+### What I learned
+
+The fixture boundary mattered more than a count of failed assertions. The negative result on earlier checks identified a missing helper independent of the test being examined. A trial limited to the 95 additional names would have missed it.
+
+### What was tricky to build
+
+Some serialized forms contain uninterned symbols whose identity can span more than one assertion. VM-native registration preserves the source reader's sharing semantics. The reference driver independently checks generator-site provenance and exact registration syntax.
+
+### What warrants a second pair of eyes
+
+The historical upstream-only designation is retained in the old ledger. Reconciliation must use only the new paired rows for the additional 95, and must verify packet stability for the other 1,299. The earlier generated suite still includes its historical universe exclusion by design.
+
+### What should be done in the future
+
+Use this same registration path when reviewing universe-dependent exclusions in later tickets. Keep registration, identity reconciliation and chapter-specific source authorization distinct.
+
+### Code review instructions
+
+Follow the CL-014D source hashes and packet history in 35-structures.mjs. Confirm the identity order and the names of the newly executable cases by selecting history=new in the ledger. Inspect the runner's final assertions for retained setup errors and dropped identities.
+
+### Technical details
+
+I extracted the rows by prepending the CL-014D header and applying `awk -F '\t' '$1=="RESULT" {print substr($0,8)}'` to the successful job log. The source references in the fixtures column identify the literal file or expansion site. The Gate submission transcripts retain the selected reference, setup and outcome summaries. This ticket changes no prior ledger.

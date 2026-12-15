@@ -1,0 +1,96 @@
+#gate node_modules ready
+#gate cl/sequences: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/20-sequences.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3c68a6-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T17:55:05.452Z
+#gate enforced: 359 of the tree's 7757 files (its declared inputs), traced
+{"form":"(let ((log nil)) (values (reduce (lambda (a b) (push (list a b) log) (- a b)) #(1 2 3) :from-end t :key (lambda (x) (push x log) x) :initial-value 4) log))","reference":"(-2 ((1 3) 1 (2 -1) 2 (3 4) 3))","actual":"(-2 ((1 3) 1 (2 -1) 2 (3 4) 3))"}
+{"form":"(let ((log nil)) (values (reduce #'+ '(1) :key (lambda (x) (push x log) (+ x 5))) log))","reference":"(6 (1))","actual":"(6 (1))"}
+{"form":"(values (reduce #'+ nil) (reduce #'+ nil :initial-value 7))","reference":"(0 7)","actual":"(0 7)"}
+{"form":"(values (mismatch #(1 2 3) #(9 2 3) :from-end t) (mismatch #(1 2 3) #(2 3) :from-end t))","reference":"(1 1)","actual":"(1 1)"}
+{"form":"(values (search nil #(1 2 3) :from-end t :end2 2) (search '(2 2) '(1 2 2 2) :from-end t))","reference":"(2 2)","actual":"(2 2)"}
+{"form":"(values (remove-duplicates '(a b a c b)) (remove-duplicates '(a b a c b) :from-end t))","reference":"((A C B) (A B C))","actual":"((A C B) (A B C))"}
+{"form":"(let ((log nil)) (values (remove 2 #(2 2 2) :from-end t :count 2 :key (lambda (v) (push v log) v)) log))","reference":"(#(2) (2 2))","actual":"(#(2) (2 2))"}
+{"form":"(let ((x (make-array 5 :initial-element 8 :fill-pointer 0))) (map-into x #'list '(1 2 3) #(4 5)) (values x (fill-pointer x) (aref x 4)))","reference":"(#((1 4) (2 5)) 2 8)","actual":"(#((1 4) (2 5)) 2 8)"}
+{"form":"(let ((x (vector 1 2 3 4))) (replace x x :start1 1) x)","reference":"(#(1 1 2 3))","actual":"(#(1 1 2 3))"}
+{"form":"(let ((z (list 1 2 3)) (v (list 8 7 6))) (values (setf (subseq z 1) v) z v))","reference":"((8 7 6) (1 8 7) (8 7 6))","actual":"((8 7 6) (1 8 7) (8 7 6))"}
+{"form":"(values (map 'null #'list nil) (make-sequence 'cons 2 :initial-element 3) (concatenate '(array t 1) '(1) #(2)))","reference":"(NIL (3 3) #(1 2))","actual":"(NIL (3 3) #(1 2))"}
+{"form":"(let ((n 0) (x (list 1 2 3))) (values (map-into x (lambda () (incf n))) n))","reference":"((1 2 3) 3)","actual":"((1 2 3) 3)"}
+{"form":"(let ((n 0)) (values (some (lambda (x) (incf n) (if (oddp x) (values (list x) :more) nil)) '(2 3 1)) n))","reference":"((3) 2)","actual":"((3) 2)"}
+{"form":"(let ((x (vector 1 2 3))) (values (map nil #'identity x) (map 'string #'char-upcase \"xyz\")))","reference":"(NIL \"XYZ\")","actual":"(NIL \"XYZ\")"}
+{"form":"(values (stable-sort (list '(1 a) '(2 b) '(1 c)) #'< :key #'car) (merge 'list (list '(1 x) '(3 y)) (list '(1 a) '(2 b)) #'< :key #'car))","reference":"(((1 A) (1 C) (2 B)) ((1 X) (1 A) (2 B) (3 Y)))","actual":"(((1 A) (1 C) (2 B)) ((1 X) (1 A) (2 B) (3 Y)))"}
+; in: FORMAT T
+;     (MERGE 'LIST '(1) '(2) (LAMBDA (X Y) (PUSH (LIST X Y) LOG) (< X Y)))
+;
+; caught WARNING:
+;   Destructive function MERGE called on constant data: (1)
+;   See also:
+;     The ANSI Standard, Special Operator QUOTE
+;     The ANSI Standard, Section 3.7.1
+;
+; caught WARNING:
+;   Destructive function MERGE called on constant data: (2)
+;   See also:
+;     The ANSI Standard, Special Operator QUOTE
+;     The ANSI Standard, Section 3.7.1
+;
+; compilation unit finished
+;   caught 2 WARNING conditions
+; in: FORMAT T
+;     (MERGE 'LIST '(2) '(1) (LAMBDA (X Y) (PUSH (LIST X Y) LOG) (< X Y)))
+;
+; caught WARNING:
+;   Destructive function MERGE called on constant data: (2)
+;   See also:
+;     The ANSI Standard, Special Operator QUOTE
+;     The ANSI Standard, Section 3.7.1
+;
+; caught WARNING:
+;   Destructive function MERGE called on constant data: (1)
+;   See also:
+;     The ANSI Standard, Special Operator QUOTE
+;     The ANSI Standard, Section 3.7.1
+;
+; compilation unit finished
+;   caught 2 WARNING conditions
+; in: FORMAT T
+;     (MERGE 'LIST '(1) '(1) (LAMBDA (X Y) (PUSH (LIST X Y) LOG) (< X Y)))
+;
+; caught WARNING:
+;   Destructive function MERGE called on constant data: (1)
+;   See also:
+;     The ANSI Standard, Special Operator QUOTE
+;     The ANSI Standard, Section 3.7.1
+;
+; caught WARNING:
+;   Destructive function MERGE called on constant data: (1)
+;   See also:
+;     The ANSI Standard, Special Operator QUOTE
+;     The ANSI Standard, Section 3.7.1
+;
+; compilation unit finished
+;   caught 2 WARNING conditions
+{"form":"(let ((log nil)) (values (merge 'list '(1) '(2) (lambda (x y) (push (list x y) log) (< x y))) (reverse log)))","actual":"((1 2) ((2 1)))","reference":"((1 2) ((2 1)))"}
+{"form":"(let ((log nil)) (values (merge 'list '(2) '(1) (lambda (x y) (push (list x y) log) (< x y))) (reverse log)))","actual":"((1 2) ((1 2)))","reference":"((1 2) ((1 2)))"}
+{"form":"(let ((log nil)) (values (merge 'list '(1) '(1) (lambda (x y) (push (list x y) log) (< x y))) (reverse log)))","actual":"((1 1) ((1 1)))","reference":"((1 1) ((1 1)))"}
+{"form":"(let ((v (make-array 4 :fill-pointer 2 :initial-element 9))) (catch 'stop (map-into v (lambda (n) (if (= n 2) (throw 'stop n) n)) '(1 2 3))) (values (fill-pointer v) (aref v 0) (aref v 1)))","actual":"(2 1 9)","reference":"(2 1 9)"}
+{"form":"(let ((v (make-array 4 :fill-pointer 3 :initial-contents '(1 2 3 4)))) (catch 'stop (delete-if (lambda (n) (if (= n 2) (throw 'stop n) t)) v)) (values (fill-pointer v) v))","actual":"(3 #(1 2 3))","reference":"(3 #(2 2 3))"}
+{"observations":5,"comparisons":330,"failures":0}
+✔ bounds refer to active length while ARRAY-DIMENSION and AREF retain physical extent (11.512275ms)
+✔ overlapping displaced REPLACE and SUBSEQ writers snapshot only the selected range (121.675188ms)
+✔ construction preserves specialization, shape and fixed lengths across result operators (206.294712ms)
+✔ mapping and quantification use shortest length, primary values and early exits (3.645111ms)
+✔ REDUCE preserves association, projection order, fresh accumulators and NIL seeds (144.538981ms)
+✔ all item and predicate variants agree on directional filtering and preserve nonselected positions (10.751837ms)
+✔ SEARCH, MISMATCH and duplicate comparisons root projected keys across a second allocation (174.755718ms)
+✔ destructive operators retain specialization and update only the selected active range (4.569292ms)
+✔ MERGE and bottom-up stable sorting retain ties and handle uneven tails, empty runs and active vectors (163.552688ms)
+✔ sequence callbacks run inside the caller dynamic extent and unwind through nested Machine.call (134.398152ms)
+✔ adjustment in a callback keeps displaced vector accesses on the current backing store (89.458423ms)
+✔ a compiled unit relocates keyword arguments, callbacks, projections and SETF writers into a fresh world (78.924911ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1525.788581

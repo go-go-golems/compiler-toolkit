@@ -208,3 +208,45 @@ test('a compiled unit relocates keyword arguments, callbacks, projections and SE
     assert.deepEqual(session.load(file).map(x => output.print(x)), ['((4 4) (3 3) (7 7))']);
   } finally { session.close(); }
 });
+
+test('MERGE tries the first sequence key first and retains both fresh keys across a second predicate call', () => {
+  const run = fixture(true);
+  // The first comparison allocates without retaining the projected keys.
+  // No reverse call is needed if the left key is already strictly less.
+  assert.deepEqual(run(`(let ((events nil))
+    (flet ((less (a b)
+             (push (list (car a) (car b)) events)
+             (< (car a) (car b))))
+      (values (merge 'list (list 1) (list 2) #'less :key #'list)
+              (merge 'list (list 3) (list 2) #'less :key #'list)
+              (merge 'list (list 4) (list 4) #'less :key #'list)
+              (reverse events))))`),
+  ['(1 2)', '(2 3)', '(4 4)', '((1 2) (3 2) (2 3) (4 4) (4 4))']);
+});
+
+test('a transfer during a callback publishes no new active length and leaves the machine usable', () => {
+  const run = fixture(true);
+  // This tests the VM publication policy. Intermediate element contents
+  // after an exceptional exit are not compared to a portable reference.
+  assert.deepEqual(run(`(let ((v (make-array 5 :fill-pointer 2 :initial-element 9)))
+    (values
+      (catch 'done
+        (map-into v (lambda (x) (if (= x 4) (throw 'done (list x)) x)) '(1 2 3 4 5)))
+      (length v) (array-dimension v 0)
+      (catch 'done
+        (delete-if (lambda (x) (if (= x 2) (throw 'done (list x)) t)) v))
+      (fill-pointer v)
+      (map-into v #'+ '(1 2 3) '(10 20 30))
+      (length v)))`),
+  ['(4)', '2', '5', '(2)', '2', '#(11 22 33)', '3']);
+});
+
+test('nested callbacks preserve pairwise projections across further Lisp execution and collection', () => {
+  const run = fixture(true);
+  assert.deepEqual(run(`(flet ((project (x) (map 'list #'list (list x x)))
+                              (check (x y) (every #'equal (copy-seq x) (copy-seq y))))
+    (values (search '(1 2) #(1 2 3 1 2) :from-end t :key #'project :test #'check)
+            (mismatch '(1 2 3) #(1 4 3) :from-end t :key #'project :test #'check)
+            (remove-duplicates '(1 2 3 1) :from-end t :key #'project :test #'check)))`),
+  ['3', '2', '(1 2 3)']);
+});

@@ -190,7 +190,7 @@ export function installSequences(w: World, { one }: Registration) {
 type Get = (name: string) => Word | undefined;
 type Read = (x: Word) => Sequence;
 type Input = Pick<Sequence, 'length' | 'read'>;
-type Before = (a: Word, b: Word) => boolean;
+type Predicate = (a: Word, b: Word) => boolean;
 
 function* indices(start: number, end: number, reverse: boolean) {
   if (reverse) for (let i = end - 1; i >= start; i--) yield i;
@@ -199,15 +199,15 @@ function* indices(start: number, end: number, reverse: boolean) {
 
 /** The destination may be a separate scratch buffer or a fresh result under
  * construction. Take from the left on equality to keep the original order. */
-function merge(a: Input, b: Input, before: Before) {
+function merge(a: Input, b: Input, takeLeft: Predicate) {
   let i = 0, j = 0;
   return () => {
     if (i === a.length) return b.read(j++);
     if (j === b.length) return a.read(i++);
     const x = a.read(i), y = b.read(j);
-    if (before(y, x)) { j++; return y; }
-    i++;
-    return x;
+    if (takeLeft(x, y)) { i++; return x; }
+    j++;
+    return y;
   };
 }
 
@@ -266,21 +266,21 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
   });
 
   const tests = ['TEST', 'TEST-NOT'];
-  function comparison(get: Get): Before {
+  function comparison(get: Get): Predicate {
     const fn = get('TEST'), reject = get('TEST-NOT');
     if (fn !== undefined && reject !== undefined) fault('cannot supply both :test and :test-not');
     if (fn !== undefined) return (a, b) => call(fn, a, b) !== nil;
     if (reject !== undefined) return (a, b) => call(reject, a, b) === nil;
     return (a, b) => eql(h, a, b);
   }
-  function keyed(get: Get, test: Before): Before {
+  function keyed(get: Get, test: Predicate): Predicate {
     const project = key(get);
     if (project === identity) return test;
     // Protect the second element during the first callback, then the first
-    // key while generating the second. All temporaries die after this test.
+    // key while generating the second. MERGE can call its predicate twice.
     return (a, b) => h.scope(keep => {
       keep(b);
-      return test(keep(project(a)), project(b));
+      return test(keep(project(a)), keep(project(b)));
     });
   }
 
@@ -358,12 +358,14 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
 
   one('MERGE', 4, (args, seq) => {
     const a = seq(args[1]), b = seq(args[2]), get = options(w, args, 4, 'KEY');
-    const before = keyed(get, (x, y) => call(args[3], x, y) !== nil);
-    return result(w, args[0], a.length + b.length, merge(a, b, before));
+    // MERGE presents the first sequence's key first. If it is not less,
+    // the opposite comparison distinguishes a greater key from a tie.
+    const takeLeft = keyed(get, (x, y) => call(args[3], x, y) !== nil || call(args[3], y, x) === nil);
+    return result(w, args[0], a.length + b.length, merge(a, b, takeLeft));
   });
   for (const op of ['SORT', 'STABLE-SORT']) one(op, 2, (args, seq) => {
     const s = seq(args[0]), get = options(w, args, 2, 'KEY');
-    const before = keyed(get, (x, y) => call(args[1], x, y) !== nil);
+    const takeLeft = keyed(get, (x, y) => call(args[1], y, x) === nil);
     // The snapshot holds the original objects even if a comparator mutates
     // the vector. Each merged run receives exactly the items in its inputs.
     return h.scope(keep => {
@@ -374,7 +376,7 @@ export function installSequenceCalls(w: World, machine: Machine, r: Registration
       for (let width = 1; width < s.length; width *= 2) {
         for (let i = 0; i < s.length; i += width * 2) {
           const middle = Math.min(i + width, s.length), end = Math.min(i + 2 * width, s.length);
-          const next = merge(run(i, middle - i), run(middle, end - middle), before);
+          const next = merge(run(i, middle - i), run(middle, end - middle), takeLeft);
           for (let j = i; j < end; j++) scratch[j] = next();
         }
         [data, scratch] = [scratch, data];

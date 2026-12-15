@@ -40,3 +40,4 @@ try {
   }
 } finally { session.close(); }
 assert.equal(failures, 0);
+await import('./20-audit.mjs');

@@ -1,6 +1,7 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
 import { arrayInfo, arrayRankLimit, makeArray, rowMajorRef } from './arrays.ts'
 import { isString, text } from './array-text.ts'
+import { spelling } from './package-macros.ts'
 import { structureStart } from './structures.ts'
 import { textCursor } from './text-cursor.ts'
 import { fault } from './faults.ts'
@@ -280,10 +281,10 @@ export class Reader extends Documented {
   }
 
   private readonly lazy = new Set<Occurrence>()
-  private computed(start: number, value: Word): Occurrence {
+  private computed(start: number, value: Word, originals: readonly Occurrence[] = []): Occurrence {
     this.held.add(value)
     const site = { file: this.file, start, end: this.pos }
-    const form = Object.assign(generated(this.world, value, site), { [owner]: this.held })
+    const form = Object.assign(generated(this.world, value, site, originals), { [owner]: this.held })
     this.lazy.add(form)
     return form
   }
@@ -376,7 +377,11 @@ export class Reader extends Documented {
     if (!this.suppress) {
       for (let i = children.length - 1; i >= 0; i--) result = this.world.heap.cons(children[i].value, result)
     }
-    return this.occurrence(start, result, children, tail)
+    // An explicit list suffix is still a proper operand list. Let the
+    // occurrence splitter inspect the shared spine only if the compiler
+    // actually asks for these children. A quoted graph can contain cycles.
+    if (tail && this.world.heap.kind(tail.value) === 'pair') return this.computed(start, result, children)
+    return this.occurrence(start, result, children, tail?.value === this.world.nil ? undefined : tail)
   }
 
   private length(written: number, count?: number) {
@@ -545,12 +550,7 @@ export class Reader extends Documented {
         if (!this.input.invoke) this.invalid('a structure constructor requires a session')
         const args = this.literal(() => unpack(w, h.get(descriptor, 1)))
         if (args.length % 2) this.invalid('expected structure slot and value pairs')
-        for (let i = 0; i < args.length; i += 2) {
-          const key = args[i], kind = h.kind(key)
-          const spelling = kind === 'symbol' ? w.symbol(key).name : kind === 'character' ? h.characterValue(key)
-            : isString(h, key) ? text(h, key) : this.invalid('expected a structure slot name')
-          args[i] = w.keyword(spelling)
-        }
+        for (let i = 0; i < args.length; i += 2) args[i] = w.keyword(this.literal(() => spelling(w, args[i])))
         // Preserve call-time defaults and lexical captures without an EVAL.
         const fn = d.published ? d.standard : d.constructorFn
         return this.computed(start, this.input.invoke(this, fn, args) ?? w.nil)
@@ -602,7 +602,8 @@ export class Reader extends Documented {
         const known = this.labels.get(n)
         if (key === '#') {
           if (!known) this.invalid('undefined label ' + n)
-          if (known.value !== undefined) return result(known.value)
+          if (known.value !== undefined)
+            return h.kind(known.value) === 'pair' ? this.computed(start, known.value) : result(known.value)
           known.pending ??= h.allocate('cell', [w.nil])
           return result(known.pending)
         }

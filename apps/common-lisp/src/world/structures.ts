@@ -74,7 +74,8 @@ export class Structures {
     const readers = new Set(parent?.readers), markers = new Map(parent?.markers);
     let width = (parent?.width ?? 0) + arrayDimension(w, pad);
     if (named !== nil) {
-      if (shape !== 'list' && shape !== 'T') fault('element type cannot store a structure name');
+      if (h.kind(typed) === 'pair' && !w.types.matches(name, unpack(w, typed)[1]))
+        fault('element type cannot store a structure name', 'SIMPLE-ERROR');
       markers.set(width++, name);
     }
     const fields = unpack(w, specs).map((spec, i) => {
@@ -97,8 +98,8 @@ export class Structures {
     if (previous && (previous.shape !== shape || previous.width !== width || previous.fields.length !== fields.length ||
         fields.some((f, i) => f.name !== previous.fields[i].name || f.offset !== previous.fields[i].offset)))
       fault('incompatible structure redefinition');
-    const identity = previous?.identity ?? (shape === 'record' ? h.allocate('record', [w.cl('STRUCTURE-CLASS'), name]) : nil);
     if (shape === 'record') w.types.define(name, [parent?.name ?? w.cl('STRUCTURE-OBJECT')]);
+    const identity = shape === 'record' ? w.types.ensureClass(name, w.cl('STRUCTURE-CLASS')) : nil;
     const lineage = [...parent?.lineage ?? [], name];
     this.definitions.set(name, {
       name, identity, shape, width, markers, readers, fields, lineage, standard, constructorFn, published: false,
@@ -192,6 +193,24 @@ export class Structures {
 
 export function installStructures(machine: Machine, macros: MacroRuntime) {
   const w = macros.world, layouts = w.structures;
+  w.types.ensureClass(w.cl('STRUCTURE-OBJECT'), w.cl('STRUCTURE-CLASS'));
+  w.types.ensureClass(w.cl('STRUCTURE-CLASS'), w.cl('STANDARD-CLASS'));
+  machine.define('FIND-CLASS', [1, 3], ([name, error = w.t]) => {
+    if (w.heap.kind(name) !== 'symbol') typeFault(w, name, 'SYMBOL', 'expected a class name');
+    const found = w.types.findClass(name);
+    if (found === undefined && error !== w.nil) fault('unknown class ' + w.symbol(name).name, 'ERROR');
+    return [found ?? w.nil];
+  });
+  machine.define('CLASS-NAME', 1, ([cls]) => {
+    const name = w.types.className(cls);
+    if (name === undefined) typeFault(w, cls, 'CLASS', 'expected a class');
+    return [name];
+  });
+  machine.define('CLASS-OF', 1, ([obj]) => {
+    const cls = w.types.findClass(w.types.of(obj));
+    if (cls === undefined) fault('class is not registered', 'ERROR');
+    return [cls];
+  });
   macros.macro('DEFSTRUCT', (s, args) => structureDefinition(machine, s, args));
   machine.define('CTK:INSTALL-STRUCTURE', 11, args => [layouts.install(args)]);
   machine.define('CTK:PUBLISH-CONSTRUCTOR', 2, ([name, fn]) => {

@@ -22,6 +22,7 @@ export type ArrayType = {
 export class Types {
   private readonly world: World;
   private readonly parents = new Map<Word, Word[]>();
+  private readonly classes = new Map<Word, Word>();
   private readonly orders = new Map<Word, readonly Word[]>();
 
   private machine?: Machine;
@@ -46,6 +47,8 @@ export class Types {
       keep(env);
       const seen = new Set<Word>();
       for (;;) {
+        const name = this.className(spec);
+        if (name !== undefined) return use(name);
         const atomic = h.kind(spec) !== 'pair';
         const symbol = w.symbol(atomic ? spec : h.get(spec, 0));
         if (!symbol.typeExpander.bound) return use(spec);
@@ -67,6 +70,8 @@ export class Types {
         this.parents.set(name, [...this.parents.get(name) ?? [], base]);
       }
     };
+    group('STANDARD-OBJECT', 'CLASS');
+    group('CLASS', 'STRUCTURE-CLASS', 'STANDARD-CLASS', 'BUILT-IN-CLASS');
     group('NUMBER', 'REAL', 'COMPLEX');
     group('REAL', 'FLOAT', 'RATIONAL');
     group('RATIONAL', 'INTEGER', 'RATIO');
@@ -101,7 +106,27 @@ export class Types {
       'FLOATING-POINT-INVALID-OPERATION', 'FLOATING-POINT-OVERFLOW', 'FLOATING-POINT-UNDERFLOW');
   }
 
+  /** Only class-defining operators publish identities. A type predicate,
+   * derived name or interval by itself never creates a class. */
+  ensureClass(name: Word, metaclass: Word): Word {
+    const known = this.classes.get(name);
+    if (known !== undefined) return known;
+    const identity = this.world.heap.allocate('record', [metaclass, name]);
+    this.classes.set(name, identity);
+    return identity;
+  }
+
+  findClass(name: Word) { return this.classes.get(name); }
+
+  className(value: Word): Word | undefined {
+    const h = this.world.heap;
+    if (h.kind(value) !== 'record' || h.length(value) < 2) return;
+    const name = h.get(value, 1);
+    if (this.classes.get(name) === value) return name;
+  }
+
   private *names() {
+    yield* this.classes.values();
     for (const [name, bases] of this.parents) {
       yield name;
       yield* bases;

@@ -192,3 +192,23 @@ test('defining package controls generated names and independent worlds share no 
   check("(values (eq api::*left* api::*right*) (api::thing-value api::*right*) (fboundp 'storage::make-thing))", 'T', '(1 2)', 'NIL');
   check("(type-of (api::make-thing))", 'STORAGE::THING');
 });
+
+test('structure type specifiers and class lookup share a nominal identity', t => {
+  const { check, run } = fixture(t, true);
+  run(`(defstruct root slot)
+       (defstruct (sub (:include root)))
+       (defstruct (sequence-form (:type vector) :named) slot)`);
+  check(`(let ((base (find-class 'root)) (c (class-of (make-sub))))
+            (values (eq c (find-class 'sub)) (class-name c) (typep c 'structure-class)
+                    (typep (make-sub) base) (subtypep c base) (find-class 'sequence-form nil)))`,
+        'T', 'SUB', 'T', 'T', 'T', 'NIL');
+  check("(subtypep (find-class 'sub) 'structure-object)", 'T', 'T');
+  check("(subtypep 'stream (find-class 'sub))", 'NIL', 'T');
+});
+
+test('a repeated label retains list syntax for generated bindings and shared operand tails', t => {
+  const { check } = fixture(t);
+  check('(values (let #1=((x 7)) x) (let #1# (+ x x)))', '7', '14');
+  check('(values (+ . #1=(3 4)) (* . #1#) (+ 1 . nil))', '7', '12', '1');
+  check("(let ((x '#1=(a . #1#))) (eq x (cdr x)))", 'T');
+});

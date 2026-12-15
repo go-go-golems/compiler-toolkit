@@ -8,12 +8,22 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/structure-macros.ts
+      Note: Compiler lowering
+    - Path: repo://apps/common-lisp/src/world/structures.ts
+      Note: Nominal and typed storage
+    - Path: repo://apps/common-lisp/src/world/unit.ts
+      Note: Relocation and cycle handling
+    - Path: repo://apps/common-lisp/test/structures.test.ts
+      Note: Direct regression groups
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/21-generated.mjs
+      Note: Generated-form comparison runner
 ExternalSources: []
-Summary: "Implement nominal and sequence-backed structures and prove compilation, printing and identity under collection."
+Summary: Implement nominal and sequence-backed structures and prove compilation, printing and identity under collection.
 LastUpdated: 2026-12-15T15:05:08.682089507-05:00
-WhatFor: "Explain how declarations produce runtime layouts, closures, functions and literal references."
-WhenToUse: "When reviewing structure tests, generated functions or adoption of structure identities in CLOS."
+WhatFor: Explain how declarations produce runtime layouts, closures, functions and literal references.
+WhenToUse: When reviewing structure tests, generated functions or adoption of structure identities in CLOS.
 ---
 
 # Structure layout and constructor implementation diary
@@ -192,3 +202,68 @@ Trace `#1=#S(node :next #1#)` through `Reader.standardDispatch`, `finishLabels`,
 ### Technical details
 
 For arrays, vectors and conses the pending offset is zero. Nominal records start two words later to preserve both their type tag and target class identity.
+
+## Step 4 — Verify generated test provenance and repair shared operand syntax
+
+The graph work landed as `ec571c9`. The coordinator requested a separate qualification of all 1,279 structure registrations whose bodies the historical literal-source scanner could not locate.
+
+### Prompt Context
+
+**User prompt (verbatim)** (see Step 1)
+
+**Assistant interpretation** Prove each generated test's identity, body and input, measure actual packet agreement and keep reference-only results distinct.
+
+**Inferred user intent** Treat gaps in the test harness and defects in the compiler as separate findings.
+
+### What I did
+
+- Read the pinned archive's `structures/structure-00.lsp` producer and all 66 invocation inputs in `structures/structures-02.lsp`. Reviewed the DEF-MACRO-TEST invocation at the end of `structures/structures-03.lsp` and its producer in `auxiliary/ansi-aux.lsp`. Checked the collector setup from CTK-CL-004 and CL-011. Saved names only, no upstream source.
+- Used the unmodified registry in empty approval mode. After registration the separate [21-reference.lisp](../scripts/21-reference.lisp) driver loads an explicit pending-ID manifest, recomputes each reviewed macro expansion, checks its declaration, generated ID, circle-aware printed body and expected values against the registered test, then calls the original `ctk-observe`. The sole #. in a producer argument is restricted to the exact (ASH 1 32) expression, recognized without general EVAL. The whole source archive hash is checked by CL-011 before extraction. [21-generated.mjs](../scripts/21-generated.mjs) also checks the four file digests.
+- Passed each declaration and its checks as one reader object to keep shared uninterned symbols identical. Evaluated the actual helper definitions, including SIGNALS-ERROR, PRINTABLE-P and SUBTYPEP*. Set the usual *COMPILE-TESTS* switch to NIL as in the registrar. Used the registered packets for exact comparisons with CL-011's observer.
+- Added real class identity lookup to `Types`, including the [structure class hierarchy](https://www.lispworks.com/documentation/HyperSpec/Body/t_stu_cl.htm). The nominal descriptor stores the same word returned by [FIND-CLASS](https://www.lispworks.com/documentation/HyperSpec/Body/f_find_c.htm) and CLASS-OF. Type normalization maps a registered identity back to its type name. Typed representations retain sequence identity. Other class families and class-name rebinding belong to CL-015. Reused the existing string designator helper in expansion and reading.
+- Extended the lazy source occurrence path to repeated reader labels and explicit proper list suffixes. Quoted cyclic data remains opaque to the compiler.
+
+### Why
+
+SETF and function calls on the generated forms exercise real reader graph sharing. Serializing each expression separately would break #: symbol identity in the uninterned name case. Replacing class words by symbols in the harness would bypass 176 class-dependent tests. Replacing *UNIVERSE* with a sample would change 93 inputs.
+
+### What worked
+
+The probe on tree `af2bd128e803e19f` in job `9ae707-j2` verified all 1,279 identities and reference packets at 67 sites. SBCL's registration step emits `caught 1 fatal ERROR condition` from its upstream load process and two warnings (NIL slot and re-registering a readtable case). Its complete registry count and all approved generated assertions passed. The successful VM trial on `97390eeb4c663d77` passed type checking, the 24 hand-written paired packets, 13 test groups and 1,186 paired generated tests in `d5efdf-j2` through `d5efdf-j4`. There were zero divergent generated observations in that final trial. The matched set includes 361 tests with ERROR in their ID, 176 involving direct class objects and 88 using LOOP over the disjointness list. Those subsets overlap.
+
+### What didn't work
+
+Initial VM job `cebf6b-j4` on `b22c0bcecc4a1684` returned `227 !== 0` after 959 matches. The first failure was `STRUCT-TEST-03/ERROR.3`, `structures/structures-02.lsp@2892:1799: expected list syntax`. All 227 failed in four generated families. ERROR.3 and ERROR.4 each accounted for 62. The copier tests numbered 9 and 20 accounted for 61 and 42. An occurrence of a previously read list through #n# carried the correct heap word with no syntax children. Resolving that word lazily made all 227 pass with the same source and printer configuration.
+
+### What I learned
+
+Tests 3 and 4, respectively 49 and 44 names, iterate over *UNIVERSE*. In the pinned `universe.lsp`, lines 425–505, this list includes implementation streams, a compiled generic function, an actual method found through three integer class specializers, and a fresh random state. The VM cannot reproduce all of those fixtures yet. Their reference packets are verified, their VM values remain null, and all 93 stay outside the paired denominator.
+
+### What was tricky to build
+
+The tests deliberately mix keyword names, uninterned slot names, constant symbols, dynamically special fields, package-specific accessors and typed vectors. The ordinary constructor uses fresh parameters and the BOA lowering preserves the original bindings. The two sources of names must stay distinct when the same declaration is printed with shared objects.
+
+### What warrants a second pair of eyes
+
+The declaration and tests are one generated group with explicit source offsets. Check that registration and expansion stay in identical order and that only the 93 universe cases are reference-only. A later class registry should extend the current `Types` mapping and add rebinding and nonstructure class semantics.
+
+### What should be done in the future
+
+Replay the 93 remaining bodies against the actual fixture after CL-015 and CL-017 supply their dependencies. The separate 115 literal originals are owned by the coordinator.
+
+### Code review instructions
+
+Start with [21-results.tsv](../sources/21-results.tsv). The fixtures column gives archive file and byte position. The detail column hashes the independently confirmed printed body. Match each case to [21-approved.txt](../scripts/21-approved.txt). Inspect the three requests [probe](../sources/21-probe.txt), [initial VM](../sources/21-vm.txt) and [final replay](../sources/21-labels.txt).
+
+### Technical details
+
+Ran the following commands in tmux from the repository root. The registration-only probe used just `--suites cl/struct-generated` before the VM path was added. The next two used the full command below. I restored the inventory link after the final run for the coordinator's next request and transferred unlink ownership.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/53-structures.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/struct-generated,cl/struct,typecheck/apps/common-lisp
+npm run -s gate -- unlink 53-structures.local.ts
+npm run -s gate -- unlink 74-inventory.local.ts
+awk -f ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/21-save.awk /home/manuel/.cache/ctk-gate/gated/local-jobs/d5efdf-j4/log > ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/21-results.tsv
+```

@@ -1,11 +1,12 @@
-import { isString, text } from './array-text.ts';
+import { isString } from './array-text.ts';
+import { spelling } from './package-macros.ts';
 import { arrayDimension } from './arrays.ts';
 import { fault } from './faults.ts';
 import type { Machine } from './machine.ts';
 import type { Syntax } from './syntax.ts';
 import type { Word } from './heap.ts';
 
-type Field = { name: Word; type: Word; fixed: boolean; init?: Word; reader?: Word };
+type Field = { name: Word; type: Word; fixed: boolean; init?: Word };
 
 /** Lower a BOA lambda list to an ordinary one. Explicit defaults and
  * supplied-p variables stay in the original lexical binding order. */
@@ -93,7 +94,7 @@ export function structureDefinition(m: Machine, s: Syntax, args: Word[]): Word {
   const parent = include === undefined ? undefined : w.structures.require(include);
   const prefixName = option('CONC-NAME');
   const prefix = !opts.has('CONC-NAME') ? label + '-' : prefixName === undefined || prefixName === nil ? undefined :
-    isString(h, prefixName) ? text(h, prefixName) : h.kind(prefixName) === 'character' ? h.characterValue(prefixName) : symbol(prefixName);
+    spelling(w, prefixName);
   const fields: Field[] = parent?.fields.map(({ name, type, fixed }) => ({ name, type, fixed })) ?? [];
   const names = new Map(fields.map((f, i) => [symbol(f.name), i]));
   const override = new Set<number>();
@@ -140,7 +141,7 @@ export function structureDefinition(m: Machine, s: Syntax, args: Word[]): Word {
   if (typed === undefined || named) {
     const pred = option('PREDICATE') ?? pkg.intern(label + '-P');
     if (pred !== nil) defun(pred, s.list(instance), s.internal('STRUCTURE-P', q, instance));
-  } else if ((option('PREDICATE') ?? nil) !== nil) fault('predicate requires a named structure');
+  } else if ((option('PREDICATE') ?? nil) !== nil) fault('predicate requires a named structure', 'SIMPLE-ERROR');
   if (!constructors.length) constructors.push([]);
   let standard = nil;
   for (const [fn = pkg.intern('MAKE-' + label), boa] of constructors) {

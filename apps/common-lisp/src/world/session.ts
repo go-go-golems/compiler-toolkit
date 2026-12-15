@@ -78,7 +78,7 @@ export class KernelSession extends Documented {
         this.result = previous;
         release();
       }
-    }, this.streams, this.generics);
+    }, this.streams, this.generics, obj => this.classes.slotNames(obj));
     this.classes = new Classes(world, this.machine, this.macros, this.generics);
     this.classes.foreign = recordSlots(world, this.conditions.classes);
     installLoadForms(world, this.machine, this.generics, this.classes);

@@ -82,6 +82,15 @@ test('class objects, type algebra, condition ancestry and nominal structures agr
               (find-class 'boolean nil)
               (subtypep (find-class 'integer) (find-class 'real))))`),
     ['T', 'T', 'T', 'T', 'T', 'NIL', 'T', 'STANDARD-CLASS', 'SYMBOL', 'NIL', 'T']);
+  for (const order of [
+    ['VECTOR', 'ARRAY', 'SEQUENCE', 'T'],
+    ['READER-ERROR', 'PARSE-ERROR', 'STREAM-ERROR', 'ERROR', 'SERIOUS-CONDITION', 'CONDITION', 'T'],
+    ['SIMPLE-ERROR', 'SIMPLE-CONDITION', 'ERROR', 'SERIOUS-CONDITION', 'CONDITION', 'T'],
+    ['SIMPLE-WARNING', 'SIMPLE-CONDITION', 'WARNING', 'CONDITION', 'T'],
+  ]) {
+    const expected = order.map(name => w.types.requireClass(w.cl(name)));
+    assert.deepEqual(w.types.classPrecedence(expected[0]), expected);
+  }
   const top = w.types.requireClass(w.t);
   for (const name of ['T', 'SYMBOL', 'NULL', 'VECTOR', 'SIMPLE-BIT-VECTOR', 'SIMPLE-BASE-STRING',
     'STANDARD-GENERIC-FUNCTION', 'CLASS', 'STANDARD-CLASS', 'READER-ERROR', 'SIMPLE-TYPE-ERROR']) {

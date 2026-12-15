@@ -229,3 +229,62 @@ npm run -s gate -- test --here --base 9619b91 --no-supersede --suites typecheck/
 ### Technical details
 
 The host arithmetic functions have no dependency on World or Machine. Only the fail callback can request an arithmetic condition. No Lisp words or allocation roots enter the pure layer.
+
+## Step 4 — Check the handoff to the live primitive registration
+
+The isolated real and float kernel work is committed. I checked the docmgr relations, whitespace and final scoped file list so the coordinator can combine the packets with registration, conditions and reader behavior.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Preserve a reproducible record of the implementation and verification.
+
+**Inferred user intent** Make the result reviewable and suitable for the roadmap's next integration step.
+
+**Commit (code)** 8d15c4a — Implement real conversion, exact quotient packets and rational recovery in Common Lisp.
+
+### What I did
+
+- Ran `docmgr doctor --ticket CTK-CL-014` and inspected the changes at both real arithmetic commits.
+- Checked scoped Git status and local Gate links.
+
+### Why
+
+Raw probe output must preserve numeric signs and exact printed values. The final blank separator from console printing carries no observation.
+
+### What worked
+
+The ticket passed docmgr doctor. The focused Gate evidence and implementation are in 38b3bc3 and 8d15c4a. The temporary 81-real link has been removed.
+
+### What didn't work
+
+The command below flagged `sources/real-reference.txt:97: new blank line at EOF.` I removed the final empty separator from the first probe log and repeated the scoped check against the working tree.
+
+```sh
+git diff --check c619523..HEAD -- apps/common-lisp/src/world/{real,heap}.ts apps/common-lisp/test/real.test.ts ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/{gate/81-real.ts,scripts/10-real.mjs,sources/real-{probe,reference}.txt,log/05*.md} apps/common-lisp/src/world/{real,floats}.ts apps/common-lisp/test/floats.test.ts ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/{scripts/10-real.mjs,sources/real-{core,core-log,verify,verify-log,types}.txt,log/05*.md}
+```
+
+### What I learned
+
+The compact reference record can omit the trailing separator without changing any packet. The final Gate run's log remains complete.
+
+### What was tricky to build
+
+Concurrent agent branches share this checkout. All evidence is keyed to a tree and specific log. The local request label r1 alone cannot identify a run.
+
+### What warrants a second pair of eyes
+
+The coordinator should inspect the registration's typed condition callback with the actual Lisp operands.
+
+### What should be done in the future
+
+Run the ticket's coordinated application and cross-host checks when the registration work is complete.
+
+### Code review instructions
+
+Check the two code commits and the final [Gate evidence](../sources/real-verify-log.txt). The scoped replay command is in Step 3.
+
+### Technical details
+
+No code changed in this handoff.

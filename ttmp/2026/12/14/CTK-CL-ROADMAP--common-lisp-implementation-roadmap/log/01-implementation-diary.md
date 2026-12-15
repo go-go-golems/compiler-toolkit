@@ -246,3 +246,69 @@ The client reported runtime b24aba9e4bbc and checkout f00d4eacdefd. The deployed
 `docmgr doctor --ticket CTK-CL-ROADMAP --stale-after 30` initially reported `frontmatter delimiters '---' not found` in `scripts/04-tailnet/README.md`. Added the reference metadata and repeated the check.
 
 The repeat reported `missing_numeric_prefix`. Renamed the note to `scripts/04-tailnet/01-usage.md`, updated links and verified the ticket.
+
+## Step 5 — Reach both Gate hosts directly and restore reference comparisons on uu
+
+The user approved each root operation in their own terminal. The temporary route through bling made it possible to arrange permanent membership for uu.
+
+### Prompt Context
+
+> what packages should I install for you on uu? Actually, I launched a tmux foobar that has root capabilities, you can use, to install tailscale so we can have uu in our group. I will approve each commmand by pressing enter
+
+> you can put multiple commands with ; if you want to avoid the back and forth
+
+> any other things while we're at it? things that you are missing / worked around
+
+> Yes, stage the SBCL install
+
+> open the dashboard tunnel so i can view it locally
+
+### What I did
+
+Checked the Jammy release and repository state. Typed each command literally, leaving Enter to the operator. Checked the official signing key against the separately downloaded SHA-256 and the apt source against the expected single entry. Checked package simulations. The operator performed login. Verified the known host key directly over the private network. Removed the jump in `scripts/04-tailnet/ssh`.
+
+### Why
+
+Keep scheduler access working for every agent. SBCL is the reference executable for the isolated x64 jobs.
+
+### What worked
+
+`tailscaled` active, enabled, version 1.106.6. Direct OpenSSH returned the correct hostname. `SBCL 2.1.11.debian` installed. Request r6958 on tree e63279ce2e4f0cc9 passed `cl/inventory` and `cl/real` on uu after a 6.6-second upload. Gate fetched the pinned archive. The other compiler and terminal tools were present. The dashboard delivered a 200 response and an API snapshot with two hosts.
+
+### What didn't work
+
+During login `tailscale ip -4 uu` reported `error looking up IP of "uu": lookup uu on 127.0.0.53:53: server misbehaving`. After login the same command worked. `ss -ltn 'sport = :8731'` in the sandbox reported `Cannot open netlink socket: Operation not permitted`. The authorized host-side listener check succeeded.
+
+### What I learned
+
+The apt solver also selected binfmt-support by default. The reduced plan only installed SBCL. The local reference is 2.2.9 and the remote one is 2.1.11. Track implementation-dependent differences.
+
+### What was tricky to build
+
+Checked the pane, shell prompt and previous step before staging literal input. No Enter key, auth data or login information was supplied by the agent.
+
+### What warrants a second pair of eyes
+
+Verify the [Ubuntu repository instructions](https://pkgs.tailscale.com/stable/#ubuntu-jammy) and the [DNS option](https://tailscale.com/docs/reference/tailscale-cli/up).
+
+### What should be done in the future
+
+Use the client for subsequent reference work. Keep local Gate for an independent SBCL version.
+
+### Code review instructions
+
+Read `scripts/04-tailnet/01-usage.md` and `CTK-CL-014/sources/n14-sbcl-direct.txt`. The dashboard runs in tmux `gate-dashboard-uu`.
+
+### Technical details
+
+Commands staged for user approval, in order.
+
+```sh
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/jammy.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/jammy.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
+apt-get update -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/tailscale.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+apt-get install tailscale && systemctl is-active --quiet tailscaled && tailscale up --accept-dns=false
+apt-get install --no-install-recommends sbcl
+```
+
+The key SHA-256 was `3e03dacf222698c60b8e2f990b809ca1b3e104de127767864284e6c228f1fb39`. Verified the dashboard using `curl -fsS http://127.0.0.1:8731/api/state?window=15m` and a loopback-only bind.

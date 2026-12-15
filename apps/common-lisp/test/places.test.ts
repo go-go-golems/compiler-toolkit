@@ -171,3 +171,43 @@ test('fallback resolves global and local SETF function names at the call site', 
         (setf (field-of x) 8))
       x)`), ['(4 8)']);
 });
+
+// SBCL observations are recorded in CTK-CL-012/scripts/places-probe.lisp
+// and sources/places-sbcl-b.txt. This catches eagerly reading x while the
+// second place's subforms have yet to execute.
+test('SHIFTF prepares every location before accessing the first value', () => {
+  const run = fixture();
+  assert.deepEqual(run(`
+    (let ((x 1) (xs (list 2)))
+      (values (shiftf x (car (progn (setq x 7) xs)) 3) x xs))`), ['7', '2', '(3)']);
+});
+
+test('user-defined multi-store places participate in exchange and nested VALUES assignment', () => {
+  const run = fixture(true);
+  run(`
+    (define-setf-expander ends-of (pair)
+      (let ((x (gensym)) (a (gensym)) (b (gensym)))
+        (values (list x) (list pair) (list a b)
+                \`(progn (rplaca ,x ,a) (rplacd ,x ,b) (values ,a ,b))
+                \`(values (car ,x) (cdr ,x)))))`);
+  assert.deepEqual(run(`
+    (let ((p (cons 1 2)) (q (cons 3 4)) (count 0) answer)
+      (rotatef (ends-of (progn (incf count) p)) (ends-of (progn (incf count) q)))
+      (values count (car p) (cdr p) (car q) (cdr q)
+              (multiple-value-list (setf (values (ends-of p) answer) (values 9 8)))
+              (car p) (cdr p) answer))`), ['2', '3', '4', '1', '2', '(9 8)', '9', 'NIL', '8']);
+});
+
+test('symbol-macro places honor lexical masking, SETQ and multiple assignment', () => {
+  const run = fixture();
+  assert.deepEqual(run(`
+    (let ((pair (list 1 2)))
+      (symbol-macrolet ((x (first pair)) (y (second pair)))
+        (setq x 8)
+        (psetq x y y x)
+        (values (let ((x 7)) (incf x)) x y (multiple-value-setq (x y) (values 4 5)) pair)))`),
+    ['8', '2', '8', '4', '(4 5)']);
+  assert.deepEqual(run(`
+    (defparameter *outside* 1)
+    (values (let ((*outside* 5)) (incf (symbol-value '*outside*) 3)) *outside*)`), ['8', '1']);
+});

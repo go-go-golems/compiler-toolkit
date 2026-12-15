@@ -8,7 +8,15 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/place-primitives.ts
+      Note: Callable writers and mutations
+    - Path: repo://apps/common-lisp/src/world/places.ts
+      Note: Five-value place plans and DEFSETF
+    - Path: repo://apps/common-lisp/test/places.test.ts
+      Note: Executable Session probes
+    - Path: repo://ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/scripts/places-probe.lisp
+      Note: Independent SBCL observations
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-15T06:43:36.011027079-05:00
@@ -136,3 +144,71 @@ Start with `placeExpansion`, `plan`, `update` and `exchange`, then trace `writer
 ### Technical details
 
 The existing declaration handling accepts THE as a type assertion with no runtime verification. Realm-specific symbol identity determines CL recognition. Symbols and generated forms stay within the current world and the surrounding Syntax root scope.
+
+## Step 3 — Compare independent effects and record the rejected computed keyword
+
+**Commit** 0c5b526 installed runtime writers and added the tests qualified in step 2. I extended those tests with multi-store exchange using a source-defined expander, delayed reads in SHIFTF and assignment to symbol macros.
+
+### Prompt Context
+
+See [the initial request](#step-1--select-the-representation). This investigation checks one source-language boundary against a second implementation as requested in the roadmap.
+
+### What I did
+
+- Added `gate/85-places.ts` and `scripts/places-probe.lisp`, following the template already used for the pattern probes. With the coordinator's agreement I linked just this configuration for each probe, then unlinked it. The ordinary app suite remains unchanged.
+- Compared each SBCL result with the assertions in `test/places.test.ts`. The gate job checks that the observation script runs. It does not independently compare its output.
+- Related the implementation files, tests and probe to this log using `docmgr doc relate --doc` with four absolute file notes.
+
+### Why
+
+The [DEFSETF examples](https://www.lispworks.com/documentation/HyperSpec/Body/m_defset.htm) include keyword names obtained from variables. Matching only literal keyword syntax at expansion time misses that case. A second implementation is helpful, but its diagnostics must be reconciled with the specification.
+
+### What worked
+
+`sources/places-oracle-b.txt` and `sources/places-sbcl-b.txt` capture Gate tree 3e4e4609b95aae3e, SBCL 2.2.9.debian on x64. Five observations produced matching results.
+
+| Case | Packet from both implementations |
+|---|---|
+| SETF, PSETQ, PSETF and INCF with index and value effects | `(4 NIL NIL 9 5 3 (9 4) 0)` |
+| SHIFTF and ROTATEF with differing arities | `((1 2) 3 4 5 NIL NIL 5 NIL 3)` |
+| Nested GETF update and removal | `(5 3 T NIL NIL)` |
+| DEFINE-MODIFY-MACRO with a delta that changes the target | `(6 22 22)` |
+| A later SHIFTF destination changes the first destination's value | `(7 2 (3))` |
+
+### What didn't work
+
+The initial invocation, reproduced below, exited 1 at the computed-key case. See `sources/places-oracle-a.txt` and the relevant log excerpt in `sources/places-sbcl-a.txt`. SBCL reported `Unknown &KEY argument: #:KEY0` during macroexpansion. I moved this form to the end and captured its diagnostic under HANDLER-CASE to preserve every other result. The VM produced `(7 8 9)` as the test expected. This sixth observation does not count toward the five agreements.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/85-places.ts
+npm run -s gate -- test --here --base 8345863 --no-supersede --suites cl/places-oracle
+npm run -s gate -- unlink 85-places.local.ts
+```
+
+The tmux approval for the follow-up reported `The automatic permission approval review did not finish before its deadline.` The permitted single retry succeeded. Both runs report removal of the link.
+
+On `npm run -s gate -- test --here --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp`, tree f88e271860f575cb passed all 14 place tests in each mode and type checking. Two other tests in each mode failed, with 274 passing in each. See `sources/places-b.txt`. Both assertions in `expansion.test.ts` expected `(1+ 4)` while the printer produced `(|1+| 4)`. The coordinator adjusted the expansion tests to account for this spelling.
+
+### What I learned
+
+The generated lambda provides observable support for a computed keyword. The SHIFTF example also distinguishes saving every location before access from reading each value immediately after its own location.
+
+### What was tricky to build
+
+Captured packets must retain all of the first place's results for SHIFTF while the other values go to different-width receivers. The independent run confirmed both the two-result return and NIL padding.
+
+### What warrants a second pair of eyes
+
+Compare behavior against a newer SBCL when available, especially the computed-key case. The diagnostic is version-specific evidence. The test expectations are based on the language specification.
+
+### What should be done in the future
+
+Keep the computed-key probe separate from common-denominator oracle comparisons. The roadmap's array and documentation work can use the same place plans.
+
+### Code review instructions
+
+Read the SBCL source and paired diagnostics, then compare the symbol-macro and user-defined multi-store tests. All temporary Gate links for this investigation were removed.
+
+### Technical details
+
+The coordinator reran the same integration suites in `sources/cl012-live.txt`. Gate tree 3f7f38de3cb1f3c2 passed 276 tests in each checks mode and type checking on x64. This includes all fourteen dedicated place tests. The coordinator tracks cross-host qualification separately.

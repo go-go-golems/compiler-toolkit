@@ -1,0 +1,48 @@
+#gate node_modules ready
+#gate cl/places-oracle: sbcl --noinform --disable-debugger --script ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/scripts/places-probe.lisp
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/924671-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T11:52:43.086Z
+#gate enforced: 267 of the tree's 7337 files (its declared inputs), traced
+SBCL 2.2.9.debian
+(LET ((I 0) (A 2) (B 3) (XS (LIST 4 5)))
+  (VALUES
+   (SETF A B
+         B (+ A 1))
+   (PSETQ A B
+          B A)
+   (PSETF (NTH (INCF I) XS) A
+          A (NTH I XS))
+   (INCF (NTH (DECF I) XS) (PROGN (SETF (CAR XS) 7) 2)) A B XS I)) => (4 NIL
+                                                                       NIL 9 5
+                                                                       3 (9 4)
+                                                                       0)
+(LET ((A 1) (B 2) (C 3) (D 4))
+  (VALUES (MULTIPLE-VALUE-LIST (SHIFTF (VALUES A B) (VALUES C D) (VALUES 5))) A
+          B C D (ROTATEF (VALUES A B) C) A B C)) => ((1 2) 3 4 5 NIL NIL 5 NIL
+                                                     3)
+(LET ((XS (LIST NIL)) (I 0))
+  (INCF (GETF (GETF (CAR (PROGN (INCF I) XS)) :INNER) :COUNT (INCF I))
+        (INCF I))
+  (VALUES (GETF (GETF (CAR XS) :INNER) :COUNT) I
+          (REMF (GETF (CAR XS) :INNER) :COUNT)
+          (REMF (GETF (CAR XS) :INNER) :COUNT) (GETF (CAR XS) :INNER))) => (5 3
+                                                                            T
+                                                                            NIL
+                                                                            NIL)
+
+; file: /home/manuel/.cache/ctk-gate/gated/local-jobs/924671-j2/enforce/ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/scripts/places-probe.lisp
+; in:
+;      OBSERVE (LET ((XS (LIST 1 2 3)) (KEY :OFFSET))
+;            (SETF (SLOT-OF XS) 7
+;                  (SLOT-OF XS 1) 8
+;                  (SLOT-OF XS 1 KEY 1) 9)
+;            XS)
+;     (SETF (SLOT-OF XS) 7
+;           (SLOT-OF XS 1) 8
+;           (SLOT-OF XS 1 KEY 1) 9)
+; ==>
+;   (SETF (SLOT-OF XS 1 KEY 1) 9)
+;
+; caught ERROR:
+;   during macroexpansion of (SETF # 9). Use *BREAK-ON-SIGNALS* to intercept.
+;
+;    Unknown &KEY argument: #:KEY0

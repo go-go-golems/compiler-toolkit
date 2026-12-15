@@ -1,3 +1,4 @@
+import { isString, text } from './array-text.ts';
 import { specialOperator } from './compiler-symbols.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
@@ -5,6 +6,10 @@ import { agreement, arity, congruent, select, validateKeys, type Generic, type M
 import type { Word } from './heap.ts';
 import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
+import { parseKeywords } from './keywords.ts';
+import { MethodCalls } from './method-call.ts';
+import { classDesignator, defineGeneric, defineMethod, parameters } from './method-syntax.ts';
+import { functionName, Syntax } from './syntax.ts';
 import type { World } from './world.ts';
 
 type SystemMethod = {
@@ -20,6 +25,7 @@ export interface MethodTable {
 function* edges(g: Generic) {
   yield g.name;
   yield* g.combination;
+  yield* g.parameters ?? [];
   yield* g.signature?.keys ?? [];
   for (const method of g.methods) yield method.object;
 }
@@ -37,15 +43,18 @@ function* methodEdges(m: Method) {
 export class Generics implements MethodTable {
   private readonly world: World;
   private readonly machine: Machine;
+  private readonly calls: MethodCalls;
   private readonly functions = new Map<Word, Generic>();
   private readonly methods = new Map<Word, Method>();
   private readonly callable: (capture: Word) => Word;
 
-  constructor(world: World, machine: Machine, _macros: MacroRuntime) {
+  constructor(world: World, machine: Machine, macros: MacroRuntime) {
     this.world = world;
     this.machine = machine;
     this.callable = machine.binder((fn, args) => this.dispatch(this.generic(fn), args));
+    this.calls = new MethodCalls(world, machine);
     this.protocol();
+    this.definitions(macros);
   }
 
   close() {
@@ -146,7 +155,83 @@ export class Generics implements MethodTable {
       return { fn: name, args: [g.fn, ...args] };
     }
     validateKeys(this.world, g, selected, args);
-    return typeof first.body === 'function' ? first.body(args) : { fn: first.body, args };
+    return this.calls.standard({ generic: g, methods: selected.methods }, args);
+  }
+
+  private specializers(specs: Word) {
+    const w = this.world, h = w.heap;
+    return unpack(w, specs).map((value): Specializer => {
+      if (w.types.isClass(value)) return { cls: value };
+      if (h.kind(value) === 'pair') {
+        const [kind, literal, ...rest] = unpack(w, value);
+        if (kind === w.cl('EQL') && literal !== undefined && !rest.length) return { eql: literal };
+      }
+      return typeFault(w, value, 'CLASS', 'expected a class or EQL specializer');
+    });
+  }
+
+  private document(object: Word, value: Word) {
+    const { heap: h, nil } = this.world;
+    if (value !== nil && !isString(h, value)) typeFault(this.world, value, 'STRING', 'expected documentation string');
+    this.machine.documentation(object, value === nil ? null : text(h, value));
+  }
+
+  private definitions(macros: MacroRuntime) {
+    const w = this.world, { heap: h, nil } = w;
+    const define = (source: Word, args: Word[], replaceInline: boolean) => h.scope(keep => {
+      const s = new Syntax(w, keep);
+      const name = functionName(w, source);
+      const keys = ['LAMBDA-LIST', 'ARGUMENT-PRECEDENCE-ORDER', 'DOCUMENTATION', 'DECLARE', 'ENVIRONMENT',
+        'GENERIC-FUNCTION-CLASS', 'METHOD-CLASS', 'METHOD-COMBINATION'];
+      const options = parseKeywords(w, args, 0, keys.map(k => w.keyword(k)));
+      const get = (key: string) => options.get(w.keyword(key));
+      for (const kind of ['GENERIC-FUNCTION', 'METHOD']) {
+        const value = get(kind + '-CLASS');
+        if (value !== undefined && classDesignator(s, value) !== w.types.requireClass(w.cl('STANDARD-' + kind)))
+          fault('expected the standard ' + kind + ' class', 'ERROR');
+      }
+      const params = get('LAMBDA-LIST'), precedence = get('ARGUMENT-PRECEDENCE-ORDER');
+      const parsed = params === undefined ? undefined : parameters(s, params, false);
+      const g = this.ensure(name);
+      if (parsed) for (const m of g.methods)
+        if (!(replaceInline && m.inline)) congruent(parsed.signature, m.signature);
+      const required = parsed?.required ?? g.parameters;
+      let order = parsed?.required.map((_, i) => i);
+      if (precedence !== undefined) {
+        const names = s.items(precedence);
+        if (!required || names.length !== required.length || new Set(names).size !== names.length ||
+            !names.every(n => required.includes(n))) fault('invalid argument precedence order');
+        order = names.map(n => required.indexOf(n));
+      }
+      const combination = get('METHOD-COMBINATION');
+      if (combination !== undefined) {
+        const spec = h.kind(combination) === 'symbol' ? [combination] : s.items(combination);
+        if (!spec.length || h.kind(spec[0]) !== 'symbol') fault('expected method combination name');
+        if (spec[0] === w.cl('STANDARD') && spec.length > 1) fault('standard combination takes no arguments');
+        g.combination = spec;
+      }
+      if (get('DOCUMENTATION') !== undefined) this.document(g.fn, get('DOCUMENTATION')!);
+      if (replaceInline) for (const m of g.methods.slice()) if (m.inline) this.remove(m.object);
+      if (parsed) { g.signature = parsed.signature; g.parameters = parsed.required; }
+      if (order) g.order = order;
+      g.revision++;
+      return [g.fn];
+    });
+    this.machine.define('ENSURE-GENERIC-FUNCTION', [1], ([source, ...options]) => define(source, options, false));
+    this.machine.define('CTK:DEFINE-GENERIC', 2, ([source, opts]) => define(source, unpack(w, opts), true));
+    this.machine.define('CTK:INSTALL-METHOD', 7, ([source, q, params, specs, body, doc, inline]) => h.scope(keep => {
+      const s = new Syntax(w, keep);
+      const { signature, required } = parameters(s, params, true);
+      const qualifiers = s.items(q), specializers = this.specializers(specs);
+      const g = this.ensure(functionName(w, source));
+      if (!g.signature) g.parameters = required;
+      const method = this.create({ qualifiers, specializers, signature, body, captures: [], inline: inline !== nil });
+      this.document(method.object, doc);
+      this.add(g, method);
+      return [method.object];
+    }));
+    macros.macro('DEFGENERIC', defineGeneric);
+    macros.macro('DEFMETHOD', (s, [source, ...description]) => defineMethod(s, source, description));
   }
 
   private protocol() {
@@ -155,10 +240,10 @@ export class Generics implements MethodTable {
       this.builtin(w.cl(name), classes.map(c => w.types.requireClass(w.cl(c))), fn, options);
     const gf = 'STANDARD-GENERIC-FUNCTION', method = 'STANDARD-METHOD';
     install('NO-APPLICABLE-METHOD', ['T'], () => fault('no applicable method', 'ERROR'), { rest: true });
-    install('NO-NEXT-METHOD', ['T', 'T'], () => fault('no next method', 'ERROR'), { rest: true });
-    install('ADD-METHOD', [gf, method], ([fn, m]) => { this.add(this.generic(fn), this.method(m)); return [fn]; });
-    install('REMOVE-METHOD', [gf, method], ([fn, m]) => {
-      if (this.method(m).owner?.fn === fn) this.remove(m);
+    install('NO-NEXT-METHOD', [gf, method], () => fault('no next method', 'ERROR'), { rest: true });
+    install('ADD-METHOD', [gf, 'METHOD'], ([fn, m]) => { this.add(this.generic(fn), this.method(m)); return [fn]; });
+    install('REMOVE-METHOD', [gf, 'T'], ([fn, m]) => {
+      if (this.methods.get(m)?.owner?.fn === fn) this.remove(m);
       return [fn];
     });
     install('COMPUTE-APPLICABLE-METHODS', [gf, 'T'], ([fn, actual]) => {
@@ -173,14 +258,7 @@ export class Generics implements MethodTable {
     });
     install('FIND-METHOD', [gf, 'T', 'T'], ([fn, quals, specs, errorp = t]) => {
       const g = this.generic(fn), qualifiers = unpack(w, quals);
-      const specializers = unpack(w, specs).map((value): Specializer => {
-        if (w.types.isClass(value)) return { cls: value };
-        if (h.kind(value) === 'pair') {
-          const [kind, literal, ...rest] = unpack(w, value);
-          if (kind === w.cl('EQL') && literal !== undefined && !rest.length) return { eql: literal };
-        }
-        return typeFault(w, value, 'CLASS', 'expected a class or EQL specializer');
-      });
+      const specializers = this.specializers(specs);
       if (specializers.length !== g.order.length) fault('wrong number of specializers', 'ERROR');
       const found = g.methods.find(m => agreement(w, m, qualifiers, specializers));
       if (!found && errorp !== nil) fault('no matching method', 'ERROR');

@@ -81,3 +81,55 @@ Start with `world/generic-dispatch.ts` and the first test in `test/generics.test
 Gate configuration `gate/42-methods.ts` selects `scripts/20-methods.mjs`. Further local evidence uses `npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/methods` in a separate tmux session per run. Files prefixed `sources/20-gate-` contain Gate's verdict. The matching `sources/20-` file contains the job output with trailing spaces on diagnostics removed.
 
 Job `2b4497-j2` passed on tree `11ce46ce50f21358`. The standalone test removes and reinstalls an old method after collection, verifies its captured text, and invokes its replacement through the same generic function.
+
+## Step 2 — Resolve definitions and retain lexical next-method state
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Support real method definition forms, tuple ordering, generic keyword validation, ordinary lambda-list compilation and continuation lifetimes.
+
+**Inferred user intent** Use the same direct and higher-order call path for system hooks, user code and saved closures, with actual compiler and heap evidence.
+
+**Commit** `cd93f40` supplies Step 1's bootstrap.
+
+### What I did
+
+Defined DEFGENERIC and DEFMETHOD as source macros, with private installation functions and the public ENSURE-GENERIC-FUNCTION. A method receives its lexical invocation token before the ordinary lambda list. Its FLET definitions capture the token. All calls stay in the existing VM and use the ordinary compiler's argument binding and implicit block logic. Method definitions evaluate EQL forms as source in the enclosing lexical environment at installation. Redefining a generic removes its own inline methods and checks the others for congruence.
+
+### Why
+
+[CALL-NEXT-METHOD](https://www.lispworks.com/documentation/HyperSpec/Body/f_call_n.htm) takes either a fresh packet or the original arguments, independent of assignments to parameter variables. Changed arguments must preserve the ordered applicable set. [Standard combination](https://www.lispworks.com/documentation/HyperSpec/Body/07_ffb.htm) reverses only the after methods. Lexical state and an immutable selected sequence let an invocation call the same next method more than once. The class agent also uses these paths for ordinary initialization side effects.
+
+### What worked
+
+Gate `c5598f-j2` on tree `09dc9704446f188f` passed all eight tests. A non-tail recursive method reached 16,386 VM frames for 16,384 recursive steps and a base case, matching the existing DEFUN test. A saved next-method closure retained an old replaced method and its captured list after collection. A method installed inside a BEFORE method ran only on the next call. The other tests cover keyword union and unchanged REST lists, direct and indirect invocation, first-class methods, inline method redefinition, writer names, thrown value packets and fresh file loading.
+
+### What didn't work
+
+The tmux test command from Step 1 with evidence file `sources/20-gate-standard.txt` failed at `100dc1-j2`, tree `84f51ae185dc207c`. The failing test harness requested a readable literal for the result of DEFMETHOD. The actual error was `cannot print record readably` with condition `PRINT-NOT-READABLE`. The test now obtains the setup's raw result and prints only the later call's packet. A diagnostic `rg` pattern initially reported `error: repetition operator missing expression` due to an unescaped plus sign. I switched to a character class. One subsequent tmux approval ended `aborted before dispatch` and no output was created. The retry succeeded. A premature source search for the coordinator's forthcoming `generic-cache.ts` and another for the uncreated `20-gate-packets.txt` both reported `No such file or directory`.
+
+### What I learned
+
+An invocation can outlive the method table, while a method definition can outlive its original generic. The two ownership paths cannot depend on one global mutable cursor.
+
+### What was tricky to build
+
+After methods need a complete result packet protected across calls that may allocate. An ordinary primary can instead return a redirected call directly. Arguments introduced by redirection depend on the coordinator's new Machine roots.
+
+### What warrants a second pair of eyes
+
+Review the contribution of applicable methods to keyword validity. The generic layer checks the union, and open method binders preserve the original arguments exactly. The method body is responsible for its own defaults.
+
+### What should be done in the future
+
+Compile short and long combinations as effective forms, using method objects as lexical references and the same invocation protocol. Integrate the measured dispatch-cache seam through `Selection.plan`.
+
+### Code review instructions
+
+Read `method-syntax.ts`, `Generics.definitions`, `MethodCalls.advance` and `MethodCalls.standard` with `test/generics.test.ts` open. For reproducibility inspect `sources/20-{standard,packets}.txt` and their Gate summaries.
+
+### Technical details
+
+A generic call validates count before selecting required arguments, branches to NO-APPLICABLE-METHOD when necessary, then validates names. A per-method record retains the owning callable, all selected method objects and actual argument words. The token's collector retirement callback removes its weak host entry.

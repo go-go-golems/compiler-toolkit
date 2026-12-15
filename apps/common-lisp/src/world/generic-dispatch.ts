@@ -14,10 +14,10 @@ export type Method = {
   owner?: Generic; inline?: boolean;
 };
 export type Generic = {
-  name: Word; fn: Word; methods: Method[]; signature?: Signature;
+  name: Word; fn: Word; methods: Method[]; signature?: Signature; parameters?: Word[];
   order: number[]; revision: number; combination: Word[];
 };
-export type Selection = { methods: Method[]; keys?: Set<Word> };
+export type Selection = { methods: Method[]; keys?: Set<Word>; plan?: Word };
 
 const trailing = (s: Signature) => s.rest || s.keys !== undefined;
 

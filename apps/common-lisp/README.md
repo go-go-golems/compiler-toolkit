@@ -367,6 +367,6 @@ removal from the home package. Uninterned names, their definitions and their pro
 are collectible, including cycles. Use `world.retain(word)` across allocation when a host
 variable is the only owner of a symbol or heap object. Release it when finished. A low-level
 compiler graph borrows the reader's occurrence and generated values. Keep its reader open
-until the last stage is consumed. Construct symbols through `World` and cells through their
-symbols. See [the ownership
-guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).
+on that form until the last stage is consumed. The next `read()` releases the previous form.
+Construct symbols through `World` and cells through their symbols. See the
+[collector review](../../ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/design-doc/01-reviewing-the-compiler-and-runtime-after-recovery-became-programmable.md) and the [world guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).

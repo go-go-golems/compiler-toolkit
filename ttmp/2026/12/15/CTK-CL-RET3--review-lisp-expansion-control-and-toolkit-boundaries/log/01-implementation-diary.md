@@ -191,3 +191,78 @@ Start in `test/ownership.test.ts`. Read `heap.ts` at `compact`, `world.ts` at `r
 In the stressed direct round, 55 collections called metadata providers 60,403 times. In the stressed restart round, 1,295 collections made 1,431,418 calls. An edge-provider count does not measure total runtime or resident host memory.
 
 The corrected run used `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners,test/apps/common-lisp,typecheck/apps/common-lisp; npm run -s gate -- unlink 88-owners.local.ts` on `8a6fdd5e7380a722`. I normalized the text file while the process was writing it and lost the final verdict line. The saved batch output from `51f2a4-j2` shows all five new tests passing in each mode. Use the separate final runs for qualification.
+
+## Step 4 — Index bound definitions and repeat the same experiment
+
+The complete-graph version at `172573b` gives a simple reference for a new representation. The permanent export list dominates the number of symbol callbacks even on a short call. I compared two versions with identical instruments in isolated checkouts before selecting the bound-cell index.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added a detachable metadata registration. A symbol counts its present package entries. Its first entry disconnects conditional tracing and publishes its bound cells. The last removal reverses this. NIL and T have one additional permanent owner.
+- Reused cells for both directions of the SETF relation. Changing visibility leaves the binding version untouched. A world-owned index pairs the definition roots with the heap and current symbol records.
+- Recorded `sources/bound.txt`. I expanded the observer in `scripts/01-owners.mjs` to count fields, replayed the previous commit in a detached worktree and removed that worktree after comparing the copied script. `scripts/03-scan-counts.py` joins the two resulting tables. The offline npm install probe added 40 packages in the detached checkout.
+- Reviewed the cross-client result at `8e927df` and `15fbd12`. The existing hook reports attempts, the observer reports rewrites, and passive graph descriptions do not execute producers.
+
+### Why
+
+Count root fields too. Moving a callback's output into a direct root provider could reduce callback dispatch with no reduction in fields examined.
+
+### What worked
+
+- `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners,test/apps/common-lisp,typecheck/apps/common-lisp; npm run -s gate -- unlink 88-owners.local.ts` passed on `037121b0a55fab79` with 317 tests per mode, typechecking and ownership checks.
+- `cd /tmp/ctk-cl-ret3-172573b && npm install --offline --ignore-scripts --no-audit --no-fund && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/owners; npm run -s gate -- unlink 88-owners.local.ts` passed at `5419c6b90390eabb`. This detached checkout used the first collector and the final field-counting driver.
+- The regression command below passed all eight suites on `40ebb645f3bd8655`. That includes the original 800 and 866 selections. `python3 ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/scripts/03-scan-counts.py` confirms equal allocation and collection counts and retained observations.
+
+### What didn't work
+
+`npm run -s gate -- checkpoint --base f42eef7 --no-supersede` failed with `gate: ssh to manuel@uu.local failed (exit 255): ssh: Could not resolve hostname uu.local: Name or service not known`. The local checkpoint can qualify x64 only. The ARM repeat remains on the roadmap.
+
+### What I learned
+
+In the first stressed restart round, there were 2,370,045 words yielded by root and metadata providers with all names, and 998,010 with the index. The number includes the explicit heap verification pass that also reads roots. The index reduced traversal demand without needing to specialize a list of standard names.
+
+### What was tricky to build
+
+Calling export repeatedly on an already present name must not add owners. Exporting an inherited identity into another package must add one owner. Both cases are represented in the same test.
+
+### What warrants a second pair of eyes
+
+Check the unpublished state of a newly created symbol, weak reference clearing and the exact ordering of `LispPackage.install` and `remove`. Verify the index handles a definition created after publication.
+
+### What should be done in the future
+
+Use direct word counts for implementation work. Collect timing measurements only through the timing service. Track dispatch cache lifetimes when CLOS introduces methods.
+
+### Code review instructions
+
+Read `sources/scans.csv` alongside the watcher methods in `scripts/01-owners.mjs`. Check the saved Gate verdicts and `sources/oracle-counts.txt` for independent observations.
+
+### Technical details
+
+The regression request was
+
+```sh
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && \
+  npm run -s gate -- link ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts && \
+  npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts && \
+  npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts && \
+  npm run -s gate -- link ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/83-expansion.ts && \
+  npm run -s gate -- link ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/84-pattern.ts && \
+  npm run -s gate -- link ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/85-places.ts && \
+  npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts && \
+  npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/89-stages.ts && \
+  CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/vm-oracle,cl/ansi-recovery,cl/recovery,cl/expansion,cl/pattern-oracle,cl/places-oracle,cl/owners,cl/stages
+npm run -s gate -- unlink 89-stages.local.ts
+npm run -s gate -- unlink 88-owners.local.ts
+npm run -s gate -- unlink 85-places.local.ts
+npm run -s gate -- unlink 84-pattern.local.ts
+npm run -s gate -- unlink 83-expansion.local.ts
+npm run -s gate -- unlink 87-ansi-recovery.local.ts
+npm run -s gate -- unlink 86-conditions.local.ts
+npm run -s gate -- unlink 79-vm-oracle.local.ts
+npm run -s gate -- unlink 74-inventory.local.ts
+```

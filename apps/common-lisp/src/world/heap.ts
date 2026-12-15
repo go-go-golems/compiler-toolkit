@@ -83,7 +83,9 @@ export class Heap extends Documented<HeapStats> {
    * Both callbacks run inside collection and must not allocate Lisp objects. */
   attach(owner: Word, edges: () => Iterable<Word>, retire?: () => void) {
     if (this.metadata.has(owner)) throw Error('duplicate metadata owner');
-    this.metadata.set(owner, { edges, retire });
+    const entry = { edges, retire };
+    this.metadata.set(owner, entry);
+    return () => { if (this.metadata.get(owner) === entry) this.metadata.delete(owner); };
   }
 
   /** Each registration owns its own lifetime, even if the provider is shared. */

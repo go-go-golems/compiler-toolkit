@@ -6,10 +6,19 @@ import { Heap, Session, World, bytecodeCompiler, printer, reader } from '@go-go-
 // Count trace callbacks, not milliseconds. Every edge provider still runs.
 class ObservedHeap extends Heap {
   scanned = 0;
+  rootFields = 0;
+  sideFields = 0;
+  *count(fields, counter) {
+    for (const word of fields) {
+      this[counter]++;
+      yield word;
+    }
+  }
+  roots(source) { return super.roots(() => this.count(source(), 'rootFields')); }
   attach(owner, edges, retire) {
-    super.attach(owner, () => {
+    return super.attach(owner, () => {
       this.scanned++;
-      return edges();
+      return this.count(edges(), 'sideFields');
     }, retire);
   }
 }
@@ -34,7 +43,7 @@ function sample(s) {
   h.collect();
   h.verify();
   const { programs, primitives, heap: { objects, usedWords, allocations } } = s.describe();
-  return { ...s.world.describe(), scanned: h.scanned, collections: h.describe().collections, programs, primitives, objects, usedWords, allocations };
+  return { ...s.world.describe(), scanned: h.scanned, rootFields: h.rootFields, sideFields: h.sideFields, collections: h.describe().collections, programs, primitives, objects, usedWords, allocations };
 }
 function delta(a, b) {
   return Object.fromEntries(Object.keys(a).map(k => [k, b[k] - a[k]]));

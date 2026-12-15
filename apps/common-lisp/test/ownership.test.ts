@@ -89,3 +89,50 @@ test('a saved closure owns the names that its instructions read and write', () =
   assert(w.describe().withoutHome < count);
   s.close();
 });
+
+test('membership changes publish existing definitions without advancing their versions', () => {
+  const w = fixture(), h = w.heap, name = w.uninterned('LOCAL'), ref = w.retain(name);
+  const cell = w.symbol(name).compilerMacro;
+  const first = h.string('A');
+  cell.set(first);
+  const version = cell.version;
+  for (const pkg of [w.current, w.makePackage('OTHER')]) {
+    pkg.import(name);
+    h.collect();
+    assert.equal(h.text(cell.get()), 'A');
+    assert(pkg.unintern(name));
+    h.collect();
+    assert.equal(h.text(cell.get()), 'A');
+    assert.equal(cell.version, version);
+  }
+  w.current.import(name);
+  ref.release();
+  cell.clear();
+  h.collect();
+  assert(!h.alive(first));
+  cell.set(h.string('B'));
+  h.collect();
+  assert.equal(h.text(cell.get()), 'B');
+  assert.equal(cell.version, version + 2);
+});
+
+test('advancing the reader retires the previous private input and its generated names', () => {
+  const w = fixture(), h = w.heap;
+  const input = reader(w, '(let ((#1=#:v 7)) (incf #1#)) #:current');
+  const graph = bytecodeCompiler(w, input.read()!);
+  const bindings = graph.get('bytecode').bindings;
+  assert(bindings.length > 1);
+  const refs = bindings.map(b => w.retain(h.allocate('weak', [b.name])));
+  h.collect();
+  assert.deepEqual(refs.map(ref => h.get(ref.get(), 0)), bindings.map(b => b.name));
+  const current = input.read()!.value;
+  h.collect();
+  assert.equal(w.symbol(current).name, 'CURRENT');
+  for (const ref of refs) {
+    assert.equal(h.get(ref.get(), 0), w.nil);
+    ref.release();
+  }
+  input.close();
+  h.collect();
+  assert.equal(w.describe().withoutHome, 0);
+});

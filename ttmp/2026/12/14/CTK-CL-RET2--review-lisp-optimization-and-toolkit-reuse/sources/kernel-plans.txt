@@ -1,0 +1,47 @@
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/kernel.test.ts
+✔ integer limits include the negative endpoint, with no narrowing through host number (39.714041ms)
+✔ bound search tracks the first unsafe magnitude for both signs and each partial operation (12.080428ms)
+✔ asymmetric products use all four endpoints and lower exact variadic arithmetic (5.525679ms)
+✔ parallel and sequential lexical slots respect shadowing without re-resolving names (19.571014ms)
+✔ all referenced intrinsic names remain dependencies even when the operation is an identity (9.090686ms)
+✔ non-kernel definitions and lookalike operators are declined before lowering (8.34553ms)
+✔ Mid plans applied to fresh programs preserve simple, repeated and shared products (16.182324ms)
+ℹ {"name":"simple","plan":"baseline","slots":1,"ops":["i64.mul","ret"],"changes":[]}
+ℹ {"name":"simple","plan":"standard","slots":1,"ops":["i64.mul","ret"],"changes":[]}
+ℹ {"name":"repeated","plan":"baseline","slots":3,"ops":["i64.mul","i64.mul","i64.add","ret"],"changes":[]}
+ℹ {"name":"repeated","plan":"standard","slots":3,"ops":["i64.mul","i64.add","ret"],"changes":["function/initial-gvn"]}
+ℹ {"name":"shared","plan":"baseline","slots":2,"ops":["i64.mul","i64.add","ret"],"changes":[]}
+ℹ {"name":"shared","plan":"standard","slots":2,"ops":["i64.mul","i64.add","ret"],"changes":[]}
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 598.996422
+#gate batch 5: 1 of 1 items reported, exit 0, 0.7 s
+--
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/kernel.test.ts
+✔ integer limits include the negative endpoint, with no narrowing through host number (46.016613ms)
+✔ bound search tracks the first unsafe magnitude for both signs and each partial operation (14.389972ms)
+✔ asymmetric products use all four endpoints and lower exact variadic arithmetic (7.597073ms)
+✔ parallel and sequential lexical slots respect shadowing without re-resolving names (28.376349ms)
+✔ all referenced intrinsic names remain dependencies even when the operation is an identity (6.578086ms)
+✔ non-kernel definitions and lookalike operators are declined before lowering (12.968513ms)
+✔ Mid plans applied to fresh programs preserve simple, repeated and shared products (13.032599ms)
+ℹ {"name":"simple","plan":"baseline","slots":1,"ops":["i64.mul","ret"],"changes":[]}
+ℹ {"name":"simple","plan":"standard","slots":1,"ops":["i64.mul","ret"],"changes":[]}
+ℹ {"name":"repeated","plan":"baseline","slots":3,"ops":["i64.mul","i64.mul","i64.add","ret"],"changes":[]}
+ℹ {"name":"repeated","plan":"standard","slots":3,"ops":["i64.mul","i64.add","ret"],"changes":["function/initial-gvn"]}
+ℹ {"name":"shared","plan":"baseline","slots":2,"ops":["i64.mul","i64.add","ret"],"changes":[]}
+ℹ {"name":"shared","plan":"standard","slots":2,"ops":["i64.mul","i64.add","ret"],"changes":[]}
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 763.104675
+#gate batch 21: 1 of 1 items reported, exit 0, 0.9 s

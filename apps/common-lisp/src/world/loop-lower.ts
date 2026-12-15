@@ -73,7 +73,18 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
     // Driver groups joined by AND stage writes to fresh temporaries.
     // Their right-hand sides and iterator calls still run left to right.
     const parallel = group.kind === 'for' && group.drivers.length > 1;
-    const publish: Word[] = [];
+    const publish: Word[] = [], after: Word[] = [];
+    function step(name: Word, updated: Word) {
+      if (parallel) {
+        const next = s.fresh('PENDING');
+        bindings.push(next);
+        tests.push(set(next, choose(name, updated)));
+        publish.push(name, next);
+      } else advance(set(name, updated));
+    }
+    function nextTail(d: Extract<Driver, { kind: 'in' | 'on' }>, tail: Word) {
+      return d.by === undefined ? s.call('CDR', tail) : s.call('FUNCALL', input(d.by, 'BY'), tail);
+    }
     function assign(p: Pattern, value: Word): Word {
       if (p.kind === 'ignore') return s.call('PROGN', value);
       if (p.kind === 'variable') {
@@ -91,27 +102,30 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
     function driver(d: Driver) {
       const p = d.target;
       if (d.kind === 'range') {
-        let start: Word | undefined, limit: Word | undefined, step = one;
+        let start: Word | undefined, limit: Word | undefined, stepSize = one;
         for (const term of d.terms) {
           const v = input(term.form, term.role.toUpperCase());
           if (term.role === 'start') start = v;
           else if (term.role === 'limit') limit = v;
-          else step = v;
+          else stepSize = v;
         }
         const type = p.kind === 'variable' ? p.type : undefined;
         const name = p.kind === 'variable' ? p.name : s.fresh('COUNTER');
         bind(name, start ?? initial(type, true), type);
-        const updated = s.call(d.descending ? '-' : '+', name, step);
-        const next = parallel ? s.fresh('NUMBER') : name;
-        if (parallel) {
-          bindings.push(next);
-          tests.push(set(next, choose(name, updated)));
-          publish.push(name, next);
-        } else advance(set(name, updated));
+        step(name, s.call(d.descending ? '-' : '+', name, stepSize));
         if (limit !== undefined) {
           const stop = d.descending ? d.exclusive ? '<=' : '<' : d.exclusive ? '>=' : '>';
-          tests.push(s.call('IF', s.call(stop, next, limit), done));
+          after.push(s.call('IF', s.call(stop, name, limit), done));
         }
+        return;
+      }
+      // A simple ON binding *is* the cursor. It holds the source during
+      // INITIALLY and its terminal atom in FINALLY. Destructured values
+      // and IN/ACROSS elements are selected only from nonempty inputs.
+      if (d.kind === 'on' && p.kind === 'variable') {
+        bind(p.name, input(d.list, 'TAIL'), p.type);
+        step(p.name, nextTail(d, p.name));
+        after.push(s.call('IF', s.call('ATOM', p.name), done));
         return;
       }
       introduce(p);
@@ -121,8 +135,7 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
           break;
         case 'in': case 'on': {
           const tail = input(d.list, 'TAIL');
-          const next = d.by === undefined ? s.call('CDR', tail) : s.call('FUNCALL', input(d.by, 'BY'), tail);
-          advance(set(tail, next));
+          advance(set(tail, nextTail(d, tail)));
           tests.push(s.call('IF', s.call(d.kind === 'in' ? 'ENDP' : 'ATOM', tail), done),
             assign(p, d.kind === 'in' ? s.call('CAR', tail) : tail));
           break;
@@ -168,7 +181,10 @@ export function lowerLoop(s: Syntax, plan: LoopPlan) {
       tests.push(s.call('IF', s.call('<=', n, 0n), done), set(n, s.call('1-', n)));
     } else {
       group.drivers.forEach(driver);
+      // Bounds inspect the newly published simultaneous state. Exhaustion
+      // of a source that cannot supply an element branches before this.
       if (publish.length) tests.push(s.call('SETQ', ...publish));
+      tests.push(...after);
     }
     scopes.push(body => {
       let scope = letForm(bindings, body, declarations);

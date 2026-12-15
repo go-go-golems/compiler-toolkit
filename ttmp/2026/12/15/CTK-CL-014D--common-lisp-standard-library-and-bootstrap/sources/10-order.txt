@@ -1,0 +1,100 @@
+#gate node_modules ready
+#gate cl/loop: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/10-loop.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/22085a-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:19:22.013Z
+#gate enforced: 421 of the tree's 8171 files (its declared inputs), traced
+; in: LOOP FOR
+;     (LIST IT)
+;
+; caught WARNING:
+;   undefined variable: COMMON-LISP-USER::IT
+;
+; compilation unit finished
+;   Undefined variable:
+;     IT
+;   caught 1 WARNING condition
+{"form":"(do ((a 1 b) (b 2 a) (n 1 (1- n))) ((zerop n) (values a b)))","expected":"(2 1)"}
+{"form":"(do* ((a 1 b) (b 2 a) (n 1 (1- n))) ((zerop n) (values a b)))","expected":"(2 2)"}
+{"form":"(do ((x 7) (y 7 nil) (c 0 (1+ c))) ((plusp c) (values x y)))","expected":"(7 NIL)"}
+{"form":"(loop (return (values 1 2 3)))","expected":"(1 2 3)"}
+{"form":"(loop for i from 6 downto 2 by 2 collect i)","expected":"((6 4 2))"}
+{"form":"(loop for i downfrom 6 above 2 by 2 collect i)","expected":"((6 4))"}
+{"form":"(loop for i below 5 by 2 collect i)","expected":"((0 2 4))"}
+{"form":"(loop for i by 2 below 5 from 1 collect i)","expected":"((1 3))"}
+{"form":"(loop for i from 1 to 3 and x = 0 then y and y = 1 then (+ x y) collect (list i x y))","expected":"(((1 0 1) (2 1 1) (3 1 2)))"}
+{"form":"(loop for a in (list 1 2 3) for b = (+ a 1) collect b)","expected":"((2 3 4))"}
+{"form":"(loop for x on (cons 1 (cons 2 3)) collect (car x))","expected":"((1 2))"}
+{"form":"(loop for (a nil . c) in (list (list 1 2 3 4) (list 5)) collect (list a c))","expected":"(((1 (3 4)) (5 NIL)))"}
+{"form":"(loop for x across (make-array 7 :initial-contents (list 1 2 3 4 5 6 7) :fill-pointer 3) sum x)","expected":"(6)"}
+{"form":"(loop for x in (list 3 4 5) for i from 0 when (oddp x) collect (cons i x) into hits sum x into total finally (return (values hits total)))","expected":"(((0 . 3) (2 . 5)) 12)"}
+{"form":"(loop with i fixnum with f float with j of-type double-float return (list i (typep f (quote float)) (typep j (quote double-float))))","expected":"((0 T T))"}
+{"form":"(loop for i below 3 count (oddp i) sum i)","expected":"(4)"}
+{"form":"(loop for i below 3 collect i append (list i) nconc (list i))","expected":"((0 0 0 1 1 1 2 2 2))"}
+{"form":"(loop for i in (list -3 -5 -4) maximize i into a minimize i into b finally (return (values a b)))","expected":"(-3 -5)"}
+{"form":"(loop for i below 3 if (and (plusp i) (+ i 5)) collect it else collect :no)","expected":"((:NO 6 7))"}
+{"form":"(loop for i below 4 if (oddp i) if (= i 1) collect :one else collect :more end else collect :even)","expected":"((:EVEN :ONE :EVEN :MORE))"}
+{"form":"(loop named x for i from 0 when (= i 2) return (values i :stop) finally (return-from x :bad))","expected":"(2 :STOP)"}
+{"form":"(loop for i below 2 thereis (and (plusp i) :found) finally (return :absent))","expected":"(:FOUND)"}
+{"form":"(loop for i below 3 always (evenp i) finally (return :bad))","expected":"(NIL)"}
+{"form":"(loop repeat 0 never t)","expected":"(T)"}
+{"form":"(loop for i from 2 until (> i 4) collect i)","expected":"((2 3 4))"}
+{"form":"(loop for i from 0 do (when (= i 2) (loop-finish)) collect i finally (return (values i :done)))","expected":"(2 :DONE)"}
+{"form":"(let ((n 0)) (loop repeat (incf n 2) do (incf n) finally (return n)))","expected":"(4)"}
+{"form":"(let ((n 0)) (loop for i below 0 for x = (incf n) collect x finally (return n)))","expected":"(0)"}
+{"form":"(let ((n 0)) (loop for x = (incf n) for i below 2 collect x into r finally (return (values n r))))","expected":"(3 (1 2))"}
+{"form":"(let ((events nil)) (loop for x = (push :assign events) for i from (progn (push :start events) 0) below (progn (push :stop events) 1) initially (push :initial events) do (push :body events) finally (return (reverse events))))","expected":"((:START :STOP :INITIAL :ASSIGN :BODY :ASSIGN))"}
+{"form":"(let ((n 0)) (loop with a = (incf n) and b = (incf n) for x from a to b collect x))","expected":"((1 2))"}
+{"form":"(loop with (a b) of-type (fixnum float) return (list a (floatp b)))","expected":"((0 T))"}
+{"form":"(loop repeat 0 sum 3 into r of-type double-float finally (return (floatp r)))","expected":"(T)"}
+{"form":"(loop repeat 1 do (loop-finish) finally (return (values)))","expected":"NIL"}
+{"form":"(loop for i below 2 finally (return i))","expected":"(2)"}
+{"form":"(loop for i below 2 and j from 3 finally (return (list i j)))","expected":"((2 5))"}
+{"form":"(loop for i from 3 and j below 2 finally (return (list i j)))","expected":"((5 2))"}
+{"form":"(loop for i below 2 and j = 0 then i finally (return (list i j)))","expected":"((2 1))"}
+{"form":"(loop for x in (list 1 2) for y from 1 finally (return (list x y)))","expected":"((2 2))"}
+{"form":"(loop for x on (list 1 2) finally (return x))","expected":"(NIL)"}
+{"form":"(loop with x = 0 for i below 2 and j = (incf x) finally (return (list x i j)))","expected":"((3 2 3))"}
+{"form":"(loop with x = 0 for j = (incf x) and i below 2 finally (return (list x i j)))","expected":"((3 2 3))"}
+{"form":"(loop for i from 1 for j below 2 finally (return (list i j)))","expected":"((3 2))"}
+{"form":"(loop for x below 5 and y in (list 1 2) collect (list x y))","expected":"(((0 1) (1 2)))"}
+{"form":"(let ((n 0)) (loop for x on (list 1 2 3) by (lambda (r) (incf n) (cdr r)) finally (return (list n x))))","expected":"((3 NIL))"}
+{"form":"(loop for a from 3 below 4 and b = a then b collect (list a b))","expected":"(((3 3)))"}
+{"form":"(let ((n 0)) (loop for i from 1 to 4 and j = 0 then (+ i j (incf n)) collect j))","expected":"((0 2 6 12))"}
+{"form":"(loop for i in (list 3 1 4 2) maximize i minimize i)","expected":"(2)"}
+{"form":"(loop named here repeat 2 when t return (values 1 2) finally (return-from here :bad))","expected":"(1 2)"}
+{"form":"(loop for n below 4 when (oddp n) collect n and sum n into x finally (return x))","expected":"(4)"}
+{"form":"(loop for i in (list nil 1 2) when i return it)","expected":"(1)"}
+{"form":"(loop for i in (list nil 1 2) unless i collect :none else collect it)","expected":"UNBOUND-VARIABLE"}
+{"form":"(loop for i from 1 to 3 when i if (plusp i) collect it else collect nil end and do (progn))","expected":"((T T T))"}
+{"form":"(loop repeat 3 for i = 2 then (1+ i) count i into x of-type fixnum finally (return (values x i)))","expected":"(3 4)"}
+{"form":"(loop for p across #*10101 sum p)","expected":"(3)"}
+{"form":"(loop with a of-type integer and b of-type number return (list a b))","expected":"((0 0))"}
+{"form":"(loop for n from 1 to 2 and (x y) = (list 1 2) then (list y x) collect (list n x y))","expected":"(((1 1 2) (2 2 1)))"}
+DIFF {"form":"(loop for i below 2 and j from 3 finally (return (list i j)))","expected":"((2 5))","actual":"((1 4))"}
+DIFF {"form":"(loop for i from 3 and j below 2 finally (return (list i j)))","expected":"((5 2))","actual":"((4 1))"}
+DIFF {"form":"(loop for i below 2 and j = 0 then i finally (return (list i j)))","expected":"((2 1))","actual":"((1 0))"}
+DIFF {"form":"(loop for x on (list 1 2) finally (return x))","expected":"(NIL)","actual":"((2))"}
+DIFF {"form":"(loop with x = 0 for i below 2 and j = (incf x) finally (return (list x i j)))","expected":"((3 2 3))","actual":"((2 1 2))"}
+DIFF {"form":"(loop with x = 0 for j = (incf x) and i below 2 finally (return (list x i j)))","expected":"((3 2 3))","actual":"((3 1 2))"}
+DIFF {"form":"(let ((n 0)) (loop for x on (list 1 2 3) by (lambda (r) (incf n) (cdr r)) finally (return (list n x))))","expected":"((3 NIL))","actual":"((3 (3)))"}
+DIFF {"form":"(loop for i in (list nil 1 2) unless i collect :none else collect it)","expected":"UNBOUND-VARIABLE","actual":"((:NONE 1 2))"}
+SBCL comparison 49 of 57
+✔ DO and DO* retain old or new bindings, tag scopes and all exit values (264.136968ms)
+✔ LOOP order covers all initializers, stepped groups and body-position tests (31.553971ms)
+✔ lexical LOOP-FINISH targets, IT, early exits and finalization preserve full packets (27.21134ms)
+✔ typed destructuring and compatible accumulators preserve contribution ownership (22.085842ms)
+✔ package and hash drivers consume real iterator packets through a fresh link and collection (485.924559ms)
+✔ LOOP syntax preserves package-independent clause boundaries and nested selection (1.975458ms)
+✔ LOOP diagnoses cross-clause conflicts and the failing operand (10.796108ms)
+✔ a second LOOP graph consumer can inspect schedules before elaboration (1.706219ms)
+ℹ Error: A resource generated asynchronous activity after the test ended. This activity created the error "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+8 !== 0
+" which triggered an uncaughtException event, caught by the test runner.
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 962.985478

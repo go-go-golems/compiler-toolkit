@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-loop.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/52-loop.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 94-startup-timing.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 038e8744e9c7bca2 (HEAD 5b2bd30 + changes): 1 demands, 1 items before listing
+  required    cl/loop                             x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree 038e8744e9c7bca2 after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/loop: part of test's plan
+  (judged by the expectations it was submitted with, config 154cd626336a; this checkout is tree 26777762a9de14f8)
+pass  cl/loop @x64                         laptop    ok 1

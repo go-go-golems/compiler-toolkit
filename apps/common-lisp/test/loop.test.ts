@@ -53,6 +53,10 @@ test('LOOP order covers all initializers, stepped groups and body-position tests
             finally (push :final log) finally (return (reverse log))))`,
       '(:BY :BOUND :START :INIT 1 3 :FINAL)');
     run(s, `(let ((n 0)) (loop repeat (progn (incf n) -2) do (error "body") finally (return n)))`, '1');
+    run(s, '(loop for i below 2 and j = 0 then i finally (return (list i j)))', '(2 1)');
+    run(s, '(loop for i below 3 and x across #(10) finally (return (list i x)))', '(0 10)');
+    run(s, '(loop for x on (cons 1 2) finally (return x))', '2');
+    run(s, '(loop for x on (list 1 2) initially (return x))', '(1 2)');
     run(s, `(loop as i downfrom 5 to 1 by 2 collecting i)`, '(5 3 1)');
     run(s, `(loop for x from 0 to 1 by 1/3 sum x)`, '2');
     run(s, `(loop for x across (make-array 5 :fill-pointer 3 :initial-contents '(1 2 3 4 5)) sum x)`, '6');
@@ -80,7 +84,8 @@ test('lexical LOOP-FINISH targets, IT, early exits and finalization preserve ful
     run(s, `(loop for i below 4 if (evenp i) if (zerop i) collect :zero else collect :two end
                                 else collect :odd)`, '(:ZERO :ODD :TWO :ODD)');
     run(s, `(loop for x in '(nil nil :found) when x return it)`, ':FOUND');
-    run(s, `(loop for x in '(nil 2) unless x collect :empty else collect it)`, '(:EMPTY 2)');
+    run(s, "(let ((it :outer)) (loop for x in '(nil 2) unless x collect it else collect it))", '(NIL :OUTER)');
+    run(s, "(let ((it :outer)) (loop for x in '(nil 2) when x collect it and collect it))", '(2 :OUTER)');
     run(s, `(values (loop repeat 0 always nil) (loop repeat 0 never t)
                  (loop repeat 0 thereis :wrong) (loop for x below 3 always (evenp x) finally (return :wrong))
                  (loop repeat 1 never t finally (return :wrong))

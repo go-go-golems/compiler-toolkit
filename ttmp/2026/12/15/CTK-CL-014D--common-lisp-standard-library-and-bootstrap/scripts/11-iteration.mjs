@@ -28,6 +28,7 @@ export function setup({ printed, sources, helpers, add }) {
     helpers.set(name, init);
     add(name);
   }
+  if (printed.includes('(FUNCTION SYMBOL<)')) add('symbol<');
   if (printed.includes('*LOOP.6.HASH.')) prefix(extraSources[0], 12, 'loop-hash-fixtures');
   if (printed.includes('LOOP.CL-TEST.')) prefix(extraSources[1], 2, 'loop-package-fixtures');
   if (/\*LOOP-(COUNT|MAX|MIN)-VAR\*/.test(printed)) {

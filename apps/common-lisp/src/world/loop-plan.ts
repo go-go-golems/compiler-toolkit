@@ -150,8 +150,10 @@ export function parseLoop(s: Syntax, words: readonly Word[]): LoopClauses {
       access: source.startsWith('PRESENT') ? 'present' : source.startsWith('EXTERNAL') ? 'external' : 'all' };
   }
 
-  function branch(): Action[] {
-    const actions = [action(true)];
+  // Like SBCL, reserve IT for the first selectable clause directly
+  // following a test. AND and ELSE start ordinary lexical operands.
+  function branch(afterTest: boolean): Action[] {
+    const actions = [action(afterTest)];
     while (match('AND')) actions.push(action(false));
     return actions;
   }
@@ -159,7 +161,7 @@ export function parseLoop(s: Syntax, words: readonly Word[]): LoopClauses {
     const start = i, k = keyword();
     if (match('DO', 'DOING')) return { kind: 'do', start, forms: forms(k), end: i };
     if (match('IF', 'WHEN', 'UNLESS')) {
-      const test = take('test after ' + k), yes = branch(), no = match('ELSE') ? branch() : [];
+      const test = take('test after ' + k), yes = branch(true), no = match('ELSE') ? branch(false) : [];
       match('END');
       return { kind: 'if', start, end: i, test, unless: k === 'UNLESS', yes, no };
     }

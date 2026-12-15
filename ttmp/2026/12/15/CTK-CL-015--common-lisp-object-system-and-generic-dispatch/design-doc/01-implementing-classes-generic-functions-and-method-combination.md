@@ -537,3 +537,25 @@ below floating n
 The integer method avoids modulo bias and uses the least bit width covering the range. With that width the acceptance probability exceeds one half under uniform draws, or is one for a power of two. The float sample is exactly representable because it uses fewer than or as many bits as the finite significand and the same power of two. Even when the limit is the smallest subnormal the operation remains defined and returns zero. The algorithm uses an evenly spaced grid, not a uniform distribution over float encodings.
 
 Check a known sequence from a fixed counter, two independent copies under alternating integer and float limits, mutation isolation under a dynamic binding, the smallest subnormals, a limit spanning more than one generator word, a read/write round trip with reader evaluation disabled and a file link into an independent session. SBCL comparisons should use bounds, types and reproducibility properties. Recheck the earlier library suite as well as the original object fixtures. The shared state adds one unit of library work to the integrated startup comparison.
+
+### Ordering load forms in the existing literal graph
+
+The design in the compiler integration section now has a concrete ordering rule. The supported source programs include literal named classes, instances with user-provided MAKE-LOAD-FORM methods, ordinary structures with or without a more specific method, and references through conses, vectors, arrays and structure slots. Creation dependencies must be acyclic. Initialization dependencies can contain cycles. One file can refer to an object more than once. Each distinct load reconstructs it once. The existing compact structure layout with loader checks remains the implementation-defined representation when no user specialization applies.
+
+The simplest implementation would emit all constructors before all initializers. This fails when a constructor inspects another object's initialized contents. The rules in [MAKE-LOAD-FORM](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_ld_.htm) require prompt initialization wherever dependencies permit. A depth-first recursive implementation risks exhausting the host stack on long chains. The toolkit already provides an iterative Tarjan implementation, `tk.std.scc(tk.view.graph({ nodes, succ }))`, used for call graphs in `packages/mid/src/opt/inline.ts`. The same graph operation can order compiler-generated forms without adding a general-purpose scheduler.
+
+The compiler expands the two forms in the null lexical environment. The method itself gets the dynamically scoped compiler environment handle for its call. Reserve the original word's file slot before looking at its generated forms. Both existing LOAD-TIME-VALUE expressions and MAKE-LOAD-FORM produce a program with that slot as destination. A second program has no destination. Its effect is to fill the object produced by the first program.
+
+```text
+consumer references A
+    A.create       requires B.create and prefers B.initialize
+    B.initialize   requires B.create and A.create
+    B.create       has no prerequisites
+    A.initialize   requires A.create
+
+possible emission     B.create   A.create   B.initialize   A.initialize   consumer
+```
+
+A mandatory edge points from a program to the creator of every referenced result, even when reached through data. Each initializer also requires its own creator. Add a preferred edge for the corresponding initializer whenever another object is used. Compute strongly connected components over both edge kinds, then order each cyclic group using only mandatory edges. A mandatory cycle means that some creation form requires its own result. The compiler reports `circular creation forms` while ordering the programs. All emitted units go through the existing graph linker and visitor. No Lisp object address, temporary environment handle or method body is captured by the file.
+
+The acceptance cases include an initialized child inspected by a parent creator, mutual references through a vector, class lookup in a second world, a load-time site nested in a generated form, reloading after collection, and a creation cycle. Persisting the resulting verified unit and restoring it in a second process remains in CL-017.

@@ -60,9 +60,10 @@ export function installLoadForms(w: World, m: Machine, methods: MethodTable, cla
 
   // The existing compact structure encoding also verifies the layout on
   // load. An applicable user method takes priority over that representation.
-  return (obj: Word, environment: Word) => {
-    const args = [obj, environment];
-    if (w.structures.of(obj) && !methods.overridden(name, args, structure)) return;
-    return methods.call(name, args);
+  return (obj: Word) => {
+    if (h.kind(obj) !== 'record' || !h.length(obj)) return false;
+    if (w.structures.of(obj)) return methods.overridden(name, [obj], structure);
+    const tag = h.get(obj, 0);
+    return tag === types.instanceTag || types.isClass(obj) || types.derives(tag, w.cl('CONDITION'));
   };
 }

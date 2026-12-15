@@ -1,4 +1,4 @@
-import { Documented } from '@go-go-golems/compiler-toolkit';
+import { Documented, tk } from '@go-go-golems/compiler-toolkit';
 import { structureStart } from './structures.ts';
 import { equal } from './equality.ts';
 import { fromCore } from './bytecode.ts';
@@ -52,6 +52,51 @@ export function link(program: FormStages, value: (slot: bigint) => Word): FormGr
   return fromCore(core).set('bytecode', bytecode);
 }
 
+export type LoadForms = { create: FormStages; initialize?: FormStages; readOnly?: boolean };
+type Step = { unit: Unit; uses: Set<Slot>; requires: Step[]; prefers: Step[] };
+type Product = { create: Step; initialize?: Step };
+
+/** The compiler must initialize dependencies before use whenever possible.
+ * Condense cycles of initialization, then order creation inside each cycle.
+ * The toolkit's SCC order visits dependencies first and uses an explicit stack. */
+function* ordered(products: Map<Slot, Product>, literals: Literal[], first: number) {
+  const steps: Step[] = [];
+  for (const { create, initialize } of products.values()) {
+    steps.push(create);
+    if (initialize) {
+      initialize.requires.push(create);
+      steps.push(initialize);
+    }
+  }
+  for (const step of steps) {
+    // A reference can occur inside data, including a cyclic cons or a
+    // typed structure. Slots from earlier consumers are already complete.
+    for (const slot of step.uses) {
+      if (slot < first) continue;
+      const product = products.get(slot);
+      if (product) {
+        step.requires.push(product.create);
+        if (product.initialize && product.initialize !== step) step.prefers.push(product.initialize);
+        continue;
+      }
+      const literal = literals[slot];
+      if ('fields' in literal) for (const child of literal.fields) step.uses.add(child);
+      if (literal.kind === 'structure') for (const field of literal.layout) step.uses.add(field.type);
+    }
+    if (step.requires.includes(step)) throw Error('circular creation forms');
+  }
+  const succ = (step: Step) => step.requires.concat(step.prefers);
+  for (const group of tk.std.scc(tk.view.graph({ nodes: steps, succ }))) {
+    if (group.length === 1) { yield group[0].unit; continue; }
+    const members = new Set(group);
+    const required = (step: Step) => step.requires.filter(s => members.has(s));
+    for (const part of tk.std.scc(tk.view.graph({ nodes: group, succ: required }))) {
+      if (part.length > 1) throw Error('circular creation forms');
+      yield part[0].unit;
+    }
+  }
+}
+
 export class UnitBuilder {
   private readonly world: World;
   private readonly file: string;
@@ -66,9 +111,10 @@ export class UnitBuilder {
 
   /** Snapshot while the caller still owns the source roots. The first encounter
    * of an object fixes its contents and identity for the entire file. */
-  add<N extends FormStages>(graph: FormGraph<N>, initializer?: { key: Word; readOnly: boolean }): void {
+  add<N extends FormStages>(graph: FormGraph<N>, external?: (word: Word) => LoadForms | undefined): void {
     const program = snapshot(graph);
-    const pending: Word[] = [];
+    const pending: Word[] = [], first = this.ids.size;
+    const products = new Map<Slot, Product>();
     const ref = (word: Word): Slot => {
       const known = this.ids.get(word);
       if (known !== undefined) return known;
@@ -77,21 +123,33 @@ export class UnitBuilder {
       pending.push(word);
       return id;
     };
+    const prepare = (code: FormStages, destination?: Slot): Step => {
+      const uses = new Set<Slot>();
+      const program = relocate(code, word => {
+        const slot = ref(word);
+        uses.add(slot);
+        return BigInt(slot);
+      });
+      return { unit: { program, destination }, uses, requires: [], prefers: [] };
+    };
     const unit = relocate(program, word => BigInt(ref(word)));
-    // Reserve IDs before following edges. The loop includes newly queued children.
+    // Reserve IDs before following edges. The loop includes literals in the
+    // generated forms. A self-reference resolves to the same destination.
     for (const word of pending) {
       const slot = this.ids.get(word)!;
-      this.literals[slot] ??= this.capture(word, slot, ref);
+      if (this.literals[slot]) continue;
+      const forms = external?.(word);
+      if (!forms) {
+        this.literals[slot] = this.capture(word, slot, ref);
+        continue;
+      }
+      this.literals[slot] = { kind: 'load-time-value', readOnly: forms.readOnly ?? false };
+      const create = prepare(forms.create, slot);
+      const initialize = forms.initialize && prepare(forms.initialize);
+      products.set(slot, { create, initialize });
     }
-    // A generated symbol is only a compile-time key. Reserve the result
-    // after capturing this initializer so a site cannot depend on itself.
-    if (initializer) {
-      if (this.ids.has(initializer.key)) throw Error('duplicate load-time result slot');
-      const destination = this.ids.size;
-      this.ids.set(initializer.key, destination);
-      this.literals[destination] = { kind: 'load-time-value', readOnly: initializer.readOnly };
-      this.units.push({ program: unit, destination });
-    } else this.units.push({ program: unit });
+    if (products.size) for (const step of ordered(products, this.literals, first)) this.units.push(step);
+    this.units.push({ program: unit });
   }
 
   private capture(word: Word, slot: Slot, ref: (w: Word) => Slot): Literal {

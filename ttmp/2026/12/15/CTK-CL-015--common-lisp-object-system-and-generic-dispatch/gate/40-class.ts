@@ -43,6 +43,14 @@ export default (g: GateConfig) => {
     inputs: { paths: [ticket + '/scripts/07-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['cl/class-probe', 'cl/object-types', 'cl/redirect', 'cl/object-random', 'cl/object-protocol'], when: 'reached', strength: 'required',
+  g.suite({
+    name: 'cl/object-load', what: 'Relocate load-time results and user-defined instances with cyclic initializers',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/08-load.mjs'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/08-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['cl/class-probe', 'cl/object-types', 'cl/redirect', 'cl/object-random', 'cl/object-protocol', 'cl/object-load'], when: 'reached', strength: 'required',
     why: 'Exercise the CTK-CL-015 semantic boundary' });
 };

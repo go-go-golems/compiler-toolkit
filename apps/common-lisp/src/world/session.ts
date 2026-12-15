@@ -22,9 +22,9 @@ import type { Word } from './heap.ts';
 import { installLoadForms } from './load-forms.ts';
 import { Machine } from './machine.ts';
 import type { Occurrence, Reader } from './reader.ts';
-import { Syntax } from './syntax.ts';
+import { occurrence, Syntax } from './syntax.ts';
 import { link, snapshot, UnitBuilder } from './unit.ts';
-import type { CompiledFile } from './unit.ts';
+import type { CompiledFile, LoadForms } from './unit.ts';
 import { World } from './world.ts';
 import { describeLibrary, prepareLibrary } from './library.ts';
 import { sources } from './library-sources.ts';
@@ -38,6 +38,7 @@ export class KernelSession extends Documented {
   private readonly macros: MacroRuntime;
   private readonly generics: Generics;
   private readonly classes: Classes;
+  private readonly customLiteral: (obj: Word) => boolean;
   private readonly conditions: Conditions;
   private readonly streams: Streams;
   private readonly paths: Paths;
@@ -81,7 +82,7 @@ export class KernelSession extends Documented {
     }, this.streams, this.generics, obj => this.classes.slotNames(obj));
     this.classes = new Classes(world, this.machine, this.macros, this.generics);
     this.classes.foreign = recordSlots(world, this.conditions.classes);
-    installLoadForms(world, this.machine, this.generics, this.classes);
+    this.customLiteral = installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
     this.release = world.heap.roots(() => this.result);
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
@@ -194,12 +195,14 @@ export class KernelSession extends Documented {
       // without serializing them into the target file.
       const execute = !mode || mode.alsoNow || define;
       let live: Map<Word, Word> | undefined;
-      const initialize = (body: Occurrence, readOnly: boolean): Word => {
-        const init = bytecodeCompiler(world, body, { env: new Environment(), expansion, initialize });
+      const sites = new Map<Word, LoadForms>();
+      const initialize = (body: Occurrence, readOnly: boolean, now = execute): Word => {
+        const init = bytecodeCompiler(world, body, { env: new Environment(), expansion,
+          initialize: (form, flag) => initialize(form, flag, now) });
         if (!mode) return keep(machine.run(init, this.backend)[0] ?? nil);
         const key = syntax.fresh('LOAD-TIME-VALUE');
-        mode.builder.add(init, { key, readOnly });
-        if (execute) {
+        sites.set(key, { create: snapshot(init), readOnly });
+        if (now) {
           const value = keep(run(init)[0] ?? nil);
           (live ??= new Map()).set(key, value);
         }
@@ -212,7 +215,18 @@ export class KernelSession extends Documented {
         return machine.run(link(snapshot(graph), key => values.get(key) ?? key), this.backend);
       };
       const graph = bytecodeCompiler(world, form, { env, expansion, examined: true, initialize });
-      if (mode) mode.builder.add(graph);
+      if (mode) mode.builder.add(graph, word => {
+        const site = sites.get(word);
+        if (site || !this.customLiteral(word)) return site;
+        const forms = macros.invoke(world.cl('MAKE-LOAD-FORM'), word, { env, span: form }, true);
+        const create = keep(forms[0] ?? nil), fill = keep(forms[1] ?? nil);
+        // The temporary environment handle is valid only inside the method.
+        // Generated programs have null lexical scope and run only on load.
+        const compile = (value: Word) => snapshot(bytecodeCompiler(world, occurrence(world, value, form), {
+          env: new Environment(), expansion, initialize: (body, flag) => initialize(body, flag, false),
+        }));
+        return { create: compile(create), initialize: fill === nil ? undefined : compile(fill) };
+      });
       return execute ? run(graph) : [];
     });
   }

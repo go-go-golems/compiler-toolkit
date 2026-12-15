@@ -1,3 +1,4 @@
+import '../../../../../../apps/common-lisp/test/loop-plan.test.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 

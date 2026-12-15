@@ -158,7 +158,7 @@ export class Reader extends Documented {
 
   /** Only wrap local construction errors. Lisp callbacks must preserve
    * nonlocal transfers through the reader. */
-  private literal(build: () => Word | undefined) {
+  private literal<T>(build: () => T): T {
     try { return build() }
     catch (e) {
       if (!(e instanceof Error)) throw e
@@ -177,7 +177,11 @@ export class Reader extends Documented {
   get offset() { return this.pos }
   get suppressed() { return this.suppress }
   get table() { return this.override ?? this.world.readtables.current(this.lookup) }
-  using(table: Readtable): this { this.override = table; return this }
+  using(table: Readtable): this {
+    this.override = table
+    this.protect()
+    return this
+  }
   /** Look up special variables at the read that uses them. */
   bindings(lookup: (name: Word) => Word): this { this.lookup = lookup; return this }
   private defaultFormat = () => {
@@ -229,11 +233,20 @@ export class Reader extends Documented {
     return this.depth ? read() : this.frame(read)
   }
 
+  private *roots() {
+    yield* this.held
+    if (this.override) yield* this.override.references()
+  }
+
+  private protect() {
+    this.release ??= this.world.heap.roots(() => this.override ? this.roots() : this.held)
+  }
+
   private frame(read: () => Occurrence | undefined): Occurrence | undefined {
     if (this.depth) throw Error('use next() inside a reader macro')
     this.reset()
     this.needsInput = false
-    this.release = this.world.heap.roots(() => this.held)
+    this.protect()
     // One CL linear-memory page of implicit 64-bit fields per form.
     this.padding = Math.min(65536 / 8, this.world.heap.describe().maxWords)
     try {
@@ -391,7 +404,7 @@ export class Reader extends Documented {
         if (this.object(delimiter ?? ')')) this.invalid('expected ) after dotted tail')
         return this.list(start, children, tail)
       }
-      children.push(child)
+      if (!this.suppress) children.push(child)
     }
     if (!vector) return this.list(start, children)
     if (this.suppress) return this.occurrence(start, this.world.nil)
@@ -407,7 +420,10 @@ export class Reader extends Documented {
 
   private raw() {
     let value = ''
-    while (!this.boundary()) value += this.take()
+    while (!this.boundary()) {
+      const c = this.take()
+      if (!this.suppress) value += c
+    }
     return value
   }
 
@@ -434,6 +450,8 @@ export class Reader extends Documented {
       const syntax = this.table.kind(c)
       if (syntax === 'multiple') { bars = !bars; quoted = true; continue }
       if (syntax === 'single') quoted = true
+      if (!bars && !this.suppress && syntax === 'constituent' && /[\b\t\n\f\r \x7f]/.test(c))
+        this.invalid('invalid constituent character')
       if (c === ':' && !bars) lastColon = this.pos
       const value = syntax === 'single' ? this.take() : c
       if (!this.suppress) {
@@ -476,7 +494,6 @@ export class Reader extends Documented {
     while (/[0-9]/.test(this.peek() ?? '')) digits += this.take()
     const n = digits ? BigInt(digits) : undefined
     const c = this.take(), handler = this.table.submacro(c, dispatch)
-    if (handler === undefined && this.suppress && c.toUpperCase() === 'S') return this.next()
     if (handler === undefined) this.invalid('unknown dispatch ' + dispatch + c)
     return this.invoke(start, handler, c, true, n)
   }
@@ -507,7 +524,7 @@ export class Reader extends Documented {
         let item = contents.value, count = 1n
         for (let axis = 0; axis < n; axis++) {
           const info = arrayInfo(h, item)
-          const items = info?.dimensions.length === 1 ? undefined : unpack(w, item)
+          const items = info?.dimensions.length === 1 ? undefined : this.literal(() => unpack(w, item))
           const size = items?.length ?? info!.fillPointer ?? info!.totalSize
           dimensions.push(size)
           count *= BigInt(size)
@@ -519,13 +536,21 @@ export class Reader extends Documented {
         const implicit = count - BigInt(this.pos - start)
         if (implicit > BigInt(this.padding)) this.invalid('array padding budget exceeded')
         if (implicit > 0n) this.padding -= Number(implicit)
-        const a = makeArray(w, dimensions, 'T', { initialContents: contents.value })
+        const a = this.literal(() => makeArray(w, dimensions, 'T', { initialContents: contents.value }))
         return this.occurrence(start, a, [contents])
+      }
+      case 'S': {
+        // A structure owns a complete following object. Parse it before
+        // resolving the descriptor so truncation still signals END-OF-FILE.
+        const descriptor = this.next().value
+        if (h.kind(descriptor) !== 'pair' || h.kind(h.get(descriptor, 0)) !== 'symbol')
+          this.invalid('expected a named structure description')
+        this.invalid('unknown structure ' + w.symbol(h.get(descriptor, 0)).name)
       }
       case 'P': {
         const form = this.next()
         if (!isString(h, form.value)) this.invalid('expected a pathname string')
-        return result(this.literal(() => parsePathname(w, text(h, form.value)))!)
+        return result(this.literal(() => parsePathname(w, text(h, form.value))))
       }
       case ':': {
         const name = this.atom(start, true)
@@ -550,7 +575,7 @@ export class Reader extends Documented {
         const token = this.raw()
         if (this.suppress) return result(w.nil)
         if (radix === undefined) this.invalid('expected radix before R')
-        return result(this.literal(() => rational(h, radix, token))!)
+        return result(this.literal(() => rational(h, radix, token)))
       }
       case 'C': {
         const pair = this.next()
@@ -558,7 +583,7 @@ export class Reader extends Documented {
         if (h.kind(pair.value) !== 'pair') this.invalid('expected two complex components')
         const rest = h.get(pair.value, 1)
         if (h.kind(rest) !== 'pair' || h.get(rest, 1) !== w.nil) this.invalid('expected two complex components')
-        return this.occurrence(start, this.literal(() => h.complex(h.get(pair.value, 0), h.get(rest, 0)))!, [pair])
+        return this.occurrence(start, this.literal(() => h.complex(h.get(pair.value, 0), h.get(rest, 0))), [pair])
       }
       case '=': case '#': {
         if (this.suppress) {

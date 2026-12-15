@@ -8,7 +8,21 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/read.ts
+      Note: Session read operations, authority and callback frames
+    - Path: repo://apps/common-lisp/src/world/reader.ts
+      Note: Incremental object parsing, graph labels, suppression and source positions
+    - Path: repo://apps/common-lisp/src/world/readtable.ts
+      Note: Ordinary and dispatch syntax with deep table copies
+    - Path: repo://apps/common-lisp/src/world/readtables.ts
+      Note: Heap attachment for Lisp callbacks
+    - Path: repo://apps/common-lisp/test/reader-stream.test.ts
+      Note: Integrated VM streaming and lifecycle regression tests
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/10-reader.mjs
+      Note: SBCL comparisons and focused suite runner
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/sources/10-results.txt
+      Note: VM packets and test names for the final local Gate comparison
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-15T13:55:10.003292544-05:00
@@ -141,3 +155,86 @@ Read `read.ts` in constructor, source, input, read and syntax order. Look at `Re
 ### Technical details
 
 A standalone World creates no Lisp stream object for a host string. A Session source retains its record from the first character through the last processed form, ending at close. A Lisp READ borrows its input. READ-FROM-STRING owns a temporary stream and uses its absolute character position before closing it.
+
+## Step 3 — Exercise real stream operations and audit the upstream reader population
+
+**Commit** `243ba8e` installed the Lisp reading procedures and cursor tests. The integrated run now includes live streams, Lisp reader callbacks, the 22 SBCL packets and deterministic tests for each standard syntax character.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Demonstrate the combined implementation on realistic operations. Give the coordinator a concrete coverage plan for the reader chapter, classified by executable source and remaining helper needs.
+
+**Inferred user intent** Establish which observations come from another implementation, which from independent properties, and which still need a broader library.
+
+### What I did
+
+- Exercised direct and dispatch functions, saved standard readers, copy and mutation, zero values, dynamic package and feature selection, independent reads, recursive reads on the same stream, a second stream, graph cycles and nonlocal exits. Forced collection between source construction and reading, and after releasing an explicitly selected readtable.
+- Compared SBCL and the VM on the same 22 source forms. Pinned the raw reference packets. Normalized only the space character token and the default single-float suffix before comparing. The actual output remains visible in [10-results.txt](../sources/10-results.txt).
+- Tested all 96 standard characters (newline and the 95 graphic ASCII characters, including space) in four copied syntax roles each. Checked seven distinct invalid character codes after copying constituent syntax. Confirmed that a terminal can pause after a closed list. Four supplied chunks required four blocking reads, then one nonblocking poll. The next call returned the next form.
+- Extended the standard dispatch grammar to consume the operand of #S. This allows EOF before a complete description to signal END-OF-FILE. A well-formed description for an unknown structure signals READER-ERROR. Actual structure construction awaits the CL-014D descriptor work.
+- Allowed a retained host override to trace its copied Lisp handlers before the first read and across subsequent reads. After close and collection the test observes that the captured function is gone. Captured the final source position before releasing its backing stream.
+
+### Why
+
+A macro's return packet can be empty, can contain NIL or can cause a nonlocal transfer. Those are three different outcomes. The tests distinguish them by reading the next object on the original stream. The syntax matrix changes exactly one character at a time. It detects accidental hard-coding of punctuation and accidental sharing between copies without depending on hash order.
+
+### What worked
+
+Every request used `npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/reader` via the tmux procedure in Step 1. Intermediate failures remain in the ticket.
+
+| Tree | Job | Result |
+| --- | --- | --- |
+| `4b6658ab78a6f7c1` | `9b9510-j2` | 21 of 26, pending stream registrations |
+| `2e964469f9aa772d` | `69605c-j2` | 24 of 29, including terminal and nested stream tests |
+| `e5684e7c3976a92d` | `63b03c-j2` | 29 of 29 with the integrated stream operations |
+| `277e63171a2e593d` | `57793e-j2` | 31 of 31 including the syntax matrix and initial malformed-input cases |
+| `7822b68953add3a2` | `7987e5-j2` | Malformed-array extension exposed a type error through the reader |
+| `872f4b4acb50a4e8` | `996b9e-j2` | 32 of 32, including all 22 SBCL observations as one comparison test |
+
+The coordinator reported a separate integrated typecheck on tree `cb808487d8fc6c2e`. The 32 tests are the local focused verdict on the last tree above. The full application and chapter verdicts belong in the coordinator log.
+
+### What didn't work
+
+- The first two runs reported `reader-call.lisp:1: unbound function WITH-INPUT-FROM-STRING`, `reader-call.lisp:0: unbound function STREAMP` and `reader-call.lisp:61: unbound function READ-CHAR`. Eighteen of 22 packets matched. The other four had those missing dependencies. All 22 matched after the stream registrations landed, without editing the cases.
+- The malformed-array test failed with `Error: reader-call.lisp:14: expected a proper list`. The operand had already been read, but the array dimension walker called the ordinary list helper outside the reader's error boundary. I moved the two local array construction operations into that boundary. Reading the operand still occurs outside it, preserving transfers from its reader macros.
+- While inspecting a shortened inventory, the shell reported `cut: write error: Broken pipe` after the requested rows. I used the exact chapter field in the subsequent awk query.
+
+### What I learned
+
+A Lisp program can retain a callback through a readtable copy even after the source record dies. The JavaScript side of the API also permits a copied syntax table to be selected on an individual reader. Its root lifetime begins at selection. Waiting until the next object is requested could already be too late.
+
+### What was tricky to build
+
+The callback receives the active stream and can consume characters itself. The source test reads an emoji from a macro and then an identifier. The first span ends at UTF-16 offset 3 and the next starts at 4. READ-FROM-STRING has a separate scalar index, which the bounded emoji test verifies. A repeated stream object does not by itself imply recursion. The caller's recursive flag controls label sharing.
+
+### What warrants a second pair of eyes
+
+The CTK-CL-006 inventory lists **674** reader registrations. Filtering its second field to reader and fourth field to original leaves **165**. I inspected the relevant chapter files from the pinned local archive `ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz` using `tar -xOzf` with explicit member patterns. This was a static selection review. It did not execute the archive.
+
+| Original files | Original | Initial candidates | Dependency |
+| --- | ---: | ---: | --- |
+| READ and READ-PRESERVING-WHITESPACE | 54 | 54 | Streams, ordinary signal helpers and the #S truncation case |
+| READ-DELIMITED-LIST | 8 | 8 | Stream designators and NOTNOT |
+| READ-FROM-STRING | 30 | 30 | 17 use DO-SPECIAL-STRINGS via MAKE-SPECIAL-STRING as in CL-014A. The rest use SIGNALS-ERROR. |
+| COPY-READTABLE and GET-MACRO-CHARACTER | 10 | 10 | Standard result helpers and arity errors |
+| READTABLE-CASE and READTABLEP | 20 | 16 | Defer READTABLE-CASE.ERROR.3–5 and READTABLEP.2 pending the type universe helpers |
+| Dispatch macro characters | 7 | 5 | MAKE-DISPATCH-MACRO-CHARACTER.3 and GET-DISPATCH-MACRO-CHARACTER.1 require LOOP |
+| SET-SYNTAX-FROM-CHAR | 12 | 0 | Each original form uses LOOP over the standard characters |
+| WITH-STANDARD-IO-SYNTAX | 23 | 23 | Includes pretty printing dispatch in .23 |
+| READER-TEST | 1 | 1 | Signed zero via EQLT |
+
+These rows total **147 candidate originals**, subject to fixture and reference verification. The 509 generated or unlocated IDs require separate source reconstruction. The local standard-character matrix adds no ANSI registrations. Review any SBCL-specific outcomes separately from VM mismatches.
+
+### What should be done in the future
+
+CL-014D supplies LOOP and structure descriptors. Follow up with the original syntax loops and readable structure literals. The next archive step should compare per-identity result packets and preserve any unavailable fixture as an explicit gap.
+
+### Code review instructions
+
+Read the reference script and [reader-stream.test.ts](../../../../../../apps/common-lisp/test/reader-stream.test.ts) together. Follow the final two tests through `Reader.literal`, `Reader.protect`, `Readtable.references` and `Reading.source`. Cross-check [10-verified.txt](../sources/10-verified.txt) and [10-results.txt](../sources/10-results.txt).
+
+### Technical details
+
+The copied results omit the job preamble, individual test durations and aggregate duration. No timing comparison was made on this machine. READ-EVAL starts true as a Lisp special while the host permission starts disabled. The caller must grant authority with `session.readEval(true)`. A local NIL still blocks evaluation when the host has allowed it.

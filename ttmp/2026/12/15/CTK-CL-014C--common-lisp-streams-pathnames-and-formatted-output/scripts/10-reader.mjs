@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 
 const forms = [
@@ -34,3 +35,46 @@ assert.equal(reference.length, forms.length);
 
 await import('../../../../../../apps/common-lisp/test/reader.test.ts');
 await import('../../../../../../apps/common-lisp/test/reader-cursor.test.ts');
+
+// SBCL writes a literal space character and omits the default single-float
+// marker. Keep the checked packets and the two spelling changes visible.
+assert.deepEqual(reference, [
+  "(12 5)",
+  "(12 4)",
+  "((A) 4)",
+  "(XY 5)",
+  "(:NONE 4)",
+  "(A #\\  B #\\c)",
+  "((A B) C)",
+  "(482 10 3/10)",
+  "(3 |2| 1.5)",
+  "(NIL 12)",
+  "(A 3)",
+  "(A 3)",
+  "((#\\x 23) 4)",
+  "(15 4)",
+  "(2 3)",
+  "(T)",
+  "(T)",
+  "(T)",
+  "(:BLOCKED)",
+  "(4 13)",
+  "((QUOTE FOO) 4)",
+  "(255 4)"
+]);
+const { Session, printer } = await import('@go-go-golems/ctk-common-lisp');
+test('all original packets agree after normalizing space and single-float spelling', () => {
+  const session = new Session(), show = printer(session.world);
+  try {
+    const actual = forms.map((form, index) => {
+      try {
+        const values = session.evaluate(form, 'reader-reference-' + index);
+        return '(' + values.map(x => show.print(x)).join(' ') + ')';
+      } catch (error) { return { error: error.message, form }; }
+    });
+    console.log(JSON.stringify({ actual }));
+    const expected = reference.map(x => x.replace('#\\  ', '#\\Space ').replace('1.5)', '1.5f0)'));
+    assert.deepEqual(actual, expected);
+  } finally { session.close(); }
+});
+await import('../../../../../../apps/common-lisp/test/reader-stream.test.ts');

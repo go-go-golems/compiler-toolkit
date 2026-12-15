@@ -74,6 +74,8 @@ export class Reading {
     input.offset = () => io.sourceOffset(stream);
     input.close = () => {
       input.close = undefined;
+      const final = io.sourceOffset(stream);
+      input.offset = () => final;
       try { io.close(stream); } finally { release(); }
     };
     return this.frame(input, file);

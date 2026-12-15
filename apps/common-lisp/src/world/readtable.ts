@@ -25,7 +25,7 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
     this.doc({ summary: 'Customize token case, macro characters and # dispatch for a reader.' })
     for (const c of "();'\"`,") this.entries.set(c, { terminating: true, read: c })
     this.dispatching('#', false)
-    for (const c of "\\'(:*|=#+-.BOXRCAP") this.setDispatch('#', c, c)
+    for (const c of "\\'(:*|=#+-.BOXRCAPS") this.setDispatch('#', c, c)
   }
 
   protected settings() { return { caseMode: this.mode } }
@@ -65,7 +65,7 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
     return this
   }
 
-  macro(c: string, read: Handler, terminating = true): this {
+  macro(c: string, read: ReadMacro | Word, terminating = true): this {
     this.entries.set(character(c), { terminating, read })
     this.syntax.set(c, 'constituent')
     return this

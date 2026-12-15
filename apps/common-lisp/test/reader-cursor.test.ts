@@ -54,3 +54,25 @@ test('suppression skips semantic failures, disabled eval, skipped graphs and rep
   input.close();
   assert.equal(h.collect().objects, 0);
 });
+
+test('each standard character can acquire escape, whitespace and quote syntax without sharing edits', () => {
+  // Standard characters are newline plus the graphic ASCII interval, including space.
+  const standard = ['\n', ...Array.from({ length: 0x7f - 0x20 }, (_, i) => String.fromCodePoint(0x20 + i))];
+  const w = new World(), rt = w.readtable;
+  for (const c of standard) {
+    const other = c === 'x' ? 'y' : 'x';
+    function readAs(from: string, input: string) {
+      const stream = reader(w, input).using(rt.copy().syntaxFrom(c, from, rt));
+      try { return stream.read()!.value; }
+      finally { stream.close(); }
+    }
+    assert.equal(w.symbol(readAs('\\', c + other)).name, other, c);
+    assert.equal(w.symbol(readAs('|', c + other + c)).name, other, c);
+    assert.equal(w.symbol(readAs(' ', c + other)).name, other.toUpperCase(), c);
+    assert.equal(w.heap.text(readAs('"', c + other + c)), other, c);
+  }
+  for (const c of '\b\t\n\f\r \x7f') {
+    const stream = reader(w, c + 'Z').using(rt.copy().syntaxFrom(c, 'X', rt));
+    assert.throws(() => stream.read(), /invalid constituent/);
+  }
+});

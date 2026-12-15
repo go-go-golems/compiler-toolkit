@@ -9,7 +9,10 @@ export type HeapStats = {
   objects: number; usedWords: number; capacityWords: number; maxWords: number;
   allocations: number; collections: number; reclaimedWords: number; movedWords: number;
 };
-type Mutable = 'pair' | 'vector' | 'record' | 'closure' | 'cell' | 'weak';
+// Header plus even-word alignment must fit the closed text backend's
+// unsigned 32-bit byte domain at eight bytes per word (text.ts).
+export const storageLengthLimit = 0x1ffffffe;
+type Mutable = 'pair' | 'array' | 'vector' | 'record' | 'closure' | 'cell' | 'weak';
 type Kind = Mutable | 'string' | 'bit-vector' | 'integer' | 'ratio' | 'complex' | 'float';
 export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
 type Metadata = { edges: () => Iterable<Word>; retire?: () => void };
@@ -19,7 +22,7 @@ type Entry = { offset: number; kind: Kind; length: number };
 type Layout = { length?: number; firstStrong?: number; raw?: true; immutable?: true };
 const layouts: Record<Kind, Layout> = {
   pair: { length: 2, firstStrong: 0 }, cell: { length: 1, firstStrong: 0 },
-  vector: { firstStrong: 0 }, record: { firstStrong: 0 }, closure: { firstStrong: 1 },
+  array: { firstStrong: 0 }, vector: { firstStrong: 0 }, record: { firstStrong: 0 }, closure: { firstStrong: 1 },
   weak: { length: 1 }, string: {}, 'bit-vector': {},
   integer: { raw: true, immutable: true }, float: { raw: true, immutable: true, length: 2 },
   ratio: { length: 2, firstStrong: 0, immutable: true }, complex: { length: 2, firstStrong: 0, immutable: true },
@@ -118,14 +121,19 @@ export class Heap extends Documented<HeapStats> {
     return String.fromCodePoint(Number(w >> 4n));
   }
   string(text: string): Word { return this.make('string', Array.from(text, c => this.character(c))); }
-  /** Fill in the arena after checking the budget, without a host-sized temporary. */
   makeString(length: number, character: Word): Word {
-    // Retain the closed text backend's unsigned 32-bit size domain, including
-    // one header and alignment to an even number of 64-bit words (text.ts).
-    if (!Number.isInteger(length) || length < 0 || length > 0x1ffffffd) throw Error('invalid string length');
-    this.checkField('string', 0, character);
-    return this.make('string', { length, character });
+    return this.filled('string', length, character);
   }
+
+  /** Fill after the budget check, without a host-sized temporary. A general
+   * vector traces its initial value through allocation and every slot after. */
+  filled(kind: 'vector' | 'string' | 'bit-vector', length: number, initial: Word): Word {
+    if (!Number.isInteger(length) || length < 0 || length >= storageLengthLimit)
+      throw Error('invalid ' + kind + ' length');
+    this.checkField(kind, 0, initial);
+    return this.make(kind, { length, initial });
+  }
+
   text(w: Word): string {
     const entry = this.entry(w, 'string');
     let s = '';
@@ -244,11 +252,12 @@ export class Heap extends Documented<HeapStats> {
     return this.make(kind, fields);
   }
 
-  private make(kind: Kind, fields: readonly Word[] | { length: number; character: Word }): Word {
+  private make(kind: Kind, fields: readonly Word[] | { length: number; initial: Word }): Word {
     const size = fields.length + 1;
     if (this.stress || this.used + size > this.arena.length) {
       // The weak referent must survive construction, even though the resulting field won't mark it.
-      this.compact(!('character' in fields) && (layouts[kind].firstStrong !== undefined || kind === 'weak') ? fields : []);
+      const trace = layouts[kind].firstStrong !== undefined || kind === 'weak';
+      this.compact(trace ? ('initial' in fields ? [fields.initial] : fields) : []);
     }
     const end = this.used + size;
     if (end > this.maxWords) throw Error('heap word limit exceeded');
@@ -261,7 +270,7 @@ export class Heap extends Documented<HeapStats> {
     if (serial === (1n << 59n) - 1n) throw Error('heap handle space exhausted');
     const w = (++serial << 4n) | tag(kind);
     this.arena[this.used] = w;
-    if ('character' in fields) this.arena.fill(fields.character, this.used + 1, end);
+    if ('initial' in fields) this.arena.fill(fields.initial, this.used + 1, end);
     else this.arena.set(fields, this.used + 1);
     this.table.set(w, { kind, offset: this.used, length: fields.length });
     this.used = end;

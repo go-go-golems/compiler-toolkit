@@ -175,3 +175,6 @@ export type { CaseMode, ReadMacro } from './world/readtable.ts';
 export { compileForm, compiler as formCompiler } from './world/resolve.ts';
 export { verifyCore } from './world/analyze.ts';
 export type { CoreProgram, Binding, Context, Expr, Init, Lambda, Optional, Params } from './world/core.ts';
+export { bytecodeCompiler, compileBytecode, verifyBytecode } from './world/bytecode.ts';
+export type { Bytecode, Code, Instruction } from './world/bytecode.ts';
+export { Session } from './world/session.ts';

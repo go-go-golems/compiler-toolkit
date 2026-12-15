@@ -1,0 +1,38 @@
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/pattern.test.ts
+✔ nested whole, empty, dotted and body patterns preserve the original tails and all body values (539.014395ms)
+✔ optional, key and aux defaults run sequentially, supplied NIL counts and first duplicate wins (58.506913ms)
+✔ SPECIAL applies to pattern variables and the dynamic binding ends at the body boundary (31.31765ms)
+✔ macro arguments remain syntax, &environment is live before defaults and RETURN-FROM names the macro (417.717757ms)
+✔ compiler macro argument offsets differ for FUNCALL but the complete form retains its identity (25.119793ms)
+✔ malformed pattern syntax and mismatched data fail before entering the body (59.692313ms)
+✔ backquote evaluates commas and splices once left-to-right, through vector and final dotted tail (27.451857ms)
+✔ a deeper inner splice distributes each delayed comma, matching the SBCL observations (467.63061ms)
+✔ an outer macro pattern can destructure the operator and pass through exact source identities (21.482033ms)
+✔ backquote preserves symbols and active subexpressions at different depths (16.750907ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3306.527802
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/pattern.test.ts
+✔ nested whole, empty, dotted and body patterns preserve the original tails and all body values (366.650934ms)
+✔ optional, key and aux defaults run sequentially, supplied NIL counts and first duplicate wins (23.279329ms)
+✔ SPECIAL applies to pattern variables and the dynamic binding ends at the body boundary (10.714732ms)
+✔ macro arguments remain syntax, &environment is live before defaults and RETURN-FROM names the macro (206.494564ms)
+✔ compiler macro argument offsets differ for FUNCALL but the complete form retains its identity (12.233374ms)
+✔ malformed pattern syntax and mismatched data fail before entering the body (15.128079ms)
+✔ backquote evaluates commas and splices once left-to-right, through vector and final dotted tail (14.259898ms)
+✔ a deeper inner splice distributes each delayed comma, matching the SBCL observations (187.357894ms)
+✔ an outer macro pattern can destructure the operator and pass through exact source identities (8.614261ms)
+✔ backquote preserves symbols and active subexpressions at different depths (6.198827ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2094.942519

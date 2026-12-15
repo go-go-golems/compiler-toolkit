@@ -141,3 +141,58 @@ Read `plan`, `level` and `choose` in `pattern.ts`, then `marker` and `sequence` 
 ### Technical details
 
 A keyword vector stores alternating presence and value slots. A supplied NIL is encoded as T and NIL, and absence is encoded as NIL and NIL. A temporary binds the vector for the whole keyword group. All generated syntax allocated through Syntax is protected by the caller's heap scope. The caller installs the three private CTK operations on the same VM as ordinary primitives.
+
+## Step 3 — Verify integrated expansion and execution
+
+The second Gate run covered the common declaration scanner, all ten pattern groups and the rest of the Common Lisp app. This run establishes local x64 behavior on one worktree snapshot. The coordinator owns the cross-host checkpoint.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Verify the implementation together with sibling changes and keep enough evidence for a reviewer.
+
+**Inferred user intent** Exercise a complete expansion path using real code.
+
+**Commit (code)** eed4ce0 — Compile macro lambda lists, destructuring and nested backquote into Lisp source.
+
+### What I did
+
+- Ran `npm run -s gate -- test --here --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` through tmux.
+- Extracted [the pattern cases](../sources/pattern-cases.txt) from Gate job `efb096-j2` and checked the ticket with `docmgr doctor --ticket CTK-CL-012 --stale-after 30`.
+
+### Why
+
+The top-level processor, expansion runtime, declarations, general assignment translation and VM all changed concurrently. Only an integrated run checks their actual interfaces.
+
+### What worked
+
+[Gate passed](../sources/pattern-test-1.txt) on tree `96e2068b45d336e8` in 55 seconds. All 41 selected items ran, including 262 tests per mode and the app typecheck. All ten pattern tests passed per mode. Docmgr reported all checks passed.
+
+### What didn't work
+
+No failures in this run. The earlier integrated fixture failure was absent.
+
+### What I learned
+
+A nested macro invocation can test a second backquote expansion entirely through Session. The generated outer code becomes ordinary input to the resolver, and the inner comma can read a lexical variable at the use site.
+
+### What was tricky to build
+
+Heap stress exercises generated syntax during compilation and allocations inside MAPCAR while a VM frame is active. Both paths must protect temporary words until the next owner has installed roots.
+
+### What warrants a second pair of eyes
+
+Compare ordinary and compiler macro environment handling, including the presence of a FUNCALL designator. Review the intended behavior of dotted tails once recoverable conditions land.
+
+### What should be done in the future
+
+Run the integrated milestone checkpoint on the coordinator's final tree. Carry the local nested-comma cases forward when expanding the upstream conformance selection.
+
+### Code review instructions
+
+Start with the ten tests in `apps/common-lisp/test/pattern.test.ts`. Inspect the paired SBCL observations and rerun Gate using the scoped command above.
+
+### Technical details
+
+The independent probe observes SBCL behavior for nine targeted forms. The app tests assert the corresponding values and error boundaries. These results cover a targeted sample and do not measure total ANSI conformance.

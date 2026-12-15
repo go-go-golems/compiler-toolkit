@@ -332,22 +332,28 @@ export class ConditionClasses {
       if (d.report !== undefined) return d.report;
   }
 
-  private className(spec: Word): Word {
+  private selectClass(spec: Word): { name: Word, check: boolean } {
     const w = this.world, h = w.heap;
     const nominal = (x: Word) => h.kind(x) === 'symbol' && w.types.derives(x, w.cl('CONDITION'));
-    if (nominal(spec)) return spec;
-    // For a compound type use a named class in the expression that satisfies
-    // the complete constraint. Never evaluate defaults of rejected classes.
+    if (nominal(spec)) return { name: spec, check: false };
+    // Prefer a class known to satisfy the whole constraint. A predicate may
+    // read a slot, so delay uncertain membership until after initialization.
     return h.scope(keep => {
       const pending = [spec];
+      let candidate: Word | undefined;
       for (const raw of pending) {
         const part = w.types.expanded(raw, keep);
-        if (nominal(part) && w.types.matches(h.allocate('record', [part]), spec)) return part;
+        if (nominal(part)) {
+          const answer = w.types.subtype(part, spec);
+          if (answer === 'yes') return { name: part, check: false };
+          if (answer === 'unknown') candidate ??= part;
+        }
         if (h.kind(part) === 'pair') {
           const [op, ...args] = unpack(w, part);
           if (op === w.cl('OR') || op === w.cl('AND')) pending.push(...args);
         }
       }
+      if (candidate !== undefined) return { name: candidate, check: true };
       typeFault(w, spec, 'SYMBOL', 'expected a condition type');
     });
   }
@@ -357,7 +363,7 @@ export class ConditionClasses {
     return h.scope(keep => {
       keep(spec);
       for (const arg of initargs) keep(arg);
-      const name = this.className(spec), lineage = this.lineage(name);
+      const { name, check } = this.selectClass(spec), lineage = this.lineage(name);
       const effective = fields(lineage);
       const keys = [...effective.values()].flatMap(declarations => declarations.flatMap(d => d.keys));
       const supplied = parseKeywords(w, initargs, 0, keys);
@@ -382,7 +388,10 @@ export class ConditionClasses {
         }
         if (!actual.shared) data.push(key, value ?? this.unbound);
       }
-      return h.allocate('record', data);
+      const result = keep(h.allocate('record', data));
+      if (check && !w.types.matches(result, spec))
+        typeFault(w, result, spec, 'constructed condition does not match its requested type');
+      return result;
     });
   }
 }

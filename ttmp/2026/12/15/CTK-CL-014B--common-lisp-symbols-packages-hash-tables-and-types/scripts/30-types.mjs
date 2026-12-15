@@ -7,7 +7,11 @@ const prelude = [
   "(deftype window (&optional lo hi) (list 'integer lo hi))",
   "(deftype check-key (&key k) (list 'eql k))",
   "(deftype narrow () '(window 3 5))",
+  "(define-condition indexed-failure (error) ((index :initarg :index :reader failure-index)))",
+  "(defun indexed-positive (c) (plusp (failure-index c)))",
 ];
+const compound = "(handler-case (failure-index (make-condition '(and indexed-failure (satisfies indexed-positive)) :index 7)) (error (c) (type-of c)))";
+const boundary = "(values (typep 1/10 '(real (0.1d0) *)) (typep 0.1d0 '(real (1/10) *)))";
 const forms = [
   "(values (typep 0 'window) (typep -1 '(window 0)) (typep '* 'check-key) (typep nil '(check-key :k nil)))",
   "(subtypep 'narrow '(integer (2) (6)))",
@@ -21,7 +25,8 @@ const forms = [
   "(subtypep '(complex integer) '(complex rational))",
   "(values (upgraded-complex-part-type 'integer) (upgraded-complex-part-type 'bit))",
   "(values (typep #c(1/2 1) '(complex integer)) (typep #c(5 1) '(complex bit)))",
-  "(values (typep 1/10 '(real (0.1d0) *)) (typep 0.1d0 '(real (1/10) *)))",
+  "(typep (make-condition 'indexed-failure :index 7) '(and indexed-failure (satisfies indexed-positive)))",
+  compound, boundary,
 ];
 const reference = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
   encoding: 'utf8', input: '(setq *print-pretty* nil)\n' + prelude.join('\n') + '\n' + forms.map(form =>
@@ -35,10 +40,10 @@ try {
   session.evaluate(prelude.join('\n'));
   for (const [i, form] of forms.entries()) {
     const actual = '(' + session.evaluate(form).map(x => output.print(x)).join(' ') + ')';
-    const exactBoundary = i === forms.length - 1;
-    console.log(JSON.stringify({form, reference: reference[i], actual, exactBoundary}));
+    console.log(JSON.stringify({form, reference: reference[i], actual, agrees: actual === reference[i]}));
     // 0.1d0 = 3602879701896397 / 36028797018963968, strictly greater than 1/10.
-    assert.equal(actual, exactBoundary ? '(NIL T)' : reference[i]);
+    // SBCL rejects this compound condition specifier. Require our initialized instance.
+    assert.equal(actual, form === boundary ? '(NIL T)' : form === compound ? '(7)' : reference[i]);
   }
 } finally { session.close(); }
 await import('./30-matrix.mjs');

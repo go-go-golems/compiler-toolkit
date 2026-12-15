@@ -150,6 +150,24 @@ test('array shapes, cons products, nominal conditions and opaque predicates have
   } finally { s.close(); }
 });
 
+test('MAKE-CONDITION tests predicate constraints on the initialized record', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(run(s, `
+      (defparameter *seen* nil)
+      (define-condition indexed-failure (error)
+        ((index :reader failure-index :initarg :index :initform (list 17))))
+      (defun positive (c) (push c *seen*) (plusp (car (failure-index c))))
+      (deftype checked-failure () '(and indexed-failure (satisfies positive)))
+      (let ((c (make-condition 'checked-failure)))
+        (values (eq c (car *seen*)) (failure-index c) (length *seen*)
+          (handler-case (make-condition 'checked-failure :index (list -3))
+            (type-error (e) (failure-index (type-error-datum e))))
+          (type-of (make-condition '(or checked-failure warning))) (length *seen*)))`),
+    ['T', '(17)', '1', '(-3)', 'WARNING', '2']);
+  } finally { s.close(); }
+});
+
 test('DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments', () => {
   const s = stress();
   try {

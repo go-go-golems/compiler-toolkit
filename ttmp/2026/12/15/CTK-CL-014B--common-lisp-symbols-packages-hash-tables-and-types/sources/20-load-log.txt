@@ -1,0 +1,68 @@
+#gate node_modules ready
+#gate cl/hash-tables: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/20-hash.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/a63e3c-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:30:57.660Z
+#gate enforced: 372 of the tree's 7864 files (its declared inputs), traced
+checked unsigned bigint multiplication and FNV-1a vector
+{"form":"(let ((h (make-hash-table :size 0))) (values (hash-table-test h) (hash-table-count h) (> (hash-table-size h) 0)))","reference":"(EQL 0 T)"}
+{"form":"(let ((h (make-hash-table :test #'equal))) (setf (gethash (list 1 2) h) nil) (gethash '(1 2) h :missing))","reference":"(NIL T)"}
+{"form":"(let ((h (make-hash-table :test 'equalp))) (setf (gethash (vector #\\a 2) h) :hit) (gethash (vector #\\A 2.0d0) h))","reference":"(:HIT T)"}
+{"form":"(let ((h (make-hash-table :test 'equalp))) (setf (gethash 1/10 h) :hit) (gethash 0.1d0 h :absent))","reference":"(:ABSENT NIL)"}
+{"form":"(let ((h (make-hash-table :test 'equalp))) (setf (gethash #C(3d0 -0d0) h) :hit) (gethash 3 h))","reference":"(:HIT T)"}
+{"form":"(let ((h (make-hash-table)) (x 0)) (setf (gethash (incf x) h (incf x)) (incf x)) (values x (gethash 1 h)))","reference":"(3 3)"}
+{"form":"(let ((h (make-hash-table))) (setf (gethash nil h) nil) (with-hash-table-iterator (next h) (values (multiple-value-list (next)) (multiple-value-list (next)) (multiple-value-list (next)))))","reference":"((T NIL NIL) (NIL) (NIL))"}
+{"form":"(let ((h (make-hash-table :size 1))) (dotimes (i 16) (setf (gethash i h) i)) (maphash (lambda (k v) (if (oddp k) (remhash k h) (setf (gethash k h) (1+ v)))) h) (values (hash-table-count h) (gethash 12 h) (gethash 13 h :absent)))","reference":"(8 13 :ABSENT)"}
+{"form":"(let ((a (make-hash-table :test 'equal)) (b (make-hash-table :test 'equal))) (setf (gethash (list 1) a) 2 (gethash :x a) 4 (gethash :x b) 4.0 (gethash (list 1) b) 2) (values (equalp a b) (equal a b)))","reference":"(T NIL)"}
+{"form":"(let ((x (list 'a 'b))) (values (= (sxhash (list x x)) (sxhash (list (copy-list x) (copy-list x)))) (typep (sxhash x) '(integer 0 *))))","reference":"(T T)"}
+10 hash reference packets match SBCL
+Checking hash table invariants with TK_CHECKS=0
+✔ four tests distinguish identity, numeric type, exact projection and case folding (250.397238ms)
+✔ logical array hashes observe active vector elements, full ranks and equalp specialization rules (82.579459ms)
+✔ empty NIL vectors have string equality and hash even with an inactive tail (78.079568ms)
+✔ rehash, current-entry removal, clearing and loss of the owner release exactly the expected edges (59.861129ms)
+✔ shared dags and deep lists hash without recursion, and equal cycles of different periods agree (401.375578ms)
+✔ EQUALP table searches roll back failed cyclic candidate pairs and compare values by content (77.095194ms)
+✔ SXHASH is stable across worlds, differing allocations, sharing and changes invisible to EQUAL (151.422125ms)
+✔ standard names and structured keys measure bucket distribution and survive each growth mode (145.307233ms)
+ℹ {"family":"symbol","initial":0,"additive":false,"changes":10,"count":978,"size":1024,"occupied":637,"longest":5}
+ℹ {"family":"symbol","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":611,"longest":6}
+ℹ {"family":"pair","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":633,"longest":5}
+ℹ {"family":"pair","initial":0,"additive":true,"changes":1,"count":978,"size":979,"occupied":626,"longest":4}
+✔ zero and fractional thresholds are hints, additive and multiplicative growth preserve settings (414.945328ms)
+✔ a compiled iterator evaluates the source once, visits NIL, supports removal and returns a single final NIL (198.524989ms)
+✔ generated update, remove and lookup traces agree with a linear association list (81.382541ms)
+✔ tables used as keys use their own test, including deeply nested structural probes (55.94042ms)
+✔ invalid growth and threshold conditions describe their exact domains (342.864125ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2834.864905
+Checking hash table invariants with TK_CHECKS=1
+✔ four tests distinguish identity, numeric type, exact projection and case folding (182.681678ms)
+✔ logical array hashes observe active vector elements, full ranks and equalp specialization rules (75.106257ms)
+✔ empty NIL vectors have string equality and hash even with an inactive tail (63.780325ms)
+✔ rehash, current-entry removal, clearing and loss of the owner release exactly the expected edges (60.471713ms)
+✔ shared dags and deep lists hash without recursion, and equal cycles of different periods agree (356.238257ms)
+✔ EQUALP table searches roll back failed cyclic candidate pairs and compare values by content (69.776614ms)
+✔ SXHASH is stable across worlds, differing allocations, sharing and changes invisible to EQUAL (144.930451ms)
+✔ standard names and structured keys measure bucket distribution and survive each growth mode (113.464864ms)
+ℹ {"family":"symbol","initial":0,"additive":false,"changes":10,"count":978,"size":1024,"occupied":637,"longest":5}
+ℹ {"family":"symbol","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":611,"longest":6}
+ℹ {"family":"pair","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":633,"longest":5}
+ℹ {"family":"pair","initial":0,"additive":true,"changes":1,"count":978,"size":979,"occupied":626,"longest":4}
+✔ zero and fractional thresholds are hints, additive and multiplicative growth preserve settings (431.26474ms)
+✔ a compiled iterator evaluates the source once, visits NIL, supports removal and returns a single final NIL (214.028932ms)
+✔ generated update, remove and lookup traces agree with a linear association list (77.877706ms)
+✔ tables used as keys use their own test, including deeply nested structural probes (55.372218ms)
+✔ invalid growth and threshold conditions describe their exact domains (347.559735ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2422.190041

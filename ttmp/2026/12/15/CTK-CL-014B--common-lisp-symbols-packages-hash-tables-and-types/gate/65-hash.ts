@@ -8,7 +8,7 @@ export default (g: GateConfig) => {
     cwd: '.', argv: [...NODE, ticket + '/scripts/20-hash.mjs'],
     report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
     workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid'],
-    inputs: { paths: [ticket + '/scripts/20-*'], tools: ['node'], npm: true },
+    inputs: { paths: [ticket + '/scripts/20-*', 'apps/common-lisp/test/hash-tables.test.ts'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
   g.join('test', { suites: ['cl/hash-tables'], when: 'reached', strength: 'required',

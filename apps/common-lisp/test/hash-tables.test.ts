@@ -230,6 +230,12 @@ test('SXHASH is stable across worlds, differing allocations, sharing and changes
     });
   }
   assert.deepEqual(hashes(true), hashes(false));
+  const source = new Session(), target = new Session();
+  try {
+    const file = source.compile(`(sxhash '(abc 1/3 #:foo (1 . 2) "hi" #*01))`, 'hash.lisp');
+    target.evaluate(`(list 'extra 'symbols 'before 'loading)`);
+    assert.deepEqual(target.load(file), source.load(file));
+  } finally { source.close(); target.close(); }
 });
 
 test('standard names and structured keys measure bucket distribution and survive each growth mode', t => {
@@ -277,8 +283,16 @@ test('zero and fractional thresholds are hints, additive and multiplicative grow
     const factor = keep(h.float(1.5, 'double'));
     for (const threshold of [0n, tiny, half, i(1)]) for (const rehash of [i(2), factor]) {
       const x = keep(table('EQL', w.keyword('REHASH-THRESHOLD'), threshold, w.keyword('REHASH-SIZE'), rehash));
-      // If threshold zero caused growth on every insert, doubling across
-      // the word width would exceed every representable bucket count.
+      // Repeating a single key with an effective threshold of zero must
+      // not force unbounded growth, even if the table empties each time.
+      put(x, w.t, w.nil);
+      const afterFirst = call('HASH-TABLE-SIZE', x)[0];
+      call('REMHASH', w.t, x);
+      put(x, w.t, w.nil);
+      assert.equal(call('HASH-TABLE-SIZE', x)[0], afterFirst);
+      call('REMHASH', w.t, x);
+      // Unconditional multiplicative growth across the word width would
+      // overflow the bucket limit for a factor as small as 1.5.
       for (let k = 0; k < 64; k++) put(x, i(k), i(k));
       assert.equal(call('HASH-TABLE-REHASH-THRESHOLD', x)[0], threshold);
       assert.equal(call('HASH-TABLE-REHASH-SIZE', x)[0], rehash);
@@ -315,4 +329,95 @@ test('a compiled iterator evaluates the source once, visits NIL, supports remova
       (setf (gethash nil h) 5)
       (block done (maphash (lambda (k v) (return-from done (values k v))) h) :missed))`), ['NIL', '5']);
   } finally { source.close(); target.close(); }
+});
+
+test('generated update, remove and lookup traces agree with a linear association list', () => {
+  const { h, w, table, put, i, call } = fixture();
+  h.scope(keep => {
+    const keys = [
+      w.nil, w.t, keep(w.uninterned('T')), keep(w.uninterned('T')),
+      i(0), keep(h.float(0, 'single')), keep(h.float(-0, 'single')), keep(h.float(0, 'double')),
+      keep(h.ratio(1n, 2n)), keep(h.ratio(2n, 4n)), keep(h.float(0.5, 'double')),
+      keep(h.string('abc')), keep(h.string('abc')), keep(h.string('Abc')),
+      keep(h.bits('0')), keep(h.allocate('vector', [i(0)])),
+      keep(h.cons(i(1), w.nil)), keep(h.cons(i(1), w.nil)), keep(h.cons(keep(h.float(1, 'single')), w.nil)),
+    ];
+    for (const test of ['EQ', 'EQL', 'EQUAL', 'EQUALP'] as const) {
+      const t = keep(table(test));
+      const alist: [Word, Word][] = [];
+      const position = (key: Word) => alist.findIndex(([x]) => equivalent(w, test, x, key));
+      function write(key: Word, value: Word) {
+        const index = position(key);
+        if (index < 0) alist.push([key, value]);
+        else alist[index][1] = value;
+        assert.equal(put(t, key, value), value);
+      }
+      function read(key: Word) {
+        const entry = alist[position(key)];
+        assert.deepEqual(call('GETHASH', key, t, w.t), entry ? [entry[1], w.t] : [w.t, w.nil]);
+      }
+      // Every ordered key pair participates in an overwrite, removal
+      // and possible reinsertion.
+      for (const x of keys) {
+        write(x, x);
+        for (const y of keys) {
+          write(x, y);
+          read(y);
+          const j = position(y);
+          assert.deepEqual(call('REMHASH', y, t), [j < 0 ? w.nil : w.t]);
+          if (j >= 0) alist.splice(j, 1);
+          read(x);
+          write(y, w.nil);
+          assert.deepEqual(call('HASH-TABLE-COUNT', t), [i(alist.length)]);
+        }
+        h.collect();
+        for (const y of keys) read(y);
+      }
+      assert.deepEqual(call('CLRHASH', t), [t]);
+      alist.length = 0;
+      for (const y of keys) read(y);
+    }
+  });
+});
+
+test('tables used as keys use their own test, including deeply nested structural probes', () => {
+  const { h, w, table, put, i } = fixture();
+  const heads = [i(1), h.float(1, 'single'), i(2)];
+  h.roots(() => heads);
+  for (const name of standardNames) {
+    for (const j of heads.keys()) {
+      const owner = table('EQUALP');
+      put(owner, heads[j], w.cl(name));
+      heads[j] = owner;
+    }
+  }
+  assert.equal(equal(w, 'EQUALP', heads[0], heads[1]), true);
+  assert.equal(equal(w, 'EQUALP', heads[0], heads[2]), false);
+  h.scope(keep => {
+    for (const test of ['EQ', 'EQL', 'EQUAL', 'EQUALP'] as const) {
+      const a = keep(table(test)), b = keep(table(test));
+      put(a, h.string('same'), i(2));
+      put(b, keep(h.string('same')), h.float(2, 'double'));
+      assert.equal(equal(w, 'EQUALP', a, b), test === 'EQUAL' || test === 'EQUALP');
+    }
+  });
+});
+
+test('invalid growth and threshold conditions describe their exact domains', () => {
+  const s = new Session(new World(new Heap({ stress: true, verify: true })));
+  try {
+    const output = printer(s.world);
+    for (const [option, invalid, valid] of [
+      ['rehash-size', ['0', '1d0', '3/2', 'nil'], ['1', '1.5d0']],
+      ['rehash-threshold', ['-1/3', '2', 'nil'], ['0', '1/2', '1d0']],
+    ] as const) {
+      for (const x of invalid) {
+        const form = `(handler-case (make-hash-table :${option} ${x})
+          (type-error (e)
+            (let ((spec (type-error-expected-type e)))
+              (values (typep (type-error-datum e) spec) ${valid.map(v => '(typep ' + v + ' spec)').join(' ')}))))`;
+        assert.deepEqual(s.evaluate(form).map(x => output.print(x)), ['NIL', ...valid.map(() => 'T')], form);
+      }
+    }
+  } finally { s.close(); }
 });

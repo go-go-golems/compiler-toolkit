@@ -6,6 +6,7 @@ import { fault, typeFault } from './faults.ts';
 import { hashCode } from './hashing.ts';
 import { storageLengthLimit, type Heap, type Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
+import { list } from './list.ts';
 import type { Machine } from './machine.ts';
 import type { Registration } from './primitives.ts';
 import { asFraction } from './real.ts';
@@ -39,13 +40,19 @@ function make(w: World, machine: Machine, args: Word[]) {
     const growth = keep(opts.get(growthKey) ?? h.float(2, 'single'));
     const threshold = keep(opts.get(thresholdKey) ?? h.float(1, 'single'));
     if (!(integer(h.kind(growth)) && h.integerValue(growth) > 0n) &&
-        !(h.kind(growth) === 'float' && h.floatValue(growth) > 1))
-      typeFault(w, growth, 'REAL', 'expected a positive integer or float above one for rehash size');
+        !(h.kind(growth) === 'float' && h.floatValue(growth) > 1)) {
+      const additive = keep(list(h, [w.cl('INTEGER'), h.integer(1n)]));
+      const exclusive = keep(list(h, [h.float(1, 'single')]));
+      const factor = keep(list(h, [w.cl('FLOAT'), exclusive]));
+      typeFault(w, growth, list(h, [w.cl('OR'), additive, factor]),
+        'expected a positive integer or float above one for rehash size');
+    }
     const kind = h.kind(threshold);
-    if (!integer(kind) && kind !== 'ratio' && kind !== 'float')
-      typeFault(w, threshold, 'REAL', 'expected a real rehash threshold');
-    const [a, b] = asFraction(realValue(h, threshold));
-    if (a < 0n || a > b) typeFault(w, threshold, 'REAL', 'expected a rehash threshold between zero and one');
+    const fraction = integer(kind) || kind === 'ratio' || kind === 'float'
+      ? asFraction(realValue(h, threshold)) : undefined;
+    if (!fraction || fraction[0] < 0n || fraction[0] > fraction[1])
+      typeFault(w, threshold, list(h, [w.cl('REAL'), 0n, h.integer(1n)]),
+        'expected a rehash threshold between zero and one');
     const buckets = h.filled('vector', capacity(n), w.nil);
     return h.allocate('record', [w.cl('HASH-TABLE'), name, 0n, growth, threshold, buckets]);
   });
@@ -73,10 +80,12 @@ function link(h: Heap, buckets: Word, entry: Word) {
   h.set(buckets, i, entry);
 }
 
-/** Trigger on a threshold crossing or at capacity. In particular, a zero or
- * extremely small hint cannot cause exponential growth on every insertion. */
+/** Trigger on a positive threshold crossing or at capacity. Growing at
+ * count zero would let one repeatedly inserted and removed key double the
+ * buckets on every cycle with a zero or vanishingly small threshold. */
 function reserve(w: World, table: Word, count: bigint): Word {
   const h = w.heap, old = h.get(table, BUCKETS), size = BigInt(h.length(old));
+  if (count === 0n) return old;
   const [a, b] = asFraction(realValue(h, h.get(table, THRESHOLD)));
   if (count < size && count !== size * a / b) return old;
   const growth = realValue(h, h.get(table, GROWTH));

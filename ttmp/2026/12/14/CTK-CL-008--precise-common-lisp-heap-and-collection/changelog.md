@@ -15,3 +15,7 @@ Implemented word storage, roots, packing, verification, strings and bits. The we
 ## 2026-12-14
 
 Added exact integer, ratio, float and complex values. Both checks modes and typecheck passed on defd6c868c39aca7.
+
+## 2026-12-14
+
+Exhausted all 4096 three-vertex graph/root combinations. Compared schedules over 512 allocations. Local x64 test passed 155 tests in each mode and CL typecheck on 34e937443f4e7e08.

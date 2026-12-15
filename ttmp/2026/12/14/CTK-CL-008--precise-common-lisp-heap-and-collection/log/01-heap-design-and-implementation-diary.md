@@ -199,3 +199,60 @@ The reader now has integer, ratio, float and complex constructors. They use the 
 ### Technical details
 
 - The highest limb carries the sign. Every lower limb is converted through `BigInt.asUintN(64, limb)` before combining it with the signed prefix.
+
+## Step 4: Establish reachability and compare three collection schedules
+
+A fully enumerated graph test checks the collector against a fixed-length transitive closure rather than another implementation of the same marking loop. The schedule experiment independently checks every resulting list element. Counters expose the extra work a small arena can cause even when the program allocates exactly the same objects.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Use a controlled experiment to separate correctness from relocation cost.
+
+**Inferred user intent** — Give a later architecture review measurements and failure cases it can reuse.
+
+**Previous commit** — `0779149` — “feat(common-lisp): represent exact and floating-point numbers in the managed heap”.
+
+### What I did
+
+- Added a direct check of registered roots to `verify`. Automatic checks visit providers once while collecting and verify the arena independently before and after.
+- Covered all 512 directed graphs on three vertices with each of eight root sets, a chain covering every unsigned 16-bit value and three schedules for a table-to-list conversion. Added a regression case demonstrating an unprotected temporary becoming stale.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` via tmux. Preserved the verdict in `sources/graphs.txt` and extracted the two heap runs from local job `863cfd-j2` to `sources/heap-evidence.txt`.
+
+### Why
+
+- Three vertices suffice for a simple path with an intermediate vertex. Two expansions of each root mask compute exact reachability. Exhaustion covers all shapes within this bound with reproducible graph and root indices.
+
+### What worked
+
+- Local `r1` on `34e937443f4e7e08` passed all 21 requested x64 items. Both modes ran 155 Common Lisp tests, including 13 heap tests, and the application typecheck passed. The file took 837.038271 ms with checks off and 1109.293691 ms with checks on. No timing benchmark ran.
+- All 4,096 cases matched, and tracing the 65,536-element list avoided recursive calls. `docmgr doctor --ticket CTK-CL-008 --stale-after 30` also passed.
+
+### What didn't work
+
+- No failing checks in this run. The experiment rules out using stress as the default policy for this workload. It moved 212.5 times as many words as deferring collection and reclaimed exactly the same amount.
+
+### What I learned
+
+- With initial capacity 1,280 words the conversion collected once and moved 768 words. Reducing capacity to the final live size of 768 words caused 13 collections and 8,690 moved words. Stress with the same cap collected 513 times and moved 163,200 words. These counts agree between modes.
+
+### What was tricky to build
+
+- Dropping one two-word cell immediately before allocating each three-word pair changes the live storage by one word. Under stress the remaining cells and previously allocated pairs move on every deletion. The sum over i from 0 through 255 of `2 × (255 − i) + 3 × i` is 163,200 words.
+
+### What warrants a second pair of eyes
+
+- The graph test is exhaustive within its stated domain. It does not model generated frames. The schedule comparison measures arena movement only, excluding mark and table work.
+
+### What should be done in the future
+
+- The coordinator owns the final integrated checkpoint and delivery. Generated frame integration needs its own test at collecting calls.
+
+### Code review instructions
+
+- Compare the byte table test with the `defer`, `bounded` and `stress` diagnostics in `sources/heap-evidence.txt`. The test asserts values and retained words without fixing a future collector's relocation count.
+
+### Technical details
+
+- The narrowed gate used x64 only. The gate omitted arm64 and unrelated toolkit changes on this shared working tree.

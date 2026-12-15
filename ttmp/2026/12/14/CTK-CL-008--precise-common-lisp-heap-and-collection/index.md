@@ -8,12 +8,16 @@ Topics:
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Managed object representation and precise collection
+    - Path: repo://apps/common-lisp/test/heap.test.ts
+      Note: Graph, scalar and schedule experiments
 ExternalSources: []
-Summary: "Stable handles, typed layouts, precision and lifetime in a Common Lisp world."
+Summary: Stable handles, typed layouts, precision and lifetime in a Common Lisp world.
 LastUpdated: 2026-12-14T23:19:03.133452565-05:00
-WhatFor: "Implement and validate CTK-CL-008."
-WhenToUse: "When integrating heap consumers or reviewing collection behavior."
+WhatFor: Implement and validate CTK-CL-008.
+WhenToUse: When integrating heap consumers or reviewing collection behavior.
 ---
 
 # Precise Common Lisp heap and collection

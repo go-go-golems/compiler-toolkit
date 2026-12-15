@@ -272,12 +272,15 @@ export class Heap extends Documented<HeapStats> {
   }
 
   private compact(argumentsInFlight: readonly Word[]) {
-    if (this.checking) this.verify();
+    if (this.checking) this.verifyArena();
     const live = new Set<Word>();
     const mark = (w: Word) => {
       if (isHandle(w)) live.add(w);
     };
-    for (const source of this.sources) for (const w of source()) mark(w);
+    for (const source of this.sources) for (const w of source()) {
+      if (this.checking) this.kind(w);
+      mark(w);
+    }
     for (const w of argumentsInFlight) mark(w);
 
     // Set iteration visits handles appended during the scan, each exactly once.
@@ -312,10 +315,15 @@ export class Heap extends Documented<HeapStats> {
     this.reclaimed += this.used - write;
     this.used = write;
     this.collections++;
-    if (this.checking) this.verify();
+    if (this.checking) this.verifyArena();
   }
 
   verify(): void {
+    for (const source of this.sources) for (const w of source()) this.kind(w);
+    this.verifyArena();
+  }
+
+  private verifyArena(): void {
     let cursor = 0;
     for (const [w, entry] of this.table) {
       const { kind, length, offset } = entry;

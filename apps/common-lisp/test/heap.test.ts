@@ -181,3 +181,86 @@ test('complex promotion rounds exact components directly to the common float pre
   });
   assert.throws(() => h.float(Number.MAX_VALUE, 'single'), /finite float/);
 });
+
+test('all directed graphs on three vertices retain exactly the reachable vertices', () => {
+  // Three is the smallest graph allowing a two-edge path through distinct
+  // vertices. Encode each possible row as a 3-bit subset. Every shortest
+  // simple path has length at most two, so two expansions suffice.
+  for (let graph = 0; graph < 1 << 9; graph++) {
+    const rows = [graph & 7, (graph >> 3) & 7, (graph >> 6) & 7];
+    const expand = (mask: number) =>
+      rows.reduce((out, row, i) => mask & (1 << i) ? out | row : out, mask);
+    for (let roots = 0; roots < 8; roots++) {
+      const h = new Heap({ initialWords: 3 * 4, verify: true });
+      const objects = rows.map(() => h.allocate('vector', [nil, nil, nil]));
+      for (const [i, row] of rows.entries()) {
+        for (const [j, target] of objects.entries()) if (row & (1 << j)) h.set(objects[i], j, target);
+      }
+      const expected = expand(expand(roots));
+      h.roots(() => objects.filter((_, i) => roots & (1 << i)));
+      const stats = h.collect();
+      const at = 'graph ' + graph + ', roots ' + roots;
+      let count = 0;
+      for (const [i, object] of objects.entries()) {
+        if (!(expected & (1 << i))) {
+          assert.throws(() => h.kind(object), /unknown heap handle/, at);
+          continue;
+        }
+        count++;
+        for (const [j, target] of objects.entries())
+          assert.equal(h.get(object, j), rows[i] & (1 << j) ? target : nil, at);
+      }
+      assert.equal(stats.objects, count, at);
+      assert.equal(stats.usedWords, 4 * count, at);
+    }
+  }
+});
+
+test('a deep list spanning the unsigned 16-bit domain is traced iteratively', () => {
+  const h = new Heap();
+  let root = nil;
+  const size = 1 << 16;
+  for (let i = 0; i < size; i++) root = h.cons(h.integer(BigInt(i)), root);
+  h.roots(() => [root]);
+  assert.equal(h.collect().objects, size);
+  for (let i = size - 1; i >= 0; i--) {
+    assert.equal(h.get(root, 0), h.integer(BigInt(i)));
+    root = h.get(root, 1);
+  }
+  assert.equal(root, nil);
+  assert.equal(h.collect().usedWords, 0);
+});
+
+test('replacing a byte table with a list under three different collection schedules', t => {
+  // One cell per byte, then a pair per byte. Drop each old cell immediately
+  // before appending the corresponding pair. No unbounded workload parameter.
+  const n = 1 << 8;
+  for (const [schedule, capacity] of [['defer', 5 * n], ['bounded', 3 * n], ['stress', 3 * n]] as const) {
+    const h = new Heap({ stress: schedule === 'stress', initialWords: capacity, maxWords: capacity });
+    const pending: Word[] = [];
+    let list = nil;
+    h.roots(function* () { yield list; yield* pending; });
+    for (let i = 0; i < n; i++) pending.push(h.allocate('cell', [h.integer(BigInt(i))]));
+    while (pending.length) list = h.cons(h.get(pending.shift()!, 0), list);
+    const stats = h.collect();
+    t.diagnostic(schedule + ' ' + JSON.stringify(stats));
+    assert.equal(stats.usedWords, 3 * n);
+    assert.equal(stats.reclaimedWords, 2 * n);
+    for (let i = n - 1; i >= 0; i--) {
+      assert.equal(h.integerValue(h.get(list, 0)), BigInt(i));
+      list = h.get(list, 1);
+    }
+    assert.equal(list, nil);
+  }
+});
+
+test('verification detects a stale external root and stress exposes an unprotected argument', () => {
+  const h = new Heap({ stress: true, verify: true });
+  const lost = h.string('left');
+  const next = h.string('right');
+  assert.throws(() => h.cons(lost, next), /unknown heap handle/);
+  const detach = h.roots(() => [lost]);
+  assert.throws(() => h.verify(), /unknown heap handle/);
+  detach();
+  h.verify();
+});

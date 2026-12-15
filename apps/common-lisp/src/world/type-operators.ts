@@ -50,8 +50,8 @@ function cases(s: Syntax, op: string, [key, ...clauses]: Word[], ctx: PlaceConte
   }
   for (let i = options.length - 1; i >= 0; i--) {
     const { head, test, action } = options[i];
-    if (op === 'TYPECASE' && (head === w.t || head === w.cl('OTHERWISE'))) {
-      if (i !== options.length - 1) fault('default type clause must be last');
+    // T is also the universal type and can occur before a default.
+    if (op === 'TYPECASE' && i === options.length - 1 && (head === w.t || head === w.cl('OTHERWISE'))) {
       choice = action;
     } else choice = s.call('IF', test, action, choice);
   }

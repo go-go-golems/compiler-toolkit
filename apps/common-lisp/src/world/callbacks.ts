@@ -16,8 +16,17 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
   test('BOUNDP', 1, ([name]) => machine.bound(name));
   one('SET', 2, ([name, value]) => { machine.assign(name, value); return value; });
   one('MAKUNBOUND', 1, ([name]) => { machine.assign(name); return name; });
-  one('SYMBOL-FUNCTION', 1, ([name]) => machine.fn(name));
-  one('FDEFINITION', 1, ([name]) => machine.fn(functionName(world, name)));
+  // Reflection can inspect bindings which are not ordinary call targets.
+  // Use the expander for a macro and the symbol for a special operator.
+  function definition(name: Word) {
+    if (heap.kind(name) !== 'symbol') typeFault(world, name, 'SYMBOL', 'expected a symbol');
+    const sym = world.symbol(name);
+    if (sym.macro.bound) return sym.macro.get();
+    if (specialOperator(world, name)) return name;
+    return machine.fn(name);
+  }
+  one('SYMBOL-FUNCTION', 1, ([name]) => definition(name));
+  one('FDEFINITION', 1, ([name]) => definition(functionName(world, name)));
   test('FBOUNDP', 1, ([name]) => {
     const sym = world.symbol(functionName(world, name));
     return sym.function.bound || sym.macro.bound || specialOperator(world, sym.word);

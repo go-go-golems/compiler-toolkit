@@ -32,7 +32,7 @@ test('VALUES composes receivers, truncates excess results and pads missing store
     (let ((a 1) (b 2) (c 3) (d 4))
       (values (multiple-value-list (shiftf (values a b) (values c d) (values 5)))
               a b c d (rotatef (values a b) c) a b c))`),
-    ['(1 2)', '3', '4', '5', 'NIL', 'NIL', '5', 'NIL', '3']);
+    ['(1)', '3', '4', '5', 'NIL', 'NIL', '5', 'NIL', '3']);
 });
 
 test('the GET-SETF-EXPANSION packet is executable syntax with fresh, parallel name lists', () => {
@@ -210,4 +210,50 @@ test('symbol-macro places honor lexical masking, SETQ and multiple assignment', 
   assert.deepEqual(run(`
     (defparameter *outside* 1)
     (values (let ((*outside* 5)) (incf (symbol-value '*outside*) 3)) *outside*)`), ['8', '1']);
+});
+
+test('SHIFTF transfers whole incoming packets but returns only the old primary value', () => {
+  const run = fixture(true);
+  assert.deepEqual(run(`
+    (let ((left 7) (right 9) (count 0))
+      (values (multiple-value-list
+                (shiftf (values left right) (progn (incf count) (values 11 12))))
+              left right count
+              (multiple-value-list (multiple-value-setq () (values :first :other)))
+              (multiple-value-list (multiple-value-setq () (progn (incf count) (values))))
+              count))`), ['(7)', '11', '12', '1', '(:FIRST)', '(NIL)', '2']);
+});
+
+test('macro and special operator reflection does not turn them into ordinary calls', () => {
+  const run = fixture(true);
+  assert.deepEqual(run(`
+    (defmacro test-reflection (value) value)
+    (values (eq (fdefinition 'test-reflection) (macro-function 'test-reflection))
+            (eq (symbol-function 'test-reflection) (macro-function 'test-reflection))
+            (eq (fdefinition 'setq) 'setq)
+            (eq (symbol-function 'if) 'if)
+            (handler-case (funcall 'test-reflection :bad) (undefined-function () :macro))
+            (handler-case (funcall 'setq :bad) (undefined-function () :special)))`),
+    ['T', 'T', 'T', 'T', ':MACRO', ':SPECIAL']);
+});
+
+test('function-name errors retain the entire malformed name and specify its accepted type', () => {
+  const run = fixture(true);
+  assert.deepEqual(run(`
+    (flet ((invalid (fn x)
+             (handler-case (funcall fn x)
+               (type-error (c)
+                 (let ((type (type-error-expected-type c)))
+                   (and (eq (type-error-datum c) x) (not (typep x type))
+                        (typep 'foo type) (typep '(setf foo) type)))))))
+      (values (invalid #'fboundp '(setf . foo))
+              (invalid #'fdefinition '(setf foo . tail))
+              (invalid #'fmakunbound '(setf 10))
+              (invalid #'fdefinition 4)
+              (invalid #'fboundp '(setf x y))))`), ['T', 'T', 'T', 'T', 'T']);
+});
+
+test('the universal type can precede an OTHERWISE clause in TYPECASE', () => {
+  const run = fixture();
+  assert.deepEqual(run(`(typecase 7 (string :no) (t (values :yes 7)) (otherwise :no))`), [':YES', '7']);
 });

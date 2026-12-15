@@ -1,4 +1,5 @@
 import { isString } from './array-text.ts';
+import { splitBody } from './environment.ts';
 import type { Word } from './heap.ts';
 import type { Syntax } from './syntax.ts';
 
@@ -146,12 +147,13 @@ function exchange(s: Syntax, plans: Plan[], last?: Word) {
   const tail = plans[plans.length - 1];
   let body = s.call('PROGN', ...plans.map(p => p.write), s.world.nil);
   // Capture each packet in the receiving place's store variables before
-  // running any writers. For SHIFTF the first packet is the result.
+  // running any writers. SHIFTF returns only the first place's old
+  // primary value, even when that location receives multiple stores.
   if (last !== undefined) body = bind(s, tail.stores, last, body);
   for (let i = plans.length - 1; i > 0; i--)
     body = bind(s, plans[i - 1].stores, plans[i].read, body);
   body = last === undefined ? bind(s, tail.stores, plans[0].read, body)
-    : s.call('MULTIPLE-VALUE-PROG1', plans[0].read, body);
+    : s.call('PROG1', plans[0].read, body);
   for (let i = plans.length - 1; i >= 0; i--) body = scope(s, plans[i], body);
   return body;
 }
@@ -168,6 +170,7 @@ export function assignment(ctx: PlaceContext, op: string, args: Word[]): Word {
   switch (op) {
     case 'MULTIPLE-VALUE-SETQ': {
       check(2);
+      if (args[0] === w.nil) return s.call('VALUES', args[1]);
       const places = s.call('VALUES', ...s.items(args[0]).map(variable));
       return s.call('VALUES', assignment(ctx, 'SETF', [places, args[1]]));
     }
@@ -271,9 +274,10 @@ export function defsetf(s: Syntax, args: Word[]): Word {
   const bindings = [s.list(temps, s.call('MAPCAR', s.call('LAMBDA', s.list(ignored), s.call('GENSYM')), forms))];
   const pattern = [w.cl('&REST'), forms];
   const fresh = (v: Word) => bindings.push(s.list(v, s.call('GENSYM')));
-  let stores: Word[], write: Word;
+  let stores: Word[], write: Word, doc: Word | undefined;
   if (w.heap.kind(spec) === 'symbol' && spec !== w.nil) {
     if (rest.length > 1) throw Error('too many arguments in short DEFSETF');
+    doc = rest[0];
     stores = [s.fresh('STORE')];
     fresh(stores[0]);
     write = s.call('CONS', s.quote(spec), s.call('APPEND', temps, s.call('LIST', ...stores)));
@@ -285,14 +289,16 @@ export function defsetf(s: Syntax, args: Word[]): Word {
     names.forEach(fresh);
     stores.forEach(fresh);
     const body = rest.slice(1);
-    if (body.length > 1 && isString(w.heap, body[0])) body.shift();
-    const expansion = s.call('BLOCK', accessor, s.call('LOCALLY', ...body));
+    const { declarations, start } = splitBody(s, body);
+    doc = body.slice(0, start).find(x => isString(w.heap, x));
+    const expansion = s.call('BLOCK', accessor, s.call('LOCALLY', ...declarations, ...body.slice(start)));
     const lambda = s.call('LIST', s.quote(w.cl('LAMBDA')), lambdaList, expansion);
     write = s.call('CONS', lambda, temps);
   }
   const read = s.call('CONS', s.quote(accessor), temps);
   const values = s.call('VALUES', temps, forms, s.call('LIST', ...stores), write, read);
-  return s.call('DEFINE-SETF-EXPANDER', accessor, s.list(...pattern), s.call('LET', s.list(...bindings), values));
+  return s.call('DEFINE-SETF-EXPANDER', accessor, s.list(...pattern), ...(doc === undefined ? [] : [doc]),
+    s.call('LET', s.list(...bindings), values));
 }
 
 export function modifyMacro(s: Syntax, args: Word[]): Word {

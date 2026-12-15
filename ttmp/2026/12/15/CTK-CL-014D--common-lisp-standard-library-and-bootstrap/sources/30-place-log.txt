@@ -1,0 +1,44 @@
+#gate node_modules ready
+#gate cl/list-library: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/30-library.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9911dd-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:26:45.442Z
+#gate enforced: 421 of the tree's 8202 files (its declared inputs), traced
+COMPILED {"file":"package.lisp","units":1,"literals":7,"initializers":0}
+COMPILED {"file":"lists.lisp","units":12,"literals":98,"initializers":0}
+COMPILED {"file":"trees.lisp","units":12,"literals":63,"initializers":0}
+MATCHED 212
+✔ TREE-EQUAL compares every occurrence of each leaf and preserves test direction (343.212726ms)
+✔ a cut preserves the original suffix, copies the prefix and respects a dotted terminator (251.258056ms)
+✔ REVAPPEND and NRECONC retain their tail and COPY-ALIST is shallow (238.989651ms)
+✔ a tail inside a cycle is reached by identity (202.447775ms)
+✔ list domain failures are Lisp conditions (436.737474ms)
+✔ replacements stop at a match, preserve unchanged subtrees and admit NIL as a new value (282.506412ms)
+✔ tree matching and rewriting survive the measured recursive host overflow depth (3748.996943ms)
+✔ STRING-TRIM and directional forms use active lengths and scalar indices (287.926412ms)
+✔ ECASE distinguishes empty selectors and literal keys and reports all choices in order (376.527592ms)
+✔ CCASE retries through the same generalized place and returns all selected values (380.402747ms)
+✔ SETF interleaves pairs, PSETF delays writes and INCF reads after the delta (301.620091ms)
+✔ VALUES composes receivers, truncates excess results and pads missing stores (8.29394ms)
+✔ the GET-SETF-EXPANSION packet is executable syntax with fresh, parallel name lists (288.927849ms)
+✔ short and long DEFSETF, supplied-p, computed keywords and multiple stores (11.737526ms)
+✔ DEFINE-MODIFY-MACRO delays reads, honors the lexical environment and forwards rest arguments (6.606578ms)
+✔ selectors, NTH, one-dimensional arrays, bit vectors, strings and APPLY are ordinary setters (438.012638ms)
+✔ PUSH, PUSHNEW and POP evaluate item, place and keyword expressions once before access (371.3984ms)
+✔ nested GETF retains place effects, updates the first key and removes one property (412.708053ms)
+✔ bit-field locations deposit into the underlying place, including bignums (7.121541ms)
+✔ a custom expander wins over a macro and receives the lexical environment (321.086966ms)
+✔ fallback resolves global and local SETF function names at the call site (7.440299ms)
+✔ SHIFTF prepares every location before accessing the first value (6.347067ms)
+✔ user-defined multi-store places participate in exchange and nested VALUES assignment (369.231383ms)
+✔ symbol-macro places honor lexical masking, SETQ and multiple assignment (6.167832ms)
+✔ SHIFTF transfers whole incoming packets but returns only the old primary value (230.735643ms)
+✔ macro and special operator reflection does not turn them into ordinary calls (278.378268ms)
+✔ function-name errors retain the entire malformed name and specify its accepted type (275.07751ms)
+✔ the universal type can precede an OTHERWISE clause in TYPECASE (4.811737ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10599.830182

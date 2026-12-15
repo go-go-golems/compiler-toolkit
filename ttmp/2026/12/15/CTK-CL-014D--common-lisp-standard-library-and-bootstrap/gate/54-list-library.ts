@@ -11,7 +11,7 @@ export default (g: GateConfig) => {
       cwd: '.', argv: [...NODE, ticket + '/scripts/30-library' + suffix + '.mjs'],
       report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
       workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid'],
-      inputs: { paths: [ticket + '/scripts/30-*', 'apps/common-lisp/lib/*.lisp', 'apps/common-lisp/test/library-lists*.test.ts'], tools: ['node'], npm: true },
+      inputs: { paths: [ticket + '/scripts/30-*', 'apps/common-lisp/lib/*.lisp', 'apps/common-lisp/test/library-lists*.test.ts', 'apps/common-lisp/test/places.test.ts'], tools: ['node'], npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
     g.join('test', { suites: [name], when: 'reached', strength: 'required', why: 'Check ordinary library semantics' });

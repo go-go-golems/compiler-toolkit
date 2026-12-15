@@ -317,3 +317,58 @@ Read the review extract, compare the definitions in scripts/31-cons.mjs with the
 ### Technical details
 
 [STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_string.htm) and [SIMPLE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_smp_st.htm) describe the union. [BASE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_s.htm), [SIMPLE-BASE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_smp_ba.htm) and [BASE-CHAR](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_c.htm) distinguish the storage-specific cases.
+
+## Step 6 — Separate assignment inputs, returned values and reflective lookup
+
+The coordinator's first broad control run exposed three independent semantics issues and a group of malformed-name diagnostics. I reconstructed the failures from job 50ed6c-j3 and checked the standards and earlier observations. The local place and ordinary library tests now pass with typechecking.
+
+### Prompt Context
+
+See Step 1. The coordinator assigned the residual place, key dispatch and function-name failures after the list replay.
+
+**Commit (code)** db34987 — Record the ANSI list and string replay and audit NIL-vector reference differences.
+
+### What I did
+
+- Changed SHIFTF's saved result to a single old primary value, preserving full packets for transfers into other places. Changed only the old-result portion of the previous CL-012 test. It now separately checks the two destination values and padding.
+- Handled an empty MULTIPLE-VALUE-SETQ target list by evaluating the producing form once in single-value context. Left SETF on an empty VALUES location returning zero values.
+- Treated an early T in TYPECASE as the universal type. Only a final T or OTHERWISE denotes the default clause.
+- Used splitBody to collect declarations and documentation in long DEFSETF and forwarded the optional string from both forms to DEFINE-SETF-EXPANDER.
+- Changed functionName to validate the complete (SETF symbol) shape without unpacking an arbitrary list. Checked its users in the compiler, condition definitions, expander and callbacks. A malformed name now signals TYPE-ERROR with the original datum and a recognizable expected type.
+- Implemented reflection on macros and special operators in FDEFINITION and SYMBOL-FUNCTION, independently of ordinary function dispatch.
+
+### Why
+
+The [SHIFTF definition](https://www.lispworks.com/documentation/HyperSpec/Body/m_shiftf.htm) gives one old value as result. Multiple stores affect what a place accepts. The [cleanup proposal](https://www.lispworks.com/documentation/HyperSpec/Issues/iss309_w.htm) explains that distinction for input values. An earlier [CL-012 SBCL observation](../../CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/places-sbcl-b.txt) preserved extra returned values. The current test follows the single-result specification and the original SHIFTF.7 expectation, retaining the observed SBCL divergence explicitly.
+
+### What worked
+
+With only gate/54-list-library.ts linked, `npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/list-library,typecheck/apps/common-lisp` passed both items on 10af640931f082a0. The [job log](../sources/30-place-log.txt) shows 28 passing tests and 212 matching SBCL packets. The additional place checks include malformed dotted names, macro and special binding reflection and lexical state changes in the no-destination branch. See the [verdict](../sources/30-place.txt).
+
+### What didn't work
+
+The coordinator's [initial command and exact failing observations](../sources/30-place-before.txt) include `default type clause must be last`, `expected a function name`, discarded right-hand values and an extra old value in SHIFTF.7. SBCL itself logged `reference-error (A,NIL) 3 1 SIMPLE-ERROR SBCL mismatch SHIFTF.7`. The upstream-only assertion belongs to the shared runner. The focused SBCL packet set does not claim an independent match on SHIFTF.7.
+
+### What I learned
+
+[Multiple-value assignment](https://www.lispworks.com/documentation/HyperSpec/Body/m_mult_2.htm) and a [VALUES place](https://www.lispworks.com/documentation/HyperSpec/Body/05_abc.htm) have distinct result rules when the receiver list is empty.
+
+### What was tricky to build
+
+Unpacking a dotted name would attribute its error to a suffix. Inspecting exactly the required pair and final NIL gives an accurate original datum even for a malformed dotted or circular name. Syntax allocation for the expected type uses a temporary root scope.
+
+### What warrants a second pair of eyes
+
+The chosen implementation-dependent results for [FDEFINITION](https://www.lispworks.com/documentation/HyperSpec/Body/f_fdefin.htm) and [SYMBOL-FUNCTION](https://www.lispworks.com/documentation/HyperSpec/Body/f_symb_1.htm) are the current macro expander and the special operator symbol. Ordinary calls still resolve through Machine.fn and reject those names when they lack an ordinary function definition.
+
+### What should be done in the future
+
+Confirm [DEFSETF documentation](https://www.lispworks.com/documentation/HyperSpec/Body/m_defset.htm) with the coordinator's updated macro metadata writer and recheck the combined replay.
+
+### Code review instructions
+
+Compare exchange and assignment in places.ts with the place tests, then follow callbacks.ts to syntax.ts for name and binding behavior. The shared type dispatch is in type-operators.ts.
+
+### Technical details
+
+The location-read order is unchanged. SHIFTF saves the first read in PROG1. Each remaining packet is captured through the receiving place's ordinary store bindings before any writer runs. ROTATEF keeps its original transfer logic.

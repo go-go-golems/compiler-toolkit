@@ -1,4 +1,5 @@
 import type { Word } from './heap.ts';
+import { typeFault } from './faults.ts';
 import type { Occurrence } from './reader.ts';
 import { list, unpack } from './list.ts';
 import type { World } from './world.ts';
@@ -75,11 +76,18 @@ export function occurrence(world: World, value: Word, site: Pick<Occurrence, 'fi
 /** CL has one function namespace. Both the compiler and FDEFINITION use
  * the accessor symbol's identity to resolve a compound writer name. */
 export function functionName(world: World, name: Word): Word {
-  if (world.heap.kind(name) === 'symbol') return name;
-  if (world.heap.kind(name) === 'pair') {
-    const parts = unpack(world, name);
-    if (parts.length === 2 && parts[0] === world.cl('SETF') && world.heap.kind(parts[1]) === 'symbol')
-      return world.setter(parts[1]);
+  const h = world.heap;
+  if (h.kind(name) === 'symbol') return name;
+  if (h.kind(name) === 'pair' && h.get(name, 0) === world.cl('SETF')) {
+    const tail = h.get(name, 1);
+    if (h.kind(tail) === 'pair' && h.get(tail, 1) === world.nil && h.kind(h.get(tail, 0)) === 'symbol')
+      return world.setter(h.get(tail, 0));
   }
-  throw Error('expected a function name');
+  // Diagnose the complete name, including when a dotted tail is invalid.
+  return h.scope(keep => {
+    keep(name);
+    const s = new Syntax(world, keep), symbol = world.cl('SYMBOL');
+    const setter = s.call('CONS', s.call('EQL', world.cl('SETF')), s.call('CONS', symbol, world.cl('NULL')));
+    return typeFault(world, name, s.call('OR', symbol, setter), 'expected a function name');
+  });
 }

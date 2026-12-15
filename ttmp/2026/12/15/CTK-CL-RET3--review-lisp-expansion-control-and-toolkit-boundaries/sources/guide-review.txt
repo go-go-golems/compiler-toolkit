@@ -5,3 +5,10 @@ Review before implementing RET3
 3. Use StageGraph.runs and test an unchanged producer vs explicit invalidation. The counters already exist in toolkit/src/stages.ts.
 4. Check how a name with no home package can still be present through a second import. The owner is the package's present set.
 5. Record gate order, workbench provisioning and reference populations based on the final CL-013 verdicts.
+
+Review after the paired measurements
+
+- Reconciled the host-symbol baseline with the independent arena, registry and weak-reference checks. The table reports retained objects per round for the closed population.
+- Reviewed both callback and field counts on the same instruments in two worktrees. The root count includes the terminal verification pass. No timing result follows from these observations.
+- Related the graph counterexample, reader invalidation, package transitions and stage evidence to implementation and regression files.
+- Scoped the conclusion to existing toolkit consumers and recorded full-unit ownership, platform and scheduling limitations.

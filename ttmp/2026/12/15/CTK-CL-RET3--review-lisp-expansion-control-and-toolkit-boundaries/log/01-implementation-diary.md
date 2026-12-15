@@ -266,3 +266,61 @@ npm run -s gate -- unlink 86-conditions.local.ts
 npm run -s gate -- unlink 79-vm-oracle.local.ts
 npm run -s gate -- unlink 74-inventory.local.ts
 ```
+
+## Step 5 — Run both host architectures and time the two collector representations
+
+The indexed implementation in `c5658f8` passed the full local checkpoint. The user's suggestion to inspect Tailscale then enabled a real two-host checkpoint and a scheduled timing comparison. The route and parent task are in `96defcd`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Used `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- checkpoint --here --base f42eef7 --no-supersede` and `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8345863 --no-supersede`. The second base covers the expanded compiler, recovery and collector work together.
+- Adapted the existing CTK-LANG-001 timing recipe. Probed the installed Gate timing override by scheduling the index with `tools/bench/uu.sh`. Recreated the original all-symbol version in a detached checkout, copied only the identical timing driver and configuration and collected a second scheduled result there.
+- Verified both state files and checksums. Ran `python3 ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/scripts/05-timing-report.py` and saved `sources/timing.csv`. Compared each copied script before removing the temporary worktree.
+- Revised the guide with measured counts and timings and uploaded the two-host edition.
+
+### Why
+
+Word counts describe the collector's traversal. A timing request tests whether that difference is visible when executing complete programs. The bootstrap case is particularly important because it exercises registration costs as well as collection.
+
+### What worked
+
+Local tree f6283f6ad8348d28 passed all 72 items. Remote Gate r6952 passed all 126 on 7a7da5722113cc4c, with 319 Lisp tests per mode on each architecture, both type checks and Workbench's 56 tests per mode. The index ran as r6948. The first representation ran as r6950. Both used CPU 15. The two runs matched every checksum, collection count and live-name count.
+
+### What didn't work
+
+The deployed scheduler revision differs from the checkout's. Recorded the diagnostic without redeploying. The direct increment timing ranges overlap, so a reliable speedup for that case remains unproven.
+
+### What I learned
+
+The median startup batch decreased from 5,515.78 to 2,308.98 ms. Forced collection after each evaluation decreased from 496.43 to 172.09 ms. The restart batch decreased from 809.05 to 690.82 ms. These are observations of the complete x64 batches with two correct implementations.
+
+### What was tricky to build
+
+Bootstrap timings include describing each CL package. The collector is only one contributor. The driver uses the number of exported names as the batch size and retains the complete individual samples.
+
+### What warrants a second pair of eyes
+
+Audit that the detached worktree contains `172573b` with only the same instrumentation. Check `sources/cl-ret3-*.state.txt` to assess timing conditions and `scripts/05-timing-report.py` for the equivalence checks.
+
+### What should be done in the future
+
+Measure retained program pools with real systems in CL-017. Test the same ownership obligations for any host-backed data structure added in CL-014A through CL-015.
+
+### Code review instructions
+
+Review `test/ownership.test.ts`, `scripts/01-owners.mjs`, `scripts/04-measure.mjs` and the table at the end of the guide. The x64 SBCL comparisons are separate from the two-architecture app verdict.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/91-collection-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/sources tools/bench/uu.sh cl-ret3-c5658f8-index; npm run -s gate -- unlink 91-collection-timing.local.ts
+git worktree add -q --detach /tmp/ctk-cl-ret3-172573b 172573b && cp ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/scripts/04-measure.* /tmp/ctk-cl-ret3-172573b/ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/scripts/ && cp ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/91-collection-timing.ts /tmp/ctk-cl-ret3-172573b/ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/ && git -C /tmp/ctk-cl-ret3-172573b status --short
+cd /tmp/ctk-cl-ret3-172573b && npm install --offline --ignore-scripts --no-audit --no-fund && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/91-collection-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/sources tools/bench/uu.sh cl-ret3-172573b-all; npm run -s gate -- unlink 91-collection-timing.local.ts
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/design-doc/01-reviewing-the-compiler-and-runtime-after-recovery-became-programmable.md --name "CTK-CL-RET3 Compiler lifetimes - ARM64 and x64 results" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```
+
+The upload returned `OK: uploaded CTK-CL-RET3 Compiler lifetimes - ARM64 and x64 results.pdf`. A later relative link spelling reflects the docmgr note rename in the parent.

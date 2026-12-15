@@ -17,12 +17,18 @@ RelatedFiles:
       Note: Low level graph producers
     - Path: repo://apps/common-lisp/src/world/world.ts
       Note: Symbol ownership and package roots
+    - Path: repo://apps/common-lisp/test/ownership.test.ts
+      Note: Root transitions and cached-stage lifetime assertions
     - Path: repo://apps/scheme/src/expand.ts
       Note: Independent Scheme expansion lifetimes
     - Path: repo://packages/toolkit/src/stages.ts
       Note: Passive graph inspection and revision counters
     - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/sources/terminal-and-retention.txt
       Note: Baseline retention of a single compilation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/scripts/01-owners.mjs
+      Note: Paired session experiments
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/scripts/03-scan-counts.py
+      Note: Controlled field and callback counts
 ExternalSources: []
 Summary: Reviewing the compiler and runtime after recovery became programmable
 LastUpdated: 2026-12-15T10:03:55.419820281-05:00
@@ -229,3 +235,102 @@ At the end of the review append the measured table, chosen representation, count
 - CL-015 supplies general method dispatch and revised class layouts. Review the lifetime of method caches in RET4.
 - CL-016 and RET5 cover native frames, stack maps and machine-code resource ownership.
 - CL-017 and CL-018 add external file boundaries, full system loading and long-running qualification.
+
+## Review outcome after implementation
+
+The probes separated retention by names from retention by program pools. `ef1c9da` added the world counter and the baseline. `172573b` introduced conditional edges for symbols, program metadata and the reader's generated values. `c5658f8` indexed bound package definitions. The [stage experiment](../reference/01-observing-expansion-and-demand-across-two-compiler-clients.md) is in `8e927df` and `15fbd12`.
+
+### Which objects were retained
+
+Each row is a separate session with ten distinct input values, the number of behavioral families in the probe. A round performs one submission per input. A file submission includes separate compilation and loading. After a warm-up round the script measures two rounds, each followed by a scalar submission, a complete collection and an arena consistency check. A successful run with no change to a persistent definition should have no change to the reachable records. This is an exact invariant for these programs, independent of how many temporary objects they allocate.
+
+| Workload | Additional symbols per round before | Additional arena objects before | Additional symbols and objects after |
+|---|---:|---:|---:|
+| Direct and declining macro, each | 0 | 0 | 0 |
+| Generated variable and built-in place expansion, each | 10 | 0 | 0 |
+| Handler | 30 | 0 | 0 |
+| Restart | 40 | 0 | 0 |
+| Interrupted cleanup | 20 | 0 | 0 |
+| Symbol pointing to a list containing itself | 10 | 10 | 0 |
+| Symbol property pointing to a list containing itself | 40 | 30 | 0 |
+| Separate compilation and loading | 20 | 0 | 0 |
+
+Both rounds agreed under ordinary allocation and forced collection before every allocation. The underlying data are in [before.txt](../sources/before.txt) and [index-counted.txt](../sources/index-counted.txt). These are counts of live records after collection. An ever-increasing identifier counter, JavaScript memory, committed arena capacity and a name intentionally kept by a global definition are different quantities. The test does not bound them.
+
+### One mark traversal, two ways to own a name
+
+Inside `world.ts` the private `SymbolIndex` has three entries. The heap owns collection, the records map resolves a word to a symbol and the live set enumerates bound definition cells of names with owners. A cell can be bound to NIL, so it has a separate test for boundness. Changing a cell's visibility in `Cell.publish` does not advance its version. Mutating its value does.
+
+```text
+package present map --acquire once--> LispSymbol
+                                         |  first owner publishes
+heap.roots  <-----------------------  bound definition cells
+    |
+    v
+ordinary word  --------> arena payload or detached name
+                               |              |
+                               |              +--> conditional cell values
+                               +--> pool metadata --> live bytecode names
+```
+
+A symbol can have two present entries and no home after removing its first entry. Counting home pointers would release the surviving import. `LispPackage.install` acquires only on first presence in that package. An export of an already present entry changes visibility alone. `remove` releases one owner. NIL and T each have a permanent additional owner. A name with no entry enrolls in `Heap.attach(owner, edges, retire)`. A subsequent import detaches that registration. Retirement removes its record only if the tracing phase finds no path to the word.
+
+The heap's existing set iteration visits newly added work. Both the arena fields and an attached edge provider can add words. A potential cycle never enters that set without an initial path. Once the mark set is complete, weak slots can inspect metadata membership before unreachable registrations are deleted. The `retire` callback must perform only host bookkeeping. Code resource cleanup remains outside collection.
+
+```text
+for root in roots and arguments in flight
+    if root denotes an arena object or has attached metadata, enqueue it
+for word in work set, including newly appended entries
+    enqueue each field in the attached metadata
+    enqueue each strong word in the arena layout, when present
+compact live arena objects and clear dead weak targets
+unregister unreachable metadata and remove retired symbol records
+```
+
+The first attempt failed between resolution and bytecode generation. A low-level caller had kept the reader open. The generated NEW variable had belonged to the temporary resolution scope and was gone after collection. The [failure transcript](../sources/graph-failure.txt) shows the lookup. `reader.ts` now gives each occurrence a private reference to its read's set of held words. `resolve.ts` retains newly generated syntax for that same lifetime. The next top-level read or close releases the set. Callers of `Session` already have an enclosing compilation scope. No graph finalizer or manual release of each stage is necessary. `test/ownership.test.ts` covers a forced collection, advancement to a new form, a saved function using an uninterned global, stale weak references, reexports, SETF identities and unchanged definition versions.
+
+### Cost and alternatives
+
+Registering every symbol with the heap is the simpler tracing implementation. It also revisits every external COMMON-LISP name and every unused imported name at each collection. The second version maintains a set of bound cells for present names, adding work when a name first enters or finally leaves a package. The [matched counts](../sources/scans.csv) include both fields yielded from root providers and those yielded from conditional metadata providers. The explicit verifier also consumes the root providers. The runs had equal allocations and collections in corresponding rounds.
+
+| Stressed first round | Collections | Provider words, all names | Provider words, bound index |
+|---|---:|---:|---:|
+| Direct | 55 | 99,370 | 40,940 |
+| Generated | 145 | 261,730 | 108,710 |
+| Handler | 655 | 1,186,172 | 494,520 |
+| Restart | 1,295 | 2,370,045 | 998,010 |
+| Property cycle | 585 | 1,058,226 | 442,180 |
+
+We kept the index because it reduces the amount of data visited, including root scanning, in every measured combination. The counts exclude raw arena scanning, JavaScript allocation and publication cost. They cannot establish a wall-clock speedup. A saved closure still owns the complete pool, including all names of its compiled unit. A large unit whose only surviving function is small could retain unrelated data. A finer granularity deserves an experiment with actual compiled systems in CL-017.
+
+### What belongs in the toolkit
+
+- A stage graph models dependency and caching. In both Lisp and Scheme, describing the graph and rereading completed nodes performed no work. Invalidating resolved Lisp code recomputed resolution and downstream stages on demand. Scheme could invalidate an intermediate stage of its checked route and still use an unaffected direct route. Existing `stages()`, `get` and `invalidate` suffice.
+- Compiler-macro attempts are live Lisp calls. For five inputs a hook recorded five attempts, with two accepted rewrites seen by `Session.observe`. A lexical NOTINLINE declaration suppressed the final attempt. Hook behavior and event meaning remain in the application. A generic stage-completed event could not reconstruct the attempts.
+- Assignment, type names and dynamic control refer to live language values. The Scheme expansion experiment uses scope and origin metadata. Its introduced identifiers need different rules. A shared symbol registry or a single name-lifetime interface has no demonstrated second use. Keep the toolkit free of Lisp word tags.
+- Conditional host edges have two current clients inside the application, symbols and bytecode pools. Reuse the heap registration for a future hash table or method cache whose children live in host storage. Prefer a normal traced vector when all data already fit the arena.
+
+### Reproduction
+
+Run [the driver](../scripts/01-owners.mjs) through the ticket's `88-owners.ts` suite. Use `89-stages.ts` for the two compiler clients. The [diary](../log/01-implementation-diary.md) records the exact Gate requests including link and unlink commands and [the eight-suite verdict](../sources/r3-oracle.txt). To compare the historical implementations, use a detached worktree at `172573b` with only the final driver copied into the ticket. Run the same request in the indexed checkout. Save the SERIES, GRAPH and RETAINED lines from each job as `whole-counted.txt` and `index-counted.txt` in the ticket's sources folder. Running `python3 scripts/03-scan-counts.py` from this ticket reconstructs the table without running the compiler.
+
+The focused x64 replay matched 800 execution cases and 866 additional condition and typed-failure cases. [The counts](../sources/oracle-counts.txt) also record the compile-and-load comparison. The name resolution failure in [the remote request](../sources/r3-remote.txt) initially prevented ARM qualification. See the two-host repeat below. No test duration is used as a benchmark.
+
+The [final local checkpoint](../sources/r3-local.txt) covered the implementation at `c5658f8`. Gate tree `f6283f6ad8348d28` passed all 72 items on x64. Each check mode ran 319 Lisp and 56 Workbench tests. Both packages passed typechecking.
+
+### Two-host repeat and scheduled execution cost
+
+The [two-host checkpoint](../sources/r3-tailnet.txt) for CL-012 through this review used `--base 8345863`. Request `r6952` on `7a7da5722113cc4c` passed all 126 items. Both uu (x64) and bling (AArch64) ran 319 Common Lisp tests in each mode. Workbench ran 56 tests per mode on uu and both packages passed typechecking there. The deployed scheduler identified itself as `b24aba9e4bbc` and the client's Gate source as `f00d4eacdefd`. The [roadmap's transport command](../../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/01-usage.md) reached the existing server without changing its installation. Reference replay with SBCL used local Gate.
+
+The [timing experiment](../scripts/04-measure.mjs) measured the two correct representations using Gate's timing slot on uu. Each batch used the number of external COMMON-LISP names at bootstrap, 978, as its trip count. The driver first executes an untimed pass for each case, checks the result on every batch, then visits the cases in forward and reverse order twice, following CTK-LANG-001. It reports every observation. The two versions ran in separate jobs. Both used CPU 15 with zero other scheduled cores at job start and end.
+
+| Batch of 978 | All names, median ms | Bound index, median ms | Relative change |
+|---|---:|---:|---:|
+| Construct, inspect and close a session | 5,515.78 | 2,308.98 | −58.1% |
+| Evaluate one increment | 58.55 | 47.11 | −19.5% |
+| Compile and execute one restart transfer per input | 809.05 | 690.82 | −14.6% |
+| Evaluate one increment and explicitly collect | 496.43 | 172.09 | −65.3% |
+
+The direct-call ranges overlap. Its four samples are insufficient to establish a speed improvement. The intervals for bootstrap, restarts and explicit collection are separated in this run. Bootstrap includes many collections while installing initial procedures. The representation also changes the work done when creating symbols. Neither factor was independently timed. Avoid generalizing these ratios to programs with different definition or allocation patterns.
+
+Read [timing.csv](../sources/timing.csv) for the ranges. The [first collector](../sources/r3-time-all.txt) ran in `r6950` and the [index](../sources/r3-time-index.txt) ran in `r6948`. The driver and Gate timing configuration were identical. Use `scripts/05-timing-report.py` to check the result sums, table size and collection counts and reconstruct the report.

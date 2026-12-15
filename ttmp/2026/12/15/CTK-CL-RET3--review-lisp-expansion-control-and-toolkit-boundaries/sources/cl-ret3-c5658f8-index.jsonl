@@ -1,0 +1,16 @@
+{"commit":"c5658f8+","name":"bootstrap","count":978,"total":956484,"ms":2351.9922650000008,"live":1079,"collections":null}
+{"commit":"c5658f8+","name":"direct","count":978,"total":41076,"ms":40.79092799999944,"live":1079,"collections":48}
+{"commit":"c5658f8+","name":"restart","count":978,"total":41076,"ms":711.3840519999994,"live":1084,"collections":325}
+{"commit":"c5658f8+","name":"collect","count":978,"total":41076,"ms":168.80556500000057,"live":1079,"collections":978}
+{"commit":"c5658f8+","name":"collect","count":978,"total":41076,"ms":175.38023300000077,"live":1079,"collections":978}
+{"commit":"c5658f8+","name":"restart","count":978,"total":41076,"ms":670.2550769999998,"live":1084,"collections":325}
+{"commit":"c5658f8+","name":"direct","count":978,"total":41076,"ms":32.00409000000036,"live":1079,"collections":48}
+{"commit":"c5658f8+","name":"bootstrap","count":978,"total":956484,"ms":2308.2171530000014,"live":1079,"collections":null}
+{"commit":"c5658f8+","name":"bootstrap","count":978,"total":956484,"ms":2265.1750680000005,"live":1079,"collections":null}
+{"commit":"c5658f8+","name":"direct","count":978,"total":41076,"ms":60.266177999999854,"live":1079,"collections":48}
+{"commit":"c5658f8+","name":"restart","count":978,"total":41076,"ms":747.0258940000003,"live":1084,"collections":325}
+{"commit":"c5658f8+","name":"collect","count":978,"total":41076,"ms":202.52161799999885,"live":1079,"collections":978}
+{"commit":"c5658f8+","name":"collect","count":978,"total":41076,"ms":164.91241400000035,"live":1079,"collections":978}
+{"commit":"c5658f8+","name":"restart","count":978,"total":41076,"ms":627.6835009999995,"live":1084,"collections":325}
+{"commit":"c5658f8+","name":"direct","count":978,"total":41076,"ms":53.42467299999953,"live":1079,"collections":48}
+{"commit":"c5658f8+","name":"bootstrap","count":978,"total":956484,"ms":2309.734047,"live":1079,"collections":null}

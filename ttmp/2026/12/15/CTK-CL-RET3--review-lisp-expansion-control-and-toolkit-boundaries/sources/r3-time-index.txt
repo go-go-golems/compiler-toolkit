@@ -1,0 +1,15 @@
+.gate.d/91-collection-timing.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/91-collection-timing.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 91-collection-timing.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/91-collection-timing.ts (1 .local: this worktree's own)
+timing timing/cl-ret3-c5658f8-index for compiler-toolkit on tree a098cc1deb24cf8d (HEAD c5658f8 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree a098cc1deb24cf8d in 14.5 s
+submitted r6948: timing timing/cl-ret3-c5658f8-index: 1 items, expected about 2 min (measured times)
+PASS  timing timing/cl-ret3-c5658f8-index (r6948) on tree a098cc1deb24cf8d after 0:20: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config fec5c9dce890; this checkout is tree 61db51faeaf93168)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6949: at its start 0 cores of other work (none), load 1.06 1.13 1.12
+timed job j6949: at its end 0 cores of other work (none), load 1.62 1.25 1.16
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/sources/cl-ret3-c5658f8-index.jsonl, cl-ret3-c5658f8-index.state.txt
+removed .gate.d/91-collection-timing.local.ts

@@ -1,3 +1,4 @@
+import { isString } from './array-text.ts';
 import type { Word } from './heap.ts';
 import type { Syntax } from './syntax.ts';
 
@@ -284,7 +285,7 @@ export function defsetf(s: Syntax, args: Word[]): Word {
     names.forEach(fresh);
     stores.forEach(fresh);
     const body = rest.slice(1);
-    if (body.length > 1 && w.heap.kind(body[0]) === 'string') body.shift();
+    if (body.length > 1 && isString(w.heap, body[0])) body.shift();
     const expansion = s.call('BLOCK', accessor, s.call('LOCALLY', ...body));
     const lambda = s.call('LIST', s.quote(w.cl('LAMBDA')), lambdaList, expansion);
     write = s.call('CONS', lambda, temps);

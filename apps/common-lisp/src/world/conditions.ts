@@ -1,3 +1,4 @@
+import { isString, text } from './array-text.ts';
 import { ConditionClasses } from './condition-classes.ts';
 import { stopAt, type Debugger } from './debugger.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -81,14 +82,14 @@ export class Conditions {
   }
   private condition(op: string, datum: Word, args: Word[]) {
     const { world: w } = this;
+    if (isString(w.heap, datum) || w.heap.kind(datum) === 'closure')
+      return this.simple(op === 'SIGNAL' ? 'SIMPLE-CONDITION' : op === 'WARN' ? 'SIMPLE-WARNING' : 'SIMPLE-ERROR', datum, args);
     switch (w.heap.kind(datum)) {
       case 'record':
         if (!w.types.matches(datum, w.cl('CONDITION'))) typeFault(w, datum, 'CONDITION', 'expected a condition');
         if (args.length && op !== 'CERROR')
           typeFault(w, list(w.heap, args), 'NULL', 'additional arguments to an existing condition');
         return datum;
-      case 'string': case 'closure':
-        return this.simple(op === 'SIGNAL' ? 'SIMPLE-CONDITION' : op === 'WARN' ? 'SIMPLE-WARNING' : 'SIMPLE-ERROR', datum, args);
       default: return this.classes.make(datum, args);
     }
   }
@@ -97,7 +98,7 @@ export class Conditions {
     const { classes, world: w, output } = this;
     const report = classes.report(condition);
     if (report !== undefined) {
-      if (w.heap.kind(report) === 'string') return w.heap.text(report);
+      if (isString(w.heap, report)) return text(w.heap, report);
       return output.capture(stream => { this.machine.call(report, [condition, stream]); });
     }
     const control = classes.slot(condition, 'FORMAT-CONTROL');

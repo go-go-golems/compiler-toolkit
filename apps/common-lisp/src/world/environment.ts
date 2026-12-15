@@ -1,3 +1,4 @@
+import { isString } from './array-text.ts';
 import type { Word } from './heap.ts';
 import type { Occurrence } from './reader.ts';
 import { functionName } from './syntax.ts';
@@ -52,7 +53,7 @@ export function splitBody(s: Syntax, words: readonly Word[], docs = true) {
   let start = 0;
   for (; start < words.length; start++) {
     const word = words[start];
-    if (docs && start + 1 < words.length && s.world.heap.kind(word) === 'string') {
+    if (docs && start + 1 < words.length && isString(s.world.heap, word)) {
       docs = false;
       continue;
     }

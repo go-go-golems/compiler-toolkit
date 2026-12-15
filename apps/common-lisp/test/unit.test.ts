@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { arrayInfo, makeArray, rowMajorRef, rowMajorSet, setFillPointer } from '../src/world/arrays.ts';
 import { compileBytecode } from '../src/world/bytecode.ts';
 import type { CoreProgram } from '../src/world/core.ts';
 import { Heap } from '../src/world/heap.ts';
@@ -253,4 +254,49 @@ test('linking diagnoses inherited or imported collisions until the target establ
       assert.notEqual(value(core), target.cl('CAR'));
     });
   }
+});
+
+test('array literal shells preserve displacement identity and inactive cycles across unit visits and separate loads', () => {
+  const initial = stress(), h = initial.heap;
+  const builder = new UnitBuilder(initial, 'views.lisp');
+  h.scope(keep => {
+    const base = keep(makeArray(initial, [2, 3], 'T', { adjustable: true }));
+    const window = keep(makeArray(initial, [4], 'T', { displacedTo: base, offset: 1, fillPointer: 1 }));
+    const inner = keep(makeArray(initial, [2], 'T', { displacedTo: window, offset: 2 }));
+    rowMajorSet(h, window, 0, h.string('kept'));
+    rowMajorSet(h, window, 3, inner);
+    builder.add(literal(inner));
+    builder.add(literal(window));
+    builder.add(literal(base));
+    rowMajorSet(h, window, 0, initial.nil);
+  });
+  assert.equal(h.collect().objects, 0);
+  const file = builder.finish(), target = stress(), th = target.heap;
+  const retained = new Set<Word>();
+  const detach = th.roots(() => retained);
+  try {
+    for (const destination of [target, target, stress()]) {
+      const heap = destination.heap, loaded: Word[] = [];
+      file.instantiate(destination, core => {
+        heap.collect();
+        const word = value(core);
+        assert(!retained.has(word));
+        if (destination === target) retained.add(word);
+        loaded.push(word);
+        if (loaded.length !== 3) return;
+        const [inner, window, base] = loaded;
+        assert.equal(arrayInfo(heap, inner)?.displacedTo, window);
+        assert.equal(arrayInfo(heap, window)?.displacedTo, base);
+        assert.equal(arrayInfo(heap, base)?.adjustable, true);
+        assert.equal(arrayInfo(heap, window)?.fillPointer, 1);
+        assert.equal(heap.text(rowMajorRef(heap, base, 1)), 'kept');
+        setFillPointer(heap, window, 4);
+        assert.equal(rowMajorRef(heap, inner, 1), inner);
+        rowMajorSet(heap, inner, 0, destination.t);
+        assert.equal(rowMajorRef(heap, base, 3), destination.t);
+      });
+      assert.equal(loaded.length, 3);
+    }
+  } finally { detach(); }
+  assert.equal(th.collect().objects, 0);
 });

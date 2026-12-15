@@ -1,6 +1,7 @@
 import { Collection, Documented } from '@go-go-golems/compiler-toolkit';
 import { Heap } from './heap.ts';
 import type { Word } from './heap.ts';
+import { arrayConstants } from './arrays.ts';
 import { floatConstants } from './float-formats.ts';
 import { integerConstants } from './integers.ts';
 import { Types } from './types.ts';
@@ -307,6 +308,7 @@ export class World extends Documented {
     heap.roots(function* () { for (const cell of live) yield cell.get(); });
     integerConstants(this);
     floatConstants(this);
+    arrayConstants(this);
     this.doc({ summary: 'One live Lisp namespace with independent value and function definitions.' });
   }
   /** Count actual symbol records. The identifier counter includes retired names. */

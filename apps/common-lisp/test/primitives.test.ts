@@ -33,7 +33,8 @@ function fixture() {
 test('bootstrap names resolve as CL externals, with no VM dispatch collisions', t => {
   const { w, functions } = fixture();
   for (const name of functions.keys()) {
-    assert.equal(w.symbol(w.cl(name)).name, name);
+    const accessor = name.startsWith('SETF:') ? name.slice(5) : name;
+    assert.equal(w.symbol(w.cl(accessor)).name, accessor);
   }
   for (const name of ['APPLY', 'FUNCALL', 'BOUNDP', 'SYMBOL-VALUE']) assert.equal(functions.has(name), false);
   t.diagnostic('bootstrap functions ' + functions.size + ': ' + [...functions.keys()].sort().join(' '));
@@ -203,9 +204,9 @@ test('sequence operations retain the input kind and enforce bounds without round
   assert.equal(call('SBIT', bits, i(2)), i(1));
   assert.equal(call('AREF', bits, i(0)), i(0));
   assert.throws(() => call('SVREF', text, i(0)), /simple vector/);
-  assert.throws(() => call('AREF', xs, i(1)), /vector/);
+  assert.throws(() => call('AREF', xs, i(1)), /array/);
   assert.throws(() => call('CHAR', bits, i(0)), /string/);
-  assert.throws(() => call('BIT', v, i(0)), /bit vector/);
+  assert.throws(() => call('BIT', v, i(0)), /bit array/);
 });
 
 test('symbol lookup exposes status as a second value and preserves exact spelling', () => {

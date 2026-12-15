@@ -1,3 +1,4 @@
+import { isString, text } from './array-text.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
@@ -60,7 +61,7 @@ export class Restarts {
     if (exit) return exit.report();
     const report = h.get(restart, REPORT);
     if (report === world.nil) return output.show(this.name(restart));
-    if (h.kind(report) === 'string') return h.text(report);
+    if (isString(h, report)) return text(h, report);
     return output.capture(stream => { machine.call(report, [stream]); });
   }
 

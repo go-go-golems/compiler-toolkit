@@ -1,3 +1,4 @@
+import { isString, text } from './array-text.ts';
 import { typeFault } from './faults.ts';
 import type { World } from './world.ts';
 import type { Machine } from './machine.ts';
@@ -34,11 +35,17 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
     });
   }
 
+  const constant = machine.binder(value => [value]);
+  const complement = machine.binder((predicate, args) =>
+    [(machine.call(predicate, args)[0] ?? nil) === nil ? world.t : nil]);
+  one('CONSTANTLY', 1, ([value]) => constant(value));
+  one('COMPLEMENT', 1, ([predicate]) => complement(predicate));
+
   const counter = world.cl('*GENSYM-COUNTER*');
   world.symbol(counter).special = true;
   if (!machine.bound(counter)) machine.assign(counter, heap.integer(0n));
   one('GENSYM', [0, 1], ([arg]) => {
-    const prefix = arg !== undefined && heap.kind(arg) === 'string' ? heap.text(arg) : undefined;
+    const prefix = arg !== undefined && isString(heap, arg) ? text(heap, arg) : undefined;
     const increment = arg === undefined || prefix !== undefined;
     const n = heap.integerValue(increment ? machine.value(counter) : arg);
     if (n < 0n) throw Error('expected a nonnegative gensym counter');

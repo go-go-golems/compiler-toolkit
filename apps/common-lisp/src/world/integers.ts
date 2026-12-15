@@ -1,6 +1,9 @@
 import { fault, typeFault } from './faults.ts';
 import { integerValue } from './bounds.ts';
 import type { Word } from './heap.ts';
+import { bitOperation } from './bit-arrays.ts';
+import { rowMajorRef } from './arrays.ts';
+import { stringLength } from './array-text.ts';
 import { parseKeywords } from './keywords.ts';
 import type { Registration } from './primitives.ts';
 import { gcd } from './real.ts';
@@ -73,10 +76,13 @@ export function installIntegers(w: World, r: Registration) {
   test('LOGBITP', 2, ([index, x]) => ((int(x) >> natural(index)) & 1n) !== 0n);
   test('LOGTEST', 2, ([a, b]) => (int(a) & int(b)) !== 0n);
   for (const [name, combine, identity] of logical) {
-    if (identity !== undefined)
+    if (identity !== undefined) {
       one('LOG' + name, [0], args => h.integer(args.map(int).reduce(combine, identity)));
-    else if (name.startsWith('AND') || name.startsWith('OR') || name === 'NOR' || name === 'NAND')
+      bitOperation(w, r, name, combine);
+    } else if (name.startsWith('AND') || name.startsWith('OR') || name === 'NOR' || name === 'NAND') {
       one('LOG' + name, 2, ([a, b]) => h.integer(combine(int(a), int(b))));
+      bitOperation(w, r, name, combine);
+    } else if (name === 'C1') bitOperation(w, r, 'NOT', combine);
   }
   one('BOOLE', 3, ([op, a, b]) => {
     const entry = logical[Number(int(op))];
@@ -130,15 +136,16 @@ function installParseInteger(w: World, { define }: Registration) {
   const [start, end, radix, junk] = keys;
   define('PARSE-INTEGER', [1], args => {
     const source = args[0];
-    if (h.kind(source) !== 'string') typeFault(w, source, 'STRING', 'expected a string');
+    const length = stringLength(h, source);
+    if (length === undefined) typeFault(w, source, 'STRING', 'expected a string');
     const kw = parseKeywords(w, args, 1, keys);
     const base = Number(integerValue(w, kw.get(radix) ?? h.integer(10n)));
     if (base < 2 || base > 36) fault('expected a radix from 2 through 36');
     let i = Number(integerValue(w, kw.get(start) ?? 0n));
     const bound = kw.get(end) ?? nil;
-    const limit = bound === nil ? h.length(source) : Number(integerValue(w, bound));
-    if (i < 0 || limit < i || limit > h.length(source)) fault('invalid string bounds');
-    const current = () => i < limit ? h.characterValue(h.get(source, i)) : '';
+    const limit = bound === nil ? length : Number(integerValue(w, bound));
+    if (i < 0 || limit < i || limit > length) fault('invalid string bounds');
+    const current = () => i < limit ? h.characterValue(rowMajorRef(h, source, i)) : '';
     const skipSpace = () => { while (/\s/.test(current())) i++; };
     skipSpace();
     const negative = current() === '-';

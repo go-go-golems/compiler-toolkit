@@ -2,6 +2,7 @@ import { arithmeticFault, components, encode, encodeReal, numeric } from './arit
 import { typeFault } from './faults.ts';
 import { floatFormat } from './float-formats.ts';
 import type { Word } from './heap.ts';
+import { coerceSequence } from './sequences.ts';
 import { unpack } from './list.ts';
 import { asFloat, isFloat } from './real.ts';
 import type { World } from './world.ts';
@@ -12,7 +13,7 @@ export function coerce(w: World, args: Word[]): Word {
   if (w.types.matches(value, type)) return value;
   const [target, part] = h.kind(type) === 'pair' ? unpack(w, type) : [type];
   const invalid = () => typeFault(w, value, type, 'cannot coerce to requested type');
-  if (!numeric(h.kind(value))) return invalid();
+  if (!numeric(h.kind(value))) return coerceSequence(w, value, type) ?? invalid();
   const { real, imag } = components(h, value);
   const fail = arithmeticFault(w, 'COERCE', args);
   if (target === w.cl('COMPLEX')) {

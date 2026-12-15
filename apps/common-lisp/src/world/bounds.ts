@@ -15,3 +15,9 @@ export function indexFault(world: World, index: Word, length: number): never {
   const type = length ? list(heap, [world.cl('INTEGER'), 0n, heap.integer(BigInt(length - 1))]) : world.nil;
   typeFault(world, index, type, 'sequence index out of bounds');
 }
+
+export function index(w: World, x: Word, limit: number): number {
+  const n = integerValue(w, x);
+  if (n < 0n || n >= BigInt(limit)) indexFault(w, x, limit);
+  return Number(n);
+}

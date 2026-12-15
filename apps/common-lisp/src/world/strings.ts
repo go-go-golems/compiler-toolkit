@@ -1,3 +1,5 @@
+import { rowMajorRef, rowMajorSet } from './arrays.ts';
+import { isString, stringLength } from './array-text.ts';
 import { comparison } from '../text-forms.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
@@ -41,7 +43,7 @@ function holds(relation: Relation, order: number) {
 export function installStrings(world: World, { one, test, text }: Registration): void {
   const { heap: h, nil } = world;
   const char = (x: Word) => h.characterValue(x);
-  const string = (x: Word) => h.kind(x) === 'string';
+  const string = (x: Word) => isString(h, x);
   const key = (name: string) => world.keyword(name);
   const point = (c: string, fold = false) => (fold ? upcase(c) : c).codePointAt(0)!;
   const radix = (x?: Word) => {
@@ -52,8 +54,6 @@ export function installStrings(world: World, { one, test, text }: Registration):
   };
 
   test('CHARACTERP', 1, ([x]) => h.kind(x) === 'character');
-  test('STRINGP', 1, ([x]) => string(x));
-  test('SIMPLE-STRING-P', 1, ([x]) => string(x));
   one('CHARACTER', 1, ([x]) => h.character(text(x)));
   one('STRING', 1, ([x]) => string(x) ? x : h.string(text(x)));
   one('SYMBOL-NAME', 1, ([x]) => h.string(world.symbol(x).name));
@@ -91,13 +91,6 @@ export function installStrings(world: World, { one, test, text }: Registration):
     return n >= 0 ? h.integer(BigInt(n)) : nil;
   });
 
-  function position(x: Word, index: Word) {
-    if (!string(x)) throw Error('expected a string');
-    const i = Number(h.integerValue(index));
-    if (i < 0 || i >= h.length(x)) throw Error('string index out of bounds');
-    return i;
-  }
-  for (const op of ['CHAR', 'SCHAR']) one(op, 2, ([x, i]) => h.get(x, position(x, i)));
   const initial = key('INITIAL-ELEMENT'), elementType = key('ELEMENT-TYPE');
   one('MAKE-STRING', [1], args => {
     const options = parseKeywords(world, args, 1, [initial, elementType]);
@@ -108,7 +101,8 @@ export function installStrings(world: World, { one, test, text }: Registration):
   // Existing strings support direct scalar indexing. Convert only symbol and
   // character designators to host arrays, never a second temporary Lisp string.
   function view(x: Word) {
-    if (string(x)) return { length: h.length(x), get: (i: number) => char(h.get(x, i)) };
+    const length = stringLength(h, x);
+    if (length !== undefined) return { length, get: (i: number) => char(rowMajorRef(h, x, i)) };
     const values = [...text(x)];
     return { length: values.length, get: (i: number) => values[i] };
   }
@@ -135,7 +129,7 @@ export function installStrings(world: World, { one, test, text }: Registration):
           inWord = alnum(c);
           c = action === 'UPCASE' || capitalize ? upcase(c) : downcase(c);
         }
-        h.set(result, i, h.character(c));
+        rowMajorSet(h, result, i, h.character(c));
       }
       return result;
     });

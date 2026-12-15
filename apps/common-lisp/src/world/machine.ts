@@ -8,6 +8,7 @@ import { checked, primitives } from './primitives.ts';
 import { list, unpack } from './list.ts';
 import { LispFault, fault, typeFault } from './faults.ts';
 import { installPlaces } from './place-primitives.ts';
+import { installSequenceCalls } from './sequences.ts';
 import { installCalls } from './callbacks.ts';
 import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
@@ -95,7 +96,7 @@ export class Machine {
   private readonly installed = new Map<Word, Word>();
   private specialized = 0;
   private declined = 0;
-  private readonly host: Primitive[] = [];
+  private readonly host: ((args: Word[], self: Word) => Packet | Call)[] = [];
   private collections = 0;
   private readonly frames: Frame[] = [];
   private readonly dynamic: { name: Word; value?: Word }[] = [];
@@ -113,6 +114,7 @@ export class Machine {
     const install = (name: string, procedure: Primitive) => this.install(name, procedure);
     const builtins = primitives(world, r => {
       installCalls(world, this, r);
+      installSequenceCalls(world, this, r);
       installPlaces(world, this, r);
     });
     for (const [name, procedure] of builtins)
@@ -146,6 +148,15 @@ export class Machine {
     const { heap } = this.world;
     const id = -this.host.push(procedure);
     return heap.allocate('closure', [heap.integer(BigInt(id))]);
+  }
+
+  /** Register code once. Each instance keeps its captured word in a
+   * traced closure slot and can be reclaimed independently of that code. */
+  binder(body: (capture: Word, args: Word[]) => Packet) {
+    const { heap } = this.world;
+    const id = -this.host.push((args, self) => body(heap.get(self, 1), args));
+    const code = heap.integer(BigInt(id));
+    return (value: Word) => heap.allocate('closure', [code, value]);
   }
 
   private prune() {
@@ -279,7 +290,7 @@ export class Machine {
       const id = Number(heap.integerValue(heap.get(fn, 0)));
       this.calls++;
       if (id < 0) {
-        const value = this.host[-1 - id](args);
+        const value = this.host[-1 - id](args, fn);
         if (Array.isArray(value)) return value;
         fn = value.fn;
         args = value.args;

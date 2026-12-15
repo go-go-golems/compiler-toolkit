@@ -1,4 +1,6 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
+import { arrayInfo, rowMajorRef } from './arrays.ts'
+import { text } from './array-text.ts'
 import type { Word } from './heap.ts'
 import type { World } from './world.ts'
 import { characterNames } from './reader.ts'
@@ -45,8 +47,13 @@ export class Printer extends Documented {
       if (kind === 'fixnum' || kind === 'character' || (kind === 'symbol' && this.world.symbol(word).home)) continue
       if (seen.has(word)) { repeated.add(word); continue }
       seen.add(word)
-      if (kind === 'pair' || kind === 'vector' || kind === 'complex') {
-        for (let i = 0; i < heap.length(word); i++) todo.push(heap.get(word, i))
+      if (kind === 'pair' || kind === 'complex') {
+        todo.push(heap.get(word, 0), heap.get(word, 1))
+      } else {
+        const array = arrayInfo(heap, word)
+        if (array?.element !== 'T') continue
+        const limit = array.fillPointer ?? array.totalSize
+        for (let i = 0; i < limit; i++) todo.push(rowMajorRef(heap, word, i))
       }
     }
     return repeated
@@ -56,12 +63,30 @@ export class Printer extends Documented {
     const heap = this.world.heap, shared = this.repeats(root), labels = new Map<Word, number>()
     // A tail action flattens an unshared cdr into the containing list. A shared
     // cdr needs dotted syntax so its label applies to the pair itself.
-    const todo: (string | Word | { tail: Word })[] = [root]
+    // A cursor prints one row-major element at a time. The counters
+    // track the open axes without an auxiliary copy of every array slot.
+    type Cursor = { array: Word; shape: readonly number[]; indices: number[]; index: number }
+    const todo: (string | Word | { tail: Word } | Cursor)[] = [root]
     const output: string[] = []
     while (todo.length) {
       const item = todo.pop()!
       if (typeof item === 'string') { output.push(item); continue }
       if (typeof item === 'object') {
+        if ('array' in item) {
+          const { array, shape, indices } = item
+          while (indices.length) {
+            const axis = indices.length - 1
+            if (indices[axis] === shape[axis]) { output.push(')'); indices.pop(); continue }
+            if (indices[axis]++) output.push(' ')
+            if (axis + 1 === shape.length) {
+              todo.push(item, rowMajorRef(heap, array, item.index++))
+              break
+            }
+            output.push('(')
+            indices.push(0)
+          }
+          continue
+        }
         const { tail } = item
         if (tail === this.world.nil) output.push(')')
         else if (heap.kind(tail) === 'pair' && !shared.has(tail)) {
@@ -96,23 +121,31 @@ export class Printer extends Documented {
           output.push(mode === 'aesthetic' ? c : '#\\' + (names.get(c) ?? c))
           break
         }
-        case 'string': output.push(mode === 'aesthetic' ? heap.text(item) : '"' + heap.text(item).replace(/["\\]/g, c => '\\' + c) + '"'); break
-        case 'bit-vector':
-          output.push('#*')
-          for (let i = 0; i < heap.length(item); i++) output.push(heap.get(item, i) ? '1' : '0')
-          break
         case 'pair':
           output.push('(')
           todo.push({ tail: heap.get(item, 1) }, heap.get(item, 0))
           break
-        case 'vector':
-          output.push('#(')
-          todo.push(')')
-          for (let i = heap.length(item) - 1; i >= 0; i--) {
-            todo.push(heap.get(item, i))
-            if (i) todo.push(' ')
+        case 'vector': case 'string': case 'bit-vector': case 'array': {
+          const info = arrayInfo(heap, item)!, rank = info.dimensions.length
+          const length = info.fillPointer ?? info.totalSize
+          if (rank === 1 && info.element === 'CHARACTER') {
+            const s = text(heap, item)
+            output.push(mode === 'aesthetic' ? s : '"' + s.replace(/["\\]/g, c => '\\' + c) + '"')
+          } else if (rank === 1 && info.element === 'BIT') {
+            output.push('#*')
+            for (let i = 0; i < length; i++) output.push(rowMajorRef(heap, item, i) ? '1' : '0')
+          } else if (info.element === 'NIL' && length) {
+            if (mode === 'readable') throw Error('cannot print an array of empty element type readably')
+            output.push('#<ARRAY NIL>')
+          } else if (!rank) {
+            output.push('#0A')
+            todo.push(rowMajorRef(heap, item, 0))
+          } else {
+            output.push(rank === 1 ? '#(' : '#' + rank + 'A(')
+            todo.push({ array: item, shape: rank === 1 ? [length] : info.dimensions, indices: [0], index: 0 })
           }
           break
+        }
         default: {
           if (mode === 'readable') throw Error('cannot print ' + kind + ' readably')
           let name = kind === 'closure' ? 'FUNCTION' : kind.toUpperCase()

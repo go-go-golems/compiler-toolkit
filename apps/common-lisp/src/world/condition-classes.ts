@@ -1,3 +1,4 @@
+import { isString } from './array-text.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
@@ -75,7 +76,7 @@ function expand(s: Syntax, args: Word[]): Word {
       return s.call('LIST', s.quote(key), ...eachPair(values, (_, value) => thunk(value)));
     if (values.length !== 1) fault('expected one condition option value');
     const value = values[0];
-    return s.call('LIST', s.quote(key), key === w.keyword('REPORT') && w.heap.kind(value) !== 'string'
+    return s.call('LIST', s.quote(key), key === w.keyword('REPORT') && !isString(w.heap, value)
       ? s.call('FUNCTION', value) : s.quote(value));
   });
   const install = s.internal('INSTALL-CONDITION', s.quote(name), s.quote(parents), s.call('LIST', ...fields), ...settings);

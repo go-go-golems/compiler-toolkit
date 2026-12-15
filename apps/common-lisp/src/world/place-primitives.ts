@@ -7,8 +7,6 @@ import { standardNames } from './names.ts';
 import { modifyExpansion } from './places.ts';
 import type { Registration } from './primitives.ts';
 import { eql } from './equality.ts';
-import { indexFault } from './bounds.ts';
-import { vector } from './primitives.ts';
 import { list, spine, unpack } from './list.ts';
 import { Syntax } from './syntax.ts';
 import type { World } from './world.ts';
@@ -41,46 +39,6 @@ export function installPlaces(world: World, machine: Machine, r: Registration) {
     return value;
   });
 
-  function cells(x: Word) {
-    const { cells, tail } = spine(h, x);
-    if (tail !== nil) typeFault(world, tail, 'LIST', 'expected a proper list');
-    return cells;
-  }
-  one('ROW-MAJOR-AREF', 2, ([x, n]) => {
-    if (!vector(h.kind(x))) throw Error('expected a vector');
-    return h.get(x, Number(h.integerValue(n)));
-  });
-  for (const name of ['AREF', 'ROW-MAJOR-AREF', 'SVREF', 'BIT', 'SBIT', 'ELT', 'CHAR', 'SCHAR']) {
-    one('SETF:' + name, 3, ([value, x, index]) => {
-      if (!world.types.matches(index, world.cl('INTEGER'))) typeFault(world, index, 'INTEGER', 'expected an integer');
-      const kind = h.kind(x), i = Number(h.integerValue(index));
-      if (name === 'ELT' && !vector(kind)) {
-        const cell = cells(x)[i];
-        if (cell === undefined) indexFault(world, index, cells(x).length);
-        h.set(cell, 0, value);
-      } else {
-        if (!vector(kind)) throw Error('expected a vector');
-        if (name === 'SVREF' && kind !== 'vector') throw Error('expected a simple vector');
-        if ((name === 'SCHAR' || name === 'CHAR') && kind !== 'string') throw Error('expected a string');
-        if ((name === 'BIT' || name === 'SBIT') && kind !== 'bit-vector') throw Error('expected a bit vector');
-        if (i < 0 || i >= h.length(x)) indexFault(world, index, h.length(x));
-        h.set(x, i, value);
-      }
-      return value;
-    });
-  }
-  one('SETF:SUBSEQ', [3, 4], ([source, target, start, end = nil]) => {
-    const dst = vector(h.kind(target)) ? undefined : cells(target);
-    const src = vector(h.kind(source)) ? undefined : cells(source);
-    const length = dst?.length ?? h.length(target);
-    const i = Number(h.integerValue(start)), limit = end === nil ? length : Number(h.integerValue(end));
-    if (i < 0 || i > limit || limit > length) throw Error('invalid subsequence bounds');
-    const n = Math.min(limit - i, src?.length ?? h.length(source));
-    // Source and target can be the same vector or share list tails.
-    const values = Array.from({ length: n }, (_, j) => src ? h.get(src[j], 0) : h.get(source, j));
-    values.forEach((value, j) => h.set(dst ? dst[i + j] : target, dst ? 0 : i + j, value));
-    return source;
-  });
   const key = world.keyword('KEY'), test = world.keyword('TEST'), testNot = world.keyword('TEST-NOT');
   one('ADJOIN', [2], args => h.scope(keep => {
     const [item, xs] = args, options = parseKeywords(world, args, 2, [key, test, testNot]);

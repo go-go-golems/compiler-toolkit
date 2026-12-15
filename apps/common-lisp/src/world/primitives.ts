@@ -2,14 +2,17 @@ import { list, nconc, spine, unpack } from './list.ts';
 import { fault, typeFault } from './faults.ts';
 import { NIL } from '../atoms.ts';
 import { selector } from '../lists.ts';
-import { indexFault, integerValue } from './bounds.ts';
-import { eql } from './equality.ts';
+import { integerValue } from './bounds.ts';
+import { equal, eql } from './equality.ts';
 import { installIntegers } from './integers.ts';
 import { coerce } from './coerce.ts';
-import { equalNumbers, installArithmetic, numeric } from './arithmetic.ts';
-import { installStrings, upcase } from './strings.ts';
+import { installArithmetic } from './arithmetic.ts';
+import { text as stringText } from './array-text.ts';
+import { installArrays } from './arrays.ts';
+import { installSequences } from './sequences.ts';
+import { installStrings } from './strings.ts';
 import { standardNames } from './names.ts';
-import type { Heap, Word, WordKind } from './heap.ts';
+import type { Word } from './heap.ts';
 import type { World } from './world.ts';
 
 type Primitive = (args: Word[]) => Word[];
@@ -28,40 +31,6 @@ export type Registration = {
   one(name: string, arity: Arity, body: (args: Word[]) => Word): void;
   test(name: string, arity: Arity, body: (args: Word[]) => boolean): void;
 };
-export const vector = (k: WordKind) => k === 'vector' || k === 'string' || k === 'bit-vector';
-
-function equal(h: Heap, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, b: Word): boolean {
-  // Compare car and cdr independently. Different sharing need not imply different contents.
-  const pending: [Word, Word][] = [[a, b]], seen = new Map<Word, Set<Word>>();
-  while (pending.length) {
-    const [x, y] = pending.pop()!;
-    if (eql(h, x, y)) continue;
-    const left = h.kind(x), right = h.kind(y);
-    if (op === 'EQUALP') {
-      if (numeric(left) && numeric(right)) {
-        if (!equalNumbers(h, x, y)) return false;
-        continue;
-      }
-      if (left === 'character' && right === 'character') {
-        if (upcase(h.characterValue(x)) !== upcase(h.characterValue(y))) return false;
-        continue;
-      }
-    }
-    if (left !== 'pair' || right !== 'pair') {
-      if (op === 'TREE-EQUAL') return false; // only EQL leaves
-      if (op === 'EQUAL' && (left !== right || (left !== 'string' && left !== 'bit-vector'))) return false;
-      if (!vector(left) || !vector(right)) return false;
-    }
-    if (h.length(x) !== h.length(y)) return false;
-    const matches = seen.get(x) ?? new Set<Word>();
-    if (matches.has(y)) continue;
-    matches.add(y);
-    seen.set(x, matches);
-    for (let i = h.length(x) - 1; i >= 0; i--) pending.push([h.get(x, i), h.get(y, i)]);
-  }
-  return true;
-}
-
 /** Synchronous bootstrap procedures. The caller roots all arguments until the result packet is published. */
 export function primitives(world: World, extend?: (registration: Registration) => void): Map<string, Primitive> {
   const h = world.heap;
@@ -99,10 +68,6 @@ export function primitives(world: World, extend?: (registration: Registration) =
   test('SYMBOLP', 1, ([x]) => h.kind(x) === 'symbol');
   test('KEYWORDP', 1, ([x]) => h.kind(x) === 'symbol' && world.symbol(x).home === world.package('KEYWORD'));
   test('FUNCTIONP', 1, ([x]) => h.kind(x) === 'closure');
-  test('BIT-VECTOR-P', 1, ([x]) => h.kind(x) === 'bit-vector');
-  test('VECTORP', 1, ([x]) => vector(h.kind(x)));
-  test('SIMPLE-VECTOR-P', 1, ([x]) => h.kind(x) === 'vector');
-  test('ARRAYP', 1, ([x]) => vector(h.kind(x)));
 
   for (const name of standardNames) {
     const path = selector(name);
@@ -195,60 +160,27 @@ export function primitives(world: World, extend?: (registration: Registration) =
     return NIL;
   });
 
-  function elements(x: Word): Word[] {
-    if (!vector(h.kind(x))) return unpack(world, x);
-    return Array.from({ length: h.length(x) }, (_, i) => h.get(x, i));
-  }
-  function rebuild(x: Word, fields: Word[]): Word {
-    switch (h.kind(x)) {
-      case 'vector': return h.allocate('vector', fields);
-      case 'string': return h.string(fields.map(c => h.characterValue(c)).join(''));
-      case 'bit-vector': return h.bits(fields.map(bit => bit ? '1' : '0').join(''));
-      default: return list(h, fields);
-    }
-  }
-  one('LENGTH', 1, ([x]) => h.integer(BigInt(vector(h.kind(x)) ? h.length(x) : unpack(world, x).length)));
   one('VECTOR', [0], args => h.allocate('vector', args));
-  one('COPY-SEQ', 1, ([x]) => rebuild(x, elements(x)));
-  one('REVERSE', 1, ([x]) => rebuild(x, elements(x).reverse()));
-  one('SUBSEQ', [2, 3], ([x, start, end = NIL]) => {
-    const fields = elements(x);
-    const first = nonnegative(start), limit = end === NIL ? BigInt(fields.length) : nonnegative(end);
-    if (limit < first || limit > fields.length) throw Error('invalid subsequence bounds');
-    return rebuild(x, fields.slice(Number(first), Number(limit)));
-  });
-  for (const op of ['ELT', 'AREF', 'SVREF', 'BIT', 'SBIT']) one(op, 2, ([x, index]) => {
-    const n = nonnegative(index), kind = h.kind(x);
-    if (op === 'ELT' && !vector(kind)) {
-      const fields = unpack(world, x);
-      if (n >= fields.length) indexFault(world, index, fields.length);
-      return fields[Number(n)];
-    }
-    if (!vector(kind)) typeFault(world, x, 'VECTOR', 'expected a vector');
-    if (op === 'SVREF' && kind !== 'vector') typeFault(world, x, 'SIMPLE-VECTOR', 'expected a simple vector');
-    if ((op === 'BIT' || op === 'SBIT') && kind !== 'bit-vector') typeFault(world, x, 'BIT-VECTOR', 'expected a bit vector');
-    if (n >= h.length(x)) indexFault(world, index, h.length(x));
-    return h.get(x, Number(n));
-  });
 
   function text(x: Word): string {
     switch (h.kind(x)) {
       case 'character': return h.characterValue(x);
       case 'symbol': return world.symbol(x).name;
-      case 'string': return h.text(x);
-      default: throw Error('expected a string designator');
+      default: return stringText(h, x);
     }
   }
   const registration = { define, one, test, text };
+  installArrays(world, registration);
+  installSequences(world, registration);
   installStrings(world, registration);
   installIntegers(world, registration);
   installArithmetic(world, registration);
   one('COERCE', 2, args => coerce(world, args));
   one('UPGRADED-COMPLEX-PART-TYPE', [1, 2], ([type]) => world.types.complexPart(type));
   extend?.(registration);
-  one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(h.text(x)));
+  one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(stringText(h, x)));
   for (const op of ['INTERN', 'FIND-SYMBOL']) define(op, [1, 2], ([x, pkg]) => {
-    const name = h.text(x), p = pkg === undefined ? world.current : world.package(text(pkg));
+    const name = stringText(h, x), p = pkg === undefined ? world.current : world.package(text(pkg));
     const status = p.status(name);
     if (status) return [p.find(name)!, world.keyword(status.toUpperCase())];
     return [op === 'INTERN' ? p.intern(name) : NIL, NIL];

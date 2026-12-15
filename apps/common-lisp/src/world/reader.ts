@@ -1,4 +1,6 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
+import { arrayInfo, arrayRankLimit, makeArray, rowMajorRef } from './arrays.ts'
+import { unpack } from './list.ts'
 import { floatFormat } from './float-formats.ts'
 import { formats, roundTo, type FloatFormat } from './real.ts'
 import type { Heap, Word } from './heap.ts'
@@ -83,7 +85,7 @@ function rational(heap: Heap, radix: number, token: string): Word {
 type Label = { value?: Word; pending?: Word }
 const dot = Symbol('dotted tail')
 // The gate exercises the complete nesting budget, including recursive macro invocation.
-const nestingLimit = 256
+const nestingLimit = arrayRankLimit
 
 /** Cursor and temporary roots belong to a single input. Close it when stopping before EOF. */
 export class Reader extends Documented {
@@ -356,7 +358,7 @@ export class Reader extends Documented {
     const result = (word: Word) => this.occurrence(start, word)
     // Skipped pathnames, structures and arrays each own one following datum.
     if (this.suppress && ['A', 'S', 'P'].includes(key)) { this.next(); return result(w.nil) }
-    if (n !== undefined && !['(', '*', 'R', '=', '#'].includes(key)) throw Error('unexpected dispatch prefix')
+    if (n !== undefined && !['(', '*', 'R', 'A', '=', '#'].includes(key)) throw Error('unexpected dispatch prefix')
     switch (key) {
       case '|': {
         let nesting = 1
@@ -369,6 +371,29 @@ export class Reader extends Documented {
       }
       case "'": return this.prefix(start, "#'")
       case '(': return this.sequence(start, true, n)
+      case 'A': {
+        if (n === undefined || n >= arrayRankLimit) throw Error('expected a supported array rank')
+        const contents = this.next(), dimensions: number[] = []
+        // Infer the shape from the first branch. MAKE-ARRAY checks every
+        // sibling for the same shape, including vectors and empty axes.
+        let item = contents.value, count = 1n
+        for (let axis = 0; axis < n; axis++) {
+          const info = arrayInfo(h, item)
+          const items = info?.dimensions.length === 1 ? undefined : unpack(w, item)
+          const size = items?.length ?? info!.fillPointer ?? info!.totalSize
+          dimensions.push(size)
+          count *= BigInt(size)
+          item = !size ? w.nil : items ? items[0] : rowMajorRef(h, item, 0)
+        }
+        // A short label can repeat an entire subtree. Bound implicit
+        // expansion before allocating the rectangular backing vector. Every
+        // explicit element consumes at least one source code unit.
+        const implicit = count - BigInt(this.pos - start)
+        if (implicit > BigInt(this.padding)) throw Error('array padding budget exceeded')
+        if (implicit > 0n) this.padding -= Number(implicit)
+        const a = makeArray(w, dimensions, 'T', { initialContents: contents.value })
+        return this.occurrence(start, a, [contents])
+      }
       case ':': {
         const name = this.atom(start, true)
         if (name === dot) throw Error('expected an uninterned name')
@@ -481,7 +506,7 @@ export class Reader extends Documented {
       if (seen.has(word)) continue
       seen.add(word)
       const kind = h.kind(word)
-      if (kind !== 'pair' && kind !== 'vector') continue
+      if (kind !== 'pair' && kind !== 'vector' && kind !== 'array') continue
       for (let i = 0; i < h.length(word); i++) {
         const old = h.get(word, i), value = resolve(old)
         if (value !== old) h.set(word, i, value)

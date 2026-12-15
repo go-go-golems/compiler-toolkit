@@ -1,9 +1,18 @@
+import { arrayInfo, type Element } from './arrays.ts';
+import { integer } from './bounds.ts';
 import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import { compareReal } from './arithmetic.ts';
 import { eql } from './equality.ts';
 import { unpack } from './list.ts';
 import type { World } from './world.ts';
+
+export type ArrayType = {
+  simple: boolean;
+  element?: Element;
+  rank?: bigint;
+  dimensions?: (bigint | undefined)[];
+};
 
 /** Relations shared by handler dispatch, TYPEP and condition slot declarations.
  * Class keys are symbol identities, including uninterned and shadowed names. */
@@ -139,6 +148,13 @@ export class Types {
       case 'complex': return w.cl('COMPLEX');
       case 'float': return w.cl(h.floatFormat(value) === 'single' ? 'SINGLE-FLOAT' : 'DOUBLE-FLOAT');
       case 'pair': return w.cl('CONS');
+      case 'array': {
+        const a = arrayInfo(h, value)!;
+        if (a.dimensions.length !== 1) return w.cl(a.simple ? 'SIMPLE-ARRAY' : 'ARRAY');
+        if (a.element === 'CHARACTER') return w.cl(a.simple ? 'SIMPLE-STRING' : 'STRING');
+        if (a.element === 'BIT') return w.cl(a.simple ? 'SIMPLE-BIT-VECTOR' : 'BIT-VECTOR');
+        return w.cl(a.simple && a.element === 'T' ? 'SIMPLE-VECTOR' : 'VECTOR');
+      }
       case 'vector': return w.cl('SIMPLE-VECTOR');
       case 'bit-vector': return w.cl('SIMPLE-BIT-VECTOR');
       case 'string': return w.cl('SIMPLE-STRING');
@@ -160,6 +176,79 @@ export class Types {
     return spec;
   }
 
+  /** Upgrading defines storage classes. BIT and CHARACTER have no common
+   * members. The empty element type is a subtype of both. */
+  arrayElement(spec: Word): Element {
+    const w = this.world, h = w.heap;
+    const [head, ...args] = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
+    const symbol = w.symbol(head);
+    if (symbol.home !== w.package('CL')) return 'T';
+    switch (symbol.name) {
+      case 'NIL': case 'EXTENDED-CHAR': return 'NIL';
+      case 'CHARACTER': case 'BASE-CHAR': case 'STANDARD-CHAR': return 'CHARACTER';
+      case 'BIT': return 'BIT';
+      case 'UNSIGNED-BYTE': return args[0] === h.integer(1n) ? 'BIT' : 'T';
+      case 'MOD': return h.integerValue(args[0]) <= 2n ? 'BIT' : 'T';
+      case 'INTEGER': {
+        const bound = (x: Word | undefined, adjustment: bigint) =>
+          x === undefined || x === w.cl('*') ? undefined :
+          h.kind(x) === 'pair' ? h.integerValue(h.get(x, 0)) + adjustment : h.integerValue(x);
+        const lo = bound(args[0], 1n), hi = bound(args[1], -1n);
+        if (lo === undefined || hi === undefined) return 'T';
+        return lo > hi ? 'NIL' : lo >= 0n && hi <= 1n ? 'BIT' : 'T';
+      }
+      case 'EQL': case 'MEMBER':
+        if (!args.length) return 'NIL';
+        if (args.every(x => h.kind(x) === 'character')) return 'CHARACTER';
+        return args.every(x => x === 0n || x === 2n) ? 'BIT' : 'T';
+      case 'OR': case 'AND': {
+        const union = symbol.name === 'OR';
+        const identity = union ? 'NIL' : 'T';
+        let result: Element = identity;
+        for (const arg of args) {
+          const element = this.arrayElement(arg);
+          if (result === identity) result = element;
+          else if (element !== identity && element !== result) return union ? 'T' : 'NIL';
+        }
+        return result;
+      }
+      case 'NOT': return args[0] === w.t ? 'NIL' : 'T';
+      default: return 'T';
+    }
+  }
+
+  /** Constructors and membership share one interpretation of wildcard
+   * positions. Keep dimensions exact until allocation has checked limits. */
+  arrayType(spec: Word): ArrayType | undefined {
+    const w = this.world;
+    const [head, ...args] = w.heap.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
+    const symbol = w.symbol(head);
+    if (symbol.home === w.package('CL')) return this.arraySpec(symbol.name, args);
+  }
+
+  private arraySpec(op: string, args: Word[]): ArrayType | undefined {
+    const w = this.world, h = w.heap, any = w.cl('*');
+    const size = (x: Word = any) => x === any ? undefined : h.integerValue(x);
+    const element = () => args[0] === undefined || args[0] === any ? undefined : this.arrayElement(args[0]);
+    const vector = (element?: Element, length?: Word): ArrayType =>
+      ({ simple: op.startsWith('SIMPLE-'), rank: 1n, element, dimensions: [size(length)] });
+    switch (op) {
+      case 'STRING': case 'SIMPLE-STRING': case 'BASE-STRING': case 'SIMPLE-BASE-STRING':
+        return vector('CHARACTER', args[0]);
+      case 'BIT-VECTOR': case 'SIMPLE-BIT-VECTOR': return vector('BIT', args[0]);
+      case 'SIMPLE-VECTOR': return vector('T', args[0]);
+      case 'VECTOR': return vector(element(), args[1]);
+      case 'ARRAY': case 'SIMPLE-ARRAY': {
+        const array = { element: element(), simple: op === 'SIMPLE-ARRAY' };
+        const shape = args[1] ?? any;
+        if (shape === any) return array;
+        if (integer(h.kind(shape))) return { ...array, rank: h.integerValue(shape) };
+        const dimensions = unpack(w, shape).map(x => size(x));
+        return { ...array, rank: BigInt(dimensions.length), dimensions };
+      }
+    }
+  }
+
   matches(value: Word, spec: Word): boolean {
     const w = this.world, h = w.heap;
     const parts = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
@@ -169,7 +258,6 @@ export class Types {
     const actual = this.of(value);
     const any = w.cl('*');
     const fits = (x: Word, t: Word = any) => t === any || this.matches(x, t);
-    const size = (n: Word = any) => n === any || h.integerValue(n) === BigInt(h.length(value));
     switch (op) {
       case 'AND': return args.every(t => this.matches(value, t));
       case 'OR': return args.some(t => this.matches(value, t));
@@ -204,24 +292,15 @@ export class Types {
           return (i === 0 ? d : -d) >= (open ? 1n : 0n);
         });
       }
-      case 'BASE-STRING': case 'SIMPLE-BASE-STRING': return h.kind(value) === 'string' && size(args[0]);
-      case 'STRING': case 'SIMPLE-STRING': case 'BIT-VECTOR': case 'SIMPLE-BIT-VECTOR': case 'SIMPLE-VECTOR':
-        return this.derives(actual, head) && size(args[0]);
-      case 'VECTOR': case 'ARRAY': case 'SIMPLE-ARRAY': {
-        if (!this.derives(actual, head)) return false;
-        const [element = any, shape = any] = args;
-        if (element !== any) {
-          const leaf = element === w.cl('BIT') ? 'bit-vector'
-            : this.derives(element, w.cl('CHARACTER')) || element === w.cl('BASE-CHAR') ? 'string' : 'vector';
-          if (h.kind(value) !== leaf) return false;
-        }
-        if (op === 'VECTOR') return size(shape);
-        if (shape === any) return true;
-        if (h.kind(shape) === 'fixnum') return h.integerValue(shape) === 1n;
-        const dims = unpack(w, shape);
-        return dims.length === 1 && size(dims[0]);
+      default: {
+        const spec = op && this.arraySpec(op, args);
+        if (!spec) return this.derives(actual, head);
+        const a = arrayInfo(h, value);
+        if (!a || (spec.simple && !a.simple) ||
+          (spec.element !== undefined && spec.element !== a.element) ||
+          (spec.rank !== undefined && spec.rank !== BigInt(a.dimensions.length))) return false;
+        return spec.dimensions?.every((d, i) => d === undefined || d === BigInt(a.dimensions[i])) ?? true;
       }
-      default: return this.derives(actual, head);
     }
   }
 }

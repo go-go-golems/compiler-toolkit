@@ -1,3 +1,4 @@
+import { isString, stringLength, text as stringText } from './array-text.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
@@ -68,9 +69,11 @@ export class Output {
       const start = world.keyword('START'), end = world.keyword('END');
       const options = parseKeywords(world, args, Math.min(2, args.length), [start, end]);
       const lo = Number(h.integerValue(options.get(start) ?? 0n)), limit = options.get(end) ?? nil;
-      const hi = limit === nil ? h.length(text) : Number(h.integerValue(limit));
-      if (lo < 0 || hi < lo || hi > h.length(text)) fault('invalid string bounds');
-      const part = Array.from(h.text(text)).slice(lo, hi).join('');
+      const length = stringLength(h, text);
+      if (length === undefined) typeFault(world, text, 'STRING', 'expected a string');
+      const hi = limit === nil ? length : Number(h.integerValue(limit));
+      if (lo < 0 || hi < lo || hi > length) fault('invalid string bounds');
+      const part = stringText(h, text, lo, hi);
       this.write(this.resolve(stream), part + (op === 'WRITE-LINE' ? '\n' : ''));
       return [text];
     });
@@ -151,8 +154,8 @@ export class Output {
       this.machine.call(control, [stream, ...args]);
       return;
     }
-    if (h.kind(control) !== 'string') typeFault(world, control, 'STRING', 'expected a format string');
-    const text = h.text(control);
+    if (!isString(h, control)) typeFault(world, control, 'STRING', 'expected a format string');
+    const text = stringText(h, control);
     let arg = 0;
     function next() {
       if (arg === args.length) fault('missing format argument');

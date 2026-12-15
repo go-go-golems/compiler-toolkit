@@ -14,7 +14,7 @@ type Literal =
   | { kind: 'character' | 'string' | 'bit-vector'; value: string }
   | { kind: 'symbol'; name: string; home?: string }
   | { kind: 'setter'; accessor: Slot }
-  | { kind: 'pair' | 'vector'; fields: Slot[] };
+  | { kind: 'pair' | 'vector' | 'array'; fields: Slot[] };
 
 // Core is a tree of plain data. Every bigint leaf is a Lisp Word, including
 // global SET targets, names and lambda-list keywords. Binding IDs are numbers.
@@ -93,7 +93,7 @@ export class UnitBuilder {
           ? { kind, name: sym.name, home: sym.home?.name }
           : { kind: 'setter', accessor: ref(sym.accessor) };
       }
-      case 'pair': case 'vector':
+      case 'pair': case 'vector': case 'array':
         return { kind, fields: Array.from({ length: h.length(word) }, (_, i) => ref(h.get(word, i))) };
       case 'closure': case 'cell': case 'weak': case 'record':
         throw Error('cannot save ' + kind + ' literal');
@@ -160,7 +160,7 @@ export class CompiledFile extends Documented<Summary> {
           break;
         }
         case 'setter': word = world.setter(load(literal.accessor)); break;
-        case 'pair': case 'vector':
+        case 'pair': case 'vector': case 'array':
           word = h.allocate(literal.kind, Array<Word>(literal.fields.length).fill(world.nil));
           pending.push({ shell: word, fields: literal.fields });
           break;

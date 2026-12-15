@@ -1,3 +1,4 @@
+import { isString } from './array-text.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
@@ -90,7 +91,7 @@ function makeRestart(s: Syntax, name: Word, fn: Word | ((body: Word[]) => Word),
     if (i + 1 >= args.length) fault('missing restart option value');
     const value = args[i + 1];
     const expression = clause
-      ? (index === 0 && w.heap.kind(value) === 'string' ? value : s.call('FUNCTION', value))
+      ? (index === 0 && isString(w.heap, value) ? value : s.call('FUNCTION', value))
       : save(value);
     if (values[index] === w.nil) values[index] = expression;
   }

@@ -159,3 +159,26 @@ test('normalization preserves finite logarithms, phases and square roots', () =>
   assert.deepEqual(call('TAN', z(0, 1024)), z(0, 1));
   assert.deepEqual(call('TANH', z(-1024, -0)), z(-1, -0));
 });
+
+test('rational distances from ±1 and exponents beyond binary64 survive inverse functions', () => {
+  // The largest denominator here is chosen so that 1 ± δ both round to one
+  // in binary64, but sqrt(2δ) is a normal single with an exact power of two.
+  const d = 1n << 61n, distance = 2 ** -30;
+  const single = (x: number, y?: number) => z(x, y, 'single');
+  for (const s of [1, -1]) {
+    const inside = { real: [BigInt(s) * (d - 1n), d] as const };
+    const outside = { real: [BigInt(s) * (d + 1n), d] as const };
+    assert.deepEqual(call('ATANH', inside), single(s * 31 * Math.LN2));
+    assert.deepEqual(call('ATANH', outside), single(s * 31 * Math.LN2, s * Math.PI / 2));
+    assert.deepEqual(call('ACOS', inside), single(s > 0 ? distance : Math.PI));
+    assert.deepEqual(call('ASIN', outside), single(s * Math.PI / 2, -s * distance));
+    assert.deepEqual(call('ACOSH', outside), single(distance, s > 0 ? undefined : Math.PI));
+  }
+  // The first power of two above the finite binary64 range.
+  const wide = 1n << 1024n, large = 1025 * Math.LN2;
+  assert.deepEqual(call('ACOSH', exact(wide)), single(large));
+  assert.deepEqual(call('ASINH', exact(-wide)), single(-large));
+  assert.deepEqual(call('ACOS', exact(-wide)), single(Math.PI, -large));
+  assert.deepEqual(call('ACOSH', exact(wide, wide)), single(large + Math.LN2 / 2, Math.PI / 4));
+  assert.deepEqual(call('ATANH', exact(0n, wide)), single(0, Math.PI / 2));
+});

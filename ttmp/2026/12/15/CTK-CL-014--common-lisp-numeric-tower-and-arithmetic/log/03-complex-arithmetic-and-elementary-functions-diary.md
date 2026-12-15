@@ -225,3 +225,60 @@ Read `scripts/20-bounds.lisp` and the `RATIONAL-BOUNDS` entries in `sources/comp
 ### Technical details
 
 `sources/complex-proof.txt` records the first bounded comparisons. `sources/complex-edges.txt` adds the regression checks for the same control values. The first grid covers 48 complex argument pairs in each format, with 23 evaluated rows per pair including repeated real CIS calls.
+
+## Step 4 — Preserve rational distances across inverse function boundaries
+
+A rational may lie on one side of a branch point even if it rounds to the branch point itself. A second problem occurs when a large exact argument exceeds binary64 range although its logarithm is small. I extended the existing scale and angle calculations to cover both conditions. The final focused x64 request and app type check passed.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Check exact arguments at the boundaries of the approximation domain and preserve finite representable inverse function results.
+
+**Inferred user intent** Avoid unnecessary failures and wrong result types caused by host precision limits.
+
+**Commit (code)** `f694274` — test(common-lisp): bound cancellation errors and extend complex range and cut handling
+
+### What I did
+
+- Evaluated signed distances to ±1 with the original numerator and denominator before choosing the result domain. Used the half-angle identities for ASIN, ACOS and ACOSH when the rounded endpoint alone would be ambiguous.
+- Computed the ATANH quotient in exact arithmetic for the same near-pole cases. Reused scaled polar inputs for arguments beyond finite binary64 whose logarithms and inverse angles remain representable.
+- Added a seventh focused test group with inputs `1±2^-61`, their negatives and the first power of two exceeding binary64. For these near-point arguments the leading angular displacement is `2^-30`. Corrections proportional to the original displacement are below the single-precision rounding scale.
+- Ran `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/82-complex.ts`, then `npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/complex,typecheck/apps/common-lisp` in tmux and `npm run -s gate -- unlink 82-complex.local.ts`. Ran `docmgr doctor --ticket CTK-CL-014 --stale-after 30` and checked scoped diffs.
+
+### Why
+
+ATANH has a genuine pole at one. The two rational neighbors in the test have finite answers of different shapes. The host's rounded number cannot distinguish them. The distance to the endpoint is observable even though the rounded argument is identical.
+
+### What worked
+
+Gate tree `1414dc0ef3fcd8bf` passed both focused items. Job `5022ce-j3` passed seven test groups and all 2,208 SBCL packets with explicit regression bounds and the exact rational controls. The doctor reported all checks passed.
+
+### What didn't work
+
+No failed requests in this step. A source lookup for the pending integration layer, `rg -n 'elementary|complexBinary' apps/common-lisp/src/world/arithmetic.ts`, found `rg: apps/common-lisp/src/world/arithmetic.ts: IO error for operation on apps/common-lisp/src/world/arithmetic.ts: No such file or directory (os error 2)`. The coordinator owns that layer. These measurements test the pure boundary independently.
+
+### What I learned
+
+Preserving the original components until elementary dispatch is necessary even when the selected result format is only single precision. The input precision can decide both the number of result components and the size of the smaller one.
+
+### What was tricky to build
+
+The scale factor belongs in the logarithmic distance but cancels in the polar angle. ATAN and ASINH use different sides of the imaginary axis for exact zero real parts. A signed floating zero selects the explicit limiting side.
+
+### What warrants a second pair of eyes
+
+The finite host math library supplies approximate transcendental functions. This implementation does not promise correctly rounded transcendentals, complete inexact underflow detection for complex components or arbitrary-precision argument reduction for trigonometric inputs beyond binary64.
+
+### What should be done in the future
+
+The coordinator will run the installed arithmetic through the application suite, reviewed ANSI cohort and checkpoint. Preserve the exact series controls if later work changes the kernels.
+
+### Code review instructions
+
+Review `world/complex.ts` at `polarInputs`, `ellipse` and the rational near-point branch. Compare the last group in `test/complex.test.ts` with `sources/complex-inverse.txt` and `sources/complex-gate-inverse.txt`.
+
+### Technical details
+
+The two real ATANH fixtures use `(2^61 ± 1)/2^61` and their negatives. The exact ratio in the logarithm has magnitude `2^62 ± 1`, giving a rounded single real component of ±31 log 2. Only the exterior argument needs an imaginary part.

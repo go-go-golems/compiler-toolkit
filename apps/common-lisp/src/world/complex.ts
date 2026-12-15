@@ -130,12 +130,12 @@ function sqrtPair(x: number, y: number): Pair {
 // For z = cos(u+iv), A = (|z+1|+|z-1|)/2 = cosh(v) and x = A cos(u).
 // Form the distances to both foci. Compute A - max(1, |x|) by
 // rationalizing the differences; subtracting directly loses tiny y.
-function ellipse(x: number, y: number) {
+function ellipse(x: number, y: number, scale: number) {
   const a = Math.abs(x), b = Math.abs(y);
   // Beyond this radius the relative correction to the asymptotic
   // distance is O(1/|z|^2), smaller than binary64 spacing at one.
-  if (Math.max(a, b) > 1 / Math.sqrt(Number.EPSILON))
-    return { asin: Math.atan2(x, b), acos: Math.atan2(b, x), distance: logRadius(x, y) + Math.LN2 };
+  if (scale || Math.max(a, b) > 1 / Math.sqrt(Number.EPSILON))
+    return { asin: Math.atan2(x, b), acos: Math.atan2(b, x), distance: logRadius(x, y) + (scale + 1) * Math.LN2 };
   const r = Math.hypot(a + 1, b), s = Math.hypot(a - 1, b);
   const A = (r + s) / 2;
   // sqrt(A - max(a,1)) = b*sqrt((1/near + 1/far)/2). Factor
@@ -200,17 +200,17 @@ function trig(op: string, x: number, y: number): Pair {
   return op === 'SINH' ? [o, e] : [e, o];
 }
 
-function inverse(op: string, x: number, y: number, fail: Fail): Pair {
+function inverse(op: string, x: number, y: number, scale: number, fail: Fail): Pair {
   if (op === 'ATANH') return atanhPair(x, y, fail);
   if (op === 'ATAN') {
     const [r, i] = atanhPair(-y, x, fail);
     return [i, -r];
   }
   if (op === 'ASINH') {
-    const h = ellipse(-y, x);
+    const h = ellipse(-y, x, scale);
     return [sign(x) * h.distance, -h.asin];
   }
-  const h = ellipse(x, y);
+  const h = ellipse(x, y, scale);
   if (op === 'ASIN') return [h.asin, sign(y) * h.distance];
   if (op === 'ACOS') return [h.acos, -sign(y) * h.distance];
   return [h.distance, sign(y) * h.acos];
@@ -325,6 +325,27 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
     return real ? transcendental(Math.exp(x)) : out(...exponential(x, y));
   }
 
+  // Rounding 1+δ to one can change a real answer into a pole or lose
+  // its imaginary part. Evaluate the small distance in rational arithmetic
+  // before using the half-angle identities at either branch point.
+  if (real && !isFloat(a.real) && Math.abs(x) === 1 && a.real[1] !== 1n) {
+    const [n, d] = a.real, delta = (n < 0n ? -n : n) - d;
+    const outside = delta > 0n, s = sign(x);
+    if (op === 'ATANH') {
+      const ratio = binary('/', binary('+', ONE, a.real, fail), binary('-', ONE, a.real, fail), fail);
+      const r = logarithm({ real: ratio }, fail)[0] / 2;
+      return outside ? out(r, s * Math.PI / 2) : out(r);
+    }
+    if (op === 'ASIN' || op === 'ACOS' || op === 'ACOSH') {
+      const root = Math.sqrt(scalar([outside ? delta : -delta, 2n * d]));
+      const angle = 2 * (outside ? Math.asinh(root) : Math.asin(root));
+      const theta = (s > 0 ? 0 : Math.PI) + (outside ? 0 : s * angle);
+      if (op === 'ASIN') return outside ? out(s * Math.PI / 2, -s * angle) : out(Math.PI / 2 - theta);
+      if (op === 'ACOS') return outside ? out(theta, s * angle) : out(theta);
+      return outside && s > 0 ? out(angle) : out(outside ? angle : 0, theta);
+    }
+  }
+
   if (real) {
     switch (op) {
       case 'SIN': return transcendental(Math.sin(x));
@@ -334,8 +355,9 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
       case 'COSH': return out(Math.cosh(x));
       case 'TANH': return transcendental(Math.tanh(x));
       case 'ATAN': return transcendental(Math.atan(x));
-      case 'ASINH': return transcendental(Math.asinh(x));
-      case 'ACOSH': if (x >= 1) return out(Math.acosh(x)); break;
+      case 'ASINH': return Number.isFinite(x) ? transcendental(Math.asinh(x))
+        : out(sign(x) * (logarithm(a, fail)[0] + Math.LN2));
+      case 'ACOSH': if (x >= 1) return out(Number.isFinite(x) ? Math.acosh(x) : logarithm(a, fail)[0] + Math.LN2); break;
       case 'ASIN': if (Math.abs(x) <= 1) return transcendental(Math.asin(x)); break;
       case 'ACOS': if (Math.abs(x) <= 1) return out(Math.acos(x)); break;
       case 'ATANH': if (Math.abs(x) < 1) return transcendental(Math.atanh(x)); break;
@@ -353,7 +375,15 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
       // signed zero explicitly selects the corresponding limiting side.
       const fromBelow = (op === 'ASIN' || op === 'ACOS') && x > 1 || op === 'ATANH' && x < -1;
       const fromLeft = (op === 'ATAN' && y > 1 || op === 'ASINH' && y < -1) && !isFloat(a.real) && zero(a.real);
-      return out(...inverse(op, fromLeft ? -0 : x, real && fromBelow ? -0 : y, fail));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        // A rational argument too large for double still has a representable
+        // inverse sine or cosine. Restore its binary exponent in log |z|.
+        if (op === 'ATANH' && zero(a.real)) return out(0, Math.atan(y));
+        if (op === 'ATAN' || op === 'ATANH') fail('FLOATING-POINT-UNDERFLOW');
+        const [u, v, k] = polarInputs(a);
+        return out(...inverse(op, fromLeft ? -0 : u, real && fromBelow ? -0 : v, k, fail));
+      }
+      return out(...inverse(op, fromLeft ? -0 : x, real && fromBelow ? -0 : y, 0, fail));
     }
     default: throw Error('unknown elementary operation ' + op);
   }

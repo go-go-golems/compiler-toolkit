@@ -146,9 +146,19 @@ export class CompiledFile extends Documented<Summary> {
         case 'character': word = h.character(literal.value); break;
         case 'string': word = h.string(literal.value); break;
         case 'bit-vector': word = h.bits(literal.value); break;
-        case 'symbol':
-          word = literal.home === undefined ? world.uninterned(literal.name) : world.package(literal.home).intern(literal.name);
+        case 'symbol': {
+          if (literal.home === undefined) {
+            word = world.uninterned(literal.name);
+            break;
+          }
+          const home = world.package(literal.home);
+          word = home.intern(literal.name);
+          // INTERN may find an inherited or imported symbol. Binding to it
+          // would collapse distinct names in a target with different shadows.
+          if (world.symbol(word).home !== home)
+            throw Error('symbol home mismatch for ' + literal.home + '::' + literal.name);
           break;
+        }
         case 'setter': word = world.setter(load(literal.accessor)); break;
         case 'pair': case 'vector':
           word = h.allocate(literal.kind, Array<Word>(literal.fields.length).fill(world.nil));

@@ -178,3 +178,79 @@ test('relocated Core agrees with fresh resolution, including lexical IDs and glo
   });
   assert.equal(index, forms.length);
 });
+
+test('interrupted loads release pending shells, completed graphs and callback roots', () => {
+  const source = stress(), builder = new UnitBuilder(source, 'interrupted.lisp');
+  builder.add(literal(source.heap.cons(source.heap.string('x'), source.nil)));
+  const file = builder.finish();
+  // Exactly one two-field pair plus its header fits. The referenced string cannot fit.
+  const small = new World(new Heap({ maxWords: 3, stress: true, verify: true }));
+  assert.throws(() => file.instantiate(small, () => assert.fail('incomplete graph')), /heap word limit/);
+  assert.equal(small.heap.collect().objects, 0);
+
+  const target = stress();
+  assert.throws(() => file.instantiate(target, core => {
+    target.heap.collect();
+    assert.equal(target.heap.text(target.heap.get(value(core), 0)), 'x');
+    throw Error('interrupted visit');
+  }), /interrupted visit/);
+  assert.equal(target.heap.collect().objects, 0);
+  const keep: ReturnType<World['retain']>[] = [];
+  file.instantiate(target, core => keep.push(target.retain(value(core))));
+  assert.equal(target.heap.collect().objects, 2);
+  assert.equal(target.heap.text(target.heap.get(keep[0].get(), 0)), 'x');
+  keep[0].release();
+  assert.equal(target.heap.collect().objects, 0);
+});
+
+test('the file boundary rejects stale analysis and machine-local objects', () => {
+  const source = stress();
+  const invalid = literal(source.nil);
+  invalid.lambdas[0].captures = [0];
+  assert.throws(() => new UnitBuilder(source, 'stale').add(invalid), /stale capture plan/);
+  const closure = source.heap.allocate('closure', [0n]);
+  const graph = source.heap.allocate('vector', [closure]);
+  assert.throws(() => new UnitBuilder(source, 'code').add(literal(graph)), /cannot save closure literal/);
+});
+
+test('a list with one cons per unsigned 16-bit value loads without recursive descent or slot truncation', () => {
+  const source = new World(), target = new World();
+  const builder = new UnitBuilder(source, 'spine.lisp');
+  const count = 1 << 16;
+  let list: Word = source.nil;
+  for (let i = count; i--;) list = source.heap.cons(source.heap.integer(BigInt(i)), list);
+  builder.add(literal(list));
+  assert.equal(source.heap.collect().objects, 0);
+  const file = builder.finish();
+  assert.equal(file.describe().literals, 2 * count + 1); // conses, distinct fixnums, NIL
+  file.instantiate(target, core => {
+    const h = target.heap;
+    assert.equal(h.collect().objects, count);
+    let cursor = value(core);
+    for (let i = 0; i < count; i++) {
+      assert.equal(h.integerValue(h.get(cursor, 0)), BigInt(i));
+      cursor = h.get(cursor, 1);
+    }
+    assert.equal(cursor, target.nil);
+  });
+  assert.equal(target.heap.collect().objects, 0);
+});
+
+test('linking diagnoses inherited or imported collisions until the target establishes the source shadow', () => {
+  const source = stress(), builder = new UnitBuilder(source, 'shadows.lisp');
+  source.current.shadow('CAR');
+  builder.add(literal(source.intern('CAR')));
+  const file = builder.finish();
+  for (const relation of ['inherited', 'imported']) {
+    const target = stress();
+    if (relation === 'imported') target.current.import(target.cl('CAR'));
+    assert.throws(() => file.instantiate(target, () => assert.fail('incorrect home')),
+      /symbol home mismatch for COMMON-LISP-USER::CAR/);
+    if (relation === 'imported') target.current.unintern(target.cl('CAR'));
+    target.current.shadow('CAR');
+    file.instantiate(target, core => {
+      assert.equal(value(core), target.intern('CAR'));
+      assert.notEqual(value(core), target.cl('CAR'));
+    });
+  }
+});

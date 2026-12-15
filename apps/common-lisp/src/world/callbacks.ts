@@ -3,7 +3,7 @@ import type { World } from './world.ts';
 import type { Machine } from './machine.ts';
 import type { Word } from './heap.ts';
 import type { Registration } from './primitives.ts';
-import { list, nconc } from './primitives.ts';
+import { list, nconc } from './list.ts';
 import { functionName } from './syntax.ts';
 
 /** Operations requiring access to the active dynamic environment or the VM. */

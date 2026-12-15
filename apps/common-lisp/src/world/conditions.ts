@@ -5,7 +5,7 @@ import { fault, typeFault, type LispFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import { Output } from './output.ts';
-import { list, unpack } from './primitives.ts';
+import { list, unpack } from './list.ts';
 import { Restarts } from './restarts.ts';
 import type { World } from './world.ts';
 

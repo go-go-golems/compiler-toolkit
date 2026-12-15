@@ -6,7 +6,8 @@ import type { Machine } from './machine.ts';
 import { standardNames } from './names.ts';
 import { modifyExpansion } from './places.ts';
 import type { Registration } from './primitives.ts';
-import { eql, indexFault, list, spine, unpack, vector } from './primitives.ts';
+import { eql, indexFault, vector } from './primitives.ts';
+import { list, spine, unpack } from './list.ts';
 import { Syntax } from './syntax.ts';
 import type { World } from './world.ts';
 

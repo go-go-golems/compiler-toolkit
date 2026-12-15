@@ -4,7 +4,7 @@ import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
 import { printer, type Printer } from './printer.ts';
-import { unpack } from './primitives.ts';
+import { unpack } from './list.ts';
 import type { World } from './world.ts';
 
 export type Sink = (text: string, channel: 'output' | 'error') => void;

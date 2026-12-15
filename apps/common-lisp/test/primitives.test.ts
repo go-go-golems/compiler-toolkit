@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap } from '../src/world/heap.ts';
 import type { Word } from '../src/world/heap.ts';
-import { eql, primitives, unpack } from '../src/world/primitives.ts';
+import { eql, primitives } from '../src/world/primitives.ts';
+import { unpack } from '../src/world/list.ts';
 import { World } from '../src/world/world.ts';
 
 // Model a caller owning both input words and returned packets. Every allocation

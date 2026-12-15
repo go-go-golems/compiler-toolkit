@@ -1,7 +1,7 @@
 import { splitBody } from './environment.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
-import { unpack } from './primitives.ts';
+import { unpack } from './list.ts';
 import type { Syntax } from './syntax.ts';
 import type { World } from './world.ts';
 

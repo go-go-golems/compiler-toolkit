@@ -1,6 +1,7 @@
 import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
-import { compareReal, eql, unpack } from './primitives.ts';
+import { compareReal, eql } from './primitives.ts';
+import { unpack } from './list.ts';
 import type { World } from './world.ts';
 
 /** Relations shared by handler dispatch, TYPEP and condition slot declarations.

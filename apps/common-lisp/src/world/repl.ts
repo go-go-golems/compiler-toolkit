@@ -1,4 +1,4 @@
-import { list } from './primitives.ts';
+import { list } from './list.ts';
 import { printer } from './printer.ts';
 import { reader } from './reader.ts';
 import { Session } from './session.ts';

@@ -1,6 +1,6 @@
 import type { Word } from './heap.ts';
 import type { Occurrence } from './reader.ts';
-import { list, unpack } from './primitives.ts';
+import { list, unpack } from './list.ts';
 import type { World } from './world.ts';
 
 /** Generated syntax consists of ordinary Lisp objects. The caller supplies a

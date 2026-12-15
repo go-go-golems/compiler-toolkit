@@ -2,7 +2,7 @@ import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import type { Output } from './output.ts';
-import { list, unpack } from './primitives.ts';
+import { list, unpack } from './list.ts';
 import type { World } from './world.ts';
 
 const NAME = 1, FUNCTION = 2, REPORT = 3, INTERACTIVE = 4, TEST = 5;

@@ -1,0 +1,8 @@
+CHAPTER arrays 1356 previously matched 41
+CHAPTER sequences 3287 previously matched 57
+PROBE visible 2 capacity 4 ranked (2 2)
+WIRE #A[](42) #A[2,2](1,2,3,4) #A[2,0,0]() #*0101 #(1,2) #S97.98
+TYPES 64 equal to archive expansion
+REFERENCE 3682 prior 98
+SUMMARY {"reviewed":3682,"matched":3679,"groups":{"arrays":{"match":1031},"sequences":{"match":2648,"pathname-reader":3}},"deferred":["COUNT.ALLOW-OTHER-KEYS.2","COUNT-IF.ALLOW-OTHER-KEYS.2","COUNT-IF-NOT.KEYWORDS.2"],"previous":2175,"distinct":5756,"additions":3581}
+CONTROLS 6 array wire tokens, 1 VM-only NIL-vector copy, 26 push type and datum checks

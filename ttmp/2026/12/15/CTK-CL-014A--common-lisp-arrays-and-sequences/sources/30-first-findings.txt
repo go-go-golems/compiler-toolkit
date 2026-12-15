@@ -1,0 +1,6 @@
+SUMMARY {"reviewed":3644,"matched":3155,"groups":{"arrays":{"match":925,"setup":104,"missing-binding":1},"sequences":{"match":2230,"setup":381,"execution":3}},"previous":2175,"distinct":5272,"additions":3097}
+RESULT	AREF.ERROR.1	arrays	prior	printable-p-specialized,signals-error	setup	signals-error:126: expected a function name or lambda	["T"]	null
+RESULT	VECTOR-PUSH-EXTEND.23	arrays	new	notnot,eqt	missing-binding	arrays/vector-push-extend.lsp#VECTOR-PUSH-EXTEND.23:496: unbound function NTH-VALUE	["1","(NIL,NIL)","1","2","(NIL,(FOO,NIL))","(NIL,(NIL,(NIL,(FOO,(NIL,(NIL,(NIL,(NIL,(NIL,(NIL,NIL))))))))))","T","T","2"]	null
+RESULT	COUNT.ALLOW-OTHER-KEYS.2	sequences	new	-	execution	sequences/count.lsp#COUNT.ALLOW-OTHER-KEYS.2:45: unknown dispatch #p	["2"]	null
+RESULT	COUNT-IF.ALLOW-OTHER-KEYS.2	sequences	new	-	execution	sequences/count-if.lsp#COUNT-IF.ALLOW-OTHER-KEYS.2:53: unknown dispatch #p	["2"]	null
+RESULT	COUNT-IF-NOT.KEYWORDS.2	sequences	new	-	execution	sequences/count-if-not.lsp#COUNT-IF-NOT.KEYWORDS.2:56: unknown dispatch #p	["2"]	null

@@ -142,3 +142,60 @@ Read `sources/30-trace-end.txt` and `sources/30-nil-fault.txt` before the passin
 ### Technical details
 
 The revised manifest digest is `52ac2a5e14c7c43e571ddb8614028184da67de04840b31618213b115212c0448`. All other names retain their earlier authorization.
+
+## Step 3 — Distinguish setup failures from disagreements during execution
+
+The first live run placed 3,155 successful comparisons beside 489 failures. The largest group failed before any expression ran. Compiling the upstream SIGNALS-ERROR macro requires CASE. The earlier helper specialization did not exercise that dependency. The runtime now includes CASE and NTH-VALUE in response to the initial run.
+
+### Prompt Context
+
+**User prompt (verbatim)** Same continuing request as step 1.
+
+**Assistant interpretation** Use original helpers whenever practical. Identify precisely which omitted language services prevent a result.
+
+**Inferred user intent** Expose missing compiler pieces while testing new vector storage, sequences and callbacks under real programs.
+
+### What I did
+
+- Committed the ledger, Gate registration, SBCL observations and timeout investigation as a3fc66a.
+- Extended the existing CL-011 observation function with logical array metadata and row-major access. A direct string already supplies the same code-point representation. No application module needed a test-only export.
+- Loaded the actual PRINTABLE-P caller macros from the archive in a fresh Session for each entry. Set REGRESSION-TEST::*COMPILE-TESTS* to NIL to select their normal EVAL paths. The local PRINTABLE-P fixture checks an unescaped PRINC-TO-STRING result with a condition handler.
+- Reported actual failure clusters to the array, sequence and integration owners. Agreed to leave pathnames in the stream and pathname ticket, and to retry all three original expressions every run.
+
+### Why
+
+The array and sequence chapters contain error checks that inspect datum identity and expected type. Catching an arbitrary host error would defeat their purpose. Running the actual macros makes the relevant checks explicit in the archived source.
+
+### What worked
+
+On `ae2e14f952b5b206` the first run returned 925 array matches and 2,230 sequence matches. The seven SIGNALS-TYPE-ERROR cases all worked on the first attempt. All observed packets whose executions completed matched the reference.
+
+### What didn't work
+
+- `npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/ansi-sequences` in tmux, job ae4cf2-j2, failed after 20 seconds. 485 setups reported `signals-error:126: expected a function name or lambda`. VECTOR-PUSH-EXTEND.23 reported `arrays/vector-push-extend.lsp#VECTOR-PUSH-EXTEND.23:496: unbound function NTH-VALUE`.
+- COUNT.ALLOW-OTHER-KEYS.2, COUNT-IF.ALLOW-OTHER-KEYS.2 and COUNT-IF-NOT.KEYWORDS.2 each ended with `unknown dispatch #p`. The pathname is supplied to :ALLOW-OTHER-KEYS. Replacing it with T would change the input. I retained each source and the expected packet and classified the identified reader failure separately.
+- Automatic approval for the first expanded tmux probe timed out again with “The automatic permission approval review did not finish before its deadline.” The retry includes the VM consuming the same expansion after the reference verifies it.
+
+### What I learned
+
+The helper inventory cannot determine fixture requirements alone. Function designators used as quoted callbacks need actual definitions. For all selected conditions the original helper was available except its dependency on printing in a standard I/O environment.
+
+### What was tricky to build
+
+The original VECTOR-PUSH helpers use a broad handler. Add independent assertions requiring a TYPE-ERROR with the identity of the actual copied vector. Separately check ARRAY-HAS-FILL-POINTER-P on that same object. The type service has not yet implemented arbitrary SATISFIES predicates, which is relevant to a negative TYPEP check in isolation.
+
+### What warrants a second pair of eyes
+
+The exact pathname identity set may be retired when the reader supports #P. Any different failure still blocks the suite. A successful match must be counted automatically.
+
+### What should be done in the future
+
+Compare the new runtime against the full set. Examine special integer vectors with original calls and a validated compile-time fixture.
+
+### Code review instructions
+
+Inspect `sources/30-first-findings.txt`. It contains the full summary, one representative setup failure and every remaining diagnostic. `sources/30-first.txt` records the Gate verdict.
+
+### Technical details
+
+The local array observer queries `arrayInfo(h, word)` and `rowMajorRef(h, word, i)` directly on the borrowed result. No session operation is allowed to invalidate this result during inspection.

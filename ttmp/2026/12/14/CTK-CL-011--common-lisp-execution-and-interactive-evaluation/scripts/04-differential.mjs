@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Session, printer, reader, bytecodeCompiler } from '@go-go-golems/ctk-common-lisp'
+import { arrayInfo, rowMajorRef } from '../../../../../../apps/common-lisp/src/world/arrays.ts'
 
 const lines = path => readFileSync(path, 'utf8').trimEnd().split('\n')
 
@@ -83,12 +84,22 @@ export function observe(session, result) {
       case 'ratio': return encode(h.get(word, 0)) + '/' + encode(h.get(word, 1))
       case 'float': return binaryFloat(h.floatValue(word), h.floatFormat(word))
       case 'complex': return '#C(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
-      case 'vector': case 'pair': {
+      case 'array': case 'vector': case 'bit-vector': case 'pair': {
         if (active.has(word)) throw Error('unexpected circular value')
         active.add(word)
-        const text = h.kind(word) === 'pair'
-          ? '(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
-          : '#(' + Array.from({ length: h.length(word) }, (_, i) => encode(h.get(word, i))).join(',') + ')'
+        const a = arrayInfo(h, word)
+        let text
+        if (!a) text = '(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
+        else {
+          const length = a.fillPointer ?? a.totalSize
+          const at = i => rowMajorRef(h, word, i)
+          if (a.dimensions.length !== 1)
+            text = '#A[' + a.dimensions.join(',') + '](' + Array.from({ length }, (_, i) => encode(at(i))).join(',') + ')'
+          else if (a.element === 'NIL') text = '#N' + length
+          else if (a.element === 'CHARACTER') text = '#S' + Array.from({ length }, (_, i) => h.characterValue(at(i)).codePointAt(0)).join('.')
+          else if (a.element === 'BIT') text = '#*' + Array.from({ length }, (_, i) => encode(at(i))).join('')
+          else text = '#(' + Array.from({ length }, (_, i) => encode(at(i))).join(',') + ')'
+        }
         active.delete(word)
         return text
       }

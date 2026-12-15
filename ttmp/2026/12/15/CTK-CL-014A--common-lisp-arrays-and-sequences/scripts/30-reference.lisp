@@ -11,3 +11,16 @@
                      (make-array 4 :fill-pointer 2 :element-type 'character :initial-contents "abcd")))))
   (assert (equal tokens '("#A[](42)" "#A[2,2](1,2,3,4)" "#A[2,0,0]()" "#*0101" "#(1,2)" "#S97.98")))
   (format *error-output* "WIRE ~{~a~^ ~}~%" tokens))
+
+;; The upstream macro computes a constant set of type specifiers at expansion
+;; time. Check the complete literal used by the VM against this expansion.
+(let* ((form (macroexpand-1 '(cl-test::do-special-integer-vectors (v #(1 0)) (values v))))
+       (type-loop (third (third (third form))))
+       (expression (second (second type-loop))))
+  (assert (eq (first type-loop) 'dolist))
+  (assert (eq (first expression) 'quote))
+  (with-open-file (in (merge-pathnames "30-types.lisp" *load-truename*))
+    (let ((*read-eval* nil))
+      (assert (equal (second expression) (read in)))
+      (assert (eq :eof (read in nil :eof)))))
+  (format *error-output* "TYPES ~d equal to archive expansion~%" (length (second expression))))

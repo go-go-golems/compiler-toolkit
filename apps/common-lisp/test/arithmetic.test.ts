@@ -70,9 +70,11 @@ test('decimal literals round once at destination precision and observe active re
             (type-of 1d0) (type-of 1l0) (type-of 1.) -0e5)`),
     ['DOUBLE-FLOAT', 'DOUBLE-FLOAT', 'SINGLE-FLOAT', 'SINGLE-FLOAT',
       'DOUBLE-FLOAT', 'DOUBLE-FLOAT', 'FIXNUM', '-0d0']);
-  const input = reader(w, '0.5 0.5').bindings(() => w.cl('SHORT-FLOAT'));
+  const setting = w.cl('*READ-DEFAULT-FLOAT-FORMAT*');
+  let format = w.cl('SHORT-FLOAT');
+  const input = reader(w, '0.5 0.5').bindings(name => name === setting ? format : w.symbol(name).value.get());;
   assert.equal(w.heap.floatFormat(input.read()!.value), 'single');
-  input.bindings(() => w.cl('LONG-FLOAT'));
+  format = w.cl('LONG-FLOAT');
   assert.equal(w.heap.floatFormat(input.read()!.value), 'double');
   input.close();
   const huge = '9'.repeat(64);

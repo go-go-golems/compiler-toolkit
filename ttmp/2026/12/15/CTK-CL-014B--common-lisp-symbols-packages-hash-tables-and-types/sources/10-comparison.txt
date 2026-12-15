@@ -1,0 +1,25 @@
+{"reference":["(T :INTERNAL :INHERITED T T)","(NIL \"COMMON-LISP-USER\")","(T \"BUYER\")","(T T T T NIL NIL NIL NIL)","(NIL NIL 3 7 11 NIL NIL)","(\"G17\" \"G9\" \"Q18\" 19)","(1 1 NIL)","(T T T T T)","(T NIL NIL T)","(2 1 NIL)"]}
+{"mode":"interactive","packets":["(T :INTERNAL :INHERITED T T)","(NIL \"COMMON-LISP-USER\")","(T \"BUYER\")","(T T T T NIL NIL NIL NIL)","(NIL NIL 3 7 11 NIL NIL)","(\"G17\" \"G9\" \"Q18\" 19)","(1 1 NIL)","(T T T T T)","(T NIL NIL T)","(2 1 NIL)"]}
+{"mode":"compiled","packets":["(T :INTERNAL :INHERITED T T)","(NIL \"COMMON-LISP-USER\")","(T \"BUYER\")","(T T T T NIL NIL NIL NIL)","(NIL NIL 3 7 11 NIL NIL)","(\"G17\" \"G9\" \"Q18\" 19)","(1 1 NIL)","(T T T T T)","(T NIL NIL T)","(2 1 NIL)"]}
+✔ package handles are lazy, canonical across renames, retained through deletion and eventually released
+✔ all incoming names are checked before a use, import or late export batch is published
+✔ recoverable package conflicts report the affected package and continue with explicit shadowing
+✔ dynamic package lookup is per token and per print, and feature selection leaves the binding alone
+✔ ordered declarations can reexport an imported name and relocate into a fresh loader
+✔ iteration has distinct owner and origin, tracks symbol kinds, and evaluates the designator once
+✔ property lists, copied cells and uninterned names survive collection without aliasing the spine
+✔ logical strings, character designators, inherited NIL and the newly interned status
+✔ nickname and import recovery have local continuations and leave unrelated packages intact
+✔ symbol operations validate datum and expected type, preserve counters and avoid inherited names
+✔ late exports select the conflicting user, preserving the accessible name on continuation
+✔ all orderings of two use edges and two exports agree with a one-name reference model
+✔ traversing the keyword package does not intern private iterator tags in it
+✔ package-qualified output preserves exact identity across readtable cases, escaping and renaming
+✔ empty NIL-element strings and displaced names use the same logical spelling
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

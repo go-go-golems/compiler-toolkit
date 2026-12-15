@@ -266,3 +266,29 @@ test('traversing the keyword package does not intern private iterator tags in it
   check("(remove-duplicates '(1 2 1) :from-end t)", '(1 2)');
   check("(count 1 '(1 2 1) :unknown t :allow-other-keys t)", '2');
 });
+
+test('package-qualified output preserves exact identity across readtable cases, escaping and renaming', t => {
+  const { w, check } = fixture(t);
+  const pkg = w.makePackage('CHILD'), publicName = pkg.intern('THING'), privateName = pkg.intern('a|b');
+  pkg.export(publicName);
+  check("(let ((*readtable* (copy-readtable))) (setf (readtable-case *readtable*) :downcase)" +
+    " (prin1-to-string 'child:thing))", '"|CHILD|:|THING|"');
+  w.renamePackage(pkg, 'New Name');
+  const output = printer(w);
+  for (const mode of ['upcase', 'downcase', 'preserve', 'invert'] as const) {
+    w.readtable.case(mode);
+    for (const word of [publicName, privateName, w.cl('LIST'), w.keyword('AUTO')]) {
+      const input = reader(w, output.print(word));
+      try { assert.equal(input.read()?.value, word, mode); }
+      finally { input.close(); }
+    }
+  }
+});
+
+test('empty NIL-element strings and displaced names use the same logical spelling', t => {
+  const { check } = fixture(t);
+  check("(let* ((z (make-array 0 :element-type nil)) (x (make-symbol z)) (y (intern z)))" +
+    " (values (symbol-name x) (eq x y) (eq (find-symbol z) y)))", '""', 'NIL', 'T');
+  check("(let* ((s (make-array 3 :element-type 'character :displaced-to \"-NEW-\" :displaced-index-offset 1))" +
+    " (p (make-package s :use nil))) (values (eq (find-package \"NEW\") p) (package-name s)))", 'T', '"NEW"');
+});

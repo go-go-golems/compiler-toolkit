@@ -9,14 +9,22 @@ DocType: log
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/keywords.ts
+      Note: Avoid interning during option parsing
     - Path: repo://apps/common-lisp/src/world/package-macros.ts
       Note: Phase-aware declaration and iteration macros
     - Path: repo://apps/common-lisp/src/world/packages.ts
       Note: Package procedures and registration
+    - Path: repo://apps/common-lisp/src/world/sequences.ts
+      Note: Resolve only existing option names
     - Path: repo://apps/common-lisp/src/world/world.ts
       Note: Package graph, symbol owners and record lifetime
+    - Path: repo://apps/common-lisp/test/packages.test.ts
+      Note: Graph model, reachability and keyword traversal regressions
     - Path: repo://ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/10-packages.mjs
       Note: SBCL packet comparison
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/sources/10-comparison.txt
+      Note: Final result packets and regression names
 ExternalSources: []
 Summary: ""
 LastUpdated: 2026-12-15T13:11:39.657842293-05:00
@@ -163,3 +171,57 @@ Start with the last two tests for visibility and sorted iteration. Follow `LispP
 The new lookup uses the world's canonical KEYWORD package. An accepted keyword that has never been interned cannot appear as the identical key in a supplied argument list. The regression also passes explicit FROM-END and ALLOW-OTHER-KEYS to establish that looking up existing symbols preserves ordinary argument semantics.
 
 The corrected comparison on tree `31613572533da1aa` passed typecheck (`536405-j2`) and all thirteen package tests plus the two ten-packet comparisons (`536405-j3`). The sorted traversal, duplicate removal, counting and explicit-keyword assertions are all active in this run. See [10-visible.txt](../sources/10-visible.txt).
+
+## Step 3 — Exercise logical strings and dynamic print syntax
+
+**Commit** `8b227c0` includes the visibility model, the package recovery tests and fixes for the two keyword mutations. The final checks add interactions with the adjacent array and syntax work in the shared tree.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Confirm that the shared string and reader interfaces preserve package semantics as definitions in adjacent runtime modules evolve.
+
+**Inferred user intent** A package operation should accept a valid Lisp string even when its storage has no ordinary character buffer. Round-trip tests must cover a context that would change unescaped names.
+
+### What I did
+
+- Added read-after-print checks in upcase, downcase, preserve and invert mode. The test uses an external name, an internal name containing a vertical bar, the standard LIST symbol, a keyword and a renamed package whose name contains a space.
+- Added a dynamic readtable test using PRIN1-TO-STRING, and checks for NIL-element strings, displaced arrays, MAKE-SYMBOL, INTERN, FIND-SYMBOL, MAKE-PACKAGE and FIND-PACKAGE.
+- Included the test file explicitly in the Gate fingerprint and saved the result packets and pass counts. Removed timestamps and durations from the copied job output.
+
+### Why
+
+Reading back the same spelling is insufficient when two packages contain identically named symbols. Comparing the word checks identity. A displaced array presents a shorter logical name than its backing string, so comparing against the intended package also tests selection of the string abstraction.
+
+### What worked
+
+The Step 2 focused command passed on tree `a945ce5880f4145e` at HEAD `8b227c0` with working changes. Typecheck is job `f4a12f-j2`. The suite in `f4a12f-j3` passed 15 tests and matched all ten SBCL packets in both execution paths. See [10-logical.txt](../sources/10-logical.txt) and [10-comparison.txt](../sources/10-comparison.txt).
+
+### What didn't work
+
+No new failures in this run. The two negative controls on sorted iteration are recorded in Step 2.
+
+### What I learned
+
+Correctly escaping a package prefix is just as important as escaping its symbol. In the downcase and invert cases a standard uppercase name also needs quoting to retain its identity.
+
+### What was tricky to build
+
+The same printer instance serves successive contexts. Both readtable and package selection must happen when printing the token, after entering the dynamic scope.
+
+### What warrants a second pair of eyes
+
+This validates four case modes with standard escapes. An arbitrary custom readtable may redefine punctuation, and general round trips under those definitions require a matching printer customization.
+
+### What should be done in the future
+
+Consult the coordinating diary for the final ANSI chapter counts, both check modes and remote checkpoint. Those results have a different denominator from the ten manual SBCL observations.
+
+### Code review instructions
+
+Read the last two tests in `apps/common-lisp/test/packages.test.ts`, followed by `Printer.symbol`, `Reader.atom` and `array-text.ts`. The tests bind, rename and mutate the same objects across calls.
+
+### Technical details
+
+The diagnostic comparison file retains the JSON packets and test names from the Gate log. It omits the job preamble and timing fields. Gate verification uses the checked-in expectations and live SBCL reference every time.

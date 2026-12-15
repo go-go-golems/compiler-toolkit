@@ -343,6 +343,10 @@ function resolve(world: World, syntax: Form, { expansion, env, examined }: Expan
         check(always ? 2 : 1, 3);
         return { ...base, tag: 'specialDef', name: variable(args[0]), always, init: args[1] && one(args[1]) };
       }
+      case 'PROGV':
+        check(2, Infinity);
+        return { ...base, tag: 'progv', names: one(args[0]), values: one(args[1]),
+          body: seq(f, args.slice(2), s, context) };
       case 'VALUES':
         if (s.functions.has(head.value)) break;
         return { ...base, tag: 'values', args: args.map(one) };

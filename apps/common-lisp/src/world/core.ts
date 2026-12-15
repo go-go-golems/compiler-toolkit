@@ -39,6 +39,7 @@ export type Expr = { context: Context; span: Span } & (
   | { tag: 'defun'; name: Word; id: number }
   | { tag: 'specialDef'; name: Word; init?: Expr; always: boolean }
   | { tag: 'values'; args: Expr[] }
+  | { tag: 'progv'; names: Expr; values: Expr; body: Expr }
   | { tag: 'mvBind'; ids: number[]; value: Expr; body: Expr }
   | { tag: 'mvProg1'; value: Expr; body: Expr }
   | { tag: 'block'; id: number; body: Expr }

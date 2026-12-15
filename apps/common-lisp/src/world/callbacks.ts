@@ -12,8 +12,8 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
   test('BOUNDP', 1, ([name]) => machine.bound(name));
   one('SET', 2, ([name, value]) => { machine.assign(name, value); return value; });
   one('MAKUNBOUND', 1, ([name]) => { machine.assign(name); return name; });
-  one('SYMBOL-FUNCTION', 1, ([name]) => world.symbol(name).function.get());
-  one('FDEFINITION', 1, ([name]) => world.symbol(functionName(world, name)).function.get());
+  one('SYMBOL-FUNCTION', 1, ([name]) => machine.fn(name));
+  one('FDEFINITION', 1, ([name]) => machine.fn(functionName(world, name)));
   test('FBOUNDP', 1, ([name]) => {
     const sym = world.symbol(functionName(world, name));
     return sym.function.bound || sym.macro.bound;

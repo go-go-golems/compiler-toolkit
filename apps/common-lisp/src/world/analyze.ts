@@ -104,6 +104,10 @@ export function analyze(input: CoreProgram): CoreProgram {
           if (e.init) walk(e.init, 'one');
           return;
         case 'values': return e.args.forEach(x => walk(x, 'one'));
+        case 'progv':
+          walk(e.names, 'one');
+          walk(e.values, 'one');
+          return walk(e.body, demand);
         case 'mvBind':
           walk(e.value, 'all');
           return nested(() => {

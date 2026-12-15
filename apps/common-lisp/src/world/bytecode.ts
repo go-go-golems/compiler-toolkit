@@ -16,7 +16,7 @@ type Op = (
   | { op: 'ifBound'; name: Word; pc: number }
   | { op: 'jump' | 'branch' | 'protect'; pc: number }
   | { op: 'values' | 'call' | 'mvCall'; count: number }
-  | { op: 'one' | 'drop' | 'done' | 'scope' | 'leave' | 'throw' | 'cleanup' | 'resume' }
+  | { op: 'one' | 'drop' | 'done' | 'progv' | 'scope' | 'leave' | 'throw' | 'cleanup' | 'resume' }
   | { op: 'argument'; id: number; pc?: number }
   | { op: 'reserve' | 'bind' | 'mvBind'; ids: number[] }
   | { op: 'block'; id: number; pc: number; context: Context }
@@ -135,6 +135,14 @@ function lower(fn: Lambda, literal: (word: Word) => number, bindings: Bytecode['
         put({ op: e.tag, count: e.args.length });
         multiple = true;
         break;
+      case 'progv':
+        put({ op: 'scope' });
+        expression(e.names);
+        expression(e.values);
+        put({ op: 'progv' });
+        expression(e.body);
+        put({ op: 'leave' });
+        return;
       case 'mvBind':
         put({ op: 'scope' });
         expression(e.value);
@@ -360,6 +368,10 @@ export function verifyBytecode(program: Bytecode): void {
         case 'one': case 'set': case 'defun': consume(1); depth++; break;
         case 'specialDef': if (op.init) consume(1); depth++; break;
         case 'drop': case 'mvBind': consume(1); break;
+        case 'progv':
+          check(region?.op === 'scope', 'missing dynamic binding scope');
+          consume(2);
+          break;
         case 'bind': consume(op.ids.length); break;
         case 'values': consume(op.count); depth++; break;
         case 'call': case 'mvCall': consume(op.count + 1); depth++; break;

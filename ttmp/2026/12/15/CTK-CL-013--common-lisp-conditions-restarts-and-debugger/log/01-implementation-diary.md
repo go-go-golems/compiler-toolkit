@@ -85,3 +85,54 @@ Read the trial and expected trace in scripts/02-probe.lisp before reviewing the 
 ### Technical details
 
 One host callback is sufficient for a handler invocation. Existing Lisp dynamic binding regions can store the groups without one extra host call per establishment.
+
+## Step 2 — Compile dynamic binding regions and preserve recovery destinations
+
+The reviewed guide and initial measurements are in `5b92a52`. I implemented the first cross-cutting part of the protocol before installing Lisp-level condition services.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Added PROGV to Core, lexical resolution, capture analysis, bytecode emission and verification, and the VM. The existing scope and leave pair restores ordinary and exceptional paths.
+- Added a Lisp-only fault carrier at argument, keyword, cell lookup and transfer checks. Machine.target now commits abandonment only after a destination is known.
+- Exposed a scoped dynamic binding for synchronous service calls and an expansion registration point for standard macros.
+- Ran `npm run -s gate -- test --here --base c94d12a --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp`.
+
+### Why
+
+An absent dynamic value must hide an outer bound cell. A failed search for a transfer destination must leave all recovery blocks usable.
+
+### What worked
+
+Gate tree `8335d4bbc8b473f1` passed 47 items, 279 tests per mode, and typechecking. The new coverage includes missing PROGV values, ignored surplus values, operand order, dynamic observation by a called function, relocated cleanup and malformed bytecode.
+
+### What didn't work
+
+No failure on this run. The condition service is not connected at this intermediate commit. The missing-tag handler test requires that integration.
+
+### What I learned
+
+The VM can consume two primary values and extend its existing dynamic stack. A second kind of restore record would have duplicated the existing scope behavior.
+
+### What was tricky to build
+
+A temporary binding can have an absent value. The dynamic roots enumerator must skip it and dynamic lookup must distinguish it from a missing entry.
+
+### What warrants a second pair of eyes
+
+Check that the bytecode verifier consumes exactly two input packets and that nested lexical captures of the PROGV body survive relocation.
+
+### What should be done in the future
+
+Connect the Lisp condition hierarchy, dynamic groups, debugger and terminal policies.
+
+### Code review instructions
+
+Read test/progv.test.ts and then the new switch branches in resolve.ts, analyze.ts, bytecode.ts and machine.ts.
+
+### Technical details
+
+The transfer search collects candidate intervening records, abandoning them only once a destination is selected.

@@ -108,6 +108,18 @@ export class MacroRuntime {
     machine.install('EVAL', ([form]) => evaluate(occurrence(world, form, { ...synthetic, file: '<eval>' }), new Environment()));
   }
 
+  /** Register an expander that builds ordinary source forms in the same
+   * temporary root scope as its access to lexical place expansion. */
+  macro(name: string, generate: (s: Syntax, args: Word[], ctx: PlaceContext) => Word) {
+    const { world, machine } = this;
+    world.symbol(world.cl(name)).macro.set(machine.procedure(([form, handle]) =>
+      world.heap.scope(keep => {
+        const s = new Syntax(world, keep);
+        const ctx = new Expansion(s, this).places(this.site(handle));
+        return [generate(s, s.items(form).slice(1), ctx)];
+      })));
+  }
+
   private site(handle = this.world.nil): Site {
     if (handle === this.world.nil) return { env: new Environment(), span: synthetic };
     const site = this.handles.get(handle);

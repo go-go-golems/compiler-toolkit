@@ -3,6 +3,7 @@ import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import type { Context } from './core.ts';
 import type { Word } from './heap.ts';
 import { eql, list, primitives, unpack } from './primitives.ts';
+import { LispFault, fault, typeFault } from './faults.ts';
 import { installPlaces } from './place-primitives.ts';
 import { installCalls } from './callbacks.ts';
 import { parseKeywords } from './keywords.ts';
@@ -87,6 +88,7 @@ export class Machine {
   private cells = 0;
   private floor = 0;
   private running = false;
+  onFault?: (problem: LispFault) => never;
 
   constructor(world: World) {
     this.world = world;
@@ -99,11 +101,11 @@ export class Machine {
     for (const [name, procedure] of builtins)
       this.install(name.startsWith('SETF:') ? world.setter(world.cl(name.slice(5))) : name, procedure);
     install('FUNCALL', ([fn, ...args]) => {
-      if (fn === undefined) throw Error('FUNCALL requires a function');
+      if (fn === undefined) fault('FUNCALL requires a function');
       return { fn, args };
     });
     install('APPLY', ([fn, ...args]) => {
-      if (!args.length) throw Error('APPLY requires a function and argument list');
+      if (!args.length) fault('APPLY requires a function and argument list');
       return { fn, args: args.slice(0, -1).concat(unpack(heap, args[args.length - 1])) };
     });
   }
@@ -156,10 +158,25 @@ export class Machine {
   }
   value(name: Word) {
     const entry = this.binding(name);
-    if (!entry) return this.world.symbol(name).value.get();
-    if (entry.value === undefined) throw Error('unbound variable ' + this.world.symbol(name).name);
-    return entry.value;
+    const sym = this.world.symbol(name);
+    if (!entry && sym.value.bound) return sym.value.get();
+    if (entry?.value !== undefined) return entry.value;
+    fault('unbound variable ' + sym.name, 'UNBOUND-VARIABLE', { NAME: name });
   }
+  fn(name: Word) {
+    const sym = this.world.symbol(name);
+    if (!sym.function.bound) fault('unbound function ' + sym.name, 'UNDEFINED-FUNCTION', { NAME: name });
+    return sym.function.get();
+  }
+
+  /** Temporarily change a special while a host service calls Lisp. */
+  withBinding<T>(name: Word, value: Word, body: () => T): T {
+    const depth = this.dynamic.length;
+    this.dynamic.push({ name, value });
+    try { return body(); }
+    finally { this.dynamic.length = depth; }
+  }
+
   bound(name: Word) {
     const entry = this.binding(name);
     return entry ? entry.value !== undefined : this.world.symbol(name).value.bound;
@@ -175,7 +192,7 @@ export class Machine {
   private arguments(code: Code, actual: Word[]) {
     const supplied = new Map<number, Word>();
     let i = 0;
-    if (actual.length < code.required.length) throw Error('too few arguments');
+    if (actual.length < code.required.length) fault('too few arguments');
     for (const id of code.required) supplied.set(id, actual[i++]);
     for (const id of code.optional) if (i < actual.length) supplied.set(id, actual[i++]);
     if (code.keys) {
@@ -183,7 +200,7 @@ export class Machine {
       for (const { keyword, id } of code.keys) {
         if (pairs.has(keyword)) supplied.set(id, pairs.get(keyword)!);
       }
-    } else if (code.rest === undefined && i < actual.length) throw Error('too many arguments');
+    } else if (code.rest === undefined && i < actual.length) fault('too many arguments');
     if (code.rest !== undefined) {
       const start = code.required.length + code.optional.length;
       supplied.set(code.rest, list(this.world.heap, actual.slice(start)));
@@ -195,8 +212,8 @@ export class Machine {
   private invoke(fn: Word, args: Word[]): Packet | undefined {
     const { heap } = this.world;
     for (;;) {
-      if (heap.kind(fn) === 'symbol') fn = this.world.symbol(fn).function.get();
-      if (heap.kind(fn) !== 'closure') throw Error('expected a function');
+      if (heap.kind(fn) === 'symbol') fn = this.fn(fn);
+      if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
       const id = Number(heap.integerValue(heap.get(fn, 0)));
       this.calls++;
       if (id < 0) {
@@ -251,18 +268,24 @@ export class Machine {
     while (f.locals.length > entry.locals) f.slots.delete(f.locals.pop()!);
   }
 
-  // Abandon intervening destinations at initiation, before the first cleanup.
+  // A failed search signals CONTROL-ERROR with every recovery exit still active.
   private target(kind: Destination['kind'], key: Word): Control {
+    const abandoned: Control[] = [];
     for (let i = this.frames.length - 1; i >= 0; i--) {
       const { controls } = this.frames[i];
       for (let j = controls.length - 1; j >= 0; j--) {
         const c = controls[j];
         if (!('key' in c) || c.abandoned) continue;
-        if (c.kind === kind && (kind === 'catch' ? eql(this.world.heap, key, c.key) : c.key === key)) return c;
-        c.abandoned = true;
+        if (c.kind === kind && (kind === 'catch' ? eql(this.world.heap, key, c.key) : c.key === key)) {
+          // Once the transfer starts, intervening destinations are already
+          // inactive during cleanup even if another transfer supersedes it.
+          for (const control of abandoned) control.abandoned = true;
+          return c;
+        }
+        abandoned.push(c);
       }
     }
-    throw Error(kind === 'catch' ? 'unmatched throw' : 'inactive lexical exit');
+    fault(kind === 'catch' ? 'unmatched throw' : 'inactive lexical exit', 'CONTROL-ERROR');
   }
 
   private unwind(transfer: Transfer) {
@@ -311,7 +334,7 @@ export class Machine {
         break;
       }
       case 'global': stack.push([this.value(op.name)]); break;
-      case 'function': stack.push([world.symbol(op.name).function.get()]); break;
+      case 'function': stack.push([this.fn(op.name)]); break;
       case 'set': {
         const value = stack[stack.length - 1][0];
         if (typeof op.target === 'bigint') this.assign(op.target, value);
@@ -379,6 +402,15 @@ export class Machine {
         const start = stack.length - op.ids.length;
         op.ids.forEach((id, i) => this.bind(f, id, stack[start + i][0]));
         stack.length = start;
+        break;
+      }
+      case 'progv': {
+        const values = unpack(heap, stack.pop()![0]);
+        const names = unpack(heap, stack.pop()![0]);
+        names.forEach((name, i) => {
+          if (heap.kind(name) !== 'symbol') typeFault(world, name, 'SYMBOL', 'PROGV expected a symbol');
+          this.dynamic.push({ name, value: values[i] });
+        });
         break;
       }
       case 'mvBind': {
@@ -473,6 +505,10 @@ export class Machine {
           if (result) return result;
         } catch (cause) {
           if (this.frames.length === floor) throw cause;
+          if (cause instanceof LispFault && this.onFault) {
+            try { this.onFault(cause); }
+            catch (result) { cause = result; }
+          }
           if (cause instanceof Crossing) {
             this.unwind(cause.transfer);
             continue;

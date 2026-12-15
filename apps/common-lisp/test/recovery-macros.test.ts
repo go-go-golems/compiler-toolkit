@@ -150,20 +150,107 @@ test('ASSERT retries explicitly, delays argument evaluation and preserves progra
 });
 
 test('interactive correction prompts only on request and updates selected places in source order', () => {
-  const run = fixture();
-  // Replace only the terminal boundary. The machine still calls the
-  // interactive function and invokes the actual lexical restart.
-  assert.deepEqual(run(`(let ((a 1) (xs (list 2)) (i -1) (seen nil))
-    (flet ((ctk::prompt-assert (place old)
-             (declare (ignore place)) (push old seen)
-             (values (= old 2) 7)))
-      (handler-bind ((error (lambda (c)
-            (invoke-restart-interactively (find-restart 'continue c)))))
-        (values (assert (= (car xs) 7) (a (nth (incf i) xs))) a xs i seen))))`),
-    ['NIL', '1', '(7)', '0', '(2 1)']);
-  assert.deepEqual(run(`(let ((x :bad))
-    (flet ((ctk::prompt-value (place) (if (eq place 'x) 6 7)))
+  const replies = ['', '(+ 2 5)', '(1+ *base*)'], prompts: string[] = [];
+  const session = new Session().prompt(message => {
+    prompts.push(message);
+    return replies.shift();
+  });
+  const output = printer(session.world);
+  const run = (text: string) => session.evaluate(text).map(x => output.print(x));
+  assert.deepEqual(run(`(let ((a 1) (xs (list 2)) (i -1))
+    (handler-bind ((error (lambda (c)
+          (invoke-restart-interactively (find-restart 'continue c)))))
+      (values (assert (= (car xs) 7) (a (nth (incf i) xs))) a xs i)))`),
+    ['NIL', '1', '(7)', '0']);
+  assert.deepEqual(run(`(defparameter *base* 0)
+    (let ((x :bad) (*base* 5))
       (handler-bind ((type-error (lambda (c)
             (invoke-restart-interactively (find-restart 'store-value c)))))
-        (values (check-type x integer) x))))`), ['NIL', '6']);
+        (values (check-type x integer) x)))`), ['NIL', '6']);
+  assert.equal(prompts.length, 3);
+  assert.match(prompts[0], /A.*1/);
+  assert.match(prompts[1], /NTH.*2/);
+  assert.match(prompts[2], /X/);
+  session.close();
+});
+
+test('nested restart selection filters a restart associated only with the first condition', () => {
+  const run = fixture();
+  assert.deepEqual(run(`(symbol-macrolet ((first-failure (error "first")))
+    (handler-bind ((simple-error (lambda (second)
+                     (invoke-restart (find-restart 'choose second)))))
+      (handler-bind ((simple-error (lambda (first) (declare (ignore first)) (error "second"))))
+        (restart-case (restart-case first-failure (choose () :wrong))
+          (choose () :outer)))))`), [':OUTER']);
+  assert.deepEqual(run(`(restart-case (invoke-restart 'choose)
+      (choose () :test (lambda (c) (declare (ignore c)) nil) :wrong)
+      (choose () :ok))`), [':OK']);
+  assert.deepEqual(run(`(restart-case (invoke-restart (car (compute-restarts)))
+    (nil () :report "Anonymous" (values 1 2)))`), ['1', '2']);
+});
+
+test('restart reports are deferred, evaluated through the current stream and can call a lexical function', () => {
+  const run = fixture();
+  assert.deepEqual(run(`(let ((calls 0))
+    (flet ((report-it (stream) (format stream "Report ~D" (incf calls))))
+      (values (restart-case 1 (choose () :report report-it))
+              calls
+              (restart-case (format nil "~A" (find-restart 'choose))
+                (choose () :report report-it))
+              calls
+              (with-simple-restart (again "Try ~D" 3)
+                (format nil "~A" (find-restart 'again))))))`),
+    ['1', '0', '"Report 1"', '1', '"Try 3"']);
+});
+
+test('malformed recovery expansions signal a program error through a live macro invocation', () => {
+  const run = fixture();
+  for (const form of ['(handler-case)', '(handler-case 1 (:no-error ()) (:no-error ()))',
+    '(handler-bind ((condition)) nil)', '(restart-case 1 (retry () :report))',
+    '(restart-bind ((retry (lambda () 1) :unknown nil)))', '(with-condition-restarts nil)',
+    '(with-simple-restart (continue))', '(assert)', '(check-type x)']) {
+    assert.deepEqual(run("(handler-case (macroexpand '" + form + ") (program-error () :ok))"), [':OK'], form);
+  }
+});
+
+test('compiled and relocated recovery forms preserve lexical expansion and restart identity', () => {
+  const compiler = new Session();
+  const unit = compiler.compile(`
+    (defun recover-in-file (input)
+      (let ((c (make-condition 'simple-condition))
+            (other (make-condition 'simple-condition))
+            (seen nil))
+        (handler-bind ((type-error (lambda (e) (store-value 9 e))))
+          (check-type input integer))
+        (handler-bind ((simple-error (lambda (e) (incf input) (continue e))))
+          (assert (> input 9)))
+        (restart-bind ((inspect-it (lambda (x) (1+ x))))
+          (with-condition-restarts c (list (find-restart 'inspect-it))
+            (push (list (invoke-restart (find-restart 'inspect-it c) input)
+                        (find-restart 'inspect-it other)) seen)))
+        (macrolet ((first-step (x) (list 'signal x)))
+          (macrolet ((second-step (x &environment env)
+                       (macroexpand (list 'first-step x) env)))
+            (symbol-macrolet ((indirect (second-step c)))
+              (handler-bind ((simple-condition
+                               (lambda (e)
+                                 (invoke-restart (find-restart 'save e)
+                                     (find-restart 'save other)))))
+                (restart-case indirect
+                  (save (hidden)
+                    (values input seen hidden (find-restart 'save))))))))))
+    (defun suppressed ()
+      (multiple-value-bind (value c) (ignore-errors (error "catch me"))
+        (values value (typep c 'simple-error))))
+    (with-simple-restart (exit "Exit") (invoke-restart 'exit))`, 'recovery-file.lisp');
+  compiler.close();
+  const target = new Session(new World(new Heap({ stress: true, verify: true })));
+  // Shift the identities of user symbols and heap handles before relocation.
+  target.evaluate("(defparameter unrelated (list 'dummy))");
+  const output = printer(target.world);
+  assert.deepEqual(target.load(unit).map(x => output.print(x)), ['NIL', 'T']);
+  target.world.heap.collect();
+  assert.deepEqual(target.evaluate('(recover-in-file :bad)').map(x => output.print(x)), ['10', '((11 NIL))', 'NIL', 'NIL']);
+  assert.deepEqual(target.evaluate('(suppressed)').map(x => output.print(x)), ['NIL', 'T']);
+  target.close();
 });

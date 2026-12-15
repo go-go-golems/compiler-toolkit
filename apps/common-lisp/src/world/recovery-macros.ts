@@ -1,11 +1,12 @@
 import type { MacroRuntime } from './expand.ts';
+import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { PlaceContext } from './places.ts';
 import { plan, scope, bind } from './places.ts';
 import type { Syntax } from './syntax.ts';
 
 function arity(args: Word[], min: number, max = min) {
-  if (args.length < min || args.length > max) throw Error('wrong number of recovery macro arguments');
+  if (args.length < min || args.length > max) fault('wrong number of recovery macro arguments');
 }
 
 function lambda(s: Syntax, params: Word, ...body: Word[]) {
@@ -47,7 +48,7 @@ function handlerCase(s: Syntax, args: Word[]) {
       arity(parts, 2, Infinity);
       const [type, params, ...body] = parts;
       if (type === s.world.keyword('NO-ERROR')) {
-        if (normal !== undefined) throw Error('duplicate :NO-ERROR clause');
+        if (normal !== undefined) fault('duplicate :NO-ERROR clause');
         normal = lambda(s, params, ...body);
         continue;
       }
@@ -69,7 +70,7 @@ function handlerCase(s: Syntax, args: Word[]) {
  * instead supplies function names, lambda expressions or a report string. */
 function makeRestart(s: Syntax, name: Word, fn: Word | ((body: Word[]) => Word), args: Word[]) {
   const { world: w } = s;
-  if (w.heap.kind(name) !== 'symbol') throw Error('expected a restart name');
+  if (w.heap.kind(name) !== 'symbol') fault('expected a restart name');
   const clause = typeof fn === 'function';
   const options = ['REPORT', 'INTERACTIVE', 'TEST'].map(k => w.keyword(clause ? k : k + '-FUNCTION'));
   const values = [w.nil, w.nil, w.nil], bindings: Word[] = [];
@@ -84,9 +85,9 @@ function makeRestart(s: Syntax, name: Word, fn: Word | ((body: Word[]) => Word),
     const index = options.indexOf(args[i]);
     if (index < 0) {
       if (clause) break;
-      throw Error('unknown RESTART-BIND option');
+      fault('unknown RESTART-BIND option');
     }
-    if (i + 1 >= args.length) throw Error('missing restart option value');
+    if (i + 1 >= args.length) fault('missing restart option value');
     const value = args[i + 1];
     const expression = clause
       ? (index === 0 && w.heap.kind(value) === 'string' ? value : s.call('FUNCTION', value))
@@ -102,7 +103,7 @@ function associated(ctx: PlaceContext, expression: Word, group: Word) {
   const { syntax: s } = ctx, { world: w } = s;
   const seen = new Set<Word>();
   for (;;) {
-    if (seen.has(expression)) throw Error('cyclic restart expression expansion');
+    if (seen.has(expression)) fault('cyclic restart expression expansion');
     seen.add(expression);
     const expanded = ctx.expand(expression);
     if (expanded === expression) break;

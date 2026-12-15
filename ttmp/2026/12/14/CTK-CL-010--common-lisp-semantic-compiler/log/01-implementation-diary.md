@@ -83,3 +83,61 @@ Read the guide, then compare `scripts/core-contract.ts` with the CTK-CL-011 cons
 ### Technical details
 
 Word is a bigint. Lexical binding and lambda indices are numbers in separate arrays. A global SETQ can therefore carry a Word target without allocating a lexical binding.
+
+## Step 2: Resolve names and verify capture plans
+
+The implementation now produces typed, location-bearing Core expressions. I kept the closure plan outside the source resolver so a transformation can request analysis again. The underlying traversal checks lexical scope when putting together the plan.
+
+### Prompt Context
+
+**User prompt (verbatim):** See Step 1.
+
+**Assistant interpretation:** Use the toolkit stage graph and keep semantic compilation independent of storage selection.
+
+**Inferred user intent:** Establish a reusable base for later backend experiments.
+
+**Commit (design):** c30efdd — docs(cl): specify and review lexical Core and the VM interface
+
+### What I did
+
+- Added `core.ts`, `resolve.ts` and `analyze.ts` in `apps/common-lisp/src/world/`. Kept the VM's contract unchanged.
+- Implemented default visibility, dynamic declarations, mutually recursive function scope, explicit value contexts, lexical targets and tag indexing.
+- Read Gate guide chapters 1 and 8 and the feature-test playbook. Probed `npm run -s gate -- plan test --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp`.
+
+### Why
+
+In a raw materialized syntax tree, a lexical read of a variable and a dynamic read have the same symbol. The resolver consults separate variable, function, block and tag maps. Numeric binding IDs identify declarations even when names are identical. Scope checking then needs only the set of visible IDs.
+
+### What worked
+
+The planner reported tree `4074741cb0c0` with Common Lisp tests for x64 and arm64 plus x64 typecheck. The reader's `Occurrence` has the fields expected from our design. VM implementation is a parallel task. This checkpoint records the implementation for integration, without a test verdict yet.
+
+### What didn't work
+
+- `rg -n 'kind\(|integer(Value)?\(|special\b|cl\(|\.package\(' apps/common-lisp/src/world/{world,heap}.ts` reported `rg: apps/common-lisp/src/world/world.ts: No such file or directory (os error 2)` while CTK-CL-007 was still in progress.
+- `npm run -s gate -- plan test --here --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` returned `gate: unknown argument --here`. Removed execution-only options for planning.
+- The corrected plan in the sandbox returned `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed`. Repeated with approval for the planner's temporary index.
+
+### What I learned
+
+The source graph is reusable while world declarations remain fixed. A previously resolved plan cannot infer a new proclamation without rerunning resolution.
+
+### What was tricky to build
+
+Treating captured defaults like function bodies misses their narrower scope. Reserve a lambda's number before resolving parameters, then walk defaults before declaring their respective bindings. The analyzer follows the same order and refuses references to later parameter IDs.
+
+### What warrants a second pair of eyes
+
+Check that CTK-CL-011 uses `Expr.context` when deciding whether to save one or all results and matches the compiler's end-position tag index.
+
+### What should be done in the future
+
+Exercise the semantic graph, corrupt a plan to expose stale metadata and measure capture counts in sparse and dense use cases once reader and world code are ready.
+
+### Code review instructions
+
+Inspect `resolve.ts` functions `parameters`, `local` and `expression` beside `analyze.ts` functions `visit` and `walk`. The latter marks uses in an enclosing function when a child captures a grandparent binding.
+
+### Technical details
+
+Resolution extends maps when entering lexical regions. Analysis uses a stack of binding IDs with marks. Scope exit drops precisely the IDs above each mark. Result records are freshly allocated for bindings and lambdas, leaving the resolved representation independently inspectable.

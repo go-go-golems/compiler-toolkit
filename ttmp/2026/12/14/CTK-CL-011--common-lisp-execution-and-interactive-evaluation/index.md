@@ -1,7 +1,7 @@
 ---
 Title: Common Lisp execution and interactive evaluation
 Ticket: CTK-CL-011
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: "Executing Lisp bytecode with a persistent runtime"
-LastUpdated: 2026-12-14T23:19:03.357746272-05:00
-WhatFor: "Executing Lisp bytecode with a persistent runtime"
-WhenToUse: "Read before planning or changing this subsystem."
+Summary: Executing Lisp bytecode with a persistent runtime
+LastUpdated: 2026-12-15T00:00:21.269041643-05:00
+WhatFor: Executing Lisp bytecode with a persistent runtime
+WhenToUse: Read before planning or changing this subsystem.
 ---
 
 # Common Lisp execution and interactive evaluation

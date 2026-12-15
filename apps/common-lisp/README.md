@@ -1,4 +1,53 @@
-# Common Lisp source on CTK
+# Common Lisp on CTK
+
+## Interactive bytecode
+
+From the repository root, start a persistent session or send it the [counter example](examples/counter.lisp).
+
+```sh
+npm run -s repl -w apps/common-lisp
+npm run -s repl -w apps/common-lisp < apps/common-lisp/examples/counter.lisp
+```
+
+The first closure increments its captured variable to 11. Redefining MAKE-COUNTER changes
+the behavior of newly created functions. The saved closure still increments, so the last
+form returns **16** and **5** on separate lines. The REPL accepts multiple forms and
+multiline input. It keeps input and result history in `+`, `*`, `/` and their repeated
+forms. End the input stream to exit.
+
+In a Node ES module with `--conditions=ctk-source`, evaluate strings or inspect an individual form.
+
+```ts
+import { Session, bytecodeCompiler, printer, reader } from '@go-go-golems/ctk-common-lisp';
+
+const session = new Session();
+const input = reader(session.world, '(defun twice (n) (+ n n))');
+try {
+  const form = input.read()!;
+  const graph = bytecodeCompiler(session.world, form);
+  console.log(graph.stages().describe());
+  console.log(graph.get('bytecode').functions[1].instructions);
+  session.evaluate(form);
+} finally {
+  input.close();
+}
+const result = session.evaluate('(values (twice 21) (twice 1/3))');
+const output = printer(session.world);
+console.log(result.map(word => output.print(word))); // ['42', '2/3']
+console.log(session.describe());
+```
+
+A graph describes one live form and its current declarations. Inspection does not install
+definitions. Keep the reader open while using occurrences or compiler artifacts that refer
+to heap literals. The session holds the last result until its next evaluation. Use
+`session.world.retain(word)` for values needed longer. Run trusted code only.
+
+- [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
+- [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
+- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, general macro expansion, conditions, CLOS and system loading remain open.
+- The [execution ledger](../../ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-fixed-set.tsv) records 766 matches among **800 selected** original expressions, including 34 matches with specialized helpers. Another 34 were unsupported. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+
+## Closed Mid compilation
 
 Compile [a source file](examples/bindings.lisp) or an expression with `compileSource`. Run the following from a Node ES module with `--conditions=ctk-source`. The compiler uses the same Mid calling convention for both entry points.
 

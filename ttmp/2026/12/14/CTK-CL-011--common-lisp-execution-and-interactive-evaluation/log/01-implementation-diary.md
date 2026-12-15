@@ -79,3 +79,100 @@ Read the guide and run scripts/01-session.lisp, then inspect the live types in w
 ### Technical details
 
 Initial delivery command `remarquee upload bundle ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/design-doc/01-executing-lisp-bytecode-with-a-persistent-runtime.md --name "CTK-CL-011 Bytecode and interactive execution" --remote-dir "/ai/2026/12/14/Compiler-Toolkit/Common-Lisp" --toc-depth 2 --non-interactive`.
+
+## Step 2 — Implement the explicit machine and recover update ordering from the oracle
+
+`32e946c` documented the design before execution. The first application tests exercised closures, arguments and transfers. The independent replay caught bugs in the order of effects that those examples missed.
+
+### Prompt Context
+
+Implementation continues the request in Step 1.
+
+### What I did
+
+- Implemented `dd6f9ab` on the agreed instruction contract. Lowering and verification are in `528b844` and `d701422`. The execution loop owns frame, operand, binding and control stacks.
+- `6d39a3d` adds a REPL and history. `5241d02` fixes update order and adds the internal character store target. The same parser now handles leftmost keyword selection in bytecode and host procedures.
+
+### Why
+
+A pending result has to survive another call. A retained closure needs its vectors even after the source reader releases the literal objects. A variable place may change while its update amount is computed.
+
+### What worked
+
+The Node readline probe with one line returned `hello`. `npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` passed 183 per mode, followed by 198 and 201 per mode on subsequent snapshots. The `cl/vm-oracle` replay went from two wrong answers to none after the ordering change. The original baseline was 275/435. The expanded measured tree matched 473/650 while text work was in flight.
+
+### What didn't work
+
+The first `tmux new-session -d -s cl011-repl` launch hit `The automatic permission approval review did not finish before its deadline`. The retry passed. `npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites cl/vm-oracle` reported `INCF.ORDER.4` returning [1,1] instead of [2,2], and `DECF.ORDER.4` returning [-1,-1] instead of [0,0]. See the differential diary for exact paths and the initial failing ledger.
+
+### What I learned
+
+The closed compiler evaluated the delta before loading the variable. The new emitter previously evaluated the arithmetic call left to right, reading the old value first. A lexical temporary in Core makes the order explicit.
+
+### What was tricky to build
+
+A lexical exit needs activation identity. Using a binder ID alone would let a closure escape into a later invocation. Suspended transfers need an explicit root on the control stack.
+
+### What warrants a second pair of eyes
+
+Check a transfer crossing another pending transfer. Verify keyword leftmost selection with duplicate :ALLOW-OTHER-KEYS.
+
+### What should be done in the future
+
+Finish the text and predicate domain, rerun the independent oracle, then qualify the integrated branch.
+
+### Code review instructions
+
+Start with test/session.test.ts and the guide amendment. Inspect Machine.target, unwind, step and Session.evaluate.
+
+### Technical details
+
+The REPL only reprocesses an unfinished suffix. The bare session returns a borrowed packet. A root provider keeps that result alive until the next evaluation. The session owns the metadata table and drops entries for reclaimed pools.
+
+## Step 3 — Qualify the live path against the old suite and both native hosts
+
+The oracle stays a separate diagnostic job. The standard workspace gate exercises the live VM and the older closed path on both hosts.
+
+### Prompt Context
+
+Finalize the initial execution milestone requested in Step 1.
+
+### What I did
+
+Integrated primitive commits `26afd2a`, `20e6390`, `e05b664` and `fde284c`. Reviewed `f1b3587` and `00d12b9` for oracle selection. Updated the guide and added a runnable example.
+
+### Why
+
+The historical denominator was 435. New matches cannot substitute for a lost previous case.
+
+### What worked
+
+`npm run -s gate -- checkpoint --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp,test/packages/toolkit,typecheck/packages/toolkit` passed as r6834 with 213 application tests per mode per architecture, 87 toolkit tests per mode on x64 and both type checks. The 800-case guard passed with 766 matches and no disagreements. The revised PDF uploaded successfully. Vault article `3865df4` pushed to main.
+
+### What didn't work
+
+`npm run -s gate -- plan checkpoint --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp,test/packages/toolkit,typecheck/packages/toolkit` initially reported `error: unable to create temporary file: Read-only file system`. Repeated with execution outside the sandbox to allow Git temporary metadata. The 34 unsupported expressions remain classified in sources/vm-fixed-set.tsv.
+
+### What I learned
+
+A control-flow example requiring a library operation still depends on that operation. Keep compiler refusals and missing functions separate.
+
+### What was tricky to build
+
+One oracle helper was split by exact identity so that specialized definitions cannot inflate ordinary case counts.
+
+### What warrants a second pair of eyes
+
+Check the CLI history and runtime roots under repeated redefinition. Coverage excludes externally supplied reader macros and untrusted input.
+
+### What should be done in the future
+
+Prioritize macro expansion and general places. Use the adjacent RET1 experiment to check whether all local function cells are needed.
+
+### Code review instructions
+
+Inspect sources/vm-baseline.json, vm-fixed-set.tsv, vm-guard.json and cl011-checkpoint.txt. Read the four contributing diaries alongside this log.
+
+### Technical details
+
+The revised guide is `CTK-CL-011 Bytecode and interactive execution - measured edition.pdf`. Gate reported a server version difference and no failed demands. The request is a narrowed milestone, not a whole-repository verdict.

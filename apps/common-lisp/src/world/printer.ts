@@ -9,9 +9,9 @@ export function printer(world: World): Printer { return new Printer(world) }
 
 const names = new Map(Array.from(characterNames, ([name, c]) => [c, name]))
 
-function escaped(name: string): string {
+function escaped(name: string, preserve: boolean): string {
   // Be conservative with potential numbers. Extra bars are harmless under standard syntax.
-  if (/^[A-Z!$%&*+\/<=>?@^_~-][A-Z0-9!$%&*+.\/<=>?@^_~-]*$/.test(name)
+  if (!preserve && /^[A-Z!$%&*+\/<=>?@^_~-][A-Z0-9!$%&*+.\/<=>?@^_~-]*$/.test(name)
       && !/^[+-][\d.]/.test(name)) return name
   return '|' + name.replace(/[\\|]/g, c => '\\' + c) + '|'
 }
@@ -47,12 +47,17 @@ export class Printer extends Documented {
     this.doc({ summary: 'Print one Lisp object with package qualification and labels for sharing and cycles.' })
   }
 
+  private lookup?: (name: Word) => Word
+  bindings(lookup: (name: Word) => Word): this { this.lookup = lookup; return this }
+
   private symbol(word: Word) {
-    const { home, name } = this.world.symbol(word), token = escaped(name)
+    const mode = this.world.readtables.current(this.lookup).caseMode
+    const preserve = mode === 'downcase' || mode === 'invert'
+    const { home, name } = this.world.symbol(word), token = escaped(name, preserve)
     if (!home) return '#:' + token
     if (home === this.world.package('KEYWORD')) return ':' + token
-    if (this.world.current.find(name) === word) return token
-    return escaped(home.name) + (home.status(name) === 'external' ? ':' : '::') + token
+    if (this.world.currentPackage(this.lookup).find(name) === word) return token
+    return escaped(home.name, preserve) + (home.status(name) === 'external' ? ':' : '::') + token
   }
 
   private repeats(root: Word) {
@@ -176,6 +181,8 @@ export class Printer extends Documented {
           let name = kind === 'closure' ? 'FUNCTION' : kind.toUpperCase()
           if (kind === 'record' && heap.length(item) && heap.kind(heap.get(item, 0)) === 'symbol')
             name = this.world.symbol(heap.get(item, 0)).name
+          const pkg = this.world.packageObject(item)
+          if (pkg && this.world.registered(pkg)) name += ' "' + pkg.name.replace(/["\\]/g, c => '\\' + c) + '"'
           output.push('#<' + name + '>')
           break
         }

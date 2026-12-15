@@ -56,7 +56,6 @@ export function installStrings(world: World, { one, test, text }: Registration):
   test('CHARACTERP', 1, ([x]) => h.kind(x) === 'character');
   one('CHARACTER', 1, ([x]) => h.character(text(x)));
   one('STRING', 1, ([x]) => string(x) ? x : h.string(text(x)));
-  one('SYMBOL-NAME', 1, ([x]) => h.string(world.symbol(x).name));
   for (const op of ['CHAR-CODE', 'CHAR-INT']) one(op, 1, ([x]) => h.integer(BigInt(point(char(x)))));
   one('CODE-CHAR', 1, ([x]) => {
     const cp = h.integerValue(x);

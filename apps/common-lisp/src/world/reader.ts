@@ -100,6 +100,7 @@ export class Reader extends Documented {
   private depth = 0
   private quasi = 0
   private suppress = false
+  private readingFeature = false
   private padding = 0
   private readonly labels = new Map<number, Label>()
   private readonly replacements = new Map<Word, Word>()
@@ -331,7 +332,8 @@ export class Reader extends Documented {
     const separators: number[] = []
     chars.forEach((c, i) => { if (c === ':' && !escaped[i]) separators.push(i) })
     const w = this.world
-    if (!separators.length) return this.occurrence(start, fresh ? w.uninterned(token) : w.intern(token))
+    if (!separators.length) return this.occurrence(start, fresh ? w.uninterned(token)
+      : this.readingFeature ? w.keyword(token) : w.currentPackage(this.lookup).intern(token))
     const [a, b] = separators
     if (fresh || lastColon === this.pos || separators.length > 2 || (b !== undefined && b !== a + 1))
       throw Error('invalid package marker')
@@ -462,13 +464,13 @@ export class Reader extends Documented {
       this.next()
       return this.next()
     }
-    const w = this.world, pkg = w.current
+    const previous = this.readingFeature
     let enabled: boolean
     try {
-      w.current = w.package('KEYWORD')
+      this.readingFeature = true
       enabled = this.feature(this.next())
     } finally {
-      w.current = pkg
+      this.readingFeature = previous
     }
     if (enabled === positive) return this.next()
     this.suppress = true

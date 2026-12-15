@@ -1,3 +1,4 @@
+import { specialOperator } from './compiler-symbols.ts';
 import { isString, text } from './array-text.ts';
 import { typeFault } from './faults.ts';
 import type { World } from './world.ts';
@@ -18,7 +19,7 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
   one('FDEFINITION', 1, ([name]) => machine.fn(functionName(world, name)));
   test('FBOUNDP', 1, ([name]) => {
     const sym = world.symbol(functionName(world, name));
-    return sym.function.bound || sym.macro.bound;
+    return sym.function.bound || sym.macro.bound || specialOperator(world, sym.word);
   });
   one('FMAKUNBOUND', 1, ([name]) => {
     const sym = world.symbol(functionName(world, name));

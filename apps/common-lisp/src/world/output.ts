@@ -23,7 +23,7 @@ export class Output {
   constructor(world: World, machine: Machine, macros: MacroRuntime, report: (value: Word) => string | undefined) {
     this.world = world;
     this.machine = machine;
-    this.printer = printer(world);
+    this.printer = printer(world).bindings(name => machine.value(name));
     this.strings = world.cl('STRING-STREAM');
     this.report = report;
     const { heap: h, nil, t } = world;

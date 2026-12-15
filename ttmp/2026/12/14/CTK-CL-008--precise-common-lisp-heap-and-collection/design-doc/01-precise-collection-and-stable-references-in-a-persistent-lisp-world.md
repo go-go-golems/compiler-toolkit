@@ -155,9 +155,23 @@ The first string must be protected before constructing the second. In `heap.cons
 | `cons(car, cdr): Word` | Allocate a pair. |
 | `kind(w)`, `length(w)`, `get(w, i)`, `set(w, i, value)` | Inspect a word or address a zero-based field. Mutation returns the heap. Numeric objects are immutable. Raw limbs and float payloads are private. Access closure code as the tagged fixnum at index zero. |
 | `collect()`, `verify()` | Reclaim unreachable objects and return statistics, or verify structural invariants without collection. |
+| `alive(w): boolean` | Query whether this heap currently owns an allocated handle. Immediate words and collected handles return false. Unreachable objects remain allocated until collection. |
 | `describe()`, `doc(spec)`, `help(selection?)` | Read a statistics snapshot without invoking providers, attach static or contextual documentation, or request help. |
 
 Read `objects`, `usedWords` and `capacityWords` as current counts. Used space includes uncollected garbage. Read `allocations`, `collections`, `reclaimedWords` and `movedWords` as cumulative counters. In the diagram in chapter 2 a collection changes used space from seven to five words, increments reclaimed space by two and adds five moved words. Moving data when growing the arena is separate from relocation during collection.
+
+### When metadata lives outside the arena
+
+The bytecode VM can store code in a host map indexed by a Lisp vector handle. All closures sharing the code trace that vector through a capture. The map must stay outside the root providers. Including its keys would keep every compiled function alive indefinitely. After a collection, test each key with `alive` and erase entries for reclaimed vectors. A lookup that throws for an unknown handle would turn ordinary cleanup into exception handling. The direct table query has no callbacks or collection effects.
+
+```ts
+if (heap.describe().collections !== lastCollection) {
+  for (const key of code.keys()) if (!heap.alive(key)) code.delete(key)
+  lastCollection = heap.describe().collections
+}
+```
+
+Objects needed by code, including literal constants, must be reachable through the vector itself or separately published while running. An ordinary JavaScript map is invisible to the collector.
 
 ### Numeric and text constructors
 

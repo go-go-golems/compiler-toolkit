@@ -264,3 +264,29 @@ test('verification detects a stale external root and stress exposes an unprotect
   detach();
   h.verify();
 });
+
+test('a VM can prune external code only when the last closure releases its shared vector', () => {
+  const h = new Heap({ stress: true, verify: true });
+  const active = new Set<Word>();
+  h.roots(() => active);
+  const key = h.allocate('vector', [h.string('literal')]);
+  active.add(h.allocate('closure', [0n, key]));
+  active.add(h.allocate('closure', [2n, key]));
+  const before = h.describe();
+  assert.equal(h.alive(key), true);
+  assert.equal(h.alive(nil), false);
+  assert.equal(h.alive(0n), false);
+  assert.equal(h.alive(h.character('x')), false);
+  assert.equal(new Heap().alive(key), false);
+  assert.deepEqual(h.describe(), before);
+  const [first] = active;
+  active.delete(first);
+  h.collect();
+  assert.equal(h.alive(first), false);
+  assert.equal(h.alive(key), true);
+  assert.equal(h.text(h.get(key, 0)), 'literal');
+  active.clear();
+  assert.equal(h.alive(key), true);
+  h.collect();
+  assert.equal(h.alive(key), false);
+});

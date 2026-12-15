@@ -256,3 +256,58 @@ A fully enumerated graph test checks the collector against a fixed-length transi
 ### Technical details
 
 - The narrowed gate used x64 only. The gate omitted arm64 and unrelated toolkit changes on this shared working tree.
+
+## Step 5: Let the VM retire external metadata without retaining its key
+
+The VM needs a way to recognize when its last closure has released the vector containing the code's constants. The existing lookup reports unknown handles as errors. Added `alive` to query table membership without side effects. A host map can now discard entries after a collection without exposing private table storage.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Incorporate the new VM ownership constraint while keeping the heap independent of specific compiler objects.
+
+**Inferred user intent** — Validate runtime composability under real consumer requirements.
+
+**Previous commit** — `f51e274` — “test(common-lisp): exhaust three-vertex heaps and compare collection schedules”.
+
+### What I did
+
+- Revised the design with the VM use case and added a method and test. Two closures refer to one vector containing a literal. The test removes each closure root in turn.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` via tmux.
+
+### Why
+
+- Registering the host code map as a permanent root would leak every vector key. An allocated handle query lets the VM clean its own map.
+
+### What worked
+
+- Local `r1` on `be590646c7d5ec2f` passed 21 requested x64 items, 158 tests in each mode and application typechecking. All 14 heap tests passed in job `f6414a-j2`, with file durations 765.729895 ms and 1821.179559 ms. See `sources/metadata.txt`.
+
+### What didn't work
+
+- No failures in this step.
+
+### What I learned
+
+- A passive membership check distinguishes allocated handles from immediates and stale handles without independently tracing the graph.
+
+### What was tricky to build
+
+- The name `alive` refers to allocation membership. Garbage present before collection still returns true. The test checks both sides of this boundary explicitly.
+
+### What warrants a second pair of eyes
+
+- Active VM frames must independently publish their code vectors. An inactive host map alone cannot keep constants live.
+
+### What should be done in the future
+
+- Reproduce the same ownership transition through full VM execution in its integration ticket.
+
+### Code review instructions
+
+- Compare the metadata subsection in the guide with the final heap test and the `alive` table query.
+
+### Technical details
+
+- The query performs one map membership operation, never invokes providers, and never causes collection.

@@ -95,6 +95,9 @@ export class Heap extends Documented<HeapStats> {
     }
   }
 
+  /** Membership only. Unreachable objects remain allocated until the next collection. */
+  alive(w: Word): boolean { return this.table.has(w); }
+
   private entry(w: Word, kind?: Kind): Entry {
     const entry = this.table.get(w);
     if (!entry) throw Error('unknown heap handle');

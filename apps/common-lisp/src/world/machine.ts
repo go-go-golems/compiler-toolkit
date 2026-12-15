@@ -2,6 +2,7 @@ import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import type { Binding, Context } from './core.ts';
 import type { Word } from './heap.ts';
 import { eql, list, primitives, unpack } from './primitives.ts';
+import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
 
 type Packet = Word[];
@@ -79,7 +80,8 @@ export class Machine {
     const { heap, nil, t } = world;
     const install = (name: string, procedure: Primitive) => {
       const id = -this.host.push(procedure);
-      world.symbol(world.cl(name)).function.set(heap.allocate('closure', [heap.integer(BigInt(id))]));
+      const symbol = name === 'SET-CHAR' ? world.package('CTK').intern(name) : world.cl(name);
+      world.symbol(symbol).function.set(heap.allocate('closure', [heap.integer(BigInt(id))]));
     };
     for (const [name, procedure] of primitives(world)) install(name, procedure);
     install('FUNCALL', ([fn, ...args]) => {
@@ -136,16 +138,9 @@ export class Machine {
     for (const id of code.required) supplied.set(id, actual[i++]);
     for (const id of code.optional) if (i < actual.length) supplied.set(id, actual[i++]);
     if (code.keys) {
-      if ((actual.length - i) % 2) throw Error('odd number of keyword arguments');
-      const pairs = new Map<Word, Word>();
-      for (; i < actual.length; i += 2) if (!pairs.has(actual[i])) pairs.set(actual[i], actual[i + 1]);
-      const allow = this.world.keyword('ALLOW-OTHER-KEYS');
-      const permit = code.allowOtherKeys || (pairs.get(allow) ?? this.world.nil) !== this.world.nil;
+      const pairs = parseKeywords(this.world, actual, i, code.keys.map(k => k.keyword), code.allowOtherKeys);
       for (const { keyword, id } of code.keys) {
         if (pairs.has(keyword)) supplied.set(id, pairs.get(keyword)!);
-      }
-      if (!permit) for (const key of pairs.keys()) {
-        if (key !== allow && !code.keys.some(k => k.keyword === key)) throw Error('unknown keyword argument');
       }
     } else if (code.rest === undefined && i < actual.length) throw Error('too many arguments');
     if (code.rest !== undefined) {

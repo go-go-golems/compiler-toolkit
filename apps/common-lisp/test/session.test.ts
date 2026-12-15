@@ -182,3 +182,12 @@ test('a top-level form can change how the next form is read', () => {
   s.world.readtable.macro('!', () => s.world.symbol(x).value.get());
   assert.deepEqual(run('(defparameter x 7) (+ ! 1)'), ['8']);
 });
+
+test('variable updates evaluate side effects before fetching the stored value', () => {
+  const { run } = fixture();
+  assert.deepEqual(run('(let ((x 0)) (values (incf x (setq x 1)) x))'), ['2', '2']);
+  assert.deepEqual(run('(let ((x 0)) (values (decf x (setq x 1)) x))'), ['0', '0']);
+  assert.deepEqual(run("(let ((x nil)) (push (progn (setq x (list 2)) 1) x) (values (pop x) x))"),
+    ['1', '(2)']);
+  assert.deepEqual(run('(let ((x nil)) (values (pop x) x))'), ['NIL', 'NIL']);
+});

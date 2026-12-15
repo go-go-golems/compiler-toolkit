@@ -291,6 +291,11 @@ function resolve(world: World, syntax: Form): CoreProgram {
     const all = (x: Form) => expression(x, s, 'all');
     const builtin = (name: string): Expr => ({ ...at(f, 'one'), tag: 'function', name: world.cl(name) });
     const check = (min: number, max = min) => arity(f, args, min, max);
+    function temporary(init: Expr, body: (read: Expr) => Expr): Expr {
+      const id = bind(s, nil, 'lexical');
+      return { ...base, tag: 'let', sequential: false, recursive: false, bindings: [{ id, init }],
+        body: body({ ...at(f, 'one'), tag: 'read', id }) };
+    }
     function assign(x: Form, value: Expr, demand: Context): Expr {
       const name = variable(x);
       return { ...at(x, demand), tag: 'set', target: s.vars.get(name) ?? name, value };
@@ -329,15 +334,37 @@ function resolve(world: World, syntax: Form): CoreProgram {
         if (!args.length) return literal(f, context);
         const forms: Expr[] = [];
         for (let i = 0; i < args.length; i += 2) {
-          forms.push(assign(args[i], one(args[i + 1]), i + 2 === args.length ? context : 'discard'));
+          const demand = i + 2 === args.length ? context : 'discard';
+          const place = args[i];
+          if (op === 'SETF' && heap.kind(place.value) === 'pair') {
+            const [accessor, ...indices] = list(place);
+            const name = standard(accessor);
+            if (name !== 'CHAR' && name !== 'SCHAR') fail(place, 'unsupported place');
+            arity(place, indices, 2);
+            const fn: Expr = { ...at(place, 'one'), tag: 'function', name: readerSyntax.intern('SET-CHAR') };
+            forms.push({ ...at(place, demand), tag: 'call', fn, args: [...indices, args[i + 1]].map(one) });
+          } else forms.push(assign(place, one(args[i + 1]), demand));
         }
         return forms.length === 1 ? forms[0] : { ...base, tag: 'seq', forms };
       }
       case 'INCF': case 'DECF': {
         check(1, 2);
         const delta = args[1] ? one(args[1]) : literal(f, 'one', heap.integer(1n));
-        return assign(args[0], { ...at(f, 'one'), tag: 'call',
-          fn: builtin(op === 'INCF' ? '+' : '-'), args: [read(args[0], s, 'one'), delta] }, context);
+        // A delta can itself update the place. Read the variable only after it runs.
+        const update = (value: Expr) => assign(args[0], { ...at(f, 'one'), tag: 'call',
+          fn: builtin(op === 'INCF' ? '+' : '-'), args: [read(args[0], s, 'one'), value] }, context);
+        return delta.tag === 'literal' ? update(delta) : temporary(delta, update);
+      }
+      case 'PUSH':
+        check(2);
+        return assign(args[1], { ...at(f, 'one'), tag: 'call', fn: builtin('CONS'),
+          args: [one(args[0]), read(args[1], s, 'one')] }, context);
+      case 'POP': {
+        check(1);
+        return temporary(read(args[0], s, 'one'), saved => ({ ...base, tag: 'seq', forms: [
+          assign(args[0], { ...at(f, 'one'), tag: 'call', fn: builtin('CDR'), args: [saved] }, 'discard'),
+          { ...base, tag: 'call', fn: builtin('CAR'), args: [saved] },
+        ] }));
       }
       case 'FUNCTION': check(1); return fn(args[0], s, context);
       case 'LAMBDA': return fn(f, s, context);

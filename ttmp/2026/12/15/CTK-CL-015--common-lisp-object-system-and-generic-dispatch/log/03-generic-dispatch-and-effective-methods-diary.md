@@ -187,3 +187,57 @@ Read `method-groups.ts`, `method-effective.ts`, `method-combinations.ts`, then `
 ### Technical details
 
 All three focused runs used `npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/methods` in tmux. The script calls one source through SBCL and a new Session and asserts exact output equality.
+
+## Step 4. Compare the omitted long-combination file independently
+
+The pinned test archive's `objects/load.lsp` does not load `objects/define-method-combination-long-form.lsp`. The file is valuable for exercising combinations. Its 28 tests are supplementary evidence and do not change the official registry.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Confirm that long combinations work across an upstream test suite including named groups and argument expressions.
+
+**Inferred user intent** Preserve genuine results with the input programs, setup and counts clearly distinguished.
+
+**Commits** Step 3 landed in `390b289`.
+
+### What I did
+
+Reviewed the pinned source for I/O and other host operations. Read all ten definition blocks and the 28 literal test registrations, in order. Added a Gate entry for just this file. Reused `registry` for SHA-256 verification and isolated extraction, and the object ticket's `prepare` and `compare` functions to run upstream RT. Kept the supplemental packets in a separate trailing field in the driver output. The JS side proves the 28 identifiers are distinct and absent from the official entries.
+
+### Why
+
+This file closes a known gap in the regular object replay. Adding a new set of registered identities to release history would silently change its denominator.
+
+### What worked
+
+`d946b5-j2` on tree `92302dc7a9dc02bc` registered 28 tests and agreed on all 28 with SBCL and RT. The archived expected packet, SBCL result, VM expected values, VM result, and the RT comparison for each case agree. No setup failures remained.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/method-long` in tmux, `9a110b-j2`, returned 27 matches. `DEFINE-METHOD-COMBINATION-LONG.06.3` failed with `<string>:182: <eval>:0: unbound function SIGNALS-ERROR-ALWAYS`. I reviewed `auxiliary/ansi-aux.lsp` lines 340–343 and added exactly that definition through the existing section loader. Both requested safety settings then reached the intended missing-required-group error.
+
+### What I learned
+
+No custom expected-answer logic is needed. The standard fixture works for supplementary tests as soon as they get their own RT session and accurate prerequisite definitions.
+
+### What was tricky to build
+
+The pinned registry reader intentionally checks a fixed row count. The driver preserves the original rows and appends observations in one extension field, as the object suite does for supplementary metadata. Independent test registration starts after a saved RT tail.
+
+### What warrants a second pair of eyes
+
+Review the driver tail capture and `previous.has(id)` exclusion together. Confirm the archive revision and verify the helper line range on any archive change.
+
+### What should be done in the future
+
+Keep these cases independent until upstream includes the file in the normal load sequence.
+
+### Code review instructions
+
+Read `scripts/21-reference.lisp`, `scripts/21-long.mjs`, `scripts/32-vm.mjs` and `sources/20-{long,extra}.txt`. The recorded runs preceded splitting the suite to its own Gate file so a standard local method run can omit archive fetching.
+
+### Technical details
+
+Link the coverage ticket's `74-inventory.ts` and this ticket's `42-long.ts` together for the supplementary run. The normal focused run needs only `42-methods.ts`. The shared driver timeout matches the Gate command, and each reference observation uses the CL-004 per-case limit.

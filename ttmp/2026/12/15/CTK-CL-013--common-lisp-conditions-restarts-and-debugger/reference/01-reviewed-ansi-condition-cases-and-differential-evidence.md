@@ -171,7 +171,7 @@ The test supplies an existing condition and additional arguments.
  type-error)
 ```
 
-The first complete replay produced `["NIL","NIL"]`. The first NIL came from the helper's ordinary-completion branch. The second came from the ordinary WARN return. The runtime accepted additional arguments when it already had a complete condition object. The coordinator fixed [condition construction](../../../../../../apps/common-lisp/src/world/conditions.ts) in 764d206. The additional arguments now become the datum of a TYPE-ERROR with NULL as the expected type for this case. CERROR has separate use for continuation arguments. The same test now returns `["T"]`.
+The first complete replay produced `["NIL","NIL"]`. The first NIL came from the helper's ordinary-completion branch. The second came from the ordinary WARN return. The runtime accepted additional arguments when it already had a complete condition object. The coordinator fixed [condition construction](../../../../../../apps/common-lisp/src/world/conditions.ts) in the worktree following `764d206`, measured on tree `15d9405c5f107f26`. The additional arguments now become the datum of a TYPE-ERROR with NULL as the expected type for this case. CERROR has separate use for continuation arguments. The same test now returns `["T"]`.
 
 Other entries demonstrate why comparing the first value alone would be insufficient. RESTART-BIND.3 returns six symbols. CONDITION-20-SLOTS.2 returns `["T","X","11","0","11"]` and checks which defaults actually ran. INVOKE-DEBUGGER.1 returns GOOD when the hook observes its own dynamic binding and the condition identity correctly.
 

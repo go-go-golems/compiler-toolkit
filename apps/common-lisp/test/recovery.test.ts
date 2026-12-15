@@ -66,6 +66,9 @@ test('a declining warning handler permits output, MUFFLE-WARNING exits through c
     (with-output-to-string (s)
       (let ((*error-output* s)) (warn "captured ~A" 3)))`), ['"WARNING: captured 3\n"']);
   assert.equal(output.length, 1);
+  assert.deepEqual(run(`(handler-case (warn (make-condition 'simple-warning) :format-control "unused")
+    (type-error (c) (type-error-datum c)))`), ['(:FORMAT-CONTROL "unused")']);
+  assert.equal(output.length, 1);
   assert.deepEqual(run(`
     (catch 'supersede
       (handler-bind ((warning (lambda (c)

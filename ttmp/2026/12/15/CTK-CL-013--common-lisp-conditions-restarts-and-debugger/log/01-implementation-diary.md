@@ -194,3 +194,57 @@ Read `test/recovery.test.ts` alongside `conditions.ts`, `restarts.ts`, `debugger
 ### Technical details
 
 `*HANDLERS*`, `*RESTARTS*` and `*ASSOCIATIONS*` live in CTK. Handler groups preserve source order. A condition query tests identity in the association set. String streams store a reverse list of chunks traced by the heap. Debugger-owned word roots expire when its callback leaves.
+
+## Step 4 — Exercise the terminal, repeated recovery and the upstream observations
+
+`764d206` integrated the handler and debugger API. I connected the CLI to that service, verified it with both a script and a pseudo-terminal, and measured retention across repeated operations. The new recovery corpus exposed one behavior missing in that commit.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Implemented a buffered synchronous reader, source and lexical frame display, live evaluation, action invocation, interactive arguments and abort. One reader owns stdin across nested submissions. Redirected input uses batch mode unless explicitly requested.
+- Extended `scripts/02-probe.mjs` with the original SBCL example, CLI transcripts and five allocation experiments. Saved stdout without terminal carriage returns or trailing spaces in `sources/terminal-and-retention.txt`.
+- Corrected how an already constructed condition handles extra arguments and added a regression. Recorded that correction after the implementation commit in the comparison report.
+
+### Why
+
+A handler can choose a restart only within its dynamic extent. Returning to an asynchronous line loop before selecting the restart would make the action stale. Reading bytes into a reusable buffer also keeps two consecutive commands separate when the device sends them together.
+
+### What worked
+
+`npm run -s gate -- link ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts && npm run -s gate -- test --here --base c94d12a --no-supersede --suites cl/recovery; npm run -s gate -- unlink 86-conditions.local.ts` passed tree `556292a415e2fa61`. SBCL and CTK returned the same two values and the same three ordered events. The terminal probe observed a real tty using `node:tty`. The application displayed two frames, an argument 4 and local 5. It evaluated a dynamic value of 12 before cleanup and returned 16 and 1 afterwards. CHECK-TYPE accepted an interactive expression evaluating to 42. The batch client consumed the next form after cleanup and exited 1. The PTY case continued a BREAK and evaluated the next expression to 15.
+
+The independent Gate run on `15d9405c5f107f26` confirmed 866 new matches and 800 prior ones. A join of the ID columns in the two TSVs found zero overlap. See `log/03-ansi-recovery-validation-diary.md` for the reference and replay commands.
+
+### What didn't work
+
+The first complete VM replay returned `["NIL","NIL"]` on WARN.14 instead of `["T"]`. The existing condition path now checks its argument list and signals TYPE-ERROR for the extra arguments. CERROR retains its continuation report arguments. This is a checked implementation behavior in the selected corpus.
+
+With the same `cl/recovery` command in `sources/cl013-tty.txt`, the probe failed with `AssertionError [ERR_ASSERTION]: The input did not match the regular expression /tty: true/.` The actual terminal printed the boolean with ANSI color escapes. Formatting one string before printing removed those escapes. No change was needed in the recovery algorithm.
+
+### What I learned
+
+The returning restart workload allocated 1,577 objects per 393 invocations including submission setup. The nonlocal recovery workload allocated 5,521 for 394 invocations. Both retained exactly their initial live objects, heap words, one code pool and 385 permanent host procedures after each collection. The count measures Lisp objects and two machine tables. It does not cover the host symbol map.
+
+### What was tricky to build
+
+A command such as `:invoke 0 *x* (length "a  b")` must preserve both spaces inside the literal. I slice the original command after parsing its prefix. A nonlocal transfer through the debugger leaves the command loop. The loop reports ordinary input errors and allows correction.
+
+### What warrants a second pair of eyes
+
+Confirm that explicit `:abort` returns through a single cleanup. Compare the full corpus labels with the declaration data used in the specialized SIGNALS-ERROR helper. The named condition and datum checks matter to the result.
+
+### What should be done in the future
+
+Complete the broad checkpoint with the Workbench dependency set. Next measure generated symbol retention over repeated compilation in RET3.
+
+### Code review instructions
+
+Start in `apps/common-lisp/src/repl.ts` and `scripts/02-probe.mjs`. Compare the nonlocal action and the returning action. Inspect the raw measurements in `sources/terminal-and-retention.txt`.
+
+### Technical details
+
+Each allocation round uses one invocation per initially live Lisp object. A per-call leak of one object would thus double that count. The second round repeats the same calls on the same session. The probe compares both rounds and verifies the VM result, handler count and cleanup count.

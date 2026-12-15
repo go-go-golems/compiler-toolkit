@@ -99,6 +99,20 @@ try {
 - [Output](src/world/output.ts) supports string streams and the basic FORMAT controls used by reports. `Printer.print(word)` requires readable syntax. Select `'escape'` for debugging values including functions and records, or `'aesthetic'` for unquoted text. Neither printer mode calls user code. Lisp `PRINC` can call a custom report.
 - This implementation is synchronous. The [debugger](src/world/debugger.ts) inspects bytecode frames. See the [recovery tests](test/recovery.test.ts) for exact results, hook behavior, forced collection and cleanup.
 
+With a terminal attached, an unhandled error displays the condition and available
+restarts. Use `:stack`, `:locals 0` and `:eval FORM` to inspect a stop. Use
+`:invoke 0 (+ 1 2)` to supply an argument to restart 0, `:interactive 0`
+to run its argument function or `:abort` to abandon the submission. A redirected
+input stream defaults to batch evaluation. Use `npm run -s repl -w apps/common-lisp -- --interactive`
+to exercise the command protocol from a script.
+
+The [reviewed recovery set](../../ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/reference/01-reviewed-ansi-condition-cases-and-differential-evidence.md)
+adds **866** original expressions to the original 800. The sets share no identities.
+The [terminal and storage probe](../../ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/scripts/02-probe.mjs)
+measures allocations separately from retained words. Both sets cover selected
+behaviors in the bytecode engine. Full conformance and the native backend require
+additional evidence.
+
 ## Macros and in-memory file compilation
 
 Use a live session when the source can run macro functions. `Session.compile`

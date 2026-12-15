@@ -84,6 +84,8 @@ export class Conditions {
     switch (w.heap.kind(datum)) {
       case 'record':
         if (!w.types.matches(datum, w.cl('CONDITION'))) typeFault(w, datum, 'CONDITION', 'expected a condition');
+        if (args.length && op !== 'CERROR')
+          typeFault(w, list(w.heap, args), 'NULL', 'additional arguments to an existing condition');
         return datum;
       case 'string': case 'closure':
         return this.simple(op === 'SIGNAL' ? 'SIMPLE-CONDITION' : op === 'WARN' ? 'SIMPLE-WARNING' : 'SIMPLE-ERROR', datum, args);

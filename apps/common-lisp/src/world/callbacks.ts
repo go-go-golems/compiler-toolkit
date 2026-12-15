@@ -1,3 +1,4 @@
+import { integer } from './bounds.ts';
 import { specialOperator } from './compiler-symbols.ts';
 import { isString, text } from './array-text.ts';
 import { typeFault } from './faults.ts';
@@ -30,6 +31,7 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
   for (const op of ['FDEFINITION', 'SYMBOL-FUNCTION']) {
     machine.install(world.setter(world.cl(op)), ([fn, name]) => {
       const sym = world.symbol(op === 'FDEFINITION' ? functionName(world, name) : name);
+      if (heap.kind(fn) !== 'closure') typeFault(world, fn, 'FUNCTION', 'expected a function definition');
       sym.macro.clear();
       sym.function.set(fn);
       return [fn];
@@ -48,8 +50,13 @@ export function installCalls(world: World, machine: Machine, { one, test }: Regi
   one('GENSYM', [0, 1], ([arg]) => {
     const prefix = arg !== undefined && isString(heap, arg) ? text(heap, arg) : undefined;
     const increment = arg === undefined || prefix !== undefined;
-    const n = heap.integerValue(increment ? machine.value(counter) : arg);
-    if (n < 0n) throw Error('expected a nonnegative gensym counter');
+    const value = increment ? machine.value(counter) : arg;
+    if (!integer(heap.kind(value)) || heap.integerValue(value) < 0n) {
+      const natural = world.cl('UNSIGNED-BYTE');
+      const type = increment ? natural : list(heap, [world.cl('OR'), world.cl('STRING'), natural]);
+      typeFault(world, value, type, 'expected a nonnegative gensym counter or string prefix');
+    }
+    const n = heap.integerValue(value);
     if (increment) machine.assign(counter, heap.integer(n + 1n));
     return world.uninterned((prefix ?? 'G') + n);
   });

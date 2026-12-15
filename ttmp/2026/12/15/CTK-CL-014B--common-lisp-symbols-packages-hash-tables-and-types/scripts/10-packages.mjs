@@ -89,3 +89,5 @@ for (const mode of ['interactive', 'compiled']) {
     console.log(JSON.stringify({mode, packets}));
   } finally { session.close(); }
 }
+
+await import('../../../../../../apps/common-lisp/test/packages.test.ts');

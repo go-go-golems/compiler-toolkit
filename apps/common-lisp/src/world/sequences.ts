@@ -58,8 +58,13 @@ function range(w: World, seq: Sequence, first: Word = 0n, last: Word = w.nil) {
 }
 
 function options(w: World, args: Word[], offset: number, ...names: string[]) {
-  const pairs = parseKeywords(w, args, offset, names.map(name => w.keyword(name)));
-  return (name: string) => pairs.get(w.keyword(name));
+  const pkg = w.package('KEYWORD');
+  const known = names.map(name => pkg.find(name)).filter(key => key !== undefined);
+  const pairs = parseKeywords(w, args, offset, known);
+  return (name: string) => {
+    const key = pkg.find(name);
+    return key === undefined ? undefined : pairs.get(key);
+  };
 }
 
 /** Produce and publish one element at a time. Only the head of the private

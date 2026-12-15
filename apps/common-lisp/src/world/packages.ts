@@ -63,9 +63,9 @@ export function installPackages(w: World, machine: Machine | undefined, r: Regis
   one('PACKAGE-USED-BY-LIST', 1, ([x]) => list(h, required(x).usedBy().map(word)));
   one('PACKAGE-SHADOWING-SYMBOLS', 1, ([x]) => list(h, required(x).shadowingSymbols()));
   one('LIST-ALL-PACKAGES', 0, () => list(h, w.packages().map(word)));
-  if (machine) one('CTK:DEFINE-PACKAGE', [1], args => definePackage(w, args, required));
+  if (machine) one('CTK:DEFINE-PACKAGE', [1], args => definePackage(w, args, { required, mutable, problem, conflict }));
+  const nick = w.keyword('NICKNAMES'), use = w.keyword('USE');
   one('MAKE-PACKAGE', [1], args => {
-    const nick = w.keyword('NICKNAMES'), use = w.keyword('USE');
     const opts = parseKeywords(w, args, 1, [nick, use]);
     const aliases = unpack(w, opts.get(nick) ?? nil).map(x => spelling(w, x));
     const uses = opts.has(use) ? unpack(w, opts.get(use)!).map(required) : [w.package('CL')];
@@ -74,8 +74,14 @@ export function installPackages(w: World, machine: Machine | undefined, r: Regis
       problem(word(existing), 'Return the existing package.');
       return word(existing);
     }
-    const p = w.makePackage(name, ...aliases);
-    try { return word(p.useAll(uses)); }
+    const free = aliases.filter(alias => {
+      const owner = w.findPackage(alias);
+      if (!owner) return true;
+      problem(word(owner), 'Omit the nickname ' + alias.replace(/~/g, '~~') + '.');
+      return false;
+    });
+    const p = w.makePackage(name, ...free);
+    try { return word(p.useAll(uses, conflict(false))); }
     catch (error) { w.deletePackage(p); throw error; }
   });
   one('RENAME-PACKAGE', [2, 3], ([x, name, nick = nil]) =>
@@ -127,13 +133,15 @@ export function installPackages(w: World, machine: Machine | undefined, r: Regis
   }
 
   if (machine) {
+    const external = w.cl('DO-EXTERNAL-SYMBOLS'), all = w.cl('DO-ALL-SYMBOLS');
+    const statuses = { internal: w.keyword('INTERNAL'), external: w.keyword('EXTERNAL'), inherited: w.keyword('INHERITED') };
     // Snapshot identities as traced words. Mutation during a callback may
     // remove the very last package entry holding the current symbol.
     one('CTK:PACKAGE-SYMBOLS', 2, ([packages, mode]) => {
       const items: Word[] = [];
       for (const p of unpack(w, packages).map(required)) for (const [symbol, status] of p.accessible()) {
-        if (mode === w.keyword('DO-EXTERNAL-SYMBOLS') && status !== 'external') continue;
-        if (mode === w.keyword('DO-ALL-SYMBOLS') && status === 'inherited') continue;
+        if (mode === external && status !== 'external') continue;
+        if (mode === all && status === 'inherited') continue;
         items.push(symbol);
       }
       return list(h, items);
@@ -143,7 +151,7 @@ export function installPackages(w: World, machine: Machine | undefined, r: Regis
       for (const p of many(packages).map(required)) {
         const owner = word(p);
         for (const [symbol, status] of p.accessible()) {
-          const key = w.keyword(status.toUpperCase());
+          const key = statuses[status];
           if (kinds.includes(key)) data.push(symbol, key, owner);
         }
       }

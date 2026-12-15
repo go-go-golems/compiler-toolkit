@@ -9,8 +9,9 @@ export function parseKeywords(world: World, args: Word[], offset: number, known:
   for (let i = offset; i < args.length; i += 2) {
     if (!pairs.has(args[i])) pairs.set(args[i], args[i + 1]);
   }
-  const allow = world.keyword('ALLOW-OTHER-KEYS');
-  if (!open && (pairs.get(allow) ?? world.nil) === world.nil) {
+  // Parsing an option list must not add names to the package being iterated.
+  const allow = world.package('KEYWORD').find('ALLOW-OTHER-KEYS');
+  if (!open && (allow === undefined || (pairs.get(allow) ?? world.nil) === world.nil)) {
     for (const key of pairs.keys()) {
       if (key !== allow && !known.includes(key)) fault('unknown keyword argument');
     }

@@ -94,3 +94,72 @@ Read [world.ts](../../../../../../apps/common-lisp/src/world/world.ts) from `Lis
 ### Technical details
 
 The configuration is linked with `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/64-packages.ts` and removed with `npm run -s gate -- unlink 64-packages.local.ts` at each run. The comparison is local, x64, and single mode. It supplements the coordinator's full Gate requests. No laptop timing was taken.
+
+## Step 2 — Test every ordering of visibility changes, then inspect the observer
+
+**Commit** `d01684d` records the first working graph, VM procedures, macros, syntax lookup and reference probes. This step adds regression tests, compares the graph to a small visibility model, and fixes an observable side effect in the argument parser.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** The package implementation needs proof beyond the first examples, including events the ordinary compiler rarely emits and conflicts that cross several package boundaries.
+
+**Inferred user intent** Exercise realistic workflows against the shared compiler. Trace discrepancies to their actual cause even when that means repairing another part of the runtime.
+
+### What I did
+
+- Added [packages.test.ts](../../../../../../apps/common-lisp/test/packages.test.ts) to the normal app tests and the focused Gate script. Checked a deleted handle through collection, retained imports and a second package reusing the spelling. Used stress collection for uninterned definitions, property lists and continuable conflicts.
+- Checked interactive persistence, restoration after failed compilation and failed load, runtime printer lookup, feature expressions and escaped names. Loaded a separate compiler's units containing a reexport and a shadowing import into a fresh world.
+- Created a single-name model with two source packages and one consumer. There are four operations, use and export per source. Permuting all four gives 24 orders. Shared versus distinct identity and local shadow versus no shadow give 96 traces. Each prefix checks both lookup and enumeration, or the predicted conflict.
+- Routed duplicate nicknames, missing import names and conflicting imports through the existing condition system. Checked correctable operations against [MAKE-PACKAGE](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_pkg.htm), [DEFPACKAGE](https://www.lispworks.com/documentation/HyperSpec/Body/m_defpkg.htm) and [IMPORT](https://www.lispworks.com/documentation/HyperSpec/Body/f_import.htm). The tests exercise both nonlocal exits and CONTINUE. Tightened [GENSYM](https://www.lispworks.com/documentation/HyperSpec/Body/f_gensym.htm) operand and counter checks to report a typed datum through Lisp.
+- Separated the private enumeration control tag from the public symbol status. Traversal uses a quoted CL macro name. WITH-PACKAGE-ITERATOR uses the shared local macro helper and returns the required keyword status.
+- Compared raw and sorted traversals of KEYWORD. Checked that sorting, duplicate removal and counting did not intern any additional names while parsing options.
+
+### Why
+
+The graph can change in either order. A late export can conflict just as an early export followed by a new use can. Checking only the final visible symbols would miss conflicts raised too early and partially published names. Similarly, the set of keywords is itself observable. Comparing reported cardinalities alone can conceal mutations introduced during observation.
+
+### What worked
+
+The focused command was `npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/packages,typecheck/apps/common-lisp`, run through tmux with Step 1's link commands. Each tree passed at its own coverage level.
+
+| Tree | Job | Added evidence |
+| --- | --- | --- |
+| `39b5e96167b0c18b` | `1a818a-j3` | Eight package tests, ten SBCL packets in each VM scenario |
+| `03a3261fbb526314` | `c22d7b-j3` | Eleven tests including additional continuable errors and gensym type evidence |
+| `b7c2d5f301dce433` | `49d1a8-j3` | Twelve tests including all 96 model traces |
+| `ff996351b27c6cfd` | `50517f-j3` | Thirteen tests including direct iteration without sorting |
+
+### What didn't work
+
+- The coordinator's initial chapter replay `d7eb39-j2` reported `unknown heap handle` for GENSYM.ERROR.8 and .12 and `expected a nonnegative gensym counter` for .10 and .11. I checked the kind and sign before extraction. In `891592-j2` all 1,112 reviewed symbol cases matched.
+- That latter job matched 290 of 303 package cases. Twelve involved missing helpers or language features under development by the coordinator. DO-EXTERNAL-SYMBOLS.5 expected `["T"]` and got `["NIL"]`. Direct iteration passed, so I reproduced the helper's sorting operation and compared the full package before and after each pass.
+- `npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/packages` on tree `f1d3071c154c85f6`, job `334eab-j2`, failed with `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:` and `+   'ALLOW-OTHER-KEYS'`. The same command on `474b91b0d93568c7`, job `b164fd-j2`, after the first fix and extension to duplicate removal, failed with the same assertion and `+   'FROM-END'`.
+- Shell inspection once reported `zsh:1: no matches found: apps/common-lisp/src/world/macro*.ts`, and `rg: lists.ts: No such file or directory (os error 2)`. I used the actual modules `expand.ts` and `list.ts`. Truncated listings piped through `head` occasionally reported `cut: write error: Broken pipe` or `ls: write error: Broken pipe` after the requested lines.
+
+### What I learned
+
+The helper defines both traversal functions before calling either. Moving private tags out of KEYWORD removes one source of mutation but does not explain this failure. SORT invoked ordinary keyword parsing after the first traversal. Resolving its optional ALLOW-OTHER-KEYS marker by interning changed the package before the second traversal. The sequence helper repeated this for every permitted option, even absent ones.
+
+### What was tricky to build
+
+Recovering a late export must leave a shadow in the package that would inherit the name. Recovering a conflicting import keeps the requested symbol. Both cases are handled by the same graph operation after the handler has selected CONTINUE. The holder of the old symbol may survive after its home entry vanishes, and liveness must follow that path.
+
+### What warrants a second pair of eyes
+
+The model uses one disputed spelling and two source packages. Its 96 traces cover all orderings of those four events only. The broader tests cover nicknames, multiple names and deletion separately. General symbol enumeration snapshots eligible identities, so the snapshot costs space proportional to the number of entries visited.
+
+### What should be done in the future
+
+The roadmap's later LOOP work can recover excluded iterator helper tests. Full generic DOCUMENTATION on classes and methods needs the CLOS layer. This ticket covers package and symbol cells.
+
+### Code review instructions
+
+Start with the last two tests for visibility and sorted iteration. Follow `LispPackage.checkIncoming`, `parseKeywords` and the sequence `options` helper. Then inspect the focused script's ten forms for the boundaries of the independent SBCL evidence.
+
+### Technical details
+
+The new lookup uses the world's canonical KEYWORD package. An accepted keyword that has never been interned cannot appear as the identical key in a supplied argument list. The regression also passes explicit FROM-END and ALLOW-OTHER-KEYS to establish that looking up existing symbols preserves ordinary argument semantics.
+
+The corrected comparison on tree `31613572533da1aa` passed typecheck (`536405-j2`) and all thirteen package tests plus the two ten-packet comparisons (`536405-j3`). The sorted traversal, duplicate removal, counting and explicit-keyword assertions are all active in this run. See [10-visible.txt](../sources/10-visible.txt).

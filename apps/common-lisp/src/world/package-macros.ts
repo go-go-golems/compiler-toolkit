@@ -2,11 +2,10 @@ import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Syntax } from './syntax.ts';
-import type { World } from './world.ts';
+import type { LispPackage, ResolveConflict, World } from './world.ts';
 import { isString, text } from './array-text.ts';
 import { integerValue } from './bounds.ts';
 import { list, unpack } from './list.ts';
-import type { LispPackage } from './world.ts';
 
 /** Name conversion is also used during expansion. Keep case exact even
  * when the package was designated with an escaped symbol. */
@@ -49,7 +48,7 @@ function definition(s: Syntax, [name, ...options]: Word[]) {
         const literal = pkg ? s.keep(h.string(pkg.name)) : normalized(x);
         if (!source && op !== 'NICKNAMES') {
           const n = text(h, literal), previous = names.get(n);
-          if (previous && previous !== op && (op === 'INTERN' || previous === 'INTERN' ||
+          if (previous && (op === 'INTERN' || previous === 'INTERN' ||
             (op !== 'EXPORT' && previous !== 'EXPORT'))) fault('conflicting DEFPACKAGE options for ' + n);
           if (op !== 'EXPORT' || !previous) names.set(n, op);
         }
@@ -64,35 +63,44 @@ function definition(s: Syntax, [name, ...options]: Word[]) {
   return phased(s, s.internal('DEFINE-PACKAGE', normalized(name), ...args));
 }
 
+type PackageOperations = {
+  required: (designator: Word) => LispPackage;
+  mutable: (pkg: LispPackage) => LispPackage;
+  problem: (designator: Word, correction: string) => void;
+  conflict: (importing: boolean) => ResolveConflict;
+};
+
 /** Both interactive evaluation and file loading execute these phases in
  * the specified order, regardless of the order of options in the source. */
-export function definePackage(w: World, [name, ...options]: Word[], lookup: (x: Word) => LispPackage): Word {
+export function definePackage(w: World, [name, ...options]: Word[], ops: PackageOperations): Word {
   const h = w.heap, key = text(h, name);
   const groups = new Map(options.map(option => {
     const [k, ...items] = unpack(w, option);
     return [w.symbol(k).name, items] as const;
   }));
   const names = (op: string) => (groups.get(op) ?? []).map(x => text(h, x));
-  const uses = groups.get('USE')?.map(lookup) ?? [w.package('CL')];
+  const uses = groups.get('USE')?.map(ops.required) ?? [w.package('CL')];
   const imported = (op: string) => (groups.get(op) ?? []).flatMap(row => {
-    const [from, ...items] = unpack(w, row), source = lookup(from);
+    const [from, ...items] = unpack(w, row), source = ops.required(from);
     return items.map(x => {
       const n = text(h, x);
-      return source.find(n) ?? fault('missing symbol ' + n + ' in ' + source.name, 'PACKAGE-ERROR',
-        { PACKAGE: w.packageWord(source) });
+      const found = source.find(n);
+      if (found !== undefined) return found;
+      ops.problem(w.packageWord(source), 'Intern ' + n.replace(/~/g, '~~') + ' in the source package.');
+      return ops.mutable(source).intern(n);
     });
   });
   const shadows = imported('SHADOWING-IMPORT-FROM'), imports = imported('IMPORT-FROM');
   const old = w.findPackage(key), aliases = names('NICKNAMES');
-  const p = old ?? w.makePackage(key, ...aliases);
+  const p = old ? ops.mutable(old) : w.makePackage(key, ...aliases);
   try {
     if (old && groups.has('NICKNAMES')) w.renamePackage(p, p.name, ...aliases);
     for (const n of names('SHADOW')) p.shadow(n);
     for (const word of shadows) p.shadowingImport(word);
-    p.useAll(uses);
-    p.importAll(imports);
+    p.useAll(uses, ops.conflict(false));
+    p.importAll(imports, ops.conflict(true));
     for (const n of names('INTERN')) p.intern(n);
-    p.exportAll(names('EXPORT').map(n => p.intern(n)));
+    p.exportAll(names('EXPORT').map(n => p.intern(n)), ops.conflict(false));
     if (groups.has('DOCUMENTATION')) p.documentation = names('DOCUMENTATION')[0];
     return w.packageWord(p);
   } catch (error) {
@@ -115,7 +123,7 @@ export function installPackageMacros(macros: MacroRuntime) {
       const [variable, ...args] = s.items(spec);
       if (variable === undefined || args.length > (all ? 1 : 2)) fault('invalid ' + op + ' binding');
       const source = all ? s.call('LIST-ALL-PACKAGES') : s.call('LIST', args[0] ?? w.cl('*PACKAGE*'));
-      const items = s.internal('PACKAGE-SYMBOLS', source, w.keyword(op));
+      const items = s.internal('PACKAGE-SYMBOLS', source, s.quote(w.cl(op)));
       return s.call('DOLIST', s.list(variable, items, args[all ? 0 : 1] ?? w.nil), ...body);
     });
   }

@@ -150,7 +150,7 @@ export class LispSymbol {
 }
 
 type Status = 'internal' | 'external' | 'inherited';
-type ResolveConflict = (pkg: LispPackage, existing: Word, incoming: Word) => void;
+export type ResolveConflict = (pkg: LispPackage, existing: Word, incoming: Word) => void;
 type Create = (name: string, keyword: boolean) => LispSymbol;
 
 export class LispPackage extends Documented {

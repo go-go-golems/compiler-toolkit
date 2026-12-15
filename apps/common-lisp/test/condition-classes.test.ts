@@ -220,3 +220,45 @@ test('slot operations distinguish missing, unbound, bound NIL and inherited shar
       ['T', 'NIL', 'TAG']);
   } finally { session.close(); }
 });
+
+test('a redefinition drops old class roots and leaves same-spelled types in another world alone', () => {
+  const a = new Session(stress()), b = new Session(stress());
+  try {
+    const source = `
+      (define-condition replaceable (warning)
+        ((data :allocation :class :initform (list :before) :reader content)))`;
+    a.evaluate(source);
+    b.evaluate(source);
+    const [old] = a.evaluate("(content (make-condition 'replaceable))");
+    a.world.heap.collect();
+    assert(a.world.heap.alive(old));
+    a.evaluate(`
+      (define-condition replaceable (error)
+        ((data :allocation :class :initform (list :after) :reader content)))`);
+    a.world.heap.collect();
+    assert(!a.world.heap.alive(old));
+    const inspect = `(let ((c (make-condition 'replaceable)))
+                       (values (content c) (typep c 'warning) (typep c 'error)))`;
+    assert.deepEqual(show(a, inspect), ['(:AFTER)', 'NIL', 'T']);
+    assert.deepEqual(show(b, inspect), ['(:BEFORE)', 'T', 'NIL']);
+  } finally { a.close(); b.close(); }
+});
+
+test('inherited default initargs, repeated keys and a lexical report function use Lisp evaluation rules', () => {
+  const s = new Session(stress());
+  try {
+    s.evaluate(`
+      (defparameter *calls* 0)
+      (define-condition parent ()
+        ((a :initarg :a :reader first-part) (b :initarg :b :reader second-part))
+        (:default-initargs :a (incf *calls*) :b (incf *calls*)))
+      (flet ((render (c stream) (format stream "~A/~A" (first-part c) (second-part c))))
+        (define-condition child (parent) ()
+          (:default-initargs :a :child)
+          (:report render)))`);
+    assert.deepEqual(show(s, `
+      (values (princ-to-string (make-condition 'child))
+              (princ-to-string (make-condition 'child :a 5 :a 6 :b 7))
+              *calls*)`), ['"CHILD/1"', '"5/7"', '1']);
+  } finally { s.close(); }
+});

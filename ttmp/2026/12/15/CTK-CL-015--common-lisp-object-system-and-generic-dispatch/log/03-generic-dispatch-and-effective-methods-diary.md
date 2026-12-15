@@ -9,6 +9,8 @@ DocType: log
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/generic-cache.ts
+      Note: Measured one- and two-entry selection reuse
     - Path: repo://apps/common-lisp/src/world/generic-dispatch.ts
       Note: Class and EQL specificity, order and applicability
     - Path: repo://apps/common-lisp/src/world/generics.ts
@@ -23,6 +25,8 @@ RelatedFiles:
       Note: Qualifier patterns and ordered groups
     - Path: repo://apps/common-lisp/src/world/method-syntax.ts
       Note: Lowering DEFGENERIC and DEFMETHOD
+    - Path: repo://apps/common-lisp/test/generic-cache.test.ts
+      Note: Coverage for alternating and rotating keys, owner retirement and reentry
     - Path: repo://apps/common-lisp/test/generics.test.ts
       Note: Focused semantics and lifetime checks
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/21-long.mjs
@@ -369,3 +373,61 @@ Start with `sources/20-roles.txt` and `sources/20-complete.txt`. Follow the thre
 ### Technical details
 
 Related the diary to the implementation, tests and supplemental script via `docmgr doc relate --doc`. The two Gate summaries are `sources/20-gate-roles.txt` and `sources/20-gate-complete.txt`.
+
+## Step 7. Decide on the smallest alternative that can reuse alternating keys
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Add one experimentally justified selection policy, compare its semantics with the existing policies and let the coordinator measure it under the isolated timing protocol.
+
+**Inferred user intent** Use the object system to test a compiler strategy in a realistic workload. Count missed opportunities and make the negative result reproducible.
+
+**Commits** Step 6 landed in `ad7e53b`. The decision below precedes the implementation.
+
+### What I did
+
+Read `sources/cl15-selection.csv`, `scripts/06-dispatch.mjs`, `scripts/09-cache.mjs`, `generic-cache.ts` and `generic-cache.test.ts`. The coordinator's first run has 13,312 alternating calls with 13,312 misses and 13,311 replacements under `last`. The EQL alternation has 12,544 misses and 12,543 replacements. The measured paired speedups are 0.927 and 0.894 respectively. The combined workload benefits from retaining effective code, with 8,191 hits in 8,192 calls and a paired speedup of 18.274.
+
+### Why
+
+Direct search is the simple control. Retaining one selection works for uniform calls and preserves a compiled effective method. It cannot retain both keys that alternate on these traces. Two is the smallest useful change. A larger table or global polymorphic cache would add retention without evidence that any measured case needs it. The experimental policy is named `two` and the default stays `direct`.
+
+### Technical details
+
+Use one invalidation decision and one list of EQL candidates per generic. Keep the most recently used selection first. Compare class identities and matching specializer words once per argument, with no saved arbitrary argument. A hit in the second position promotes it. A miss fills an empty slot first, then evicts the least recently used. Counter `retained` counts valid selections, `invalidations` counts invalidated generic tables, and `replacements` counts evictions at capacity. Mutate only cache ownership and keys. Active executions retain their own selection and next continuations.
+
+### What warrants a second pair of eyes
+
+The second effective plan must be traced just as the first is. Neither should survive invalidation solely because the host still indexes an old table. Reentry while a generator runs may evict the very selection being compiled. An eventual plan publication must land on that selection, without overwriting its replacement.
+
+### What should be done in the future
+
+Test class and EQL alternation plus a rotating third key. Use a retained literal created by the generator to observe plan reachability directly. Run the existing object cache and class tests in Gate once the shared configuration is free. The coordinator owns timing and the final default.
+
+### What I implemented
+
+Added `two` beside `direct` and `last`, using a shared table per generic. Capture the method, class and combination revisions once for that table and gather matching EQL candidates once. Compute a probe key at lookup from class identities and matching candidate words, in precedence order. On a miss at capacity, give the displaced key storage to the next probe. The evicted selection may still be in use during a recursive call. No lookup changes its methods, keys or pending plan. The owner explicitly traces both currently valid assembled plans.
+
+Added tests in `test/generic-cache.test.ts`. The existing `scripts/09-cache.mjs` runner already imports the suite and three independent integration files, so it needs no change. The shortest two complete cycles exercise both second-slot hits with two classes or two distinct EQL outcomes. Two cycles through three keys verify the displacement boundary. A noncyclic trace verifies that promotion changes which key is replaced. Additional tests inspect temporary literal lifetime through the collector and cause a long combination generator to reenter itself twice while its effective method is under construction.
+
+### What didn't work
+
+The first `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts` returned `(linked already)`. Between that check and the request, the configuration was unlinked after the coordinator's smoke test. The first tmux invocation of `npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/object-cache` reported `nothing to submit`. I recorded this in `sources/20-gate-two.txt` and repeated the link and request after handoff.
+
+### What worked
+
+Rerunning `cl/object-cache` in tmux on `0b5bcc734e73768e` gave `36c772-j2`, 42 passed and 0 failed. The two alternating traces each made two initial misses and two subsequent hits with zero replacements. The rotating-three negative control made six misses, four replacements and zero hits. The promotion trace made two hits, three misses and one replacement. Reentry during combination generation retained both nested plans and recorded two hits, three misses and one replacement.
+
+### What I learned
+
+The VM can expose each plan's ownership without a debugging API. The combination generator constructs a fresh list and places it in the effective form as a quoted literal. Returning that literal as a value lets the test capture its heap identity. After dropping the borrowed result, a collection distinguishes retention by a plan from ordinary return ownership. Exactly the least recently used literal retired on eviction. Both remaining literals retired on invalidation, and both replacement literals retired after FMAKUNBOUND.
+
+### What was tricky to build
+
+Publishing a compiled plan to a mutable slot could install it on a newer key after reentry. Each miss allocates the normal fresh selection, and only that selection receives its compiled plan. This works even when an invocation has lost its cache slot before its generation finishes.
+
+### Code review instructions
+
+Read `Dispatch.entry`, `Dispatch.lookup` and `Dispatch.references` in `generic-cache.ts`. Inspect `generic-cache.test.ts` for the four traces and the two lifetime tests. `sources/20-gate-two-run.txt` and `sources/20-two-run.txt` contain the confirmed Gate record. Only `40-class.local.ts` was unlinked after this check.

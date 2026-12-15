@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap, Session, World, printer } from '../src/index.ts';
 
-function fixture(t: test.TestContext, mode: 'last' | 'direct' = 'last') {
+function fixture(t: test.TestContext, mode: 'last' | 'two' | 'direct' = 'last') {
   const world = new World(new Heap({ stress: true, verify: true }));
   const session = new Session(world);
   t.after(() => session.close());
@@ -13,7 +13,7 @@ function fixture(t: test.TestContext, mode: 'last' | 'direct' = 'last') {
 }
 
 test('selection hits compare class and matched EQL specializers but use the current values', t => {
-  for (const mode of ['last', 'direct'] as const) {
+  for (const mode of ['last', 'two', 'direct'] as const) {
     const { session, dispatch, run } = fixture(t, mode);
     session.evaluate(`
       (defgeneric query (x tag &key))
@@ -29,9 +29,9 @@ test('selection hits compare class and matched EQL specializers but use the curr
         (query 4.0 :raw) (query 4 :raw))`), ['(10 18 (:SCALED 9) (:NORMAL 9) :BIG :BIG :OTHER 4)']);
     const stats = dispatch.describe();
     assert.equal(stats.hits + stats.misses, 8);
-    assert.equal(stats.hits, mode === 'last' ? 3 : 0);
+    assert.equal(stats.hits, mode === 'direct' ? 0 : 3);
     assert.equal(stats.comparisons, stats.misses * 4);
-    assert.equal(stats.retained, mode === 'last' ? 1 : 0);
+    assert.equal(stats.retained, { direct: 0, last: 1, two: 2 }[mode]);
     assert.deepEqual(run(`(handler-case (query 9 :raw :absent 2)
       (program-error () :rejected))`), [':REJECTED']);
     assert.deepEqual(run('(values (query 4 :raw :other 2) (query 4 :raw :absent 2 :allow-other-keys t))'), ['4', '4']);
@@ -127,4 +127,92 @@ test('a long effective method is shared by class, never by actual argument value
   world.heap.collect();
   assert.deepEqual(run('(record-call 1)'), ['(1 99 NIL -2)']);
   assert.equal(dispatch.describe().invalidations, 1);
+});
+
+test('a second selection reuses alternating classes and EQL matches but a third key evicts', t => {
+  const { session, dispatch, run } = fixture(t, 'two');
+  session.evaluate(`
+    (defmethod route ((x number)) 1)
+    (defmethod route ((x (eql :special))) 2)
+    (defmethod route (x) 3)`);
+  function check(input: string, expected: string, hits: number, misses: number, replacements: number) {
+    dispatch.clear();
+    assert.deepEqual(run(input), [expected]);
+    const stats = dispatch.describe();
+    assert.equal(stats.hits, hits);
+    assert.equal(stats.misses, misses);
+    assert.equal(stats.comparisons, misses * 3);
+    assert.equal(stats.replacements, replacements);
+    assert.equal(stats.retained, 2);
+  }
+  // The shortest alternating traces that show reuse of both keys.
+  check('(list (route 1) (route :a) (route 2) (route :b))', '(1 3 1 3)', 2, 2, 0);
+  check('(list (route :a) (route :special) (route :b) (route :special))', '(3 2 3 2)', 2, 2, 0);
+  // Two complete rotations through a working set larger than the cache.
+  check('(list (route 1) (route :a) (route :special) (route 2) (route :b) (route :special))',
+    '(1 3 2 1 3 2)', 0, 6, 4);
+  // Accessing the older key promotes it, so the third key evicts :a.
+  check('(list (route 1) (route :a) (route 2) (route :special) (route 3))', '(1 3 1 2 1)', 2, 3, 1);
+});
+
+test('two effective plans own their literals only until eviction, invalidation or retirement', t => {
+  const { world, session, dispatch, run } = fixture(t, 'two');
+  session.evaluate(`
+    (define-method-combination fresh-mark ()
+      ((methods ()))
+      (let ((mark (list :original)))
+        \`(values ',mark (call-method ,(first methods)))))
+    (defgeneric mark (x) (:method-combination fresh-mark))
+    (defmethod mark (x) x)`);
+  dispatch.clear();
+  const [a] = session.evaluate('(mark 1)');
+  const [b] = session.evaluate('(mark :x)');
+  const [a2, arg] = session.evaluate('(mark 2)');
+  assert.equal(a2, a);
+  assert.notEqual(a, b);
+  assert.equal(world.heap.integerValue(arg), 2n);
+  const [c] = session.evaluate("(mark '(x))");
+  run('nil');
+  const alive = (...values: bigint[]) => {
+    world.heap.collect();
+    return values.map(x => world.heap.alive(x));
+  };
+  assert.deepEqual(alive(a, b, c), [true, false, true]);
+  assert.equal(dispatch.describe().replacements, 1);
+  session.evaluate(`(define-method-combination fresh-mark ()
+    ((methods ())) (let ((mark (list :updated))) \`',mark))`);
+  assert.deepEqual(alive(a, c), [false, false]);
+  assert.equal(dispatch.describe().retained, 0);
+  const [d] = session.evaluate('(mark 3)');
+  const [e] = session.evaluate('(mark :y)');
+  assert.equal(dispatch.describe().invalidations, 1);
+  assert.deepEqual(run('(mark 4)'), ['(:UPDATED)']);
+  assert.deepEqual(alive(d, e), [true, true]);
+  run("(fmakunbound 'mark)");
+  assert.deepEqual(alive(d, e), [false, false]);
+  assert.equal(dispatch.describe().retained, 0);
+});
+
+test('an effective generator can evict its own selection without replacing either nested plan', t => {
+  const { session, dispatch, run, world } = fixture(t, 'two');
+  session.evaluate(`
+    (defvar *nested* nil)
+    (define-method-combination visit ()
+      ((methods ()))
+      (:generic-function gf)
+      (unless *nested*
+        (let ((*nested* t))
+          (funcall gf :nested)
+          (funcall gf '(nested))))
+      \`(list ,*nested* (call-method ,(first methods))))
+    (defgeneric visit-key (x) (:method-combination visit))
+    (defmethod visit-key ((x integer)) :integer)
+    (defmethod visit-key ((x symbol)) :symbol)
+    (defmethod visit-key ((x cons)) :cons)`);
+  dispatch.clear();
+  assert.deepEqual(run('(visit-key 1)'), ['(NIL :INTEGER)']);
+  world.heap.collect();
+  assert.deepEqual(run("(values (visit-key :again) (visit-key '(again)))"), ['(T :SYMBOL)', '(T :CONS)']);
+  const { hits, misses, replacements, retained } = dispatch.describe();
+  assert.deepEqual([hits, misses, replacements, retained], [2, 3, 1, 2]);
 });

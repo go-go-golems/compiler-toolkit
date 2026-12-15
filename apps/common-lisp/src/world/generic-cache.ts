@@ -3,21 +3,29 @@ import { select, type Generic, type Selection } from './generic-dispatch.ts';
 import type { Word } from './heap.ts';
 import type { Cell, World } from './world.ts';
 
-type Policy = 'direct' | 'last';
+type Policy = 'direct' | 'last' | 'two';
+type Key = (Word | undefined)[];
+type Slot = { key: Key; selection: Selection };
 type Entry = {
   revision: number;
   classes: number;
   definition?: Cell;
   version?: number;
-  types: Word[];
-  eql: { position: number; candidates: Word[]; match?: Word }[];
-  selection: Selection;
+  eql: { position: number; candidates: Word[] }[];
+  probe: Key;
+  slots: Slot[];
 };
 
 /** The identity of a matching EQL specializer belongs to the method,
  * unlike an arbitrary argument (which may be short-lived). */
 function matching(w: World, candidates: Word[], value: Word) {
   return candidates.find(x => eql(w.heap, x, value));
+}
+
+function matches(a: Key, b: Key) {
+  // Both keys belong to one revision, so their shape is identical.
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /** Cache only the result of the ordinary selector. Argument and keyword
@@ -57,12 +65,14 @@ export class Dispatch {
 
   *references(g: Generic) {
     const entry = this.entries.get(g);
-    if (entry?.selection.plan !== undefined && this.valid(g, entry)) yield entry.selection.plan;
+    if (!entry || !this.valid(g, entry)) return;
+    for (const { selection } of entry.slots)
+      if (selection.plan !== undefined) yield selection.plan;
   }
 
   describe() {
     let retained = 0;
-    for (const [g, entry] of this.entries) if (this.valid(g, entry)) retained++;
+    for (const [g, entry] of this.entries) if (this.valid(g, entry)) retained += entry.slots.length;
     return { mode: this.mode, hits: this.hits, misses: this.misses, selected: this.selected, comparisons: this.comparisons,
       replacements: this.replacements, invalidations: this.invalidations, retained };
   }
@@ -79,46 +89,65 @@ export class Dispatch {
     return selection;
   }
 
-  private lookup(g: Generic, args: Word[]): Selection {
-    if (this.mode === 'direct') return this.search(g, args);
-    const w = this.world;
-    const last = this.entries.get(g);
-    if (last && this.valid(g, last)) {
-      for (const i of g.order) {
-        if (w.types.classOf(args[i]) !== last.types[i]) return this.replace(g, args, last);
-      }
-      for (const { position, candidates, match } of last.eql) {
-        if (matching(w, candidates, args[position]) !== match) return this.replace(g, args, last);
-      }
-      this.hits++;
-      return last.selection;
-    }
-    if (last) this.invalidations++;
+  private entry(g: Generic) {
+    const w = this.world, prior = this.entries.get(g);
+    if (prior && this.valid(g, prior)) return prior;
+    if (prior) this.invalidations++;
     const definition = g.combination.length ? w.symbol(g.combination[0]).methodCombination : undefined;
     const entry: Entry = {
       revision: g.revision, classes: w.types.classVersion, definition, version: definition?.version,
-      types: [], eql: [], selection: this.search(g, args),
+      probe: [], eql: [], slots: [],
     };
     for (const position of g.order) {
-      entry.types[position] = w.types.classOf(args[position]);
       const candidates: Word[] = [];
       for (const m of g.methods) {
         const spec = m.specializers[position];
         if ('eql' in spec) candidates.push(spec.eql);
       }
-      if (candidates.length) entry.eql.push({ position, candidates, match: matching(w, candidates, args[position]) });
+      if (candidates.length) entry.eql.push({ position, candidates });
     }
     this.entries.set(g, entry);
-    return entry.selection;
+    return entry;
   }
 
-  private replace(g: Generic, args: Word[], entry: Entry) {
-    this.replacements++;
-    const selected = this.search(g, args);
-    // Updating the key is safe. Never rewrite the previous selection, which
-    // may still be held by a recursive caller or an escaped next function.
-    for (const i of g.order) entry.types[i] = this.world.types.classOf(args[i]);
-    for (const e of entry.eql) e.match = matching(this.world, e.candidates, args[e.position]);
-    return entry.selection = selected;
+  private lookup(g: Generic, args: Word[]): Selection {
+    if (this.mode === 'direct') return this.search(g, args);
+    const entry = this.entry(g), { probe, slots } = entry, w = this.world;
+    // Compute each class and each EQL match only once, even on a second
+    // slot hit. The scratch key is never used beyond this lookup.
+    let k = 0;
+    for (const i of g.order) probe[k++] = w.types.classOf(args[i]);
+    for (const { position, candidates } of entry.eql)
+      probe[k++] = matching(w, candidates, args[position]);
+
+    if (slots[0] && matches(probe, slots[0].key)) {
+      this.hits++;
+      return slots[0].selection;
+    }
+    const prior = slots[0];
+    if (slots[1] && matches(probe, slots[1].key)) {
+      this.hits++;
+      slots[0] = slots[1];
+      slots[1] = prior;
+      return slots[0].selection;
+    }
+
+    // The two alternating traffic patterns warrant one extra slot. Reuse
+    // its storage on eviction, never the previous Selection object. A
+    // caller may still be compiling that object's effective method.
+    const selection = this.search(g, args);
+    const victim = slots[this.mode === 'last' ? 0 : 1];
+    if (victim) {
+      this.replacements++;
+      entry.probe = victim.key;
+      victim.key = probe;
+      victim.selection = selection;
+      slots[0] = victim;
+    } else {
+      entry.probe = [];
+      slots[0] = { key: probe, selection };
+    }
+    if (this.mode === 'two' && prior) slots[1] = prior;
+    return selection;
   }
 }

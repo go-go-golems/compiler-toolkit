@@ -107,9 +107,13 @@ test('views reject mismatched specialization and use physical capacity for displ
 test('row copies use matching direct leaf kinds and stay inside both payloads after relocation', () => {
   const h = stress();
   h.scope(keep => {
+    const prefix = h.cons(0n, 0n);
+    const dropPrefix = h.roots(() => [prefix]);
     const x = keep(h.string('α𐐀βγ')), y = keep(h.string('12345'));
     const bits = keep(h.bits('0101')), pair = keep(h.cons(0n, 2n));
-    h.collect();
+    const before = h.describe().movedWords;
+    dropPrefix();
+    assert.ok(h.collect().movedWords > before);
     h.copyStorage(x, 1, y, 2, 2);
     assert.equal(h.text(y), '12𐐀β5');
     h.copyStorage(bits, 1, bits, 0, 3);

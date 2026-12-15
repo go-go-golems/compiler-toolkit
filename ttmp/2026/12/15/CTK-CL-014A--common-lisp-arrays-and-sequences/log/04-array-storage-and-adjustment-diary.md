@@ -18,7 +18,11 @@ RelatedFiles:
     - Path: repo://apps/common-lisp/test/arrays.test.ts
       Note: Tuple model and observable Lisp checks
     - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/10-bulk-log.txt
-      Note: Enforced final focused Gate evidence
+      Note: |-
+        Enforced final focused Gate evidence
+        Focused bulk-copy checks with tuple identity evidence
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/10-gc-log.txt
+      Note: Final focused checks including forced relocation and inactive fields
 ExternalSources: []
 Summary: Heap storage, adjustable array identity, shape and displacement validation under collection.
 LastUpdated: 2026-12-15T12:34:00.888287529-05:00
@@ -327,3 +331,59 @@ Inspect heap.ts at copyStorage and arrays.ts at retain. The combined command fro
 ### Technical details
 
 The arena's earlier compaction use already established overlapping copyWithin behavior. The new entry point restricts copying to vector, string and bit-vector storage and keeps headers, closure records and descriptor contents out of this route.
+
+## Step 6 — Force relocation and verify release of old inactive references
+
+I strengthened the storage tests so relocation is measured directly by the heap's moved-word counter. I also checked that shrinking an adjustable array can retain a self-reference and one inactive item while releasing another inactive item that was removed from the physical shape. These changes affect verification only.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Verify the collector and array retention contract after the optimized implementation.
+
+**Inferred user intent** Ensure successful tests actually exercise the lifetime transition under discussion.
+
+**Commit (code)** 3b8ca2c — Copy retained array rows through checked same-kind heap storage.
+
+### What I did
+
+- Allocated a temporary prefix before the leaves used for the copy test, released its root and checked that collection increased movedWords.
+- Stored a self-reference and two conses in slots of a vector with fill pointer zero. Checked the dropped cons became unreachable and the retained cons stayed accessible after shrink, collection and a later adjustment using fill pointer T.
+- Reviewed the first differential results with the registration agent. The initial unresolved array rows concern shared setup and NTH-VALUE. The final corpus classification belongs to the ticket's consolidated report.
+
+### Why
+
+A collection alone does not guarantee movement. A copy through unchanged addresses would fail to exercise relocation. The self-reference forces the retained graph to include the adjustable descriptor itself.
+
+### What worked
+
+The [focused Gate run](../sources/10-gc.txt) on tree fb653da4d72dbd57 passed the app typecheck and both checks modes. The [log](../sources/10-gc-log.txt) shows 28 passing tests per mode and all five SBCL packets matched. The tuple counts remained unchanged. The temporary 70-array-storage link was removed.
+
+### What didn't work
+
+No new failure. The earlier test called collect but all objects remained live, so the relocation precondition needed an explicit assertion.
+
+### What I learned
+
+The movedWords delta supplies an independent witness of compaction before copying. The test's separate alive checks distinguish preserving reachable aliases from retaining every old backing object.
+
+### What was tricky to build
+
+The direct test must release its temporary roots between primitive calls. Holding every argument in a permanent set would keep the dropped cons alive even if the array no longer referenced it.
+
+### What warrants a second pair of eyes
+
+Check the temporary roots in the direct fixture and compare them with the machine's argument lifetime at actual Lisp calls.
+
+### What should be done in the future
+
+Integrate any concrete remaining ANSI mismatches. The coordinator owns the timing results, full application verdict and final publication.
+
+### Code review instructions
+
+Replay the Step 3 Gate invocation. Inspect the two final stress cases in arrays.test.ts and arrays-storage.test.ts with the bulk-copy commit.
+
+### Technical details
+
+The collector owns movement and reference retirement. The logical array operations use only current handles, so no field address is cached across either adjustment or collection.

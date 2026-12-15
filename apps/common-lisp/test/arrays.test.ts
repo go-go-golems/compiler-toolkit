@@ -244,3 +244,24 @@ test('detaching a ranked view uses both displacement offsets and keeps each row 
     assert.equal(content(), '123456');
   });
 });
+
+test('bulk retention preserves self references and releases dropped inactive elements', () => {
+  const { h, w, i, call } = fixture();
+  h.scope(keep => {
+    const x = keep(makeArray(w, [3], 'T', { adjustable: true, fillPointer: 0 }));
+    call('SETF:AREF', x, x, i(0));
+    const saved = h.cons(2n, w.nil);
+    call('SETF:AREF', saved, x, i(1));
+    const dropped = h.cons(4n, w.nil);
+    call('SETF:AREF', dropped, x, i(2));
+    call('ADJUST-ARRAY', x, i(2));
+    h.collect();
+    assert.equal(call('AREF', x, i(0)), x);
+    assert.equal(call('AREF', x, i(1)), saved);
+    assert.equal(h.alive(saved), true);
+    assert.equal(h.alive(dropped), false);
+    assert.equal(call('FILL-POINTER', x), i(0));
+    call('ADJUST-ARRAY', x, i(2), w.keyword('FILL-POINTER'), w.t);
+    assert.equal(call('VECTOR-POP', x), saved);
+  });
+});

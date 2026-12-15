@@ -2,6 +2,7 @@ import { Documented } from '@go-go-golems/compiler-toolkit';
 import { bytecodeCompiler } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import { Machine } from './machine.ts';
+import type { Occurrence } from './reader.ts';
 import { reader } from './reader.ts';
 import { World } from './world.ts';
 
@@ -22,20 +23,26 @@ export class Session extends Documented {
   describe() {
     return { ...this.machine.describe(), heap: this.world.heap.describe() };
   }
-  evaluate(source: string, file = '<string>'): readonly Word[] {
+  private execute(form: Occurrence) {
+    this.result = [];
+    this.result = this.machine.run(bytecodeCompiler(this.world, form).get('bytecode'));
+  }
+  /** The reader owns the occurrence until execution finishes. */
+  evaluate(source: string | Occurrence, file = '<string>'): readonly Word[] {
     if (this.running) throw Error('session is already evaluating');
     this.running = true;
     this.result = [];
-    const input = reader(this.world, source, file);
     try {
-      for (let form = input.read(); form; form = input.read()) {
-        this.result = [];
-        const compiler = bytecodeCompiler(this.world, form);
-        this.result = this.machine.run(compiler.get('bytecode'));
-      }
+      if (typeof source === 'string') {
+        const input = reader(this.world, source, file);
+        try {
+          for (let form = input.read(); form; form = input.read()) this.execute(form);
+        } finally {
+          input.close();
+        }
+      } else this.execute(source);
       return this.result.slice();
     } finally {
-      input.close();
       this.running = false;
     }
   }

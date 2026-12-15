@@ -63,6 +63,7 @@ export class Reader extends Documented {
   private override?: Readtable
   private enabled = new Set(['COMMON-LISP', 'CTK'])
   private pos = 0
+  private needsInput = false
   private depth = 0
   private quasi = 0
   private suppress = false
@@ -80,6 +81,13 @@ export class Reader extends Documented {
     this.doc({ summary: 'Read a single object with half-open source ranges. Close to release the last form.' })
   }
 
+  /** The last read stopped partway through a form at the end of the source. */
+  get incomplete() { return this.needsInput }
+  private unfinished(message: string): never {
+    this.needsInput = true
+    throw Error(message)
+  }
+
   get offset() { return this.pos }
   get suppressed() { return this.suppress }
   get table() { return this.override ?? this.world.readtable }
@@ -93,7 +101,7 @@ export class Reader extends Documented {
 
   take(): string {
     const c = this.peek()
-    if (c === undefined) throw Error('unexpected end of input')
+    if (c === undefined) this.unfinished('unexpected end of input')
     this.pos += c.length
     return c
   }
@@ -110,6 +118,7 @@ export class Reader extends Documented {
   read(): Occurrence | undefined {
     if (this.depth) throw Error('use next() inside a reader macro')
     this.close()
+    this.needsInput = false
     this.release = this.world.heap.roots(() => this.held)
     // One CL linear-memory page of implicit 64-bit fields per form.
     this.padding = Math.min(65536 / 8, this.world.heap.describe().maxWords)
@@ -129,7 +138,8 @@ export class Reader extends Documented {
   next(): Occurrence {
     if (!this.depth) throw Error('use read() for a top-level form')
     const child = this.object()
-    if (!child || child === dot) throw Error('expected an object')
+    if (!child) this.unfinished('expected an object')
+    if (child === dot) throw Error('expected an object')
     return child
   }
 
@@ -177,7 +187,7 @@ export class Reader extends Documented {
           return this.prefix(start, c)
         }
       }
-      if (list) throw Error('missing )')
+      if (list) this.unfinished('missing )')
     } finally {
       this.depth--
     }

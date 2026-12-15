@@ -199,3 +199,18 @@ const counts = session.describe()
 - CL-013 adds condition objects, handlers, restarts and interactive frame inspection.
 - CL-014 extends the arithmetic and sequence protocols to the rest of the library.
 - CL-016 owns native code, guards and the interoperation of native and bytecode calls.
+
+## Evidence-driven amendment after the first replay
+
+The initial execution of the 435 cases verified by the earlier closed compiler produced 275 matches, 141 absent functions, 15 unsupported places, two keyword argument errors and two incorrect result sequences. The last two occurred when the delta expression for [INCF or DECF](https://www.lispworks.com/documentation/HyperSpec/Body/m_incf_.htm) modified the same place. The ordering in `src/resolve.ts` already evaluates the delta before reading the variable. Preserve that order in `src/world/resolve.ts` with an anonymous lexical binding in Core. For a variable place, PUSH evaluates the new item before reading the variable. POP saves the prior list, installs its tail and returns its head.
+
+```text
+(let ((n 0)) (incf n (setq n 1)))
+    bind delta = (setq n 1)
+    set n = (+ (read n) (read delta))
+    result 2
+```
+
+The current goal now includes replay of the previously supported text domain. Reuse comparison and selector definitions from the closed frontend where applicable. Provide string designators, index ranges, character comparisons, casing, construction and character mutation. Lower `(setf (char s i) c)` and SCHAR through an internal CTK procedure, with the three expressions evaluated once from left to right. Keep place recognition separate from arithmetic. Carry more general place expansion into the macro ticket. Reproduce with the recorded oracle script and use separate counts for new inputs.
+
+For interactive input `Repl.submit(line, write)` retains the unfinished suffix. The reader indicates when it ran out of source inside a form. Complete forms execute once, including a definition before the unfinished suffix on the same line. Interactive history stores the last three input expressions, primary values and lists of results in the standard variables. Bare `Session.evaluate` does not retain that history.

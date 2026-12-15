@@ -178,3 +178,4 @@ export type { CoreProgram, Binding, Context, Expr, Init, Lambda, Optional, Param
 export { bytecodeCompiler, compileBytecode, verifyBytecode } from './world/bytecode.ts';
 export type { Bytecode, Code, Instruction } from './world/bytecode.ts';
 export { Session } from './world/session.ts';
+export { Repl } from './world/repl.ts';

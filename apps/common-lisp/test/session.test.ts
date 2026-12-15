@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Heap, printer, Session, World } from '../src/index.ts';
+import { Heap, printer, Repl, Session, World } from '../src/index.ts';
 
 function fixture(stress = true) {
   const heap = new Heap({ stress, verify: stress });
@@ -158,4 +158,27 @@ test('Lisp recursion uses the VM stack and returns through every continuation', 
     (defun count-down (x) (if (= x 0) 0 (1+ (count-down (1- x)))))
     (count-down ${n})`), [String(n)]);
   assert.equal(s.describe().maximumDepth, n + 2); // entry, n recursive steps, base case
+});
+
+test('interactive input resumes only an unfinished suffix and binds history across submissions', () => {
+  const { s } = fixture();
+  const repl = new Repl(s), lines: string[] = [];
+  const submit = (line: string) => repl.submit(line, x => lines.push(x));
+  submit('(defparameter *n* 0) (incf *n*) (values');
+  assert.equal(repl.incomplete, true);
+  submit(' *n* 3)');
+  assert.equal(repl.incomplete, false);
+  submit('(list * / +)');
+  submit('(lambda () 1)');
+  assert.deepEqual(lines, ['*N*', '1', '1', '3', '(1 (1 3) (VALUES *N* 3))', '#<FUNCTION>']);
+  assert.throws(() => submit(')'), /unexpected/);
+  submit('(1+ *n*)');
+  assert.equal(lines[lines.length - 1], '2');
+});
+
+test('a top-level form can change how the next form is read', () => {
+  const { s, run } = fixture();
+  const x = s.world.intern('X');
+  s.world.readtable.macro('!', () => s.world.symbol(x).value.get());
+  assert.deepEqual(run('(defparameter x 7) (+ ! 1)'), ['8']);
 });

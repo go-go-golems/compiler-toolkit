@@ -8,12 +8,26 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/condition-classes.ts
+      Note: Complete instances for predicates
+    - Path: repo://apps/common-lisp/src/world/type-operators.ts
+      Note: Derived types and dispatch
+    - Path: repo://apps/common-lisp/src/world/type-proof.ts
+      Note: Containment decisions
+    - Path: repo://apps/common-lisp/src/world/type-ranges.ts
+      Note: Numeric boundaries
+    - Path: repo://apps/common-lisp/src/world/types.ts
+      Note: Normalization and condition ancestry
+    - Path: repo://apps/common-lisp/test/types.test.ts
+      Note: Stress and interval regressions
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/30-matrix.mjs
+      Note: Generated proof matrix
 ExternalSources: []
-Summary: "Implement type expansion, membership, representation-aware subtype proofs and dispatch."
+Summary: Implement type expansion, membership, representation-aware subtype proofs and dispatch.
 LastUpdated: 2026-12-15T13:11:44.037824809-05:00
-WhatFor: "Record algorithm choices, Gate measurements and known limits."
-WhenToUse: "Read alongside the type implementation."
+WhatFor: Record algorithm choices, Gate measurements and known limits.
+WhenToUse: Read alongside the type implementation.
 ---
 
 # Type algebra and lexical expansion diary
@@ -199,3 +213,61 @@ Compare `sources/30-matrix.txt` and `sources/30-string-fixed.txt`. Trace `Types.
 ### Technical details
 
 [STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_string.htm) and [SIMPLE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_smp_st.htm) distinguish construction and discrimination. [BASE-STRING](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_s.htm) and [BIT-VECTOR](https://www.lispworks.com/documentation/HyperSpec/Body/t_bt_vec.htm) refer to specific array element types. The [BASE-CHAR](https://www.lispworks.com/documentation/HyperSpec/Body/t_base_c.htm) choice remains unchanged.
+
+## Step 4 — Recheck complex parts and condition predicates against concrete objects
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Audit what a negative proof actually establishes. Check that a predicate always receives a live initialized argument.
+
+**Inferred user intent** Preserve Lisp-visible behavior through allocation, user callbacks and slot construction. Identify cases where the reference does not implement the desired behavior.
+
+**Commits** `c612a13` stored the first matrix experiment. `d32557e` guarded negative complex proofs and extended the matrix. `efae5a5` deferred condition predicates until the slots were initialized.
+
+### What I did
+
+- Added complex part restrictions containing integer zero, plus package, readtable and hash table objects and a DEFTYPE docstring round trip on a freshly loaded world. Extended the generated type table to 119 expressions and 54 witness values.
+- Inspected the condition creation path. The previous selector allocated a candidate record with only its name. A SATISFIES predicate that asked for the slot identifying the failure saw an unbound slot. I reproduced this with an initialized class and a separate reference check on the same predicate.
+- Replaced the synthetic record with a proof on the class name. Prefer the first class provably satisfying the request. Otherwise choose the first undecidable candidate, initialize it once, root it, and check its membership. The test retains the argument and compares its identity with the returned condition. A failing predicate leaves the actual condition available via TYPE-ERROR-DATUM.
+- Reran `npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/types,typecheck/apps/common-lisp` in tmux for each experiment below. Removed `66-types.local.ts` after the final run.
+
+### Why
+
+A complex can have two rational components only when its imaginary part is nonzero. `(or (eql 0) single-float)` contains an exact zero, but it cannot yield an additional rational complex. Negative proofs that use only part-level witnesses can be wrong. Numeric bands already eliminate this case. The restricted expression now produces uncertainty when the negative inference would depend on inhabitation.
+
+The condition constructor cannot safely run a user predicate on a fabricated record. In particular, evaluating initializers of every candidate would introduce side effects when another named candidate is already provably valid.
+
+### What worked
+
+The expanded matrix and typecheck passed on `a281df70d35b323a`, job `eccaa6-j3`. Final Gate tree `75624323e6bfdae7`, job `ae2691-j3`, passed typecheck and nine focused tests. The matrix had 14,161 pairs, with 1,709 yes, 10,514 no and 1,938 unknown. Every mandatory pair was definite. There were 16,500 composed positive chains. The final SBCL comparison had 13 exact matches out of 15. Both implementations accepted testing an already initialized condition for the compound type.
+
+### What didn't work
+
+- On `4df3c6dce4269a49`, job `8f3dd2-j3`, the test reader reported `Error: types.lisp:679: missing )`. I closed the new MAKE-HASH-TABLE expression and the surrounding forms correctly before rerunning.
+- On `0b1a756fe571c2c5`, job `b44365-j3`, the condition experiment reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal`. The VM returned `(UNBOUND-SLOT)` and SBCL returned `(SIMPLE-TYPE-ERROR)`. The revised VM returns `(7)`, the initialized value requested. The driver asserts that result and reports the disagreement. The other disagreement concerns the rational bound in Step 1. No disagreement counts as a reference match.
+
+### What I learned
+
+A negative answer about an individual component does not guarantee an instance of the enclosing type using the offending value. Conversely, a predicate on an instance can require information unavailable from its class.
+
+### What was tricky to build
+
+When a named candidate has an undecidable membership result, another alternative might have a definite positive answer. The selector must complete that search before invoking any initializer for the uncertain candidate. The stress test checks that a WARNING alternative leaves the predicate counter unchanged.
+
+### What warrants a second pair of eyes
+
+The constructor searches named candidates in the given AND and OR expression. When all remaining choices require predicates it tries the first and checks the initialized record. It does not try to construct further candidates after a rejecting predicate. More general search would need a policy for repeated constructor side effects.
+
+### What should be done in the future
+
+Revisit candidate selection with class objects in CTK-CL-015. Run integrated conformance and both host checkpoints under the coordinator.
+
+### Code review instructions
+
+Read `ConditionClasses.selectClass` and `ConditionClasses.make` in `condition-classes.ts`, then the MAKE-CONDITION stress test in `types.test.ts`. Compare `sources/30-condition.txt` with `sources/30-condition-fixed.txt`. The measured source of the complex test is `scripts/30-matrix.mjs`.
+
+### Technical details
+
+The [COMPLEX type](https://www.lispworks.com/documentation/HyperSpec/Body/t_comple.htm) specifies canonical rational representation. [SUBTYPEP](https://www.lispworks.com/documentation/HyperSpec/Body/f_subtpp.htm) permits an uncertain answer for a restricted part type involving OR or EQL. [MAKE-CONDITION](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_cnd.htm) specifies a subtype of CONDITION and a slot initialization list.

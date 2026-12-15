@@ -1,3 +1,5 @@
+import '../../../../../../apps/common-lisp/test/sequences.test.ts';
+import { Heap, World, Session, printer } from '@go-go-golems/ctk-common-lisp';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
@@ -23,4 +25,18 @@ const reference = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-user
     '(format t "~s~%" (multiple-value-list ' + form + '))').join('\n'),
 }).trim().split('\n');
 assert.equal(reference.length, forms.length);
-for (const [i, form] of forms.entries()) console.log(JSON.stringify({ form, reference: reference[i] }));
+const session = new Session(new World(new Heap({ stress: true, verify: true })));
+const output = printer(session.world);
+let failures = 0;
+try {
+  for (const [i, form] of forms.entries()) {
+    let actual;
+    try {
+      const packet = session.evaluate(form).map(x => output.print(x));
+      actual = packet.length ? '(' + packet.join(' ') + ')' : 'NIL';
+    } catch (e) { actual = String(e); }
+    if (actual !== reference[i]) failures++;
+    console.log(JSON.stringify({ form, reference: reference[i], actual }));
+  }
+} finally { session.close(); }
+assert.equal(failures, 0);

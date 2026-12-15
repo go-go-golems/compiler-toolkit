@@ -82,3 +82,60 @@ Read `scripts/20-sequences.mjs` next to `sources/20-sbcl.txt`. Link `gate/71-seq
 ### Technical details
 
 The SBCL process receives the forms on standard input with initialization files disabled. MULTIPLE-VALUE-LIST snapshots the entire packet in a single printed line. The registry of Gate suites is private to the ticket link.
+
+## Step 2 — Implement traversal, construction and Lisp callbacks
+
+A sequence view holds either a checked list spine or a logical vector owner. Each primitive has a single path for all three vector storage classes and for lists. Lisp calls run in the current control machine, which owns dynamic bindings, multiple values and transfers.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Build the registered sequence procedures and the shared coercion path.
+
+**Inferred user intent** Reuse existing Lisp semantics under GC and avoid duplicated implementations for list, array and string operations.
+
+**Commit (reference)** `fd3cc14` — test(common-lisp): capture SBCL sequence direction and callback probes
+
+### What I did
+
+- Added `world/sequences.ts` using `spine`, `arrayInfo`, the logical array accessors, `parseKeywords`, `eql`, `w.types.arrayType`, `indexFault` and `machine.call`. The parent agent registered the three exported entry points and removed prior implementations.
+- Added checking for fixed result lengths, amount and direction of removal, alternate predicates and keys. Both sorting operators and MERGE use the same stable choice between two ordered inputs.
+- Extended the SBCL driver with an actual Session, then included five repository tests via the ticket suite.
+
+### Why
+
+A forward overwrite can corrupt a source that shares backing storage even when identities differ. REPLACE takes a snapshot of the shorter range. Reads and writes between the snapshot and its publication do not allocate Lisp storage. For callbacks, root the partially built result and retain only the live reduction accumulator during projection.
+
+### What worked
+
+- `npm run -s gate -- test --here --base 7964fd9 --no-supersede --suites cl/sequences,typecheck/apps/common-lisp` passed at `25779375db6e5973` with 15 comparisons, then at `b646376ad4774a9c` with the five additional tests. Both requests ran through tmux.
+- `sources/20-basic.txt` records exact packets from both engines. The tests also distinguish displaced aliases, inactive vector slots, proper-list validation, exact result type, callback primary value and short circuiting.
+
+### What didn't work
+
+No mismatch or typecheck failure in either request.
+
+### What I learned
+
+A single owner handle suffices across potential adjustment. Even for two different array views, the same row-major operations handle both scalar and general vector slots. A projected key must stay rooted over a second key callback.
+
+### What was tricky to build
+
+MAP-INTO alone needs capacity for the destination while it honors active lengths for every source. A seed of NIL participates in a reduction as a real seed. Internal absence uses undefined. The accumulator root is released by a finally block even on an outward transfer.
+
+### What warrants a second pair of eyes
+
+The view method for destructive filtering can shorten a fill pointer, unlink list cells or allocate a new shorter fixed array. More tests are needed for each shape and for masked test arguments.
+
+### What should be done in the future
+
+Exercise all directional edit variants, tie order, callback projections and nonlocal exits. Check the independent ANSI extraction for valid counterexamples.
+
+### Code review instructions
+
+Start with `sequence`, `build` and `result`. Trace a callback through `installSequenceCalls` into the current Machine. Check the finite-list rejection in `test/sequences.test.ts` and the call/operand interleaving in `sources/20-basic.txt`. Use the command under What worked after linking the ticket suite.
+
+### Technical details
+
+Indexing the spine is linear. Merging is linear, stable sorting uses bottom-up merges with linear scratch space. The straightforward nested scans for SEARCH and duplicate matching permit arbitrary Lisp predicates including keys that allocate. Worst-case comparisons are the product of search range sizes and quadratic for pairwise duplicate matching. The semantic references are [REDUCE](https://www.lispworks.com/documentation/HyperSpec/Body/f_reduce.htm) and [REMOVE-DUPLICATES](https://www.lispworks.com/documentation/HyperSpec/Body/f_rm_dup.htm).

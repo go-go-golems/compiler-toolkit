@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree 28fd77255356aaf9 (HEAD 7f6ca5a + changes): 5 demands, 5 items before listing
+  required    test/packages/toolkit               x64
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/apps/common-lisp          x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 28fd77255356aaf9 in 22.2 s
+bling: copied tree 28fd77255356aaf9 in 78.1 s
+submitted r6840: checkpoint ctk/common-lisp-world: 74 items, expected under a minute (measured times)
+  listed 2 of 2 suites' items on uu in 0.3 s
+PASS  checkpoint ctk/common-lisp-world (r6840) on tree 28fd77255356aaf9 after 0:05: 74 items, 57 run, 0 shared, 17 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp,test/packages/toolkit,typecheck/packages/toolkit: part of checkpoint's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree e508dc06b004a44f)
+pass  test/packages/toolkit @x64           uu        checks-on 87, checks-off 87
+pass  test/apps/common-lisp @x64           uu        checks-on 215, checks-off 215
+pass  test/apps/common-lisp @arm64         bling     checks-on 215, checks-off 215
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1

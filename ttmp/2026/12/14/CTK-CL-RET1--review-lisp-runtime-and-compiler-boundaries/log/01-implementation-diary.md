@@ -79,3 +79,53 @@ Start with the guide and 011/sources/vm-fixed-set.json.
 ### Technical details
 
 A live graph inspects compilation only. Installing functions remains a runtime operation.
+
+## Step 2 — Drive allocation from the lowering decision and check every former success
+
+The ordinary and forced-collection runs gave identical changes in all eight workloads. Three stopped allocating a function cell. Five retained their original costs.
+
+### Prompt Context
+
+Continuing the original request in Step 1.
+
+### What I did
+
+- Added gate/78-storage.ts and scripts/01-storage.mjs. Ran `npm run -s gate -- link ttmp/2026/12/14/CTK-CL-RET1--review-lisp-runtime-and-compiler-boundaries/gate && npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites cl/storage; npm run -s gate -- unlink` at the baseline and again for the revised version.
+- `7f6ca5a` moves the storage decision into the emitter and checks RESERVE against the resulting metadata.
+- Replayed `npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate && npm run -s gate -- link ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate && npm run -s gate -- test --here --base 6c90fb0 --no-supersede --suites cl/vm-oracle,test/apps/common-lisp,typecheck/apps/common-lisp; npm run -s gate -- unlink 79-vm-oracle.local.ts; npm run -s gate -- unlink 74-inventory.local.ts`. Also removed the unrelated `76-test262.local.ts` link created by the coverage directory via `npm run -s gate -- unlink 76-test262.local.ts`.
+
+### Why
+
+Only recursive installation and shared assignment need a second location. A captured function can be copied as a value when initialized before its first use.
+
+### What worked
+
+Before and after Gate trees a87ebbca600acc46 and a50c60ff61bb12b4. Direct, captured and escaped FLET each saved one object. The escaped case moved 9 words instead of 11. The 800-expression guard passed with all 766 matches. `npm run -s gate -- checkpoint --base 6c90fb0 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp,test/packages/toolkit,typecheck/packages/toolkit` passed as r6840, 215 application cases per mode on both hosts, 87 toolkit tests per mode and both type checks on x64.
+
+### What didn't work
+
+The experiment found no reduction in recursive declarations, shared mutation, transfer through cleanup or the persisted factory. No tests failed during the refactor.
+
+### What I learned
+
+Indirection belongs in the backend plan. A stage graph can show this choice directly without asking a runtime object what it contains. Collection and invocation behavior remain separate.
+
+### What was tricky to build
+
+A recursive local closure can be built before its name is filled. Reserving a slot and copying a closure word are different operations.
+
+### What warrants a second pair of eyes
+
+The verifier checks storage against allocation and mutation declarations. It is a consistency check on generated code, not a validator for foreign files.
+
+### What should be done in the future
+
+Address metadata retention under large-scale macro expansion. Retain the current conservative representation for all LABELS groups until evidence warrants a finer analysis.
+
+### Code review instructions
+
+Compare sources/before.txt and after.txt. Read the malformed metadata tests and escaping FLET test.
+
+### Technical details
+
+The collector policies are the ordinary growth policy and stress-before-each-allocation. All rows include explicit collection. No wall-clock inference is drawn from the word counts.

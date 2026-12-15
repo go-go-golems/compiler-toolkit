@@ -123,3 +123,19 @@ Review the following sharing decisions against their actual consumers.
 - A finer recursive layout could use a dependency analysis to identify functions in genuine cycles. Measure ordinary LABELS usage before implementing it.
 - Reclamation of generated symbols requires tracing symbol metadata and references from executable code. Study that separately from local cell allocation.
 - Native specialization, code versions and cross-language pass reuse are subjects of RET2.
+
+## Review decision and observed costs
+
+Commit `7f6ca5a` encodes `indirect` on each bytecode binding. Shared assigned variables start true. Emitting RESERVE sets the same flag for recursive local functions. Before execution, the verifier compares the flags to binding facts and the set of actual reservations. The VM reads through a cell only where the flag requires it.
+
+| Workload | Managed allocations before → after | Cell count before → after |
+|---|---:|---:|
+| Direct FLET | 16 → 15 | 1 → 0 |
+| Captured FLET | 22 → 21 | 1 → 0 |
+| Escaped FLET | 27 → 26 | 1 → 0 |
+| Recursive / mutual | 27 / 48 unchanged | 1 / 2 unchanged |
+| Mutation / pending / counter | 18 / 24 / 64 unchanged | 1 / 0 / 2 unchanged |
+
+See [the original run](../sources/before.txt) and [the new run](../sources/after.txt). The changed cases have the same instruction counts. Escaped FLET moved nine words instead of eleven. Both collector schedules gave the same differences. Keep the simpler path for FLET. Leave LABELS analysis conservative. Preserve the graph, heap and plan boundaries. The measured application needed no new generic pass framework. Retain the toolkit's ordered registry view and Lisp-local keyword parser. Revisit ownership of native resources during the next review.
+
+[The oracle rerun](../sources/ret1-replay.txt) guarded all 766 matches. [Checkpoint r6840](../sources/ret1-hosts.txt) covered x64 and Arm64 with 215 application tests per mode, toolkit tests on x64 and both type checks.

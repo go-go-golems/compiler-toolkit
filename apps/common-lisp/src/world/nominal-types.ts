@@ -214,7 +214,10 @@ export abstract class NominalTypes {
       keep(name);
       for (const parent of names) { w.symbol(parent); keep(parent); }
       for (const [key, cls] of this.pending) if (!h.alive(cls)) this.pending.delete(key);
-      const cls = keep(this.classes.get(name) ?? this.forward(name));
+      // DEFCLASS revises a properly named class. A program may have
+      // changed CLASS-NAME while leaving the FIND-CLASS association intact.
+      const old = this.classes.get(name);
+      const cls = keep(old !== undefined && this.className(old) === name ? old : this.forward(name));
       if (!this.isStandard(cls)) fault('expected a standard class', 'ERROR');
       const parents = names.map(parent => keep(this.classes.get(parent) ?? this.forward(parent)));
       const bases = keep(h.allocate('vector', parents));
@@ -346,7 +349,8 @@ export abstract class NominalTypes {
   derives(name: Word, parent: Word): boolean {
     if (parent === this.world.t || name === parent) return true;
     const child = this.classes.get(name) ?? name, base = this.classes.get(parent) ?? parent;
-    if (this.isStandard(child)) return this.classPrecedence(child).includes(base);
+    if (child === base) return true;
+    if (this.isClass(name) || this.isStandard(child)) return this.classPrecedence(child).includes(base);
     if (this.isStandard(base)) return false;
     const pending = [name], seen = new Set<Word>();
     while (pending.length) {

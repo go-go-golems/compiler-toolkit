@@ -173,7 +173,8 @@ export class Machine {
   private readonly docs = new Map<Word, string | null>();
   documentation(fn: Word, value?: string | null) {
     if (value !== undefined) this.docs.set(fn, value);
-    return this.docs.has(fn) ? this.docs.get(fn) : this.functionCode(fn)?.doc;
+    if (this.docs.has(fn)) return this.docs.get(fn);
+    if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.doc;
   }
 
   private prune() {

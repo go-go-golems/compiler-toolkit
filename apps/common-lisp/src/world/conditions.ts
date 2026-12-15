@@ -1,4 +1,5 @@
 import { isString, text } from './array-text.ts';
+import type { MethodTable } from './generics.ts';
 import { ConditionClasses } from './condition-classes.ts';
 import { stopAt, type Debugger } from './debugger.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -18,7 +19,7 @@ export type Prompt = (message: string) => string | undefined;
 export class Conditions {
   private readonly world: World;
   private readonly machine: Machine;
-  private readonly classes: ConditionClasses;
+  readonly classes: ConditionClasses;
   private readonly restarts: Restarts;
   private readonly handlers: Word;
   private readonly hook: Word;
@@ -28,12 +29,12 @@ export class Conditions {
   debug?: Debugger;
   prompt?: Prompt;
 
-  constructor(world: World, machine: Machine, macros: MacroRuntime, evaluate: (source: string) => Word[], io: Streams) {
+  constructor(world: World, machine: Machine, macros: MacroRuntime, evaluate: (source: string) => Word[], io: Streams, methods: MethodTable) {
     this.world = world;
     this.machine = machine;
     this.evaluate = evaluate;
     const { heap: h, nil } = world;
-    this.classes = new ConditionClasses(world, machine, macros);
+    this.classes = new ConditionClasses(world, machine, macros, methods);
     this.output = new Output(world, machine, macros, value => {
       if (world.types.of(value) === world.cl('RESTART')) return this.restarts.report(value);
       if (world.types.matches(value, world.cl('CONDITION'))) return this.report(value);

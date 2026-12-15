@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Heap } from '../src/world/heap.ts';
 import { World } from '../src/world/world.ts';
 import { reader } from '../src/world/reader.ts';
+import { Generics } from '../src/world/generics.ts';
 import { Machine } from '../src/world/machine.ts';
 import { MacroRuntime } from '../src/world/expand.ts';
 import { ConditionClasses } from '../src/world/condition-classes.ts';
@@ -56,7 +57,9 @@ test('standard condition slots preserve their object identity, NIL defaults and 
   const w = stress(), h = w.heap;
   const m = new Machine(w);
   const macros = new MacroRuntime(w, m, () => { throw Error('unexpected evaluation'); });
-  const classes = new ConditionClasses(w, m, macros);
+  w.types.bootstrap();
+  const methods = new Generics(w, m, macros);
+  const classes = new ConditionClasses(w, m, macros, methods);
   try {
     h.scope(keep => {
       const datum = keep(h.string('x'));
@@ -91,6 +94,7 @@ test('standard condition slots preserve their object identity, NIL defaults and 
     }
   } finally {
     classes.close();
+    methods.close();
     m.close();
   }
 });

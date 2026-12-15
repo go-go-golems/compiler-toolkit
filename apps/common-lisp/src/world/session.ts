@@ -4,8 +4,10 @@ import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
 import { Streams, type Sink, type Source } from './streams.ts';
 import { installIteration } from './loop.ts';
+import { Classes } from './classes.ts';
+import { installDocumentation } from './documentation.ts';
 import { Generics } from './generics.ts';
-import { installClassNames } from './object-protocol.ts';
+import { installClassNames, recordSlots } from './object-protocol.ts';
 import { installStructures } from './structures.ts';
 import { installStreamOperations } from './stream-ops.ts';
 import { installStreamMacros } from './stream-macros.ts';
@@ -34,6 +36,7 @@ export class KernelSession extends Documented {
   private readonly machine: Machine;
   private readonly macros: MacroRuntime;
   private readonly generics: Generics;
+  private readonly classes: Classes;
   private readonly conditions: Conditions;
   private readonly streams: Streams;
   private readonly paths: Paths;
@@ -59,6 +62,7 @@ export class KernelSession extends Documented {
     world.types.bootstrap();
     this.generics = new Generics(world, this.machine, this.macros);
     installClassNames(world, this.machine, this.generics);
+    installDocumentation(world, this.machine, this.generics);
     installStructures(this.machine, this.macros);
     this.reading = new Reading(world, this.machine, this.streams);
     this.paths = new Paths(world, this.machine, this.streams);
@@ -73,7 +77,9 @@ export class KernelSession extends Documented {
         this.result = previous;
         release();
       }
-    }, this.streams);
+    }, this.streams, this.generics);
+    this.classes = new Classes(world, this.machine, this.macros, this.generics);
+    this.classes.foreign = recordSlots(world, this.conditions.classes);
     installCompilation(this.macros, this.conditions);
     this.release = world.heap.roots(() => this.result);
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
@@ -107,6 +113,7 @@ export class KernelSession extends Documented {
     try { this.streams.dispose(); }
     finally {
       this.conditions.close();
+      this.classes.close();
       this.generics.close();
       this.machine.close();
     }

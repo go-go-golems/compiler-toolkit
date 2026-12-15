@@ -1,44 +1,13 @@
-import { isString } from './array-text.ts';
+import { text } from './array-text.ts';
+import { classForm, decodeDefinition, definition, fields, type Definition, type Slot } from './class-forms.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
+import type { MethodTable } from './generics.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
-import { checked } from './primitives.ts';
 import { unpack } from './list.ts';
-import { functionName } from './syntax.ts';
-import type { Syntax } from './syntax.ts';
 import type { World } from './world.ts';
-
-type Slot = {
-  name: Word;
-  keys: Word[];
-  init?: Word;
-  type?: Word;
-  doc?: Word;
-  shared?: { value?: Word };
-};
-type Access = { write: boolean; slot: Word };
-type Definition = {
-  slots: Map<Word, Slot>;
-  defaults: Map<Word, Word>;
-  access: Map<Word, Access>;
-  report?: Word;
-  doc?: Word;
-};
-const definition = (): Definition => ({ slots: new Map(), defaults: new Map(), access: new Map() });
-
-function fields(lineage: Definition[]) {
-  const slots = new Map<Word, Slot[]>();
-  for (const d of lineage) {
-    for (const slot of d.slots.values()) {
-      const declarations = slots.get(slot.name) ?? [];
-      declarations.push(slot);
-      slots.set(slot.name, declarations);
-    }
-  }
-  return slots;
-}
 
 const standardSlots: [string, string[]][] = [
   ['SIMPLE-CONDITION', ['FORMAT-CONTROL', 'FORMAT-ARGUMENTS']],
@@ -52,53 +21,24 @@ const standardSlots: [string, string[]][] = [
   ['PRINT-NOT-READABLE', ['OBJECT']],
 ];
 
-/** Compile only executable subforms. Names, slot types and initialization
- * keys are literal syntax. The same constructor runs in the target session. */
-function expand(s: Syntax, args: Word[]): Word {
-  if (args.length < 3) fault('DEFINE-CONDITION requires a name, parents and slots');
-  const [name, parents, slots, ...options] = args;
-  const w = s.world;
-  const thunk = (value: Word) => s.call('FUNCTION', s.call('LAMBDA', w.nil, value));
-  const eachPair = (words: Word[], emit: (key: Word, value: Word) => Word) => {
-    if (words.length % 2) fault('expected condition option pairs');
-    const entries: Word[] = [];
-    for (let i = 0; i < words.length; i += 2) entries.push(s.quote(words[i]), emit(words[i], words[i + 1]));
-    return entries;
-  };
-  const fields = s.items(slots).map(item => {
-    const [slot, ...rest] = w.heap.kind(item) === 'symbol' ? [item] : s.items(item);
-    if (slot === undefined) fault('missing condition slot name');
-    return s.call('LIST', s.quote(slot), ...eachPair(rest, (k, v) => k === w.keyword('INITFORM') ? thunk(v) : s.quote(v)));
-  });
-  const settings = options.map(option => {
-    const [key, ...values] = s.items(option);
-    if (key === w.keyword('DEFAULT-INITARGS'))
-      return s.call('LIST', s.quote(key), ...eachPair(values, (_, value) => thunk(value)));
-    if (values.length !== 1) fault('expected one condition option value');
-    const value = values[0];
-    return s.call('LIST', s.quote(key), key === w.keyword('REPORT') && !isString(w.heap, value)
-      ? s.call('FUNCTION', value) : s.quote(value));
-  });
-  const install = s.internal('INSTALL-CONDITION', s.quote(name), s.quote(parents), s.call('LIST', ...fields), ...settings);
-  return s.call('EVAL-WHEN', s.list(w.keyword('COMPILE-TOPLEVEL'), w.keyword('LOAD-TOPLEVEL'), w.keyword('EXECUTE')), install);
-}
-
 /** Condition records store [type, slot-name, value, ...]. Class slots live
  * with the defining class, so inheriting instances share the same storage. */
 export class ConditionClasses {
   private readonly world: World;
   private readonly machine: Machine;
   private readonly definitions = new Map<Word, Definition>();
-  private readonly installed = new Map<Word, boolean>();
+  private readonly methods: MethodTable;
+  private readonly installed = new Map<Word, Word[]>();
   private readonly release: () => void;
   private readonly unbound: Word;
 
-  constructor(world: World, machine: Machine, macros: MacroRuntime) {
+  constructor(world: World, machine: Machine, macros: MacroRuntime, methods: MethodTable) {
+    this.methods = methods;
     this.world = world;
     this.machine = machine;
     this.unbound = world.uninterned('UNBOUND-SLOT');
     this.release = world.heap.roots(() => this.roots());
-    const { types, nil, t } = world;
+    const { nil } = world;
     for (const [name, fields] of standardSlots) {
       const d = definition();
       for (const field of fields) {
@@ -112,22 +52,7 @@ export class ConditionClasses {
     }
     machine.define('MAKE-CONDITION', [1], ([name, ...args]) => [this.make(name, args)]);
     machine.define('CTK:INSTALL-CONDITION', [3], args => [this.install(args)]);
-    const slots = (condition: Word) => {
-      if (!types.matches(condition, world.cl('CONDITION')))
-        typeFault(world, condition, 'CONDITION', 'expected a condition for slot access');
-      return this.lineage(types.of(condition));
-    };
-    machine.define('SLOT-EXISTS-P', 2, ([c, key]) => [slots(c).some(d => d.slots.has(key)) ? t : nil]);
-    machine.define('SLOT-VALUE', 2, ([c, key]) => [this.bound(c, key, slots(c))]);
-    machine.define('SLOT-BOUNDP', 2, ([c, key]) => {
-      const defs = slots(c);
-      if (!defs.some(d => d.slots.has(key))) fault('missing condition slot');
-      return [this.read(c, key, defs) === undefined ? nil : t];
-    });
-    machine.define('SLOT-MAKUNBOUND', 2, ([c, key]) => [this.write(c, key, undefined, slots(c))]);
-    machine.install(world.setter(world.cl('SLOT-VALUE')), checked('(SETF SLOT-VALUE)', 3,
-      ([value, c, key]) => [this.write(c, key, value, slots(c))]));
-    macros.macro('DEFINE-CONDITION', expand);
+    macros.macro('DEFINE-CONDITION', (s, args) => classForm(s, args, true));
   }
 
   close(): void {
@@ -157,25 +82,20 @@ export class ConditionClasses {
 
   private register(name: Word, d: Definition) {
     this.definitions.set(name, d);
-    for (const [fn, { write }] of d.access) {
-      if (this.installed.has(fn)) {
-        if (this.installed.get(fn) !== write) fault('conflicting condition accessor arity');
-        continue;
-      }
-      this.installed.set(fn, write);
-      const label = this.world.symbol(fn).name;
-      this.machine.install(fn, checked(label, write ? 2 : 1, args => {
-        const condition = args[write ? 1 : 0];
-        const lineage = this.lineage(this.world.types.of(condition));
-        for (const owner of lineage) {
-          const access = owner.access.get(fn);
-          if (!access) continue;
-          if (write) return [this.write(condition, access.slot, args[0], lineage)];
-          return [this.bound(condition, access.slot, lineage)];
-        }
-        typeFault(this.world, condition, 'CONDITION', 'no applicable condition accessor ' + label);
-      }));
+    const w = this.world;
+    const cls = w.types.requireClass(name);
+    if (d.doc !== undefined) this.machine.documentation(cls, text(w.heap, d.doc));
+    for (const method of this.installed.get(name) ?? []) this.methods.remove(method);
+    const installed: Word[] = [];
+    for (const [fn, { write, slot }] of d.access) {
+      const specializers = write ? [w.types.requireClass(w.t), cls] : [cls];
+      installed.push(this.methods.builtin(fn, specializers, args => {
+        const obj = args[write ? 1 : 0], lineage = this.lineage(w.types.of(obj));
+        if (write) return [this.write(obj, slot, args[0], lineage)];
+        return [this.bound(obj, slot, lineage)];
+      }, { captures: [slot] }));
     }
+    this.installed.set(name, installed);
   }
 
   private lineage(name: Word, parents?: Word[]) {
@@ -194,63 +114,13 @@ export class ConditionClasses {
       if (h.kind(x) !== 'symbol') typeFault(w, x, 'SYMBOL', 'expected condition symbol');
       return x;
     };
-    const keyword = (x: Word) => {
-      const s = w.symbol(symbol(x));
-      if (s.home !== w.package('KEYWORD')) fault('expected a condition option keyword');
-      return s.name;
-    };
     symbol(name);
     const parents = unpack(w, bases);
     const root = w.cl('CONDITION');
     if (!parents.length) parents.push(root);
     for (const base of parents)
       if (!w.types.derives(symbol(base), root)) fault('unknown condition parent');
-    const d = definition();
-    for (const spec of unpack(w, specs)) {
-      const [key, ...pairs] = unpack(w, spec);
-      if (d.slots.has(symbol(key))) fault('duplicate condition slot');
-      const slot: Slot = { name: key, keys: [] };
-      d.slots.set(key, slot);
-      const seen = new Set<string>();
-      for (let i = 0; i < pairs.length; i += 2) {
-        const op = keyword(pairs[i]), x = pairs[i + 1];
-        if (seen.has(op)) fault('duplicate condition slot option ' + op);
-        switch (op) {
-          case 'INITARG': slot.keys.push(symbol(x)); continue;
-          case 'READER': case 'ACCESSOR':
-            if (symbol(x) === w.nil) fault('missing condition reader name');
-            d.access.set(x, { write: false, slot: key });
-            if (op === 'ACCESSOR') d.access.set(w.setter(x), { write: true, slot: key });
-            continue;
-          case 'WRITER': d.access.set(functionName(w, x), { write: true, slot: key }); continue;
-          case 'ALLOCATION':
-            if (x === w.keyword('CLASS')) slot.shared = {};
-            else if (x !== w.keyword('INSTANCE')) fault('unknown condition slot allocation');
-            break;
-          case 'INITFORM': slot.init = x; break;
-          case 'TYPE': slot.type = x; break;
-          case 'DOCUMENTATION': slot.doc = x; break;
-          default: fault('unknown condition slot option ' + op);
-        }
-        seen.add(op);
-      }
-    }
-    const seen = new Set<string>();
-    for (const option of options) {
-      const [key, ...values] = unpack(w, option);
-      const op = keyword(key);
-      if (seen.has(op)) fault('duplicate condition option ' + op);
-      seen.add(op);
-      if (op === 'REPORT') d.report = values[0];
-      else if (op === 'DOCUMENTATION') d.doc = values[0];
-      else if (op === 'DEFAULT-INITARGS') {
-        for (let i = 0; i < values.length; i += 2) {
-          const arg = symbol(values[i]);
-          if (d.defaults.has(arg)) fault('duplicate condition default');
-          d.defaults.set(arg, values[i + 1]);
-        }
-      } else fault('unknown condition option ' + op);
-    }
+    const d = decodeDefinition(w, specs, options, true);
     return h.scope(keep => {
       // A redeclared shared slot has fresh storage but can inherit its
       // initializer. Evaluate once, in the definition's dynamic environment.
@@ -273,7 +143,13 @@ export class ConditionClasses {
 
   /** Look up a slot by symbol even for an inherited accessor. Redefining a
    * slot in the child keeps its inherited readers, keys and missing initform. */
-  private read(condition: Word, key: Word, lineage: Definition[]): Word | undefined {
+  names(condition: Word): Word[] | undefined {
+    const w = this.world;
+    const name = w.types.of(condition);
+    if (w.types.derives(name, w.cl('CONDITION'))) return [...fields(this.lineage(name)).keys()];
+  }
+
+  read(condition: Word, key: Word, lineage = this.lineage(this.world.types.of(condition))): Word | undefined {
     const h = this.world.heap;
     for (const d of lineage) {
       const slot = d.slots.get(key);
@@ -301,7 +177,7 @@ export class ConditionClasses {
     return value;
   }
 
-  private write(condition: Word, key: Word, value: Word | undefined, lineage: Definition[]): Word {
+  write(condition: Word, key: Word, value: Word | undefined, lineage = this.lineage(this.world.types.of(condition))): Word {
     const h = this.world.heap;
     let actual: Slot | undefined;
     for (const d of lineage) {
@@ -325,7 +201,7 @@ export class ConditionClasses {
 
   slot(condition: Word, name: string): Word | undefined {
     const w = this.world;
-    return this.read(condition, w.keyword(name), this.lineage(w.types.of(condition)));
+    return this.read(condition, w.keyword(name));
   }
 
   report(condition: Word): Word | undefined {

@@ -1,7 +1,6 @@
 import { isString, text } from './array-text.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
-import { functionName } from './syntax.ts';
 import { parseKeywords } from './keywords.ts';
 import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
@@ -190,30 +189,4 @@ export function installPackages(w: World, machine: Machine | undefined, r: Regis
     do name = stem + ++serial; while (p.find(name) !== undefined);
     return p.intern(name);
   });
-
-  function documentation(x: Word, kind: Word, value?: Word) {
-    const p = w.packageObject(x);
-    if (p) {
-      if (value !== undefined) p.documentation = value === nil ? undefined : string(value);
-      return p.documentation === undefined ? nil : h.string(p.documentation);
-    }
-    const role = w.symbol(kind).name;
-    const sym = h.kind(x) === 'closure' ? undefined : w.symbol(functionName(w, x));
-    const binding = role === 'FUNCTION' ? (sym?.macro.bound ? sym.macro : sym?.function)
-      : role === 'COMPILER-MACRO' ? sym?.compilerMacro : role === 'SETF' ? sym?.setfExpander : undefined;
-    const fn = !sym ? x : binding?.bound ? binding.get() : undefined;
-    if (machine && fn !== undefined) {
-      const doc = machine.documentation(fn, value === nil ? null : value === undefined ? undefined : string(value));
-      return doc == null ? nil : h.string(doc);
-    }
-    if (!sym) return nil;
-    const cell = sym.documentation(role);
-    if (value !== undefined) {
-      if (value === nil) cell.clear();
-      else { string(value); cell.set(value); }
-    }
-    return cell.bound ? cell.get() : nil;
-  }
-  one('DOCUMENTATION', 2, ([x, kind]) => documentation(x, kind));
-  one('SETF:DOCUMENTATION', 3, ([value, x, kind]) => { documentation(x, kind, value); return value; });
 }

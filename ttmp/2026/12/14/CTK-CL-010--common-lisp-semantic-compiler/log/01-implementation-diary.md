@@ -202,3 +202,59 @@ Start with the test named “all subsets of a three-variable environment propaga
 ### Technical details
 
 The no-capture case has an empty result vector of binding IDs. Cases with repeated or reverse-order reads retain ascending unique IDs. The baseline is the count of enclosing required parameters. There is no second runtime implementation.
+
+## Step 4: Prepare the project report and hand off integration
+
+The implementation and semantic tests are committed. I wrote a separate textbook article for the coordinator to publish to go-go-parc and reviewed it against the actual API exports. The compiler repository retains this diary, the design guide and the two Gate summaries.
+
+### Prompt Context
+
+**User prompt (verbatim):** See Step 1.
+
+**Assistant interpretation:** Teach the reusable compiler technique in a durable article, separate from the work log.
+
+**Inferred user intent:** Help another compiler author understand and test the same decision about captures and scope.
+
+**Commit (code):** 888e1eb — test(cl): verify lexical scope, control transfers and selective closure layouts
+
+### What I did
+
+- Wrote “What a Common Lisp closure must retain” as a staged handoff in `sources/article.md`. The coordinator moves the file into the vault and owns its commit and push.
+- Matched `formCompiler` to the public alias in `apps/common-lisp/src/index.ts` and checked the field-count table against the tests.
+- Updated the contract snapshot to define its own word type so it is self-contained.
+
+### Why
+
+The project report must teach a reader how the compiler arrives at its result. The separate guide supports implementation planning and the diary preserves investigation history.
+
+### What worked
+
+`docmgr doctor --ticket CTK-CL-010 --stale-after 30` reported “All checks passed”. The final article ties its claims to the scoped Gate run and separates planning measurements from runtime evidence.
+
+### What didn't work
+
+No publication attempt was made by this subagent. Publication and the combined integration checkpoint belong to the coordinator.
+
+### What I learned
+
+The public compiler name is `formCompiler`. Inside the source directory the export from `resolve.ts` is `compiler`.
+
+### What was tricky to build
+
+A tag at the end of a tagbody names a legal destination. The reviewed article explicitly distinguishes the statement count from a jump beyond that count.
+
+### What warrants a second pair of eyes
+
+Review the article's account of storage against CTK-CL-011. The compiler supplies facts that permit several possible layouts.
+
+### What should be done in the future
+
+The next compiler pass should expand macro forms before they reach this resolver.
+
+### Code review instructions
+
+Read `sources/test-2.txt` and `test/world-compiler.test.ts` together. The measured layout is observable via `formCompiler(...).get('core')`.
+
+### Technical details
+
+The coordinator requested that the ticket stay open for the integrated checkpoint. I restored active status with `docmgr meta update --ticket CTK-CL-010 --field Status --value active` after a concurrent close. The coordinator confirmed delivery of the guide at `/ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-010 Semantic compiler.pdf`.

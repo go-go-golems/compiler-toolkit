@@ -1,4 +1,4 @@
-// CTK-CL-010 design contract. Imports relative to apps/common-lisp/src/world/core.ts.
+// Standalone design snapshot. The implementation in apps/common-lisp/src/world/core.ts imports Word from heap.ts.
 type Word = bigint
 
 export type Context = 'one' | 'all' | 'discard'

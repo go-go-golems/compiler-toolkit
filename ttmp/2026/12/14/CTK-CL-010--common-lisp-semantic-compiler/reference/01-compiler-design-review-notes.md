@@ -33,3 +33,7 @@ Reviewed the entire draft against the original resolver and the agreed VM contra
 - The pipeline figure suggests a third verification pass for every graph query. The planned analysis already checks lexical constraints. Reconcile the diagram with the stage list and show how to verify a changed output.
 - A live reader handle alone does not guarantee retention after another read. State where ownership ends.
 - Clarify how `one` applies to `prog1` in comparison to `multiple-value-prog1`. Specify the rewrite that avoids evaluating an effectful `or` or `cond` test twice.
+
+## Article revision
+
+The report's draft introduced capture fields after the first use of the term. Define a field where the example first requires outer storage. The phrase “returns only numbers” is inaccurate for an excerpt that assigns a local and then closes its reader. Describe precisely what the excerpt retains. The verifier example says “beyond the last statement”, although one-past-last is legal for a trailing tag. Name the allowed interval explicitly. Add the reference sections alongside the binding rules.

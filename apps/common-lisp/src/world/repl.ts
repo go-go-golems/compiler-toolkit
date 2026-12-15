@@ -1,6 +1,5 @@
 import { list } from './list.ts';
 import { printer } from './printer.ts';
-import { reader } from './reader.ts';
 import { Session } from './session.ts';
 import type { Word } from './heap.ts';
 
@@ -32,7 +31,7 @@ export class Repl {
     const { world } = this.session;
     const source = this.pending + line + '\n';
     this.pending = '';
-    const input = reader(world, source, '<repl>');
+    const input = this.session.source(source, '<repl>');
     const output = printer(world);
     try {
       for (;;) {

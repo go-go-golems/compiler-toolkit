@@ -179,7 +179,9 @@ export { bytecodeCompiler, compileBytecode, verifyBytecode } from './world/bytec
 export type { Bytecode, Code, Instruction } from './world/bytecode.ts';
 export type { Debugger, DebugFrame, DebugRestart, DebugStop } from './world/debugger.ts';
 export type { Prompt } from './world/conditions.ts';
-export type { Sink } from './world/output.ts';
+export type { Sink, Source as InputSource, ByteFile } from './world/streams.ts';
+export { memoryFiles, type FileRequest, type FileSystem } from './world/files.ts';
+export { formatCompiler, type FormatPlan } from './world/format-plan.ts';
 export { Session } from './world/session.ts';
 export type { ExpansionEvent } from './world/expand.ts';
 export type { CompiledFile } from './world/unit.ts';

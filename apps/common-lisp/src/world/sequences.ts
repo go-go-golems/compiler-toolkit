@@ -29,7 +29,7 @@ function store(w: World, array: Word, element: Element, i: number, value: Word) 
 
 /** Resolve the owner on every vector access, since a Lisp callback may
  * replace its storage. For a list, index the spine once in either direction. */
-function sequence(w: World, word: Word, keep?: Keep): Sequence {
+export function sequence(w: World, word: Word, keep?: Keep): Sequence {
   const h = w.heap, info = arrayInfo(h, word);
   if (info?.dimensions.length === 1) {
     return {
@@ -49,7 +49,7 @@ function sequence(w: World, word: Word, keep?: Keep): Sequence {
   };
 }
 
-function range(w: World, seq: Sequence, first: Word = 0n, last: Word = w.nil) {
+export function range(w: World, seq: Sequence, first: Word = 0n, last: Word = w.nil) {
   const start = index(w, first, seq.length + 1);
   const end = last === w.nil ? seq.length : index(w, last, seq.length + 1);
   if (start > end) indexFault(w, first, end + 1);

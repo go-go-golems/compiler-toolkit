@@ -339,6 +339,23 @@ function installAccessors(w: World, r: Registration) {
   });
 }
 
+export function vectorPush(w: World, value: Word, x: Word, extend: boolean, extension?: Word) {
+  const h = w.heap;
+  const { info, fill } = vectorWithFill(w, x);
+  if (fill === info.totalSize) {
+    if (!extend) return w.nil;
+    if (!info.adjustable) fault('cannot extend a nonadjustable vector', 'ERROR');
+    const extra = extension === undefined ? Math.min(Math.max(fill, 1), arrayDimensionLimit - 1 - fill)
+      : arrayDimension(w, extension);
+    if (!extra) fault('vector extension must be positive');
+    checkElement(w, info.element, value);
+    build(w, [fill + extra], info.element, { adjustable: true, fillPointer: fill }, { word: x, info });
+  } else checkElement(w, info.element, value);
+  rowMajorSet(h, x, fill, value);
+  setFillPointer(h, x, fill + 1);
+  return fixnum(fill);
+}
+
 function installStack(w: World, r: Registration) {
   const { heap: h } = w;
   r.one('VECTOR-POP', 1, ([x]) => {
@@ -350,19 +367,7 @@ function installStack(w: World, r: Registration) {
   });
   for (const extend of [false, true]) {
     r.one(extend ? 'VECTOR-PUSH-EXTEND' : 'VECTOR-PUSH', extend ? [2, 3] : 2, ([value, x, extension]) => {
-      const { info, fill } = vectorWithFill(w, x);
-      if (fill === info.totalSize) {
-        if (!extend) return w.nil;
-        if (!info.adjustable) fault('cannot extend a nonadjustable vector', 'ERROR');
-        const extra = extension === undefined ? Math.min(Math.max(fill, 1), arrayDimensionLimit - 1 - fill)
-          : arrayDimension(w, extension);
-        if (!extra) fault('vector extension must be positive');
-        checkElement(w, info.element, value);
-        build(w, [fill + extra], info.element, { adjustable: true, fillPointer: fill }, { word: x, info });
-      } else checkElement(w, info.element, value);
-      rowMajorSet(h, x, fill, value);
-      setFillPointer(h, x, fill + 1);
-      return fixnum(fill);
+      return vectorPush(w, value, x, extend, extension);
     });
   }
 }

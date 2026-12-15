@@ -24,6 +24,7 @@
     "@go-go-golems/ctk-run": "0.1.0"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./node-files": "./src/node-files.ts"
   }
 }

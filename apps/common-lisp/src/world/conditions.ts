@@ -6,6 +6,7 @@ import { fault, typeFault, type LispFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import { Output } from './output.ts';
+import type { Streams } from './streams.ts';
 import { list, unpack } from './list.ts';
 import { Restarts } from './restarts.ts';
 import type { World } from './world.ts';
@@ -27,7 +28,7 @@ export class Conditions {
   debug?: Debugger;
   prompt?: Prompt;
 
-  constructor(world: World, machine: Machine, macros: MacroRuntime, evaluate: (source: string) => Word[]) {
+  constructor(world: World, machine: Machine, macros: MacroRuntime, evaluate: (source: string) => Word[], io: Streams) {
     this.world = world;
     this.machine = machine;
     this.evaluate = evaluate;
@@ -36,7 +37,7 @@ export class Conditions {
     this.output = new Output(world, machine, macros, value => {
       if (world.types.of(value) === world.cl('RESTART')) return this.restarts.report(value);
       if (world.types.matches(value, world.cl('CONDITION'))) return this.report(value);
-    });
+    }, io);
     this.restarts = new Restarts(world, machine, this.output);
     this.handlers = world.package('CTK').intern('*HANDLERS*');
     this.hook = world.cl('*DEBUGGER-HOOK*');
@@ -59,7 +60,15 @@ export class Conditions {
     }));
     const ask = (place: Word, current?: Word) => {
       const label = this.output.show(place) + (current === undefined ? '' : ' [' + this.output.show(current) + ']');
-      const source = this.prompt?.('New value for ' + label + ': ');
+      const message = 'New value for ' + label + ': ';
+      let source: string | undefined;
+      if (this.prompt) source = this.prompt(message);
+      else {
+        const debug = machine.value(world.cl('*DEBUG-IO*'));
+        io.write(debug, message);
+        io.finish(debug);
+        source = io.line(debug).line;
+      }
       if (source === undefined) fault('no input for ' + label, 'CONTROL-ERROR');
       if (current !== undefined && !source.trim()) return [nil, current];
       const value = evaluate(source)[0] ?? nil;

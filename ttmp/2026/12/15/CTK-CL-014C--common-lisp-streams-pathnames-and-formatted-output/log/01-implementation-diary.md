@@ -85,3 +85,116 @@ python3 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/stream-reference; npm run -s gate -- unlink 60-stream-reference.local.ts
 remarquee upload bundle ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md --name "CTK-CL-014C Streams, pathnames and formatted output - revised implementation guide" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 ```
+
+## Step 2 — Separate the file cursor from the provider
+
+Committed the implementation review in `5b8b69d` and the first positioned file codec in `4c95e2d`. The file provider talks in octets. Common Lisp character IO consumes one scalar per read. A binary stream consumes one upgraded integer element per read. Both use a single byte position.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Compared 16 more SBCL observations, including a string input start, unread echo, empty composites, flushing and closed streams. Taught Types to derive the signed domain and required width from bands, finite unions, and members. Built `FileCursor` over the provider's positioned reads. Cached bytes remain independent of the next logical read. A write or seek invalidates the relevant cursor state.
+
+### Why
+
+Read-ahead through a descriptor moves the physical input past the logical character. Using provider positions prevents a peek from changing FILE-POSITION. Reusing the type analyzer also handles a synonym or a nonliteral union without a second type grammar.
+
+### What worked
+
+Reference tree `e79fae2f5d879380` passed. The second cursor run `ab6db0bc0340e2bf` passed four tests covering every split of a mixed-width string, a BOM within data, malformed input, incomplete elements, both endpoints of each upgraded integer representation, invalid values, lookahead, seek and overwrite.
+
+### What didn't work
+
+The first cursor run `564a3aa184566f18` reported `Error: unknown heap handle` at `apps/common-lisp/test/stream-file.test.ts:97:32`. Constructing the second interval in a test reclaimed the first. I retained the first operand, and protected incoming layout arguments across keyword creation.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/file-cursor; npm run -s gate -- unlink 56-streams.local.ts
+```
+
+### What I learned
+
+SBCL exposes a relative FILE-POSITION on a substring, while WITH-INPUT-FROM-STRING needs the absolute index. The observable distinction is the original starting index. The two values cannot be interchanged when :START is nonzero.
+
+### What was tricky to build
+
+The minimum two's complement width for a negative endpoint uses the width of its complement and the sign bit. The existing range representation also has symbolic powers of two. Keeping that representation until the bit-vector limit check avoids materializing an arbitrary width.
+
+### What warrants a second pair of eyes
+
+Inspect `Types.streamElement` and the boundaries between the provider and `FileCursor`. The binary layout deliberately uses big-endian octets with the next whole-octet width. The external character format is UTF-8.
+
+### What should be done in the future
+
+Probe position changes after interleaved Lisp reads and writes through an alias. Compare block sizes on the dedicated host.
+
+### Code review instructions
+
+Read `stream-file.test.ts` with `stream-file.ts` and inspect `sources/01-edges.jsonl`. The host descriptor tests use the smallest block sizes to force partial operations.
+
+### Technical details
+
+All paths in the commands are relative to the repository root.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/stream-reference; npm run -s gate -- unlink 60-stream-reference.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/file-cursor; npm run -s gate -- unlink 56-streams.local.ts
+```
+
+## Step 3 — Join reader, file and printer services through one stream graph
+
+The first integrated tree `cb808487d8fc6c2e` passed all 103 planned items on the local host. Gate reported 479 tests with checks disabled and 479 enabled, plus typechecking. A subsequent focused run on `ecfd6314ce8e9449` passed 13 new stream tests and typechecking.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Added a traced port state per stream. Used active ancestors for synonym cycle checks. Added the Common Lisp procedures, four managed stream macros and session controls. Moved the registration helpers out of the initial primitive installer, so a machine service can use the same argument checks and packet shapes. Exposed internal sequence views and vector growth to stream code. The REPL, compiler, debugger and file operators now share the same services.
+
+### Why
+
+A user can dynamically bind output, trigger a restart, call a printer from a reader macro, and resume a file read. Each operation needs access to the actual stream and active bindings. String captures alone cannot provide this.
+
+### What worked
+
+Reader `243ba8e`, path operations `f020b99`, FORMAT plan `a8f31cc` and execution `26db2a4` composed with the stream implementation. U+1F600, U+03B1 and one ASCII byte occupied seven file positions. Peeking left the first position intact. The resource test retained an open file through a broadcast child, dropped the last reference, collected, and observed the close only after the following submission.
+
+### What didn't work
+
+The automatic permission approval review for launching the first batch in tmux returned `The automatic permission approval review did not finish before its deadline.` The command did not run. Retrying the same command as allowed succeeded. Earlier independent checks of reader and FORMAT code saw missing WITH and character procedures before the joint installation.
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites typecheck/apps/common-lisp,test/apps/common-lisp
+```
+
+### What I learned
+
+FRESH-LINE on broadcast output must visit destinations independently. The last child's answer becomes the return value. A global set of visited words would incorrectly suppress the second write through two legal branches.
+
+### What was tricky to build
+
+The resource exposed by the variable in WITH-OPEN-FILE may be NIL. A hidden binding holds the acquired resource for cleanup, and a separate flag changes only after normal return. This preserves the entire values packet over UNWIND-PROTECT. The general :INDEX place is assigned through existing SETF expansion.
+
+### What warrants a second pair of eyes
+
+Verify the dynamic binding of *TERMINAL-IO*, the unit of string positions and the collector's retirement callback. No descriptor operation belongs inside that callback. The host owns the provider and the Lisp object owns each file.
+
+### What should be done in the future
+
+Run the reviewed ANSI catalog, repeat both native platforms, measure buffered input, and rerun the historical suites before closure.
+
+### Code review instructions
+
+Start at `Session` and `Streams.walk`. Read `stream-ops.ts` for user-level arguments, `stream-macros.ts` for cleanup and `test/streams.test.ts` for the interactions with Lisp code.
+
+### Technical details
+
+The exported input callback is `InputSource` in the package entry point because the resolved compiler already uses the name `Source` for a program. The private stream module uses `Source`.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/streams,typecheck/apps/common-lisp; npm run -s gate -- unlink 56-streams.local.ts
+```

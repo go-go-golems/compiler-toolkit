@@ -36,6 +36,26 @@ export type Registration = {
   one(name: string, arity: Arity, body: (args: Word[]) => Word): void;
   test(name: string, arity: Arity, body: (args: Word[]) => boolean): void;
 };
+/** Both boot primitives and services installed on a live machine use
+ * the same calling convention and predicate result conversion. */
+export function registration(world: World, define: Registration['define']): Registration {
+  const h = world.heap;
+  function one(name: string, arity: Arity, body: (args: Word[]) => Word) {
+    define(name, arity, args => [body(args)]);
+  }
+  function test(name: string, arity: Arity, body: (args: Word[]) => boolean) {
+    one(name, arity, args => body(args) ? world.t : NIL);
+  }
+  function text(x: Word): string {
+    switch (h.kind(x)) {
+      case 'character': return h.characterValue(x);
+      case 'symbol': return world.symbol(x).name;
+      default: return stringText(h, x);
+    }
+  }
+  return { define, one, test, text };
+}
+
 /** Synchronous bootstrap procedures. The caller roots all arguments until the result packet is published. */
 export function primitives(world: World, machine?: Machine): Map<string, Primitive> {
   const h = world.heap;
@@ -48,12 +68,7 @@ export function primitives(world: World, machine?: Machine): Map<string, Primiti
     if (procedures.has(name)) throw Error('duplicate primitive ' + name);
     procedures.set(name, checked(name, arity, body));
   }
-  function one(name: string, arity: Arity, body: (args: Word[]) => Word) {
-    define(name, arity, args => [body(args)]);
-  }
-  function test(name: string, arity: Arity, body: (args: Word[]) => boolean) {
-    one(name, arity, args => body(args) ? world.t : NIL);
-  }
+  const api = registration(world, define), { one, test } = api;
   one('IDENTITY', 1, ([x]) => x);
   define('VALUES', [0], args => args.slice());
   define('VALUES-LIST', 1, ([x]) => unpack(world, x));
@@ -156,28 +171,20 @@ export function primitives(world: World, machine?: Machine): Map<string, Primiti
 
   one('VECTOR', [0], args => h.allocate('vector', args));
 
-  function text(x: Word): string {
-    switch (h.kind(x)) {
-      case 'character': return h.characterValue(x);
-      case 'symbol': return world.symbol(x).name;
-      default: return stringText(h, x);
-    }
-  }
-  const registration = { define, one, test, text };
-  installArrays(world, registration);
-  installSequences(world, registration);
-  installListSets(world, machine, registration);
-  installStrings(world, registration);
-  installIntegers(world, registration);
-  installArithmetic(world, registration);
+  installArrays(world, api);
+  installSequences(world, api);
+  installListSets(world, machine, api);
+  installStrings(world, api);
+  installIntegers(world, api);
+  installArithmetic(world, api);
   one('UPGRADED-COMPLEX-PART-TYPE', [1, 2], ([type, env]) => world.types.complexPart(type, env));
-  installPackages(world, machine, registration);
+  installPackages(world, machine, api);
   if (machine) {
-    world.readtables.install(machine, registration);
-    installCalls(world, machine, registration);
-    installTables(world, machine, registration);
-    installSequenceCalls(world, machine, registration);
-    installPlaces(world, machine, registration);
+    world.readtables.install(machine, api);
+    installCalls(world, machine, api);
+    installTables(world, machine, api);
+    installSequenceCalls(world, machine, api);
+    installPlaces(world, machine, api);
   }
 
   return procedures;

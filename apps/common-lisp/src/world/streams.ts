@@ -1,0 +1,553 @@
+import { stringLength, text } from './array-text.ts';
+import { arrayInfo, rowMajorRef, vectorPush } from './arrays.ts';
+import { fault, typeFault } from './faults.ts';
+import type { Word } from './heap.ts';
+import type { Machine } from './machine.ts';
+import { FileCursor, fileLayout, octets, streamError, type OpenFile } from './stream-file.ts';
+import type { World } from './world.ts';
+
+export type { ByteFile, FileLayout, OpenFile } from './stream-file.ts';
+export type Sink = (text: string, channel: 'output' | 'error') => void;
+/** Return a nonempty chunk, undefined for EOF or null if a poll would block. */
+export type Source = (wait: boolean) => string | null | undefined;
+
+type Port =
+  | { kind: 'source'; text: string; offset: number; at: number }
+  | { kind: 'input'; string: Word; start: number; end: number; at: number }
+  | { kind: 'output'; chars: string[]; at: number }
+  | { kind: 'append'; string: Word }
+  | { kind: 'terminal'; text: string; offset: number; replay?: string }
+  | { kind: 'sink'; channel: 'output' | 'error' }
+  | { kind: 'file'; cursor: FileCursor }
+  | { kind: 'synonym'; symbol: Word }
+  | { kind: 'broadcast'; streams: Word[] }
+  | { kind: 'concatenated'; streams: Word[]; index: number }
+  | { kind: 'two-way' | 'echo'; input: Word; output: Word; replay: boolean };
+type State = {
+  port: Port; open: boolean; column: number; last?: string;
+  intercept?: { write: (text: string) => void; column: number };
+};
+type Item = string | bigint;
+type Visit<T> = (word: Word, port: Port, state: State, visit: (word: Word) => T) => T;
+
+function edges(p: Port): Word[] {
+  switch (p.kind) {
+    case 'file': {
+      const f = p.cursor.file;
+      return [f.path, f.truename, f.element, f.external];
+    }
+    case 'input': case 'append': return [p.string];
+    case 'synonym': return [p.symbol];
+    case 'broadcast': return p.streams;
+    case 'concatenated': return p.streams.slice(p.index);
+    case 'two-way': case 'echo': return [p.input, p.output];
+    default: return [];
+  }
+}
+
+function advance(column: number, text: string) {
+  for (const c of text) {
+    if (c === '\n' || c === '\r') column = 0;
+    else if (c === '\t') column += 8 - column % 8;
+    else column++;
+  }
+  return column;
+}
+
+function nextStart(p: { text: string; offset: number }, consume: boolean) {
+  const value = p.text.codePointAt(p.offset);
+  if (value === undefined) return;
+  const c = String.fromCodePoint(value);
+  if (consume) p.offset += c.length;
+  return c;
+}
+
+/** A stream is a traced Lisp object. Composition retains constituent streams
+ * without owning their lifetimes. Synonyms resolve on every operation. */
+export class Streams {
+  readonly world: World;
+  readonly machine: Machine;
+  private readonly states = new Map<Word, State>();
+  private pending: FileCursor[] = [];
+  sink?: Sink;
+  readInput?: Source;
+
+  constructor(w: World, machine: Machine) {
+    this.world = w;
+    this.machine = machine;
+    const bind = (name: string, word: Word) => {
+      const sym = w.cl(name);
+      w.symbol(sym).special = true;
+      machine.assign(sym, word);
+      return word;
+    };
+    const input = bind('*STANDARD-INPUT*', this.add('STREAM', { kind: 'terminal', text: '', offset: 0 }));
+    const output = bind('*STANDARD-OUTPUT*', this.add('STREAM', { kind: 'sink', channel: 'output' }));
+    bind('*TRACE-OUTPUT*', output);
+    bind('*ERROR-OUTPUT*', this.add('STREAM', { kind: 'sink', channel: 'error' }));
+    bind('*TERMINAL-IO*', this.pair('two-way', input, output));
+    for (const name of ['*DEBUG-IO*', '*QUERY-IO*']) bind(name, this.synonym(w.cl('*TERMINAL-IO*')));
+  }
+
+  private register(word: Word, port: Port) {
+    const state: State = { port, open: true, column: 0 };
+    this.states.set(word, state);
+    this.world.heap.attach(word, () => edges(port), () => {
+      this.states.delete(word);
+      if (state.open && port.kind === 'file') this.pending.push(port.cursor);
+    });
+    return word;
+  }
+  private add(name: string, port: Port) {
+    const { world: w } = this;
+    return w.heap.scope(keep => {
+      edges(port).forEach(keep);
+      return this.register(w.heap.allocate('record', [w.cl(name)]), port);
+    });
+  }
+  layout(element?: Word, external?: Word) { return fileLayout(this.world, element, external); }
+  open(file: OpenFile) {
+    const w = this.world;
+    try {
+      return w.heap.scope(keep => {
+        [file.path, file.truename, file.element, file.external].forEach(keep);
+        this.reap();
+        const word = keep(w.heap.allocate('record', [w.cl('FILE-STREAM')]));
+        return this.register(word, { kind: 'file', cursor: new FileCursor(word, file) });
+      });
+    } catch (e) {
+      file.handle.close(true);
+      throw e;
+    }
+  }
+  file(word: Word) {
+    const port = this.states.get(word)?.port;
+    if (port?.kind === 'file') return port.cursor.file;
+    if (port?.kind === 'synonym') {
+      return this.walk(word, (_, p) => p.kind === 'file' ? p.cursor.file : undefined);
+    }
+  }
+  isStream(word: Word) { return this.states.has(word); }
+  private state(word: Word, requireOpen = true) {
+    const state = this.states.get(word);
+    if (!state) typeFault(this.world, word, 'STREAM', 'expected a stream');
+    if (requireOpen && !state.open) streamError(word, 'stream is closed');
+    return state;
+  }
+  isOpen(word: Word) { return this.state(word, false).open; }
+  close(word: Word, abort = false) {
+    const state = this.state(word, false);
+    if (!state.open) return;
+    state.open = false;
+    const p = state.port;
+    if (p.kind === 'file') p.cursor.close(abort);
+    if (p.kind === 'source' || p.kind === 'terminal') p.text = '';
+    if (p.kind === 'output') p.chars.length = 0;
+  }
+
+  /** The collector may retire many files together. Attempt every abort even
+   * when one host descriptor can no longer be closed. */
+  reap() {
+    const closing = this.pending;
+    this.pending = [];
+    let error: unknown;
+    for (const cursor of closing) {
+      try { cursor.file.handle.close(true); }
+      catch (e) { error ??= e; }
+    }
+    if (error) throw error;
+  }
+  dispose() {
+    for (const state of this.states.values()) {
+      if (state.open && state.port.kind === 'file') this.pending.push(state.port.cursor);
+      state.open = false;
+    }
+    this.reap();
+  }
+  describe() {
+    let openFiles = 0;
+    for (const state of this.states.values()) if (state.open && state.port.kind === 'file') openFiles++;
+    return { openFiles, pending: this.pending.length };
+  }
+
+  private resolve(word: Word | undefined, name: string) {
+    const w = this.world;
+    if (word === w.t) name = '*TERMINAL-IO*';
+    else if (word !== undefined && word !== w.nil) return word;
+    return this.machine.value(w.cl(name));
+  }
+  input(word?: Word) { return this.resolve(word, '*STANDARD-INPUT*'); }
+  output(word?: Word) { return this.resolve(word, '*STANDARD-OUTPUT*'); }
+
+  // Only active ancestors count as cycles. Two broadcast branches may
+  // legitimately write to the same leaf, even through different synonyms.
+  private walk<T>(word: Word, fn: Visit<T>): T {
+    let active: Set<Word> | undefined;
+    const visit = (x: Word): T => {
+      const state = this.state(x), p = state.port;
+      switch (p.kind) {
+        case 'synonym': case 'broadcast': case 'concatenated': case 'two-way': case 'echo':
+          active ??= new Set();
+          if (active.has(x)) streamError(x, 'cycle in stream composition');
+          active.add(x);
+          try {
+            return p.kind === 'synonym' ? visit(this.machine.value(p.symbol)) : fn(x, p, state, visit);
+          } finally { active.delete(x); }
+        default: return fn(x, p, state, visit);
+      }
+    };
+    return visit(word);
+  }
+  direction(word: Word, kind: 'input' | 'output'): boolean {
+    return this.walk(word, (_, p) => {
+      switch (p.kind) {
+        case 'file': return p.cursor.file[kind];
+        case 'two-way': case 'echo': return true;
+        case 'terminal': case 'source': case 'input': case 'concatenated': return kind === 'input';
+        default: return kind === 'output';
+      }
+    });
+  }
+  require(word: Word, direction: 'input' | 'output') {
+    if (!this.direction(word, direction)) streamError(word, 'expected an ' + direction + ' stream');
+  }
+  interactive(word: Word): boolean {
+    return this.walk<boolean>(word, (_, p, _s, visit) => {
+      if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.input);
+      return p.kind === 'terminal' || p.kind === 'sink';
+    });
+  }
+
+  source(text: string) { return this.add('STRING-STREAM', { kind: 'source', text, offset: 0, at: 0 }); }
+  sourceOffset(word: Word) {
+    const p = this.state(word).port;
+    if (p.kind !== 'source') streamError(word, 'expected a source stream');
+    return p.offset;
+  }
+  inputString(string: Word, start = 0, end?: number) {
+    const length = stringLength(this.world.heap, string);
+    if (length === undefined) typeFault(this.world, string, 'STRING', 'expected a string');
+    end ??= length;
+    if (start < 0 || start > end || end > length) fault('invalid string input bounds');
+    return this.add('STRING-STREAM', { kind: 'input', string, start, end, at: start });
+  }
+  outputString() { return this.add('STRING-STREAM', { kind: 'output', chars: [], at: 0 }); }
+  appendString(string: Word) {
+    const h = this.world.heap;
+    if (stringLength(h, string) === undefined || arrayInfo(h, string)?.fillPointer === undefined)
+      typeFault(this.world, string, 'STRING', 'expected a string with a fill pointer');
+    const word = this.add('STRING-STREAM', { kind: 'append', string });
+    this.state(word).column = advance(0, text(h, string));
+    return word;
+  }
+  drain(word: Word) {
+    const state = this.state(word), p = state.port;
+    if (p.kind !== 'output') typeFault(this.world, word, 'STRING-STREAM', 'expected a string output stream');
+    const result = p.chars.join('');
+    p.chars.length = p.at = state.column = 0;
+    return result;
+  }
+  synonym(symbol: Word) {
+    if (this.world.heap.kind(symbol) !== 'symbol') typeFault(this.world, symbol, 'SYMBOL', 'expected a symbol');
+    return this.add('SYNONYM-STREAM', { kind: 'synonym', symbol });
+  }
+  pair(kind: 'two-way' | 'echo', input: Word, output: Word) {
+    this.require(input, 'input');
+    this.require(output, 'output');
+    return this.add(kind.toUpperCase() + '-STREAM', { kind, input, output, replay: false });
+  }
+  group(kind: 'broadcast' | 'concatenated', streams: Word[]) {
+    for (const stream of streams) this.require(stream, kind === 'broadcast' ? 'output' : 'input');
+    return this.add(kind.toUpperCase() + '-STREAM', kind === 'broadcast'
+      ? { kind, streams: streams.slice() } : { kind, streams: streams.slice(), index: 0 });
+  }
+  parts(word: Word, kind: Port['kind']) {
+    const p = this.state(word).port;
+    if (p.kind !== kind) typeFault(this.world, word, kind.toUpperCase() + '-STREAM', 'expected ' + kind + ' stream');
+    switch (p.kind) {
+      case 'synonym': return [p.symbol];
+      case 'two-way': case 'echo': return [p.input, p.output];
+      case 'broadcast': return p.streams.slice();
+      case 'concatenated': return p.streams.slice(p.index);
+      default: return [];
+    }
+  }
+
+  private terminal(word: Word, p: Extract<Port, {kind: 'terminal'}>, consume: boolean, wait: boolean) {
+    if (p.replay !== undefined) {
+      const c = p.replay;
+      if (consume) p.replay = undefined;
+      return c;
+    }
+    if (p.offset === p.text.length) {
+      const chunk = this.readInput?.(wait);
+      if (chunk === undefined || (chunk === null && !wait)) return chunk;
+      if (!chunk) streamError(word, 'expected a nonempty input chunk or end of input');
+      p.offset = 0;
+      p.text = chunk;
+    }
+    return nextStart(p, consume);
+  }
+
+  private receive(word: Word, consume: boolean, wait: boolean, binary?: boolean) {
+    const h = this.world.heap;
+    return this.walk<Item | null | undefined>(word, (x, p, state, visit) => {
+      let value: Item | null | undefined;
+      switch (p.kind) {
+        case 'two-way': case 'echo':
+          value = visit(p.input);
+          if (p.kind === 'echo' && consume && value != null) {
+            if (!p.replay) this.send(p.output, value);
+            p.replay = false;
+          }
+          return value;
+        case 'concatenated':
+          while (p.index < p.streams.length) {
+            const item = visit(p.streams[p.index]);
+            if (item !== undefined) return item;
+            p.index++;
+          }
+          return;
+      }
+      if (binary !== undefined && binary !== (p.kind === 'file' && !!p.cursor.file.bytes))
+        streamError(x, binary ? 'expected a binary input stream' : 'expected a character input stream');
+      switch (p.kind) {
+        case 'terminal': value = this.terminal(x, p, consume, wait); break;
+        case 'source':
+          value = nextStart(p, consume);
+          if (consume && value !== undefined) p.at++;
+          break;
+        case 'input':
+          if (p.at < p.end) {
+            value = h.characterValue(rowMajorRef(h, p.string, p.at));
+            if (consume) p.at++;
+          }
+          break;
+        case 'file':
+          if (!p.cursor.file.input) streamError(x, 'file is not open for input');
+          value = p.cursor.read(consume);
+          break;
+        default: streamError(x, 'expected an input stream');
+      }
+      if (consume && typeof value === 'string') state.last = value;
+      return value;
+    });
+  }
+
+  peek(word: Word) { return this.receive(word, false, true, false) as string | undefined; }
+  peekAvailable(word: Word) { return this.receive(word, false, false, false) as string | null | undefined; }
+  take(word: Word) { return this.receive(word, true, true, false) as string | undefined; }
+  poll(word: Word) { return this.receive(word, true, false, false) as string | null | undefined; }
+  available(word: Word) { return this.receive(word, false, false) != null; }
+  readElement(word: Word, binary?: boolean) { return this.receive(word, true, true, binary) ?? undefined; }
+  line(word: Word) {
+    let line = '';
+    for (;;) {
+      const c = this.take(word);
+      if (c === undefined) return { line: line.length ? line : undefined, partial: true };
+      if (c === '\n') return { line, partial: false };
+      line += c;
+    }
+  }
+
+  unread(word: Word, c: string) {
+    this.walk<void>(word, (x, p, state, visit) => {
+      switch (p.kind) {
+        case 'two-way': case 'echo':
+          visit(p.input);
+          p.replay = true;
+          return;
+        case 'concatenated':
+          if (p.index === p.streams.length) streamError(x, 'no input stream to unread');
+          return visit(p.streams[p.index]);
+      }
+      if (state.last !== c) streamError(x, 'expected the most recently read character');
+      switch (p.kind) {
+        case 'input': p.at--; break;
+        case 'source': p.at--; p.offset -= c.length; break;
+        case 'terminal': p.replay = c; break;
+        case 'file': p.cursor.unread(); break;
+        default: streamError(x, 'expected a character input stream');
+      }
+      state.last = undefined;
+    });
+  }
+
+  clearInput(word: Word) {
+    this.require(word, 'input');
+    this.walk<void>(word, (_, p, state, visit) => {
+      switch (p.kind) {
+        case 'two-way': case 'echo': p.replay = false; return visit(p.input);
+        case 'concatenated': if (p.index < p.streams.length) visit(p.streams[p.index]); break;
+        case 'terminal':
+          state.last = p.replay = undefined;
+          p.text = '';
+          p.offset = 0;
+      }
+    });
+  }
+  write(word: Word, value: string) { this.send(word, value); }
+  send(word: Word, value: Item) {
+    this.walk<void>(word, (x, p, state, visit) => {
+      const capture = state.intercept;
+      if (capture && typeof value === 'string') {
+        capture.write(value);
+        capture.column = advance(capture.column, value);
+        return;
+      }
+      switch (p.kind) {
+        case 'two-way': case 'echo': return visit(p.output);
+        case 'broadcast':
+          for (const child of p.streams) visit(child);
+          return;
+      }
+      if (p.kind === 'file') {
+        if (!p.cursor.file.output) streamError(x, 'file is not open for output');
+        if (!!p.cursor.file.bytes !== (typeof value === 'bigint')) streamError(x, 'incompatible file element');
+        p.cursor.write(this.world, value);
+        state.last = undefined;
+      } else {
+        if (typeof value !== 'string') streamError(x, 'expected a binary output stream');
+        switch (p.kind) {
+          case 'output': for (const c of value) p.chars[p.at++] = c; break;
+          case 'append':
+            for (const c of value) vectorPush(this.world, this.world.heap.character(c), p.string, true);
+            break;
+          case 'sink': if (value.length) this.sink?.(value, p.channel); break;
+          default: streamError(x, 'expected an output stream');
+        }
+      }
+      if (typeof value === 'string') state.column = advance(state.column, value);
+    });
+  }
+
+  finish(word: Word) {
+    this.require(word, 'output');
+    this.walk<void>(word, (_, p, _s, visit) => {
+      if (p.kind === 'file') p.cursor.finish();
+      if (p.kind === 'broadcast') for (const output of p.streams) visit(output);
+      if (p.kind === 'two-way' || p.kind === 'echo') visit(p.output);
+    });
+  }
+  column(word: Word) {
+    return this.walk<number>(word, (_, p, state, visit) => {
+      if (state.intercept) return state.intercept.column;
+      if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.output);
+      if (p.kind === 'broadcast' && p.streams.length) return visit(p.streams[p.streams.length - 1]);
+      return state.column;
+    });
+  }
+  fresh(word: Word) { return this.column(word) === 0; }
+  capture(write: (word: Word) => void) {
+    return this.world.heap.scope(keep => {
+      const stream = keep(this.outputString());
+      try { write(stream); return this.drain(stream); }
+      finally { this.close(stream); }
+    });
+  }
+  withOutput<T>(word: Word, intercept: (text: string) => void, body: () => T): T {
+    return this.world.heap.scope(keep => {
+      this.require(keep(word), 'output');
+      const state = this.walk<State>(word, (_, _p, s) => s);
+      const saved = state.intercept;
+      state.intercept = { write: intercept, column: this.column(word) };
+      try { return body(); }
+      finally { state.intercept = saved; }
+    });
+  }
+
+  /** Unlike writing a literal newline, FRESH-LINE makes its decision for
+   * each output independently. The last broadcast branch determines the result. */
+  freshLine(word: Word) {
+    this.require(word, 'output');
+    return this.walk<boolean>(word, (x, p, state, visit) => {
+      if (!state.intercept) {
+        if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.output);
+        if (p.kind === 'broadcast') {
+          let result = false;
+          for (const child of p.streams) result = visit(child);
+          return result;
+        }
+      }
+      if (this.fresh(x)) return false;
+      this.write(x, '\n');
+      return true;
+    });
+  }
+
+  private property<T>(word: Word, empty: T, get: (port: Port) => T) {
+    return this.walk<T>(word, (_, p, _state, visit) => {
+      if (p.kind === 'broadcast') return p.streams.length ? visit(p.streams[p.streams.length - 1]) : empty;
+      if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.input);
+      if (p.kind === 'concatenated' && p.index < p.streams.length) return visit(p.streams[p.index]);
+      return get(p);
+    });
+  }
+  element(word: Word) {
+    const w = this.world;
+    return this.property(word, w.t, p => p.kind === 'file' ? p.cursor.file.element :
+      p.kind === 'concatenated' ? w.nil : w.cl('CHARACTER'));
+  }
+  external(word: Word) {
+    const w = this.world;
+    return this.property(word, w.keyword('DEFAULT'), p => p.kind === 'file' ? p.cursor.file.external : w.nil);
+  }
+  length(word: Word) {
+    return this.property<number | undefined>(word, 0, p => {
+      if (p.kind === 'file') return p.cursor.length();
+      if (p.kind === 'input') return p.end - p.start;
+      if (p.kind === 'output') return p.chars.length;
+      if (p.kind === 'source') return Array.from(p.text).length;
+      if (p.kind === 'append') return stringLength(this.world.heap, p.string);
+    });
+  }
+  stringSize(word: Word, value: string) {
+    return this.property<number | undefined>(word, 1, p => {
+      if (p.kind === 'file') return !p.cursor.file.bytes ? octets(value) : undefined;
+      if (p.kind === 'output' || p.kind === 'append') return Array.from(value).length;
+    });
+  }
+  position(word: Word, relative = false) {
+    return this.property<number | undefined>(word, 0, p => {
+      if (p.kind === 'file') return p.cursor.position();
+      if (p.kind === 'input') return p.at - (relative ? p.start : 0);
+      if (p.kind === 'output' || p.kind === 'source') return p.at;
+      if (p.kind === 'append') return stringLength(this.world.heap, p.string);
+    });
+  }
+  seek(word: Word, to: number | 'end') {
+    return this.walk<boolean>(word, (_, p, state, visit) => {
+      state.last = undefined;
+      switch (p.kind) {
+        case 'file': return p.cursor.seek(to === 'end' ? p.cursor.length() : to);
+        case 'broadcast': {
+          let result = true;
+          for (const child of p.streams) result = visit(child);
+          return result;
+        }
+        case 'input': {
+          const next = to === 'end' ? p.end : p.start + to;
+          if (next < p.start || next > p.end) return false;
+          p.at = next;
+          return true;
+        }
+        case 'output': {
+          const next = to === 'end' ? p.chars.length : to;
+          if (next < 0 || next > p.chars.length) return false;
+          p.at = next;
+          state.column = advance(0, p.chars.slice(0, next).join(''));
+          return true;
+        }
+        case 'source': {
+          const chars = Array.from(p.text);
+          const next = to === 'end' ? chars.length : to;
+          if (next < 0 || next > chars.length) return false;
+          p.at = next;
+          p.offset = chars.slice(0, next).join('').length;
+          return true;
+        }
+        default: return false;
+      }
+    });
+  }
+}

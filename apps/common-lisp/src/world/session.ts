@@ -1,7 +1,11 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
 import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
-import type { Sink } from './output.ts';
+import { Streams, type Sink, type Source } from './streams.ts';
+import { installStreamOperations } from './stream-ops.ts';
+import { installStreamMacros } from './stream-macros.ts';
+import { Paths, type FileSystem } from './files.ts';
+import { Reading } from './read.ts';
 import type { Backend } from './backend.ts';
 import { bytecodeCompiler, fromCore } from './bytecode.ts';
 import { declarations, Environment, situations } from './environment.ts';
@@ -9,8 +13,7 @@ import { Expansion, MacroRuntime } from './expand.ts';
 import type { ExpansionEvent } from './expand.ts';
 import type { Word } from './heap.ts';
 import { Machine } from './machine.ts';
-import type { Occurrence } from './reader.ts';
-import { reader } from './reader.ts';
+import type { Occurrence, Reader } from './reader.ts';
 import { Syntax } from './syntax.ts';
 import { UnitBuilder } from './unit.ts';
 import type { CompiledFile } from './unit.ts';
@@ -24,6 +27,9 @@ export class Session extends Documented {
   private readonly machine: Machine;
   private readonly macros: MacroRuntime;
   private readonly conditions: Conditions;
+  private readonly streams: Streams;
+  private readonly paths: Paths;
+  private readonly reading: Reading;
   private result: Word[] = [];
   private running = false;
   private backend?: Backend;
@@ -34,6 +40,11 @@ export class Session extends Documented {
     this.world = world;
     this.machine = new Machine(world);
     this.macros = new MacroRuntime(world, this.machine, (form, env) => this.process(form, env));
+    this.streams = new Streams(world, this.machine);
+    installStreamOperations(this.streams);
+    installStreamMacros(this.macros);
+    this.reading = new Reading(world, this.machine, this.streams);
+    this.paths = new Paths(world, this.machine, this.streams);
     this.conditions = new Conditions(world, this.machine, this.macros, source => {
       const previous = this.result;
       const release = world.heap.roots(() => previous);
@@ -45,7 +56,7 @@ export class Session extends Documented {
         this.result = previous;
         release();
       }
-    });
+    }, this.streams);
     this.release = world.heap.roots(() => this.result);
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
   }
@@ -57,7 +68,17 @@ export class Session extends Documented {
 
   /** Stops are synchronous. A restart can transfer directly into suspended code. */
   debug(callback?: Debugger): this { this.conditions.debug = callback; return this; }
-  output(write?: Sink): this { this.conditions.output.sink = write; return this; }
+  output(write?: Sink): this { this.streams.sink = write; return this; }
+  input(read?: Source): this { this.streams.readInput = read; return this; }
+  /** A provider is an explicit capability and remains owned by its caller. */
+  files(provider?: FileSystem): this { this.paths.files(provider); return this; }
+  /** #. also requires a true dynamic *READ-EVAL* binding. */
+  readEval(enabled = true): this { this.reading.readEval(enabled); return this; }
+  /** The caller closes the reader if it stops before EOF. */
+  source(text: string, file = '<string>'): Reader {
+    if (!this.release) throw Error('session is closed');
+    return this.reading.source(text, file);
+  }
   prompt(read?: Prompt): this { this.conditions.prompt = read; return this; }
 
   close() {
@@ -65,11 +86,14 @@ export class Session extends Documented {
     this.release?.();
     this.release = undefined;
     this.result = [];
-    this.conditions.close();
-    this.machine.close();
+    try { this.streams.dispose(); }
+    finally {
+      this.conditions.close();
+      this.machine.close();
+    }
   }
   describe() {
-    return { ...this.machine.describe(), heap: this.world.heap.describe() };
+    return { ...this.machine.describe(), heap: this.world.heap.describe(), streams: this.streams.describe() };
   }
 
   private submit<T>(perform: () => T) {
@@ -80,13 +104,14 @@ export class Session extends Documented {
     try {
       return perform();
     } finally {
-      this.running = false;
+      try { this.streams.reap(); }
+      finally { this.running = false; }
     }
   }
 
   /** Read only after the preceding top-level form has taken effect. */
   private read(source: string, file: string, mode?: FileMode) {
-    const input = reader(this.world, source, file).bindings(name => this.machine.value(name));
+    const input = this.source(source, file);
     try {
       for (let form = input.read(); form; form = input.read()) {
         this.result = [];

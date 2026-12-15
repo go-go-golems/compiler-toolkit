@@ -352,3 +352,61 @@ Review `scripts/12-io.mjs` against the fixture setup in `scripts/40-ansi-standar
 ### Technical details
 
 The focused run uses `gate/52-loop.ts` and `scripts/10-loop.mjs`. The raw job outputs and Gate summaries are in `sources/10-{graphic,print,fields}.txt` and `sources/10-gate-{graphic,print,fields}.txt`. The cumulative summaries and final manifests belong to the coordinator.
+
+### Replay result
+
+**Commit** `e1e953c` records the character and printer implementation, tests and I/O fixtures.
+
+The coordinator's `cl/ansi-io-loop` job `d4b32f-j2` had 360 selected cases. All 343 paired comparisons matched, plus 13 additional original expectations. Four archive-only cases differed exactly as described above. PRINT-LENGTH.11, PRINT.SYMBOL.PREFIX.6B and SET-SYNTAX-FROM-CHAR.SHARP.2 now match.
+
+## Step 6 — Rediscover a cycle exposed by a nested write
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Check whether the new finite traversal still protects the reentrant printer path when a callback changes the print controls.
+
+**Inferred user intent** Compiled iteration and I/O should compose even when the reader is given shared, partially displayed or circular data.
+
+**Commit** `6200587` fixes rediscovery and saves the focused before and after observations.
+
+### What I did
+
+I constructed a cyclic tail starting at the third element of a list. An outer PPRINT-LOGICAL-BLOCK scans with a length limit of one, then WRITE prints the popped object using a limit of four on the same stream. The printer now keeps the allowance used in a discovery pass. A change in limits triggers traversal under the new settings. A separate print starting at an abbreviated tail can also extend the old scan.
+
+### Why
+
+The old visited set answered whether the cons identity had occurred anywhere. A nested write needs to know whether discovery covered the edges that are about to be printed. Omitting a circularity marker could lead to unbounded output if the inner limit were NIL.
+
+### What worked
+
+`npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/loop` through tmux and `gate/52-loop.ts` passed on tree `a8963b5279c1a936`, job `38b70c-j2`. All 30 tests and all 90 independent comparisons passed. The temporary link was removed.
+
+### What didn't work
+
+The same command on tree `e577de0ae0e94791`, job `efbb5c-j2`, returned `ERR_ASSERTION` with actual `"(1 2 3 3 ...)"` and expected `"(1 2 . #1=(3 . #1#))"`. The finite inner limit made this a bounded regression. Diagnostic trailing spaces have been removed in the stored raw log.
+
+### What I learned
+
+Discovery state has two distinct lifetimes. A definition number belongs to the destination graph. Reachability under a particular print length belongs to one pass.
+
+### What was tricky to build
+
+Existing #n= definitions still matter when the pass changes. The new pass keeps the original number map and shared-object set while replacing its context-dependent visited state.
+
+### What warrants a second pair of eyes
+
+Review list tails shared across different dynamic print contexts. Arbitrary mutation of reachable Lisp objects during custom output can invalidate a passive traversal. This change covers print-length adjustments on a stable object graph.
+
+### What should be done in the future
+
+Run the integrated host checkpoints in the coordinator's combined worktree.
+
+### Code review instructions
+
+Compare `sources/10-nested-before.txt` and `sources/10-nested.txt`. Trace the nested WRITE example in `apps/common-lisp/test/format.test.ts` through `Output.graph` and `Printer.labels`.
+
+### Technical details
+
+When the caller disables circle printing the discovery pass still follows the entire graph to guard against cycles. A finite budget applies only to circle-aware list traversal. The same emission logic handles ordinary and pretty printing.

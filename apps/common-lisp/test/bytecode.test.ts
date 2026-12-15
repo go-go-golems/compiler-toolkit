@@ -156,3 +156,20 @@ test('normal and exceptional cleanup entries share a pending record and one cont
   ops[ops.indexOf(save)] = { op: 'drop', span: save.span };
   assert.throws(() => verifyBytecode(p), /inconsistent control scope/);
 });
+
+test('storage follows recursive reservations and shared mutation, independently of function capture', () => {
+  const flet = code('(flet ((f (x) x)) (lambda () (f 1)))');
+  const f = flet.bindings.find(b => b.kind === 'function')!;
+  assert.equal(f.captured, true);
+  assert.equal(f.indirect, false);
+  const labels = code('(labels ((f (x) (if x (f nil) 1))) (f t))');
+  const reserved = labels.bindings.find(b => b.kind === 'function')!;
+  assert.equal(reserved.indirect, true);
+  reserved.indirect = false;
+  assert.throws(() => verifyBytecode(labels), /inconsistent storage/);
+  const mutation = code('(let ((x 1)) (lambda () (incf x)))');
+  const variable = mutation.bindings.find(b => b.assigned)!;
+  assert.equal(variable.indirect, true);
+  variable.indirect = false;
+  assert.throws(() => verifyBytecode(mutation), /inconsistent storage/);
+});

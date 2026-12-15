@@ -191,3 +191,13 @@ test('variable updates evaluate side effects before fetching the stored value', 
     ['1', '(2)']);
   assert.deepEqual(run('(let ((x nil)) (values (pop x) x))'), ['NIL', 'NIL']);
 });
+
+test('escaping local functions keep their code without an extra mutable location', () => {
+  const { run, s, heap } = fixture();
+  run('(defparameter *escaped* (flet ((f (xs) (car xs))) (lambda () (f (list 4)))))');
+  heap.collect();
+  assert.deepEqual(run('(funcall *escaped*)'), ['4']);
+  assert.equal(s.describe().cells, 0);
+  assert.deepEqual(run('(labels ((walk (n) (if (= n 0) n (walk (1- n))))) (walk 4))'), ['0']);
+  assert.equal(s.describe().cells, 1);
+});

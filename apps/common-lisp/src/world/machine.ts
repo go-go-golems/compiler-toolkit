@@ -1,5 +1,5 @@
 import type { Bytecode, Code, Instruction } from './bytecode.ts';
-import type { Binding, Context } from './core.ts';
+import type { Context } from './core.ts';
 import type { Word } from './heap.ts';
 import { eql, list, primitives, unpack } from './primitives.ts';
 import { parseKeywords } from './keywords.ts';
@@ -36,10 +36,6 @@ type Frame = {
   dynamic: number;
   controls: Control[];
 };
-
-function boxed(binding: Binding) {
-  return binding.kind === 'function' || (binding.captured && binding.assigned);
-}
 
 function* roots(f: Frame): Iterable<Word> {
   yield f.pool;
@@ -190,8 +186,8 @@ export class Machine {
   private bind(f: Frame, id: number, value: Word) {
     const b = f.program.bindings[id];
     if (b.kind === 'special') this.dynamic.push({ name: b.name, value });
-    else if (b.kind === 'function' && f.slots.has(id)) this.world.heap.set(f.slots.get(id)!, 0, value);
-    else this.slot(f, id, boxed(b) ? this.cell(value) : value);
+    else if (b.kind === 'function' && b.indirect) this.world.heap.set(f.slots.get(id)!, 0, value);
+    else this.slot(f, id, b.indirect ? this.cell(value) : value);
   }
   private enter(f: Frame, entry: Destination | { kind: 'scope' } | { kind: 'protect'; pc: number }) {
     f.controls.push({ depth: f.stack.length, locals: f.locals.length, dynamic: this.dynamic.length, ...entry });
@@ -256,7 +252,7 @@ export class Machine {
       case 'literal': stack.push([heap.get(f.pool, op.index)]); break;
       case 'read': {
         const value = slots.get(op.id)!;
-        stack.push([boxed(f.program.bindings[op.id]) ? heap.get(value, 0) : value]);
+        stack.push([f.program.bindings[op.id].indirect ? heap.get(value, 0) : value]);
         break;
       }
       case 'global': stack.push([this.value(op.name)]); break;
@@ -264,7 +260,7 @@ export class Machine {
       case 'set': {
         const value = stack[stack.length - 1][0];
         if (typeof op.target === 'bigint') this.assign(op.target, value);
-        else if (boxed(f.program.bindings[op.target])) heap.set(slots.get(op.target)!, 0, value);
+        else if (f.program.bindings[op.target].indirect) heap.set(slots.get(op.target)!, 0, value);
         else slots.set(op.target, value);
         break;
       }

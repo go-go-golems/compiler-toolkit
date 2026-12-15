@@ -37,14 +37,15 @@ export type Code = {
 };
 
 export type Bytecode = {
-  bindings: Binding[];
+  // A cell represents shared mutation or a location reserved before a recursive closure exists.
+  bindings: (Binding & { indirect: boolean })[];
   literals: Word[];
   functions: Code[];
 };
 
 /** Lower one function without touching the heap. Its closures refer to child
  * code by program-local index and to constants by index in the shared vector. */
-function lower(fn: Lambda, literal: (word: Word) => number): Code {
+function lower(fn: Lambda, literal: (word: Word) => number, bindings: Bytecode['bindings']): Code {
   const instructions: Instruction[] = [];
   const params = fn.params;
   function emit<T extends Op>(operation: T, span: Span) {
@@ -97,7 +98,10 @@ function lower(fn: Lambda, literal: (word: Word) => number): Code {
       case 'let': {
         put({ op: 'scope' });
         const ids = e.bindings.map(x => x.id);
-        if (e.recursive && ids.length) put({ op: 'reserve', ids });
+        if (e.recursive && ids.length) {
+          for (const id of ids) bindings[id].indirect = true;
+          put({ op: 'reserve', ids });
+        }
         for (const { id, init } of e.bindings) {
           expression(init);
           if (e.sequential) put({ op: 'bind', ids: [id] });
@@ -219,10 +223,8 @@ export function compileBytecode(core: CoreProgram): Bytecode {
     indices.set(word, index);
     return index;
   }
-  const program = {
-    bindings: core.bindings.map(b => ({ ...b })),
-    literals, functions: core.lambdas.map(fn => lower(fn, literal)),
-  };
+  const bindings = core.bindings.map(b => ({ ...b, indirect: b.assigned && b.captured }));
+  const program = { bindings, literals, functions: core.lambdas.map(fn => lower(fn, literal, bindings)) };
   verifyBytecode(program);
   return program;
 }
@@ -250,12 +252,18 @@ export function verifyBytecode(program: Bytecode): void {
   // A nested function can transfer to a target declared by another function.
   const tags = new Map<number, number>();
   const blocks = new Set<number>();
+  const reserved = new Set<number>();
   for (const fn of functions) {
     for (const op of fn.instructions) {
       if (op.op === 'tagbody') tags.set(op.id, op.targets.length);
       if (op.op === 'block') blocks.add(op.id);
+      if (op.op === 'reserve') for (const id of op.ids) reserved.add(id);
     }
   }
+  bindings.forEach((b, id) => {
+    if ((reserved.has(id) && b.kind !== 'function') || b.indirect !== (reserved.has(id) || (b.assigned && b.captured)))
+      throw Error('inconsistent storage for binding ' + id);
+  });
   functions.forEach((fn, owner) => {
     const code = fn.instructions;
     let pc = 0;

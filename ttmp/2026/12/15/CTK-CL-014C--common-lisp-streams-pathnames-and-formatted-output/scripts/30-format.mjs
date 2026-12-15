@@ -74,3 +74,4 @@ try {
 } finally { session.close(); }
 for (const f of failures) console.log('DIFF', JSON.stringify(f));
 assert.equal(failures.length, 0);
+await import('./30-fields.mjs');

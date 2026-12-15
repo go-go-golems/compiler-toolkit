@@ -166,7 +166,7 @@ export function realField(value: Real, code: string, p: Parameters, colon: boole
   const overflow = character(p[code === 'F' ? 3 : 4], '');
   let compact = precision < 0 ? shortest(n, d, e, format) : undefined;
   if (code === 'G') {
-    const pos = n ? (compact?.exponent ?? e) + 1 : 0;
+    const pos = (compact?.exponent ?? e) + 1;
     if (compact) precision = Math.max(compact.digits.length, Math.min(pos, 7));
     if (0 <= pos && pos <= precision) {
       suffix = repeat(' ', p[2] === undefined ? 4 : exponentWidth + 2);
@@ -177,7 +177,7 @@ export function realField(value: Real, code: string, p: Parameters, colon: boole
   }
   const scientific = code === 'E' || (code === 'G' && !suffix);
   const k = scientific ? count(p[3], 1, true) : code === 'G' ? 0 : count(p[2], 0, true);
-  let exp = scientific ? (n ? (compact?.exponent ?? e) - k + 1 : 0) : -k;
+  let exp = scientific ? (compact?.exponent ?? e) - k + 1 : -k;
   const marker = scientific ? character(p[6], format === defaultFormat ? 'e' : format === 'double' ? 'd' : 'f') : '';
   const size = () => Math.max(String(Math.abs(exp)).length, exponentWidth);
   let fraction: string;
@@ -186,11 +186,15 @@ export function realField(value: Real, code: string, p: Parameters, colon: boole
     const pos = compact.exponent + 1 - exp;
     fraction = point(compact.digits, pos);
     const room = fieldWidth - sign.length - (scientific ? size() + 2 : 0);
-    if (fraction.endsWith('.') && fraction.length < room) fraction += '0';
-    if (fraction.length > room) {
-      const places = Math.max(0, room - Math.max(1, pos) - 1);
+    if (fraction.endsWith('.') && (fraction.length < room || !n)) fraction += '0';
+    // Omit the zero before the decimal point when that saves one more
+    // significant digit. Only round if the remaining field still won't fit.
+    if (fraction.length - Number(fraction.startsWith('0.')) > room) {
+      const places = Math.max(0, room - Math.max(0, n ? pos : 0) - 1);
       fraction = decimal(places, -exp);
       if (places) fraction = fraction.replace(/(\.\d*?[1-9])0+$|(\.0)0+$/, '$1$2');
+      if (fraction.length > room && !fraction.startsWith('0.') && fraction.endsWith('.0'))
+        fraction = fraction.slice(0, -1);
     }
   } else {
     if (scientific && (k >= precision + 2 || k <= -precision)) {

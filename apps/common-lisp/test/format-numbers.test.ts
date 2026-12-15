@@ -6,6 +6,10 @@ test('decimal scale, width, round-to-even, exponent carry and signed zero preser
   const fixed = (value: number, ...p: bigint[]) => realField({ value, format: 'double' }, 'F', p, false, false, 'single');
   assert.equal(fixed(0.125, 3n, 2n), '.12');
   assert.equal(fixed(-0), '-0.0');
+  assert.equal(fixed(-0, 3n), '-.0');
+  assert.equal(fixed(0.125, 4n), '.125');
+  assert.equal(fixed(0.0625, 3n), '.06');
+  assert.equal(fixed(9.9999, 3n), '10.');
   assert.equal(fixed(123.25, 9n, 3n, -1n), '   12.325');
   assert.equal(realField([99999n, 10000n], 'E', [undefined, 2n], false, true, 'single'), '+1.00e+1');
   assert.equal(realField([7n, 8n], 'F', [undefined, 2n], false, false, 'single'), '0.88');

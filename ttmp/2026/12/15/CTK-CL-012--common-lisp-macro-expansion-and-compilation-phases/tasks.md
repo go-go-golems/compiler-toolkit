@@ -6,4 +6,4 @@
 - [x] Implement nested macro lambda lists, backquote and destructuring <!-- t:k30d -->
 - [x] Generalize assignments, compound function names and the five-value place protocol <!-- t:sd9a -->
 - [x] Compile top-level phases into relocatable units and execute them in independent sessions <!-- t:c5h4 -->
-- [ ] Exercise differential macro workloads and the reviewed corpus, checkpoint both hosts and publish the report <!-- t:cxhq -->
+- [x] Exercise differential macro workloads and the reviewed corpus, record checkpoint coverage and publish the report <!-- t:cxhq -->

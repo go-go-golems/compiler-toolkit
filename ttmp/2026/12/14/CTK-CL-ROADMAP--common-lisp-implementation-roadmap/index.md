@@ -24,7 +24,7 @@ WhenToUse: "Read before planning or changing this subsystem."
 
 The baseline is `6c90fb0`. The live counter now survives collection and redefinition. Try `npm run -s repl -w apps/common-lisp < apps/common-lisp/examples/counter.lisp` from the repository root. See the [application guide](../../../../../apps/common-lisp/README.md) and [execution ledger](../CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-fixed-set.tsv).
 
-The first five implementation tickets and two reviews define the initial milestone. CL-012 through CL-018 are reservations. Before opening the next set, use the blockers below to confirm its dependencies. Keep this ticket active and update the sequence as evidence changes.
+The first five implementation tickets and two reviews define the initial milestone. The remaining implementation and review tickets are linked below. Refresh each design against the previous results before implementation. Keep this ticket active and update the sequence as evidence changes.
 
 | Owner | Work | Dependency |
 |---|---|---|
@@ -35,10 +35,20 @@ The first five implementation tickets and two reviews define the initial milesto
 | [CTK-CL-011](../CTK-CL-011--common-lisp-execution-and-interactive-evaluation/index.md) | Executable bytecode and persistent interactive session | 007 through 010 |
 | [CTK-CL-RET1](../CTK-CL-RET1--review-lisp-runtime-and-compiler-boundaries/index.md) | Reconsider the boundary across those clients | Live workload |
 | [CTK-CL-RET2](../CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/index.md) | First numeric specialization and shared native scalar interface | Live VM and closed compiler |
-| CL-012 to CL-015 | Macros and compilation phases, conditions, libraries and CLOS | RET1 |
-| CL-016 | Native Lisp optimizations | Semantic evidence |
-| Follow-up review | Reassess full native calls and roots after CL-016 | CL-016 |
-| CL-017 to CL-018 | File and system integration, release qualification | Full native review |
+| [CTK-CL-012](../../15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/index.md) | Lexical macros, generalized places and file processing | RET2 |
+| [CTK-CL-013](../../15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/index.md) | Conditions, restarts and the live debugger | 012 |
+| [CTK-CL-RET3](../../15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/index.md) | Review Lisp expansion control and toolkit boundaries | 013 |
+| [CTK-CL-014](../../15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/index.md) | Common Lisp numeric tower and arithmetic | RET3 |
+| [CTK-CL-014A](../../15/CTK-CL-014A--common-lisp-arrays-and-sequences/index.md) | Common Lisp arrays and sequences | RET3 |
+| [CTK-CL-014B](../../15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/index.md) | Common Lisp symbols packages hash tables and types | 014 and 014A |
+| [CTK-CL-014C](../../15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/index.md) | Common Lisp streams pathnames and formatted output | 013 and 014A |
+| [CTK-CL-014D](../../15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/index.md) | Common Lisp standard library and bootstrap | 014 through 014C |
+| [CTK-CL-015](../../15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/index.md) | Common Lisp object system and generic dispatch | 014B and 014D |
+| [CTK-CL-RET4](../../15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/index.md) | Review Lisp runtime representations and object protocols | 015 |
+| [CTK-CL-016](../../15/CTK-CL-016--general-common-lisp-native-compilation/index.md) | General Common Lisp native compilation | RET4 |
+| [CTK-CL-RET5](../../15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/index.md) | Review native runtime and compiler toolkit reuse | 016 |
+| [CTK-CL-017](../../15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/index.md) | Common Lisp system loading and platform integration | RET5 |
+| [CTK-CL-018](../../15/CTK-CL-018--common-lisp-release-qualification/index.md) | Common Lisp release qualification | 017 |
 
 ## Decision history
 
@@ -50,7 +60,9 @@ The first five implementation tickets and two reviews define the initial milesto
 
 ## Decision for the next implementation ticket
 
-Develop expansion and compilation phases in CL-012. Reproduce the 24 compiler refusals and ten missing procedures before drafting its guide. The declaration and place cases give immediate tests. A macro returning a closure must work across separate interactive submissions and in a sequence compiled for a fresh world. Keep the later file format and system loader separate from this semantics experiment. If macro evaluation requires nonlocal signaling or debugger facilities, move the necessary part of CL-013 forward and record the dependency here.
+CL-012 closed all 34 gaps from the [800-case replay](../../15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) and compared three phase histories against SBCL. The local checkpoint passed 276 tests per mode. Repeat the cross-host checkpoint when uu.local resolves again. Full upstream coverage is still open. Proceed to CL-013 using the live callback and transfer boundary in Machine.
+
+The data and library work is split by operation and ownership. Numeric and array representations inform equality, hashing and type membership. Streams feed formatting and file operations. Those capabilities make a larger Lisp-language bootstrap possible. Reserve one review after the condition system, one after CLOS and one after general native code.
 
 ## Reading the evidence
 

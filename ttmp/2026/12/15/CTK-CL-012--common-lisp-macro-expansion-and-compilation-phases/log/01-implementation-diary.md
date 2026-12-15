@@ -241,3 +241,51 @@ Use sources/verification.txt to find exact commands, and sources/phase-output.tx
 ### Technical details
 
 The script invokes SBCL with initialization files disabled and temporary artifacts isolated from user files. It checks observable histories and absence of expansion during load.
+
+## Step 5 — Publish the report and carry forward the missing host verdict
+
+The qualification and experiment commit is `ca43b40`. I wrote the project report around the complete WITH-COUNTER example and committed it to the requested vault.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Reviewed the guide, the observer trace and measured output. Revised the sample to close the compiling session before loading into a different session. Preserved the existing vault notes and unrelated untracked files.
+
+### Why
+
+The relationship between an expander that runs now and code loaded later needs both a worked example and independent phase observations.
+
+### What worked
+
+`git -C ../go-go-parc push origin main` reported `2a40583..f92e867  main -> main`. The new report has two diagrams and a complete experiment description.
+
+### What didn't work
+
+The remote Gate lookup failure in Step 4 remains open on the roadmap. No AArch64 execution result is claimed here.
+
+### What I learned
+
+The optional numeric backend could accept both graphs through the same pair of required stages once the concrete stage type was preserved.
+
+### What was tricky to build
+
+Counts from original expressions, generated expressions, and compiler activity have distinct units. I kept them separate.
+
+### What warrants a second pair of eyes
+
+Compare the published claim of 127 accepted expansions with the operator counts in sources/phase-output.txt.
+
+### What should be done in the future
+
+CL-013 will reuse nested invocation while dynamic handlers are still active.
+
+### Code review instructions
+
+Open the report in Projects/2026/12/15, then run the ticket replay against the branch.
+
+### Technical details
+
+Vault commit f92e867. Compiler implementation b7dd4f7. Experiment ca43b40.

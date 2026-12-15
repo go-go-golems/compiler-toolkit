@@ -143,3 +143,59 @@ The arena keeps object handles in headers and the table in allocation order. A S
 ### Technical details
 
 - Verification reads the arena before and after movement. Public inspection copies counters without enumerating roots.
+
+## Step 3: Store exact and floating-point values without false references
+
+The reader now has integer, ratio, float and complex constructors. They use the same arena as mutable fields. Two tagged words form a ratio or complex number. Integer limbs and binary64 bits are untraced. This distinction matters when an encoded number happens to contain a valid handle bit pattern.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Complete explicit scalar layout and conversion support.
+
+**Inferred user intent** — Support real reader inputs with predictable numeric and identity semantics.
+
+**Previous commit** — `2b1a32d` — “feat(common-lisp): add a compacting heap with stable handles and precise roots”.
+
+### What I did
+
+- Added signed limb decomposition, canonical reduction of ratios, precision-preserving float access and conversion to common complex component formats. Excluded raw layouts from tracing, including the temporary allocation argument set.
+- Tested 36 integer boundary cases, a handle collision inside a bignum, large rational components, zero reduction, signed zero, subnormal rounding, ties and a double-rounding counterexample.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` via tmux.
+
+### Why
+
+- The Scheme parser in `apps/scheme/src/numeric-syntax.ts` reduces ratios but returns host-level data and uses number division for inexact syntax. This Lisp heap needs tagged and rooted results with direct rounding to the selected format. Kept the short Euclidean loop local to the allocation path.
+
+### What worked
+
+- Local gate `r1` on `defd6c868c39aca7` passed all 19 items. The application ran 137 tests per mode and passed its typecheck. See `sources/numeric.txt`. Job `852200-j2` measured `heap.test.ts` at 746.231273 ms and 976.544269 ms for nine tests in the two modes. These are test durations, not benchmark measurements.
+
+### What didn't work
+
+- No failing assertions after restoration of weak clearing. The simpler two-step rounding approach would lose the bit above the binary32 midpoint in `(2^100 + 2^76 + 1) / 2^100`. The test checks the correct upper neighbor directly.
+
+### What I learned
+
+- Rounding the integer quotient in the target format handles both very large ratio components and the subnormal interval. No host-number conversion is needed before the significand fits.
+
+### What was tricky to build
+
+- Keep the imaginary input across conversion of the real part. Keep the converted real part across any subsequent imaginary allocation. The raw tagged arguments of the final complex allocation then protect both.
+
+### What warrants a second pair of eyes
+
+- Check the bit-length exponent estimate and the minimum binary32 and binary64 shifts. These follow from the fraction widths and least subnormal powers of two.
+
+### What should be done in the future
+
+- Compare collection frequencies and complete the graph test set.
+
+### Code review instructions
+
+- Review `rounded` and `complex` alongside the last numeric test. Review `integerValue` together with the collision test.
+
+### Technical details
+
+- The highest limb carries the sign. Every lower limb is converted through `BigInt.asUintN(64, limb)` before combining it with the signed prefix.

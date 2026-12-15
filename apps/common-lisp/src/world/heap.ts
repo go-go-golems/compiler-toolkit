@@ -8,21 +8,42 @@ export type HeapStats = {
   allocations: number; collections: number; reclaimedWords: number; movedWords: number;
 };
 type Mutable = 'pair' | 'vector' | 'record' | 'closure' | 'cell' | 'weak';
-type Kind = Mutable | 'string' | 'bit-vector';
+type Kind = Mutable | 'string' | 'bit-vector' | 'integer' | 'ratio' | 'complex' | 'float';
+export type FloatFormat = 'single' | 'double';
 export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
 type Entry = { offset: number; kind: Kind; length: number };
 
 // A live object occupies [handle, ...payload]. Only the suffix beginning at firstStrong is traced.
-type Layout = { length?: number; firstStrong?: number };
+type Layout = { length?: number; firstStrong?: number; raw?: true; immutable?: true };
 const layouts: Record<Kind, Layout> = {
   pair: { length: 2, firstStrong: 0 }, cell: { length: 1, firstStrong: 0 },
   vector: { firstStrong: 0 }, record: { firstStrong: 0 }, closure: { firstStrong: 1 },
   weak: { length: 1 }, string: {}, 'bit-vector': {},
+  integer: { raw: true, immutable: true }, float: { raw: true, immutable: true, length: 2 },
+  ratio: { length: 2, firstStrong: 0, immutable: true }, complex: { length: 2, firstStrong: 0, immutable: true },
 };
 const tag = (kind: Kind) => kind === 'pair' ? 3n : kind === 'string' ? 7n : 15n;
 const isHandle = (w: Word) => (w & 3n) === 3n && (w & 15n) !== 11n;
 const scalar = (c: number) => c >= 0 && c <= 0x10ffff && (c < 0xd800 || c > 0xdfff);
 let serial = 0n; // shared by heaps, so one world's object can't alias another world's
+
+// Round n/d directly at the destination precision. Converting either operand
+// first can overflow, and converting via binary64 can double-round binary32.
+function rounded(n: bigint, d: bigint, format: FloatFormat): number {
+  if (n === 0n) return 0;
+  const negative = n < 0n;
+  if (negative) n = -n;
+  let exponent = n.toString(2).length - d.toString(2).length;
+  if ((n >> BigInt(exponent)) < d) exponent--;
+  // Binary32 and binary64 fraction sizes and smallest subnormal exponents.
+  const shift = format === 'single' ? Math.max(exponent - 23, -149) : Math.max(exponent - 52, -1074);
+  if (shift > 0) d <<= BigInt(shift);
+  else n <<= BigInt(-shift);
+  const q = n / d, twice = 2n * (n % d);
+  const up = twice > d || (twice === d && (q & 1n) !== 0n);
+  const x = Number(up ? q + 1n : q) * 2 ** shift;
+  return negative ? -x : x;
+}
 
 export class Heap extends Documented<HeapStats> {
   private arena: BigInt64Array;
@@ -111,12 +132,83 @@ export class Heap extends Documented<HeapStats> {
     return this.make('bit-vector', Array.from(text, c => c === '1' ? 2n : 0n));
   }
 
+  integer(n: bigint): Word {
+    if (BigInt.asIntN(63, n) === n) return n << 1n;
+    const limbs: bigint[] = [];
+    // The highest limb is signed. Stop when it represents all remaining bits.
+    for (;;) {
+      const limb = BigInt.asIntN(64, n);
+      limbs.push(limb);
+      if (limb === n) break;
+      n >>= 64n;
+    }
+    return this.make('integer', limbs);
+  }
+
+  integerValue(w: Word): bigint {
+    if (this.kind(w) === 'fixnum') return w >> 1n;
+    const { offset, length } = this.entry(w, 'integer');
+    let n = this.arena[offset + length];
+    for (let i = length - 1; i > 0; i--)
+      n = (n << 64n) | BigInt.asUintN(64, this.arena[offset + i]);
+    return n;
+  }
+
+  ratio(n: bigint, d: bigint): Word {
+    if (!d) throw Error('zero denominator');
+    if (d < 0n) { n = -n; d = -d; }
+    let a = n < 0n ? -n : n, b = d;
+    while (b) [a, b] = [b, a % b];
+    if (a === d) return this.integer(n / d);
+    return this.scope(keep => this.make('ratio', [keep(this.integer(n / a)), this.integer(d / a)]));
+  }
+
+  float(value: number, format: FloatFormat): Word {
+    const x = format === 'single' ? Math.fround(value) : value;
+    if (!Number.isFinite(x)) throw Error('expected a finite float');
+    const bits = new BigInt64Array(new Float64Array([x]).buffer)[0];
+    return this.make('float', [bits, format === 'single' ? 0n : 1n]);
+  }
+  floatValue(w: Word): number {
+    const { offset } = this.entry(w, 'float');
+    return new Float64Array(this.arena.buffer, (offset + 1) * 8, 1)[0];
+  }
+  floatFormat(w: Word): FloatFormat {
+    return this.arena[this.entry(w, 'float').offset + 2] === 0n ? 'single' : 'double';
+  }
+
+  private convert(w: Word, format: FloatFormat): Word {
+    const kind = this.kind(w);
+    if (kind === 'float') return this.floatFormat(w) === format ? w : this.float(this.floatValue(w), format);
+    const n = this.integerValue(kind === 'ratio' ? this.get(w, 0) : w);
+    const d = kind === 'ratio' ? this.integerValue(this.get(w, 1)) : 1n;
+    return this.float(rounded(n, d, format), format);
+  }
+
+  complex(real: Word, imag: Word): Word {
+    const a = this.kind(real), b = this.kind(imag);
+    for (const k of [a, b]) {
+      if (k !== 'fixnum' && k !== 'integer' && k !== 'ratio' && k !== 'float')
+        throw Error('expected real components');
+    }
+    if (a !== 'float' && b !== 'float') return imag === 0n ? real : this.make('complex', [real, imag]);
+    const wide = (a === 'float' && this.floatFormat(real) === 'double') ||
+      (b === 'float' && this.floatFormat(imag) === 'double');
+    const format = wide ? 'double' : 'single';
+    return this.scope(keep => {
+      keep(imag);
+      const re = keep(this.convert(real, format));
+      return this.make('complex', [re, this.convert(imag, format)]);
+    });
+  }
+
   private checkLength(kind: Kind, length: number) {
     const layout = layouts[kind];
     if ((layout.length !== undefined && layout.length !== length) || length < (layout.firstStrong ?? 0))
       throw Error('invalid ' + kind + ' length');
   }
   private checkField(kind: Kind, index: number, w: Word) {
+    if (layouts[kind].raw) return;
     const type = this.kind(w);
     if (kind === 'closure' && index === 0 && type !== 'fixnum') throw Error('expected a fixnum code identifier');
     if (kind === 'string' && type !== 'character') throw Error('expected a character');
@@ -127,10 +219,16 @@ export class Heap extends Documented<HeapStats> {
     if (!Number.isInteger(i) || i < 0 || i >= entry.length) throw Error('field index out of bounds');
     return entry.offset + 1 + i;
   }
-  length(w: Word): number { return this.entry(w).length; }
-  get(w: Word, i: number): Word { return this.arena[this.index(this.entry(w), i)]; }
+  private indexed(w: Word) {
+    const entry = this.entry(w);
+    if (layouts[entry.kind].raw) throw Error('expected an indexed object');
+    return entry;
+  }
+  length(w: Word): number { return this.indexed(w).length; }
+  get(w: Word, i: number): Word { return this.arena[this.index(this.indexed(w), i)]; }
   set(w: Word, i: number, value: Word): this {
     const entry = this.entry(w);
+    if (layouts[entry.kind].immutable) throw Error('immutable numeric object');
     const index = this.index(entry, i);
     this.checkField(entry.kind, i, value);
     this.arena[index] = value;

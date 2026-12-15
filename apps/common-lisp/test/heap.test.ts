@@ -111,3 +111,73 @@ test('string and bit-vector stores enforce their element types and scalar indice
     assert.throws(() => h.character('\ud800'), /one character/);
   });
 });
+
+test('signed integer storage crosses fixnum and limb boundaries without losing sign extension', () => {
+  const h = new Heap({ stress: true, verify: true });
+  // Fixnum sign, first and second limb signs and carries, then multiple full limbs.
+  for (const exponent of [62n, 63n, 64n, 127n, 128n, 256n]) {
+    for (const sign of [-1n, 1n]) for (const delta of [-1n, 0n, 1n]) {
+      const n = (sign << exponent) + delta;
+      const w = h.integer(n);
+      assert.equal(h.integerValue(w), n);
+      assert.equal(h.kind(w), n >= -(1n << 62n) && n < (1n << 62n) ? 'fixnum' : 'integer');
+    }
+  }
+});
+
+test('a raw limb identical to a live handle neither marks it nor becomes a tagged field', () => {
+  const h = new Heap({ initialWords: 6, verify: true });
+  const pair = h.cons(nil, nil);
+  const bignum = h.integer((1n << 64n) | pair);
+  h.roots(() => [bignum]);
+  assert.equal(h.collect().objects, 1);
+  assert.throws(() => h.kind(pair), /unknown heap handle/);
+  assert.throws(() => h.get(bignum, 0), /indexed/);
+  assert.equal(h.integerValue(bignum), (1n << 64n) | pair);
+});
+
+test('ratios normalize and retain both bignums through collection and complex construction', () => {
+  const h = new Heap({ stress: true, verify: true });
+  const n = 1n << 100n;
+  assert.equal(h.ratio(0n, -12n), 0n);
+  assert.equal(h.ratio(-9n, 3n), h.integer(-3n));
+  assert.throws(() => h.ratio(1n, 0n), /zero denominator/);
+  const r = h.ratio(3n * n, -3n * (n + 1n));
+  assert.equal(h.complex(r, 0n), r);
+  const c = h.complex(r, h.integer(1n));
+  h.roots(() => [c]);
+  assert.equal(h.collect().objects, 4);
+  assert.equal(h.get(c, 0), r);
+  assert.equal(h.integerValue(h.get(r, 0)), -n);
+  assert.equal(h.integerValue(h.get(r, 1)), n + 1n);
+  assert.throws(() => h.set(r, 1, 0n), /immutable/);
+  assert.throws(() => h.set(c, 1, nil), /immutable/);
+});
+
+test('complex promotion rounds exact components directly to the common float precision', () => {
+  const h = new Heap({ stress: true, verify: true });
+  const convert = (n: bigint, d: bigint, format: 'single' | 'double') => h.scope(keep => {
+    const x = keep(h.ratio(n, d));
+    const c = keep(h.complex(x, h.float(-0, format)));
+    h.collect();
+    assert.equal(h.floatFormat(h.get(c, 0)), format);
+    assert.equal(h.floatValue(h.get(c, 1)), -0);
+    return h.floatValue(h.get(c, 0));
+  });
+  // Just above and exactly on the single-precision midpoint above 1. The
+  // former would round down if first represented as a JavaScript number.
+  const unit = 1n << 100n, half = 1n << (100n - 24n);
+  assert.equal(convert(unit + half + 1n, unit, 'single'), 1 + 2 ** -23);
+  assert.equal(convert(unit + half, unit, 'single'), 1);
+  assert.equal(convert(unit + 3n * half, unit, 'single'), 1 + 2 ** -22);
+  assert.equal(convert(1n, 1n << 1075n, 'double'), 0);
+  assert.equal(convert(-3n, 1n << 1075n, 'double'), -2 * Number.MIN_VALUE);
+  assert.equal(convert(1n << 1024n, (1n << 1025n) + 1n, 'double'), 0.5);
+  h.scope(keep => {
+    const x = keep(h.float(0.1, 'single'));
+    const c = h.complex(x, h.float(0, 'double'));
+    assert.equal(h.floatFormat(h.get(c, 0)), 'double');
+    assert.equal(h.floatValue(h.get(c, 0)), Math.fround(0.1));
+  });
+  assert.throws(() => h.float(Number.MAX_VALUE, 'single'), /finite float/);
+});

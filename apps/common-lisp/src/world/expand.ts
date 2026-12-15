@@ -93,8 +93,8 @@ export class MacroRuntime {
       [lookup(world, this.site(handle).env, name, 'symbolMacro') ?? name]);
     for (const name of [...builtin, 'QUASIQUOTE']) {
       const id = name === 'QUASIQUOTE' ? ctk.intern(name) : world.cl(name);
-      world.symbol(id).macro.set(machine.procedure(([form, handle]) =>
-        scoped(e => [e.bootstrap(name, form, this.site(handle))])));
+      world.symbol(id).macro.set(machine.procedure(checked(name, 2, ([form, handle]) =>
+        scoped(e => [e.bootstrap(name, form, this.site(handle))]))));
     }
 
     this.definition = ctk.intern('DEFINE-EXPANDER');

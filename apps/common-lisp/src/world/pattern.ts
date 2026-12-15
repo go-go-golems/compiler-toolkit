@@ -41,11 +41,12 @@ export function macroLambda(s: Syntax, name: Word, params: Word, body: Word[], k
     : direct;
   // A SPECIAL declaration belongs on the bindings. Only the executable forms
   // go inside the implicit block. A sole string is itself executable.
-  const { declarations, start } = splitBody(s, body, true);
+  const { declarations, doc, start } = splitBody(s, body, true);
   const block = s.call('BLOCK', world.symbol(name).accessor ?? name, ...body.slice(start));
   const defaultArgument = kind === 'DEFTYPE' ? s.quote(world.cl('*')) : world.nil;
   const bindings = plan(s, params, args, { form, environment, defaultArgument });
-  return s.call('LAMBDA', s.list(form, environment), s.call('LET*', bindings, ...declarations, block));
+  return s.call('LAMBDA', s.list(form, environment), ...(doc === undefined ? [] : [doc]),
+    s.call('LET*', bindings, ...declarations, block));
 }
 
 export function destructure(s: Syntax, params: Word, valueForm: Word, body: Word[]): Word {

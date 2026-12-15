@@ -152,17 +152,43 @@ export class Machine {
     return (value: Word) => heap.allocate('closure', [code, value]);
   }
 
+  private functionCode(fn: Word) {
+    const { heap } = this.world;
+    if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
+    const id = Number(heap.integerValue(heap.get(fn, 0)));
+    if (id >= 0) return this.programs.get(heap.get(fn, 1))?.program.functions[id];
+  }
+
+  /** Retain descriptive information, without keeping a second copy of the
+   * source form or the lexical environment. Captures reside in the closure. */
+  functionInfo(fn: Word) {
+    const code = this.functionCode(fn);
+    if (code) return { name: code.name, closes: code.captures.length !== 0 };
+    for (const [name, original] of this.installed) if (original === fn) return { name, closes: false };
+    return { name: undefined, closes: true };
+  }
+
+  // Overrides belong to a particular closure, including a superseded
+  // global definition. Like the pool index, this map is weak in its key.
+  private readonly docs = new Map<Word, string | null>();
+  documentation(fn: Word, value?: string | null) {
+    if (value !== undefined) this.docs.set(fn, value);
+    return this.docs.has(fn) ? this.docs.get(fn) : this.functionCode(fn)?.doc;
+  }
+
   private prune() {
     const { heap } = this.world;
     const { collections } = heap.describe();
     if (this.collections === collections) return;
     this.collections = collections;
+    for (const fn of this.docs.keys()) if (!heap.alive(fn)) this.docs.delete(fn);
     for (const [key, unit] of this.programs) if (!heap.alive(key)) {
       this.programs.delete(key);
       unit.executable?.close?.();
     }
   }
   close() {
+    this.docs.clear();
     for (const [key, unit] of this.programs) {
       this.programs.delete(key);
       unit.executable?.close?.();

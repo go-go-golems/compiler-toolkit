@@ -24,6 +24,7 @@ export type Lambda = {
   params: Params
   body: Expr
   captures: number[]
+  doc?: string
   name?: Word
 }
 export type Expr = { context: Context; span: Span } & (

@@ -50,17 +50,18 @@ export function declaration(s: Syntax, spec: Word, info: Declarations) {
 
 export function splitBody(s: Syntax, words: readonly Word[], docs = true) {
   const declarations: Word[] = [];
-  let start = 0;
+  let start = 0, doc: Word | undefined;
   for (; start < words.length; start++) {
     const word = words[start];
     if (docs && start + 1 < words.length && isString(s.world.heap, word)) {
+      doc = word;
       docs = false;
       continue;
     }
     if (s.world.heap.kind(word) !== 'pair' || s.name(s.world.heap.get(word, 0)) !== 'DECLARE') break;
     declarations.push(word);
   }
-  return { declarations, start };
+  return { declarations, doc, start };
 }
 
 export function declarations(s: Syntax, forms: readonly Occurrence[], docs = false) {
@@ -69,7 +70,7 @@ export function declarations(s: Syntax, forms: readonly Occurrence[], docs = fal
   for (const decl of prefix.declarations) {
     for (const spec of s.items(decl).slice(1)) declaration(s, spec, info);
   }
-  return { ...info, forms: forms.slice(prefix.start) };
+  return { ...info, doc: prefix.doc, forms: forms.slice(prefix.start) };
 }
 
 export function proclaim(s: Syntax, specs: Word[]) {

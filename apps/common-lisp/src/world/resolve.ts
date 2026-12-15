@@ -1,3 +1,4 @@
+import { text } from './array-text.ts';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { World } from './world.ts';
 import type { Word } from './heap.ts';
@@ -173,7 +174,8 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
     const params = parameters(args[0], locals, specials);
     const inner = bodyScope(locals, info);
     const body = name === undefined ? seq(f, forms, inner, 'all') : block(f, world.symbol(name).accessor ?? name, forms, inner, 'all');
-    lambdas[owner] = { params, body, name, captures: [] };
+    const doc = info.doc === undefined ? undefined : text(heap, info.doc);
+    lambdas[owner] = { params, body, name, doc, captures: [] };
     return owner;
   }
   function fn(f: Form, s: Scope, context: Context): Expr {

@@ -36,6 +36,7 @@ export type Code = {
   allowOtherKeys: boolean;
   instructions: Instruction[];
   name?: Word;
+  doc?: string;
 };
 
 export type Bytecode = {
@@ -215,7 +216,7 @@ function lower(fn: Lambda, literal: (word: Word) => number, bindings: Bytecode['
   expression(fn.body);
   emit({ op: 'done' }, fn.body.span);
   return {
-    name: fn.name, captures: [...fn.captures], required: [...params.required],
+    name: fn.name, doc: fn.doc, captures: [...fn.captures], required: [...params.required],
     optional: params.optional.map(x => x.id), rest: params.rest,
     keys: params.keys?.map(({ keyword, id }) => ({ keyword, id })),
     allowOtherKeys: params.allowOtherKeys, instructions,

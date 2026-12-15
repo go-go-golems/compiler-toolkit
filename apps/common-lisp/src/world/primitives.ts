@@ -1,0 +1,264 @@
+import { NIL } from '../atoms.ts';
+import { selector } from '../lists.ts';
+import { standardNames } from './names.ts';
+import type { Heap, Word, WordKind } from './heap.ts';
+import type { World } from './world.ts';
+
+type Primitive = (args: Word[]) => Word[];
+type Arity = number | [min: number, max?: number];
+type Rational = [n: bigint, d: bigint];
+const abs = (x: bigint) => x < 0n ? -x : x;
+const integer = (k: WordKind) => k === 'fixnum' || k === 'integer';
+const rational = (k: WordKind) => integer(k) || k === 'ratio';
+const real = (k: WordKind) => rational(k) || k === 'float';
+const vector = (k: WordKind) => k === 'vector' || k === 'string' || k === 'bit-vector';
+
+/** Arguments belong to the caller. Each cons protects its own new tail during allocation. */
+export function list(heap: Heap, words: readonly Word[], tail: Word = NIL): Word {
+  for (let i = words.length - 1; i >= 0; i--) tail = heap.cons(words[i], tail);
+  return tail;
+}
+
+function pair(heap: Heap, w: Word): Word {
+  if (heap.kind(w) !== 'pair') throw Error('expected a cons');
+  return w;
+}
+
+function spine(heap: Heap, value: Word) {
+  const cells: Word[] = [], seen = new Set<Word>();
+  while (heap.kind(value) === 'pair') {
+    if (seen.has(value)) return { cells, tail: value, circular: true };
+    seen.add(value);
+    cells.push(value);
+    value = heap.get(value, 1);
+  }
+  return { cells, tail: value, circular: false };
+}
+
+/** Proper-list arguments for APPLY, VALUES-LIST and sequence operations. */
+export function unpack(heap: Heap, value: Word): Word[] {
+  const { cells, tail } = spine(heap, value);
+  if (tail !== NIL) throw Error('expected a proper list');
+  return cells.map(cell => heap.get(cell, 0));
+}
+
+/** CATCH and EQL share the same numeric, character and identity semantics. */
+export function eql(h: Heap, a: Word, b: Word): boolean {
+  if (a === b) return true;
+  const kind = h.kind(a);
+  if (kind !== h.kind(b)) return false;
+  switch (kind) {
+    case 'integer': return h.integerValue(a) === h.integerValue(b);
+    case 'float': return h.floatFormat(a) === h.floatFormat(b) && Object.is(h.floatValue(a), h.floatValue(b));
+    case 'ratio': case 'complex':
+      return eql(h, h.get(a, 0), h.get(b, 0)) && eql(h, h.get(a, 1), h.get(b, 1));
+    default: return false;
+  }
+}
+
+function equal(h: Heap, a: Word, b: Word): boolean {
+  // Compare car and cdr independently. Different sharing need not imply different contents.
+  const pending: [Word, Word][] = [[a, b]], seen = new Map<Word, Set<Word>>();
+  while (pending.length) {
+    const [x, y] = pending.pop()!;
+    if (eql(h, x, y)) continue;
+    const kind = h.kind(x);
+    if (kind !== h.kind(y)) return false;
+    if (kind === 'pair') {
+      const matches = seen.get(x) ?? new Set<Word>();
+      if (matches.has(y)) continue;
+      matches.add(y);
+      seen.set(x, matches);
+      pending.push([h.get(x, 1), h.get(y, 1)], [h.get(x, 0), h.get(y, 0)]);
+    } else if (kind === 'string' || kind === 'bit-vector') {
+      if (h.length(x) !== h.length(y)) return false;
+      for (let i = 0; i < h.length(x); i++) if (h.get(x, i) !== h.get(y, i)) return false;
+    } else return false;
+  }
+  return true;
+}
+
+function gcd(a: bigint, b: bigint): bigint {
+  while (b) [a, b] = [b, a % b];
+  return abs(a);
+}
+
+function exact(h: Heap, w: Word): Rational {
+  const kind = h.kind(w);
+  if (integer(kind)) return [h.integerValue(w), 1n];
+  if (kind === 'ratio') return [h.integerValue(h.get(w, 0)), h.integerValue(h.get(w, 1))];
+  throw Error('expected an exact rational');
+}
+
+const difference = ([a, b]: Rational, [c, d]: Rational) => a * d - c * b;
+
+function combine(op: string, [a, b]: Rational, [c, d]: Rational): Rational {
+  if (op === '/') {
+    if (!c) throw Error('division by zero');
+    [c, d] = [c < 0n ? -d : d, abs(c)];
+  }
+  const n = op === '+' ? a * d + c * b : op === '-' ? a * d - c * b : a * c;
+  const den = b * d;
+  // Reduce during the fold to avoid denominator growth on repeated equal fractions.
+  if (den === 1n) return [n, den];
+  const g = gcd(n, den);
+  return [n / g, den / g];
+}
+
+function divide(op: string, [a, b]: Rational, [c, d]: Rational): [bigint, Rational] {
+  if (!c) throw Error('division by zero');
+  // x / y = (a*d)/(b*c). BigInt division truncates toward zero. Compute
+  // the remainder in the original units of x after adjusting the quotient.
+  const n = a * d, den = b * c;
+  let q = n / den;
+  const rem = n % den;
+  if (rem) {
+    const direction = (n < 0n) === (den < 0n) ? 1n : -1n;
+    if ((op === 'FLOOR' || op === 'MOD') && direction < 0n) q--;
+    if (op === 'CEILING' && direction > 0n) q++;
+    if (op === 'ROUND') {
+      const twice = 2n * abs(rem);
+      if (twice > abs(den) || (twice === abs(den) && (q & 1n))) q += direction;
+    }
+  }
+  return [q, [n - q * den, b * d]];
+}
+
+/** Synchronous bootstrap procedures. The caller roots all arguments until the result packet is published. */
+export function primitives(world: World): Map<string, Primitive> {
+  const h = world.heap;
+  const procedures = new Map<string, Primitive>();
+  function define(name: string, arity: Arity, body: Primitive) {
+    const [min, max = Infinity] = typeof arity === 'number' ? [arity, arity] : arity;
+    procedures.set(name, args => {
+      if (args.length < min || args.length > max) throw Error('wrong argument count for ' + name);
+      return body(args);
+    });
+  }
+  function one(name: string, arity: Arity, body: (args: Word[]) => Word) {
+    define(name, arity, args => [body(args)]);
+  }
+  function test(name: string, arity: Arity, body: (args: Word[]) => boolean) {
+    one(name, arity, args => body(args) ? world.t : NIL);
+  }
+  const number = (w: Word) => exact(h, w);
+  const int = (w: Word) => h.integerValue(w);
+  const encode = ([n, d]: Rational) => d === 1n ? h.integer(n) : h.ratio(n, d);
+
+  for (const op of ['+', '-', '*', '/']) {
+    const identity: Rational = [op === '+' || op === '-' ? 0n : 1n, 1n];
+    one(op, [op === '+' || op === '*' ? 0 : 1], args => {
+      if (args.length === 0) return encode(identity);
+      const first = number(args[0]);
+      if (args.length === 1) return encode(combine(op, identity, first));
+      let acc = first;
+      for (let i = 1; i < args.length; i++) acc = combine(op, acc, number(args[i]));
+      return encode(acc);
+    });
+  }
+  for (const op of ['1+', '1-']) one(op, 1, ([x]) => encode(combine(op[1], number(x), [1n, 1n])));
+  one('ABS', 1, ([x]) => { const [n, d] = number(x); return encode([abs(n), d]); });
+  one('SIGNUM', 1, ([x]) => { const [n] = number(x); return h.integer(n === 0n ? 0n : n > 0n ? 1n : -1n); });
+  for (const op of ['MIN', 'MAX']) one(op, [1], args => {
+    let best = args[0], current = number(best);
+    for (let i = 1; i < args.length; i++) {
+      const next = number(args[i]);
+      if (op === 'MIN' ? difference(next, current) < 0n : difference(next, current) > 0n) {
+        best = args[i];
+        current = next;
+      }
+    }
+    return best;
+  });
+  for (const op of ['=', '/=', '<', '>', '<=', '>=']) test(op, [1], args => {
+    const values = args.map(number);
+    // All inputs are canonical. /= compares every pair, including nonadjacent operands.
+    if (op === '/=') return new Set(values.map(([n, d]) => n + '/' + d)).size === values.length;
+    for (let i = 1; i < values.length; i++) {
+      const cmp = difference(values[i - 1], values[i]);
+      if (op === '=' ? cmp !== 0n : op === '<' ? cmp >= 0n : op === '>' ? cmp <= 0n :
+        op === '<=' ? cmp > 0n : cmp < 0n) return false;
+    }
+    return true;
+  });
+  for (const op of ['FLOOR', 'CEILING', 'TRUNCATE', 'ROUND', 'MOD', 'REM']) {
+    const onlyRemainder = op === 'MOD' || op === 'REM';
+    define(op, onlyRemainder ? 2 : [1, 2], ([x, y]) => {
+      const [q, r] = divide(op, number(x), y === undefined ? [1n, 1n] : number(y));
+      if (onlyRemainder) return [encode(r)];
+      return h.scope(keep => [keep(h.integer(q)), encode(r)]);
+    });
+  }
+  one('NUMERATOR', 1, ([x]) => h.integer(number(x)[0]));
+  one('DENOMINATOR', 1, ([x]) => h.integer(number(x)[1]));
+  one('GCD', [0], args => h.integer(args.map(int).reduce(gcd, 0n)));
+  one('LCM', [0], args => h.integer(args.map(int).reduce((a, b) => a && b ? abs(a / gcd(a, b) * b) : 0n, 1n)));
+  one('ASH', 2, ([x, n]) => h.integer(int(x) << int(n)));
+  one('LOGNOT', 1, ([x]) => h.integer(~int(x)));
+  one('LOGAND', [0], args => h.integer(args.map(int).reduce((a, b) => a & b, -1n)));
+  one('LOGIOR', [0], args => h.integer(args.map(int).reduce((a, b) => a | b, 0n)));
+  one('LOGXOR', [0], args => h.integer(args.map(int).reduce((a, b) => a ^ b, 0n)));
+  test('ZEROP', 1, ([x]) => number(x)[0] === 0n);
+  test('PLUSP', 1, ([x]) => number(x)[0] > 0n);
+  test('MINUSP', 1, ([x]) => number(x)[0] < 0n);
+  test('ODDP', 1, ([x]) => (int(x) & 1n) === 1n);
+  test('EVENP', 1, ([x]) => (int(x) & 1n) === 0n);
+
+  one('IDENTITY', 1, ([x]) => x);
+  define('VALUES', [0], args => args.slice());
+  define('VALUES-LIST', 1, ([x]) => unpack(h, x));
+  test('EQ', 2, ([a, b]) => a === b);
+  test('EQL', 2, ([a, b]) => eql(h, a, b));
+  test('EQUAL', 2, ([a, b]) => equal(h, a, b));
+  test('NOT', 1, ([x]) => x === NIL);
+  test('NULL', 1, ([x]) => x === NIL);
+  test('ATOM', 1, ([x]) => h.kind(x) !== 'pair');
+  test('CONSP', 1, ([x]) => h.kind(x) === 'pair');
+  test('LISTP', 1, ([x]) => x === NIL || h.kind(x) === 'pair');
+  test('SYMBOLP', 1, ([x]) => h.kind(x) === 'symbol');
+  test('KEYWORDP', 1, ([x]) => h.kind(x) === 'symbol' && world.symbol(x).home === world.package('KEYWORD'));
+  test('INTEGERP', 1, ([x]) => integer(h.kind(x)));
+  test('RATIONALP', 1, ([x]) => rational(h.kind(x)));
+  test('FLOATP', 1, ([x]) => h.kind(x) === 'float');
+  test('REALP', 1, ([x]) => real(h.kind(x)));
+  test('COMPLEXP', 1, ([x]) => h.kind(x) === 'complex');
+  test('NUMBERP', 1, ([x]) => real(h.kind(x)) || h.kind(x) === 'complex');
+  test('FUNCTIONP', 1, ([x]) => h.kind(x) === 'closure');
+  test('CHARACTERP', 1, ([x]) => h.kind(x) === 'character');
+  test('STRINGP', 1, ([x]) => h.kind(x) === 'string');
+  test('BIT-VECTOR-P', 1, ([x]) => h.kind(x) === 'bit-vector');
+  test('VECTORP', 1, ([x]) => vector(h.kind(x)));
+  test('SIMPLE-VECTOR-P', 1, ([x]) => h.kind(x) === 'vector');
+  test('ARRAYP', 1, ([x]) => vector(h.kind(x)));
+
+  for (const name of standardNames) {
+    const path = selector(name);
+    if (path === undefined) continue;
+    one(name, 1, ([x]) => {
+      for (const step of path) if (x !== NIL) x = h.get(pair(h, x), step === 'A' ? 0 : 1);
+      return x;
+    });
+  }
+  one('CONS', 2, ([a, d]) => h.cons(a, d));
+  one('RPLACA', 2, ([x, value]) => { h.set(pair(h, x), 0, value); return x; });
+  one('RPLACD', 2, ([x, value]) => { h.set(pair(h, x), 1, value); return x; });
+  one('LIST', [0], args => list(h, args));
+  one('LIST*', [1], args => list(h, args.slice(0, -1), args[args.length - 1]));
+  one('APPEND', [0], args => {
+    let tail = args.length ? args[args.length - 1] : NIL;
+    for (let i = args.length - 2; i >= 0; i--) tail = list(h, unpack(h, args[i]), tail);
+    return tail;
+  });
+  one('COPY-LIST', 1, ([x]) => {
+    const { cells, tail, circular } = spine(h, x);
+    if (circular || (!cells.length && tail !== NIL)) throw Error('expected a finite list');
+    return list(h, cells.map(c => h.get(c, 0)), tail);
+  });
+  one('LIST-LENGTH', 1, ([x]) => {
+    const { cells, tail, circular } = spine(h, x);
+    if (circular) return NIL;
+    if (tail !== NIL) throw Error('expected a proper list');
+    return h.integer(BigInt(cells.length));
+  });
+  return procedures;
+}

@@ -1,0 +1,147 @@
+---
+Title: Primitives diary
+Ticket: CTK-CL-011
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Bootstrap procedures for the Common Lisp VM."
+LastUpdated: 2026-12-14T23:36:47.265242864-05:00
+WhatFor: "Trace primitive design decisions and experiments."
+WhenToUse: "When changing function contracts, packets or root ownership."
+---
+
+# Primitives diary
+
+## Step 1: Define the boundary between VM calls and primitive operations
+
+I reviewed the complete CTK-CL-011 guide, the immediate and heap representations, package lookup, the older generated list routines and the current Core and bytecode definitions. Calls transfer an already rooted argument array. A primitive returns a packet of zero or more words. The VM publishes that packet before the next allocation.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, create an umbrella docmgr ticket that keeps track of the overall roadmap (and allows us to adjust it down the line), and then create the tickets you have here (or at least enough to be reasonably certain they are the right ones), and Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> As you then go trough the tickets and work (in parallel subagents or serially), before you start a ticket, make sure to flesh out the design document in full with all the gained new knowledge, and then start working on them, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each ticket is done,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>
+> Do add some "retrospective" tickets in there that are used to assess and refactor and tighten up things and take a step back, to stay in line with building a powerful reusable toolkit, using common lisp as a pressure point to make the thing coherent, elegant, reusable, consistent, around a set of sound core components.
+>
+> Leverage the fact that we can so easily define IRs and compiler passes and different approaches to be bold and not hesitate to run experiments and try different avenues.
+>
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assignment (verbatim)**
+
+> Next assignment CTK-CL-011 bootstrap primitives. Guide uploaded (32e946c), read full guide. Own ONLY apps/common-lisp/src/world/primitives.ts, test/primitives.test.ts and CL-011/log/03-primitives-diary.md (own skill diary, include exact request). Commit focused milestones. Same test rules. Need primitives(world: World): Map<string, (args: Word[]) => Word[]> keyed by uppercase CL names. Host args fully rooted by me until result published, subexpressions in primitive may need scope. Export eql(heap: Heap, a: Word, b: Word): boolean for catch. I handle FUNCALL, APPLY, SYMBOL-VALUE, BOUNDP. Please implement quality exact integer + ratio operations (+ - * / = /= < > <= >= 1+ 1- MOD etc), basic predicates, pairs/LIST/LIST*/APPEND/LENGTH etc, vectors/string, symbols, VALUES and VALUES-LIST, ERROR and other useful simple primitives as appropriate. Study existing selector and helpers. Give me inventory. Handle supported types honestly. Test independent of session first and add meaningful negative cases. No work on shared docs, public exports, article or vault. Avoid arbitrary thresholds. Use only scoped git commit pathspecs.
+
+**Assistant interpretation** — Install named bootstrap functions using the existing world, share list and equality operations with VM callers and test packets without executing a Session.
+
+**Inferred user intent** — Establish usable language behavior with exact arithmetic, real object identity and collection safety.
+
+### What I did
+
+- Read the guide delivered in `32e946c`. Inspected `lists.ts` and `text-forms.ts` for reusable paths, `world/names.ts` for the external symbol inventory and `world/heap.ts` for value representations.
+- Agreed on `primitives(world)`, `eql(heap,a,b)`, `list(heap,words,tail)` and `unpack(heap,word)` with the VM author.
+- Probed reference behavior in SBCL and verified JavaScript signed integer division and floating signed-zero comparisons in Node.
+
+### Why
+
+- Keep symbol resolution and activation behavior with the VM. Implement ordinary procedures over rooted words. A host callback that re-enters evaluation would require its own frame management and falls outside the bootstrap interface.
+- Use integer numerators and positive denominators while folding exact operations. Round once at integer quotient extraction. Return the exact remainder as the second result of the division family.
+- Use selector paths from the existing source compiler. Its generated Form routines assume a separate memory layout and are unsuitable for the moving host heap.
+
+### What worked
+
+- `sbcl --noinform --disable-debugger --non-interactive --eval '(print (list (eql 0.0 -0.0) (eql 1.0f0 1.0d0) (eql 2/4 1/2) (multiple-value-list (round -7/2)) (multiple-value-list (floor 7/3 -2/5)) (multiple-value-list (ceiling -7/3 2/5)) (mod -7 3) (rem -7 3) (append (list 1 2) 3)))'` printed `(NIL NIL T (-4 1/2) (-6 -1/15) (-5 -1/3) 2 -1 (1 2 . 3))`.
+- `node -e 'console.log(-5n%3n, -5n/3n, -3n & 1n, Object.is(-0,0))'` produced `-2n -1n 1n false`. Division truncates toward zero. Floor, ceiling and nearest-even require explicit adjustment.
+
+### What didn't work
+
+- No failures in this step.
+
+### What I learned
+
+- EQL for floating values distinguishes both signed zero and declared precision. Catch tag equality should use the same operation.
+
+### What was tricky to build
+
+- A quotient can be a heap integer and its remainder another heap object. Protect the first result before constructing the second.
+
+### What warrants a second pair of eyes
+
+- Check arithmetic signs, distinct type predicates, identity of APPEND's final argument, cyclic list behavior and root publication.
+
+### What should be done in the future
+
+- Implement packet-producing functions and the sequence and symbol inventory. Compare results under stress and normal allocation.
+
+### Code review instructions
+
+- Review `world/primitives.ts` together with the direct invocation tests in `test/primitives.test.ts`.
+
+### Technical details
+
+- Bootstrap arithmetic accepts exact integers and ratios. EQL additionally understands floats and complex numbers. Formatting, the ANSI condition hierarchy, generalized places and higher-order sequence functions are later work.
+
+## Step 2: Implement exact numeric packets and list operations
+
+The registry now installs 111 named procedures. The VM receives ordinary host functions for these and separately handles operations requiring activation state. The tests construct a World and call the map directly under allocation stress.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Implement exact arithmetic and shared call/list semantics first.
+
+**Inferred user intent** — Make the bootstrap usable by real VM programs without shortcutting identity or multiple values.
+
+### What I did
+
+- Added canonical arithmetic folds, cross-product comparisons, quotient and remainder packets, signed bit operations, predicates, EQL and iterative EQUAL on pair graphs.
+- Reused `selector` from `lists.ts` for every supported selector in `standardNames`. Added construction, sharing, mutation, packet conversion and cycle-aware list inspection.
+- Ran `npm run -s gate -- test --here --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` through tmux.
+
+### Why
+
+- A direct procedure test isolates representation errors from call dispatch. The same gate request ran Session tests in the shared worktree.
+
+### What worked
+
+- Local x64 request `r1` on `56ddffb321f46463` passed 27 items. Common Lisp tests passed 190 per mode and its typecheck passed. The seven direct tests in job `341d04-j2` ran in 486.932331 and 440.614844 ms.
+- All 111 names resolved as external COMMON-LISP symbols. The arithmetic cases matched the SBCL observations.
+
+### What didn't work
+
+- No failing assertions. This first registry did not yet include ERROR. A cleanup that replaces an error with a transfer can pass even when the original call failed through an unbound function. Add a direct error-message check before completion.
+
+### What I learned
+
+- Returning multiple results requires an explicit lifetime boundary even for arithmetic. The large quotient test forces allocation while constructing the rational remainder.
+
+### What was tricky to build
+
+- For x = a/b and y = c/d, adjust the truncated quotient of ad/bc and reconstruct the remainder as (ad − qbc)/bd. The sign of c matters when selecting the adjustment. The denominator bd stays positive.
+
+### What warrants a second pair of eyes
+
+- Confirm that all argument Words remain rooted in the VM during REST construction. VARARGS and APPLY create temporary argument arrays.
+
+### What should be done in the future
+
+- Complete the sequence, vector, symbol and error inventory, then rerun both checks modes.
+
+### Code review instructions
+
+- Begin with `primitives` and its arity helpers. Read `divide` with the signed reference cases and `eql` with the signed-zero test.
+
+### Technical details
+
+- The gate was narrowed to the two Common Lisp suites on x64. Wider integration belongs to the coordinator.

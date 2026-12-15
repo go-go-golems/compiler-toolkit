@@ -35,6 +35,7 @@ const result = session.evaluate('(values (twice 21) (twice 1/3))');
 const output = printer(session.world);
 console.log(result.map(word => output.print(word))); // ['42', '2/3']
 console.log(session.describe());
+session.close();
 ```
 
 A graph describes one live form and its current declarations. Inspection does not install
@@ -46,6 +47,60 @@ to heap literals. The session holds the last result until its next evaluation. U
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
 - The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include exact integer and ratio arithmetic, predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The reader also accepts float and complex literals. Arithmetic over those types, general macro expansion, conditions, CLOS and system loading remain open.
 - The [execution ledger](../../ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/sources/vm-fixed-set.tsv) records 766 matches among **800 selected** original expressions, including 34 matches with specialized helpers. Another 34 were unsupported. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
+
+## Selecting a second backend
+
+The default session runs verified bytecode. For a trusted interactive workload, supply a
+[backend](src/world/backend.ts) to `session.use(backend)`. It applies to future definitions.
+Each compiled function retains the code attached to its own literal pool. Close the
+session to release linked modules and its result root. Use one session per live world.
+
+The [numeric backend](src/world/numeric.ts) recognizes individual top-level DEFUNs with
+required lexical parameters, immutable LET or LET* bindings, fixnum literals and calls to
+the original `+`, `-`, `*`, `1+` and `1-`. Its [interval analysis](src/world/kernel.ts) proves
+a symmetric input bound that protects every intermediate. The following example needs a
+Linux x64 or Arm64 host with a C compiler. Each linked definition owns a native instance.
+This is an opt-in experiment in correctness and reuse. It has no established speed advantage.
+
+```ts
+import { numeric, printer, Session } from '@go-go-golems/ctk-common-lisp';
+import { mid } from '@go-go-golems/ctk-mid';
+import { nativeInstance } from '@go-go-golems/ctk-run/instance';
+
+const plan = mid.standard.derive('inspect').observe(event => console.log(event.name));
+const backend = numeric((program, arity) => {
+  const instance = nativeInstance(program);
+  const params = Array<'i64'>(arity).fill('i64');
+  return {
+    invoke: args => instance.invoke('run', args, { params, results: ['i64'] })[0],
+    close: () => instance.close(),
+  };
+}).plan(plan);
+
+const s = new Session().use(backend);
+try {
+  s.evaluate('(defun square (n) (* n n))');
+  const result = s.evaluate('(values (square 7) (square 1/2))');
+  console.log(result.map(x => printer(s.world).print(x))); // ['49', '1/4']
+  console.log(s.describe()); // specialized 1, declined 1
+} finally {
+  s.close();
+}
+```
+
+For inspection use `backend.extend(bytecodeCompiler(world, form), world)`. The returned
+graph has `kernel` and `mid` stages in addition to `core` and `bytecode`. Ineligible code
+has no kernel. `get('mid')` runs the selected plan without installing a definition.
+See [the backend tests](test/numeric.test.ts) for the WebAssembly linker, retaining older
+functions, restoring primitive definitions and switching plans.
+
+A trusted synchronous `Backend.compile(graph, world, original)` may return an executable
+for the unit. `invoke(id, args)` receives a lambda index and already evaluated words.
+Return `undefined` before effects to use the VM, or return a packet of words, including
+`[]` for zero values. An exception propagates through ordinary cleanup. An executable's
+optional `close()` runs when the machine prunes its dead pool or the session closes.
+The numeric linker itself sees only untagged integers. Its arity and module must fit
+the chosen target's limits.
 
 ## Closed Mid compilation
 

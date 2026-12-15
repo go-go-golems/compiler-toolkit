@@ -179,3 +179,7 @@ export { bytecodeCompiler, compileBytecode, verifyBytecode } from './world/bytec
 export type { Bytecode, Code, Instruction } from './world/bytecode.ts';
 export { Session } from './world/session.ts';
 export { Repl } from './world/repl.ts';
+export type { Backend, Executable, FormGraph } from './world/backend.ts';
+export { Numeric, numeric } from './world/numeric.ts';
+export type { NumericLink } from './world/numeric.ts';
+export type { Kernel } from './world/kernel.ts';

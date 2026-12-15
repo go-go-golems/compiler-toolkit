@@ -1,3 +1,4 @@
+import type { Backend, Executable, FormGraph } from './backend.ts';
 import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import type { Context } from './core.ts';
 import type { Word } from './heap.ts';
@@ -57,10 +58,15 @@ function deliver(f: Frame, packet: Packet, context: Context) {
   else if (context === 'one') f.stack.push([packet[0] ?? 1n]);
 }
 
+type Unit = { program: Bytecode; executable?: Executable };
+
 /** A code pool is a traced vector. Its handle identifies non-traced host metadata. */
 export class Machine {
   private readonly world: World;
-  private readonly programs = new Map<Word, Bytecode>();
+  private readonly programs = new Map<Word, Unit>();
+  private readonly installed = new Map<Word, Word>();
+  private specialized = 0;
+  private declined = 0;
   private readonly host: Primitive[] = [];
   private collections = 0;
   private readonly frames: Frame[] = [];
@@ -77,7 +83,9 @@ export class Machine {
     const install = (name: string, procedure: Primitive) => {
       const id = -this.host.push(procedure);
       const symbol = name === 'SET-CHAR' ? world.package('CTK').intern(name) : world.cl(name);
-      world.symbol(symbol).function.set(heap.allocate('closure', [heap.integer(BigInt(id))]));
+      const value = heap.allocate('closure', [heap.integer(BigInt(id))]);
+      world.symbol(symbol).function.set(value);
+      this.installed.set(symbol, value);
     };
     for (const [name, procedure] of primitives(world)) install(name, procedure);
     install('FUNCALL', ([fn, ...args]) => {
@@ -103,11 +111,20 @@ export class Machine {
     const { collections } = heap.describe();
     if (this.collections === collections) return;
     this.collections = collections;
-    for (const key of this.programs.keys()) if (!heap.alive(key)) this.programs.delete(key);
+    for (const [key, unit] of this.programs) if (!heap.alive(key)) {
+      this.programs.delete(key);
+      unit.executable?.close?.();
+    }
+  }
+  close() {
+    for (const [key, unit] of this.programs) {
+      this.programs.delete(key);
+      unit.executable?.close?.();
+    }
   }
   describe() {
     this.prune();
-    return { programs: this.programs.size, instructions: this.executed, calls: this.calls,
+    return { specialized: this.specialized, declined: this.declined, programs: this.programs.size, instructions: this.executed, calls: this.calls,
       maximumDepth: this.depth, cells: this.cells, primitives: this.host.length };
   }
   private *roots() {
@@ -162,8 +179,17 @@ export class Machine {
         continue;
       }
       const pool = heap.get(fn, 1);
-      const program = this.programs.get(pool);
-      if (!program) throw Error('unknown code pool');
+      const unit = this.programs.get(pool);
+      if (!unit) throw Error('unknown code pool');
+      const { program, executable } = unit;
+      if (id !== 0 && executable) {
+        const packet = executable.invoke(id, args);
+        if (packet !== undefined) {
+          this.specialized++;
+          return packet;
+        }
+        this.declined++;
+      }
       const code = program.functions[id];
       const slots = new Map<number, Word>();
       code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
@@ -368,14 +394,23 @@ export class Machine {
     }
   }
 
-  run(program: Bytecode): Word[] {
+  private original = (symbol: Word) => {
+    const cell = this.world.symbol(symbol).function;
+    return cell.bound && this.installed.get(symbol) === cell.get();
+  };
+
+  run(graph: FormGraph, backend?: Backend): Word[] {
+    const program = graph.get('bytecode');
     const { heap } = this.world;
     const release = heap.roots(() => this.roots());
     try {
       const pool = heap.allocate('vector', program.literals);
-      this.programs.set(pool, program);
       const entry = heap.allocate('closure', [0n, pool]);
+      const unit: Unit = { program };
+      this.programs.set(pool, unit);
       this.invoke(entry, []);
+      // Link after the entry frame publishes its pool, before executing any code.
+      if (backend) unit.executable = backend.compile(graph, this.world, this.original);
       for (;;) {
         const frame = this.frames[this.frames.length - 1];
         const op = frame.code.instructions[frame.pc++];

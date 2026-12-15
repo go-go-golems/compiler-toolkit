@@ -1,5 +1,6 @@
 import { NIL } from '../atoms.ts';
 import { selector } from '../lists.ts';
+import { installStrings, upcase } from './strings.ts';
 import { standardNames } from './names.ts';
 import type { Heap, Word, WordKind } from './heap.ts';
 import type { World } from './world.ts';
@@ -7,10 +8,17 @@ import type { World } from './world.ts';
 type Primitive = (args: Word[]) => Word[];
 type Arity = number | [min: number, max?: number];
 type Rational = [n: bigint, d: bigint];
+export type Registration = {
+  text(x: Word): string;
+  define(name: string, arity: Arity, body: Primitive): void;
+  one(name: string, arity: Arity, body: (args: Word[]) => Word): void;
+  test(name: string, arity: Arity, body: (args: Word[]) => boolean): void;
+};
 const abs = (x: bigint) => x < 0n ? -x : x;
 const integer = (k: WordKind) => k === 'fixnum' || k === 'integer';
 const rational = (k: WordKind) => integer(k) || k === 'ratio';
 const real = (k: WordKind) => rational(k) || k === 'float';
+const numeric = (k: WordKind) => real(k) || k === 'complex';
 const vector = (k: WordKind) => k === 'vector' || k === 'string' || k === 'bit-vector';
 
 /** Arguments belong to the caller. Each cons protects its own new tail during allocation. */
@@ -56,24 +64,53 @@ export function eql(h: Heap, a: Word, b: Word): boolean {
   }
 }
 
-function equal(h: Heap, a: Word, b: Word): boolean {
+// Decode finite floats to their exact value for EQUALP. Rounding a ratio to
+// the other argument's precision would incorrectly equate 1/10 and 0.1d0.
+function realValue(h: Heap, w: Word): Rational {
+  if (h.kind(w) !== 'float') return exact(h, w);
+  const bits = new BigInt64Array(new Float64Array([h.floatValue(w)]).buffer)[0];
+  const leading = 1n << 52n;
+  const exponent = (bits >> 52n) & 2047n;
+  const magnitude = (bits & (leading - 1n)) + (exponent ? leading : 0n);
+  const n = bits < 0n ? -magnitude : magnitude;
+  const shift = (exponent || 1n) - 1023n - 52n;
+  return shift >= 0n ? [n << shift, 1n] : [n, 1n << -shift];
+}
+
+function equalNumbers(h: Heap, a: Word, b: Word): boolean {
+  const parts = (x: Word) => h.kind(x) === 'complex' ? [h.get(x, 0), h.get(x, 1)] : [x, 0n];
+  const x = parts(a), y = parts(b);
+  return x.every((component, i) => difference(realValue(h, component), realValue(h, y[i])) === 0n);
+}
+
+function equal(h: Heap, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, b: Word): boolean {
   // Compare car and cdr independently. Different sharing need not imply different contents.
   const pending: [Word, Word][] = [[a, b]], seen = new Map<Word, Set<Word>>();
   while (pending.length) {
     const [x, y] = pending.pop()!;
     if (eql(h, x, y)) continue;
-    const kind = h.kind(x);
-    if (kind !== h.kind(y)) return false;
-    if (kind === 'pair') {
-      const matches = seen.get(x) ?? new Set<Word>();
-      if (matches.has(y)) continue;
-      matches.add(y);
-      seen.set(x, matches);
-      pending.push([h.get(x, 1), h.get(y, 1)], [h.get(x, 0), h.get(y, 0)]);
-    } else if (kind === 'string' || kind === 'bit-vector') {
-      if (h.length(x) !== h.length(y)) return false;
-      for (let i = 0; i < h.length(x); i++) if (h.get(x, i) !== h.get(y, i)) return false;
-    } else return false;
+    const left = h.kind(x), right = h.kind(y);
+    if (op === 'EQUALP') {
+      if (numeric(left) && numeric(right)) {
+        if (!equalNumbers(h, x, y)) return false;
+        continue;
+      }
+      if (left === 'character' && right === 'character') {
+        if (upcase(h.characterValue(x)) !== upcase(h.characterValue(y))) return false;
+        continue;
+      }
+    }
+    if (left !== 'pair' || right !== 'pair') {
+      if (op === 'TREE-EQUAL') return false; // only EQL leaves
+      if (op === 'EQUAL' && (left !== right || (left !== 'string' && left !== 'bit-vector'))) return false;
+      if (!vector(left) || !vector(right)) return false;
+    }
+    if (h.length(x) !== h.length(y)) return false;
+    const matches = seen.get(x) ?? new Set<Word>();
+    if (matches.has(y)) continue;
+    matches.add(y);
+    seen.set(x, matches);
+    for (let i = h.length(x) - 1; i >= 0; i--) pending.push([h.get(x, i), h.get(y, i)]);
   }
   return true;
 }
@@ -130,6 +167,7 @@ export function primitives(world: World): Map<string, Primitive> {
   const procedures = new Map<string, Primitive>();
   function define(name: string, arity: Arity, body: Primitive) {
     const [min, max = Infinity] = typeof arity === 'number' ? [arity, arity] : arity;
+    if (procedures.has(name)) throw Error('duplicate primitive ' + name);
     procedures.set(name, args => {
       if (args.length < min || args.length > max) throw Error('wrong argument count for ' + name);
       return body(args);
@@ -209,12 +247,17 @@ export function primitives(world: World): Map<string, Primitive> {
   define('VALUES-LIST', 1, ([x]) => unpack(h, x));
   test('EQ', 2, ([a, b]) => a === b);
   test('EQL', 2, ([a, b]) => eql(h, a, b));
-  test('EQUAL', 2, ([a, b]) => equal(h, a, b));
+  for (const op of ['EQUAL', 'EQUALP', 'TREE-EQUAL'] as const)
+    test(op, 2, ([a, b]) => equal(h, op, a, b));
   test('NOT', 1, ([x]) => x === NIL);
   test('NULL', 1, ([x]) => x === NIL);
   test('ATOM', 1, ([x]) => h.kind(x) !== 'pair');
   test('CONSP', 1, ([x]) => h.kind(x) === 'pair');
   test('LISTP', 1, ([x]) => x === NIL || h.kind(x) === 'pair');
+  test('ENDP', 1, ([x]) => {
+    if (x !== NIL) pair(h, x);
+    return x === NIL;
+  });
   test('SYMBOLP', 1, ([x]) => h.kind(x) === 'symbol');
   test('KEYWORDP', 1, ([x]) => h.kind(x) === 'symbol' && world.symbol(x).home === world.package('KEYWORD'));
   test('INTEGERP', 1, ([x]) => integer(h.kind(x)));
@@ -222,10 +265,8 @@ export function primitives(world: World): Map<string, Primitive> {
   test('FLOATP', 1, ([x]) => h.kind(x) === 'float');
   test('REALP', 1, ([x]) => real(h.kind(x)));
   test('COMPLEXP', 1, ([x]) => h.kind(x) === 'complex');
-  test('NUMBERP', 1, ([x]) => real(h.kind(x)) || h.kind(x) === 'complex');
+  test('NUMBERP', 1, ([x]) => numeric(h.kind(x)));
   test('FUNCTIONP', 1, ([x]) => h.kind(x) === 'closure');
-  test('CHARACTERP', 1, ([x]) => h.kind(x) === 'character');
-  test('STRINGP', 1, ([x]) => h.kind(x) === 'string');
   test('BIT-VECTOR-P', 1, ([x]) => h.kind(x) === 'bit-vector');
   test('VECTORP', 1, ([x]) => vector(h.kind(x)));
   test('SIMPLE-VECTOR-P', 1, ([x]) => h.kind(x) === 'vector');
@@ -322,7 +363,7 @@ export function primitives(world: World): Map<string, Primitive> {
     if (limit < first || limit > fields.length) throw Error('invalid subsequence bounds');
     return rebuild(x, fields.slice(Number(first), Number(limit)));
   });
-  for (const op of ['ELT', 'AREF', 'SVREF', 'CHAR', 'SCHAR', 'BIT', 'SBIT']) one(op, 2, ([x, index]) => {
+  for (const op of ['ELT', 'AREF', 'SVREF', 'BIT', 'SBIT']) one(op, 2, ([x, index]) => {
     const n = nonnegative(index), kind = h.kind(x);
     if (op === 'ELT' && !vector(kind)) {
       const fields = unpack(h, x);
@@ -331,7 +372,6 @@ export function primitives(world: World): Map<string, Primitive> {
     }
     if (!vector(kind)) throw Error('expected a vector');
     if (op === 'SVREF' && kind !== 'vector') throw Error('expected a simple vector');
-    if ((op === 'CHAR' || op === 'SCHAR') && kind !== 'string') throw Error('expected a string');
     if ((op === 'BIT' || op === 'SBIT') && kind !== 'bit-vector') throw Error('expected a bit vector');
     if (n >= h.length(x)) throw Error('sequence index out of bounds');
     return h.get(x, Number(n));
@@ -345,17 +385,7 @@ export function primitives(world: World): Map<string, Primitive> {
       default: throw Error('expected a string designator');
     }
   }
-  one('STRING', 1, ([x]) => h.kind(x) === 'string' ? x : h.string(text(x)));
-  test('STRING=', 2, ([a, b]) => text(a) === text(b));
-  one('CHARACTER', 1, ([x]) => h.character(text(x)));
-  one('CHAR-CODE', 1, ([x]) => h.integer(BigInt(h.characterValue(x).codePointAt(0)!)));
-  one('CODE-CHAR', 1, ([x]) => {
-    const cp = nonnegative(x);
-    if (cp > 0x10ffffn || (cp >= 0xd800n && cp <= 0xdfffn)) return NIL;
-    return h.character(String.fromCodePoint(Number(cp)));
-  });
-  test('CHAR=', [1], args => args.map(w => h.characterValue(w)).every((x, _, xs) => x === xs[0]));
-  one('SYMBOL-NAME', 1, ([x]) => h.string(world.symbol(x).name));
+  installStrings(world, { define, one, test, text });
   one('MAKE-SYMBOL', 1, ([x]) => world.uninterned(h.text(x)));
   for (const op of ['INTERN', 'FIND-SYMBOL']) define(op, [1, 2], ([x, pkg]) => {
     const name = h.text(x), p = pkg === undefined ? world.current : world.package(text(pkg));

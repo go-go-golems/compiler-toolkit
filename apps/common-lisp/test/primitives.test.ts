@@ -28,9 +28,11 @@ function fixture() {
   return { h, w, i, r, keep, same, functions, packet, call };
 }
 
-test('all bootstrap names are external CL symbols, with no VM dispatch collisions', t => {
+test('bootstrap names resolve as CL externals except the private CTK setter, with no VM dispatch collisions', t => {
   const { w, functions } = fixture();
-  for (const name of functions.keys()) assert.equal(w.symbol(w.cl(name)).name, name);
+  for (const name of functions.keys()) {
+    if (name !== 'SET-CHAR') assert.equal(w.symbol(w.cl(name)).name, name);
+  }
   for (const name of ['APPLY', 'FUNCALL', 'BOUNDP', 'SYMBOL-VALUE']) assert.equal(functions.has(name), false);
   t.diagnostic('bootstrap functions ' + functions.size + ': ' + [...functions.keys()].sort().join(' '));
 });
@@ -223,18 +225,10 @@ test('symbol lookup exposes status as a second value and preserves exact spellin
   assert.equal(call('KEYWORDP', w.keyword('TEST')), w.t);
 });
 
-test('character conversion and simple errors reject unsupported inputs at dispatch', () => {
-  const { h, call, i, w } = fixture();
-  const c = h.character('𝄞');
-  assert.equal(call('CHAR-CODE', c), i(0x1d11e));
-  assert.equal(call('CODE-CHAR', i(0x1d11e)), c);
-  assert.equal(call('CODE-CHAR', i(0xd800)), w.nil);
-  assert.equal(call('CHARACTER', call('STRING', c)), c);
-  assert.equal(call('CHAR=', c, c, c), w.t);
+test('plain messages are reported by ERROR without a VM cleanup masking the source', () => {
+  const { h, call } = fixture();
   assert.throws(() => call('ERROR', h.string('bad argument')), /^Error: bad argument$/);
-  assert.throws(() => call('ERROR', h.string('control'), c), /argument count/);
-  assert.throws(() => call('CHARACTER', h.string('ab')), /one character/);
-  assert.throws(() => call('STRING', i(4)), /string designator/);
+  assert.throws(() => call('ERROR', h.string('control'), h.character('a')), /argument count/);
 });
 
 test('all composed selectors agree with a binary tree read from root to leaf', () => {
@@ -288,4 +282,52 @@ test('all four integer division conventions satisfy signed quotient and remainde
       }
     }
   }
+});
+
+test('ENDP accepts NIL and conses, and detects a dotted tail when reached', () => {
+  const { w, call, i } = fixture();
+  const dotted = call('CONS', i(0), i(1));
+  assert.equal(call('ENDP', w.nil), w.t);
+  assert.equal(call('ENDP', dotted), w.nil);
+  assert.throws(() => call('ENDP', call('CDR', dotted)), /cons/);
+});
+
+test('EQUAL, TREE-EQUAL and EQUALP traverse pairs but differ on their leaves', () => {
+  const { h, keep, w, call } = fixture();
+  const s = keep(h.string('ab')), copy = keep(h.string('ab')), upper = keep(h.string('AB'));
+  const left = call('LIST', s), right = call('LIST', copy);
+  assert.equal(call('EQUAL', left, right), w.t);
+  assert.equal(call('TREE-EQUAL', left, right), w.nil);
+  assert.equal(call('TREE-EQUAL', left, call('LIST', s)), w.t);
+  assert.equal(call('EQUAL', s, upper), w.nil);
+  assert.equal(call('EQUALP', left, call('LIST', upper)), w.t);
+  assert.equal(call('EQUALP', s, h.character('a')), w.nil);
+  assert.equal(call('EQUALP', w.nil, call('VECTOR')), w.nil);
+});
+
+test('EQUALP compares dimensions and elements across array kinds and handles cyclic arrays', () => {
+  const { h, w, keep, call, i } = fixture();
+  const bits = keep(h.bits('011')), text = keep(h.string('aB'));
+  assert.equal(call('EQUALP', bits, call('VECTOR', i(0), i(1), i(1))), w.t);
+  assert.equal(call('EQUALP', text, call('VECTOR', h.character('A'), h.character('b'))), w.t);
+  assert.equal(call('EQUALP', bits, keep(h.bits('01'))), w.nil);
+  const a = call('VECTOR', w.nil, bits), b = call('VECTOR', w.nil, bits);
+  h.set(a, 0, a).set(b, 0, b);
+  assert.equal(call('EQUALP', a, b), w.t);
+  h.set(b, 1, text);
+  assert.equal(call('EQUALP', a, b), w.nil);
+});
+
+test('EQUALP compares represented numeric values exactly across types and formats', () => {
+  const { h, w, call, keep, i, r } = fixture();
+  const f = (x: number) => keep(h.float(x, 'double'));
+  assert.equal(call('EQUALP', i(1), keep(h.complex(f(1), f(0)))), w.t);
+  assert.equal(call('EQUALP', i(1), keep(h.complex(f(1), f(1)))), w.nil);
+  assert.equal(call('EQUALP', r(1, 10), f(0.1)), w.nil);
+  assert.equal(call('EQUALP', r(-1, 2), f(-0.5)), w.t);
+  assert.equal(call('EQUALP', f(-0), f(0)), w.t);
+  assert.equal(call('EQUALP', f(1), h.float(1, 'single')), w.t);
+  assert.equal(call('EQUALP', f(Number.MIN_VALUE), r(1n, 1n << 1074n)), w.t);
+  assert.equal(call('EQUALP', f(2 ** 100), i(1n << 100n)), w.t);
+  assert.equal(call('EQUALP', f(2 ** 100), i((1n << 100n) + 1n)), w.nil);
 });

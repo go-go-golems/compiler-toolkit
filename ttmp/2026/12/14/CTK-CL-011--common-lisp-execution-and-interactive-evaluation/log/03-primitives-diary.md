@@ -204,3 +204,64 @@ The direct tests now compare all thirty CA...R and CD...R paths through a binary
 ### Technical details
 
 - No change to the public application entry module was needed.
+
+## Step 4: Match equality across heap layouts and share text registration
+
+The differential oracle found additional language behavior that can be implemented within the VM's current domain. I added ENDP, EQUALP and TREE-EQUAL, generalized the iterative pair traversal to operate on arrays and transferred all character procedures to the string module's owner. Registration now exposes one set of checked procedure constructors and a string designator converter.
+
+### Prompt Context
+
+**User prompt** — See step 1.
+
+**Assistant interpretation** — Use differential findings to close bootstrap gaps and keep one owner for each primitive.
+
+**Inferred user intent** — Improve real program support while preserving a focused component boundary.
+
+**Previous commit** — `20e6390` — “feat(common-lisp): add sequence operations and package-aware symbol lookup”.
+
+### What I did
+
+- Compared the SBCL reference behavior of different array types, numerically equal values in different representations, binary64 rounding and leaf identity.
+- Used the same iterative worklist for all three structural comparisons. EQUALP additionally compares vectors across compatible representations and follows cyclic vector references. TREE-EQUAL accepts only EQL leaves.
+- Exposed `Registration` as a type for `installStrings` and made duplicate name registration an error. The VM owns installation of the private CTK setter. The registry checks standard-name accessibility independently of this private name.
+
+### Why
+
+- The represented binary value of 0.1d0 differs from the mathematical ratio 1/10. Coercing the exact operand to a float before testing would silently identify them. Decode the finite binary64 sign, exponent and significand and compare by cross multiplication.
+
+### What worked
+
+- `sbcl --noinform --disable-debugger --non-interactive --eval '(print (list (equalp #*011 #(0 1 1)) (equalp "a" #(#\A)) (equalp 1 #C(1.0 0.0)) (equalp 1/10 0.1d0) (equalp 1/2 0.5) (equalp 0.0 -0.0) (equalp 1.0d0 1.0f0) (tree-equal (list (copy-seq "a")) (list (copy-seq "a")))))'` printed `(T T T NIL T T T NIL)`.
+- `Heap.floatValue` returns the single-format value exactly widened into binary64. The equality check uses that common representation for both formats.
+- `npm run -s gate -- test --here --base 6c90fb0 --suites test/apps/common-lisp,typecheck/apps/common-lisp --no-supersede` submitted local request `r1` for `cdc6be9d86cfc12b`. Job `2246d9-j2` recorded 26 passing items and 205 tests per mode. Job `2246d9-j3` recorded a passing typecheck. The 18 direct tests took 568.874099 and 786.366655 ms.
+- The final direct diagnostic listed 187 procedures, comprising 186 COMMON-LISP names and the private CTK character setter. Machine additionally installs APPLY, FUNCALL, SYMBOL-VALUE and BOUNDP.
+
+### What didn't work
+
+- The terminal capture ended after submission because the final Enter was queued before the verdict. `tmux list-sessions -F '#{session_name}' | grep '^cl011-prim-equality'` returned no match. I checked both jobs' `results.jsonl` and logs directly to count the 27 outcomes instead of claiming a captured terminal verdict.
+- `tail -15 /home/manuel/.cache/ctk-gate/gated/local-jobs/2246d9-j{2,3}/log` reported `tail: option used in invalid context -- 1`. A loop using `tail -n 11` on each file separately worked.
+
+### What I learned
+
+- EQUALP requires distinct numerical equality and case-folding behavior. The same traversal suffices for arrays of several representations, with the element rules supplied by the comparison operation and existing text conversion.
+
+### What was tricky to build
+
+- A cyclic array can share a subarray or point to itself. Pairing the two compared object identities in a visited set prevents repeated work while avoiding a false result when a shared object on one side must be checked against two different objects on the other.
+
+### What warrants a second pair of eyes
+
+- Character case conversion matches the current ASCII classification policy. TREE-EQUAL, MEMBER and ASSOC implement the default EQL comparison. General predicate callbacks would need VM reentry.
+- Arithmetic operators are exact-only even though EQUALP compares floats and complexes. ERROR takes one plain string. The arithmetic and condition profiles remain separate.
+
+### What should be done in the future
+
+- The integration coordinator owns the full VM oracle and the milestone checkpoint across all merged work. CTK-CL-014 can use VM call continuations for generalized predicates.
+
+### Code review instructions
+
+- Follow `equal`, `realValue` and `Registration` in `world/primitives.ts`. Check the final four direct tests and the private-name exception in the installation test. Compare the output of the reference probe above.
+
+### Technical details
+
+- Numeric conversion uses 52 stored fraction bits and the 11-bit binary64 exponent with bias 1023. A zero exponent selects the subnormal scale without adding an implicit leading one. The signed-zero distinction is retained in EQL but removed by the numeric comparison used for EQUALP.

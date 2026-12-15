@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Heap, Session, World } from '../src/index.ts';
+
+function fixture(t: test.TestContext, stress = false) {
+  const w = new World(new Heap({ stress, verify: stress }));
+  const s = new Session(w);
+  t.after(() => s.close());
+  const run = (form: string) => s.evaluate(form, 'printing.lisp');
+  const check = (form: string, ...expected: string[]) => {
+    const actual = run(form);
+    assert.deepEqual(actual.map(x => w.heap.text(x)), expected, form);
+  };
+  return { run, check, w };
+}
+
+test('PRINT-OBJECT replacement, inherited methods, readable output and nested stream delegation', t => {
+  const { run, check, w } = fixture(t);
+  run(`(defclass label () ((payload :accessor payload :initarg :payload)))
+       (defclass marked (label) ())
+       (defvar *x* (make-instance 'marked :payload "X"))`);
+  check("(prin1-to-string *x*)", '#<MARKED>');
+  check(`(handler-case (write-to-string *x* :readably t)
+          (print-not-readable (c) (if (eq *x* (print-not-readable-object c)) "right" "wrong")))`, 'right');
+  run(`(defmethod print-object ((o label) s)
+          (format s "[~W]" (payload o)) (values :not-the-object 2))
+       (defmethod print-object :around ((o marked) s)
+          (write-string "!" s) (call-next-method) (write-string "!" s))`);
+  w.heap.collect();
+  check(`(values (prin1-to-string *x*) (princ-to-string *x*) (write-to-string *x* :readably t)
+          (with-output-to-string (out) (when (eq *x* (write *x* :stream out)) (write-string "ok" out))))`,
+      '!["X"]!', '![X]!', '!["X"]!', '!["X"]!ok');
+  run(`(defmethod print-object ((o label) s) (call-next-method))`);
+  check("(prin1-to-string *x*)", '!#<MARKED>!');
+});
+
+test('pretty selection precedes ordinary methods, and its fallback keeps children dispatchable', t => {
+  const { run, check } = fixture(t);
+  run(`(defstruct point n)
+       (defclass item () ())
+       (defvar *x* (make-point :n (make-instance 'item)))
+       (defmethod print-object ((o point) s) (write-string "point=" s) (call-next-method))
+       (defmethod print-object ((o item) s) (write-string "item" s))
+       (defparameter *table* (copy-pprint-dispatch nil))
+       (set-pprint-dispatch 'point (lambda (s obj) (write-string "pretty=" s) (print-object obj s)) 5 *table*)`);
+  check(`(values (write-to-string *x* :pretty nil :pprint-dispatch *table*)
+          (write-to-string *x* :pretty t :pprint-dispatch *table*)
+          (with-output-to-string (s) (funcall (pprint-dispatch *x* nil) s *x*)))`,
+      'point=#S(POINT :N item)', 'pretty=point=#S(POINT :N item)', 'point=#S(POINT :N item)');
+});
+
+test('custom slot graphs label repeated output once and preserve print-level', t => {
+  const { run, check, w } = fixture(t, true);
+  run(`(defclass node () ((links :accessor links :initarg :links)))
+       (defvar *hits* 0)
+       (defmethod print-object ((o node) s)
+         (incf *hits*) (write-string "<" s)
+         (dolist (child (links o)) (write child :stream s))
+         (write-string ">" s))
+       (defvar *x* (make-instance 'node :links nil))
+       (defvar *y* (make-instance 'node :links (list *x*)))
+       (setf (links *x*) (list *y*))`);
+  check(`(values (write-to-string *x* :circle t)
+                 (write-to-string *x* :circle t :pretty t)
+                 (write-to-string *x* :level 2)
+                 (princ-to-string *hits*))`,
+      '#1=<<#1#>>', '#1=<<#1#>>', '<<#>>', '6');
+  run("(setf (links *x*) (let ((a (list :ok))) (list a a)))");
+  check("(write-to-string *x* :circle t)", '<#1=(:OK)#1#>');
+  run("(let ((outer (list *x*))) (setf (links *x*) (list outer)))");
+  check("(write-to-string (first (links *x*)) :circle t)", '#1=(<#1#>)');
+  w.heap.verify();
+});
+
+test('work waiting on the printer stack remains traced after a callback cuts the original list', t => {
+  const { run, check, w } = fixture(t, true);
+  run(`(defclass cut () ())
+       (defvar *source* (list (make-instance 'cut) (list :still :live)))
+       (defmethod print-object ((o cut) s)
+         (setf (cdr *source*) nil)
+         (write-string (copy-seq "cut") s))`);
+  check("(prin1-to-string *source*)", '(cut (:STILL :LIVE))');
+  w.heap.verify();
+});
+
+test('condition reports use the supplied destination with a generic override and default delegation', t => {
+  const { run, check } = fixture(t);
+  run(`(defvar *target* nil)
+       (define-condition signal-test (warning) ()
+        (:report (lambda (o s) (write-string (if (eq s *target*) "same" "another") s))))
+       (defmethod print-object :around ((o signal-test) s)
+         (write-string "[" s) (call-next-method) (write-string "]" s))
+       (defvar *c* (make-condition 'signal-test))`);
+  check(`(values (with-output-to-string (s) (let ((*target* s)) (princ *c* s)))
+                 (prin1-to-string *c*)
+                 (with-output-to-string (*error-output*)
+                   (let ((*target* *error-output*)) (warn *c*))))`,
+      '[same]', '[#<SIGNAL-TEST>]', 'WARNING: [same]\n');
+});
+
+test('DESCRIBE dispatches to user methods, ignores values and bounds recursion on the same stream', t => {
+  const { run, check } = fixture(t);
+  run(`(defclass node () ((child :accessor child)))
+       (defvar *x* (make-instance 'node))`);
+  check('(with-output-to-string (s) (describe *x* s))', '#<NODE>  [NODE]\n  CHILD = <unbound>\n');
+  run(`(defmethod describe-object ((o node) s)
+         (write-line "node" s) (describe (child o) s) (values 1 2 3))
+       (setf (child *x*) (make-instance 'node) (child (child *x*)) *x*)`);
+  check(`(values (with-output-to-string (*standard-output*) (when (multiple-value-list (describe *x*)) (error "values")))
+                 (with-output-to-string (s) (let ((*print-level* 1)) (describe *x* s))))`,
+        'node\n  node\n    #<circular>\n', 'node\n  #\n');
+});
+
+test('writes to an independent destination start new labels and escaping a printer restores the graph', t => {
+  const { run, check } = fixture(t);
+  run(`(defclass pair-view () ((part :accessor part :initarg :part)))
+       (defvar *item* (make-instance 'pair-view :part (list :x)))
+       (defvar *other* nil)
+       (defmethod print-object ((o pair-view) s)
+         (let ((child (part o)))
+           (write child :stream s) (write-string "/" s)
+           (setf *other* (write-to-string (list child child) :circle t))
+           (format s "~S" child)))
+       (defclass escaping-view () ())
+       (defmethod print-object ((o escaping-view) s) (throw 'done nil))`);
+  check(`(values (write-to-string *item* :circle t :pretty t) *other*
+           (with-output-to-string (s)
+             (catch 'done (write (make-instance 'escaping-view) :stream s :circle t))
+             (write *item* :stream s :circle t)))`, '#1=(:X)/#1#', '(#1=(:X) #1#)', '#1=(:X)/#1#');
+});
+
+test('DESCRIBE selects stream designators without requesting input or returning a packet', t => {
+  const { check } = fixture(t);
+  check(`(let* ((*standard-output* (make-string-output-stream))
+                 (input (make-string-input-stream "q"))
+                 (out (make-string-output-stream))
+                 (*terminal-io* (make-two-way-stream input out)))
+            (describe 7 t)
+            (describe 8 nil)
+            (describe 9)
+            (values (get-output-stream-string out)
+                    (get-output-stream-string *standard-output*)
+                    (read-line input)))`, '7  [FIXNUM]\n', '8  [FIXNUM]\n9  [FIXNUM]\n', 'q');
+});

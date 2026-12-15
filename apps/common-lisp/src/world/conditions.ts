@@ -29,16 +29,20 @@ export class Conditions {
   debug?: Debugger;
   prompt?: Prompt;
 
-  constructor(world: World, machine: Machine, macros: MacroRuntime, evaluate: (source: string) => Word[], io: Streams, methods: MethodTable) {
+  constructor(world: World, machine: Machine, macros: MacroRuntime, evaluate: (source: string) => Word[], io: Streams, methods: MethodTable,
+    slotNames: (obj: Word) => Word[]) {
     this.world = world;
     this.machine = machine;
     this.evaluate = evaluate;
     const { heap: h, nil } = world;
     this.classes = new ConditionClasses(world, machine, macros, methods);
-    this.output = new Output(world, machine, macros, value => {
-      if (world.types.of(value) === world.cl('RESTART')) return this.restarts.report(value);
-      if (world.types.matches(value, world.cl('CONDITION'))) return this.report(value);
-    }, io);
+    this.output = new Output(world, machine, macros, (value, stream) => {
+      if (world.types.of(value) === world.cl('RESTART')) io.write(stream, this.restarts.report(value));
+      else if (world.types.matches(value, world.cl('CONDITION')))
+        this.report(io, value, stream);
+      else return false;
+      return true;
+    }, io, methods, slotNames);
     this.restarts = new Restarts(world, machine, this.output);
     this.handlers = world.package('CTK').intern('*HANDLERS*');
     this.hook = world.cl('*DEBUGGER-HOOK*');
@@ -104,22 +108,24 @@ export class Conditions {
     }
   }
 
-  private report(condition: Word): string {
+  private report(io: Streams, condition: Word, stream: Word): void {
+    const write = (text: string) => io.write(stream, text);
     const { classes, world: w, output } = this;
     const report = classes.report(condition);
     if (report !== undefined) {
-      if (isString(w.heap, report)) return text(w.heap, report);
-      return output.capture(stream => { this.machine.call(report, [condition, stream]); });
+      if (isString(w.heap, report)) write(text(w.heap, report));
+      else this.machine.call(report, [condition, stream]);
+      return;
     }
     const control = classes.slot(condition, 'FORMAT-CONTROL');
     if (control !== undefined && control !== w.nil)
-      return output.format(control, unpack(w, classes.slot(condition, 'FORMAT-ARGUMENTS') ?? w.nil));
+      return output.emit(stream, control, unpack(w, classes.slot(condition, 'FORMAT-ARGUMENTS') ?? w.nil));
     const kind = w.symbol(w.types.of(condition)).name;
     const name = classes.slot(condition, 'NAME'), datum = classes.slot(condition, 'DATUM');
-    if (name !== undefined) return kind + ' ' + output.show(name);
-    if (datum !== undefined) return kind + ' ' + output.show(datum) + ', expected ' +
-      output.show(classes.slot(condition, 'EXPECTED-TYPE') ?? w.t);
-    return kind;
+    if (name !== undefined) write(kind + ' ' + output.show(name));
+    else if (datum !== undefined) write(kind + ' ' + output.show(datum) + ', expected ' +
+      output.show(classes.slot(condition, 'EXPECTED-TYPE') ?? w.t));
+    else write(kind);
   }
 
   private enter(condition: Word, message?: string): never {
@@ -127,7 +133,9 @@ export class Conditions {
     const handler = machine.value(hook);
     if (handler !== world.nil) machine.withBinding(hook, world.nil, () => machine.call(handler, [condition, handler]));
     let description = message;
-    const report = () => description ??= this.report(condition);
+    const report = () => description ??= output.capture(stream => {
+      machine.call(world.cl('PRINC'), [condition, stream]);
+    });
     if (this.debug) {
       const trace = machine.framesAtStop(word => output.show(word));
       stopAt(world, condition, trace, this.debug, { restarts: this.restarts, report, evaluate: this.evaluate });
@@ -204,7 +212,7 @@ export class Conditions {
             if (!w.types.matches(c, w.cl('WARNING'))) typeFault(w, c, 'WARNING', 'WARN expected a warning');
             restarts.offer(c, 'MUFFLE-WARNING', () => 'Muffle this warning.', () => {
               this.signal(c);
-              output.warning(this.report(c));
+              output.warning(c);
             });
             break;
           case 'CERROR': restarts.offer(c, 'CONTINUE', () => output.format(actual[0], args), error); break;

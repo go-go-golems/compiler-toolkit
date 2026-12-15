@@ -119,7 +119,7 @@ export class Classes {
     const cls = (name: string) => w.types.requireClass(w.cl(name));
     const any = cls('T'), symbol = cls('SYMBOL'), standard = cls('STANDARD-CLASS'), obj = cls('STANDARD-OBJECT');
     const install = (op: string, types: Word[], body: (args: Word[]) => Word[], rest = true) =>
-      methods.builtin(w.cl(op), types, body, { rest });
+      methods.builtin(w.cl(op), types, body, { rest, initargs: rest });
     install('SLOT-UNBOUND', [any, any, any], ([, instance, name]) =>
       fault('unbound slot ' + w.symbol(name).name, 'UNBOUND-SLOT', { NAME: name, INSTANCE: instance }), false);
     methods.builtin(w.cl('SLOT-MISSING'), [any, any, any, any], ([, , name]) =>

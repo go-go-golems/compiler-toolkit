@@ -26,6 +26,13 @@ export class LayoutTape {
   private readonly write: (s: string) => void;
   constructor(write: (s: string) => void) { this.write = write; }
 
+  /** A method can expose a repeated object only after its first print.
+   * Fill the prefix before computing section widths, including indentation. */
+  reserve() {
+    const mark = { kind: 'text' as const, text: '' };
+    this.marks.push(mark);
+    return (text: string) => { mark.text = text; };
+  }
   text(text: string) { this.marks.push({ kind: 'text', text }); }
   open(prefix: string, suffix: string, perLine = false) {
     // Record affixes through the same stream as other text. This advances

@@ -36,15 +36,30 @@ export type PrintTarget = {
 export type Labels = {
   shared: Set<Word>, numbers: Map<Word, number>,
   seen: Set<Word>, limit: number, budget: Map<Word, number>
+  opaque?: boolean
+  late?: { marks: Map<Word, (s: string) => void>, reserve(): (s: string) => void }
 }
 
 /** All output paths sharing a destination use the same definition numbers. */
 export function reference(labels: Labels, value: Word, out: (s: string) => void) {
-  if (!labels.shared.has(value)) return false
+  const { late } = labels
+  const prefix = late?.marks.get(value)
+  if (!labels.shared.has(value) && !prefix) {
+    if (late && labels.seen.has(value)) late.marks.set(value, late.reserve())
+    return false
+  }
   const known = labels.numbers.get(value)
   if (known !== undefined) { out('#' + known + '#'); return true }
   labels.numbers.set(value, labels.numbers.size + 1)
-  out('#' + labels.numbers.size + '=')
+  const number = '#' + labels.numbers.size
+  if (prefix) {
+    labels.shared.add(value)
+    prefix(number + '=')
+    late!.marks.delete(value)
+    out(number + '#')
+    return true
+  }
+  out(number + '=')
   return false
 }
 
@@ -156,7 +171,7 @@ export class Printer extends Documented {
     // destination's existing sharing decisions and definition numbers.
     const labels: Labels = prior && prior.limit === limit ? prior : {
       shared: prior?.shared ?? new Set(), numbers: prior?.numbers ?? new Map(),
-      seen: new Set(), limit, budget: new Map()
+      seen: new Set(), limit, budget: new Map(), late: prior?.late
     }
     const { seen, shared: repeated, budget } = labels
     if (seen.has(root) && (budget.get(root) ?? limit) >= limit) return labels
@@ -180,6 +195,7 @@ export class Printer extends Documented {
         continue
       }
       const kind = heap.kind(word)
+      if (kind === 'record') labels.opaque = true
       if (kind === 'fixnum' || kind === 'character' || (kind === 'symbol' && this.world.symbol(word).home)) continue
       if (kind === 'pair' && Number.isFinite(limit)) {
         let left = tail?.left ?? limit
@@ -240,141 +256,156 @@ export class Printer extends Documented {
       | { instance: Word, shape: Definition, index: number, level: number }
       | 'close' | ' '
     const todo: Item[] = [{ word: root, level: depth, defined }]
-    while (todo.length) {
-      const item = todo.pop()!
-      if (item === 'close') { close(); continue }
-      if (item === ' ') { out(' '); continue }
-      const { level } = item
-      if ('tail' in item) {
-        const { tail, count } = item
-        if (tail === w.nil) close()
-        else if (h.kind(tail) === 'pair' && (count >= p.length || !labels.shared.has(tail))) {
-          gap()
-          if (count >= p.length) { out('...'); close() }
-          else todo.push({ tail: h.get(tail, 1), level, count: count + 1 }, { word: h.get(tail, 0), level: level + 1 })
-        } else {
-          out(' . ')
-          todo.push('close', { word: tail, level: level + 1 })
-        }
-        continue
+    // A callback can replace the cdr or an array element and collect it.
+    // The work list then owns references no longer reachable via the root.
+    let active = root
+    const release = target.dispatch && h.roots(function* () {
+      yield active
+      for (const item of todo) if (typeof item === 'object') {
+        yield 'word' in item ? item.word : 'tail' in item ? item.tail : 'array' in item ? item.array : item.instance
       }
-      if ('instance' in item) {
-        const { instance, shape, index } = item
-        if (index === shape.fields.length) { close(); continue }
-        gap()
-        if (index >= p.length) { out('...'); close(); continue }
-        // The keyword names the initialization argument in #S syntax.
-        // Slot values below still inherit the caller's escape mode.
-        out(this.symbol(shape.fields[index].keyword, { ...p, escape: true }))
-        item.index++
-        todo.push(item, { word: h.get(instance, structureStart + index), level: level + 1 }, ' ')
-        continue
-      }
-      if ('array' in item) {
-        const { array, shape, axis, index, offset } = item
-        if (index === shape[axis]) { close(); continue }
-        if (index) gap()
-        if (index >= p.length) { out('...'); close(); continue }
-        const child = axis + 1
-        item.index++
-        todo.push(item)
-        if (child === shape.length) todo.push({ word: rowMajorRef(h, array, offset + index), level: level + 1 })
-        else if (level + 1 >= p.level) out('#')
-        else {
-          open('(')
-          todo.push({ array, shape, level: level + 1, axis: child, index: 0, offset: (offset + index) * shape[child] })
-        }
-        continue
-      }
-      const value = item.word, kind = h.kind(value)
-      if (!item.defined && reference(labels, value, out)) continue
-      if (target.dispatch?.(value, level)) continue
-      switch (kind) {
-        case 'symbol': out(this.symbol(value, p)); break
-        case 'fixnum': case 'integer': out(numeric(h.integerValue(value), undefined, p)); break
-        case 'float': {
-          const x = h.floatValue(value), format = h.floatFormat(value)
-          if (!p.lisp) out(floating(x, format))
-          else {
-            const plain = !x || (Math.abs(x) >= 1e-3 && Math.abs(x) < 1e7)
-            const s = realField({ value: x, format }, plain ? 'F' : 'E', [], false, false, p.lisp.defaultFloat)
-            out(plain ? s + (p.lisp.defaultFloat === format ? '' : format === 'single' ? 'f0' : 'd0') :
-              s.replace(/([efd])\+/, '$1'))
-          }
-          break
-        }
-        case 'ratio': out(numeric(h.integerValue(h.get(value, 0)), h.integerValue(h.get(value, 1)), p)); break
-        case 'complex':
-          open('#C(')
-          todo.push('close', { word: h.get(value, 1), level }, ' ', { word: h.get(value, 0), level })
-          break
-        case 'character': {
-          const c = h.characterValue(value)
-          out(p.escape ? literalChar(c) : c)
-          break
-        }
-        case 'pair':
-          if (level >= p.level) { out('#'); break }
-          open('(')
-          if (!p.length) { out('...'); close(); break }
-          todo.push({ tail: h.get(value, 1), level, count: 1 }, { word: h.get(value, 0), level: level + 1 })
-          break
-        case 'vector': case 'string': case 'bit-vector': case 'array': {
-          const info = arrayInfo(h, value)!, rank = info.dimensions.length
-          const length = info.fillPointer ?? info.totalSize
-          if (p.readably && p.lisp && (info.fillPointer !== undefined ||
-              (rank !== 1 && info.element !== 'T') || info.element === 'NIL' ||
-              info.dimensions.some((d, i, dims) => d > 0 && dims.indexOf(0) >= 0 && dims.indexOf(0) < i)))
-            unreadable(value, 'specialized array')
-          if (rank === 1 && isStringElement(info.element) && (!length || info.element !== 'NIL')) {
-            const s = text(h, value)
-            out(p.escape ? quoted(s) : s)
-          } else if (!p.array) out('#<' + w.symbol(w.types.of(value)).name + '>')
-          else if (rank === 1 && info.element === 'BIT') {
-            out('#*')
-            for (let i = 0; i < length; i++) out(rowMajorRef(h, value, i) ? '1' : '0')
-          } else if (info.element === 'NIL' && length) {
-            if (p.readably) unreadable(value, 'an array of empty element type')
-            out('#<ARRAY NIL>')
-          } else if (level >= p.level) out('#')
-          else if (!length && rank > 1) out(emptyArray(info.dimensions, p.level - level, p.length))
-          else if (!rank) {
-            out('#0A')
-            todo.push({ word: rowMajorRef(h, value, 0), level: level + 1 })
+    })
+    try {
+      while (todo.length) {
+        const item = todo.pop()!
+        if (item === 'close') { close(); continue }
+        if (item === ' ') { out(' '); continue }
+        const { level } = item
+        if ('tail' in item) {
+          const { tail, count } = item
+          if (tail === w.nil) close()
+          else if (h.kind(tail) === 'pair' && (count >= p.length || !labels.shared.has(tail))) {
+            gap()
+            if (count >= p.length) { out('...'); close() }
+            else todo.push({ tail: h.get(tail, 1), level, count: count + 1 }, { word: h.get(tail, 0), level: level + 1 })
           } else {
-            open(rank === 1 ? '#(' : '#' + rank + 'A(')
-            todo.push({ array: value, shape: rank === 1 ? [length] : info.dimensions, axis: 0, index: 0, offset: 0, level })
+            out(' . ')
+            todo.push('close', { word: tail, level: level + 1 })
           }
-          break
+          continue
         }
-        default: {
-          const shape = w.structures.of(value)
-          if (shape) {
-            if (p.readably && (shape.standard === w.nil || !w.symbol(shape.name).home))
-              unreadable(value, 'a structure without a readable constructor')
+        if ('instance' in item) {
+          const { instance, shape, index } = item
+          if (index === shape.fields.length) { close(); continue }
+          gap()
+          if (index >= p.length) { out('...'); close(); continue }
+          // The keyword names the initialization argument in #S syntax.
+          // Slot values below still inherit the caller's escape mode.
+          out(this.symbol(shape.fields[index].keyword, { ...p, escape: true }))
+          item.index++
+          todo.push(item, { word: h.get(instance, structureStart + index), level: level + 1 }, ' ')
+          continue
+        }
+        if ('array' in item) {
+          const { array, shape, axis, index, offset } = item
+          if (index === shape[axis]) { close(); continue }
+          if (index) gap()
+          if (index >= p.length) { out('...'); close(); continue }
+          const child = axis + 1
+          item.index++
+          todo.push(item)
+          if (child === shape.length) todo.push({ word: rowMajorRef(h, array, offset + index), level: level + 1 })
+          else if (level + 1 >= p.level) out('#')
+          else {
+            open('(')
+            todo.push({ array, shape, level: level + 1, axis: child, index: 0, offset: (offset + index) * shape[child] })
+          }
+          continue
+        }
+        const value = active = item.word, kind = h.kind(value)
+        if (!item.defined && reference(labels, value, out)) continue
+        if (target.dispatch?.(value, level)) continue
+        switch (kind) {
+          case 'symbol': out(this.symbol(value, p)); break
+          case 'fixnum': case 'integer': out(numeric(h.integerValue(value), undefined, p)); break
+          case 'float': {
+            const x = h.floatValue(value), format = h.floatFormat(value)
+            if (!p.lisp) out(floating(x, format))
+            else {
+              const plain = !x || (Math.abs(x) >= 1e-3 && Math.abs(x) < 1e7)
+              const s = realField({ value: x, format }, plain ? 'F' : 'E', [], false, false, p.lisp.defaultFloat)
+              out(plain ? s + (p.lisp.defaultFloat === format ? '' : format === 'single' ? 'f0' : 'd0') :
+                s.replace(/([efd])\+/, '$1'))
+            }
+            break
+          }
+          case 'ratio': out(numeric(h.integerValue(h.get(value, 0)), h.integerValue(h.get(value, 1)), p)); break
+          case 'complex':
+            open('#C(')
+            todo.push('close', { word: h.get(value, 1), level }, ' ', { word: h.get(value, 0), level })
+            break
+          case 'character': {
+            const c = h.characterValue(value)
+            out(p.escape ? literalChar(c) : c)
+            break
+          }
+          case 'pair':
             if (level >= p.level) { out('#'); break }
-            open('#S(')
-            out(this.symbol(shape.name, p))
-            todo.push({ instance: value, shape, index: 0, level })
+            open('(')
+            if (!p.length) { out('...'); close(); break }
+            todo.push({ tail: h.get(value, 1), level, count: 1 }, { word: h.get(value, 0), level: level + 1 })
+            break
+          case 'vector': case 'string': case 'bit-vector': case 'array': {
+            const info = arrayInfo(h, value)!, rank = info.dimensions.length
+            const length = info.fillPointer ?? info.totalSize
+            if (p.readably && p.lisp && (info.fillPointer !== undefined ||
+                (rank !== 1 && info.element !== 'T') || info.element === 'NIL' ||
+                info.dimensions.some((d, i, dims) => d > 0 && dims.indexOf(0) >= 0 && dims.indexOf(0) < i)))
+              unreadable(value, 'specialized array')
+            if (rank === 1 && isStringElement(info.element) && (!length || info.element !== 'NIL')) {
+              const s = text(h, value)
+              out(p.escape ? quoted(s) : s)
+            } else if (!p.array) out('#<' + w.symbol(w.types.of(value)).name + '>')
+            else if (rank === 1 && info.element === 'BIT') {
+              out('#*')
+              for (let i = 0; i < length; i++) out(rowMajorRef(h, value, i) ? '1' : '0')
+            } else if (info.element === 'NIL' && length) {
+              if (p.readably) unreadable(value, 'an array of empty element type')
+              out('#<ARRAY NIL>')
+            } else if (level >= p.level) out('#')
+            else if (!length && rank > 1) out(emptyArray(info.dimensions, p.level - level, p.length))
+            else if (!rank) {
+              out('#0A')
+              todo.push({ word: rowMajorRef(h, value, 0), level: level + 1 })
+            } else {
+              open(rank === 1 ? '#(' : '#' + rank + 'A(')
+              todo.push({ array: value, shape: rank === 1 ? [length] : info.dimensions, axis: 0, index: 0, offset: 0, level })
+            }
             break
           }
-          if (isPathname(w, value)) {
-            const path = pathnameText(w, value)
-            if (p.readably && pathnameKey(w, value, false) !== pathnameKey(w, parsePathname(w, path), false))
-              unreadable(value, 'pathname')
-            out(p.escape ? '#P' + quoted(path) : path)
+          default: {
+            const shape = w.structures.of(value)
+            if (shape) {
+              if (p.readably && (shape.standard === w.nil || !w.symbol(shape.name).home))
+                unreadable(value, 'a structure without a readable constructor')
+              if (level >= p.level) { out('#'); break }
+              open('#S(')
+              out(this.symbol(shape.name, p))
+              todo.push({ instance: value, shape, index: 0, level })
+              break
+            }
+            if (isPathname(w, value)) {
+              const path = pathnameText(w, value)
+              if (p.readably && pathnameKey(w, value, false) !== pathnameKey(w, parsePathname(w, path), false))
+                unreadable(value, 'pathname')
+              out(p.escape ? '#P' + quoted(path) : path)
+              break
+            }
+            if (p.readably) unreadable(value, kind)
+            let name = kind === 'closure' ? 'FUNCTION' : kind.toUpperCase()
+            if (kind === 'record' && h.length(value) && h.kind(h.get(value, 0)) === 'symbol')
+              name = w.symbol(h.get(value, 0)).name
+            if (kind === 'record' && h.length(value) >= 2 && h.get(value, 0) === w.types.instanceTag) {
+              const className = w.types.className(h.get(value, 1))
+              name = className === undefined || className === w.nil ? 'STANDARD-OBJECT' : w.symbol(className).name
+            }
+            const pkg = w.packageObject(value)
+            if (pkg && w.registered(pkg)) name += ' ' + quoted(pkg.name)
+            out('#<' + name + '>')
             break
           }
-          if (p.readably) unreadable(value, kind)
-          let name = kind === 'closure' ? 'FUNCTION' : kind.toUpperCase()
-          if (kind === 'record' && h.length(value) && h.kind(h.get(value, 0)) === 'symbol')
-            name = w.symbol(h.get(value, 0)).name
-          const pkg = w.packageObject(value)
-          if (pkg && w.registered(pkg)) name += ' ' + quoted(pkg.name)
-          out('#<' + name + '>')
-          break
         }
       }
-    }
+    } finally { release?.() }
   }
 }

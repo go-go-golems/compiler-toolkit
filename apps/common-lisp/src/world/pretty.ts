@@ -15,6 +15,7 @@ import type { World } from './world.ts';
 
 type Entry = { type: Word, fn: Word, priority: Word };
 type Print = (object: Word, stream: Word, skipDispatch?: boolean) => void;
+type Graph = (stream: Word, object: Word, body: (shared: Set<Word>) => void) => void;
 export type BlockItems = { items: Word[], tail: Word, before(index: number): void };
 
 export class Pretty {
@@ -22,15 +23,17 @@ export class Pretty {
   readonly machine: Machine;
   readonly streams: Streams;
   readonly print: Print;
+  private readonly graph: Graph;
   private readonly tables = new Map<Word, Entry[]>();
   private readonly tapes = new Map<Word, LayoutTape>();
   private readonly levels = new Map<Word, number>();
 
-  constructor(w: World, m: Machine, macros: MacroRuntime, streams: Streams, print: Print) {
+  constructor(w: World, m: Machine, macros: MacroRuntime, streams: Streams, print: Print, graph: Graph) {
     this.world = w;
     this.machine = m;
     this.streams = streams;
     this.print = print;
+    this.graph = graph;
     const { heap: h, nil, t } = w;
     const dispatch = w.cl('*PRINT-PPRINT-DISPATCH*');
     w.symbol(dispatch).special = true;
@@ -103,6 +106,7 @@ export class Pretty {
         return text(h, x);
       };
       const line = options.has(perLine);
+      if (line && options.has(prefix)) fault('conflicting logical block prefixes');
       this.logical(stream, object, affix(line ? perLine : prefix), affix(suffix), line, cursor => {
         m.withEscape(exit => {
           let i = 0;
@@ -180,15 +184,24 @@ export class Pretty {
 
   depth(stream: Word) { return this.levels.get(stream) ?? 0; }
   logical(stream: Word, object: Word, prefix: string, suffix: string, perLine: boolean, body: (cursor: BlockItems) => void) {
-    const { world: w, machine: m, streams: io } = this, { heap: h, nil } = w;
+    const { heap: h, nil } = this.world;
     if (object !== nil && h.kind(object) !== 'pair') return this.print(object, stream);
+    this.graph(stream, object, shared => {
+      const { cells, tail } = spine(h, object);
+      const boundary = cells.findIndex((word, i) => i > 0 && shared.has(word));
+      const rest = boundary < 0 ? tail : cells[boundary];
+      if (boundary >= 0) cells.length = boundary;
+      this.group(stream, cells.map(c => h.get(c, 0)), rest, prefix, suffix, perLine, body);
+    });
+  }
+  private group(stream: Word, items: Word[], tail: Word, prefix: string, suffix: string,
+                perLine: boolean, body: (cursor: BlockItems) => void) {
+    const { world: w, machine: m, streams: io } = this, { heap: h, nil } = w;
     const depth = this.depth(stream);
     const readable = m.value(w.cl('*PRINT-READABLY*')) !== nil;
     if (!readable && depth >= this.limit('LEVEL', Infinity)) return io.write(stream, '#');
     const max = readable ? Infinity : this.limit('LENGTH', Infinity);
-    const { cells, tail } = spine(h, object);
-    const items = cells.map(c => h.get(c, 0));
-    const detach = h.roots(() => [stream, object, ...items, tail]);
+    const detach = h.roots(() => [stream, ...items, tail]);
     try {
       this.collect(stream, tape => {
         if (tape) tape.open(prefix, suffix, perLine);

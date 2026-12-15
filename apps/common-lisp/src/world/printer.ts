@@ -31,7 +31,17 @@ export type PrintTarget = {
   gap?(): void
 }
 
-export type Labels = { shared: Set<Word>, numbers: Map<Word, number> }
+export type Labels = { shared: Set<Word>, numbers: Map<Word, number>, seen: Set<Word> }
+
+/** All output paths sharing a destination use the same definition numbers. */
+export function reference(labels: Labels, value: Word, out: (s: string) => void) {
+  if (!labels.shared.has(value)) return false
+  const known = labels.numbers.get(value)
+  if (known !== undefined) { out('#' + known + '#'); return true }
+  labels.numbers.set(value, labels.numbers.size + 1)
+  out('#' + labels.numbers.size + '=')
+  return false
+}
 
 function numeric(value: bigint, denominator: bigint | undefined, p: PrintSettings) {
   const body = digits(value, p.base) + (denominator === undefined ? '' : '/' + digits(denominator, p.base))
@@ -108,8 +118,11 @@ export class Printer extends Documented {
     return token(home.name) + (home.status(name) === 'external' ? ':' : '::') + spelling
   }
 
-  labels(root: Word, circle = true): Labels {
-    const heap = this.world.heap, seen = new Set<Word>(), repeated = new Set<Word>()
+  labels(root: Word, circle = true, prior?: Labels): Labels {
+    const heap = this.world.heap
+    const labels: Labels = prior ?? { shared: new Set(), numbers: new Map(), seen: new Set() }
+    const { seen, shared: repeated } = labels
+    if (seen.has(root)) return labels
     const active = new Set<Word>()
     const todo: (Word | { leave: Word } | { array: Word; index: number; length: number })[] = [root]
     while (todo.length) {
@@ -135,7 +148,7 @@ export class Printer extends Documented {
         if (length) todo.push({ array: word, index: 0, length })
       }
     }
-    return { shared: repeated, numbers: new Map() }
+    return labels
   }
 
 
@@ -148,7 +161,8 @@ export class Printer extends Documented {
     return chunks.join('')
   }
 
-  emit(root: Word, p: PrintSettings, target: PrintTarget, depth = 0, labels = this.labels(root, p.circle)) {
+  emit(root: Word, p: PrintSettings, target: PrintTarget, depth = 0, labels = this.labels(root, p.circle),
+       defined = false) {
     const { world: w } = this, { heap: h } = w
     const out = (s: string) => target.text(s)
     const open = (s: string) => target.open ? target.open(s) : out(s)
@@ -156,10 +170,10 @@ export class Printer extends Documented {
     const gap = () => target.gap ? target.gap() : out(' ')
     const unreadable = (value: Word, why: string) => fault('cannot print ' + why + ' readably',
       'PRINT-NOT-READABLE', { OBJECT: value })
-    type Item = { word: Word, level: number } | { tail: Word, level: number, count: number }
+    type Item = { word: Word, level: number, defined?: boolean } | { tail: Word, level: number, count: number }
       | { array: Word, level: number, shape: readonly number[], axis: number, index: number, offset: number }
       | 'close' | ' '
-    const todo: Item[] = [{ word: root, level: depth }]
+    const todo: Item[] = [{ word: root, level: depth, defined }]
     while (todo.length) {
       const item = todo.pop()!
       if (item === 'close') { close(); continue }
@@ -195,12 +209,7 @@ export class Printer extends Documented {
         continue
       }
       const value = item.word, kind = h.kind(value)
-      if (labels.shared.has(value)) {
-        const known = labels.numbers.get(value)
-        if (known !== undefined) { out('#' + known + '#'); continue }
-        labels.numbers.set(value, labels.numbers.size + 1)
-        out('#' + labels.numbers.size + '=')
-      }
+      if (!item.defined && reference(labels, value, out)) continue
       if (target.dispatch?.(value, level)) continue
       switch (kind) {
         case 'symbol': out(this.symbol(value, p)); break

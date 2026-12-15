@@ -21,13 +21,15 @@ type Write = (value: Word, stream: Word) => void;
  * sublist, or consume the caller's remainder. # always refers to this frame. */
 class Args {
   readonly values: Word[];
+  private readonly dotted: boolean;
   private readonly before?: (index: number) => void;
   index = 0;
-  constructor(values: Word[], before?: (index: number) => void) {
+  constructor(values: Word[], before?: (index: number) => void, dotted = false) {
     this.values = values;
     this.before = before;
+    this.dotted = dotted;
   }
-  get left() { return this.values.length - this.index; }
+  get left() { return this.values.length - this.index + Number(this.dotted); }
   next(start: number) {
     this.before?.(this.index);
     if (!this.left) fault('FORMAT at ' + start + ': missing argument');
@@ -222,8 +224,8 @@ export class Formatter {
     const prefix = affix(index - 1, open.colon ? '(' : ''), suffix = affix(index + 1, open.colon ? ')' : '');
     const object = open.at ? list(this.world.heap, args.values.slice(args.index)) : args.next(op.start);
     if (open.at) args.move(args.values.length);
-    this.pretty.logical(stream, object, prefix, suffix, !!op.separators[0]?.at, ({ items, before }) =>
-      this.run(stream, clauses[index], new Args(items, before), undefined, op.close.at));
+    this.pretty.logical(stream, object, prefix, suffix, !!op.separators[0]?.at, ({ items, before, tail }) =>
+      this.run(stream, clauses[index], new Args(items, before, tail !== this.world.nil), undefined, op.close.at));
   }
 
   private justify(stream: Word, op: Block, p: Parameters, args: Args) {

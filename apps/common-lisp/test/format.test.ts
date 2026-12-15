@@ -123,3 +123,61 @@ test('pprint dispatch copies keep captured closures live and honor priority and 
         (nth-value 1 (pprint-dispatch 1)) *hits*))`), ['"(BIT INT)"', '"INT"', 'T', '1']);
   } finally { s.close(); }
 });
+
+test('graph labels span custom printers, fallback PRINT-OBJECT and PPRINT-POP across collection', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, `(let ((*print-circle* t))
+       (values (with-output-to-string (s) (pprint-fill s '#1=(x . #1#)))
+         (format nil "~:<~@{~W~^ ~}~:>" '#2=(abc . #2#))
+         (format nil "~:<~@{~W~^ ~}~:>" '(left . right))
+         (with-output-to-string (s) (pprint-linear s '(#3=(a b) #3#)))))`),
+    ['"#1=(X . #1#)"', '"#1=(ABC . #1#)"', '"(LEFT . RIGHT)"', '"(#1=(A B) #1#)"']);
+    s.evaluate(`
+      (defparameter *custom* (copy-pprint-dispatch nil))
+      (defparameter *seen* nil)
+      (let ((wrapper (list "tag")))
+        (set-pprint-dispatch '(cons (eql annotation) *)
+          (lambda (stream obj)
+            (push (car obj) *seen*)
+            (pprint-logical-block (stream obj :prefix "[" :suffix "]")
+              (pprint-pop)
+              (format stream "~A ~A" (car wrapper) (princ-to-string (pprint-pop)))
+              (fresh-line stream)
+              (princ (pprint-pop) stream))) 1 *custom*))
+      (set-pprint-dispatch '(cons (eql fallback) *)
+        (lambda (stream obj) (print-object obj stream)) 1 *custom*)`);
+    s.world.heap.collect();
+    assert.deepEqual(sample(s, `(let ((*print-circle* t) (*print-pretty* t) (*print-pprint-dispatch* *custom*))
+      (let ((a (list 'annotation 33 'ok)) (b (list 'fallback 19)))
+        (values (write-to-string (list a a)) (write-to-string (list b b)) *seen*)))`),
+    ['"(#1=[tag 33\nOK]\n #1#)"', '"(#1=(FALLBACK 19) #1#)"', '(ANNOTATION)']);
+    assert.deepEqual(sample(s, `(let ((*print-pretty* t) (*print-pprint-dispatch* (copy-pprint-dispatch nil)))
+      (set-pprint-dispatch 'integer (lambda (s n) (throw 'escaped (list n))))
+      (with-output-to-string (out)
+        (catch 'escaped (write 33 :stream out))
+        (write 44 :stream out :pretty nil)))`), ['"44"']);
+  } finally { s.close(); }
+});
+
+test('conditional breaks, character readback and explicit unreadability', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(sample(s, String.raw`(let ((*print-pretty* t))
+      (values (char-code (read-from-string (format nil "~S" #\🌍)))
+        (with-output-to-string (s)
+          (print-unreadable-object (11 s :type t) (write-string "value" s)))
+        (with-output-to-string (s)
+          (pprint-logical-block (s nil :prefix "[" :suffix "]")
+            (princ 'ab s)
+            (pprint-tab :line 5 1 s)
+            (princ 'cd s)))
+        (let ((*print-right-margin* 7) (*print-miser-width* 8))
+          (format nil "~:<~A ~@_~A~:>" '(abc xyz)))
+        (let ((*print-lines* 1) (*print-right-margin* 7))
+          (format nil "~:<~A ~_~A~:>" '(abc xyz)))
+        (handler-case (let ((*print-readably* t)) (print-unreadable-object ('oops nil)))
+          (print-not-readable (e) (print-not-readable-object e)))))`),
+    ['127757', '"#<FIXNUM value>"', '"[AB  CD]"', '"(ABC\n XYZ)"', '"(ABC ..)"', 'OOPS']);
+  } finally { s.close(); }
+});

@@ -7,12 +7,13 @@ import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
 import { Pretty } from './pretty.ts';
-import { printer, type Labels, type Printer, type PrintSettings } from './printer.ts';
+import { printer, reference, type Labels, type Printer, type PrintSettings } from './printer.ts';
 import type { Streams } from './streams.ts';
 import type { World } from './world.ts';
 
 const controls = ['ARRAY', 'BASE', 'CASE', 'CIRCLE', 'ESCAPE', 'GENSYM', 'LENGTH', 'LEVEL',
   'LINES', 'MISER-WIDTH', 'PPRINT-DISPATCH', 'PRETTY', 'RADIX', 'READABLY', 'RIGHT-MARGIN'];
+type Printing = { labels: Labels, depth: number, active?: Word };
 
 /** One printer serves Lisp output, conditions, and control directives. */
 export class Output {
@@ -23,7 +24,7 @@ export class Output {
   private readonly pretty: Pretty;
   private readonly formatter: Formatter;
   private readonly report: (value: Word) => string | undefined;
-  private readonly printing = new Map<Word, { labels: Labels, depth: number }>();
+  private readonly printing = new Map<Word, Printing>();
 
   constructor(world: World, machine: Machine, macros: MacroRuntime, report: (value: Word) => string | undefined, streams: Streams) {
     this.world = world;
@@ -33,7 +34,12 @@ export class Output {
     this.report = report;
     const { heap: h, nil, t } = world;
     const print = (value: Word, stream: Word, skipDispatch = false) => this.write(value, stream, skipDispatch);
-    this.pretty = new Pretty(world, machine, macros, streams, print);
+    this.pretty = new Pretty(world, machine, macros, streams, print, (stream, object, body) => {
+      this.graph(object, stream, this.settings().circle, (state, active) => {
+        if (!active && reference(state.labels, object, s => streams.write(stream, s))) return;
+        body(state.labels.shared);
+      });
+    });
     const defaults = new Map<string, Word>([['BASE', h.integer(10n)], ['ARRAY', t], ['GENSYM', t],
       ['ESCAPE', t], ['CASE', world.keyword('UPCASE')]]);
     const keys = new Map<Word, Word>();
@@ -131,15 +137,23 @@ export class Output {
     };
   }
 
+  private graph(x: Word, stream: Word, circle: boolean, body: (state: Printing, active: boolean) => void) {
+    const prior = this.printing.get(stream);
+    const depth = Math.max(prior?.depth ?? 0, this.pretty.depth(stream));
+    const labels = this.printer.labels(x, circle, prior?.labels);
+    const state: Printing = { labels, depth };
+    this.printing.set(stream, state);
+    try { body(state, prior?.active === x); }
+    finally {
+      if (prior) this.printing.set(stream, prior);
+      else this.printing.delete(stream);
+    }
+  }
+
   private write(x: Word, stream: Word, skipDispatch: boolean) {
     const { world: w, pretty, printer, streams: io } = this;
     const settings = this.settings();
-    const prior = this.printing.get(stream);
-    const depth = Math.max(prior?.depth ?? 0, pretty.depth(stream));
-    const labels = prior?.labels ?? printer.labels(x, settings.circle);
-    const state = { labels, depth };
-    this.printing.set(stream, state);
-    try {
+    this.graph(x, stream, settings.circle, (state, active) => {
       pretty.collect(stream, tape => {
         const text = (s: string) => io.write(stream, s);
         printer.emit(x, settings, {
@@ -148,9 +162,14 @@ export class Output {
           gap: tape ? () => { text(' '); tape.line('FILL'); } : undefined,
           dispatch: (obj, level) => {
             state.depth = level;
-            if (tape && !skipDispatch) {
+            if (tape && !(skipDispatch && obj === x)) {
               const fn = pretty.select(obj);
-              if (fn !== undefined) { this.machine.call(fn, [stream, obj]); return true; }
+              if (fn !== undefined) {
+                state.active = obj;
+                try { this.machine.call(fn, [stream, obj]); }
+                finally { state.active = undefined; }
+                return true;
+              }
             }
             if (!settings.escape && w.heap.kind(obj) === 'record') {
               const report = this.report(obj);
@@ -158,12 +177,9 @@ export class Output {
             }
             return false;
           },
-        }, depth, labels);
+        }, state.depth, state.labels, skipDispatch && active);
       });
-    } finally {
-      if (prior) this.printing.set(stream, prior);
-      else this.printing.delete(stream);
-    }
+    });
   }
 
   warning(text: string) {

@@ -40,6 +40,11 @@ const programs = [
   String.raw`(write-to-string '((a (b)) c) :level 2 :case :downcase)`,
   String.raw`(write-to-string '(abc 2 9 1/2) :base 16 :radix t)`,
   String.raw`(write-to-string '(1/2 12 -3) :base 10 :radix t)`,
+  String.raw`(princ-to-string (char-code (read-from-string (format nil "~S" #\🌍))))`,
+  String.raw`(with-output-to-string (s) (let ((*print-circle* t)) (pprint-fill s '#1=(x . #1#))))`,
+  String.raw`(with-output-to-string (s) (let ((*print-circle* t)) (pprint-linear s '(#1=(a b) #1#))))`,
+  String.raw`(let ((*print-circle* t)) (format nil "~:<~2@{~W~^ ~}~:>" '#1=(x . #1#)))`,
+  String.raw`(format nil "~:<~2@{~W~^ ~}~:>" '(a . b))`,
 ];
 const results = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
   encoding: 'utf8', input: setup + '\n' + programs.map(p =>

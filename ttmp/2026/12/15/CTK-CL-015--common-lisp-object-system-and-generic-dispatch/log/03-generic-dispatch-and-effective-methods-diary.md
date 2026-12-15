@@ -8,12 +8,30 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/generic-dispatch.ts
+      Note: Class and EQL specificity, order and applicability
+    - Path: repo://apps/common-lisp/src/world/generics.ts
+      Note: Generic and method identity, registration, lookup and tracing
+    - Path: repo://apps/common-lisp/src/world/method-call.ts
+      Note: Lexical next-method continuations
+    - Path: repo://apps/common-lisp/src/world/method-combinations.ts
+      Note: Effective callable construction and standard control flow
+    - Path: repo://apps/common-lisp/src/world/method-effective.ts
+      Note: Generated lexical references and argument correspondence
+    - Path: repo://apps/common-lisp/src/world/method-groups.ts
+      Note: Qualifier patterns and ordered groups
+    - Path: repo://apps/common-lisp/src/world/method-syntax.ts
+      Note: Lowering DEFGENERIC and DEFMETHOD
+    - Path: repo://apps/common-lisp/test/generics.test.ts
+      Note: Focused semantics and lifetime checks
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/21-long.mjs
+      Note: Independent supplementary archive replay
 ExternalSources: []
-Summary: "Dispatch selection, lexical next methods, method combination and lifetime tests."
+Summary: Dispatch selection, lexical next methods, method combination and lifetime tests.
 LastUpdated: 2026-12-15T16:37:11.718554832-05:00
-WhatFor: "Record experiments, tests and implementation of the method subsystem."
-WhenToUse: "Review dispatch and updates to generic definitions."
+WhatFor: Record experiments, tests and implementation of the method subsystem.
+WhenToUse: Review dispatch and updates to generic definitions.
 ---
 
 # Generic dispatch and effective methods diary
@@ -297,3 +315,57 @@ Read `Combinations.series`, `Combinations.standard` and `MethodCalls.advance`, t
 ### Technical details
 
 The shared series function contains no captured method objects. Its arguments carry the before, primary and after lists and the token. A nonlocal exit unwinds the same VM instructions as it would in an ordinary explicitly written MULTIPLE-VALUE-PROG1.
+
+## Step 6. Make method group diagnostics usable and recheck both Gate suites
+
+The grouping procedure previously accepted :DESCRIPTION and discarded it. The final descriptor retains the variable, description, required flag and patterns as literals. The order remains a separate evaluated expression in the lexical environment of the combination definition.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Complete the standard method-group protocol and close the independent method checks.
+
+**Inferred user intent** Keep grouping and error handling understandable for a person writing a custom combination and usable in the existing compiler.
+
+**Commits** Step 5 landed in `6e38e9b`.
+
+### What I did
+
+Added lazy FORMAT of the group role when equally specific methods in the same group would be ambiguous. The default description includes the variable and the patterns. An unmatched method now uses the public [INVALID-METHOD-ERROR](https://www.lispworks.com/documentation/HyperSpec/Body/f_invali.htm) path. Added tests for explicit role formatting, missing role matches and an explicit [METHOD-COMBINATION-ERROR](https://www.lispworks.com/documentation/HyperSpec/Body/f_meth_1.htm) with a computed argument.
+
+### Why
+
+A user-provided role description can refer to method qualifiers. Formatting it only when needed avoids executing a user formatter while a method would otherwise be selected successfully.
+
+### What worked
+
+`npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/methods` in tmux, `fbd910-j2` on `10353f5072cb04b3`, passed all 16 focused tests and the paired SBCL probes. With just the two archive links, `npm run -s gate -- test --here --base 9eb47fc --no-supersede --suites cl/method-long` in tmux, `ec6fd7-j2` on `3a933022bd30ad78`, passed all 28 supplementary cases again. Both local 42 links and the temporary inventory link were removed by filename after the requests.
+
+### What didn't work
+
+The previous parser accepted a description without keeping it. Code review against the [long-form grouping rules](https://www.lispworks.com/documentation/HyperSpec/Body/m_defi_4.htm) identified this before the final diagnostic tests. All added assertions passed on their first run.
+
+### What I learned
+
+The static descriptor and its dynamic ordering form have different evaluation times. Keeping that distinction in generated syntax lets the compiler preserve lexical evaluation without an additional interpreter.
+
+### What was tricky to build
+
+A formatter may execute Lisp and allocate. The original qualifier values and descriptor must remain live while the formatter executes. Method selection already retains the method objects, and the descriptor is an active argument to the grouping operation.
+
+### What warrants a second pair of eyes
+
+Check `groupMethods` for left-to-right predicate calls, wildcard tails and the placement of the ambiguity check. The independent long replay uses the same archive digest and source setup as the object agent's registry harness.
+
+### What should be done in the future
+
+The coordinator owns combined class checks, the direct versus cached comparison and the final host checkpoints. The scope here covers standard generic and method objects. Programmable metaclasses and an external metaobject protocol are separate work in the roadmap.
+
+### Code review instructions
+
+Start with `sources/20-roles.txt` and `sources/20-complete.txt`. Follow the three failing-by-design Lisp calls in the final test to their specific diagnostics in `method-groups.ts` and `method-combinations.ts`.
+
+### Technical details
+
+Related the diary to the implementation, tests and supplemental script via `docmgr doc relate --doc`. The two Gate summaries are `sources/20-gate-roles.txt` and `sources/20-gate-complete.txt`.

@@ -1,3 +1,4 @@
+import { text } from './array-text.ts';
 import { equal } from './equality.ts';
 import { splitBody } from './environment.ts';
 import { fault } from './faults.ts';
@@ -32,9 +33,11 @@ export function defineCombination(s: Syntax, [name, ...args]: Word[]) {
     const pattern = (x: Word) => x === nil || x === w.cl('*') || h.kind(x) === 'pair';
     if (pattern(parts[0])) while (count < parts.length && pattern(parts[count])) ++count;
     const options = parseKeywords(w, parts, count, ['DESCRIPTION', 'ORDER', 'REQUIRED'].map(key));
-    groups.push(s.quote(s.list(...parts.slice(0, count))),
-      options.get(key('ORDER')) ?? key('MOST-SPECIFIC-FIRST'),
-      s.quote(options.get(key('REQUIRED')) ?? nil));
+    // The descriptor is literal. Only ORDER is an expression evaluated
+    // in the combination's lexical environment at grouping time.
+    groups.push(s.quote(s.list(variable, options.get(key('DESCRIPTION')) ?? nil,
+      options.get(key('REQUIRED')) ?? nil, ...parts.slice(0, count))),
+      options.get(key('ORDER')) ?? key('MOST-SPECIFIC-FIRST'));
   }
   function option(kind: string) {
     if (!forms.length || h.kind(forms[0]) !== 'pair' || h.get(forms[0], 0) !== key(kind)) return;
@@ -76,21 +79,27 @@ export function groupMethods(s: Syntax, machine: Machine, methods: Method[], des
       && names.every((name, i) => name === wildcard || equal(w, 'EQUAL', name, q[i]));
   };
   const groups = [];
-  for (let i = 0; i < descriptors.length; i += 3) {
-    const patterns = s.items(descriptors[i]).map(predicate);
-    groups.push({ patterns, reverse: order(s, descriptors[i + 1]), required: descriptors[i + 2] !== nil,
-      members: [] as Method[] });
+  for (let i = 0; i < descriptors.length; i += 2) {
+    const [name, description, required, ...forms] = s.items(descriptors[i]);
+    const describe = (qualifiers: Word[]) => {
+      const args = description !== nil ? [description, ...qualifiers]
+        : [s.keep(h.string('~S matching ~S')), name, s.list(...forms)];
+      return text(h, machine.call(w.cl('FORMAT'), [nil, ...args])[0]);
+    };
+    groups.push({ describe, name, patterns: forms.map(predicate), reverse: order(s, descriptors[i + 1]),
+      required: required !== nil, members: [] as Method[] });
   }
   for (const method of methods) {
     const group = groups.find(g => g.patterns.some(match => match(method.qualifiers)));
-    if (!group) fault('invalid method qualifiers for this combination', 'ERROR');
+    if (!group) return machine.call(w.cl('INVALID-METHOD-ERROR'), [method.object,
+      s.keep(h.string('no group matches qualifiers ~S')), s.list(...method.qualifiers)]);
     const last = group.members[group.members.length - 1];
     if (last && sameSpecializers(w, last.specializers, method.specializers))
-      fault('ambiguous order for equally specific methods in one group', 'ERROR');
+      fault('ambiguous order for equally specific methods in ' + group.describe(method.qualifiers), 'ERROR');
     group.members.push(method);
   }
-  return groups.map(({ required, reverse, members }) => {
-    if (required && !members.length) fault('missing required method group', 'ERROR');
+  return groups.map(({ name, required, reverse, members }) => {
+    if (required && !members.length) fault('missing required method group ' + w.symbol(name).name, 'ERROR');
     if (reverse) members.reverse();
     return s.list(...members.map(m => m.object));
   });

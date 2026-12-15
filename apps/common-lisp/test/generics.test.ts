@@ -297,3 +297,22 @@ test('nested MAKE-METHOD uses the replacement arguments at the inner CALL-METHOD
     (values (multiple-value-list (funcall *k* 10))
             (multiple-value-list (funcall *k*)))`), ['(:GOT 10)', '(:GOT 7)']);
 });
+
+test('method groups describe ambiguous roles and reject unassigned qualifiers', t => {
+  const { session, run } = fixture();
+  t.after(() => session.close());
+  session.evaluate(`(define-method-combination specific ()
+      ((main (:first) (:second) :description "role ~S"))
+      \`(call-method ,(first main)))
+    (defgeneric candidate (x) (:method-combination specific))
+    (defmethod candidate :first ((x integer)) :one)
+    (defmethod candidate :second ((x integer)) :two)
+    (defmethod candidate :other ((x string)) :other)`);
+  assert.throws(() => run('(candidate 1)'), /ambiguous order.*role :/);
+  assert.throws(() => run('(candidate "a")'), /INVALID-METHOD-ERROR.*no group matches qualifiers.*:OTHER/);
+  assert.throws(() => run(`(define-method-combination deny ()
+      ((all *)) (method-combination-error "denied ~D" (length all)))
+    (defgeneric rejected (x) (:method-combination deny))
+    (defmethod rejected (x) x)
+    (rejected 3)`), /METHOD-COMBINATION-ERROR.*denied 1/);
+});

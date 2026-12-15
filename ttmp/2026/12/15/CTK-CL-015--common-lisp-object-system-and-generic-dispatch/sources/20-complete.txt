@@ -1,0 +1,76 @@
+#gate node_modules ready
+#gate cl/method-long: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/21-long.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ec6fd7-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T22:10:46.476Z
+#gate enforced: 458 of the tree's 8397 files (its declared inputs), traced
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
+WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
+SBCL DEFINE-METHOD-COMBINATION-LONG.01.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.01.2 [":CAUGHT"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.02.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.02.2 ["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.02.3 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.03.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.03.2 ["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.03.3 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.04.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.04.2 ["#(Z)","#(Z,A)","#(Z,B)","#(Z,B,A)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.04.3 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.05.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.05.2 ["#()","#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.06.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.06.2 ["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.06.3 ["T","T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.07.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.07.2 ["#(1,2,Z)","#(1,2,A,Z)","#(1,2,B,Z)","#(1,2,A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.07.3 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.08.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.08.2 ["#(1,2,NIL,Z)","#(1,2,NIL,A,Z)","#(1,2,NIL,B,Z)","#(1,2,NIL,A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.08.3 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.09.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.09.2 ["#(1,NIL,3,Z)","#(1,NIL,3,A,Z)","#(1,NIL,3,B,Z)","#(1,NIL,3,A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.09.3 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.10.1 ["T"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.10.2 ["#(1,(2,(3,(4,NIL))),Z)","#(1,(2,(3,(4,NIL))),A,Z)","#(1,(2,(3,(4,NIL))),B,Z)","#(1,(2,(3,(4,NIL))),A,B,Z)"]
+SBCL DEFINE-METHOD-COMBINATION-LONG.10.3 ["T"]
+PREPARED rt-package.lsp
+PREPARED rt.lsp
+PREPARED cl-test-package.lsp
+PREPARED auxiliary/ansi-aux-macros.lsp
+PREPARED universe.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED cl-symbol-names.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED objects/define-method-combination-long-form.lsp
+REGISTRATION 28 SETUP-FAILURES 0
+RESULT	DEFINE-METHOD-COMBINATION-LONG.01.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.01.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	[":CAUGHT"]	[":CAUGHT"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.02.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.02.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]	["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.02.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.03.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.03.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]	["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.03.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.04.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.04.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(Z)","#(Z,A)","#(Z,B)","#(Z,B,A)"]	["#(Z)","#(Z,A)","#(Z,B)","#(Z,B,A)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.04.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.05.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.05.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#()","#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]	["#()","#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.06.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.06.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]	["#(Z)","#(A,Z)","#(B,Z)","#(A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.06.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T","T"]	["T","T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.07.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.07.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(1,2,Z)","#(1,2,A,Z)","#(1,2,B,Z)","#(1,2,A,B,Z)"]	["#(1,2,Z)","#(1,2,A,Z)","#(1,2,B,Z)","#(1,2,A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.07.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.08.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.08.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(1,2,NIL,Z)","#(1,2,NIL,A,Z)","#(1,2,NIL,B,Z)","#(1,2,NIL,A,B,Z)"]	["#(1,2,NIL,Z)","#(1,2,NIL,A,Z)","#(1,2,NIL,B,Z)","#(1,2,NIL,A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.08.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.09.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.09.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(1,NIL,3,Z)","#(1,NIL,3,A,Z)","#(1,NIL,3,B,Z)","#(1,NIL,3,A,B,Z)"]	["#(1,NIL,3,Z)","#(1,NIL,3,A,Z)","#(1,NIL,3,B,Z)","#(1,NIL,3,A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.09.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.10.1	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.10.2	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["#(1,(2,(3,(4,NIL))),Z)","#(1,(2,(3,(4,NIL))),A,Z)","#(1,(2,(3,(4,NIL))),B,Z)","#(1,(2,(3,(4,NIL))),A,B,Z)"]	["#(1,(2,(3,(4,NIL))),Z)","#(1,(2,(3,(4,NIL))),A,Z)","#(1,(2,(3,(4,NIL))),B,Z)","#(1,(2,(3,(4,NIL))),A,B,Z)"]
+RESULT	DEFINE-METHOD-COMBINATION-LONG.10.3	supplemental-long	new	objects/define-method-combination-long-form.lsp	match	-	["T"]	["T"]
+SUMMARY {"registrations":28,"setupErrors":0,"total":28,"groups":{"match":28}}

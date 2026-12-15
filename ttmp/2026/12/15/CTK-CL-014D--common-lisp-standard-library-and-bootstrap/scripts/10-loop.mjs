@@ -62,3 +62,5 @@ try {
 for (const failure of failures) console.log('DIFF', JSON.stringify(failure));
 console.log('SBCL comparison', forms.length - failures.length, 'of', forms.length);
 assert.equal(failures.length, 0);
+const { compareWork } = await import('./10-work.mjs');
+for (const row of compareWork()) console.log('WORK', JSON.stringify(row));

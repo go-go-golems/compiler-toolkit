@@ -208,3 +208,61 @@ npm run -s gate -- unlink 54-list-library.ts
 ### Technical details
 
 The finite generator has three atoms and 3 × 3 depth-one cons pairs. Its depth-two domain contains 3 + (3 + 9)² = 147 trees. This gives 53 initial cases plus 147 tree packets plus 12 text and dispatch packets. The tests are independent of the cumulative ANSI registration count. See [CASE, CCASE and ECASE](https://www.lispworks.com/documentation/HyperSpec/Body/m_case_.htm), [STRING-TRIM](https://www.lispworks.com/documentation/HyperSpec/Body/f_stg_tr.htm) and the circular-input notes for [TAILP and LDIFF](https://www.lispworks.com/documentation/HyperSpec/Body/f_ldiffc.htm).
+
+## Step 4 — Review original ANSI cons and string cases
+
+I reviewed the two candidate chapters against the pinned archive and the inert catalog in the coordinator's Gate job b3d8e5-j2. The selection proposes 2,080 executions, including all 522 previously compared cases in these chapters. This is a static selection count. The shared replay will determine the number of successful comparisons.
+
+### Prompt Context
+
+See Step 1. The coordinator requested a chapter-specific selector and ordered fixture installer using the common replay protocol.
+
+**Commit (code)** 8f32621 — Share correctable key dispatch, trim scalar strings and qualify installed list behavior.
+
+### What I did
+
+- Checked pending/original identity, tags, printed operators, helper mentions, raw forms, explicit package references and prior observations against the pinned sources. Examined helper dependencies and cross-checked the definitions they call.
+- Added scripts/31-cons.mjs. It exports extraSources, select and setup. The shared driver owns the registry, sandbox, previous result packets and final ledger.
+- Confirmed that the only direct EVAL constructs a bounded LIST-LENGTH type check from local data. The FORMAT calls report test failures. There are no selected host file operations. The generated registrations and chapter load files are outside the selected originals.
+- Traced APPEND.6 to the upstream minimum of 2,048 and CALL-ARGUMENTS-LIMIT, and STRING.14 to the minimum of 65,536 and CHAR-CODE-LIMIT. SHUFFLE uses deterministic recursive splitting.
+
+### Why
+
+The original fixture *MINI-UNIVERSE* takes the first object of seventeen collections including method objects obtained through FIND-METHOD on a user-defined generic function. Substituting a smaller pool would change the test. The ten random checks include independent generators and fresh random state. They do not establish a matched workload across hosts.
+
+### What worked
+
+| Chapter | Originals | Prior included | New candidates | Universe dependency | Random workload |
+|---|---:|---:|---:|---:|---:|
+| cons | 1,638 | 300 | 1,285 | 45 | 8 |
+| strings | 501 | 222 | 273 | 4 | 2 |
+
+The extra files are named explicitly. Only reviewed definitions are requested, including the actual DEFSTRUCT scaffold and its recursive construction and validation functions. No archived test is copied into the repository.
+
+### What didn't work
+
+Two exploratory text searches used incorrect regular expressions. In a Python read-only archive scan, `re.search('(?:#\\.|#[:+-]|[ (]eval\\s|normally|random|shuffle|intersection-12|#\\\\Nul|cons-test-24-var|defmacro )',l,re.I)` was transcribed with a single effective regex backslash before N, leading to `re.PatternError: missing { at position 68`. Removing the unused character-name branch fixed the query. A separate search of the catalog with `re.search('(SEQUENCEP|CHECK-TYPE-ERROR.*\\\\(QUOTE \\\\()|MEMBER-IF.4|MEMBER-IF-NOT.4|DEFTEST|#\\\\.)',p)` produced `re.PatternError: unbalanced parenthesis at position 80`. Direct lookup of SEQUENCEP and the two named tests removed the ambiguity. No Lisp code ran during those scans.
+
+### What I learned
+
+STRING.15 uses RANDOM even though its identity does not mention randomness. INTERSECTION.12 and NINTERSECTION.12 obtain their generators through helpers. SHUFFLE's name alone would have caused an unnecessary exclusion.
+
+### What was tricky to build
+
+The CHECK-SCAFFOLD-COPY definition contains a blank line between documentation and implementation, so splitting the archive on blank lines truncates it. The installer uses the next top-level form boundary for this definition and the DEFSTRUCT. Recursive dependencies are installed once before their users.
+
+### What warrants a second pair of eyes
+
+The :nil-vectors-are-strings note applies to several string subtype cases. Keep reference differences visible while checking the implementation's actual character storage policy.
+
+### What should be done in the future
+
+Run the shared comparison. Reconsider the universe fixture when CL-015 supplies user-defined generic functions and methods. A future controlled random experiment requires equivalent input generation.
+
+### Code review instructions
+
+Start with scripts/31-cons.mjs and the coordinator's scripts/40-ansi-standard.mjs. Compare the input and prior counts against the CL-006 inventory and CTK-CL-014C union.
+
+### Technical details
+
+The inert catalog fields identify original source, chapter, identity, helper names and history. SELECT is called only for original pending forms of these two chapters. SETUP requests the transitive closure of the named fixture dependencies. S1 and S2 in string comparisons are local variables, not helper definitions.

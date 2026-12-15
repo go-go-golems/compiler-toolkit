@@ -1,3 +1,4 @@
+import { compare } from './01-compare.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, openSync, constants as flags, symlinkSync, closeSync, readSync, writeSync, fstatSync, rmSync } from 'node:fs';
@@ -30,7 +31,7 @@ const source = '(setq *print-pretty* nil)\n' + forms.map(f => '(format t "~S~%" 
 const lines = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'],
   { encoding: 'utf8', input: source }).trimEnd().split('\n');
 assert.equal(lines.length, forms.length);
-for (const [i, form] of forms.entries()) console.log(JSON.stringify({ form, reference: lines[i] }));
+compare(forms, lines);
 
 const mem = memFS();
 const bytes = new TextEncoder().encode('😀');

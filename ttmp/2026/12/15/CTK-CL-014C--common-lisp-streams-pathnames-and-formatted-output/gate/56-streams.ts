@@ -19,6 +19,14 @@ export default (g: GateConfig) => {
     inputs: { paths: [ticket + '/scripts/06-*'], tools: ['node'], npm: true },
     expect: { ok: at(1) }, tiers: ALL,
   });
-  g.join('test', { suites: ['cl/file-cursor', 'cl/streams'], when: 'reached', strength: 'required',
+  g.suite({
+    name: 'cl/stream-corpus', what: 'Check five reader inputs, Unicode source spans, bytes and collector liveness',
+    cwd: '.', argv: [...NODE, ticket + '/scripts/03-measure.mjs', '--probe'],
+    report: 'exit', arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 10,
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/03-*'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: ['cl/file-cursor', 'cl/streams', 'cl/stream-corpus'], when: 'reached', strength: 'required',
     why: 'Exercise the CTK-CL-014C semantic boundary' });
 };

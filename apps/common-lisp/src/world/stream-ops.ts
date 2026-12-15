@@ -59,9 +59,9 @@ export function installStreamOperations(io: Streams) {
   });
   one('MAKE-STRING-OUTPUT-STREAM', [0], args => {
     const type = options(w, args, 0, 'ELEMENT-TYPE')('ELEMENT-TYPE');
-    if (type !== undefined && w.types.streamElement(type) !== 'character')
-      fault('expected a character element type', 'ERROR');
-    return io.outputString();
+    const element = type === undefined ? 'CHARACTER' : w.types.arrayElement(type);
+    if (element !== 'CHARACTER' && element !== 'NIL') fault('expected a character element type', 'ERROR');
+    return io.outputString(element);
   });
   one('CTK:APPEND-STRING-STREAM', [1], args => {
     options(w, args, 1, 'ELEMENT-TYPE');
@@ -73,7 +73,7 @@ export function installStreamOperations(io: Streams) {
     return io.inputString(args[0], start, end);
   });
   one('CTK:INPUT-INDEX', 1, ([s]) => number(io.position(s)));
-  one('GET-OUTPUT-STREAM-STRING', 1, ([s]) => h.string(io.drain(s)));
+  one('GET-OUTPUT-STREAM-STRING', 1, ([s]) => io.drainString(s));
 
   for (const name of ['READ-CHAR', 'READ-CHAR-NO-HANG']) {
     one(name, [0, 4], ([designator, error, fallback]) => {

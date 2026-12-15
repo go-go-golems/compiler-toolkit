@@ -1,5 +1,5 @@
 import { stringLength, text } from './array-text.ts';
-import { arrayInfo, rowMajorRef, vectorPush } from './arrays.ts';
+import { arrayInfo, makeArray, rowMajorRef, vectorPush } from './arrays.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
@@ -14,7 +14,7 @@ export type Source = (wait: boolean) => string | null | undefined;
 type Port =
   | { kind: 'source'; text: string; offset: number; at: number }
   | { kind: 'input'; string: Word; start: number; end: number; at: number }
-  | { kind: 'output'; chars: string[]; at: number }
+  | { kind: 'output'; chars: string[]; at: number; element: 'NIL' | 'CHARACTER' }
   | { kind: 'append'; string: Word }
   | { kind: 'terminal'; text: string; offset: number; replay?: string }
   | { kind: 'sink'; channel: 'output' | 'error' }
@@ -199,6 +199,7 @@ export class Streams {
     return visit(word);
   }
   direction(word: Word, kind: 'input' | 'output'): boolean {
+    if (!this.isOpen(word)) return false;
     return this.walk(word, (_, p) => {
       switch (p.kind) {
         case 'file': return p.cursor.file[kind];
@@ -231,7 +232,9 @@ export class Streams {
     if (start < 0 || start > end || end > length) fault('invalid string input bounds');
     return this.add('STRING-STREAM', { kind: 'input', string, start, end, at: start });
   }
-  outputString() { return this.add('STRING-STREAM', { kind: 'output', chars: [], at: 0 }); }
+  outputString(element: 'NIL' | 'CHARACTER' = 'CHARACTER') {
+    return this.add('STRING-STREAM', { kind: 'output', element, chars: [], at: 0 });
+  }
   appendString(string: Word) {
     const h = this.world.heap;
     if (stringLength(h, string) === undefined || arrayInfo(h, string)?.fillPointer === undefined)
@@ -246,6 +249,10 @@ export class Streams {
     const result = p.chars.join('');
     p.chars.length = p.at = state.column = 0;
     return result;
+  }
+  drainString(word: Word) {
+    const p = this.state(word).port, result = this.drain(word), w = this.world;
+    return p.kind === 'output' && p.element === 'NIL' ? makeArray(w, [0], 'NIL') : w.heap.string(result);
   }
   synonym(symbol: Word) {
     if (this.world.heap.kind(symbol) !== 'symbol') typeFault(this.world, symbol, 'SYMBOL', 'expected a symbol');
@@ -409,7 +416,10 @@ export class Streams {
       } else {
         if (typeof value !== 'string') streamError(x, 'expected a binary output stream');
         switch (p.kind) {
-          case 'output': for (const c of value) p.chars[p.at++] = c; break;
+          case 'output':
+            if (p.element === 'NIL' && value) streamError(x, 'empty element type cannot store characters');
+            for (const c of value) p.chars[p.at++] = c;
+            break;
           case 'append':
             for (const c of value) vectorPush(this.world, this.world.heap.character(c), p.string, true);
             break;
@@ -486,19 +496,17 @@ export class Streams {
   element(word: Word) {
     const w = this.world;
     return this.property(word, w.t, p => p.kind === 'file' ? p.cursor.file.element :
-      p.kind === 'concatenated' ? w.nil : w.cl('CHARACTER'));
+      p.kind === 'concatenated' ? w.nil : w.cl(p.kind === 'output' ? p.element : 'CHARACTER'));
   }
   external(word: Word) {
     const w = this.world;
     return this.property(word, w.keyword('DEFAULT'), p => p.kind === 'file' ? p.cursor.file.external : w.nil);
   }
   length(word: Word) {
-    return this.property<number | undefined>(word, 0, p => {
-      if (p.kind === 'file') return p.cursor.length();
-      if (p.kind === 'input') return p.end - p.start;
-      if (p.kind === 'output') return p.chars.length;
-      if (p.kind === 'source') return Array.from(p.text).length;
-      if (p.kind === 'append') return stringLength(this.world.heap, p.string);
+    return this.walk<number>(word, (x, p, _state, visit) => {
+      if (p.kind === 'broadcast') return p.streams.length ? visit(p.streams[p.streams.length - 1]) : 0;
+      if (p.kind !== 'file') typeFault(this.world, x, 'FILE-STREAM', 'expected a file stream');
+      return p.cursor.length();
     });
   }
   stringSize(word: Word, value: string) {

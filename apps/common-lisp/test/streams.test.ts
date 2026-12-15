@@ -279,3 +279,30 @@ test('intercepted output restores the original column and callback after nested 
   assert.equal(result, 'πX');
   assert.deepEqual(seen, ['outer=😀', 'inner=\n', 'outer=Z']);
 });
+
+test('file length checks the endpoint and NIL character storage preserves the empty element type', () => {
+  const { run } = fixture();
+  assert.deepEqual(run(`
+    (let* ((x (make-string-input-stream "abc")) (y (make-string-output-stream :element-type nil))
+           (z (make-echo-stream x y)))
+      (values (stream-element-type y) (array-element-type (get-output-stream-string y))
+              (handler-case (file-length x) (type-error (c) (eq x (type-error-datum c))))
+              (handler-case (file-length z) (type-error (c) (eq z (type-error-datum c))))
+              (handler-case (write-string "x" y) (stream-error (c) (eq y (stream-error-stream c))))
+              (file-length (make-broadcast-stream))))`),
+    ['NIL', 'NIL', 'T', 'T', 'T', '0']);
+  assert.deepEqual(run(`
+    (let ((empty (make-array 0 :element-type nil)))
+      (values (eq empty (write-string empty)) (eq empty (write-line empty))))`), ['T', 'T']);
+});
+
+test('a source reader keeps its UTF-16 end offset after the stream has been reclaimed', () => {
+  const { s, heap } = fixture(true);
+  const text = '(list "😀")\n';
+  const input = s.source(text);
+  assert.equal(input.read()!.end, text.length - 1);
+  assert.equal(input.read(), undefined);
+  heap.collect();
+  assert.equal(input.offset, text.length);
+  input.close();
+});

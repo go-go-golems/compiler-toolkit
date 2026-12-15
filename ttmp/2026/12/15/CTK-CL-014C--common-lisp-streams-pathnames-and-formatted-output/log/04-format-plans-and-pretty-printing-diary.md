@@ -8,12 +8,28 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/format-numbers.ts
+      Note: Exact decimal scaling and padding
+    - Path: repo://apps/common-lisp/src/world/format-plan.ts
+      Note: Inspectable graph and structure validation
+    - Path: repo://apps/common-lisp/src/world/format.ts
+      Note: Execution and field scopes
+    - Path: repo://apps/common-lisp/src/world/output.ts
+      Note: Printer bindings and stream integration
+    - Path: repo://apps/common-lisp/src/world/pretty-layout.ts
+      Note: Width and line breaking
+    - Path: repo://apps/common-lisp/src/world/pretty.ts
+      Note: Logical blocks and callback state
+    - Path: repo://apps/common-lisp/src/world/printer.ts
+      Note: Readtable and graph syntax
+    - Path: repo://apps/common-lisp/test/format.test.ts
+      Note: Focused stress tests
 ExternalSources: []
-Summary: "Investigate, implement and qualify FORMAT and the pretty-printer."
+Summary: Investigate, implement and qualify FORMAT and the pretty-printer.
 LastUpdated: 2026-12-15T13:55:03.324912111-05:00
-WhatFor: "Record the control grammar and runtime decisions."
-WhenToUse: "When extending printer controls or adjusting layout."
+WhatFor: Record the control grammar and runtime decisions.
+WhenToUse: When extending printer controls or adjusting layout.
 ---
 
 # Format plans and pretty printing diary
@@ -188,3 +204,117 @@ Start at `Output.write` and `Formatter.run`. Follow `Pretty.collect` and `Layout
 ### Technical details
 
 [Logical block notation](https://www.lispworks.com/documentation/HyperSpec/Body/22_ceb.htm) uses a closing colon to select logical blocks. [Justification](https://www.lispworks.com/documentation/HyperSpec/Body/22_cfb.htm) applies to the ordinary closing delimiter. Both constructs preserve nested clauses in the plan.
+
+## Step 4 — Test nested printers, graph identity and numerical precision
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Audit callback lifetimes, shared output identity and the printed precision of narrow fields.
+
+**Inferred user intent** Exercise independent programs against an established implementation, preserve the evidence and distinguish correctness from rendering choices.
+
+**Commits** `79a69a2` shared graph labels across logical blocks. `99daef0` corrected field rendering and added the exact precision check.
+
+### What I did
+
+Kept labels and graph traversal state with the active print on each destination. Added cases for nested dispatch, PRINT-OBJECT, circular tails, repeated structures, fresh lines, garbage collection and a throw during output. Added `scripts/30-fields.mjs` with the Cartesian product of 17 signed, exact, fractional, small, large and zero inputs and 19 fixed, exponential, general and monetary controls. Compared each field with SBCL, then checked the value of the VM output independently.
+
+### Why
+
+Printing a sublist via a callback can reference an object already visible in the outer list. An independently created label map would declare the same object twice. A numerical comparison must also distinguish the precision requested by the directive from a reference implementation's spelling choice.
+
+### What worked
+
+All focused requests here and below used `npm run -s gate -- test --here --base a428eb0 --no-supersede --suites cl/format` in tmux. Tree `8620ead03e852cac` job `178ffb-j2` passed the cycle cases. Tree `038356ec0c82f66b` job `cb87b5-j2` passed 11 tests and compared 37 SBCL controls. Thirty-six strings matched exactly. Both systems read their own globe character literal and returned character code 127757. The spelling remained different in the callback output.
+
+The first numeric request at `b033149d7012660a`, job `1f0a31-j2`, had 261 exact spellings. At `d2879449f2796ec4`, job `43d232-j2`, 281 of 323 matched. All 303 numeric fields satisfied the precision bound and the remaining 20 were overflow fields. I made matching overflow fields a hard assertion in the next run. The check found 44 midpoint ties among the numeric fields. The 42 spelling differences include how ties round and how much text free-width fields emit.
+
+### What didn't work
+
+Tree `592539c18769d636`, job `0a2ea0-j2`, reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal`. Actual output was `"(#1=[tag 33\nOK]\n #1#)"` and expected was `"(#1=[tag 33\nOK] #1#)"`. The expectation violated the rule for a [fill break after a multiline section](https://www.lispworks.com/documentation/HyperSpec/Body/f_ppr_nl.htm). I corrected the expected string. The numerical probe, though it had a passing verdict, showed that `~4F` emitted `0.12` on 0.125, where `.125` preserves another digit. I changed the width selection and added a hard regression for that case.
+
+### What I learned
+
+A reference agreeing with an error bound does not imply maximum retained precision. Keep both checks. SBCL can return `0.13` for a field where half-even selection returns `0.12` from 0.125. Both are at the same exact distance.
+
+### What was tricky to build
+
+The matrix first adjusts the input fraction for a fixed-field scale parameter. It then reconstructs the printed coefficient and exponent, accounting for sign, padding and decimal places. The entire comparison uses integer arithmetic.
+
+### What warrants a second pair of eyes
+
+Check width carry at powers of ten and the decision to elide a leading zero. Inspect the 42 spellings in `sources/30-fields-fixed.txt` before drawing conclusions about other implementations.
+
+### What should be done in the future
+
+Test combinations of the shared program paths under the larger ANSI selection.
+
+### Code review instructions
+
+Compare `sources/30-fields.txt` and `sources/30-fields-fixed.txt`. Follow the fields in `world/format-numbers.ts`. Review the graph and callback tests in `test/format.test.ts` alongside `sources/30-nested-fixed.txt`.
+
+### Technical details
+
+For a printed integer coefficient k with decimal scale e, express the scaled input as n/d in units of 10^e. The check is `2 * abs(k * d - n) <= d`. This is half the last printed place, including equality for either nearest choice at a tie. The [fixed-format rule](https://www.lispworks.com/documentation/HyperSpec/Body/22_cca.htm) determines the significance of width and decimal digits.
+
+## Step 5 — Integrate ANSI printer cases and stress combinations of directives
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Review actual ANSI differences with the coordinator, test directive composition beyond the archive and remove the temporary Gate link.
+
+**Inferred user intent** A printer that works across interacting controls, callable functions, stream column state and nested Lisp output.
+
+**Commits** `3dcdabe` corrected readtable case, token escaping, print limits and incompatible FORMAT combinations. `f4471b7` made fields own their nested layout and made prefixes and suffixes visible to stream operations.
+
+### What I did
+
+The coordinator's ANSI runs exposed incorrect behavior in several groups. I checked the original forms in the registry catalog and added direct tests.
+
+- `PPRINT-POP` advances the count of requested items even on NIL. The linear, fill and tabular convenience printers inspect the tail only when there is an actual tail to consume.
+- The FORMAT structure stage tracks the offset of the last layout directive. A normal justification cannot enclose such a directive. An overflow-prefix justification excludes one anywhere in the control string.
+- PRINC with `:capitalize` changes only letters subject to the readtable case. A potential number needs the full token test. For example `123!` may contain an embedded nonterminating macro character and does not require quoting. A printed literal space uses the graphic character. The named character form still emits `Space`.
+- Large empty arrays bound the generated shape by both level and length before expansion. PRINT-UNREADABLE-OBJECT now evaluates supplied options in source order.
+- After the archive run, I added six SBCL controls for ~A, ~W, ~T, ~&, case conversion and justification in logical blocks. I changed nested field scope and the representation of block affixes. The 72-column justification fallback now has a boundary test for streams without a known width.
+
+### Why
+
+A field can capture writes from arbitrarily nested Lisp callbacks. If ordinary text is captured but pretty markers are still being appended to the parent block, their order is corrupted. Also, Lisp can observe a column in the middle of a logical block. Its prefix must advance that column at the time the block begins.
+
+### What worked
+
+The Step 4 focused command passed 15 tests at `36333632dd03a385`, job `f93b6b-j2`. The coordinator reported all 1,184 selected ANSI programs, including 341 printer programs, passing at `969da5f395e890df` via `cl/ansi-io`. See `sources/c14-ansi4.txt`. This was before the extra combination probe.
+
+The same six programs that exposed the interaction then matched on tree `a61f371189b96787` job `aa8af9-j2`. The final focused request `c03d6e09d495fec6` job `019085-j2` passed all 16 tests. There were 42 exact strings and one equivalent character spelling among 43 independent SBCL controls. Of 323 numeric rows, 281 matched exactly including all 20 overflow fields. The 303 numeric values satisfied the exact error bound. Removed only `57-format.local.ts` with `npm run -s gate -- unlink 57-format.local.ts`.
+
+### What didn't work
+
+The coordinator's earlier `cl/ansi-io` runs (jobs `52ffc8-j2` and `b33f9f-j2`) exposed the NIL pop bound, invalid justification controls, escaped space, macro-character token and symbol case issues above. The independent focused probe at `a62007eb2a6b5cfe` job `62b916-j2`, using the Step 4 command, reported `AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: 5 !== 0` even though 15 individual node tests passed. The driver also compares independent SBCL results and five of six new programs differed. For example `(format nil "~:<~(~A~)~:>" '((HELLO WORLD)))` produced `(()hello world)` instead of `((hello world))` with pretty printing enabled. A 4-column tab following an opening parenthesis had one extra space. The other differences are retained verbatim in `sources/30-case.txt`.
+
+### What I learned
+
+Keeping a single stream word lets named functions observe stream identity. Field ownership is a separate decision. Isolating the layout collector for the duration of the existing output interception restores the execution order without dispatching any callback twice.
+
+### What was tricky to build
+
+`Pretty.field` suspends and reinstates the previous layout tape in a finally block. The nested field can therefore run the same renderer as an outer block. Affixes enter through Streams.write like all other output. The block metadata retains the suffix for line truncation and the prefix for repeated indentation. The normal renderer does not emit them a second time.
+
+### What warrants a second pair of eyes
+
+Inspect the dynamic column behavior when a tab or fresh line follows a conditional break whose final layout is still unknown. The focused tests cover prefix columns, explicit newlines, and independent conditional breaks. No claim of exhaustive layout equivalence is implied.
+
+### What should be done in the future
+
+The coordinator owns the rerun of integrated ANSI selection, consumers and checks after the last change. Additional checks can compare more nested dynamic margins and user dispatch methods.
+
+### Code review instructions
+
+Read `world/format-plan.ts` for static constraints, `world/printer.ts` for token and character rules and `world/pretty.ts` plus `world/pretty-layout.ts` for the effectful collection and passive width calculation. Diff `sources/30-case.txt` with `sources/30-field-scope.txt`. The scripts and local suite are `scripts/30-format.mjs`, `scripts/30-fields.mjs` and `gate/57-format.ts`.
+
+### Technical details
+
+Relevant references are the [readtable-case rules](https://www.lispworks.com/documentation/HyperSpec/Body/22_accb.htm), [potential number grammar](https://www.lispworks.com/documentation/HyperSpec/Body/02_caa.htm), [printing characters](https://www.lispworks.com/documentation/HyperSpec/Body/22_acb.htm), [PPRINT-POP](https://www.lispworks.com/documentation/HyperSpec/Body/m_ppr_po.htm), [logical blocks](https://www.lispworks.com/documentation/HyperSpec/Body/22_ceb.htm) and [justification](https://www.lispworks.com/documentation/HyperSpec/Body/22_cfb.htm).

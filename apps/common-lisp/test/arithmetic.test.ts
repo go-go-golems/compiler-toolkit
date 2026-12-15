@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Heap, World, Session, printer, reader } from '../src/index.ts';
-import { eql } from '../src/world/primitives.ts';
+import { eql } from '../src/world/equality.ts';
 
 function fixture() {
   const h = new Heap({ stress: true, verify: true }), w = new World(h);

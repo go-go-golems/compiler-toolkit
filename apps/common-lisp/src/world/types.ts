@@ -1,7 +1,7 @@
 import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import { compareReal } from './arithmetic.ts';
-import { eql } from './primitives.ts';
+import { eql } from './equality.ts';
 import { unpack } from './list.ts';
 import type { World } from './world.ts';
 

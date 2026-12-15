@@ -2,7 +2,9 @@ import { list, nconc, spine, unpack } from './list.ts';
 import { fault, typeFault } from './faults.ts';
 import { NIL } from '../atoms.ts';
 import { selector } from '../lists.ts';
-import { installIntegers, integerValue } from './integers.ts';
+import { indexFault, integerValue } from './bounds.ts';
+import { eql } from './equality.ts';
+import { installIntegers } from './integers.ts';
 import { coerce } from './coerce.ts';
 import { equalNumbers, installArithmetic, numeric } from './arithmetic.ts';
 import { installStrings, upcase } from './strings.ts';
@@ -27,26 +29,6 @@ export type Registration = {
   test(name: string, arity: Arity, body: (args: Word[]) => boolean): void;
 };
 export const vector = (k: WordKind) => k === 'vector' || k === 'string' || k === 'bit-vector';
-
-export function indexFault(world: World, index: Word, length: number): never {
-  const { heap } = world;
-  const type = length ? list(heap, [world.cl('INTEGER'), 0n, heap.integer(BigInt(length - 1))]) : world.nil;
-  typeFault(world, index, type, 'sequence index out of bounds');
-}
-
-/** CATCH and EQL share the same numeric, character and identity semantics. */
-export function eql(h: Heap, a: Word, b: Word): boolean {
-  if (a === b) return true;
-  const kind = h.kind(a);
-  if (kind !== h.kind(b)) return false;
-  switch (kind) {
-    case 'integer': return h.integerValue(a) === h.integerValue(b);
-    case 'float': return h.floatFormat(a) === h.floatFormat(b) && Object.is(h.floatValue(a), h.floatValue(b));
-    case 'ratio': case 'complex':
-      return eql(h, h.get(a, 0), h.get(b, 0)) && eql(h, h.get(a, 1), h.get(b, 1));
-    default: return false;
-  }
-}
 
 function equal(h: Heap, op: 'EQUAL' | 'EQUALP' | 'TREE-EQUAL', a: Word, b: Word): boolean {
   // Compare car and cdr independently. Different sharing need not imply different contents.

@@ -2,7 +2,7 @@ import { complexBinary, elementary } from './complex.ts';
 import { fault, typeFault } from './faults.ts';
 import { floatOperation } from './floats.ts';
 import type { Heap, Word, WordKind } from './heap.ts';
-import { integer } from './integers.ts';
+import { integer } from './bounds.ts';
 import { list } from './list.ts';
 import type { Registration } from './primitives.ts';
 import { asFloat, asFraction, binary, commonFormat, compare, isFloat, negate, negative, zero } from './real.ts';

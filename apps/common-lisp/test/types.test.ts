@@ -129,7 +129,7 @@ test('array shapes, cons products, nominal conditions and opaque predicates have
       ['(simple-array (integer 0 1) (2))', 'bit-vector', true],
       ['(array * 0)', '(array * ())', true], ['(array * (* 2))', '(array * (2 *))', false],
       ['(array * 1)', 'sequence', true], ['array', 'sequence', false],
-      ['simple-string', '(simple-array character 1)', true], ['vector', 'simple-vector', false],
+      ['simple-string', '(simple-array character 1)', false], ['vector', 'simple-vector', false],
       ['(member 0 1)', 'bit', true], ['(member 1 2)', 'bit', false],
       ['(and bit character)', 'nil', true], ['(or fixnum bignum)', 'integer', true],
       ['(and integer (satisfies effect))', 'integer', true], ['(not real)', '(not integer)', true],
@@ -172,5 +172,44 @@ test('DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexica
     assert.deepEqual(run(s, `(values (coerce "a" 'character) (coerce 'b 'character)
         (funcall (coerce '1+ 'function) 4)
         (funcall (coerce '(lambda (y) (+ y 3)) 'function) 7))`), ['#\\a', '#\\B', '5', '10']);
+  } finally { s.close(); }
+});
+
+test('STRING is a union when discriminating and creates CHARACTER storage when constructing', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(run(s, `(let ((v (make-array 0 :element-type nil)))
+      (values (type-of v) (stringp v) (simple-string-p v) (bit-vector-p v)
+         (typep v 'string) (typep v '(simple-string 0)) (typep v 'base-string)
+         (typep v '(vector character)) (typep v '(vector nil))
+         (array-element-type (make-sequence 'string 0))
+         (array-element-type (map 'simple-string #'identity nil))))`),
+    ['(SIMPLE-ARRAY NIL (0))', 'T', 'T', 'NIL', 'T', 'T', 'NIL', 'NIL', 'T', 'CHARACTER', 'CHARACTER']);
+    for (const [a, b, yes] of [
+      ['string', '(vector character)', false], ['(string 17)', '(vector character 17)', false],
+      ['(simple-string *)', '(simple-array character (*))', false],
+      ['(simple-string 17)', '(simple-array character (17))', false],
+      ['(vector nil)', 'string', true], ['(vector nil)', 'base-string', false],
+      ['(vector character)', 'string', true], ['(vector character)', 'base-string', true],
+      ['(simple-array nil (17))', '(simple-string 17)', true],
+      ['(simple-array nil (17))', 'simple-base-string', false],
+      ['(simple-array nil (17 0))', 'simple-string', false],
+    ]) assert.deepEqual(run(s, "(subtypep '" + a + " '" + b + ")"), [yes ? 'T' : 'NIL', 'T'], String(a));
+  } finally { s.close(); }
+});
+
+test('TYPE-OF returns a recognizable type for every visible representation including rank and capacity', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(run(s, `(let ((v (make-array 4 :fill-pointer 1 :element-type 'bit)))
+      (values (type-of v) (type-of "🐾x") (type-of #0A1) (type-of #2A((1 2 3)))
+        (compiled-function-p #'car) (compiled-function-p (lambda () nil)) (compiled-function-p 'car)
+        (restart-bind ((retry #'list))
+          (every (lambda (x) (typep x (type-of x)))
+            (list nil t 'word :key 0 -1 4611686018427387904 -4/3 1d0 -0f0 #c(1 2) #c(0f0 1f0)
+               '(1 . 2) #\\a #\\🌎 #*01 "string" #(1) #0A1 v (make-array 0 :element-type nil)
+               (make-condition 'warning) (find-restart 'retry) (make-string-output-stream) #'car)))))`),
+    ['(ARRAY BIT (4))', '(SIMPLE-ARRAY CHARACTER (2))', '(SIMPLE-ARRAY T NIL)', '(SIMPLE-ARRAY T (1 3))',
+      'T', 'T', 'NIL', 'T']);
   } finally { s.close(); }
 });

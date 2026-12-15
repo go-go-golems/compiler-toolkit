@@ -1,4 +1,4 @@
-import { arrayInfo, type Element } from './arrays.ts';
+import { arrayInfo, isStringElement, stringElements, type Element } from './arrays.ts';
 import { integer } from './bounds.ts';
 import { fault } from './faults.ts';
 import type { Machine } from './machine.ts';
@@ -11,7 +11,8 @@ import type { World } from './world.ts';
 
 export type ArrayType = {
   simple: boolean;
-  element?: Element;
+  /** Undefined is unconstrained. The first alternative is used on allocation. */
+  elements?: readonly Element[];
   rank?: bigint;
   dimensions?: (bigint | undefined)[];
 };
@@ -186,7 +187,7 @@ export class Types {
       case 'array': {
         const a = arrayInfo(h, value)!;
         if (a.dimensions.length !== 1) return w.cl(a.simple ? 'SIMPLE-ARRAY' : 'ARRAY');
-        if (a.element === 'CHARACTER') return w.cl(a.simple ? 'SIMPLE-STRING' : 'STRING');
+        if (isStringElement(a.element)) return w.cl(a.simple ? 'SIMPLE-STRING' : 'STRING');
         if (a.element === 'BIT') return w.cl(a.simple ? 'SIMPLE-BIT-VECTOR' : 'BIT-VECTOR');
         return w.cl(a.simple && a.element === 'T' ? 'SIMPLE-VECTOR' : 'VECTOR');
       }
@@ -200,6 +201,16 @@ export class Types {
         return w.t;
       case 'weak': case 'cell': return w.t;
     }
+  }
+
+  /** Lisp TYPE-OF preserves physical array dimensions including capacity.
+   * Internal record dispatch only needs the nominal classifier above. */
+  typeOf(value: Word): Word {
+    const w = this.world, h = w.heap;
+    const a = arrayInfo(h, value);
+    if (!a) return this.of(value);
+    const dimensions = list(h, a.dimensions.map(d => h.integer(BigInt(d))));
+    return list(h, [w.cl(a.simple ? 'SIMPLE-ARRAY' : 'ARRAY'), w.cl(a.element), dimensions]);
   }
 
   /** Complex rationals preserve exact part types. Float aliases denote the
@@ -287,7 +298,7 @@ export class Types {
       case 'array': {
         const a = arrayInfo(h, value), spec = type.shape;
         if (!a || (spec.simple && !a.simple) ||
-          (spec.element !== undefined && spec.element !== a.element) ||
+          (spec.elements !== undefined && !spec.elements.includes(a.element)) ||
           (spec.rank !== undefined && spec.rank !== BigInt(a.dimensions.length))) return false;
         return spec.dimensions?.every((d, i) => d === undefined || d === BigInt(a.dimensions[i])) ?? true;
       }
@@ -334,17 +345,17 @@ export class Types {
   private arraySpec(op: string, args: Word[], env: Word): ArrayType | undefined {
     const w = this.world, h = w.heap, any = w.cl('*');
     const size = (x: Word = any) => x === any ? undefined : h.integerValue(x);
-    const element = () => args[0] === undefined || args[0] === any ? undefined : this.arrayElement(args[0], env);
-    const vector = (element?: Element, length?: Word): ArrayType =>
-      ({ simple: op.startsWith('SIMPLE-'), rank: 1n, element, dimensions: [size(length)] });
+    const elements = () => args[0] === undefined || args[0] === any ? undefined : [this.arrayElement(args[0], env)];
+    const vector = (elements?: readonly Element[], length?: Word): ArrayType =>
+      ({ simple: op.startsWith('SIMPLE-'), rank: 1n, elements, dimensions: [size(length)] });
     switch (op) {
-      case 'STRING': case 'SIMPLE-STRING': case 'BASE-STRING': case 'SIMPLE-BASE-STRING':
-        return vector('CHARACTER', args[0]);
-      case 'BIT-VECTOR': case 'SIMPLE-BIT-VECTOR': return vector('BIT', args[0]);
-      case 'SIMPLE-VECTOR': return vector('T', args[0]);
-      case 'VECTOR': return vector(element(), args[1]);
+      case 'STRING': case 'SIMPLE-STRING': return vector(stringElements, args[0]);
+      case 'BASE-STRING': case 'SIMPLE-BASE-STRING': return vector(['CHARACTER'], args[0]);
+      case 'BIT-VECTOR': case 'SIMPLE-BIT-VECTOR': return vector(['BIT'], args[0]);
+      case 'SIMPLE-VECTOR': return vector(['T'], args[0]);
+      case 'VECTOR': return vector(elements(), args[1]);
       case 'ARRAY': case 'SIMPLE-ARRAY': {
-        const array = { element: element(), simple: op === 'SIMPLE-ARRAY' };
+        const array = { elements: elements(), simple: op === 'SIMPLE-ARRAY' };
         const shape = args[1] ?? any;
         if (shape === any) return array;
         if (integer(h.kind(shape))) return { ...array, rank: h.integerValue(shape) };

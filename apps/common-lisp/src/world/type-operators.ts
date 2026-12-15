@@ -61,7 +61,8 @@ export function installTypes(macros: MacroRuntime) {
     const answer = types.subtype(a, b, env);
     return [answer === 'yes' ? t : nil, answer === 'unknown' ? nil : t];
   });
-  machine.define('TYPE-OF', 1, ([value]) => [types.of(value)]);
+  machine.define('TYPE-OF', 1, ([value]) => [types.typeOf(value)]);
+  machine.define('COMPILED-FUNCTION-P', 1, ([value]) => [w.heap.kind(value) === 'closure' ? t : nil]);
   machine.define('TYPEP', [2, 3], ([value, spec, env]) => [types.matches(value, spec, env) ? t : nil]);
   machine.define('CTK:DEFINE-TYPE', 3, ([name, fn, doc]) => {
     const symbol = w.symbol(name);

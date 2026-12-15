@@ -38,7 +38,7 @@ function restricted(x: Type): boolean {
 
 function arraySubset(a: ArrayType, b: ArrayType) {
   if (b.simple && !a.simple) return false;
-  if (b.element !== undefined && b.element !== a.element) return false;
+  if (b.elements && !a.elements?.every(e => b.elements!.includes(e))) return false;
   if (b.rank !== undefined && b.rank !== a.rank) return false;
   return b.dimensions?.every((d, i) => d === undefined || a.dimensions?.[i] === d) ?? true;
 }
@@ -52,7 +52,7 @@ export function subset(w: World, left: Type, right: Type,
     if (a.kind === 'array' && b.kind === 'array') {
       const x = a.shape, y = b.shape;
       return x.rank !== undefined && y.rank !== undefined && x.rank !== y.rank ||
-        x.element !== undefined && y.element !== undefined && x.element !== y.element ||
+        x.elements && y.elements && !x.elements.some(e => y.elements!.includes(e)) ||
         !!x.dimensions?.some((d, i) => d !== undefined && y.dimensions?.[i] !== undefined && d !== y.dimensions[i]);
     }
     if (a.kind === 'member' && !restricted(b)) return a.values.every(x => !contains(x, b));

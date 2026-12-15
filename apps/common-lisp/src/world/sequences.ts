@@ -93,7 +93,7 @@ function resultKind(w: World, type: Word, length: number): Kind | undefined {
   if (spec?.rank !== 1n) return;
   const fixed = spec.dimensions?.[0];
   if (fixed !== undefined && fixed !== BigInt(length)) mismatch();
-  return spec.element ?? 'T';
+  return spec.elements?.[0] ?? 'T';
 }
 
 function tryResult(w: World, type: Word, n: number, produce?: (i: number) => Word, initial?: Word) {

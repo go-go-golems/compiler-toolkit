@@ -13,6 +13,11 @@ export const arrayRankLimit = 256;
 export const arrayDimensionLimit = storageLengthLimit;
 const elements = ['T', 'CHARACTER', 'BIT', 'NIL'] as const;
 export type Element = typeof elements[number];
+// STRING includes every specialization below CHARACTER. Construction
+// chooses CHARACTER even though the empty element type also qualifies.
+export const stringElements: readonly Element[] = ['CHARACTER', 'NIL'];
+export const isStringElement = (kind: Element) => stringElements.includes(kind);
+
 export type ArrayInfo = {
   dimensions: readonly number[];
   totalSize: number;
@@ -312,7 +317,7 @@ function installAccessors(w: World, r: Registration) {
           typeFault(w, x, spec, name === 'SBIT' ? 'expected a simple bit array' : 'expected a bit array');
         }
       } else if (name === 'CHAR' || name === 'SCHAR') {
-        if (info.element !== 'CHARACTER' || info.dimensions.length !== 1 || name === 'SCHAR' && !info.simple)
+        if (!isStringElement(info.element) || info.dimensions.length !== 1 || name === 'SCHAR' && !info.simple)
           typeFault(w, x, name === 'SCHAR' ? 'SIMPLE-STRING' : 'STRING', 'expected a string for ' + name);
       } else if (name === 'SVREF' && (info.element !== 'T' || info.dimensions.length !== 1 || !info.simple))
         typeFault(w, x, 'SIMPLE-VECTOR', 'expected a simple vector');
@@ -379,7 +384,7 @@ export function installArrays(w: World, r: Registration): void {
     test(name, 1, ([x]) => {
       const info = arrayInfo(h, x);
       return info?.dimensions.length === 1 && (!simple || info.simple)
-        && (element === undefined || info.element === element);
+        && (element === 'CHARACTER' ? isStringElement(info.element) : element === undefined || info.element === element);
     });
   }
   one('ARRAY-ELEMENT-TYPE', 1, ([x]) => w.cl(requireArray(w, x).element));

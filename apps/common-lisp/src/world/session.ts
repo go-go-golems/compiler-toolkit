@@ -152,19 +152,23 @@ export class Session extends Documented {
       return this.result.slice();
     });
   }
+  private fileScope<T>(body: () => T): T {
+    const table = this.world.cl('*READTABLE*');
+    return this.machine.withBinding(table, this.machine.value(table), body);
+  }
   compile(source: string, file = '<string>'): CompiledFile {
-    return this.submit(() => {
+    return this.submit(() => this.fileScope(() => {
       const builder = new UnitBuilder(this.world, file);
       this.read(source, file, { builder, alsoNow: false });
       return builder.finish();
-    });
+    }));
   }
   load(file: CompiledFile): readonly Word[] {
-    return this.submit(() => {
+    return this.submit(() => this.fileScope(() => {
       file.instantiate(this.world, core => {
         this.result = this.machine.run(fromCore(core), this.backend);
       });
       return this.result.slice();
-    });
+    }));
   }
 }

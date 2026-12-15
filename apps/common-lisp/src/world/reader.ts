@@ -123,7 +123,7 @@ export class Reader extends Documented {
 
   get offset() { return this.pos }
   get suppressed() { return this.suppress }
-  get table() { return this.override ?? this.world.readtable }
+  get table() { return this.override ?? this.world.readtables.current(this.lookup) }
   using(table: Readtable): this { this.override = table; return this }
   /** Look up special variables at the read that uses them. */
   bindings(lookup: (name: Word) => Word): this { this.lookup = lookup; return this }

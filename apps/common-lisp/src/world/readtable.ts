@@ -26,8 +26,13 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
 
   protected settings() { return { caseMode: this.mode } }
 
-  copy(): Readtable {
-    const copy = new Readtable().case(this.mode)
+  get caseMode() { return this.mode }
+
+  copy(copy = new Readtable()): Readtable {
+    if (copy === this) return copy
+    copy.case(this.mode)
+    copy.entries.clear()
+    copy.sub.clear()
     copy._doc = this._doc
     for (const [c, entry] of this.entries) copy.entries.set(c, entry)
     for (const [c, read] of this.sub) copy.sub.set(c, read)

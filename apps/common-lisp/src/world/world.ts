@@ -6,7 +6,8 @@ import { floatConstants } from './float-formats.ts';
 import { integerConstants } from './integers.ts';
 import { Types } from './types.ts';
 import { standardNames } from './names.ts';
-import { Readtable } from './readtable.ts';
+import { Readtables } from './readtables.ts';
+import type { Readtable } from './readtable.ts';
 
 /** A bound cell may contain NIL. Bindings carry independent invalidation tokens. */
 export class Cell {
@@ -88,6 +89,7 @@ export class LispSymbol {
     if (!cell) defs.set(kind, cell = new Cell(kind + ' ' + this.name, this.roots));
     return cell;
   }
+  get typeExpander() { return this.definition('type expander'); }
   get plist() { return this.definition('property list'); }
   get macro() { return this.definition('macro'); }
   get compilerMacro() { return this.definition('compiler macro'); }
@@ -276,7 +278,9 @@ export class World extends Documented {
   readonly t = 5n;
   readonly heap: Heap;
   readonly types: Types;
-  readtable = new Readtable();
+  readonly readtables = new Readtables(this);
+  get readtable() { return this.readtables.current(); }
+  set readtable(table: Readtable) { this.readtables.replace(table); }
   current: LispPackage;
   private readonly canonical = new Map<string, LispPackage>();
   private readonly view = new Collection('unknown package', this.canonical, p => p.name);

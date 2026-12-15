@@ -113,6 +113,7 @@ export class Machine {
     this.world = world;
     const install = (name: string, procedure: Primitive) => this.install(name, procedure);
     const builtins = primitives(world, r => {
+      world.readtables.install(this, r);
       installCalls(world, this, r);
       installSequenceCalls(world, this, r);
       installPlaces(world, this, r);
@@ -230,9 +231,13 @@ export class Machine {
   /** Temporarily change a special while a host service calls Lisp. */
   withBinding<T>(name: Word, value: Word, body: () => T): T {
     const depth = this.dynamic.length;
-    this.dynamic.push({ name, value });
+    const entry: { name: Word; value?: Word } = { name, value };
+    this.dynamic.push(entry);
+    // A file binding also spans the reads and relocations between calls to drive.
+    const release = this.running ? undefined : this.world.heap.roots(() =>
+      entry.value === undefined ? [name] : [name, entry.value]);
     try { return body(); }
-    finally { this.dynamic.length = depth; }
+    finally { this.dynamic.length = depth; release?.(); }
   }
 
   /** An escaping host continuation crosses Lisp frames by the same path as

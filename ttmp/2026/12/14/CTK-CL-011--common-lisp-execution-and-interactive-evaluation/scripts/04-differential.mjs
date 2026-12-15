@@ -163,6 +163,8 @@ try {
   console.log('VM-SUMMARY', JSON.stringify(summary))
   assert.deepEqual(summary.disagreements, [])
   assert.deepEqual(summary.regressions, [], 'lost previously matching expressions')
+  // CTK-CL-012, tree 556504ede2f1f5dd, closed the last gaps in this exact reviewed set.
+  assert.equal(matches.size, approved.size, 'all reviewed original expressions must match')
 } finally {
   rmSync(cwd, { recursive: true, force: true })
 }

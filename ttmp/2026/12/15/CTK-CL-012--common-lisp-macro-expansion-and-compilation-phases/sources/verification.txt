@@ -1,0 +1,23 @@
+CTK-CL-012 — verification
+ReMarkable. The command remarquee cloud ls '/ai/2026/12/15/Compiler-Toolkit/Common-Lisp' --non-interactive returned
+[f]	CTK-CL-012 Macro expansion and compilation phases
+
+The registered suite has 21,829 entries. The fixed subset has 800 explicitly reviewed original expressions.
+Before, 766 matched. After, all 800 matched. The replay now requires every one of those identities.
+Final Gate tree 40306be5746713e4. See cl012-final-oracle.txt, oracle-summary.txt and vm-fixed-set.tsv.
+
+cl012-matrix.txt failed at the first SBCL source load. The original example called its user macro INSPECT.
+Lock on package COMMON-LISP violated when defining INSPECT as a macro while
+  in package COMMON-LISP-USER.
+The fixed example uses INSPECT-CALL. The successful Gate summary is cl012-matrix2.txt.
+Run from the repository root without other worktree links.
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate && npm run -s gate -- test --here --base 8345863 --no-supersede --suites cl/expansion; npm run -s gate -- unlink
+The command requests the CL-012 comparison only. Additional probes are cl/pattern-oracle and cl/places-oracle.
+
+The local checkpoint 8c1876e0ad298520 passed 276 cases per check mode plus typechecking.
+Remote request
+npm run -s gate -- checkpoint --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
+gate: ssh to manuel@uu.local failed (exit 255): ssh: Could not resolve hostname uu.local: Name or service not known
+npm run -s gate -- hosts
+gate: ssh to manuel@uu.local failed (exit 255): ssh: Could not resolve hostname uu.local: Name or service not known
+An ARM result remains outstanding.

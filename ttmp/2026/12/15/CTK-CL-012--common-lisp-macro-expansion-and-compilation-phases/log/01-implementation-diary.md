@@ -190,3 +190,54 @@ Start with tests in expansion.test.ts and phases.test.ts and the new Common Lisp
 ### Technical details
 
 The full registry contains 21,829 tests. The 800 reviewed expressions include 35 with specialized helpers. This is a bounded differential result. The printed trace retains no Lisp heap objects.
+
+## Step 4 — Distinguish compilation, immediate execution and loading
+
+The integrated compiler is in `b7dd4f7`. The new script tests the effects visible in separate runtimes and requires a completely passive relocation and load for the selected macro examples.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Ran `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate && npm run -s gate -- test --here --base 8345863 --no-supersede --suites cl/expansion; npm run -s gate -- unlink` first as a minimal COMPILE-FILE and FASL probe, then as an 81-expression workflow. The procedure creates new SBCL processes for immediate, compilation and load observations.
+- Ran `npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate && npm run -s gate -- link ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate && npm run -s gate -- unlink 76-test262.local.ts && npm run -s gate -- test --here --base 8345863 --no-supersede --suites cl/vm-oracle; npm run -s gate -- unlink 79-vm-oracle.local.ts; npm run -s gate -- unlink 74-inventory.local.ts` after strengthening the existing runner in CL-011 to require every reviewed ID.
+- Ran `npm run -s gate -- checkpoint --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp`, `npm run -s gate -- hosts` and `npm run -s gate -- checkpoint --here --base 8345863 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp`.
+- Verified the delivered reading copy with remarquee cloud ls. See sources/verification.txt.
+
+### Why
+
+An expansion-time callback can have an observable side effect. Loading a source bundle would repeat it. Comparing the phase histories directly detects differences invisible in the final integer.
+
+### What worked
+
+The probe returned 42 on a second SBCL process. Tree a2d82e91471a84c7 matched 32 phase cases and 49 generated expressions across the three observations. The compiled file had 77 Core units and 375 literal slots. There were no load-time expansions. Tree 40306be5746713e4 passed the strengthened 800-case requirement. The local checkpoint passed all 45 items.
+
+### What didn't work
+
+The first matrix named a macro INSPECT and SBCL reported `Lock on package COMMON-LISP violated when defining INSPECT as a macro while in package COMMON-LISP-USER.` I renamed the test macro INSPECT-CALL. The cross-host request and subsequent hosts query both reported `gate: ssh to manuel@uu.local failed (exit 255): ssh: Could not resolve hostname uu.local: Name or service not known`. The x64 run is recorded separately. An additional oracle refused the computed keyword for long DEFSETF. See log/04-place-expansion-diary.md for that difference.
+
+### What I learned
+
+Comparing whole phase logs caught a source legality problem before the experiment could claim parity. It would be useful to support explicit package locks as a separate compiler policy.
+
+### What was tricky to build
+
+The source generator enumerates the power set of the three situations under four contexts and the seven arithmetic inputs are derived from zero and both ends of signed fixnum storage.
+
+### What warrants a second pair of eyes
+
+Review the distinction between results of the original cohort and new generated workloads. Both are regression checks, only one counts upstream identities.
+
+### What should be done in the future
+
+Retry the remote Gate checkpoint after name resolution recovers. Continue with CTK-CL-013.
+
+### Code review instructions
+
+Use sources/verification.txt to find exact commands, and sources/phase-output.txt for complete values.
+
+### Technical details
+
+The script invokes SBCL with initialization files disabled and temporary artifacts isolated from user files. It checks observable histories and absence of expansion during load.

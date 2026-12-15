@@ -1,0 +1,15 @@
+.gate.d/83-expansion.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/83-expansion.ts
+.gate.d/84-pattern.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/84-pattern.ts
+.gate.d/85-places.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/85-places.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 83-expansion.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/83-expansion.ts, 84-pattern.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/84-pattern.ts, 85-places.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/85-places.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 574174df9688ce54 (HEAD 15d3db4 + changes): 1 demands, 1 items before listing
+  required    cl/expansion                        x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree 574174df9688ce54 after 0:00: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/expansion: part of test's plan
+  (judged by the expectations it was submitted with, config d68e8069e8d4; this checkout is tree 7594ca0c46c01855)
+pass  cl/expansion @x64                    laptop    ok 1
+removed .gate.d/83-expansion.local.ts, .gate.d/84-pattern.local.ts, .gate.d/85-places.local.ts

@@ -1,4 +1,4 @@
-import { asFloat, asFraction, binary, isFloat, negate, negative, roundTo, zero } from './real.ts';
+import { asFloat, asFraction, binary, formats, isFloat, negate, negative, roundTo, zero } from './real.ts';
 import type { Binary, Components, Fail, FloatFormat, FloatValue, Fraction, Real } from './real.ts';
 
 const ZERO: Fraction = [0n, 1n], ONE: Fraction = [1n, 1n];
@@ -100,15 +100,21 @@ function polarInputs(z: Components): [number, number, number] {
 
 function logRadius(x: number, y: number) {
   const a = Math.max(Math.abs(x), Math.abs(y)), b = Math.min(Math.abs(x), Math.abs(y));
-  if (a === 0) return -Infinity;
-  // Avoid losing a small change near |z|=1 when forming the length.
-  if (a >= 0.5 && a <= 1) return Math.log1p((a - 1) * (a + 1) + b * b) / 2;
   return Math.log(a) + Math.log1p((b / a) ** 2) / 2;
 }
 
 function logarithm(z: Components, fail: Fail): Pair {
   const [x, y, k] = polarInputs(z);
   if (x === 0 && y === 0) fail('DIVISION-BY-ZERO');
+  // Near the unit circle x²+y²-1 may be far smaller than the rounding
+  // error of either square. Calculate that difference before rounding.
+  const m = Math.max(Math.abs(x), Math.abs(y));
+  if (!k && m >= 0.5 && m <= 1) {
+    const square = (v: Real) => binary('*', asFraction(v), asFraction(v), fail);
+    const norm = binary('+', square(z.real), square(z.imag ?? ZERO), fail);
+    const delta = binary('-', norm, ONE, fail);
+    return [Math.log1p(scalar(delta)) / 2, Math.atan2(y, x)];
+  }
   return [logRadius(x, y) + k * Math.LN2, Math.atan2(y, x)];
 }
 
@@ -168,25 +174,30 @@ function tanPair(x: number, y: number): Pair {
   return [s * c / d, sh * Math.cosh(y) / d];
 }
 
-function exponential(x: number, y: number): Pair {
+// exp(x) can overflow while both rectangular components remain finite.
+// Zero factors must keep their sign even if the half exponential overflows.
+function scaledExp(x: number, factor: number) {
+  if (factor === 0) return factor;
   const a = Math.exp(x);
-  if (Number.isFinite(a)) return [a * Math.cos(y), a * Math.sin(y)];
-  // One overflowing radial factor can still yield two finite components.
+  if (Number.isFinite(a)) return a * factor;
   const half = Math.exp(x / 2);
-  return [(half * Math.cos(y)) * half, (half * Math.sin(y)) * half];
+  return (half * factor) * half;
+}
+
+function exponential(x: number, y: number): Pair {
+  return [scaledExp(x, Math.cos(y)), scaledExp(x, Math.sin(y))];
 }
 
 function trig(op: string, x: number, y: number): Pair {
   const hyperbolic = op === 'SINH' || op === 'COSH';
   const a = hyperbolic ? y : x, b = hyperbolic ? x : y;
   const s = Math.sin(a), c = Math.cos(a);
-  const sh = Math.sinh(b), ch = Math.cosh(b);
-  switch (op) {
-    case 'SIN': return [s * ch, c * sh];
-    case 'COS': return [c * ch, -s * sh];
-    case 'SINH': return [c * sh, s * ch];
-    default: return [c * ch, s * sh];
-  }
+  const [even, odd] = op === 'SIN' || op === 'SINH' ? [s, c] : [c, op === 'COS' ? -s : s];
+  const ch = Math.cosh(b), sh = Math.sinh(b);
+  // When cosh overflows the exp(-|b|) term is already negligible.
+  const e = Number.isFinite(ch) ? even * ch : scaledExp(Math.abs(b), even / 2);
+  const o = Number.isFinite(sh) ? odd * sh : scaledExp(Math.abs(b), sign(b) * odd / 2);
+  return op === 'SINH' ? [o, e] : [e, o];
 }
 
 function inverse(op: string, x: number, y: number, fail: Fail): Pair {
@@ -218,6 +229,16 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
   };
   const out = (r: number, i?: number): Components =>
     i === undefined ? { real: checked(r) } : { real: checked(r), imag: checked(i) };
+  // A rounded binary64 value carries no inexact flag. For one-argument
+  // transcendental functions whose only tiny root is zero, a nonzero
+  // rational or float input gives an inexact tiny answer even at equality
+  // with its argument (for instance sin of the smallest positive double).
+  const transcendental = (r: number) => {
+    const answer = checked(r);
+    if (Math.abs(answer.value) < 2 ** formats[format].min && !zero(a.real))
+      fail('FLOATING-POINT-UNDERFLOW');
+    return { real: answer };
+  };
   const isZero = (z: Components) => zero(z.real) && zero(z.imag ?? ZERO);
   const [x, y] = components(a);
 
@@ -264,46 +285,60 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
     }
     if (integer) {
       const n = exponent[0];
-      if (real && (isFloat(a.real) ? Math.abs(x) === 1 : a.real[0] === 1n && a.real[1] === 1n ||
-          a.real[0] === -1n && a.real[1] === 1n)) {
+      const unit = (v: Real) => isFloat(v) ? Math.abs(v.value) === 1 : v[0] === v[1] || v[0] === -v[1];
+      if (real && unit(a.real)) {
         const result = negative(a.real) && (n & 1n) ? -1 : 1;
         return given ? out(result) : { real: result === 1 ? ONE : negate(ONE) };
+      }
+      if (zero(a.real) && a.imag !== undefined && unit(a.imag)) {
+        // Pure imaginary units have period four even for bignum exponents.
+        const index = Number((negative(a.imag) ? -n : n) & 3n);
+        const r = [1, 0, -1, 0][index], i = [0, 1, 0, -1][index];
+        return given ? out(r, i) : { real: [BigInt(r), 1n], imag: [BigInt(i), 1n] };
       }
       return integerPower(a, n, fail);
     }
     const [u, v] = components(b);
-    if (real && b.imag === undefined && (x >= 0 || Number.isInteger(u))) {
-      const p = Math.pow(x, u);
+    if (real && b.imag === undefined && (!negative(a.real) || isFloat(exponent) && Number.isInteger(u))) {
+      const p = Number.isFinite(x) && x !== 0 ? Math.pow(x, u) : Math.exp(u * logarithm(a, fail)[0]);
       if (p === 0) fail('FLOATING-POINT-UNDERFLOW');
-      if (Number.isFinite(p) && Number.isFinite(x)) return out(p);
+      return out(p);
     }
     if (b.imag === undefined && u === 0.5) return out(...sqrtPair(x, y));
     const [log, angle] = logarithm(a, fail);
     const radius = u * log - v * angle;
     if (Math.exp(radius) === 0) fail('FLOATING-POINT-UNDERFLOW');
+    if (real && b.imag === undefined && negative(a.real)) {
+      // Reduce the angle modulo two turns of PI before converting to a
+      // host angle. Half-integer powers lie exactly on the imaginary axis.
+      const [n, d] = asFraction(exponent);
+      const rem = n % (2n * d);
+      if (d === 2n) return out(0, ((n & 3n) === 1n ? 1 : -1) * Math.exp(radius));
+      return out(...exponential(radius, Math.PI * scalar([rem, d])));
+    }
     return out(...exponential(radius, u * angle + v * log));
   }
   if (op === 'CIS') return out(Math.cos(x), Math.sin(x));
   if (op === 'SQRT') return real && x >= 0 ? out(Math.sqrt(x)) : out(...sqrtPair(x, y));
   if (op === 'EXP') {
     if (Math.exp(x) === 0) fail('FLOATING-POINT-UNDERFLOW');
-    return real ? out(Math.exp(x)) : out(...exponential(x, y));
+    return real ? transcendental(Math.exp(x)) : out(...exponential(x, y));
   }
 
   if (real) {
     switch (op) {
-      case 'SIN': return out(Math.sin(x));
+      case 'SIN': return transcendental(Math.sin(x));
       case 'COS': return out(Math.cos(x));
-      case 'TAN': return out(Math.tan(x));
-      case 'SINH': return out(Math.sinh(x));
+      case 'TAN': return transcendental(Math.tan(x));
+      case 'SINH': return transcendental(Math.sinh(x));
       case 'COSH': return out(Math.cosh(x));
-      case 'TANH': return out(Math.tanh(x));
-      case 'ATAN': return out(Math.atan(x));
-      case 'ASINH': return out(Math.asinh(x));
+      case 'TANH': return transcendental(Math.tanh(x));
+      case 'ATAN': return transcendental(Math.atan(x));
+      case 'ASINH': return transcendental(Math.asinh(x));
       case 'ACOSH': if (x >= 1) return out(Math.acosh(x)); break;
-      case 'ASIN': if (Math.abs(x) <= 1) return out(Math.asin(x)); break;
+      case 'ASIN': if (Math.abs(x) <= 1) return transcendental(Math.asin(x)); break;
       case 'ACOS': if (Math.abs(x) <= 1) return out(Math.acos(x)); break;
-      case 'ATANH': if (Math.abs(x) < 1) return out(Math.atanh(x)); break;
+      case 'ATANH': if (Math.abs(x) < 1) return transcendental(Math.atanh(x)); break;
     }
   }
   switch (op) {
@@ -317,7 +352,8 @@ export function elementary(op: string, args: Components[], fail: Fail): Componen
       // Real inputs select the CL principal branch. For complex inputs a
       // signed zero explicitly selects the corresponding limiting side.
       const fromBelow = (op === 'ASIN' || op === 'ACOS') && x > 1 || op === 'ATANH' && x < -1;
-      return out(...inverse(op, x, real && fromBelow ? -0 : y, fail));
+      const fromLeft = (op === 'ATAN' && y > 1 || op === 'ASINH' && y < -1) && !isFloat(a.real) && zero(a.real);
+      return out(...inverse(op, fromLeft ? -0 : x, real && fromBelow ? -0 : y, fail));
     }
     default: throw Error('unknown elementary operation ' + op);
   }

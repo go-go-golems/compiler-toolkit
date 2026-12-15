@@ -68,5 +68,33 @@ for (const [index, words] of lines.entries()) {
     results.set(key, stats);
   }
 }
-for (const [key, stats] of results) console.log(key, JSON.stringify(stats));
+// Regression bounds for this specific x64 corpus, measured in complex-grid.txt.
+// Small components after cancellation have separate rational controls below.
+for (const [key, stats] of results) {
+  console.log(key, JSON.stringify(stats));
+  assert.equal(stats.signs, 0, key);
+  const limit = { 'single/LOG': 41, 'double/LOG': 18, 'single/EXPT': 21 }[key] ?? 4;
+  assert.ok(stats.maxUlp <= limit, key);
+}
 console.log('Compared', cases.length, 'SBCL numeric packets with shape and precision checks');
+
+// The two largest single-precision gaps occur after cancellation. Instead
+// of adopting a global tolerance, bound them by exact rational series.
+const controls = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--script',
+  import.meta.dirname + '/20-bounds.lisp'], { encoding: 'utf8' });
+for (const row of controls.trim().split('\n')) {
+  const [op, digits, n, e] = row.split(' ');
+  const format = digits === '24' ? 'single' : 'double';
+  const target = Number(n) * 2 ** Number(e);
+  const index = cases.findIndex(([name, z, b]) => name === op && b && z.real.format === format
+    && z.real.value === 1 && z.imag.value === (op === 'LOG' ? -0.75 : 0.75));
+  const [, ...args] = cases[index];
+  const value = elementary(op, args, c => assert.fail(c));
+  const actual = (op === 'LOG' ? value.real : value.imag).value;
+  const [, sn, se, ss] = lines[index].split(' ').slice(op === 'LOG' ? 0 : 4);
+  const sbcl = Number(ss) * Number(sn) * 2 ** Number(se);
+  const gap = x => Math.abs(Number(bits(x, format) - bits(target, format)));
+  console.log('RATIONAL-BOUNDS', { op, format, target, actual, sbcl, actualUlp: gap(actual), sbclUlp: gap(sbcl) });
+  // Bound regression against the independent first trial (complex-proof.txt).
+  assert.ok(gap(actual) <= (format === 'single' ? 0 : op === 'LOG' ? 16 : 34));
+}

@@ -161,3 +161,67 @@ Read the exact product formula, `ellipse` and `integerPower`, then the six named
 ### Technical details
 
 The SBCL script emits the sign, significand and exponent of each real component. The JS driver reconstructs each exact finite floating field and computes the spacing count between same-sign IEEE encodings. Source files are under the owning ticket. No shared graph or toolkit change was needed.
+
+## Step 3 — Bound the cancellation errors and extend finite-range coverage
+
+Two large differences from SBCL required an independent numerical check. I evaluated the elementary series in exact rational arithmetic to enclose each disputed result and converted both endpoints at each precision. The intervals agree on the correctly rounded components. Both single-precision components from this implementation match. The double-precision cancellation errors remain measurable.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Use evidence from the first oracle comparison to investigate difficult inputs and avoid extrapolating a precision claim across the entire domain.
+
+**Inferred user intent** Keep an independently reproducible precision analysis and document limitations, including negative results.
+
+**Commit (code)** `9243096` — feat(common-lisp): implement exact complex arithmetic and principal elementary functions
+
+### What I did
+
+- Added `scripts/20-bounds.lisp`. The logarithm of `1+3i/4` has components `atanh(9/41)` and `atan(3/4)`. The logarithm of `2+i/2` has components `atanh(13/21)` and `atan(1/4)`. Use their exact series bounds for the disputed LOG quotient and an EXPT whose small imaginary part subtracts two similar terms.
+- Linked `82-complex.ts`, ran `npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/complex` in tmux twice and removed `82-complex.local.ts`. Saved the initial bound observations from `859429-j2` and the revised edge suite at `478bbb-j2`.
+- Used the first measured discrepancies as local regression limits for this fixed x64 matrix. Required zero sign discrepancies. Compared both single-precision controls with the bounded result and the two double-precision controls against their own baseline errors.
+- Extended tests for rational imaginary axis cuts, exact powers of i with large exponents, tiny real arguments, components near the unit circle and near-overflow complex exponentials. Reviewed the [ATAN cuts](https://www.lispworks.com/documentation/HyperSpec/Body/f_asin_.htm) separately from the two-sided signed float tests.
+
+### Why
+
+A small imaginary component can lose many relative digits even when its absolute error is close to a single spacing of the larger component. Treating both SBCL and the toolkit as unverified approximations identifies these cases without adopting a broad tolerance.
+
+### What worked
+
+Both jobs passed. All 2,208 fixed-grid packets retained their shape, precision and signs. A factorization of the exponential into half factors and trigonometric terms allows finite components even when the magnitude alone overflows. The LOG residual now uses exact squared fractions before forming the small difference from one.
+
+### What didn't work
+
+No failed Gate requests in this step. The two double controls do **not** round correctly.
+
+| Component | Precision | CTK distance in spacings | SBCL distance in spacings |
+|---|---|---:|---:|
+| real LOG(1−3i/4, 2+i/2) | single | 0 | 41 |
+| real LOG(1−3i/4, 2+i/2) | double | 16 | 34 |
+| imaginary (1+3i/4)^(−1/4+3i/4) | single | 0 | 21 |
+| imaginary (1+3i/4)^(−1/4+3i/4) | double | 34 | 34 |
+
+### What I learned
+
+Agreement between the two implementations on the last row hid an error of 34 local spacings. The bounded rational series was essential to finding it.
+
+### What was tricky to build
+
+For ATAN and SIN the next omitted term bounds the alternating error. For the positive ATANH series the remainder is bounded by that term divided by `1−x²`. For negative exponentials on the interval used here, an alternating series again suffices. Computation stops with twice the binary64 precision for the first neglected term. Rounding the rational lower and upper bounds to the same float checks sufficiency independently.
+
+### What warrants a second pair of eyes
+
+The double precision controls bound regression on this matrix only. Binary64 host kernels expose no discarded-bit flag. The implementation recognizes certain tiny transcendental results at real arguments, but complete classification of underflow on complex transcendental components would need more information.
+
+### What should be done in the future
+
+Recheck the extreme rational arguments which produce representable inverse functions. Preserve the two independent controls if a future change introduces higher precision kernels.
+
+### Code review instructions
+
+Read `scripts/20-bounds.lisp` and the `RATIONAL-BOUNDS` entries in `sources/complex-edges.txt`. Compare the tested outputs and sign checks in `test/complex.test.ts` against `world/complex.ts`.
+
+### Technical details
+
+`sources/complex-proof.txt` records the first bounded comparisons. `sources/complex-edges.txt` adds the regression checks for the same control values. The first grid covers 48 complex argument pairs in each format, with 23 evaluated rows per pair including repeated real CIS calls.

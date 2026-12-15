@@ -33,6 +33,7 @@ test('complex exact arithmetic retains rational numerators across products, quot
   assert.deepEqual(call('EXPT', exact(0n), exact(0n)), exact(1n));
   assert.deepEqual(call('EXPT', exact(1n), exact(wide)), exact(1n));
   assert.deepEqual(call('EXPT', exact(-1n), exact(-wide - 1n)), exact(-1n));
+  assert.deepEqual(call('EXPT', exact(0n, -1n), exact(wide + 1n)), exact(0n, -1n));
   assert.deepEqual(call('EXPT', exact(0n), exact(wide)), exact(0n));
   for (const n of [-wide, -1n, 0n, 1n, wide]) {
     const c = exact(n, 1n);
@@ -71,6 +72,7 @@ test('conjugation, absolute value, sign and zero powers distinguish all real rep
   assert.deepEqual(call('EXPT', exact(3n), z(0)), z(1));
   assert.deepEqual(call('EXPT', z(-0), exact(3n)), z(-0));
   assert.deepEqual(call('EXPT', z(-2), z(3)), z(-8));
+  assert.deepEqual(call('EXPT', z(-1), z(-1.5)), z(0, 1));
 });
 
 test('signed zeros and real defaults select principal values at each cut', () => {
@@ -96,6 +98,10 @@ test('signed zeros and real defaults select principal values at each cut', () =>
   assert.deepEqual(call('ASIN', z(2)), call('ASIN', z(2, -0)));
   assert.deepEqual(call('ACOS', z(-2)), call('ACOS', z(-2, 0)));
   assert.deepEqual(call('ATANH', z(-2)), call('ATANH', z(-2, -0)));
+  const atan = call('ATAN', exact(0n, 2n));
+  assert.deepEqual(atan.real, z(-pi / 2, undefined, 'single').real);
+  const asinh = call('ASINH', exact(0n, -2n));
+  assert.ok(isFloat(asinh.real) && asinh.real.value < 0);
   assert.deepEqual(call('SQRT', exact(-4n)), z(0, 2, 'single'));
   assert.deepEqual(call('LOG', z(8), z(2)), z(3));
   assert.deepEqual(call('LOG', z(8), z(0)), z(0));
@@ -109,6 +115,11 @@ test('domain and range errors use the arithmetic failure callback', () => {
   ] as const) assert.throws(() => call(name, ...args), /DIVISION-BY-ZERO/);
   assert.throws(() => call('EXP', z(1024)), /OVERFLOW/);
   assert.throws(() => call('EXP', z(-1024)), /UNDERFLOW/);
+  assert.throws(() => call('EXP', z(-710)), /UNDERFLOW/);
+  for (const name of ['SIN', 'SINH', 'ATAN', 'ASIN', 'ASINH', 'ATANH', 'TAN', 'TANH']) {
+    assert.throws(() => call(name, z(tiny)), /UNDERFLOW/);
+    assert.deepEqual(call(name, z(-0)), z(-0));
+  }
   assert.throws(() => call('EXP', z(128, undefined, 'single')), /OVERFLOW/);
   assert.throws(() => call('ABS', z(huge, huge)), /OVERFLOW/);
 });
@@ -118,6 +129,21 @@ test('normalization preserves finite logarithms, phases and square roots', () =>
   assert.deepEqual(call('LOG', exact(wide)), z(4096 * Math.LN2, undefined, 'single'));
   assert.deepEqual(call('LOG', { real: [1n, wide] }), z(-4096 * Math.LN2, undefined, 'single'));
   assert.deepEqual(call('PHASE', exact(wide, wide)), z(Math.PI / 4, undefined, 'single'));
+  assert.deepEqual(call('EXPT', exact(wide), { real: [1n, 4096n] }), z(2, undefined, 'single'));
+  assert.deepEqual(call('EXPT', { real: [1n, wide] }, { real: [1n, 4096n] }), z(0.5, undefined, 'single'));
+  const residual = pair(call('LOG', z(0.6, 0.8)))[0];
+  // The two binary64 literals lie just outside the unit circle.
+  assert.ok(residual > 0 && residual < Number.EPSILON);
+  // At these arguments the radius exceeds MAX_VALUE by 2^(1/4).
+  // Both coordinates are smaller by a factor of sqrt(2), so they fit.
+  const angle = Math.PI / 4, limit = Math.log(huge) + Math.LN2 / 4;
+  for (const [op, input] of [
+    ['EXP', z(limit, angle)], ['SIN', z(angle, limit + Math.LN2)],
+    ['COSH', z(limit + Math.LN2, angle)],
+  ] as const) {
+    const fields = pair(call(op, input));
+    assert.ok(fields.every(x => x > huge / Math.SQRT2 && x <= huge));
+  }
   for (const x of [huge, tiny]) {
     const [r, i] = pair(call('SQRT', z(x, x)));
     assert.ok(r > i && i > 0);

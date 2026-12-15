@@ -215,7 +215,9 @@ test('short-circuit forms consume the primary once and preserve the last result 
   assert.equal(choice.then.context, 'all');
   const body = node(parse('(prog2 (a) (b) (c))').lambdas[0].body, 'seq');
   assert.equal(body.forms[0].context, 'discard');
-  assert.equal(node(body.forms[1], 'mvProg1').value.context, 'one');
+  const primary = node(node(body.forms[1], 'mvProg1').value, 'values');
+  assert.equal(primary.args.length, 1);
+  assert.equal(primary.args[0].context, 'one');
   const mv = node(parse('(multiple-value-prog1 (b) (c))').lambdas[0].body, 'mvProg1');
   assert.equal(mv.value.context, 'all');
 });

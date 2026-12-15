@@ -69,6 +69,7 @@ export class Structures {
   install([name, include, typed, named, pad, specs, standard, constructorFn, printKey, printer, doc]: Word[]) {
     const w = this.world, h = w.heap, nil = w.nil;
     const shape = this.shape(typed);
+    if (shape !== 'record') w.types.typeName(name);
     const parent = include === nil ? undefined : this.require(include);
     if (parent && parent.shape !== shape) fault('incompatible structure representations');
     const readers = new Set(parent?.readers), markers = new Map(parent?.markers);

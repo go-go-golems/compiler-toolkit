@@ -8,7 +8,7 @@ import { Expansion } from './expand.ts';
 import type { ExpansionContext } from './expand.ts';
 import { Environment, declarations, situations } from './environment.ts';
 import type { Declarations } from './environment.ts';
-import { functionName, occurrence, Syntax } from './syntax.ts';
+import { asSyntax, functionName, occurrence, Syntax } from './syntax.ts';
 import { analyze } from './analyze.ts';
 
 type Forms = readonly Form[];
@@ -36,14 +36,9 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
   const { heap, nil } = world;
   const bindings: Binding[] = [];
   const lambdas: Lambda[] = [];
-  const cl = world.package('COMMON-LISP');
   const readerSyntax = world.package('CTK');
   const isSymbol = (f: Form) => heap.kind(f.value) === 'symbol';
-  function standard(f: Form): string | undefined {
-    if (!isSymbol(f)) return;
-    const s = world.symbol(f.value);
-    if (s.home === cl) return s.name;
-  }
+  function standard(f: Form) { return builder.name(f.value); }
   function symbol(f: Form): Word {
     if (!isSymbol(f)) fail(f, 'expected a symbol');
     return f.value;
@@ -55,6 +50,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
   }
   function list(f: Form): Forms {
     if (f.value === nil) return [];
+    f = asSyntax(world, f);
     if (heap.kind(f.value) !== 'pair' || f.tail || !f.children.length) fail(f, 'expected list syntax');
     return f.children;
   }
@@ -238,30 +234,6 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
     return { ...at(f, context), tag: 'tagbody', id, forms: statements.map(x => expression(x, inner, 'discard')) };
   }
 
-  function conditional(f: Form, op: string, args: Forms, s: Scope, context: Context): Expr {
-    // Build from right to left. A successful OR test (or single-form COND
-    // clause) returns its primary value without executing the form twice.
-    const base = at(f, context);
-    let i = args.length;
-    let rest: Expr = op !== 'COND' && i ? expression(args[--i], s, context)
-      : literal(f, context, op === 'AND' ? world.t : nil);
-    while (i) {
-      const clause = args[--i];
-      const [test, ...forms] = op === 'COND' ? list(clause) : [clause];
-      if (!test) fail(clause, 'expected a test');
-      const init = expression(test, s, 'one');
-      if (op === 'AND') rest = { ...base, tag: 'if', test: init, then: rest, else: literal(f, context) };
-      else if (forms.length) rest = { ...base, tag: 'if', test: init, then: seq(clause, forms, s, context), else: rest };
-      else {
-        const id = bind(s, nil, 'lexical');
-        rest = { ...base, tag: 'let', sequential: false, recursive: false, bindings: [{ id, init }],
-          body: { ...base, tag: 'if', test: { ...at(test, 'one'), tag: 'read', id },
-            then: { ...at(test, context), tag: 'read', id }, else: rest } };
-      }
-    }
-    return rest;
-  }
-
   function expression(input: Form, s: Scope, context: Context): Expr {
     const f = examined && input === syntax ? input : expansion.head(input, s.env);
     const base = at(f, context);
@@ -271,7 +243,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
     }
     if (heap.kind(f.value) !== 'pair') return literal(f, context, f.value);
     const [head, ...args] = list(f);
-    const op = standard(head);
+    const op = builder.operator(head.value);
     if (!op && isSymbol(head)) {
       const symbol = world.symbol(head.value);
       if (symbol.home === readerSyntax && ['QUASIQUOTE', 'UNQUOTE', 'UNQUOTE-SPLICING', 'UNQUOTE-NSPLICING'].includes(symbol.name)) {
@@ -299,22 +271,16 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
         return { ...base, tag: 'if', test: one(args[0]), then: expression(args[1], s, context),
           else: args[2] ? expression(args[2], s, context) : literal(f, context) };
       }
-      case 'AND': case 'OR': case 'COND': return conditional(f, op, args, s, context);
       case 'PROGN': return seq(f, args, s, context);
-      case 'PROG1': case 'PROG2': case 'MULTIPLE-VALUE-PROG1': {
-        const i = op === 'PROG2' ? 1 : 0;
-        check(i + 1, Infinity);
-        const keep: Expr = { ...base, tag: 'mvProg1',
-          value: op === 'MULTIPLE-VALUE-PROG1' ? all(args[i]) : one(args[i]),
-          body: seq(f, args.slice(i + 1), s, 'discard') };
-        return i ? { ...base, tag: 'seq', forms: [expression(args[0], s, 'discard'), keep] } : keep;
-      }
+      case 'MULTIPLE-VALUE-PROG1':
+        check(1, Infinity);
+        return { ...base, tag: 'mvProg1', value: all(args[0]), body: seq(f, args.slice(1), s, 'discard') };
       case 'LET': case 'LET*': case 'LABELS': case 'FLET': return local(f, op, args, s, context);
       case 'LOCALLY': case 'MACROLET': case 'SYMBOL-MACROLET': {
         const local = op !== 'LOCALLY';
         if (local) check(1, Infinity);
-        const env = local ? expansion.scope(op, args[0], s.env) : s.env;
         const info = declarations(builder, local ? args.slice(1) : args);
+        const env = local ? expansion.scope(op, args[0], s.env, info.specials) : s.env;
         return seq(f, info.forms, bodyScope({ ...s, env }, info), context);
       }
       case 'THE': check(2); return expression(args[1], s, context);
@@ -336,8 +302,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
         return forms.length === 1 ? forms[0] : { ...base, tag: 'seq', forms };
       }
       case 'FUNCTION': check(1); return fn(args[0], s, context);
-      case 'LAMBDA': return fn(f, s, context);
-      case 'DEFUN': {
+      case '%DEFUN': {
         check(2, Infinity);
         const name = functionName(world, args[0].value);
         const id = lambda(f, args.slice(1), s, name);
@@ -346,9 +311,9 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
           { ...at(f, 'discard'), tag: 'defun', name, id }, literal(f, context, args[0].value),
         ] };
       }
-      case 'DEFVAR': case 'DEFPARAMETER': {
-        const always = op === 'DEFPARAMETER';
-        check(always ? 2 : 1, 3);
+      case '%DEFVAR': case '%DEFPARAMETER': {
+        const always = op === '%DEFPARAMETER';
+        check(always ? 2 : 1, 2);
         return { ...base, tag: 'specialDef', name: variable(args[0]), always, init: args[1] && one(args[1]) };
       }
       case 'PROGV':
@@ -358,7 +323,7 @@ function resolve(world: World, syntax: Form, { expansion, env, examined, initial
       case 'VALUES':
         if (s.functions.has(head.value)) break;
         return { ...base, tag: 'values', args: args.map(one) };
-      case 'MULTIPLE-VALUE-BIND': {
+      case '%MULTIPLE-VALUE-BIND': {
         check(2, Infinity);
         const info = declarations(builder, args.slice(2));
         const { forms, specials } = info;

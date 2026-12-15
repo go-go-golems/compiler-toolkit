@@ -79,6 +79,7 @@ export class LispSymbol {
   readonly value: Cell;
   readonly function: Cell;
   special = false;
+  declaration = false;
   notinline = false;
   private roots?: Set<Cell>;
   private readonly index: SymbolIndex;

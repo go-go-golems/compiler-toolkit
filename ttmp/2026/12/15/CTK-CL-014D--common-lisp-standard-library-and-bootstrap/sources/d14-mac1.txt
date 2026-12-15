@@ -1,0 +1,26 @@
+.gate.d/51-library.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-library.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree c8b613c9d6830e16 (HEAD e1e953c + changes): 4 demands, 4 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/load-time                        x64
+  required    cl/library                          x64
+  required    cl/compiler-calls                   x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/library, cl/compiler-calls)
+submitted r1: test ctk/common-lisp-world: 4 items, expected about 1 min (configured times: no run of these suites measured yet)
+FAIL  test ctk/common-lisp-world (r1) on tree c8b613c9d6830e16 after 0:11: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/compiler-calls,cl/load-time,cl/library,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config d0840e0fdc80; this checkout is tree 6f641a0d311cb6a4)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/load-time @x64                    laptop    ok 1
+pass  cl/library @x64                      laptop    ok 1
+FAIL  cl/compiler-calls @x64               laptop    ok 0 (1 failed)
+      cl/compiler-calls on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/bde22b-j5/log
+      cl/compiler-calls/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 4 required items: 3 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/compiler-calls @x64  cl/compiler-calls  [j5]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/compiler-calls@x64
+removed .gate.d/51-library.local.ts

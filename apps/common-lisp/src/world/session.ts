@@ -147,12 +147,12 @@ export class KernelSession extends Documented {
       let define = false;
       if (heap.kind(form.value) === 'pair' && !form.tail) {
         const [head, ...args] = form.children;
-        const op = syntax.name(head.value);
+        const op = syntax.operator(head.value);
         switch (op) {
           case 'PROGN': return group(args, env, mode);
           case 'LOCALLY': case 'MACROLET': case 'SYMBOL-MACROLET': {
-            const outer = op === 'LOCALLY' ? env : expansion.scope(op, args[0], env);
             const info = declarations(syntax, op === 'LOCALLY' ? args : args.slice(1));
+            const outer = op === 'LOCALLY' ? env : expansion.scope(op, args[0], env, info.specials);
             return group(info.forms, outer.body(info), mode);
           }
           case 'EVAL-WHEN': {
@@ -162,7 +162,7 @@ export class KernelSession extends Documented {
             if (load) return group(args.slice(1), env, { builder: mode.builder, alsoNow });
             return alsoNow ? group(args.slice(1), env) : [nil];
           }
-          case 'DEFVAR': case 'DEFPARAMETER':
+          case '%DEFVAR': case '%DEFPARAMETER':
             if (mode) world.symbol(args[0].value).special = true;
             break;
         }

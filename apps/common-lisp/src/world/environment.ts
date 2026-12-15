@@ -75,7 +75,12 @@ export function declarations(s: Syntax, forms: readonly Occurrence[], docs = fal
 
 export function proclaim(s: Syntax, specs: Word[]) {
   const info: Declarations = { specials: new Set(), notinline: new Map() };
-  for (const spec of specs) declaration(s, spec, info);
+  for (const spec of specs) {
+    const [head, ...args] = s.items(spec);
+    if (head === s.world.cl('DECLARATION')) {
+      for (const name of args) s.world.types.declare(name);
+    } else declaration(s, spec, info);
+  }
   for (const name of info.specials) s.world.symbol(name).special = true;
   for (const [name, value] of info.notinline) s.world.symbol(name).notinline = value;
 }

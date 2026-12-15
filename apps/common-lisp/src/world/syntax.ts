@@ -28,6 +28,14 @@ export class Syntax {
   }
   fresh(prefix = 'TEMP') { return this.keep(this.world.uninterned(prefix)); }
   items(value: Word) { return unpack(this.world, value); }
+  /** Private lowering forms use the CTK package. A user symbol with the
+   * same spelling never acquires operator semantics. */
+  operator(value: Word) {
+    const name = this.name(value);
+    if (name !== undefined || this.world.heap.kind(value) !== 'symbol') return name;
+    const symbol = this.world.symbol(value);
+    if (symbol.home === this.world.package('CTK') && symbol.name.startsWith('%')) return symbol.name;
+  }
   name(value: Word) {
     if (this.world.heap.kind(value) !== 'symbol') return;
     const symbol = this.world.symbol(value);
@@ -71,6 +79,14 @@ export function occurrence(world: World, value: Word, site: Pick<Occurrence, 'fi
     };
   }
   return wrap(value);
+}
+
+/** A #n# reference is a leaf in the source tree, even when it denotes a
+ * list. Materialize list syntax at the reference site only when a caller
+ * requests code, including bindings and lambda lists. */
+export function asSyntax(world: World, form: Occurrence): Occurrence {
+  return world.heap.kind(form.value) === 'pair' && !form.children.length
+    ? occurrence(world, form.value, form) : form;
 }
 
 /** CL has one function namespace. Both the compiler and FDEFINITION use

@@ -257,3 +257,67 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-librar
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/startup,cl/load-time,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/94-startup-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources tools/bench/uu.sh cl-library-growth; npm run -s gate -- unlink 94-startup-timing.local.ts
 ```
+
+## Step 5 — Expose Lisp compiler operations and route control macros through expansion
+
+Lisp programs can now compile already-read syntax using the lexical resolver, change a named definition and inspect compiled functions. I used the differential runner to find where a VM instruction or a name in the standard package had obscured a missing public binding.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Saved the startup study in `d54e237`. In `5517d3a` I kept string documentation with the resolved function and its compiled code, passed macro docs through the generated lambda, pruned per-closure overrides when their pool dies, and checked bootstrap function arity.
+- In `eaa43c1` I implemented COMPILE and FUNCTION-LAMBDA-EXPRESSION. Live lambda evaluation retains the input literals. The existing condition dispatcher counts warnings, including muffled ones and nested compilation. The existing indexed storage bound supplies the three packet limits. The public session now installs iteration forms.
+- Made AND, OR, COND, LAMBDA, PROG1, PROG2, DEFUN, DEFVAR, DEFPARAMETER and MULTIPLE-VALUE-BIND actual macro functions. Removed the parallel conditional compiler. Four intrinsic forms use the CTK package for their lowered syntax.
+- Checked DECLARATION collisions in both directions and symbol macros declared SPECIAL in their defining scope. Separated a label reference's source occurrence from its use as code.
+
+### Why
+
+The file compiler is allowed to relocate objects. COMPILE must leave literal identity intact. DEFMACRO and the ordinary compiler use the same code objects, so documentation survives loading without a global registry of source text. A standard macro must also be visible to MACRO-FUNCTION and the expansion hook.
+
+### What worked
+
+- `de090f-j3` passed seven tests after fixing the documentation fixture. `b281fd9c856cb280` passed compiler calls and typecheck. `a3d58f9eb013f6d0` passed 43 compiler tests, the load-time and role probes and typecheck.
+- `402ccf29417953bf` passed the expanded 69-test suite and typecheck. It checks shared operand tails and lambda lists, alias token ranges, closure identity, warning accounting, live definition docs and macro expansion in session-backed and standalone compilation.
+
+### What didn't work
+
+- `0e6ee3-j3` reported `Error: <string>:152: destructuring expected another element`. My test redefined a function from one to zero arguments but left its one-parameter compiler macro installed. I explicitly removed that independent expansion before making the zero-argument call.
+- `bde22b-j5` reported `'all' !== 'one'` at `world-compiler.test.ts:218`. PROG2 now saves a single-element VALUES form. I moved the check to its operand and asserted cardinality and context together.
+- `r7176` ran 237 items. Both native hosts in both checks modes failed `reader.test.ts:134` with `1 !== 0`. A previous change eagerly turned each repeated list label into list syntax. A reference token has no children in the source. Restoring that fact and using `asSyntax` when entering a code or binding position preserved both contracts.
+
+### What I learned
+
+A program can see a declaration and a type definition in either order. A check only on registration of a type misses the later PROCLAIM. The name conflict belongs to the world, while a lexical SPECIAL conflict belongs to a particular binding.
+
+### What was tricky to build
+
+The compiler macro is allowed to invoke the compiler. The status of the inner compilation must not leak to a later caller. The condition dispatcher uses a scoped status collector restored in a finally block. Functions do not retain original source forms, so FUNCTION-LAMBDA-EXPRESSION returns NIL for its first result.
+
+### What warrants a second pair of eyes
+
+Review the lifetime of the closure annotations and how SETF names round-trip through the accessor symbol. In the reader, inspect both sides of the syntax boundary. Never recursively follow a cycle merely to read a quoted datum.
+
+### What should be done in the future
+
+Replay the full archive with the new macro and occurrence rules, then rerun the app on both native hosts. Revisit shared names when the object system registers its classes.
+
+### Code review instructions
+
+Start with `test/compiler-interface.test.ts`. Trace a definition through `expand.ts`, `resolve.ts`, `bytecode.ts`, `machine.ts` and `packages.ts`. Read `environment.ts` with `types.ts` for declaration effects.
+
+### Technical details
+
+The compiler jobs were submitted as follows. The second command also ran the independent I/O replay described below.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/compiler-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/compiler-calls,cl/ansi-io-loop,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts; npm run -s gate -- unlink 61-library-ansi.local.ts; npm run -s gate -- unlink 74-inventory.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/compiler-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/compiler-calls,cl/load-time,cl/library,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/compiler-calls,cl/library-roles,cl/load-time,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 6ee5053 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/compiler-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 51-library.local.ts
+```

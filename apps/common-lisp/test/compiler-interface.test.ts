@@ -81,3 +81,44 @@ test('implementation limits describe the indexed storage and character domains',
     (constantp 'lambda-list-keywords))`), ['T', 'T', 'T', 'T', 'T']);
   s.close();
 });
+
+test('public control and definition macros use the normal expansion protocol', () => {
+  const { s, run } = fixture();
+  const forms = ['(and 1 2)', '(or nil t)', '(cond (t 2))', '(prog1 1 2)', '(prog2 1 2)',
+    '(lambda () 13)', '(defun f () 1)', '(defvar *z*)', '(defparameter *z* 1)', '(multiple-value-bind (a) 1 a)'];
+  for (const form of forms) {
+    assert.deepEqual(run(`(let ((op (car '${form})))
+      (values (functionp (macro-function op)) (not (special-operator-p op))
+        (nth-value 1 (macroexpand-1 '${form}))))`), ['T', 'T', 'T'], form);
+  }
+  assert.deepEqual(run(`(let ((n 0)) (values (or (incf n) (incf n)) n
+    (cond ((incf n)) (t :bad)) n (and) (or) (cond)))`), ['1', '1', '2', '2', 'T', 'NIL', 'NIL']);
+  for (const op of ['(and t', '(or nil', '(cond (t']) {
+    assert.deepEqual(run(op + ' (values 3 4)' + (op.startsWith('(cond') ? '))' : ')')), ['3', '4']);
+  }
+  assert.deepEqual(run('(prog1 (values 1 2) (values))'), ['1']);
+  assert.deepEqual(run('(prog2 :discard (values) :discard)'), ['NIL']);
+  assert.deepEqual(run('(flet ((%defun () 2)) (%defun))'), ['2']);
+  assert.deepEqual(run(`(defvar *documented* 55 "first")
+    (defvar *documented* 23 "second")
+    (values *documented* (documentation '*documented* 'variable))`), ['55', '"second"']);
+  assert.deepEqual(run(`(macrolet ((my-value () (list 'or nil 4))) (my-value))`), ['4']);
+  s.close();
+});
+
+test('declaration identifiers and type names exclude each other in either order', () => {
+  const { s, run } = fixture();
+  for (const [i, form] of ['(deftype # () t)', '(defstruct # value)', '(define-condition # () ())',
+    '(defstruct (# (:type list)) value)'].entries()) {
+    const a = 'extension-a' + i, b = 'extension-b' + i;
+    run(`(declaim (declaration ${a}))`);
+    assert.deepEqual(run(`(handler-case (eval '${form.replace('#', a)}) (error () :blocked))`), [':BLOCKED']);
+    run(form.replace('#', b));
+    assert.deepEqual(run(`(handler-case (proclaim '(declaration ${b})) (error () :blocked))`), [':BLOCKED']);
+  }
+  assert.deepEqual(run(`(handler-case (eval '(symbol-macrolet ((x 4)) (declare (special x)) x))
+    (program-error () :blocked))`), [':BLOCKED']);
+  assert.deepEqual(run(`(handler-case (eval '(let () (symbol-macrolet ((x 4)) (declare (special x)) x)))
+    (program-error () :blocked))`), [':BLOCKED']);
+  s.close();
+});

@@ -65,11 +65,14 @@ export class Types {
     world.heap.roots(() => this.names());
     const group = (parent: string, ...children: string[]) => {
       const base = world.cl(parent);
+      if (!this.parents.has(base)) this.parents.set(base, []);
       for (const child of children) {
         const name = world.cl(child);
         this.parents.set(name, [...this.parents.get(name) ?? [], base]);
       }
     };
+    for (const op of ['DECLARATION', 'DYNAMIC-EXTENT', 'FTYPE', 'IGNORABLE', 'IGNORE', 'INLINE',
+      'NOTINLINE', 'OPTIMIZE', 'SPECIAL', 'TYPE']) world.symbol(world.cl(op)).declaration = true;
     group('STANDARD-OBJECT', 'CLASS');
     group('CLASS', 'STRUCTURE-CLASS', 'STANDARD-CLASS', 'BUILT-IN-CLASS');
     group('NUMBER', 'REAL', 'COMPLEX');
@@ -133,8 +136,24 @@ export class Types {
     }
   }
 
+  /** A type name and a declaration identifier cannot name the same
+   * symbol. Check both orders of definition in the live world. */
+  declare(name: Word) {
+    const w = this.world, symbol = w.symbol(name);
+    if (name === w.t || name === w.nil || this.parents.has(name) || this.classes.has(name) ||
+        w.structures.get(name) || symbol.typeExpander.bound)
+      fault('a type name cannot be a declaration identifier');
+    symbol.declaration = true;
+  }
+
+  typeName(name: Word) {
+    const symbol = this.world.symbol(name);
+    if (symbol.declaration) fault('a declaration identifier cannot name a type');
+    return symbol;
+  }
+
   define(name: Word, parents: Word[]): void {
-    this.world.symbol(name);
+    this.typeName(name);
     for (const parent of parents) {
       this.world.symbol(parent);
       if (this.derives(parent, name)) fault('cyclic type inheritance');

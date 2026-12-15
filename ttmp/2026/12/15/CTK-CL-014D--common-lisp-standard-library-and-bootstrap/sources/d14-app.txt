@@ -1,0 +1,32 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+test ctk/common-lisp-world for compiler-toolkit on tree 621b782896bab048 (HEAD 1c72cf0 + changes): 3 demands, 3 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/apps/common-lisp          x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 621b782896bab048 in 4.0 s
+uu: copied tree 621b782896bab048 in 6.7 s
+submitted r7176: test ctk/common-lisp-world: 237 items, expected about 1 min (measured times)
+  listed 1 of 1 suites' items on uu in 0.3 s
+  r7176 still active. test/apps/common-lisp@x64 failed by submitted rules. test/apps/common-lisp/checks-off on uu: 1 failed (559 passed): checks-off/test/reader.test.ts: fail: circular pairs, vector padding, repeated strings and fresh symbols keep graph topology: Expected values to be strictly equal:
+  npm run gate -- log r7176 test/apps/common-lisp@x64
+[1:00] r7176: 119 of 237 items have an outcome; 1 job running, 0 queued, 104 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+FAIL  test ctk/common-lisp-world (r7176) on tree 621b782896bab048 after 1:05: 237 items, 237 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 49bc96e125afee62)
+FAIL  test/apps/common-lisp @x64           uu        checks-off 559 (1 failed), checks-on 559 (1 failed)
+      test/apps/common-lisp/checks-off on uu: 1 failed (559 passed): checks-off/test/reader.test.ts: fail: circular pairs, vector padding, repeated strings and fresh symbols keep graph topology: Expected values to be strictly equal:
+      test/apps/common-lisp/checks-on on uu: 1 failed (559 passed): checks-on/test/reader.test.ts: fail: circular pairs, vector padding, repeated strings and fresh symbols keep graph topology: Expected values to be strictly equal:
+FAIL  test/apps/common-lisp @arm64         bling     checks-off 559 (1 failed), checks-on 559 (1 failed)
+      test/apps/common-lisp/checks-off on bling: 1 failed (559 passed): checks-off/test/reader.test.ts: fail: circular pairs, vector padding, repeated strings and fresh symbols keep graph topology: Expected values to be strictly equal:
+      test/apps/common-lisp/checks-on on bling: 1 failed (559 passed): checks-on/test/reader.test.ts: fail: circular pairs, vector padding, repeated strings and fresh symbols keep graph topology: Expected values to be strictly equal:
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+ledger: 237 required items: 233 passed, 0 known failures (suites that allow them), 4 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/reader.test.ts  [j7177]
+  fail     test/apps/common-lisp @x64  checks-on/test/reader.test.ts  [j7177]
+  fail     test/apps/common-lisp @arm64  checks-off/test/reader.test.ts  [j7178]
+  fail     test/apps/common-lisp @arm64  checks-on/test/reader.test.ts  [j7178]
+  why they failed: npm run gate -- log r7176 (a job's log: --job J)
+  log: npm run gate -- log r7176 test/apps/common-lisp@x64
+  log: npm run gate -- log r7176 test/apps/common-lisp@arm64

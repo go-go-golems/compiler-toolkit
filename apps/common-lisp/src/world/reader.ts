@@ -596,8 +596,9 @@ export class Reader extends Documented {
         const known = this.labels.get(n)
         if (key === '#') {
           if (!known) this.invalid('undefined label ' + n)
-          if (known.value !== undefined)
-            return h.kind(known.value) === 'pair' ? this.computed(start, known.value) : result(known.value)
+          // The reference token owns a span, not a second spelling of
+          // the object. Resolve its contents only in a syntax position.
+          if (known.value !== undefined) return result(known.value)
           known.pending ??= h.allocate('cell', [w.nil])
           return result(known.pending)
         }

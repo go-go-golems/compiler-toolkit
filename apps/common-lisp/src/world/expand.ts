@@ -7,6 +7,7 @@ import { Environment, proclaim, splitBody } from './environment.ts';
 import { installTableMacros } from './hash-tables.ts';
 import { installPackageMacros } from './packages.ts';
 import { installCompilerSymbols } from './compiler-symbols.ts';
+import { fault } from './faults.ts';
 import { checked } from './primitives.ts';
 import { installTypes } from './type-operators.ts';
 import { destructure, macroLambda, patternPrimitives, quasiquote } from './pattern.ts';
@@ -14,7 +15,7 @@ import { installRecoveryMacros } from './recovery-macros.ts';
 import { assignment, defsetf, modifyMacro, placeExpansion } from './places.ts';
 import type { PlaceContext } from './places.ts';
 import { printer } from './printer.ts';
-import { functionName, occurrence, Syntax } from './syntax.ts';
+import { asSyntax, functionName, occurrence, Syntax } from './syntax.ts';
 
 export type ExpansionEvent = Span & {
   kind: 'macro' | 'symbol-macro' | 'compiler-macro';
@@ -33,7 +34,29 @@ const assignments = new Set(['SETF', 'PSETF', 'PSETQ', 'INCF', 'DECF', 'PUSH', '
   'SHIFTF', 'ROTATEF', 'MULTIPLE-VALUE-SETQ']);
 const builtin = new Set([...assignments, 'DEFMACRO', 'DEFINE-SYMBOL-MACRO', 'DEFINE-COMPILER-MACRO',
   'DEFINE-SETF-EXPANDER', 'DEFSETF', 'DEFINE-MODIFY-MACRO', 'DESTRUCTURING-BIND', 'DECLAIM',
+  'DEFUN', 'DEFVAR', 'DEFPARAMETER', 'LAMBDA', 'MULTIPLE-VALUE-BIND', 'AND', 'OR', 'COND', 'PROG1', 'PROG2',
   'WHEN', 'UNLESS', 'RETURN', 'PROG', 'PROG*', 'DOLIST', 'DOTIMES', 'CASE', 'NTH-VALUE', 'MULTIPLE-VALUE-LIST']);
+
+/** Fold from the right. Only the last AND/OR operand is in result
+ * position. A successful test without a consequent returns its primary
+ * value, so bind it once before branching. */
+function branches(s: Syntax, op: 'AND' | 'OR' | 'COND', args: Word[]) {
+  const { nil, t } = s.world;
+  let i = args.length;
+  let result = op !== 'COND' && i ? args[--i] : op === 'AND' ? t : nil;
+  while (i) {
+    const operand = args[--i];
+    const [test, ...forms] = op === 'COND' ? s.items(operand) : [operand];
+    if (test === undefined) fault('expected a test in COND');
+    if (op === 'AND') result = s.call('IF', test, result, nil);
+    else if (forms.length) result = s.call('IF', test, s.call('PROGN', ...forms), result);
+    else {
+      const value = s.fresh('TEST');
+      result = s.call('LET', s.list(s.list(value, test)), s.call('IF', value, value, result));
+    }
+  }
+  return result;
+}
 
 /** Evaluate the driver once outside the variable's scope. Use a fresh
  * binding on each iteration so escaping closures retain their own item. */
@@ -112,10 +135,12 @@ export class MacroRuntime {
       return [source];
     });
     this.declaim = ctk.intern('DECLAIM');
-    for (const name of ['PROCLAIM', this.declaim]) machine.install(name, specs => scoped(e => {
+    const declare = (specs: Word[]) => scoped(e => {
       proclaim(e.syntax, specs);
       return [nil];
-    }));
+    });
+    machine.define('PROCLAIM', 1, declare);
+    machine.install(this.declaim, declare);
     for (const [name, kind] of [['MACRO-FUNCTION', 'macro'], ['COMPILER-MACRO-FUNCTION', 'compilerMacro']] as const) {
       machine.define(name, [1, 2], ([source, handle]) =>
         [lookup(world, this.site(handle).env, functionName(world, source), kind) ?? nil]);
@@ -187,7 +212,7 @@ export class Expansion {
     return this.host;
   }
 
-  scope(op: string, bindings: Occurrence, env: Environment) {
+  scope(op: string, bindings: Occurrence, env: Environment, specials: ReadonlySet<Word>) {
     const inner = new Environment(env);
     const { syntax: s } = this;
     for (const definition of s.items(bindings.value)) {
@@ -195,8 +220,8 @@ export class Expansion {
       if (name === undefined || params === undefined || s.world.heap.kind(name) !== 'symbol')
         throw Error('invalid binding in ' + op);
       if (op === 'SYMBOL-MACROLET') {
-        if (body.length || s.world.symbol(name).special || s.world.symbol(name).value.constant)
-          throw Error('invalid symbol macro binding');
+        if (body.length || specials.has(name) || s.world.symbol(name).special || s.world.symbol(name).value.constant)
+          fault('invalid symbol macro binding');
         inner.variables.set(name, params);
       } else {
         const fn = macroLambda(s, name, params, body);
@@ -233,6 +258,24 @@ export class Expansion {
     if (assignments.has(op)) return assignment(this.places(site), op, args);
     const [name, spec, ...body] = args;
     switch (op) {
+      case 'AND': case 'OR': case 'COND': return branches(s, op, args);
+      case 'LAMBDA': return s.call('FUNCTION', form);
+      case 'PROG1': case 'PROG2': {
+        const i = op === 'PROG2' ? 1 : 0;
+        if (args.length <= i) fault('missing result form for ' + op);
+        const first = s.call('MULTIPLE-VALUE-PROG1', s.call('VALUES', args[i]), ...args.slice(i + 1));
+        return i ? s.call('PROGN', name, first) : first;
+      }
+      case 'MULTIPLE-VALUE-BIND': case 'DEFUN': return s.internal('%' + op, ...args);
+      case 'DEFVAR': case 'DEFPARAMETER': {
+        if (args.length < (op === 'DEFVAR' ? 1 : 2) || args.length > 3)
+          fault('expected a variable, initial value and optional documentation in ' + op);
+        const definition = s.internal('%' + op, ...args.slice(0, 2));
+        if (!body.length) return definition;
+        const variable = s.quote(name);
+        const place = s.call('DOCUMENTATION', variable, s.quote(world.cl('VARIABLE')));
+        return s.call('PROGN', definition, s.call('SETF', place, body[0]), variable);
+      }
       case 'DEFMACRO': case 'DEFINE-COMPILER-MACRO': case 'DEFINE-SETF-EXPANDER': {
         if (args.length < 2) throw Error('expected a name and lambda list for ' + op);
         const fn = macroLambda(s, functionName(world, name), spec, body, op);
@@ -343,7 +386,7 @@ export class Expansion {
 
   head(form: Occurrence, env: Environment) {
     const { value, expanded } = this.expand(form, env, 'compile');
-    return expanded ? occurrence(this.syntax.world, value, form, form.children) : form;
+    return expanded ? occurrence(this.syntax.world, value, form, form.children) : asSyntax(this.syntax.world, form);
   }
 
   private compilerTarget(value: Word, name: Word) {

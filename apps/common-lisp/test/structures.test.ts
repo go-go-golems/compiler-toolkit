@@ -209,6 +209,8 @@ test('structure type specifiers and class lookup share a nominal identity', t =>
 
 test('a repeated label retains list syntax for generated bindings and shared operand tails', t => {
   const { check } = fixture(t);
+  check('(progn (defvar *visits* 0) #1=(progn (incf *visits*)) #1# *visits*)', '2');
+  check('(values (funcall (lambda #1=(x) x) 4) (funcall (lambda #1# (1+ x)) 4))', '4', '5');
   check('(values (let #1=((x 7)) x) (let #1# (+ x x)))', '7', '14');
   check('(values (+ . #1=(3 4)) (* . #1#) (+ 1 . nil))', '7', '12', '1');
   check("(let ((x '#1=(a . #1#))) (eq x (cdr x)))", 'T');

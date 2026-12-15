@@ -8,12 +8,18 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/reference/01-reviewed-ansi-condition-cases-and-differential-evidence.md
+      Note: Outcome and reproduction instructions
+    - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/scripts/03-ansi-recovery.mjs
+      Note: Differential runner
+    - Path: repo://ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/sources/ansi-negative.txt
+      Note: Setup failures and first runtime discrepancy
 ExternalSources: []
-Summary: ""
+Summary: Work log for the 866-case source review, reference setup, VM differential and warning failure.
 LastUpdated: 2026-12-15T10:20:22.785845321-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Trace the experiments and rejected assumptions behind the ANSI recovery gate.
+WhenToUse: Before changing the reviewed scope, debugger driver or helper.
 ---
 
 # ANSI recovery validation diary
@@ -212,3 +218,7 @@ Start with `sources/ansi-negative.txt`, `scripts/03-ansi-helper.lisp` and `scrip
 ### Technical details
 
 The helper handles the finite, non-inline EVAL forms in this manifest. It does not implement the entire upstream macro. The shell extractor only copies output from completed jobs, with no test execution. The evidence and coverage limits are in the accompanying reference report.
+
+### Review and handoff
+
+Committed the VM replay and paired evidence in 6fd0973. The [reference report](../reference/01-reviewed-ansi-condition-cases-and-differential-evidence.md) documents exact denominators, the chapter breakdown, the helper controls and the scope of each negative observation. Verified repo-relative file links, related the source files with `docmgr doc relate`, and ran `docmgr doctor --ticket CTK-CL-013`. It reported `All checks passed`. Sent the coordinator both job paths, verdict, packets and limitations. Ticket state and publication remain with the coordinator.

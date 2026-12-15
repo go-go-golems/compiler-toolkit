@@ -10,19 +10,29 @@ Intent: long-term
 Owners: []
 RelatedFiles:
     - Path: apps/common-lisp/src/world/heap.ts
-      Note: "Canonical numeric values and precise roots."
-    - Path: apps/common-lisp/src/world/primitives.ts
-      Note: "Current exact procedures and equality algorithms."
-    - Path: apps/common-lisp/src/world/numeric.ts
-      Note: "Optional guarded Mid execution."
-    - Path: apps/common-lisp/src/world/reader.ts
-      Note: "Token conversion and complex construction."
-    - Path: apps/common-lisp/src/world/printer.ts
-      Note: "Readable numeric syntax."
-    - Path: apps/common-lisp/src/world/unit.ts
-      Note: "Independent file literals."
+      Note: Canonical numeric values and precise roots.
     - Path: apps/common-lisp/src/world/machine.ts
-      Note: "Execution, rooting and condition boundary."
+      Note: Execution, rooting and condition boundary.
+    - Path: apps/common-lisp/src/world/numeric.ts
+      Note: Optional guarded Mid execution.
+    - Path: apps/common-lisp/src/world/primitives.ts
+      Note: Current exact procedures and equality algorithms.
+    - Path: apps/common-lisp/src/world/printer.ts
+      Note: Readable numeric syntax.
+    - Path: apps/common-lisp/src/world/reader.ts
+      Note: Token conversion and complex construction.
+    - Path: apps/common-lisp/src/world/unit.ts
+      Note: Independent file literals.
+    - Path: repo://apps/common-lisp/src/world/condition-classes.ts
+      Note: Arithmetic operation and operand slots
+    - Path: repo://apps/common-lisp/src/world/conditions.ts
+      Note: Before-unwind dispatch
+    - Path: repo://apps/common-lisp/src/world/places.ts
+      Note: Existing integer field place plans
+    - Path: repo://apps/common-lisp/src/world/types.ts
+      Note: Exact interval and alias consumers
+    - Path: repo://apps/common-lisp/test/ownership.test.ts
+      Note: Regression tests for live word ownership
 ExternalSources:
     - https://www.lispworks.com/documentation/HyperSpec/Body/12_ada.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/12_add.htm
@@ -31,10 +41,10 @@ ExternalSources:
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_floorc.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_ration.htm
     - https://www.lispworks.com/documentation/HyperSpec/Body/f_exp_e.htm
-Summary: "Extend exact arithmetic to mixed real and complex inputs while preserving identity, rounding, comparison and condition semantics."
+Summary: Extend exact arithmetic to mixed real and complex inputs while preserving identity, rounding, comparison and condition semantics.
 LastUpdated: 2026-12-15T10:04:03.782697618-05:00
-WhatFor: "Extend exact arithmetic to mixed real and complex inputs while preserving identity, rounding, comparison and condition semantics."
-WhenToUse: "Read before implementing CTK-CL-014 or revising its contracts."
+WhatFor: Extend exact arithmetic to mixed real and complex inputs while preserving identity, rounding, comparison and condition semantics.
+WhenToUse: Read before implementing CTK-CL-014 or revising its contracts.
 ---
 
 # Computing with exact real and complex numbers in a live Lisp runtime
@@ -58,7 +68,7 @@ This difference between arithmetic and comparison is specified in [CLHS 12.1.4.1
 
 This guide proposes the live runtime semantics for finite Lisp numbers, arbitrary precision integers and ratios within available resources, binary32 single floats, binary64 double floats, and complexes formed from those real types. Use single for short and double for long. Keep signed zero and representable subnormals. A subnormal has magnitude below the smallest normal value and fewer significant bits. The runtime has no public NaN or infinity values. Specify and test how overflow, underflow and invalid operations signal through CTK-CL-013 before enabling the operations. The mathematical domain of each operator remains the one in the [CLHS numeric operations list](https://www.lispworks.com/documentation/HyperSpec/Body/12_aa.htm). In particular, order comparisons take reals and equality accepts numbers.
 
-Target ordinary evaluated code, loadable Core, character input and readable output. The existing integer optimizer is an optional execution strategy. No floating backend is required to expose the language operations. Condition dispatch and type registration depend on CTK-CL-013. Its interfaces are provisional at the source baseline `ca43b40`. Confirm them before editing code.
+Target ordinary evaluated code, loadable Core, character input and readable output. The existing integer optimizer is an optional execution strategy. No floating backend is required to expose the language operations. Condition dispatch and type registration now use the CTK-CL-013 machine. The detailed implementation contract below incorporates the collector changes through `c5658f8`.
 
 ## Trace the current call
 
@@ -101,7 +111,7 @@ type Components = { real: Real, imag?: Real }
 
 function normalize(n: bigint, d: bigint): Fraction
 function asFraction(x: Real): Fraction
-function roundTo(n: bigint, d: bigint, format: FloatFormat): number
+function roundTo(n: bigint, d: bigint, format: FloatFormat): {value: number, inexact: boolean}
 function decode(h: Heap, word: Word): Components
 function encode(h: Heap, parts: Components): Word
 function installArithmetic(world: World, r: Registration): void
@@ -189,11 +199,146 @@ try {
 
 Use `npm run gate -- plan test --base <branch-start>` to inspect coverage and `npm run gate -- test --base <branch-start>` while working. Register the corpus under this ticket's `gate/`, then submit the coordinated checkpoint through Gate for x64 and AArch64. Record revisions, per-case comparisons, counts, exact failures and resulting commits in the implementation diary. Never use raw test durations as benchmark evidence.
 
-## Decisions to revisit before coding
+## Questions from the original proposal
 
 - Confirm CTK-CL-013's actual arithmetic condition constructor, dynamic variable lookup and restart behavior. Do not translate every host exception into the same Lisp condition.
 - Decide whether exact binary intermediates for basic operations justify their cost after comparison with single-rounding hardware results and a scheduled timing run. Preserve the midpoint regression either way.
 - Agree with CTK-CL-014A and 014B on exported internal numeric projections and type aliases. The proposed array specializations require no new float payload layout.
+
+## Implementation contract after the recovery and ownership reviews
+
+The remainder of this guide is the ticket-entry revision. The original proposal predates programmable handlers and collection of private names. Those changes affect numeric operations at each allocation boundary, including when the runtime prepares an error for a caller. A numeric operator runs in exactly the same machine as a user's function and can transfer control to a handler in its caller.
+
+### A division that fails before the cleanup
+
+Compile the expression below into an independent unit. Load the unit into a fresh session with forced collection enabled. On the correct path, the result packet is the symbol /, the original three operands as a list and the keyword :INSIDE. The binding is still active while the handler inspects the condition. The cleanup can then record that it ran.
+
+```lisp
+(defvar *where* :outside)
+(defvar *clean* nil)
+(block done
+  (handler-bind
+      ((division-by-zero
+         (lambda (c)
+           (return-from done
+             (values (arithmetic-error-operation c)
+                     (arithmetic-error-operands c)
+                     *where*)))))
+    (let ((*where* :inside))
+      (unwind-protect (/ 2 3 0)
+        (setq *clean* t)))
+    :missed))
+```
+
+Use the existing `checked` registration path for argument counts. A domain check that fails inside a numeric function calls `typeFault` with the offending word and the expected Lisp type. The operation-specific arithmetic callback invokes `fault` with the condition's standard name, a diagnostic and the fields OPERATION and OPERANDS. Construct the operands with `list(h, originalArgs)` so the handler sees the arguments the caller passed. Reconstructing operands from rounded components or only recording the last divisor would change a public observation.
+
+```text
+caller and argument words remain on the machine
+     |
+     v
+Registration.define -> validate -> decode -> compute -> encode a packet
+                                      |
+                                 arithmetic failure
+                                      v
+                           fault(message, name, fields)
+                                      v
+                    Machine dispatch -> Conditions.problem
+                                      |
+              ConditionClasses.make and active handler search
+                                      |
+                    possible transfer and pending cleanup
+```
+
+Read `src/world/faults.ts`, `machine.ts` at `drive` and the invocation path, `conditions.ts` at `problem`, and `condition-classes.ts` at the built-in descriptor table. `world.types` already knows the arithmetic hierarchy. Retain the original failure message when a familiar operation such as division by zero reaches the host. Keep defects in JavaScript code visible to its programmer. Catching every thrown exception at the arithmetic boundary could hide a stale handle or a range error caused by incorrect arithmetic code.
+
+### Modules and internal API
+
+Work inside `apps/common-lisp/src/world/`. The pure operations consume host values. No Lisp allocation is needed until they return a packet or request a condition. The same representation serves decimal input, comparisons and arithmetic. There is no need to add a toolkit arithmetic facility for a single language.
+
+| Module | Owned behavior | Existing consumers to preserve |
+|---|---|---|
+| `real.ts` | Normalization, exact binary projections, real comparison, real arithmetic and direct rounding | `heap.ts` uses normalization and rounding. `types.ts` still consumes a signed bigint comparison. |
+| `floats.ts` | Float accessors and conversion, exact and simplest rational recovery, integral quotients and remainders | One multiple-value call under the same registration used for other primitives. |
+| `complex.ts` | Components, arithmetic with a complex operand, powers and elementary functions on real and complex arguments | `arithmetic.ts` supplies checked inputs and encodes the result. |
+| `arithmetic.ts` | Decode and encode, contagion, typed checks, procedure registration, predicates, numeric equality and comparison | `primitives.ts` delegates through `Registration`, keeping `eql` available for catch matching. |
+| `integers.ts` | Integer-only procedures, byte fields, logical truth tables, limits and string conversion | `places.ts` already emits DPB and DEPOSIT-FIELD. `strings.ts` already knows digit weights. |
+| `reader.ts`, `printer.ts`, `world.ts` | Decimal syntax, default format, numeric constants in value cells | `session.ts` processes top-level forms in order. `unit.ts` captures and relocates numeric literals. |
+
+The following names fix the initial contracts between independent changes. Keep these interfaces internal. A fraction has a positive denominator and is reduced. A float carries a finite value in its declared format. Marking the imaginary field optional distinguishes a real from a complex number with a floating zero imaginary part. For arithmetic, the unit of computation is one binary operation at its chosen precision. The type of the final returned value is an observable part of that operation.
+
+```ts
+// real.ts
+type FloatValue = { value: number, format: FloatFormat }
+type Components = { real: Real, imag?: Real }
+type Binary = '+' | '-' | '*' | '/'
+type Fail = (kind: 'DIVISION-BY-ZERO' | 'FLOATING-POINT-OVERFLOW' |
+  'FLOATING-POINT-UNDERFLOW' | 'FLOATING-POINT-INVALID-OPERATION') => never
+
+function isFloat(value: Real): value is FloatValue
+function gcd(a: bigint, b: bigint): bigint
+function compare(a: Real, b: Real): bigint
+function asFloat(value: Real, format: FloatFormat, fail: Fail): FloatValue
+function binary(op: Binary, a: Real, b: Real, fail: Fail): Real
+function negate(value: Real): Real
+
+// floats.ts and complex.ts
+function floatOperation(op: string, args: Real[], fail: Fail): Real[]
+function complexBinary(op: Binary, a: Components, b: Components, fail: Fail): Components
+function elementary(op: string, args: Components[], fail: Fail): Components
+```
+
+The words that will emerge from `encode` need careful ownership. Suppose a quotient is a bignum and the remainder a ratio. Encoding the latter can allocate several times. The machine has a reference to the input operands, but it has no reference to the quotient until it receives the completed packet. Use `heap.scope(keep => parts.map(x => keep(encode(h,x))))`. Apply the same rule to the first component of a new complex number. If no conversion is needed, the accessors for a complex value can return existing component words, maintaining the sharing visible to the file loader.
+
+For rational inputs `binary` uses normalized exact arithmetic. For a floating operation first choose the widest participating precision and round exact operands directly. Combine their mathematical values, round the result once and preserve signed zero separately. The initial implementation uses exact fractions as the intermediate for basic operations. A hardware arithmetic prototype belongs in a ticket experiment and must be compared with the one-round result and condition policy. The simpler prototype handles ordinary doubles cheaply. It cannot justify a double intermediate for arbitrary rational conversion, as the midpoint example in this guide shows.
+
+`floatOperation` covers FLOAT, FLOAT-SIGN, FLOAT-RADIX, FLOAT-DIGITS, FLOAT-PRECISION, SCALE-FLOAT, DECODE-FLOAT, INTEGER-DECODE-FLOAT, RATIONAL, RATIONALIZE, the four quotient rules and their F forms, MOD and REM. Quotient and decode functions return a full packet. Check [the decode identities](https://www.lispworks.com/documentation/HyperSpec/Body/f_dec_fl.htm) on positive, negative, normal, subnormal and signed-zero values. The precision of a subnormal reflects the available significand bits. The scale operand may itself be a bignum. Decide exponent range before attempting a host shift proportional to its magnitude.
+
+`complexBinary` computes the binary result when at least one operand has an imaginary part. `elementary` covers ABS, SIGNUM, CONJUGATE, PHASE, CIS, SQRT, EXP, EXPT, LOG with optional base, SIN, COS, TAN, ASIN, ACOS, ATAN with optional second real argument, SINH, COSH, TANH, ASINH, ACOSH and ATANH. The integer exponent of a rational or complex rational must preserve exactness. Handle exponent zero and bases 0, 1 and −1 before expensive products. A logarithmic multiplication count does not bound storage for the result. The supported exact domain is values whose representations and intermediate computations fit the running host and configured heap. Evaluate representable floating results with an algorithm that avoids unnecessary overflowing intermediates.
+
+### Numeric policy decisions
+
+1. Use a signed 63-bit immediate integer, matching the tagged word encoding. The interval is −2^62 through 2^62−1. Widen at the endpoints and demote a result that fits. Represent SHORT and SINGLE together and LONG and DOUBLE together. A four-width design would require new payload layouts, decimal conversions and file tags with no matching target.
+2. Use round-to-nearest with even ties for conversion and basic arithmetic. Signal overflow before the heap sees a nonfinite value. Signal underflow for an inexact tiny arithmetic result after rounding, where tiny means magnitude below the smallest normal of the destination format. Permit exact subnormal results. Reading a decimal literal uses the same direct rounding algorithm but permits finite subnormal round trips. Preserve both signs of zero. Distinguish invalid arithmetic from a zero divisor. This is the implementation policy within [the Common Lisp rules for overflow and underflow](https://www.lispworks.com/documentation/HyperSpec/Body/12_adc.htm).
+3. Keep integer and rational equality exact. A hash key built from both reduced components can implement all-pairs `/=` without a quadratic scan. For `EQL` include the numeric representation and the sign of zero. Later hash tables can reuse these decisions. The type interval checker calls `compareReal` and depends on the sign of its bigint result.
+4. Set the initial default reader format to SINGLE-FLOAT. The explicit markers S, F, D and L take precedence. An absent precision marker or E consults the active default on the read that consumes the token. Ordinary cell lookup suffices outside execution. Dynamic reads inside a machine use the active binding. The simple alternative of caching the value when constructing a reader would miss a change in an earlier form.
+5. Use the existing value cells for numeric constants. The original `Cell.constant` only handles self-valued symbols. Support constants that refer to a distinct value, root heap-valued constants and reject assignment through the ordinary constant check. Preserve the distinction between a symbolic reference to PI and the literal in `'pi`. Treating a new constant as a self-valued symbol would silently return PI when a float was expected.
+
+### Integer operations and constants
+
+The standard exports already exist in `names.ts`. Installation needs actual function and value definitions. Implement the complete truth table of BOOLE and its named constants with signed bit operations. A truth-table test can generate four single-bit input combinations for each of the sixteen operations. Check each against its Boolean definition and repeat with values that require several limbs. Include GCD, LCM, ISQRT, ASH, INTEGER-LENGTH, LOGCOUNT, LOGBITP, LOGTEST, LOGNOT and the AND, IOR, XOR, EQV, NAND, NOR, ANDC1, ANDC2, ORC1 and ORC2 forms. LOGCOUNT and INTEGER-LENGTH for a negative input operate on the complement. Huge right shifts and bit positions only need a sign bit once the finite part has been exhausted. Avoid materializing `1 << index` to answer LOGBITP.
+
+Use a size and position for a byte specifier. The standard only requires it to work with its accessors. A pair is sufficient for this implementation. Extract with a shift and a mask for LDB. Preserve the position of the selected bits for MASK-FIELD. DPB shifts its new argument into position, while DEPOSIT-FIELD uses the source in its existing position. A zero-width field has no bits. At `places.ts` the expander for both kinds of place already evaluates the byte expression once and uses the correct deposited value in the underlying place. Exercise those expressions with side effects. Avoid a second implementation of SETF inside a numeric function.
+
+PARSE-INTEGER uses the runtime's keyword parser for START, END, RADIX and JUNK-ALLOWED. Walk logical characters, accumulate a bigint and return both the result and the end index. Distinguish a sign without a digit from a signed integer. Use the same character weights as DIGIT-CHAR-P when possible. Make the existing character and sequence index conventions explicit in the tests. Keep RANDOM and random-state persistence with CL-014D, which owns the stateful bootstrap services.
+
+Derive the limits from representation properties. A single has 24 significand bits and a minimum exponent for a normal number of −126. Double has 53 bits and −1022. The least-positive constants differ from their normalized counterparts. The positive and negative epsilons depend on rounding at 1, where the adjacent gaps on the two sides differ. Verify a declared epsilon by testing its predecessor and the result of addition or subtraction at the correct precision. Do not assume a host constant named EPSILON satisfies both tests.
+
+### Coverage plan grounded in the archived inputs
+
+The static join at ticket entry found 1,443 numeric registrations, 1,437 located originals and six generated or unresolved cases for UPGRADED-COMPLEX-PART-TYPE. Earlier coverage consists of 64 CL-011 IDs and 90 CL-013 IDs in this chapter. That leaves 1,283 located rows for new review. These counts describe the archive. Do not add a row to an execution claim until its source, setup, expected packet and actual observation are available.
+
+Begin with the helper-free and simple helper forms without iteration, excluding random state and tests requiring later compiler or array work. An initial inspection identified 263 ordinary and 103 direct PROGRAM-ERROR candidates. An additional eight overflow and eight underflow cases exercise the stated numeric policy. Review integer parsing separately. Reconcile any exclusions by identity in a ledger and report per-class counts. A failure to execute the reference, a language gap, an intentional implementation choice and a wrong value have different remedies. Retain all four observations.
+
+The CL-004 registration script accepts integer, string and identifier packets. Add a numeric wire representation for this comparison. Each exact fraction contributes both reduced integers. A finite float contributes precision, a signed significand and exponent, with the sign of zero represented separately. A complex value contributes both components recursively. Compare the complete result packet, including zero values. Use the original suite assertion for a predicate result. For a function returning a numerical approximation, compare known identities or analyze the error in units of the output spacing. Keep a separate list of branch, format and sign disagreements. A global decimal tolerance could make two nearby but distinct rational results appear equal.
+
+A particular weakness deserves an independent check. The archived `auxiliary/division-aux.lsp` helper `divide-by-zero-test` can return zero values on either a normal completion or the expected condition. Its seven registrations are insufficient to prove signaling. Include the `:missed` control above and a second control with the wrong handler type. The earlier runtime already has a recovery test for `(/ 2 3 0)`. Repeat that contract with a ratio, a float and a complex numerator and inspect both slots under collection.
+
+For exact division generate cases from a Cartesian product. Choose the four quotient conventions, both quotient signs, both divisor signs, even and odd integral parts and five residual positions. These are zero, just below a half, exactly a half, just above a half and just below one. The resulting 160 packets cover every branch of the sign and parity adjustment. Use exact fractions to place each neighbor. Verify `a = q*b + r`, the required remainder bounds and the sign rule separately from a comparison with the reference. Repeat with floating quotient forms and preserve format assertions. Count these generated checks apart from the archived originals.
+
+### Work sequence and verification commands
+
+1. Add the real kernels, move the existing direct converter, and verify the old heap identities and signed-zero probes. Compile the pure complex functions against that contract. In parallel, review upstream registrations and extend the reference observation format inside the ticket.
+2. Install the procedures through the existing registration. Update the two exact-only expectations in `test/primitives.test.ts`. Keep the earlier rational, bitwise, condition, package, file and numeric backend tests enabled. Check that an optimized function accepts a new non-integer argument through its ordinary path.
+3. Exercise printing, reading and a compile/load cycle in a fresh world. Combine extreme magnitudes, subnormal examples, midpoint neighbors and the two sides of a complex cut with normal and forced collection. Record both the measured wins and the remaining disagreements.
+4. Re-run every earlier reviewed cohort. Use the ticket's numbered Gate script and keep its link scoped to that request. For an implementation change run the app tests in both modes and the two-host checkpoint. The ticket-entry base is `9619b91`, the closing commit of RET3. The checked route to the existing server is in the [roadmap transport note](../../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/01-usage.md). SBCL is available locally. The earlier two-host request did not require it on the executors.
+
+```sh
+route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate
+"$route" test --base 9619b91 --no-supersede
+"$route" checkpoint --base 9619b91 --no-supersede
+```
+
+Keep working scripts inside this ticket's `scripts/` directory. Report the old and new rows separately. Commit the final guide, ledger, diary and readme changes with the qualified implementation.
 
 ## Later
 

@@ -1,0 +1,7 @@
+Pre-implementation review at 9619b91
+
+I compared the earlier arithmetic proposal with the CL-013 implementation and the measured RET3 collector. I checked definition cells, tagged 64-bit words, signed-zero equality, general assignment places and the precise condition dispatch path. LDB and MASK-FIELD place plans already exist. Only the runtime operations and integration tests are needed.
+
+A second runtime review identified the method signatures for the pure modules, the existing type interval dependency and the need for numeric constants that own a separate word. The input review located 1,437 original numeric rows, 154 previously matched IDs and an ambiguous upstream zero-divisor helper. The candidate cohorts describe planned work, with no presumption that a row will pass.
+
+I checked the links to the floating-point contagion rules, underflow, quotient functions and decoding identities, specified finite precision and the error policy, and reviewed the module table against Registration, Heap, Conditions and Machine. The measured checks must keep helper-assisted observations distinct from raw comparisons and supplemental generated cases.

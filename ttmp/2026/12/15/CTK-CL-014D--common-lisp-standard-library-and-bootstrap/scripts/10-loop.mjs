@@ -1,3 +1,4 @@
+import '../../../../../../apps/common-lisp/test/loop.test.ts';
 import '../../../../../../apps/common-lisp/test/loop-plan.test.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -46,3 +47,18 @@ const expected = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-useri
   { encoding: 'utf8', input: expressions + '\n' }).trimEnd().split('\n');
 assert.equal(expected.length, forms.length);
 for (const [i, form] of forms.entries()) console.log(JSON.stringify({ form, expected: expected[i] }));
+const { Session, printer } = await import('@go-go-golems/ctk-common-lisp');
+const compiler = new Session(), vm = new Session(), out = printer(vm.world);
+const failures = [];
+try {
+  for (const [i, form] of forms.entries()) {
+    try {
+      const values = vm.load(compiler.compile(form, 'loop.lisp'));
+      const actual = values.length ? '(' + values.map(v => out.print(v)).join(' ') + ')' : 'NIL';
+      if (actual !== expected[i]) failures.push({ form, expected: expected[i], actual });
+    } catch (err) { failures.push({ form, error: err.message }); }
+  }
+} finally { compiler.close(); vm.close(); }
+for (const failure of failures) console.log('DIFF', JSON.stringify(failure));
+console.log('SBCL comparison', forms.length - failures.length, 'of', forms.length);
+assert.equal(failures.length, 0);

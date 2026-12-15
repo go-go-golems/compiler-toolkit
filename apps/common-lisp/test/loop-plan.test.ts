@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type { Word } from '../src/world/heap.ts';
 import test from 'node:test';
 import { World, reader } from '../src/index.ts';
+import { loopCompiler } from '../src/world/loop.ts';
 import { parseLoop, planLoop } from '../src/world/loop-plan.ts';
 import { Syntax } from '../src/world/syntax.ts';
 
@@ -47,4 +48,23 @@ test('LOOP diagnoses cross-clause conflicts and the failing operand', () => {
   ];
   for (const [form, message] of cases) inspect('(loop ' + form + ')', (s, words) =>
     assert.throws(() => planLoop(s, parseLoop(s, words)), new RegExp('LOOP operand [0-9]+: .*' + message)));
+});
+
+test('a second LOOP graph consumer can inspect schedules before elaboration', () => {
+  inspect(`(loop for i from 0 and j from 2 for x in (error "source executed")
+                if (oddp i) collect x into xs else append nil into xs end
+                sum j into sum finally (return (values xs sum)))`, (s, words) => {
+    const graph = loopCompiler(s, words);
+    const schedule = graph.node('schedule', ['plan'], p => ({
+      groups: p.groups.map(g => g.kind === 'for' ? g.drivers.map(d => d.kind) : [g.kind]),
+      families: Array.from(p.accumulators.values(), a => a.family),
+    }));
+    assert.equal(graph.stages().get('plan').name, 'plan');
+    const before = s.world.heap.describe().allocations;
+    assert.deepEqual(schedule.get('schedule'), { groups: [['range', 'range'], ['in']], families: ['list', 'addition'] });
+    assert.equal(s.world.heap.describe().allocations, before);
+    const result = graph.get('expansion');
+    assert.equal(s.items(result)[0], s.world.cl('BLOCK'));
+    assert.equal(graph.get('expansion'), result);
+  });
 });

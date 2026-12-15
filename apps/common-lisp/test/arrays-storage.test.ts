@@ -55,6 +55,11 @@ test('rank and total-size limits are independent even after a zero axis', () => 
   const info = arrayInfo(h, empty)!;
   assert.equal(info.totalSize, 0);
   assert.equal(info.dimensions.length, arrayRankLimit - 1);
+  assert.throws(() => rowMajorRef(h, empty, 0), /bounds/);
+  const leading = makeArray(w, [0, ...shape], 'T');
+  assert.deepEqual(arrayInfo(h, leading)!.dimensions, [0, ...shape]);
+  assert.equal(arrayInfo(h, leading)!.totalSize, 0);
+  assert.throws(() => rowMajorSet(h, leading, 0, w.nil), /bounds/);
   assert.throws(() => makeArray(w, [...shape, 0, 0], 'T'), /rank/);
   assert.throws(() => makeArray(w, [0, arrayDimensionLimit], 'T'), /dimension/);
   assert.throws(() => makeArray(w, [arrayDimensionLimit - 1, 2], 'T'), /total size/);

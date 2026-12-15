@@ -1,5 +1,5 @@
 import { NIL } from '../atoms.ts';
-import { indexFault, integer, integerValue } from './bounds.ts';
+import { index, indexFault, integer, integerValue } from './bounds.ts';
 import { fault, typeFault } from './faults.ts';
 import { storageLengthLimit, type Heap, type Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
@@ -47,12 +47,6 @@ export function arrayConstants(w: World) {
   define('ARRAY-TOTAL-SIZE-LIMIT', arrayDimensionLimit);
 }
 
-function index(w: World, x: Word, limit: number) {
-  const n = integerValue(w, x);
-  if (n < 0n || n >= BigInt(limit)) indexFault(w, x, limit);
-  return Number(n);
-}
-
 export function arrayDimension(w: World, x: Word): number {
   return index(w, x, arrayDimensionLimit);
 }
@@ -68,6 +62,21 @@ function totalSize(dimensions: readonly number[]) {
   return Number(size);
 }
 
+/** Inspection requests detached dimensions. A single access only needs the
+ * product, so it can skip allocating the shape and stop at the first zero. */
+function descriptorSize(h: Heap, x: Word, dimensions?: number[]) {
+  const end = h.length(x);
+  let size = 1;
+  for (let k = DIMS; k < end; k++) {
+    const d = number(h.get(x, k));
+    if (dimensions) dimensions.push(d);
+    else if (d === 0) return 0;
+    // A zero can follow a prefix whose product overflowed binary64.
+    size = d === 0 ? 0 : size * d;
+  }
+  return size;
+}
+
 /** Detached shape, with an optional borrowed handle to the immediate target. */
 export function arrayInfo(h: Heap, x: Word): ArrayInfo | undefined {
   const kind = h.kind(x);
@@ -78,14 +87,8 @@ export function arrayInfo(h: Heap, x: Word): ArrayInfo | undefined {
   }
   if (kind !== 'array') return;
   const flags = number(h.get(x, FLAGS)), fill = h.get(x, FILL);
-  const dimensions = [];
-  let totalSize = 1;
-  for (let k = DIMS; k < h.length(x); k++) {
-    const d = number(h.get(x, k));
-    dimensions.push(d);
-    // A later zero axis can follow a product too large even for binary64.
-    totalSize = d === 0 ? 0 : totalSize * d;
-  }
+  const dimensions: number[] = [];
+  const totalSize = descriptorSize(h, x, dimensions);
   return {
     dimensions, totalSize, element: elements[number(h.get(x, ELEMENT))],
     simple: flags === 0 && fill === NIL, adjustable: !!(flags & ADJUSTABLE),
@@ -112,11 +115,10 @@ export function checkElement(w: World, element: Element, value: Word): void {
  * the backing store of any adjustable owner anywhere along the chain. */
 function access(h: Heap, x: Word, i: number, value?: Word): Word {
   while (h.kind(x) === 'array') {
-    const info = arrayInfo(h, x)!;
-    if (i < 0 || i >= info.totalSize) fault('row-major index out of bounds');
-    if (info.element === 'NIL') fault('array of element type NIL has no accessible elements', 'ERROR');
-    i += info.offset;
+    if (i < 0 || i >= descriptorSize(h, x)) fault('row-major index out of bounds');
+    i += number(h.get(x, OFFSET));
     x = h.get(x, TARGET);
+    if (x === NIL) fault('array of element type NIL has no accessible elements', 'ERROR');
   }
   if (value === undefined) return h.get(x, i);
   h.set(x, i, value);

@@ -206,3 +206,58 @@ Read arrays.test.ts at tuples, the seeded adjustment test and the independent Se
 ### Technical details
 
 The direct checks use primitives(w), just as ordinary host registration does. Session.compile and Session.load additionally check multiple subscripts, rank zero, SETF temporaries and shared initial values in a fresh world.
+
+## Step 4 — Remove per-descriptor shape allocation from the access loop
+
+After the coordinator captured the baseline timing tree, I separated detached inspection from a single access. A row-major read checks the bounds along the current chain without allocating an ArrayInfo or dimensions list at each descriptor.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Preserve one metadata contract while reducing unnecessary work for individual accesses.
+
+**Inferred user intent** Measure a concrete implementation alternative without weakening bounds or changing array identity.
+
+**Commit (code)** ddf63f0 — Check array adjustment against a seeded coordinate model and SBCL observations.
+
+### What I did
+
+- Added descriptorSize(h,x,dimensions?). ArrayInfo passes its output array. Direct access requests only the product and can stop at the first zero.
+- Switched to index from bounds.ts, shared with sequences. Added leading and trailing zero-axis regressions with 254 large neighboring extents.
+
+### Why
+
+The old path computed specialization, fill pointer, flags and shape for every descriptor of every access. The logical bound, immediate relative offset and next target suffice.
+
+### What worked
+
+Static inspection shows the access loop no longer constructs detached metadata. The coordinator captured timing tree 6ae54bdb2fbc745e before this change. Comparative evidence and final validation are pending.
+
+### What didn't work
+
+No new failure. The existing zero-after-overflow case forbids naive multiplication of every axis.
+
+### What I learned
+
+Access may stop at the first zero axis. Inspection must still report every remaining dimension. Both policies use the same descriptor reader.
+
+### What was tricky to build
+
+The NIL specialization has no backing vector. Access recognizes the terminal NIL target only after checking the current array's bound. Displaced chains still report their original immediate targets to callers.
+
+### What warrants a second pair of eyes
+
+Review the two modes of descriptorSize and their treatment of zero axes near the rank limit.
+
+### What should be done in the future
+
+Separate row retention into a checked bulk copy and run the unchanged tuple model.
+
+### Code review instructions
+
+Compare arrayInfo and access with 2747378. Repeat the Step 3 suite after the next milestone.
+
+### Technical details
+
+The pure logical operation keeps only handles and a numeric offset. No arena pointer survives an allocation.

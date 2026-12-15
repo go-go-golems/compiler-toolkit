@@ -126,11 +126,22 @@ export function binary(op: Binary, a: Real, b: Real, fail: Fail): Real {
   const format = commonFormat(a, b);
   if (!format) return combine(op, asFraction(a), asFraction(b), fail);
   const x = asFloat(a, format, fail), y = asFloat(b, format, fail);
-  const result = combine(op, asFraction(x), asFraction(y), fail);
-  if (result[0]) return asFloat(result, format, fail);
-  // Exact cancellation gives +0 unless the effective summands are both -0.
-  const minus = op === '+' || op === '-'
-    ? negative(x) && (op === '+' ? negative(y) : !negative(y))
-    : negative(x) !== negative(y);
-  return { value: minus ? -0 : 0, format };
+  if (op === '/' && y.value === 0) return fail('DIVISION-BY-ZERO');
+  // Both inputs have already rounded to the destination. A single product
+  // needs at most 48 bits. A sum near a single midpoint fits in 53 bits,
+  // and the normalized quotient of two 24-bit significands cannot lie
+  // within a binary64 half-ulp of a single midpoint unless exactly on it.
+  const raw = op === '+' ? x.value + y.value : op === '-' ? x.value - y.value :
+    op === '*' ? x.value * y.value : x.value / y.value;
+  const value = format === 'single' ? Math.fround(raw) : raw;
+  if (!Number.isFinite(value)) return fail('FLOATING-POINT-OVERFLOW');
+  // A sum or difference below min-normal is an exact multiple of the
+  // least subnormal. Products and quotients may lose bits there. The
+  // host exposes no inexact flag, so compare just those cases exactly.
+  if ((op === '*' || op === '/') && Math.abs(value) < 2 ** formats[format].min &&
+      x.value !== 0 && y.value !== 0) {
+    const exact = combine(op, asFraction(x), asFraction(y), fail);
+    if (compare(exact, { value, format }) !== 0n) return fail('FLOATING-POINT-UNDERFLOW');
+  }
+  return { value, format };
 }

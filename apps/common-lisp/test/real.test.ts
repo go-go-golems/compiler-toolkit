@@ -89,3 +89,27 @@ test('arithmetic permits exact subnormals, signals tiny inexact results and dete
     assert.deepEqual(binary('/', y, y, fail), f(1, format));
   }
 });
+
+test('arithmetic on represented floats agrees with rounding their exact rational result', () => {
+  // Both signs, first and last subnormal, the normal threshold, rounding at
+  // 1 from either side, the last normal, and the same significands at a
+  // separation where a binary32 sum stops fitting its destination.
+  for (const [format, p, min, max] of [['single', 24, -126, 127], ['double', 53, -1022, 1023]] as const) {
+    const step = 2 ** (1 - p), tiny = 2 ** (min - p + 1), normal = 2 ** min;
+    const fractions = [1 - step / 2, 1, 1 + step, 1.5, 2 - step];
+    const values = [tiny, tiny * 2, tiny * 3, normal - tiny, normal, normal + tiny,
+      ...fractions, ...fractions.map(x => x * 2 ** -p), ...fractions.map(x => x * 2 ** max)];
+    const xs = values.flatMap(v => [f(v, format), f(-v, format)]);
+    for (const a of xs) for (const b of xs) for (const op of ['+', '-', '*', '/'] as const) {
+      const exact = binary(op, asFraction(a), asFraction(b), fail);
+      let expected: FloatValue;
+      try { expected = asFloat(exact, format, fail); }
+      catch (e) {
+        assert(e instanceof Error && /UNDERFLOW|OVERFLOW/.test(e.message));
+        assert.throws(() => binary(op, a, b, fail), { message: e.message });
+        continue;
+      }
+      assert.deepEqual(binary(op, a, b, fail), expected, a.value + op + b.value);
+    }
+  }
+});

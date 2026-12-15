@@ -138,3 +138,54 @@ Start at `integers.ts` and `test/integers.test.ts`. For constant binding check `
 ### Technical details
 
 The initial experiment is `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/76-numeric-boundary.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/numeric-boundary; npm run -s gate -- unlink 76-numeric-boundary.local.ts`. See `sources/boundary-initial.txt` and `sources/n14-integer-world.txt`. The 16 BOOLE selectors are the truth tables themselves. Each named operation is checked over the two sign-extended bit choices on both inputs.
+
+## Step 3 — Publish arithmetic through the VM and preserve the low-level heap contract
+
+The pure arithmetic kernels now share a Lisp entry path with checked arity, typed argument faults and full packets. The public projections include signed zeros, exact comparison with floats and cold loading into a new heap.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Moved list construction and spine traversal into `list.ts` in `97d9760`. Arithmetic failure publication and later COERCE both need list operations, so neither has to import the primitive registry at run time.
+- Wired the real, complex and float operations through `arithmetic.ts`. Replaced the old ratio code and duplicated float decoder. Connected constants, numeric COERCE, float aliases, complex part types and decimal reading in `69cd3fb`.
+- Added eight integrated groups, including loading into another heap, and sent single, double and complex arguments to the native and WebAssembly specializers. Added the full signed parity and midpoint matrix to the ticket.
+
+### Why
+
+The language boundary owns operand and return packet lifetimes. The decoder should hand plain values to calculation functions. The exact comparison rule is shared by EQUALP, = and bounds in TYPEP. A compiler in isolation must also be able to create an unpopulated World.
+
+### What worked
+
+- `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9619b91 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` passed as r6961, 343 tests per mode per native host before the new integrated test groups. The later local request on `b541baa1a0a8cbfb` passed 351 tests per mode and the typecheck.
+- `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/76-numeric-boundary.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 9619b91 --no-supersede --suites cl/numeric-boundary,cl/quotients; npm run -s gate -- unlink 76-numeric-boundary.local.ts` passed on `9eb292ddba46cee4`. All 960 generated packets matched the independent SBCL invocation. The quotient, exact reconstruction, sign and bounds are also checked by assertions. The 663 reviewed originals matched in a separate run.
+
+### What didn't work
+
+`npm run -s gate -- test --here --base 9619b91 --no-supersede --suites test/apps/common-lisp,typecheck/apps/common-lisp` on `a94fc3e99e64760c` reported `33 !== 0` and `34 !== 1` in reader, world and file ownership checks. `test/unit.test.ts` also raised `Error: heap word limit exceeded` during the three-word heap constructor. Eager creation of 33 boxed floats had changed the otherwise empty low-level World. Ten tests in each mode exposed this. I kept their original assertions.
+
+### What I learned
+
+Deferring a constant's allocation preserves a useful invariant. The definition can be bound while its value still has no heap representation. A collector has to visit the published references only, even if the symbol is reachable through an uninterned name.
+
+### What was tricky to build
+
+The host parser loses the low bit of a directed decimal just above the binary32 midpoint. Reading the original digits as a ratio and rounding directly gives the mathematically nearest value. The source comparison at this boundary deliberately differs from SBCL. The archived assertion replay has no such difference.
+
+### What warrants a second pair of eyes
+
+Review the distinction between the active reader binding and explicit S, F, D or L marker, delayed Cell references during collection, and the original operand list when division fails midway through a call.
+
+### What should be done in the future
+
+Measure the cost of projecting ordinary floating operations to exact fractions. Use the same inputs before and after a change, check exceptional operations, then repeat all the reference runs on uu.
+
+### Code review instructions
+
+Compare `src/world/{arithmetic,coerce,float-formats,reader,world}.ts` with `test/arithmetic.test.ts`. The focused group also checks aliases, heap limits and file relocation. Inspect `sources/boundary-results.txt` next to the initial probe.
+
+### Technical details
+
+Integer and F quotient variants each cover four rules, two quotient signs, two divisor signs, even and odd integral parts and residual steps 0, 3, 4, 5 and 7 eighths. The neighboring eighths distinguish the two sides of the tie with exactly representable inputs. The three families use a rational divisor 17/13 or a mixed-format divisor 3/2 with either single or double precision. `CTK-CL-ROADMAP` commit `0484d0b` records direct network qualification.

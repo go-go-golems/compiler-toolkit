@@ -1,0 +1,19 @@
+#gate node_modules ready
+#gate cl/sequences: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/20-sequences.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d717a2-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T17:37:48.622Z
+#gate enforced: 351 of the tree's 7692 files (its declared inputs), traced
+{"form":"(let ((log nil)) (values (reduce (lambda (a b) (push (list a b) log) (- a b)) #(1 2 3) :from-end t :key (lambda (x) (push x log) x) :initial-value 4) log))","reference":"(-2 ((1 3) 1 (2 -1) 2 (3 4) 3))"}
+{"form":"(let ((log nil)) (values (reduce #'+ '(1) :key (lambda (x) (push x log) (+ x 5))) log))","reference":"(6 (1))"}
+{"form":"(values (reduce #'+ nil) (reduce #'+ nil :initial-value 7))","reference":"(0 7)"}
+{"form":"(values (mismatch #(1 2 3) #(9 2 3) :from-end t) (mismatch #(1 2 3) #(2 3) :from-end t))","reference":"(1 1)"}
+{"form":"(values (search nil #(1 2 3) :from-end t :end2 2) (search '(2 2) '(1 2 2 2) :from-end t))","reference":"(2 2)"}
+{"form":"(values (remove-duplicates '(a b a c b)) (remove-duplicates '(a b a c b) :from-end t))","reference":"((A C B) (A B C))"}
+{"form":"(let ((log nil)) (values (remove 2 #(2 2 2) :from-end t :count 2 :key (lambda (v) (push v log) v)) log))","reference":"(#(2) (2 2))"}
+{"form":"(let ((x (make-array 5 :initial-element 8 :fill-pointer 0))) (map-into x #'list '(1 2 3) #(4 5)) (values x (fill-pointer x) (aref x 4)))","reference":"(#((1 4) (2 5)) 2 8)"}
+{"form":"(let ((x (vector 1 2 3 4))) (replace x x :start1 1) x)","reference":"(#(1 1 2 3))"}
+{"form":"(let ((z (list 1 2 3)) (v (list 8 7 6))) (values (setf (subseq z 1) v) z v))","reference":"((8 7 6) (1 8 7) (8 7 6))"}
+{"form":"(values (map 'null #'list nil) (make-sequence 'cons 2 :initial-element 3) (concatenate '(array t 1) '(1) #(2)))","reference":"(NIL (3 3) #(1 2))"}
+{"form":"(let ((n 0) (x (list 1 2 3))) (values (map-into x (lambda () (incf n))) n))","reference":"((1 2 3) 3)"}
+{"form":"(let ((n 0)) (values (some (lambda (x) (incf n) (if (oddp x) (values (list x) :more) nil)) '(2 3 1)) n))","reference":"((3) 2)"}
+{"form":"(let ((x (vector 1 2 3))) (values (map nil #'identity x) (map 'string #'char-upcase \"xyz\")))","reference":"(NIL \"XYZ\")"}
+{"form":"(values (stable-sort (list '(1 a) '(2 b) '(1 c)) #'< :key #'car) (merge 'list (list '(1 x) '(3 y)) (list '(1 a) '(2 b)) #'< :key #'car))","reference":"(((1 A) (1 C) (2 B)) ((1 X) (1 A) (2 B) (3 Y)))"}

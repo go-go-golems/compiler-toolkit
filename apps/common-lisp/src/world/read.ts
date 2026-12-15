@@ -68,14 +68,16 @@ export class Reading {
   /** Host source readers retain a stream between top-level forms. Release
    * on EOF, failure or explicit close, independently of each form's roots. */
   source(text: string, file: string): Reader {
-    const { io, world: w } = this, stream = io.source(text);
+    const { io, world: w } = this, { stream, cursor } = io.source(text);
     const release = w.heap.roots(() => [stream]);
     const input = this.input(stream);
-    input.offset = () => io.sourceOffset(stream);
+    // The same cursor backs READ-CHAR on the Lisp stream. The parser can
+    // use it directly, avoiding graph resolution per host character.
+    input.peek = cursor.peek;
+    input.take = cursor.take;
+    input.offset = cursor.offset;
     input.close = () => {
       input.close = undefined;
-      const final = io.sourceOffset(stream);
-      input.offset = () => final;
       try { io.close(stream); } finally { release(); }
     };
     return this.frame(input, file);

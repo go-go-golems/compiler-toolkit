@@ -306,3 +306,28 @@ test('a source reader keeps its UTF-16 end offset after the stream has been recl
   assert.equal(input.offset, text.length);
   input.close();
 });
+
+test('a macro sees one shared cursor for unread and seek while outer spans stay in UTF-16', () => {
+  const { s, run, heap } = fixture(true);
+  run(String.raw`
+    (set-macro-character #\!
+      (lambda (s c)
+        (declare (ignore c))
+        (let ((before (file-position s)))
+          (unread-char (read-char s) s)
+          (let ((next (char-code (peek-char nil s))))
+            (file-position s (+ before 2))
+            (list before next (read s t nil t))))))`);
+  const src = '!😀X12 43';
+  const input = s.source(src);
+  try {
+    const first = input.read()!;
+    assert.equal(printer(s.world).print(first.value), '(1 128512 12)');
+    assert.equal(first.end, src.indexOf(' '));
+    heap.collect();
+    const second = input.read()!;
+    assert.equal(second.start, src.indexOf('43'));
+    assert.equal(second.end, src.length);
+    assert.equal(heap.integerValue(second.value), 43n);
+  } finally { input.close(); }
+});

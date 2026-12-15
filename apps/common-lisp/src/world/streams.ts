@@ -1,3 +1,4 @@
+import { textCursor, type TextCursor } from './text-cursor.ts';
 import { stringLength, text } from './array-text.ts';
 import { arrayInfo, makeArray, rowMajorRef, vectorPush } from './arrays.ts';
 import { fault, typeFault } from './faults.ts';
@@ -12,11 +13,11 @@ export type Sink = (text: string, channel: 'output' | 'error') => void;
 export type Source = (wait: boolean) => string | null | undefined;
 
 type Port =
-  | { kind: 'source'; text: string; offset: number; at: number }
+  | { kind: 'source'; cursor: TextCursor }
   | { kind: 'input'; string: Word; start: number; end: number; at: number }
   | { kind: 'output'; chars: string[]; at: number; element: 'NIL' | 'CHARACTER' }
   | { kind: 'append'; string: Word }
-  | { kind: 'terminal'; text: string; offset: number; replay?: string }
+  | { kind: 'terminal'; chunk: TextCursor; replay?: string }
   | { kind: 'sink'; channel: 'output' | 'error' }
   | { kind: 'file'; cursor: FileCursor }
   | { kind: 'synonym'; symbol: Word }
@@ -54,14 +55,6 @@ function advance(column: number, text: string) {
   return column;
 }
 
-function nextStart(p: { text: string; offset: number }, consume: boolean) {
-  const value = p.text.codePointAt(p.offset);
-  if (value === undefined) return;
-  const c = String.fromCodePoint(value);
-  if (consume) p.offset += c.length;
-  return c;
-}
-
 /** A stream is a traced Lisp object. Composition retains constituent streams
  * without owning their lifetimes. Synonyms resolve on every operation. */
 export class Streams {
@@ -81,7 +74,7 @@ export class Streams {
       machine.assign(sym, word);
       return word;
     };
-    const input = bind('*STANDARD-INPUT*', this.add('STREAM', { kind: 'terminal', text: '', offset: 0 }));
+    const input = bind('*STANDARD-INPUT*', this.add('STREAM', { kind: 'terminal', chunk: textCursor('') }));
     const output = bind('*STANDARD-OUTPUT*', this.add('STREAM', { kind: 'sink', channel: 'output' }));
     bind('*TRACE-OUTPUT*', output);
     bind('*ERROR-OUTPUT*', this.add('STREAM', { kind: 'sink', channel: 'error' }));
@@ -141,7 +134,8 @@ export class Streams {
     state.open = false;
     const p = state.port;
     if (p.kind === 'file') p.cursor.close(abort);
-    if (p.kind === 'source' || p.kind === 'terminal') p.text = '';
+    if (p.kind === 'source') p.cursor.release();
+    if (p.kind === 'terminal') p.chunk.release();
     if (p.kind === 'output') p.chars.length = 0;
   }
 
@@ -219,11 +213,10 @@ export class Streams {
     });
   }
 
-  source(text: string) { return this.add('STRING-STREAM', { kind: 'source', text, offset: 0, at: 0 }); }
-  sourceOffset(word: Word) {
-    const p = this.state(word).port;
-    if (p.kind !== 'source') streamError(word, 'expected a source stream');
-    return p.offset;
+  source(text: string) {
+    const cursor = textCursor(text);
+    const stream = this.add('STRING-STREAM', { kind: 'source', cursor });
+    return { stream, cursor };
   }
   inputString(string: Word, start = 0, end?: number) {
     const length = stringLength(this.world.heap, string);
@@ -286,14 +279,13 @@ export class Streams {
       if (consume) p.replay = undefined;
       return c;
     }
-    if (p.offset === p.text.length) {
+    if (p.chunk.peek() === undefined) {
       const chunk = this.readInput?.(wait);
       if (chunk === undefined || (chunk === null && !wait)) return chunk;
       if (!chunk) streamError(word, 'expected a nonempty input chunk or end of input');
-      p.offset = 0;
-      p.text = chunk;
+      p.chunk = textCursor(chunk);
     }
-    return nextStart(p, consume);
+    return consume ? p.chunk.take() : p.chunk.peek();
   }
 
   private receive(word: Word, consume: boolean, wait: boolean, binary?: boolean) {
@@ -320,10 +312,7 @@ export class Streams {
         streamError(x, binary ? 'expected a binary input stream' : 'expected a character input stream');
       switch (p.kind) {
         case 'terminal': value = this.terminal(x, p, consume, wait); break;
-        case 'source':
-          value = nextStart(p, consume);
-          if (consume && value !== undefined) p.at++;
-          break;
+        case 'source': return consume ? p.cursor.take() : p.cursor.peek();
         case 'input':
           if (p.at < p.end) {
             value = h.characterValue(rowMajorRef(h, p.string, p.at));
@@ -368,10 +357,13 @@ export class Streams {
           if (p.index === p.streams.length) streamError(x, 'no input stream to unread');
           return visit(p.streams[p.index]);
       }
+      if (p.kind === 'source') {
+        if (!p.cursor.unread(c)) streamError(x, 'expected the most recently read character');
+        return;
+      }
       if (state.last !== c) streamError(x, 'expected the most recently read character');
       switch (p.kind) {
         case 'input': p.at--; break;
-        case 'source': p.at--; p.offset -= c.length; break;
         case 'terminal': p.replay = c; break;
         case 'file': p.cursor.unread(); break;
         default: streamError(x, 'expected a character input stream');
@@ -388,8 +380,7 @@ export class Streams {
         case 'concatenated': if (p.index < p.streams.length) visit(p.streams[p.index]); break;
         case 'terminal':
           state.last = p.replay = undefined;
-          p.text = '';
-          p.offset = 0;
+          p.chunk.release();
       }
     });
   }
@@ -519,7 +510,8 @@ export class Streams {
     return this.property<number | undefined>(word, 0, p => {
       if (p.kind === 'file') return p.cursor.position();
       if (p.kind === 'input') return p.at - (relative ? p.start : 0);
-      if (p.kind === 'output' || p.kind === 'source') return p.at;
+      if (p.kind === 'output') return p.at;
+      if (p.kind === 'source') return p.cursor.position();
       if (p.kind === 'append') return stringLength(this.world.heap, p.string);
     });
   }
@@ -546,14 +538,7 @@ export class Streams {
           state.column = advance(0, p.chars.slice(0, next).join(''));
           return true;
         }
-        case 'source': {
-          const chars = Array.from(p.text);
-          const next = to === 'end' ? chars.length : to;
-          if (next < 0 || next > chars.length) return false;
-          p.at = next;
-          p.offset = chars.slice(0, next).join('').length;
-          return true;
-        }
+        case 'source': return p.cursor.seek(to);
         default: return false;
       }
     });

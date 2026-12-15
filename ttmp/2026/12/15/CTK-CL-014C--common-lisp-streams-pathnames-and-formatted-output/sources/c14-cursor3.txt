@@ -1,0 +1,26 @@
+.gate.d/56-streams.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts
+.gate.d/59-reader.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/59-reader.ts
+.gate.d/60-stream-reference.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-streams.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts, 59-reader.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/59-reader.ts, 60-inputs.ts, 60-stream-reference.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 403e58314d23795f (HEAD 9cecb88 + changes): 5 demands, 5 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/streams                          x64
+  required    cl/stream-corpus                    x64
+  required    cl/reader                           x64
+  required    cl/stream-reference                 x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/streams, cl/stream-corpus)
+submitted r1: test ctk/common-lisp-world: 5 items, expected about 2 min (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree 403e58314d23795f after 0:05: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites cl/reader,cl/stream-corpus,cl/stream-reference,cl/streams,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config a2a6fdea6bd7; this checkout is tree 14bc483fe013ad85)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/streams @x64                      laptop    ok 1
+pass  cl/stream-corpus @x64                laptop    ok 1
+pass  cl/reader @x64                       laptop    ok 1
+pass  cl/stream-reference @x64             laptop    ok 1
+removed .gate.d/60-stream-reference.local.ts
+removed .gate.d/59-reader.local.ts
+removed .gate.d/56-streams.local.ts

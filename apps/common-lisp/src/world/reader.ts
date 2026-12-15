@@ -1,6 +1,7 @@
 import { Documented } from '@go-go-golems/compiler-toolkit'
 import { arrayInfo, arrayRankLimit, makeArray, rowMajorRef } from './arrays.ts'
 import { isString, text } from './array-text.ts'
+import { textCursor } from './text-cursor.ts'
 import { fault } from './faults.ts'
 import { occurrence as generated } from './syntax.ts'
 import { parsePathname } from './pathnames.ts'
@@ -99,15 +100,6 @@ export interface ReaderInput {
   allowed?(): boolean
 }
 
-function cursor(source: string): ReaderInput {
-  let at = 0
-  const peek = () => {
-    const cp = source.codePointAt(at)
-    return cp === undefined ? undefined : String.fromCodePoint(cp)
-  }
-  return { peek, take() { const c = peek(); if (c) at += c.length; return c } }
-}
-
 type Label = { value?: Word; pending?: Word }
 const dot = Symbol('dotted tail')
 // The gate exercises the complete nesting budget, including recursive macro invocation.
@@ -137,7 +129,7 @@ export class Reader extends Documented {
   constructor(world: World, input: string | ReaderInput, file = '<string>') {
     super()
     this.world = world
-    this.input = typeof input === 'string' ? cursor(input) : input
+    this.input = typeof input === 'string' ? textCursor(input) : input
     this.file = file
     this.doc({ summary: 'Read a single object with half-open source ranges. Close to release the last form.' })
   }

@@ -36,8 +36,8 @@ assert.equal(reference.length, forms.length);
 await import('../../../../../../apps/common-lisp/test/reader.test.ts');
 await import('../../../../../../apps/common-lisp/test/reader-cursor.test.ts');
 
-// SBCL writes a literal space character and omits the default single-float
-// marker. Keep the checked packets and the two spelling changes visible.
+// Both printers write a literal space character. SBCL omits the default
+// single-float marker, the only spelling change in this batch.
 assert.deepEqual(reference, [
   "(12 5)",
   "(12 4)",
@@ -63,7 +63,7 @@ assert.deepEqual(reference, [
   "(255 4)"
 ]);
 const { Session, printer } = await import('@go-go-golems/ctk-common-lisp');
-test('all original packets agree after normalizing space and single-float spelling', () => {
+test('all original packets agree after normalizing single-float spelling', () => {
   const session = new Session(), show = printer(session.world);
   try {
     const actual = forms.map((form, index) => {
@@ -73,7 +73,7 @@ test('all original packets agree after normalizing space and single-float spelli
       } catch (error) { return { error: error.message, form }; }
     });
     console.log(JSON.stringify({ actual }));
-    const expected = reference.map(x => x.replace('#\\  ', '#\\Space ').replace('1.5)', '1.5f0)'));
+    const expected = reference.map(x => x.replace('1.5)', '1.5f0)'));
     assert.deepEqual(actual, expected);
   } finally { session.close(); }
 });

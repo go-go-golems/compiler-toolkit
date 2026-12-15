@@ -1,0 +1,27 @@
+#gate node_modules ready
+#gate cl/types: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/30-types.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c8b815-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:15:16.053Z
+#gate enforced: 362 of the tree's 7793 files (its declared inputs), traced
+{"form":"(values (typep 0 'window) (typep -1 '(window 0)) (typep '* 'check-key) (typep nil '(check-key :k nil)))","reference":"(T NIL T T)"}
+{"form":"(subtypep 'narrow '(integer (2) (6)))","reference":"(T T)"}
+{"form":"(subtypep '(window 2 5) '(window 3 5))","reference":"(NIL T)"}
+{"form":"(subtypep '(cons narrow string) '(cons integer vector))","reference":"(T T)"}
+{"form":"(subtypep '(array bit (2 *)) '(array * 2))","reference":"(T T)"}
+{"form":"(subtypep '(array bit (2 *)) '(array t 2))","reference":"(NIL T)"}
+{"form":"(subtypep 'integer '(satisfies oddp))","reference":"(NIL NIL)"}
+{"form":"(subtypep '(integer 1 1) 'bit)","reference":"(T T)"}
+{"form":"(typecase 3 (narrow (values :small 2)) (otherwise :outside))","reference":"(:SMALL 2)"}
+{"form":"(subtypep '(complex integer) '(complex rational))","reference":"(T T)"}
+{"form":"(values (upgraded-complex-part-type 'integer) (upgraded-complex-part-type 'bit))","reference":"(INTEGER BIT)"}
+{"form":"(values (typep #c(1/2 1) '(complex integer)) (typep #c(5 1) '(complex bit)))","reference":"(NIL NIL)"}
+{"form":"(values (typep 1/10 '(real (0.1d0) *)) (typep 0.1d0 '(real (1/10) *)))","reference":"(NIL NIL)"}
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (342.161769ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (310.038262ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 673.272448

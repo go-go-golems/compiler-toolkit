@@ -383,7 +383,7 @@ export function installArrays(w: World, r: Registration): void {
     });
   }
   one('ARRAY-ELEMENT-TYPE', 1, ([x]) => w.cl(requireArray(w, x).element));
-  one('UPGRADED-ARRAY-ELEMENT-TYPE', [1, 2], ([spec]) => w.cl(w.types.arrayElement(spec)));
+  one('UPGRADED-ARRAY-ELEMENT-TYPE', [1, 2], ([spec, env]) => w.cl(w.types.arrayElement(spec, env)));
   one('ARRAY-RANK', 1, ([x]) => fixnum(requireArray(w, x).dimensions.length));
   one('ARRAY-DIMENSION', 2, ([x, axis]) => {
     const { dimensions } = requireArray(w, x);

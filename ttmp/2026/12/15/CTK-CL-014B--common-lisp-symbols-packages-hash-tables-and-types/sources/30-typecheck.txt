@@ -1,0 +1,5 @@
+#gate node_modules ready
+#gate typecheck/apps/common-lisp: npm run check
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c8b815-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-15T18:15:16.058Z
+#gate enforced: 334 of the tree's 7793 files (its declared inputs), traced
+src/world/world.ts(297,9): error TS2722: Cannot invoke an object which is possibly 'undefined'.

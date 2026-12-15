@@ -29,20 +29,22 @@ export function patternPrimitives(world: World): Map<string, (args: Word[]) => W
   ]);
 }
 
-type Invocation = { form: Word, environment: Word };
+type Invocation = { form: Word, environment: Word, defaultArgument: Word };
+type Definition = 'DEFMACRO' | 'DEFINE-COMPILER-MACRO' | 'DEFINE-SETF-EXPANDER' | 'DEFTYPE';
 
-export function macroLambda(s: Syntax, name: Word, params: Word, body: Word[], compiler = false): Word {
+export function macroLambda(s: Syntax, name: Word, params: Word, body: Word[], kind: Definition = 'DEFMACRO'): Word {
   const { world } = s;
   const form = s.fresh('FORM'), environment = s.fresh('ENVIRONMENT');
   const direct = s.call('CDR', form);
-  const args = compiler
+  const args = kind === 'DEFINE-COMPILER-MACRO'
     ? s.call('IF', s.call('EQ', s.call('CAR', form), s.quote(world.cl('FUNCALL'))), s.call('CDDR', form), direct)
     : direct;
   // A SPECIAL declaration belongs on the bindings. Only the executable forms
   // go inside the implicit block. A sole string is itself executable.
   const { declarations, start } = splitBody(s, body, true);
   const block = s.call('BLOCK', world.symbol(name).accessor ?? name, ...body.slice(start));
-  const bindings = plan(s, params, args, { form, environment });
+  const defaultArgument = kind === 'DEFTYPE' ? s.quote(world.cl('*')) : world.nil;
+  const bindings = plan(s, params, args, { form, environment, defaultArgument });
   return s.call('LAMBDA', s.list(form, environment), s.call('LET*', bindings, ...declarations, block));
 }
 
@@ -80,7 +82,7 @@ function plan(s: Syntax, params: Word, value: Word, invocation?: Invocation): Wo
     if (!parts.length || parts.length > n) throw Error('invalid destructuring parameter');
     return parts;
   }
-  function choose([target, init = nil, supplied]: Word[], present: Word, actual: Word) {
+  function choose([target, init = invocation?.defaultArgument ?? nil, supplied]: Word[], present: Word, actual: Word) {
     bind(target, s.call('IF', present, actual, init));
     if (supplied !== undefined) variable(supplied, present);
   }

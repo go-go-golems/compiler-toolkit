@@ -110,8 +110,6 @@ export class ConditionClasses {
         d.defaults.set(world.keyword('FORMAT-ARGUMENTS'), machine.procedure(() => [nil]));
       this.register(world.cl(name), d);
     }
-    machine.define('TYPE-OF', 1, ([value]) => [types.of(value)]);
-    machine.define('TYPEP', [2, 3], ([value, spec]) => [types.matches(value, spec) ? t : nil]);
     machine.define('MAKE-CONDITION', [1], ([name, ...args]) => [this.make(name, args)]);
     machine.define('CTK:INSTALL-CONDITION', [3], args => [this.install(args)]);
     const slots = (condition: Word) => {

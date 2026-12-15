@@ -1,0 +1,30 @@
+import '../../../../../../apps/common-lisp/test/types.test.ts';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+
+const prelude = [
+  "(deftype window (&optional lo hi) (list 'integer lo hi))",
+  "(deftype check-key (&key k) (list 'eql k))",
+  "(deftype narrow () '(window 3 5))",
+];
+const forms = [
+  "(values (typep 0 'window) (typep -1 '(window 0)) (typep '* 'check-key) (typep nil '(check-key :k nil)))",
+  "(subtypep 'narrow '(integer (2) (6)))",
+  "(subtypep '(window 2 5) '(window 3 5))",
+  "(subtypep '(cons narrow string) '(cons integer vector))",
+  "(subtypep '(array bit (2 *)) '(array * 2))",
+  "(subtypep '(array bit (2 *)) '(array t 2))",
+  "(subtypep 'integer '(satisfies oddp))",
+  "(subtypep '(integer 1 1) 'bit)",
+  "(typecase 3 (narrow (values :small 2)) (otherwise :outside))",
+  "(subtypep '(complex integer) '(complex rational))",
+  "(values (upgraded-complex-part-type 'integer) (upgraded-complex-part-type 'bit))",
+  "(values (typep #c(1/2 1) '(complex integer)) (typep #c(5 1) '(complex bit)))",
+  "(values (typep 1/10 '(real (0.1d0) *)) (typep 0.1d0 '(real (1/10) *)))",
+];
+const reference = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-userinit', '--disable-debugger', '--script'], {
+  encoding: 'utf8', input: '(setq *print-pretty* nil)\n' + prelude.join('\n') + '\n' + forms.map(form =>
+    '(format t "~s~%" (multiple-value-list ' + form + '))').join('\n'),
+}).trim().split('\n');
+assert.equal(reference.length, forms.length);
+for (const [i, form] of forms.entries()) console.log(JSON.stringify({form, reference: reference[i]}));

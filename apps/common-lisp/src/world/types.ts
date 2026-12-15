@@ -1,10 +1,11 @@
 import { arrayInfo, type Element } from './arrays.ts';
 import { integer } from './bounds.ts';
 import { fault } from './faults.ts';
+import type { Machine } from './machine.ts';
 import type { Word } from './heap.ts';
 import { compareReal } from './arithmetic.ts';
 import { eql } from './equality.ts';
-import { unpack } from './list.ts';
+import { list, unpack } from './list.ts';
 import type { World } from './world.ts';
 
 export type ArrayType = {
@@ -20,6 +21,39 @@ export class Types {
   private readonly world: World;
   private readonly parents = new Map<Word, Word[]>();
   private readonly orders = new Map<Word, readonly Word[]>();
+
+  private machine?: Machine;
+
+  /** Synchronous calls nest on a world, including calls from a DEFTYPE
+   * expander. Leave no reference to a closed or nonlocally exited machine. */
+  enter(machine: Machine): () => void {
+    const outer = this.machine;
+    this.machine = machine;
+    return () => { this.machine = outer; };
+  }
+
+  private call(fn: Word, ...args: Word[]) {
+    if (!this.machine) fault('Lisp type callbacks require an active machine');
+    return this.machine.call(fn, args)[0] ?? this.world.nil;
+  }
+
+  expanded<R>(spec: Word, use: (expanded: Word) => R, env = this.world.nil): R {
+    const w = this.world, h = w.heap;
+    return h.scope(keep => {
+      keep(spec);
+      keep(env);
+      const seen = new Set<Word>();
+      for (;;) {
+        const atomic = h.kind(spec) !== 'pair';
+        const symbol = w.symbol(atomic ? spec : h.get(spec, 0));
+        if (!symbol.typeExpander.bound) return use(spec);
+        if (seen.has(spec)) fault('cyclic type expansion');
+        seen.add(spec);
+        const form = atomic ? keep(list(h, [spec])) : spec;
+        spec = keep(this.call(symbol.typeExpander.get(), form, env));
+      }
+    });
+  }
 
   constructor(world: World) {
     this.world = world;
@@ -169,16 +203,22 @@ export class Types {
 
   /** Rational complex parts retain their exact words and ranges. A floating
    * alias names the same format as the corresponding heap tag. */
-  complexPart(spec: Word): Word {
+  complexPart(spec: Word, env = this.world.nil): Word {
     const w = this.world;
-    if (spec === w.cl('SHORT-FLOAT')) return w.cl('SINGLE-FLOAT');
-    if (spec === w.cl('LONG-FLOAT')) return w.cl('DOUBLE-FLOAT');
-    return spec;
+    return this.expanded(spec, x => {
+      if (x === w.cl('SHORT-FLOAT')) return w.cl('SINGLE-FLOAT');
+      if (x === w.cl('LONG-FLOAT')) return w.cl('DOUBLE-FLOAT');
+      return x;
+    }, env);
   }
 
   /** Upgrading defines storage classes. BIT and CHARACTER have no common
    * members. The empty element type is a subtype of both. */
-  arrayElement(spec: Word): Element {
+  arrayElement(spec: Word, env = this.world.nil): Element {
+    return this.expanded(spec, x => this.storage(x, env), env);
+  }
+
+  private storage(spec: Word, env: Word): Element {
     const w = this.world, h = w.heap;
     const [head, ...args] = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
     const symbol = w.symbol(head);
@@ -206,7 +246,7 @@ export class Types {
         const identity = union ? 'NIL' : 'T';
         let result: Element = identity;
         for (const arg of args) {
-          const element = this.arrayElement(arg);
+          const element = this.arrayElement(arg, env);
           if (result === identity) result = element;
           else if (element !== identity && element !== result) return union ? 'T' : 'NIL';
         }
@@ -249,7 +289,11 @@ export class Types {
     }
   }
 
-  matches(value: Word, spec: Word): boolean {
+  matches(value: Word, spec: Word, env = this.world.nil): boolean {
+    return this.expanded(spec, x => this.test(value, x, env), env);
+  }
+
+  private test(value: Word, spec: Word, env: Word): boolean {
     const w = this.world, h = w.heap;
     const parts = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
     const [head, ...args] = parts;
@@ -257,11 +301,12 @@ export class Types {
     const op = symbol.home === w.package('CL') ? symbol.name : undefined;
     const actual = this.of(value);
     const any = w.cl('*');
-    const fits = (x: Word, t: Word = any) => t === any || this.matches(x, t);
+    const fits = (x: Word, t: Word = any) => t === any || this.matches(x, t, env);
     switch (op) {
-      case 'AND': return args.every(t => this.matches(value, t));
-      case 'OR': return args.some(t => this.matches(value, t));
-      case 'NOT': return !this.matches(value, args[0]);
+      case 'SATISFIES': return this.call(args[0], value) !== w.nil;
+      case 'AND': return args.every(t => this.matches(value, t, env));
+      case 'OR': return args.some(t => this.matches(value, t, env));
+      case 'NOT': return !this.matches(value, args[0], env);
       case 'EQL': case 'MEMBER': return args.some(x => eql(h, value, x));
       case 'ATOM': return h.kind(value) !== 'pair';
       case 'BIT': return value === 0n || value === 2n;

@@ -1,4 +1,5 @@
 import { splitBody } from './environment.ts';
+import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
 import { unpack } from './list.ts';
@@ -13,11 +14,11 @@ export function patternPrimitives(world: World): Map<string, (args: Word[]) => W
   const { heap, nil, t } = world;
   return new Map<string, (args: Word[]) => Word[]>([
     ['CTK:PATTERN-HEAD', ([cursor]) => {
-      if (heap.kind(cursor) !== 'pair') throw Error('destructuring expected another element');
+      if (heap.kind(cursor) !== 'pair') fault('destructuring expected another element');
       return [heap.get(cursor, 0)];
     }],
     ['CTK:PATTERN-END', ([cursor]) => {
-      if (cursor !== nil) throw Error('destructuring expected the end of the list');
+      if (cursor !== nil) fault('destructuring expected the end of the list');
       return [nil];
     }],
     ['CTK:PATTERN-KEYS', ([cursor, keys, open]) => {

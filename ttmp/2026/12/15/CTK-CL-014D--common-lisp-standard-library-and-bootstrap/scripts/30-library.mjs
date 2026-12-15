@@ -5,6 +5,7 @@ import { printer } from '@go-go-golems/ctk-common-lisp';
 import { KernelSession } from '../../../../../../apps/common-lisp/src/world/session.ts';
 import '../../../../../../apps/common-lisp/test/library-lists.test.ts';
 import '../../../../../../apps/common-lisp/test/places.test.ts';
+import '../../../../../../apps/common-lisp/test/pattern.test.ts';
 
 // Exercise original sources via ordinary compile and fresh-world linking.
 const compiler = new KernelSession();

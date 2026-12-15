@@ -257,3 +257,34 @@ test('the universal type can precede an OTHERWISE clause in TYPECASE', () => {
   const run = fixture();
   assert.deepEqual(run(`(typecase 7 (string :no) (t (values :yes 7)) (otherwise :no))`), [':YES', '7']);
 });
+
+test('DEFSETF and DEFINE-MODIFY-MACRO retain documentation across file linking', () => {
+  const compiler = new Session();
+  const unit = compiler.compile(`
+    (defun read-first (xs) (car xs))
+    (defun put-first (xs new) (rplaca xs new) new)
+    (defsetf read-first put-first "Short writer")
+    (defun read-next (xs) (cadr xs))
+    (defsetf read-next (xs) (new)
+      (declare (ignorable xs))
+      "Long writer"
+      (list 'setf (list 'cadr xs) new))
+    (define-modify-macro add-one () 1+ "Increment once")
+  `, 'writer-definitions.lisp');
+  compiler.close();
+  compiler.world.heap.collect();
+  const target = new Session(new World(new Heap({ stress: true, verify: true })));
+  try {
+    target.load(unit);
+    const output = printer(target.world);
+    const packet = target.evaluate(`
+      (let ((xs (list 0 1)))
+        (values (documentation 'read-first 'setf)
+                (documentation 'read-next 'setf)
+                (documentation 'add-one 'function)
+                (documentation (macro-function 'add-one) t)
+                (setf (read-first xs) 5) (add-one (read-next xs)) xs))`);
+    assert.deepEqual(packet.map(x => output.print(x)),
+      ['"Short writer"', '"Long writer"', '"Increment once"', '"Increment once"', '5', '2', '(5 2)']);
+  } finally { target.close(); }
+});

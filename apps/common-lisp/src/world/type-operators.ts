@@ -1,5 +1,4 @@
 import { coerce } from './coerce.ts';
-import { isString } from './array-text.ts';
 import { splitBody } from './environment.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault } from './faults.ts';
@@ -11,8 +10,7 @@ import type { Syntax } from './syntax.ts';
 function defineType(s: Syntax, [name, params, ...body]: Word[]) {
   const { world: w } = s;
   if (params === undefined || w.heap.kind(name) !== 'symbol') fault('expected a type name and lambda list');
-  const { start } = splitBody(s, body, true);
-  const doc = body.slice(0, start).find(x => isString(w.heap, x)) ?? w.nil;
+  const { doc = w.nil } = splitBody(s, body);
   const fn = macroLambda(s, name, params, body, 'DEFTYPE');
   const situations = s.list(w.keyword('COMPILE-TOPLEVEL'), w.keyword('LOAD-TOPLEVEL'), w.keyword('EXECUTE'));
   return s.call('EVAL-WHEN', situations, s.internal('DEFINE-TYPE', s.quote(name), s.call('FUNCTION', fn), doc));

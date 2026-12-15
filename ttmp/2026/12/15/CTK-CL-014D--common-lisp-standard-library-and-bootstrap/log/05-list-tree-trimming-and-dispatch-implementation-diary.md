@@ -15,14 +15,24 @@ RelatedFiles:
       Note: Occurrence traversal and replacement protocol
     - Path: repo://apps/common-lisp/src/world/list-sets.ts
       Note: Leaf comparison and GC roots
+    - Path: repo://apps/common-lisp/src/world/pattern.ts
+      Note: Runtime destructuring shape conditions
+    - Path: repo://apps/common-lisp/src/world/places.ts
+      Note: Generalized assignment and DEFSETF forwarding
     - Path: repo://apps/common-lisp/src/world/strings.ts
       Note: Directional scalar trimming
     - Path: repo://apps/common-lisp/src/world/type-operators.ts
       Note: Shared dispatch and correctable place expansion
     - Path: repo://apps/common-lisp/test/library-lists.test.ts
       Note: Installed behavior and deep stress tests
+    - Path: repo://apps/common-lisp/test/places.test.ts
+      Note: Result, reflection and documentation regressions
     - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/30-library.mjs
       Note: Direct linking and SBCL differential comparison
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/31-cons.mjs
+      Note: Original cons and strings chapter fixtures
+    - Path: repo://ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/32-places.mjs
+      Note: Reviewed assignment and writer declaration loading
 ExternalSources: []
 Summary: Implement ordinary list and tree algorithms, text trimming and key dispatch.
 LastUpdated: 2026-12-15T15:05:19.444473699-05:00
@@ -372,3 +382,55 @@ Compare exchange and assignment in places.ts with the place tests, then follow c
 ### Technical details
 
 The location-read order is unchanged. SHIFTF saves the first read in PROG1. Each remaining packet is captured through the receiving place's ordinary store bindings before any writer runs. ROTATEF keeps its original transfer logic.
+
+## Step 7 — Verify linked macro documentation and runtime destructuring diagnostics
+
+The coordinator added documentation to compiled macro functions in 5517d3a. I switched DEFSETF and DEFTYPE to the declaration scanner's shared doc field, then tested documentation lookup in a separately linked world. A second change makes execution-time pattern shape failures visible to Lisp handlers. All focused tests and typechecking passed.
+
+### Prompt Context
+
+See Step 1. The follow-up review asked for real syntax metadata after linking, runtime pattern conditions and upstream fixture setup.
+
+**Commit (code)** 9557d67 — Correct place result arity and distinguish reflection from function dispatch.
+
+### What I did
+
+- Updated two consumers of splitBody. Added a compiled-file regression for both DEFSETF forms, declarations preceding documentation, and lookup on a DEFINE-MODIFY-MACRO symbol and its expander function.
+- Changed PATTERN-HEAD and PATTERN-END to call the existing fault service when runtime data fails a pattern. Tested both errors under active handlers before any body effect.
+- Reviewed six upstream setup files and wrote scripts/32-places.mjs for the central driver. The declarations installed in each isolated fixture come directly from the pinned sources.
+
+### Why
+
+Splitting the declaration prefix once handles documentation consistently across ordinary and generated macros. An invalid data shape arises inside the active Lisp evaluation, where the caller may handle PROGRAM-ERROR. Throwing an untyped host exception previously bypassed that handler.
+
+### What worked
+
+The [focused request](../sources/30-docs.txt) with `npm run -s gate -- test --here --base 6ee5053 --no-supersede --suites cl/list-library,typecheck/apps/common-lisp` on a024662712180a49 passed typechecking and all 40 tests. The [log](../sources/30-docs-log.txt) also confirms the same 212 SBCL packet matches. The test disposes the compiler, collects its world, then loads writers into a target with stress collection and verification enabled.
+
+### What didn't work
+
+In the earlier broad control command from Step 6, DESTRUCTURING-BIND.ERROR.10 reported `data-and-control-flow/destructuring-bind.lsp#DESTRUCTURING-BIND.ERROR.10:2: <eval>:0: destructuring expected the end of the list` as a host failure. The new condition test catches this mismatch and verifies that the body remains unexecuted. The new archive installer was prepared after the focused run and requires the shared driver for its own qualification.
+
+### What I learned
+
+A short DEFSETF already supplies a documentation argument. A long form can include declarations before the documentation. Trimming the first form alone loses that string. The shared body scanner now extracts both in one traversal.
+
+### What was tricky to build
+
+The archival fixtures bind ordinary functions, macros and explicit writers under related names. A macro can expand into another macro. A writer can capture a lexical binding surrounding its definition. Select the relevant declarations in source order and preserve the enclosing LET. Three writer definitions have a reporting wrapper. Loading their single DEFUN directly exposes a setup failure to the runner.
+
+### What warrants a second pair of eyes
+
+Review the installer selections against pinned data-and-control-flow/places.lsp, defsetf.lsp, define-setf-expander.lsp, function.lsp, functionp.lsp and fboundp.lsp. The selection depends on the pin's source formatting.
+
+### What should be done in the future
+
+Read the next cl/ansi-control diagnostics from the shared runner. The coordinator owns registration selection and the cumulative ledger.
+
+### Code review instructions
+
+Start with test/places.test.ts and test/pattern.test.ts. Trace declaration processing through places.ts, environment.ts and pattern.ts. Then inspect scripts/32-places.mjs.
+
+### Technical details
+
+The pattern primitives detect missing elements and unexpected tails. Syntax-time malformed-pattern checks remain in the expander. Both runtime failures use the same condition path as other argument checks.

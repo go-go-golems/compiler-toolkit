@@ -1,4 +1,3 @@
-import { isString } from './array-text.ts';
 import { splitBody } from './environment.ts';
 import type { Word } from './heap.ts';
 import type { Syntax } from './syntax.ts';
@@ -289,8 +288,8 @@ export function defsetf(s: Syntax, args: Word[]): Word {
     names.forEach(fresh);
     stores.forEach(fresh);
     const body = rest.slice(1);
-    const { declarations, start } = splitBody(s, body);
-    doc = body.slice(0, start).find(x => isString(w.heap, x));
+    const { declarations, start, doc: documentation } = splitBody(s, body);
+    doc = documentation;
     const expansion = s.call('BLOCK', accessor, s.call('LOCALLY', ...declarations, ...body.slice(start)));
     const lambda = s.call('LIST', s.quote(w.cl('LAMBDA')), lambdaList, expansion);
     write = s.call('CONS', lambda, temps);

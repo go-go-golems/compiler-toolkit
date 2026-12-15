@@ -139,3 +139,15 @@ test('backquote preserves symbols and active subexpressions at different depths'
   assert.deepEqual(run(`(let ((atom (list 4)))
     (values (eq atom (car \`(,atom))) \`#() \`#(1 2) \`(,@nil ,@nil)))`), ['T', '#()', '#(1 2)', 'NIL']);
 });
+
+test('a runtime destructuring mismatch transfers to the active Lisp handler', () => {
+  const run = fixture(true);
+  assert.deepEqual(run(`
+    (let ((actions 0))
+      (values
+       (handler-case (destructuring-bind (x (y z)) '(a (b)) (incf actions))
+         (program-error () :missing))
+       (handler-case (destructuring-bind (x () y) '(1 2 3) (incf actions))
+         (program-error () :extra))
+       actions))`), [':MISSING', ':EXTRA', '0']);
+});

@@ -165,13 +165,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         session.evaluate(helpers.get(helper), helper)
       }
     }
-    let result
-    try { result = session.evaluate(source, id) }
+    let actual
+    try { actual = observe(session, session.evaluate(source, id)) }
     catch (error) {
       note(id, group, row.helpers, ...diagnose(id, source, error))
       continue
-    }
-    const actual = observe(session, result)
+    } finally { session.close() }
+    console.log('VM-PACKET\t' + id + '\t' + JSON.stringify(actual))
     if (actual.length !== expected.length || actual.some((v, i) => v !== expected[i])) {
       summary.disagreements.push({ id, expected, actual })
       note(id, group, row.helpers, 'disagreement', 'different result packet')

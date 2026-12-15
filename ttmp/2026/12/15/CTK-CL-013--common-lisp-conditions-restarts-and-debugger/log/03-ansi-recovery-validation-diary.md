@@ -148,3 +148,67 @@ Inspect `scripts/03-ansi-reference.lisp`, the two `read` calls and the manifest.
 ### Technical details
 
 The SHA-256 of the reviewed TSV is `f177cf4aa05defde2f3853a100d78a1386511448e1313d6b698db2405b849dd1`. This is a review boundary for input authorization. Generated compiler output is evaluated solely by behavior.
+
+## Step 3 — Run every authorized expression and diagnose a real warning disagreement
+
+The combined recovery and previous evaluation suites now agree with SBCL on 866 and 800 distinct originals respectively. The first completed recovery comparison identified one semantic failure. The original warning test remains in the required manifest.
+
+### Prompt Context
+
+**User prompt (verbatim)** Same continuing request as step 1.
+
+**Assistant interpretation** Use the pinned suite as a differential test of the runtime. Include enough negative evidence to distinguish a missing test fixture from incorrect language behavior.
+
+**Inferred user intent** Require every reviewed name and preserve stage-specific diagnostics.
+
+### What I did
+
+- Committed the oracle in d8082b2. Added a VM-only implementation of the observed SIGNALS-ERROR calls with exact type dispatch, an additional TYPEP check, datum versus expected-type validation, named-cell validation, non-escaped printing and the upstream normal-return convention.
+- Loaded the upstream EQ and boolean helpers as Lisp when used. Replayed the actual condition slot declarations and reports with reviewed prerequisites in each fresh Session. Preserved the original test text throughout.
+- Added six independent helper controls, closed sessions, and recorded actual VM packets in the execution and recovery scripts.
+- Requested correction of WARN.14 in the shared runtime. Its source supplies a SIMPLE-WARNING object and extra initialization arguments. The coordinator changed the condition constructor's handling of existing instances.
+
+### Why
+
+The upstream test expects TYPE-ERROR. Returning from WARN ordinarily, signaling another error, or returning a value of the wrong cardinality are different failures. Comparing an ordered packet preserves these distinctions.
+
+### What worked
+
+The combined request ran in tmux after linking 74-inventory, 79-vm-oracle and 87-ansi-recovery.
+
+```sh
+npm run -s gate -- test --here --base c94d12a --no-supersede --suites cl/ansi-recovery,cl/vm-oracle
+```
+
+Tree 15d9405c5f107f26 passed both x64 jobs in 14 seconds. Job aef92c-j2 compared the previous 800 originals and aef92c-j3 compared all 866 recovery originals plus six helper controls. Links were removed immediately afterward. Extracted the emitted data with `sh scripts/04-extract-ansi.sh <011 job log> <013 job log>` from this ticket. There are 800 and 866 data rows respectively. The time is a Gate wall duration and says nothing about comparative compiler speed.
+
+### What didn't work
+
+Both earlier VM requests ran `npm run -s gate -- test --here --base c94d12a --no-supersede --suites cl/ansi-recovery`.
+
+- Tree 0e4fdc8c8b793073 reached `AssertionError [ERR_ASSERTION]: Missing fixture 26c`. The first parser assumed blank lines between top-level definitions. The source places 26b, 26c and 26 on consecutive lines. Also saw `define-condition-17:0: unbound function CONDITION-17-REPORT`. Restored the original definition order and split at unindented top-level lines in the pinned fixture file.
+- Tree 91732cddfd615130 completed 865 of 866 comparisons successfully. WARN.14 returned `["NIL","NIL"]` in place of `["T"]`. The helper returned its normal-completion marker followed by the actual NIL result. The final run passed the same identity after the runtime fix.
+
+### What I learned
+
+The direct path from the upstream helper to the source-level error exposed a concrete bug that would be invisible in an arity-only test. Setup order mattered independently. A named report function must be available when its defining form is evaluated.
+
+### What was tricky to build
+
+The fixture extractor is local to the pinned source formatting. A general Lisp text parser here would duplicate reader work. The approved subset uses explicit fixture identities and loads only selected declarations. Changing the archive requires a fresh review.
+
+### What warrants a second pair of eyes
+
+Verify that the 632 helper-based cases use exactly the supported invocation shape. Check packet order and the two separate SBCL processes. Review the common helper's distinction between a mismatched class and a normal return.
+
+### What should be done in the future
+
+Preserve the 866-identity floor when expanding to newly reviewed originals. Add separate observations of invalid arguments and domain types where the upstream required predicate does not pin their exact identity.
+
+### Code review instructions
+
+Start with `sources/ansi-negative.txt`, `scripts/03-ansi-helper.lisp` and `scripts/03-ansi-recovery.mjs`. Then inspect WARN.14, CONDITION-17-REPORT.1, CONDITION-26-SLOTS.1 and INVOKE-DEBUGGER.1 in `sources/ansi-vm-cl013.tsv`.
+
+### Technical details
+
+The helper handles the finite, non-inline EVAL forms in this manifest. It does not implement the entire upstream macro. The shell extractor only copies output from completed jobs, with no test execution. The evidence and coverage limits are in the accompanying reference report.

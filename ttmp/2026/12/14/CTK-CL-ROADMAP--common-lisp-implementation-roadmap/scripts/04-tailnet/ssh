@@ -1,0 +1,20 @@
+#!/bin/sh
+# Use only in this ticket's Gate invocation. rsync also invokes ssh with -l USER HOST.
+# Use the same existing SSH identities and known hosts as the LAN route.
+set -eu
+route=other
+for arg do
+  case "$arg" in
+    uu.local|manuel@uu.local) route=jump; break ;;
+    bling.local|manuel@bling.local) route=direct; break ;;
+  esac
+done
+if [ "$route" = other ]; then exec /usr/bin/ssh "$@"; fi
+
+address=$(tailscale ip -4 bling)
+case "$address" in ''|*[!0-9.]*) echo 'Expected one IPv4 address for bling' >&2; exit 1 ;; esac
+if [ "$route" = direct ]; then
+  exec /usr/bin/ssh -o StrictHostKeyChecking=yes -o HostKeyAlias=bling.local -o HostName="$address" "$@"
+fi
+exec /usr/bin/ssh -o StrictHostKeyChecking=yes \
+  -o "ProxyCommand=/usr/bin/ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostName=$address -o HostKeyAlias=bling.local -W %h:%p manuel@bling.local" "$@"

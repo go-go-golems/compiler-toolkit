@@ -1,0 +1,17 @@
+#!/bin/sh
+# Limit this optimization to Gate's staging directories. Never modify a published
+# tree. rsync compares source contents and makes independent destination copies.
+set -eu
+for target do :; done
+case "$target" in
+  manuel@uu.local:ctk-uu/gated/trees/*.upload-*/) root=ctk-uu ;;
+  manuel@bling.local:ctk-arm64/gated/trees/*.upload-*/) root=ctk-arm64 ;;
+  *) exec /usr/bin/rsync "$@" ;;
+esac
+host=${target%%:*}
+latest=$(ssh -o BatchMode=yes "$host" "cd $root/gated/trees && ls -t -- */.complete 2>/dev/null | head -n 1" || true)
+tree=${latest%/.complete}
+case "$tree" in
+  ''|*[!0-9a-f]*) exec /usr/bin/rsync --compress "$@" ;;
+esac
+exec /usr/bin/rsync --compress --checksum --copy-dest="../$tree" "$@"

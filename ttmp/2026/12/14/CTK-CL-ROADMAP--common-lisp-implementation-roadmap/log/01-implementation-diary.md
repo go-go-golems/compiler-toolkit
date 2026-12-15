@@ -186,3 +186,63 @@ Start with the parent index, then inspect the selection ledger from 011 and the 
 ### Technical details
 
 The full repository checkpoint is tracked in RET2. This step changes documentation and rendering only.
+
+## Step 4 — Reach both Gate hosts through the existing private network
+
+Access from the laptop to `uu.local` had stopped working. The private network's active Linux peers included bling. An SSH hostname query confirmed that bling could resolve uu on its local network. Both existing SSH host keys were required.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> look at tailscale for uu access
+
+**Assistant interpretation** Restore tests on both native hosts without changing global routing.
+
+**Inferred user intent** Recover the Gate access needed to close the cross-host follow-up.
+
+### What I did
+
+- Inspected `tools/gate/src/deploy.ts` at `forward` and `upload`. The socket and both remote tree destinations need a working route.
+- Probed `tailscale version`, `tailscale ip -4 bling` and name resolution on the peer. A strict-key SSH jump returned `uu` and `Gate socket present`. `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts` reported both executors up.
+- Added `scripts/04-tailnet` with a process-scoped Gate command, a strict SSH route and a transfer optimization specific to new Gate staging directories. Verified a local copy-destination probe transferred one of two files and left independent inodes. No global host settings changed.
+
+### Why
+
+Gate needs a connection to its server and a separate upload to every executor. An override for the socket alone misses the latter.
+
+### What worked
+
+`ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8345863 --no-supersede` passed all 126 items in r6952, tree 7a7da5722113cc4c. Each architecture ran 319 Lisp tests per check mode. Workbench passed 56 per mode on x64. Both typechecks passed. Two timing submissions also downloaded their machine-state records. Checked task `ofqu`.
+
+### What didn't work
+
+`tailscale status` in the sandbox failed with `dial unix /var/run/tailscale/tailscaled.sock: connect: operation not permitted`. Repeated the read-only peer check outside it. Direct `getent hosts uu` and `getent hosts uu.local` did not resolve on the laptop. The original Gate request reported `ssh: Could not resolve hostname uu.local: Name or service not known`.
+
+### What I learned
+
+Plain transfers took 381.4 and 385.4 seconds. The two subsequent timing trees used checksum comparisons and independent destination copies. They took 14.5 and 21.5 seconds on uu. The transfers differed by tree and load.
+
+### What was tricky to build
+
+The Gate subprocess and rsync call SSH separately. The latter can split user and host into separate arguments. The route recognizes both spellings and delegates other targets unchanged.
+
+### What warrants a second pair of eyes
+
+Check that the transfer only takes the optional copy path for Gate uploads. It never writes to previously published trees. Compare the scheduler revision warning with future requests.
+
+### What should be done in the future
+
+Use the verified path for remote work. The user's next request adds a direct route to uu after operator-approved installation.
+
+### Code review instructions
+
+Read `scripts/04-tailnet/README.md` and RET3 `sources/r3-tailnet.txt`. Compare the unmodified host declarations in `.gate.d/01-hosts.ts`.
+
+### Technical details
+
+The client reported runtime b24aba9e4bbc and checkout f00d4eacdefd. The deployed scheduler was left in service. The scripts select transport only.
+
+`docmgr doctor --ticket CTK-CL-ROADMAP --stale-after 30` initially reported `frontmatter delimiters '---' not found` in `scripts/04-tailnet/README.md`. Added the reference metadata and repeated the check.
+
+The repeat reported `missing_numeric_prefix`. Renamed the note to `scripts/04-tailnet/01-usage.md`, updated links and verified the ticket.

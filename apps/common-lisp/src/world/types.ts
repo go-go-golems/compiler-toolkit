@@ -3,7 +3,8 @@ import { integer } from './bounds.ts';
 import { fault } from './faults.ts';
 import type { Machine } from './machine.ts';
 import type { Word } from './heap.ts';
-import { compareReal } from './arithmetic.ts';
+import { complexParts, containsReal, intersect, ranges, type Band } from './type-ranges.ts';
+import { is, named, subset, type Answer, type Type } from './type-proof.ts';
 import { eql } from './equality.ts';
 import { list, unpack } from './list.ts';
 import type { World } from './world.ts';
@@ -201,8 +202,8 @@ export class Types {
     }
   }
 
-  /** Rational complex parts retain their exact words and ranges. A floating
-   * alias names the same format as the corresponding heap tag. */
+  /** Complex rationals preserve exact part types. Float aliases denote the
+   * same physical format in both TYPEP and UPGRADED-COMPLEX-PART-TYPE. */
   complexPart(spec: Word, env = this.world.nil): Word {
     const w = this.world;
     return this.expanded(spec, x => {
@@ -212,64 +213,128 @@ export class Types {
     }, env);
   }
 
-  /** Upgrading defines storage classes. BIT and CHARACTER have no common
-   * members. The empty element type is a subtype of both. */
-  arrayElement(spec: Word, env = this.world.nil): Element {
-    return this.expanded(spec, x => this.storage(x, env), env);
+  private parse(spec: Word, env: Word, keep: (word: Word) => Word): Type {
+    const w = this.world, h = w.heap;
+    return this.expanded(spec, expanded => {
+      keep(expanded);
+      const compound = h.kind(expanded) === 'pair';
+      const [head, ...args] = compound ? unpack(w, expanded) : [expanded];
+      const symbol = w.symbol(head), any = w.cl('*');
+      if (symbol.home !== w.package('CL')) return named(head);
+      const op = symbol.name;
+      const read = (x: Word) => this.parse(x, env, keep);
+      const part = (x: Word = any, fallback = w.t) => read(x === any ? fallback : x);
+      const real = (bands: Band[]): Type => bands.length ? { kind: 'real', bands } : named(w.nil);
+      switch (op) {
+        case 'AND': case 'OR': {
+          const terms = args.map(read);
+          if (!terms.length) return named(op === 'AND' ? w.t : w.nil);
+          if (terms.length === 1) return terms[0];
+          if (op === 'AND' && terms.every(x => x.kind === 'real'))
+            return real(terms.map(x => x.bands).reduce(intersect));
+          return { kind: op === 'AND' ? 'and' : 'or', terms };
+        }
+        case 'NOT': {
+          const type = read(args[0]);
+          if (is(type, w.t)) return named(w.nil);
+          if (is(type, w.nil)) return named(w.t);
+          return type.kind === 'not' ? type.type : { kind: 'not', type };
+        }
+        case 'SATISFIES': return { kind: 'satisfies', fn: args[0] };
+        case 'EQL': case 'MEMBER': return args.length ? { kind: 'member', values: args } : named(w.nil);
+        case 'FUNCTION': return compound ? { kind: 'signature' } : named(head);
+        case 'COMPILED-FUNCTION': return named(w.cl('FUNCTION'));
+        case 'VALUES': return { kind: 'signature' };
+        case 'EXTENDED-CHAR': return named(w.nil);
+        case 'BASE-CHAR': return named(w.cl('CHARACTER'));
+        case 'CONS': {
+          const car = part(args[0]), cdr = part(args[1]);
+          if (is(car, w.nil) || is(cdr, w.nil)) return named(w.nil);
+          return { kind: 'cons', car, cdr };
+        }
+        case 'COMPLEX': {
+          let component = part(args[0], w.cl('REAL'));
+          if (component.kind === 'real') component = real(complexParts(component.bands));
+          if (is(component, w.nil)) return named(w.nil);
+          return { kind: 'complex', part: component };
+        }
+      }
+      const intervals = ranges(w, head, op, args);
+      if (intervals) return real(intervals);
+      const shape = this.arraySpec(op, args, env);
+      return shape ? { kind: 'array', shape } : named(head);
+    }, env);
   }
 
-  private storage(spec: Word, env: Word): Element {
+  private contains(value: Word, type: Type): boolean {
     const w = this.world, h = w.heap;
-    const [head, ...args] = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
-    const symbol = w.symbol(head);
-    if (symbol.home !== w.package('CL')) return 'T';
-    switch (symbol.name) {
-      case 'NIL': case 'EXTENDED-CHAR': return 'NIL';
-      case 'CHARACTER': case 'BASE-CHAR': case 'STANDARD-CHAR': return 'CHARACTER';
-      case 'BIT': return 'BIT';
-      case 'UNSIGNED-BYTE': return args[0] === h.integer(1n) ? 'BIT' : 'T';
-      case 'MOD': return h.integerValue(args[0]) <= 2n ? 'BIT' : 'T';
-      case 'INTEGER': {
-        const bound = (x: Word | undefined, adjustment: bigint) =>
-          x === undefined || x === w.cl('*') ? undefined :
-          h.kind(x) === 'pair' ? h.integerValue(h.get(x, 0)) + adjustment : h.integerValue(x);
-        const lo = bound(args[0], 1n), hi = bound(args[1], -1n);
-        if (lo === undefined || hi === undefined) return 'T';
-        return lo > hi ? 'NIL' : lo >= 0n && hi <= 1n ? 'BIT' : 'T';
+    switch (type.kind) {
+      case 'name':
+        if (type.name === w.nil) return false;
+        if (type.name === w.cl('ATOM')) return h.kind(value) !== 'pair';
+        return this.derives(this.of(value), type.name);
+      case 'signature': fault('FUNCTION signatures and VALUES are invalid in TYPEP', 'ERROR');
+      case 'satisfies': return this.call(type.fn, value) !== w.nil;
+      case 'member': return type.values.some(x => eql(h, value, x));
+      case 'and': return type.terms.every(x => this.contains(value, x));
+      case 'or': return type.terms.some(x => this.contains(value, x));
+      case 'not': return !this.contains(value, type.type);
+      case 'real': return containsReal(h, type.bands, value);
+      case 'complex': return h.kind(value) === 'complex' && this.contains(h.get(value, 0), type.part)
+        && this.contains(h.get(value, 1), type.part);
+      case 'cons': return h.kind(value) === 'pair' && this.contains(h.get(value, 0), type.car)
+        && this.contains(h.get(value, 1), type.cdr);
+      case 'array': {
+        const a = arrayInfo(h, value), spec = type.shape;
+        if (!a || (spec.simple && !a.simple) ||
+          (spec.element !== undefined && spec.element !== a.element) ||
+          (spec.rank !== undefined && spec.rank !== BigInt(a.dimensions.length))) return false;
+        return spec.dimensions?.every((d, i) => d === undefined || d === BigInt(a.dimensions[i])) ?? true;
       }
-      case 'EQL': case 'MEMBER':
-        if (!args.length) return 'NIL';
-        if (args.every(x => h.kind(x) === 'character')) return 'CHARACTER';
-        return args.every(x => x === 0n || x === 2n) ? 'BIT' : 'T';
-      case 'OR': case 'AND': {
-        const union = symbol.name === 'OR';
-        const identity = union ? 'NIL' : 'T';
-        let result: Element = identity;
-        for (const arg of args) {
-          const element = this.arrayElement(arg, env);
-          if (result === identity) result = element;
-          else if (element !== identity && element !== result) return union ? 'T' : 'NIL';
-        }
-        return result;
-      }
-      case 'NOT': return args[0] === w.t ? 'NIL' : 'T';
-      default: return 'T';
     }
   }
 
-  /** Constructors and membership share one interpretation of wildcard
-   * positions. Keep dimensions exact until allocation has checked limits. */
-  arrayType(spec: Word): ArrayType | undefined {
-    const w = this.world;
-    const [head, ...args] = w.heap.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
-    const symbol = w.symbol(head);
-    if (symbol.home === w.package('CL')) return this.arraySpec(symbol.name, args);
+  matches(value: Word, spec: Word, env = this.world.nil): boolean {
+    return this.world.heap.scope(keep => {
+      keep(value);
+      return this.contains(value, this.parse(spec, env, keep));
+    });
   }
 
-  private arraySpec(op: string, args: Word[]): ArrayType | undefined {
+  subtype(a: Word, b: Word, env = this.world.nil): Answer {
+    return this.world.heap.scope(keep => {
+      keep(b);
+      keep(env);
+      const left = this.parse(a, env, keep), right = this.parse(b, env, keep);
+      return subset(this.world, left, right, (x, type) => this.contains(x, type));
+    });
+  }
+
+  /** Choose the most specific storage whose inclusion can be proved.
+   * The empty type fits every storage class and has a dedicated descriptor. */
+  arrayElement(spec: Word, env = this.world.nil): Element {
+    const w = this.world;
+    return w.heap.scope(keep => {
+      const actual = this.parse(spec, env, keep);
+      for (const kind of ['NIL', 'BIT', 'CHARACTER'] as const) {
+        const storage = this.parse(w.cl(kind), env, keep);
+        if (subset(w, actual, storage, (x, t) => this.contains(x, t)) === 'yes') return kind;
+      }
+      return 'T';
+    });
+  }
+
+  arrayType(spec: Word): ArrayType | undefined {
+    return this.world.heap.scope(keep => {
+      const type = this.parse(spec, this.world.nil, keep);
+      if (type.kind === 'array') return type.shape;
+    });
+  }
+
+  private arraySpec(op: string, args: Word[], env: Word): ArrayType | undefined {
     const w = this.world, h = w.heap, any = w.cl('*');
     const size = (x: Word = any) => x === any ? undefined : h.integerValue(x);
-    const element = () => args[0] === undefined || args[0] === any ? undefined : this.arrayElement(args[0]);
+    const element = () => args[0] === undefined || args[0] === any ? undefined : this.arrayElement(args[0], env);
     const vector = (element?: Element, length?: Word): ArrayType =>
       ({ simple: op.startsWith('SIMPLE-'), rank: 1n, element, dimensions: [size(length)] });
     switch (op) {
@@ -285,66 +350,6 @@ export class Types {
         if (integer(h.kind(shape))) return { ...array, rank: h.integerValue(shape) };
         const dimensions = unpack(w, shape).map(x => size(x));
         return { ...array, rank: BigInt(dimensions.length), dimensions };
-      }
-    }
-  }
-
-  matches(value: Word, spec: Word, env = this.world.nil): boolean {
-    return this.expanded(spec, x => this.test(value, x, env), env);
-  }
-
-  private test(value: Word, spec: Word, env: Word): boolean {
-    const w = this.world, h = w.heap;
-    const parts = h.kind(spec) === 'pair' ? unpack(w, spec) : [spec];
-    const [head, ...args] = parts;
-    const symbol = w.symbol(head);
-    const op = symbol.home === w.package('CL') ? symbol.name : undefined;
-    const actual = this.of(value);
-    const any = w.cl('*');
-    const fits = (x: Word, t: Word = any) => t === any || this.matches(x, t, env);
-    switch (op) {
-      case 'SATISFIES': return this.call(args[0], value) !== w.nil;
-      case 'AND': return args.every(t => this.matches(value, t, env));
-      case 'OR': return args.some(t => this.matches(value, t, env));
-      case 'NOT': return !this.matches(value, args[0], env);
-      case 'EQL': case 'MEMBER': return args.some(x => eql(h, value, x));
-      case 'ATOM': return h.kind(value) !== 'pair';
-      case 'BIT': return value === 0n || value === 2n;
-      case 'BASE-CHAR': return h.kind(value) === 'character';
-      case 'EXTENDED-CHAR': return false;
-      case 'CONS': return h.kind(value) === 'pair' && fits(h.get(value, 0), args[0]) && fits(h.get(value, 1), args[1]);
-      case 'COMPLEX': {
-        const part = this.complexPart(args[0] ?? any);
-        return h.kind(value) === 'complex' && fits(h.get(value, 0), part) && fits(h.get(value, 1), part);
-      }
-      case 'MOD': case 'SIGNED-BYTE': case 'UNSIGNED-BYTE': {
-        if (!this.derives(actual, w.cl('INTEGER'))) return false;
-        const x = h.integerValue(value);
-        if (op === 'MOD') return x >= 0n && x < h.integerValue(args[0]);
-        if (op === 'UNSIGNED-BYTE' && x < 0n) return false;
-        if (args[0] === undefined || args[0] === any) return true;
-        const bits = h.integerValue(args[0]) - (op === 'SIGNED-BYTE' ? 1n : 0n);
-        return ((x < 0n ? ~x : x) >> bits) === 0n;
-      }
-      case 'SHORT-FLOAT': case 'LONG-FLOAT': case 'INTEGER': case 'RATIONAL':
-      case 'REAL': case 'SINGLE-FLOAT': case 'DOUBLE-FLOAT': case 'FLOAT': {
-        const type = op === 'SHORT-FLOAT' ? w.cl('SINGLE-FLOAT') : op === 'LONG-FLOAT' ? w.cl('DOUBLE-FLOAT') : head;
-        if (!this.derives(actual, type)) return false;
-        return args.every((bound, i) => {
-          if (bound === any) return true;
-          const open = h.kind(bound) === 'pair';
-          const d = compareReal(h, value, open ? h.get(bound, 0) : bound);
-          return (i === 0 ? d : -d) >= (open ? 1n : 0n);
-        });
-      }
-      default: {
-        const spec = op && this.arraySpec(op, args);
-        if (!spec) return this.derives(actual, head);
-        const a = arrayInfo(h, value);
-        if (!a || (spec.simple && !a.simple) ||
-          (spec.element !== undefined && spec.element !== a.element) ||
-          (spec.rank !== undefined && spec.rank !== BigInt(a.dimensions.length))) return false;
-        return spec.dimensions?.every((d, i) => d === undefined || d === BigInt(a.dimensions[i])) ?? true;
       }
     }
   }

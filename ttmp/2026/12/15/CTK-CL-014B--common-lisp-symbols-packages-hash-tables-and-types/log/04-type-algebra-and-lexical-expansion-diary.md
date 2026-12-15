@@ -85,3 +85,62 @@ Read `type-operators.ts`, `pattern.ts::macroLambda` and `types.ts::enter`. Link 
 ### Technical details
 
 The type definition is an EVAL-WHEN over compile, load and execute situations. Its body installs an ordinary Lisp closure in the symbol's traced typeExpander cell and the docstring in its TYPE documentation cell. No compiler special form or environment cache is required.
+
+## Step 2 — Normalize types and decide representation-aware containment
+
+Membership and subtyping now consume the same temporary type tree. A type node may mention a symbol or member object held by a freshly computed DEFTYPE expansion. The normalization scope roots the expanded syntax until its observer returns. This lets a nested predicate allocate, throw or enter another TYPEP call. The controller restores the previous active machine on exit.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Decide the required named and structural relations and reserve uncertainty for the complex categories specified in the HyperSpec.
+
+**Inferred user intent** Correctness must survive representation differences, alias redefinition and program-visible side effects.
+
+**Commit (code)** `f019cc9` — feat(common-lisp): register scoped derived types and restartable type dispatch
+
+### What I did
+
+- Replaced scattered type predicates with normalized named, interval, product, array, Boolean, enumeration, predicate and signature nodes in `types.ts`.
+- Added `type-ranges.ts`. It partitions real values into integers, ratios, single and double floats. An integer bound moves by one when open. A ratio excludes integer endpoints. Floating bounds are projected onto the destination format using `roundTo` and the exact rational comparison. When rounding crosses the boundary, the argument moves to the adjacent representable value.
+- Added `type-proof.ts`. A subset query admits three answers. No proof runs a SATISFIES predicate. The implementation tests finite members only against a safe non-effectful type. Storage selection also uses proof so a derived bit type chooses exactly the same representation as an explicit bit type.
+- Connected aliases to COERCE, condition instantiation, sequence result selection and array element upgrading. Constructors that can invoke Lisp keep inputs alive. Lambda coercion uses the existing evaluator on a FUNCTION form in the active machine.
+
+### Why
+
+The direct comparison of mathematical rational endpoints fails on sparse floating sets. The difference between a real interval containing an integer and the same endpoints restricted to ratios also matters. A signed or unsigned byte width may itself be a bignum. Its endpoints are stored symbolically to avoid shifting a 1 by an unbounded number of bits.
+
+### What worked
+
+- `npm run -s gate -- test --here --base df8f90a --no-supersede --suites cl/types,typecheck/apps/common-lisp` passed at `2f7f8eeb42f39efd` after the other contributor corrected the earlier world.ts diagnostic. The expanded suite passed at `4e18be1807e12e1e`, including six focused tests.
+- The generated integer cases have 8 nondecreasing endpoint pairs over the selected inputs and 4 combinations of open and closed endpoints. The Cartesian product of the 32 specs yields 1,024 exact inclusion checks. Additional cases cover an integer width of 10²¹, one-ULP gaps around 1, the smallest subnormal boundary, user condition inheritance, broad and narrow element storage and fresh compiled loads.
+- Twelve SBCL packets agree exactly. The thirteenth confirms the mixed rational and floating comparison difference described in Step 1. The driver asserts the exact arithmetic answer for that program and logs both packets.
+
+### What didn't work
+
+The independent SBCL packet for `(typep 0.1d0 '(real (1/10) *))` gave NIL, while the VM gave T. No test failed. The agreement count excludes that packet. Earlier direct storage logic for AND would have lost the disjointness of character and bit unless the proof detected an empty intersection. Preserved that check before requesting the expanded suite.
+
+### What I learned
+
+A type expander invoked via TYPEP in a macro needs the caller's exact environment handle. The test defines a local macro and asks a derived type for its presence through MACRO-FUNCTION. The same type selects INTEGER with the supplied environment and CHARACTER in the null lexical environment.
+
+### What was tricky to build
+
+At an exact power of two, the neighboring floating-point number closer to zero normally uses half the spacing of the next higher binade. At the subnormal transition that spacing stays fixed. The implementation uses the format's significand size and minimum exponent from `real.ts` for both cases. It never evaluates an arbitrary predicate for a subtype witness.
+
+### What warrants a second pair of eyes
+
+Inspect the disjointness and uncertainty rules around user conditions and predicates. Array result types compare upgraded element storage rather than nominal inheritance. An array of bit elements is not a general T vector even when each of its elements belongs to T.
+
+### What should be done in the future
+
+Check generated matrices across nominal and structural families, the upstream type rows, and type-of membership round trips for runtime services.
+
+### Code review instructions
+
+Start with `types.ts::parse`, `type-proof.ts::subset` and `type-ranges.ts::ranges`. Trace the inputs from `test/types.test.ts` and compare `sources/30-relations.txt`. Use the command under What worked with the ticket link active.
+
+### Technical details
+
+The type classification is private to the world. A scoped query may allocate normalized host nodes and root Lisp expansion forms. No normalized node outlives the query. See [TYPE-OF](https://www.lispworks.com/documentation/HyperSpec/Body/f_tp_of.htm), [UPGRADED-ARRAY-ELEMENT-TYPE](https://www.lispworks.com/documentation/HyperSpec/Body/f_upgr_1.htm), [UPGRADED-COMPLEX-PART-TYPE](https://www.lispworks.com/documentation/HyperSpec/Body/f_upgrad.htm) and [COERCE](https://www.lispworks.com/documentation/HyperSpec/Body/f_coerce.htm).

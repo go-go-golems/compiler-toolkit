@@ -338,15 +338,18 @@ export class ConditionClasses {
     if (nominal(spec)) return spec;
     // For a compound type use a named class in the expression that satisfies
     // the complete constraint. Never evaluate defaults of rejected classes.
-    const pending = [spec];
-    for (const part of pending) {
-      if (nominal(part) && w.types.matches(h.allocate('record', [part]), spec)) return part;
-      if (h.kind(part) === 'pair') {
-        const [op, ...args] = unpack(w, part);
-        if (op === w.cl('OR') || op === w.cl('AND')) pending.push(...args);
+    return h.scope(keep => {
+      const pending = [spec];
+      for (const raw of pending) {
+        const part = w.types.expanded(raw, keep);
+        if (nominal(part) && w.types.matches(h.allocate('record', [part]), spec)) return part;
+        if (h.kind(part) === 'pair') {
+          const [op, ...args] = unpack(w, part);
+          if (op === w.cl('OR') || op === w.cl('AND')) pending.push(...args);
+        }
       }
-    }
-    typeFault(w, spec, 'SYMBOL', 'expected a condition type');
+      typeFault(w, spec, 'SYMBOL', 'expected a condition type');
+    });
   }
 
   make(spec: Word, initargs: Word[]): Word {

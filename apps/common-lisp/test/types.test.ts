@@ -54,3 +54,123 @@ test('SATISFIES preserves dynamic calls, multiple-value cases and condition tran
     [':BAD', '(OR INTEGER CONS)']);
   } finally { s.close(); }
 });
+
+test('SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints', () => {
+  const s = new Session();
+  try {
+    const relation = (a: string, b: string, truth: boolean) =>
+      assert.deepEqual(run(s, "(subtypep '" + a + " '" + b + ")"), [truth ? 'T' : 'NIL', 'T'], a + ' <= ' + b);
+    const spans: [string, number, number][] = [];
+    // Endpoints straddle zero and include both bits. All pairs of possible
+    // endpoint kinds include empty, singleton and overlapping intersections.
+    for (const a of [-1, 0, 1]) for (const b of [0, 1, 2]) if (a <= b) {
+      for (const lo of [0, 1]) for (const hi of [0, 1]) {
+        const source = '(integer ' + (lo ? '(' + a + ')' : a) + ' ' + (hi ? '(' + b + ')' : b) + ')';
+        spans.push([source, a + lo, b - hi]);
+      }
+    }
+    for (const [a, lo, hi] of spans) for (const [b, low, high] of spans)
+      relation(a, b, lo > hi || lo >= low && hi <= high);
+    for (const [a, b] of [
+      ['(signed-byte 63)', 'fixnum'], ['(unsigned-byte 1)', 'bit'],
+      ['(integer * *)', 'signed-byte'], ['(integer 0 *)', 'unsigned-byte'],
+      ['(mod 32)', '(integer 0 31)'], ['(integer -1 0)', '(signed-byte 1)'],
+      ['(integer 2 2)', '(rational 2 2)'], ['(rational 1/4 1/4)', '(real 1/4 1/4)'],
+    ]) {
+      relation(a, b, true);
+      relation(b, a, a !== '(rational 1/4 1/4)');
+    }
+    relation('(integer 4611686018427387904 *)', 'bignum', true);
+    relation('(integer * -4611686018427387904)', 'bignum', false);
+    relation('(unsigned-byte 1000000000000000000000)', '(signed-byte 1000000000000000000001)', true);
+    relation('(signed-byte 1000000000000000000000)', '(unsigned-byte 1000000000000000000001)', false);
+    assert.deepEqual(run(s, `(values (typep 17 '(signed-byte 1000000000000000000000))
+      (typep -1 '(signed-byte 1)) (typep 1 '(signed-byte 1)) (typep -1 'unsigned-byte))`), ['T', 'T', 'NIL', 'NIL']);
+  } finally { s.close(); }
+});
+
+test('exact real bounds honor representable float neighbors and canonical rational complexes', () => {
+  const s = new Session();
+  try {
+    for (const [a, b, yes] of [
+      ['(real 1/10 1/10)', 'ratio', true], ['(real 1 1)', 'integer', false],
+      ['(rational (1) (2))', 'ratio', true], ['(rational (1) 2)', 'ratio', false],
+      ['(single-float (1f0) (1.0000001f0))', 'nil', true],
+      ['(single-float (0.99999994f0) (1f0))', 'nil', true],
+      ['(single-float (-1f0) (-0.99999994f0))', 'nil', true],
+      ['(single-float (1f0) 1.0000001f0)', 'nil', false],
+      ['(double-float (-5d-324) (5d-324))', '(double-float 0d0 0d0)', true],
+      ['(double-float (1d0) (1.0000000000000002d0))', 'nil', true],
+      ['(real (1/10) 0.1d0)', 'rational', false], ['(real (1/10) (0.1d0))', 'ratio', true],
+      ['(complex (integer 0 0))', 'nil', true], ['(complex single-float)', '(complex float)', true],
+      ['(complex integer)', '(complex bit)', false], ['(complex float)', '(complex rational)', false],
+      ['(complex real)', 'complex', true],
+    ]) assert.deepEqual(run(s, "(subtypep '" + a + " '" + b + ")"), [yes ? 'T' : 'NIL', 'T'], String(a));
+    assert.deepEqual(run(s, `(values
+      (typep 1/10 '(real (0.1d0) *)) (typep 0.1d0 '(real (1/10) *))
+      (typep -0f0 '(real 0 0)) (typep #c(5 1) '(complex bit))
+      (typep #c(1/2 1) '(complex integer)) (typep #c(1 1) '(complex bit)))`),
+    ['NIL', 'T', 'T', 'NIL', 'NIL', 'T']);
+  } finally { s.close(); }
+});
+
+test('array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules', () => {
+  const s = stress();
+  try {
+    run(s, `(define-condition transient (error) ())
+      (deftype retryable () 'transient)
+      (defparameter *calls* 0)
+      (defun effect (x) (incf *calls*) x)`);
+    for (const [a, b, yes] of [
+      ['retryable', 'error', true], ['retryable', 'warning', false],
+      ['(cons retryable (cons bit null))', '(cons error list)', true],
+      ['(cons number *)', '(cons real *)', false], ['(cons nil *)', 'nil', true],
+      ['(array bit (2 *))', '(array * 2)', true], ['(array bit (2 *))', '(array t 2)', false],
+      ['(simple-array (integer 0 1) (2))', 'bit-vector', true],
+      ['(array * 0)', '(array * ())', true], ['(array * (* 2))', '(array * (2 *))', false],
+      ['(array * 1)', 'sequence', true], ['array', 'sequence', false],
+      ['simple-string', '(simple-array character 1)', true], ['vector', 'simple-vector', false],
+      ['(member 0 1)', 'bit', true], ['(member 1 2)', 'bit', false],
+      ['(and bit character)', 'nil', true], ['(or fixnum bignum)', 'integer', true],
+      ['(and integer (satisfies effect))', 'integer', true], ['(not real)', '(not integer)', true],
+    ]) assert.deepEqual(run(s, "(subtypep '" + a + " '" + b + ")"), [yes ? 'T' : 'NIL', 'T'], String(a));
+    for (const [a, b] of [
+      ['integer', '(satisfies effect)'], ['(satisfies effect)', 'integer'],
+      ['(eql 2)', '(satisfies effect)'], ['(cons (satisfies effect) t)', 'atom'],
+      ['(function (integer) integer)', 'function'], ['(values integer)', '(values symbol)'],
+    ]) assert.deepEqual(run(s, "(subtypep '" + a + " '" + b + ")"), ['NIL', 'NIL'], a);
+    assert.deepEqual(run(s, `(values *calls* (typep 3 '(satisfies effect)) *calls*
+      (type-of (make-condition 'retryable))
+      (handler-case (error 'transient) (retryable () :caught))
+      (handler-case (typep #'car '(function (list) t)) (error () :signature))
+      (handler-case (typep 1 'values) (error () :values)))`),
+    ['0', 'T', '1', 'TRANSIENT', ':CAUGHT', ':SIGNATURE', ':VALUES']);
+  } finally { s.close(); }
+});
+
+test('DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments', () => {
+  const s = stress();
+  try {
+    assert.deepEqual(run(s, `(deftype flag () '(integer 0 1))
+      (deftype flags (n) (list 'simple-array 'flag (list n)))
+      (deftype chain () 'list)
+      (deftype wide () 'double-float)
+      (let* ((v (make-array 4 :element-type 'flag :initial-contents '(0 1 1 0) :fill-pointer 2))
+             (x 2))
+        (handler-bind ((type-error (lambda (c) (store-value 1 c)))) (check-type x flag))
+        (values x (upgraded-array-element-type 'flag) (typep v '(vector flag 4)) (typep v '(vector flag 2))
+          (coerce '(0 1) '(flags 2)) (coerce #*11 'chain)
+          (map 'chain #'1+ #(2 3)) (coerce 1/8 'wide)
+          (coerce 1/2 '(complex wide)) (upgraded-complex-part-type 'wide)))`),
+    ['1', 'BIT', 'T', 'NIL', '#*01', '(1 1)', '(3 4)', '0.125d0', '#C(0.5d0 0d0)', 'DOUBLE-FLOAT']);
+    assert.deepEqual(run(s, `(deftype selected (&environment env)
+        (if (macro-function 'local-type env) 'integer 'character))
+      (defmacro visible (&environment env)
+        (list 'quote (list (typep 9 'selected env) (typep 9 'selected)
+          (upgraded-array-element-type 'selected env) (upgraded-array-element-type 'selected))))
+      (macrolet ((local-type () nil)) (visible))`), ['(T NIL T CHARACTER)']);
+    assert.deepEqual(run(s, `(values (coerce "a" 'character) (coerce 'b 'character)
+        (funcall (coerce '1+ 'function) 4)
+        (funcall (coerce '(lambda (y) (+ y 3)) 'function) 7))`), ['#\\a', '#\\B', '5', '10']);
+  } finally { s.close(); }
+});

@@ -1,3 +1,4 @@
+import { coerce } from './coerce.ts';
 import { isString } from './array-text.ts';
 import { splitBody } from './environment.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -55,6 +56,11 @@ function cases(s: Syntax, op: string, [key, ...clauses]: Word[], ctx: PlaceConte
 export function installTypes(macros: MacroRuntime) {
   const { world: w, machine } = macros;
   const { types, nil, t } = w;
+  machine.define('COERCE', 2, args => [coerce(w, machine, args)]);
+  machine.define('SUBTYPEP', [2, 3], ([a, b, env]) => {
+    const answer = types.subtype(a, b, env);
+    return [answer === 'yes' ? t : nil, answer === 'unknown' ? nil : t];
+  });
   machine.define('TYPE-OF', 1, ([value]) => [types.of(value)]);
   machine.define('TYPEP', [2, 3], ([value, spec, env]) => [types.matches(value, spec, env) ? t : nil]);
   machine.define('CTK:DEFINE-TYPE', 3, ([name, fn, doc]) => {

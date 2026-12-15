@@ -1,4 +1,5 @@
 import '../../../../../../apps/common-lisp/test/types.test.ts';
+import { Session, World, Heap, printer } from '@go-go-golems/ctk-common-lisp';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
@@ -27,4 +28,16 @@ const reference = execFileSync('sbcl', ['--noinform', '--no-sysinit', '--no-user
     '(format t "~s~%" (multiple-value-list ' + form + '))').join('\n'),
 }).trim().split('\n');
 assert.equal(reference.length, forms.length);
-for (const [i, form] of forms.entries()) console.log(JSON.stringify({form, reference: reference[i]}));
+
+const session = new Session(new World(new Heap({stress: true, verify: true})));
+const output = printer(session.world);
+try {
+  session.evaluate(prelude.join('\n'));
+  for (const [i, form] of forms.entries()) {
+    const actual = '(' + session.evaluate(form).map(x => output.print(x)).join(' ') + ')';
+    const exactBoundary = i === forms.length - 1;
+    console.log(JSON.stringify({form, reference: reference[i], actual, exactBoundary}));
+    // 0.1d0 = 3602879701896397 / 36028797018963968, strictly greater than 1/10.
+    assert.equal(actual, exactBoundary ? '(NIL T)' : reference[i]);
+  }
+} finally { session.close(); }

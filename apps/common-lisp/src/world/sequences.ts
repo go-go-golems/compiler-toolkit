@@ -97,12 +97,14 @@ function resultKind(w: World, type: Word, length: number): Kind | undefined {
 }
 
 function tryResult(w: World, type: Word, n: number, produce?: (i: number) => Word, initial?: Word) {
-  const kind = resultKind(w, type, n);
-  if (kind === undefined) return;
-  const word = build(w, kind, n, produce, initial);
-  if (kind === 'LIST' && !w.types.matches(word, type))
-    typeFault(w, word, type, 'constructed list does not satisfy sequence type');
-  return word;
+  return w.types.expanded(type, expanded => {
+    const kind = resultKind(w, expanded, n);
+    if (kind === undefined) return;
+    const word = build(w, kind, n, produce, initial);
+    if (kind === 'LIST' && !w.types.matches(word, expanded))
+      typeFault(w, word, type, 'constructed list does not satisfy sequence type');
+    return word;
+  });
 }
 
 function result(w: World, type: Word, n: number, produce?: (i: number) => Word, initial?: Word) {

@@ -42,6 +42,8 @@ I measured cached stages in two compiler clients and compared compiler macro att
 
 **Inferred user intent** Ground toolkit reuse decisions in real clients. Ensure inspection cannot accidentally run the Lisp compiler again.
 
+**Commit (code)** `8e927df` — test(CTK-CL-RET3): compare Lisp and Scheme stage demand and compiler macro effects
+
 ### What I did
 
 - Read the revised RET3 guide from `b33701b`. Followed `Session.process` through `Expansion.expand`, `Machine.run` and `Backend.compile`. Followed `apps/scheme/src/nanopass/pipeline.ts` from `forms` to `expanded`, the direct lowering and the checked lowering.
@@ -50,6 +52,7 @@ I measured cached stages in two compiler clients and compared compiler macro att
 - Measured a real Lisp backend extension with a producer demanding both Core and Bytecode, the macroexpand hook, a special incremented by the compiler macro and separate counters for evaluating an argument and calling the runtime function.
 - Linked by filename with `npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/89-stages.ts`. Ran `npm run -s gate -- test --here --base f42eef7 --no-supersede --suites cl/stages` in tmux and removed only `npm run -s gate -- unlink 89-stages.local.ts` after each request. Copied each job log to `sources/` and preserved both verdicts.
 - After the first pass, replaced an overly restrictive assertion of structural bytecode equality with source binding identity and unchanged consumer checks. Added an exact count for the initial backend call. Repeated the suite and compared the two output streams after the four Gate preamble lines with `diff -u`. They agreed.
+- Wrote [the comparison report](../reference/01-observing-expansion-and-demand-across-two-compiler-clients.md), linked the measured sources and the compiler entry points via `docmgr doc relate`, and checked the ticket with `docmgr doctor --ticket CTK-CL-RET3 --stale-after 30`.
 
 ### Why
 

@@ -1,0 +1,59 @@
+registry 21829 previously matched 800
+condition chapter 673 previous matches 0
+  origins Counter({'generated-or-unlocated': 370, 'original': 300, 'unverified-literal': 3})
+  classifications at CL-006 Counter({'harness-and-language': 490, 'language': 95, 'harness-and-reader': 70, 'reader': 18})
+SIGNALS-ERROR 2801 previous matches 0
+  origins Counter({'original': 2296, 'generated-or-unlocated': 502, 'unverified-literal': 3})
+  classifications at CL-006 Counter({'harness-and-language': 2101, 'harness-and-reader': 700})
+both 24 previous matches 0
+  origins Counter({'original': 24})
+  classifications at CL-006 Counter({'harness-and-language': 16, 'harness-and-reader': 8})
+union 3450
+- 373
+conditions/abort.lsp 5
+conditions/assert.lsp 12
+conditions/cell-error-name.lsp 8
+conditions/cerror.lsp 10
+conditions/check-type.lsp 9
+conditions/compute-restarts.lsp 9
+conditions/condition.lsp 3
+conditions/continue.lsp 5
+conditions/define-condition.lsp 56
+conditions/error.lsp 12
+conditions/handler-bind.lsp 15
+conditions/handler-case.lsp 26
+conditions/ignore-errors.lsp 6
+conditions/invoke-debugger.lsp 6
+conditions/make-condition.lsp 5
+conditions/muffle-warning.lsp 5
+conditions/restart-bind.lsp 26
+conditions/restart-case.lsp 37
+conditions/store-value.lsp 5
+conditions/use-value.lsp 5
+conditions/warn.lsp 19
+conditions/with-condition-restarts.lsp 8
+conditions/with-simple-restart.lsp 8
+signal by chapter
+cons 630
+sequences 381
+structures 370
+numbers 234
+data-and-control-flow 173
+strings 135
+streams 117
+arrays 104
+objects 103
+reader 76
+packages 73
+printer 63
+iteration 48
+pathnames 47
+symbols 41
+eval-and-compile 40
+characters 37
+environment 37
+hash-tables 25
+conditions 24
+types-and-classes 22
+files 15
+system-construction 6

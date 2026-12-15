@@ -1,0 +1,6 @@
+Reader review before implementation
+- Corrected the path to the toolkit API design rules. The top-level docs directory has no api-design.md.
+- Simplified restart selection in the host sample. The reader can iterate the filtered collection directly.
+- Added explicit PROGV binding and payload example. A variable that is unbound within this extent must mask a bound global cell.
+- Distinguished the four negative bootstrap observations from the SBCL reference and reported 24 overlaps separately.
+- Added the condition of reusing a dynamic stack rather than invoking a new host thunk for every establishment.

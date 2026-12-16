@@ -97,7 +97,7 @@ export class Machine {
   private readonly installed = new Map<Word, Word>();
   private readonly native = {
     linked: 0, released: 0, bytes: 0, liveBytes: 0,
-    entries: 0, regions: 0, steps: 0, fast: 0, misses: 0, kernelHits: 0, kernelMisses: 0,
+    entries: 0, regions: 0, invocations: 0, steps: 0, fast: 0, misses: 0, kernelHits: 0, kernelMisses: 0,
     wordsIn: 0, wordsOut: 0, requests: {} as Partial<Record<Instruction['op'], number>>,
   };
   private readonly host: ((args: Word[], self: Word) => Packet | Call)[] = [];
@@ -625,6 +625,7 @@ export class Machine {
             const stats = this.native;
             if (entry === 0) stats.entries++;
             stats.regions++;
+            if (request.invoked) stats.invocations++;
             stats.steps += request.steps;
             stats.fast += request.fast;
             stats.misses += request.misses;

@@ -2,7 +2,7 @@ import type { Activation, Original, Request } from './backend.ts';
 import type { Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import type { Kernel } from './kernel.ts';
-import { header, type FrameLayout, type FunctionSites, type NativeFunction } from './native-abi.ts';
+import { header, type FrameLayout, type FunctionSites, type NativeFunction, type NativePoint } from './native-abi.ts';
 import type { World } from './world.ts';
 
 /** Depth counts packets, not values. Only constructors executed inside the
@@ -40,13 +40,9 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   return { words, args, locals, functions, packets };
 }
 
-export function pack(world: World, original: Original, fn: FunctionSites,
+export function pack(world: World, original: Original, layout: FrameLayout, point: NativePoint,
     frame: Activation, data: BigInt64Array) {
   const { pc, args, slots, stack } = frame;
-  const point = fn.points.get(pc);
-  if (!point || !fn.resumes.includes(pc) || point.depth !== stack.length || point.active.length !== slots.size)
-    throw Error('inconsistent native resume point');
-  const { layout } = fn;
   data[header.pc] = BigInt(pc);
   data[header.exit] = -1n;
   data.fill(0n, header.steps, header.size);
@@ -120,6 +116,6 @@ export function publish(world: World, fn: FunctionSites, frame: Activation, data
     wordsOut += count;
   }
   stack.length = point.depth;
-  return { pc, steps: Number(data[steps]), fast: Number(data[fast]), misses: Number(data[misses]), kernel: k,
+  return { pc, invoked: true, steps: Number(data[steps]), fast: Number(data[fast]), misses: Number(data[misses]), kernel: k,
     wordsIn, wordsOut };
 }

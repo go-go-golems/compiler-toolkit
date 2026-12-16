@@ -908,3 +908,53 @@ git apply --check ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-pla
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/platform,cl/tracing,cl/ffi,cl/sqlite,cl/platform-ansi,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8495
 ```
+
+## Step 17 — Probe the independent SBCL path through the same C code
+
+Commit `a006024` reached the integrated worktree. Gate r8495 returned ten passes. The full environment chapter ran on uu (where SBCL is installed), while the tracing, platform, generated C and SQLite suites ran on uu and bling. The next experiment isolates foreign-call costs from the ASDF and image measurements.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added `39g-build.sh`, `39g-alien.c`, `39g-alien.lisp` and `39g-probe.lisp`. The SBCL shared object imports `apps/common-lisp/src/foreign/sqlite.c`. The only new work at the C boundary is adapting linkage and exposing the four fields of a pair of `ctk_strings` to SBCL. `visit-rows` catches callback errors, returns a cancellation marker to SQLite, then re-signals the error after C returns.
+
+### Why
+
+The simplest reference would use a preinstalled SQLite wrapper. That would vary the SQLite build, database policy, NULL conversion, callback behavior and cancellation path. Reusing the production C source and the pinned amalgamation holds them constant. The prototype used `-O0` to check the ABI. The comparison uses `-O2` in both builders.
+
+### What worked
+
+`39g-flat.txt` and `39g-results.txt` preserve the Gate verdict and actual Lisp answers. SBCL read the outer vector `#("3.54.1" "水🙂" NIL "")`, executed the nested query on the same connection, observed `#("42")`, stopped the outer statement, propagated a callback error, rejected ATTACH and performed a final query.
+
+### What didn't work
+
+The first three runs used the same command listed below, changing only the declaration after each diagnostic. `39g-alien-error.txt` records `can't use :OUT or :IN-OUT on pointer-like type:` followed by `UTF8`. I used a lexical `with-alien` and passed its address. `39g-pointer-error.txt` then reported a callable function value `is not of type` the function-pointer parameter, `when binding SB-ALIEN::VALUE`. Converting that value with `alien-sap` reached the callback. The by-value struct count produced `Heap exhausted during allocation: 1045692416 bytes available, 1096890521797584 requested.` (`39g-pointer-value-error.txt`). Passing the same count and vector fields as separate arguments resolved this on the installed SBCL.
+
+### What I learned
+
+A successful alien declaration does not establish callback ABI compatibility. The row-count and label assertions gave a way to distinguish signatures on actual nested invocations.
+
+### What was tricky to build
+
+The adapter must never retain a SQLite text pointer or a visitor beyond `execute_sql`. `bench_row` receives a pointer to the local callback variable, valid throughout the synchronous invocation. SBCL creates a fresh string vector at entry, before calling any Lisp code that may execute more SQL.
+
+### What warrants a second pair of eyes
+
+Check the use of dynamically scoped `*db-row*` and `*db-escape*`, the mapping of SQL NULL to NIL and the identical `SQLITE_TEMP_STORE` and `SQLITE_OMIT_LOAD_EXTENSION` flags.
+
+### What should be done in the future
+
+Check the complete shared guest program through all three workers, then time it on uu in all three engine positions.
+
+### Code review instructions
+
+Read `39g-probe.lisp` first. Follow the call through `visit-rows`, `bench_exec` and `deliver-row`. Compare `39g-results.txt` with the expected inner and outer rows.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/alien-probe; npm run -s gate -- unlink 67-foreign.local.ts
+```

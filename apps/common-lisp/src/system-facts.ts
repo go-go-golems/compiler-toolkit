@@ -62,7 +62,9 @@ export class SystemFacts {
       const name = '/' + path.join('/');
       for (const { action, observed, temporary } of this.stack) {
         if (action.operation !== 'compile-op' || name === temporary) continue;
-        if (query === 'stat' && (name.startsWith(root) || name + '/' === root)) continue;
+        // ASDF probes the translated destination and its parents. A
+        // sibling pathname can still be a real read-time dependency.
+        if (query === 'stat' && (name === action.output || action.output?.startsWith(name + '/'))) continue;
         if (query === 'stat' && action.dependencies.some(p => p.startsWith(name + '/'))) continue;
         if (query === 'entries' || !action.dependencies.includes(name)) observed.add(name);
       }

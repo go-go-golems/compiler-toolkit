@@ -37,8 +37,11 @@ fixture([], (world, dir) => {
   source('independent', '(defun other () 7)');
   source('setup', '(eval-when (:compile-toplevel) (setf cl-user::*build-flag* 17))');
 
-  // This separate system has a byte input that it never declares.
-  edit('observed.asd', '(defsystem "observed" :components ((:file "observer")))');
+  // These files observe undeclared contents and existence respectively.
+  // The artifact directory can contain other compiler inputs too.
+  edit('observed.asd', '(defsystem "observed" :components ((:file "observer") (:file "presence")))');
+  edit('presence.lisp',
+    '(in-package :cl-user) (defun feature-value () #.(if (probe-file "/cache/build-flag") 1 0))');
   edit('data', '7');
   edit('observer.lisp',
     '(in-package :cl-user) (defun hidden () #.(with-open-file (s "/edges/data") (read s)))');
@@ -109,10 +112,14 @@ fixture([], (world, dir) => {
     assert.ok(build('export-edit', 52, 20).includes('consumer'));
     assert.deepEqual(show('(edges:other)'), ['20']);
     app.load('observed');
-    assert.deepEqual(show('(hidden)'), ['7']);
+    assert.deepEqual(show('(values (hidden) (feature-value))'), ['7', '0']);
     edit('data', '9');
+    writeFileSync(join(dir, 'cache/build-flag'), 'enabled');
     app.load('observed');
-    assert.deepEqual(show('(hidden)'), ['9']);
+    assert.deepEqual(show('(values (hidden) (feature-value))'), ['9','1']);
+    const flags = app.actions().describe().filter(e => e.component === 'presence' && e.operation === 'compile-op' && e.outcome === 'done');
+    console.log('presence', flags.map(e => e.cause));
+    assert.deepEqual(flags.map(e => e.cause), ['undeclared reads /cache/build-flag', 'undeclared reads /cache/build-flag']);
     const external = app.actions().describe().filter(e => e.component === 'observer' && e.operation === 'compile-op' && e.outcome === 'done');
     console.log('untracked', external.map(e => e.cause));
     assert.deepEqual(external.map(e => e.cause), ['undeclared reads /edges/data', 'undeclared reads /edges/data']);

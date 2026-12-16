@@ -9,9 +9,12 @@ import { nodeFiles } from '@go-go-golems/ctk-common-lisp/node-files';
 import { systems } from '@go-go-golems/ctk-common-lisp/systems';
 
 const [variant, trial] = process.argv.slice(2);
-assert(['js','c','js-large','c-large'].includes(variant));
+const prime = variant.startsWith('prime');
+const intervention = prime || variant.startsWith('auto');
+assert(['js','c','js-large','c-large','auto','prime','auto-large','prime-large'].includes(variant));
 const timed = trial === 'measure', native = variant.startsWith('c');
 const initialWords = variant.endsWith('-large') ? 2 * 262144 : 0;
+const startWorker = timed && intervention ? process.hrtime.bigint() : undefined;
 const phase = {};
 function setup(name, action) {
   const start = timed ? process.hrtime.bigint() : undefined;
@@ -59,12 +62,23 @@ try {
   output('READY ' + JSON.stringify({version:process.version, variant, initialWords, phase,
     installed:s.describe().native.linked, setup:boundary()}));
   intervals = [];
-  let prior = h.describe().collections, marks = [];
+  let prior = h.describe().collections, marks = [], prepared = false;
   for await (const op of createInterface({input:process.stdin})) {
     if (op === 'END') break;
     if (op === 'STATS') {
+      // First STATS follows both checked primer responses for every order.
+      let preparation;
+      if (intervention && !prepared) {
+        const before = h.describe();
+        const begin = timed ? process.hrtime.bigint() : undefined;
+        if (prime) h.collect();
+        const end = timed ? process.hrtime.bigint() : undefined;
+        preparation = {before, elapsed_ns:timed ? Number(end-startWorker) : undefined,
+          charge_ns:timed ? Number(end-begin) : undefined};
+        prepared = true;
+      }
       const stats = boundary();
-      output('STATS ' + JSON.stringify({...stats, marks}));
+      output('STATS ' + JSON.stringify({...stats, marks, preparation}));
       prior = stats.heap.collections;
       index = 0;
       marks = [];

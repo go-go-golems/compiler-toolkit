@@ -15,16 +15,25 @@ export default (g: GateConfig) => {
     expect:{ ok:at(1) }, tiers:ALL,
   });
   g.join('test', { suites:[probe], when:'reached', strength:'required', why:'Check scanner and compaction access' });
+  study(g, '52');
+};
+
+export function study(g: GateConfig, id: '52' | '53') {
+  const workspaces = ['apps/common-lisp', 'packages/run', 'packages/toolkit', 'packages/mid', 'packages/backend'];
   const source = '{thirdParty}/' + data;
+  const driver = scripts+id+'-drive.py';
   const inputs = {
-    paths: [scripts+'50-drive.py', scripts+'52-*', events+'03-*', system+'01-systems.json',
+    paths: [scripts+'50-drive.py', scripts+'52-ctk.mjs', scripts+'52-drive.py', scripts+'52-time.sh',
+      ...(id === '53' ? [driver] : []), events+'03-*', system+'01-systems.json',
       'apps/common-lisp/examples/event-report/*', 'tools/uu/timed.sh', 'tools/uu/calib.c'],
     tools:NATIVE_TOOLS, npm:true,
   };
-  const name = 'cl/service-heap', what = 'Verify event reports, scanner calls and common live state at both capacities';
+  const [name, what] = id === '52'
+    ? ['cl/service-heap', 'Verify event reports, scanner calls and common live state at both capacities']
+    : ['cl/service-prime', 'Verify one explicit collection after the checked primer at both capacities'];
   g.suite({
     name, what, cwd:'.', report:'exit',
-    argv:['bash','-ec','TK_CHECKS=1 "$@"','ctk','python3','-B',scripts+'52-drive.py',source,'check'],
+    argv:['bash','-ec','TK_CHECKS=1 "$@"','ctk','python3','-B',driver,source,'check'],
     arch:['x64','arm64'], jobs:1, minutes:2, timeout:20,
     workspaces, fetch:[data], inputs, expect:{ ok:at(1) }, tiers:ALL,
   });
@@ -34,8 +43,8 @@ export default (g: GateConfig) => {
     // 16k reports at >=61/s in baseline VM plus producer, restores,
     // scanner setup, PING and forced semantic validation.
     minutes:7, needs:['timing','data:'+data],
-    argv:['bash', scripts+'52-time.sh', '{label}', '{commit}', source],
+    argv:['bash', scripts+'52-time.sh', '{label}', '{commit}', source, driver],
     results:{ dir:'ctk-uu/results', files:['{label}.jsonl','{label}.state.txt'],
       to:scripts.slice(0,-'scripts/'.length)+'sources' },
   }));
-};
+}

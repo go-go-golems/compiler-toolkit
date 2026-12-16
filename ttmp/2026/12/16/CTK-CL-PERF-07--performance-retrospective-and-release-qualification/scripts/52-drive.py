@@ -15,9 +15,9 @@ events = baseline['events']
 variants = dict(zip(baseline['engines'], ('js','c','js-large','c-large')))
 
 
-def schedule(trial):
+def schedule(trial, arms=variants):
     for i, pos, engine in baseline['schedule'](trial, 'all'):
-        yield i, pos, variants[engine]
+        yield i, pos, arms[engine]
 
 
 def allocated(block):
@@ -25,11 +25,11 @@ def allocated(block):
     return b['usedWords']-a['usedWords'] + b['reclaimedWords']-a['reclaimedWords']
 
 
-def verify(rows):
+def verify(rows, arms=variants):
     build, *workers = rows
     events['verify_row'](build)
     trial = workers[0]['trial']
-    assert [(w['rotation'],w['position'],w['variant']) for w in workers] == list(schedule(trial))
+    assert [(w['rotation'],w['position'],w['variant']) for w in workers] == list(schedule(trial, arms))
     work, state = set(), set()
     for row in workers:
         baseline['verify'](row)
@@ -85,7 +85,7 @@ def consumer(root, variant, trial, position):
         return dict(lifetime=lifetime, **packet)
 
 
-def run(pinned, trial, label='check', commit='working-tree'):
+def run(pinned, trial, label='check', commit='working-tree', *, arms=variants):
     assert trial in ('check', 'measure')
     with TemporaryDirectory(prefix='ctk-heap-service-') as tmp:
         image = Path(tmp)/'ctk'
@@ -94,7 +94,7 @@ def run(pinned, trial, label='check', commit='working-tree'):
         events['verify_row'](build)
         rows = [build]
         baseline['emit'](build)
-        for i, pos, variant in schedule(trial):
+        for i, pos, variant in schedule(trial, arms):
             with TemporaryDirectory(dir=tmp) as private:
                 root = Path(private)/'system'
                 shutil.copytree(image, root)
@@ -112,7 +112,8 @@ def run(pinned, trial, label='check', commit='working-tree'):
                            variant=variant, source=events['sample'], inputs=events['inputs'], image=build['image'], **packet)
                 rows.append(row)
                 baseline['emit'](row)
-        verify(rows)
+        verify(rows, arms)
+        return rows
 
 
 if __name__ == '__main__':

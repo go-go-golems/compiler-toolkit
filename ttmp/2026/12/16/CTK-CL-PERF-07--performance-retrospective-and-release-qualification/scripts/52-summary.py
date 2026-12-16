@@ -53,10 +53,12 @@ def events(row, block):
                    reclaimed_words=after['reclaimedWords']-before['reclaimedWords'])
 
 
-def ranges(records):
-    for name in driver['variants'].values():
+def ranges(records, arms=driver['variants']):
+    for name in arms.values():
         for command in ('REPORT','PING'):
             group = [r for r in records if (r['variant'],r['command']) == (name,command)]
+            if not group:
+                continue
             for key in group[0]:
                 if key in ('variant','command','rotation','position','n'):
                     continue

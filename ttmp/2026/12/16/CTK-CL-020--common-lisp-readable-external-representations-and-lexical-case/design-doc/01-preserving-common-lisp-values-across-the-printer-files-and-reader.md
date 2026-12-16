@@ -356,7 +356,7 @@ Checkpoint `r9492` repeated the experiment on [x86-64](../sources/14-floats-x64.
 
 [The complete remote checkpoint](../sources/14-checkpoint.txt) passed all 369 scheduled items on tree `865aa659ac60d654`. The application ran 818 tests with runtime toolkit checks off and 818 with them on, on each architecture. The dependent workbench ran 56 in each mode on x86-64. Both workspace type checks ran there. The remaining three demands are the file experiment and the two numerical profiles above. The scheduler reports Gate revision `b24aba9e4bbc` and the checkout contains `f00d4eacdefd`. The reported verdict applies to the submitted application tree and server executors.
 
-The [VM chapter receipt](../sources/13-vm.gate.txt) compares 6,747 registered Common Lisp cases with the archive's original expectations. Six differ. The five fixed-width cases retain the outcomes documented in the [earlier qualification](../../../15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md). `FORMAT.E.26` uses random finite floats. The ten-chapter run selected two new examples. Reusing a seed without executing every earlier random operation cannot reproduce the entire release's sequence.
+The [VM receipt](../sources/13-vm.gate.txt) and [native receipt](../sources/13-native.gate.txt) compare the same 6,747 registered Common Lisp cases with the archive's original expectations. Both executions matched 6,741. Both retain the same six discrepancies. The five fixed-width cases retain the outcomes documented in the [earlier qualification](../../../15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md). `FORMAT.E.26` uses random finite floats. The ten-chapter run selected two new examples. Reusing a seed without executing every earlier random operation cannot reproduce the entire release's sequence.
 
 For [`~,7,,0E`](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.htm) the requested field contains seven fractional decimal digits with scale zero. If the decimal exponent is `e`, an integer coefficient `c` denotes `c × 10^(e−7)`. The [independent Lisp calculation](../scripts/04-coefficients.lisp) multiplies each fraction by `10^(7−e)` and subtracts the midpoint between the two candidate coefficients. It compares the stored fraction from [`RATIONAL` with the simpler one from `RATIONALIZE`](https://www.lispworks.com/documentation/HyperSpec/Body/f_ration.htm). The simpler fraction converts to the same input at single precision, yet the two scaled values fall on opposite sides of the midpoint.
 
@@ -366,6 +366,32 @@ For [`~,7,,0E`](https://www.lispworks.com/documentation/HyperSpec/Body/22_ccb.ht
 | `7.3393574e-31` | −30 | 7339357 | 7339358 | 7339357 | 7339358 |
 
 [The primary observations](../sources/15-coefficients-log.txt) preserve the exact fractions, signed distances from the midpoint and printed digits. The [scoped Gate request](../sources/15-coefficients.txt) completed successfully. In each case CTK rounds the binary number that Lisp supplied. The original regression case compares with the rounded simpler fraction. Both outcomes remain in the evidence. No printer arithmetic or archived expectations changed for this observation.
+
+### Compare the ordered cases and account for native execution
+
+The [local Gate request](../sources/13-registry.txt) selected a single x86-64 host. The [selection](../gate/76-registry.ts) reuses the original CL-018 archive loader and test driver. It starts each run with a SplitMix64 counter of zero and preserves the original order of these chapters. Running the files chapter before the streams chapter sets up the files that those stream tests use. The runner records start and result lines and returns a compressed copy of the complete transcript. Its successful exit establishes completion. Matching the archived expectations is a separate observation.
+
+[The comparison script](../scripts/03-compare.py) delegates unpacking, archive and seed checks, order verification, native entry and invocation counts and the final SHA-256 digest to [the existing verifier](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py). It joins ordered names, chapters and original dispositions to the full 21,828-case VM profile on AArch64 and to the SBCL reference table. The [comparison output](../sources/13-comparison.txt) shows no status changes from the corresponding release selection. Only `FORMAT.E.26` changed its diagnostic data between full and selected runs. The two local engines agree on every outcome and every failure report.
+
+| Original chapter | Selected | VM matches | Native matches |
+|---|---:|---:|---:|
+| Symbols | 1,145 | 1,145 | 1,145 |
+| Hash tables | 158 | 158 | 158 |
+| Packages | 500 | 500 | 500 |
+| Strings | 509 | 509 | 509 |
+| Characters | 259 | 259 | 259 |
+| Pathnames | 214 | 214 | 214 |
+| Files | 87 | 87 | 87 |
+| Streams | 803 | 803 | 803 |
+| Printer | 2,398 | 2,392 | 2,392 |
+| Reader | 674 | 674 | 674 |
+| Total | 6,747 | 6,741 | 6,741 |
+
+SBCL and CTK matched 6,630 common expectations. A further 107 matched in CTK and differed in SBCL. Four were disabled by the SBCL registration and matched in CTK. The six remaining outcomes differ from the archive on both implementations. A shared outcome alone cannot establish that each implementation printed identical digits, as the separate `7.3393574e-31` probe illustrates.
+
+The native profile recorded 273,176 entry events and 44,514,166 machine-code invocations. [Machine.drive](../../../../../../apps/common-lisp/src/world/machine.ts) records entry at program counter zero in a compiled function. It also records a separate invocation when the returned request reports a call into generated code. [The transfer calculation](../../../../../../apps/common-lisp/src/world/native-transfer.ts) lets the runtime handle an immediate service directly when all the inputs are already available. Every selected test reached a native entry. Ten tests, including `PRINT-BASE.INIT.1`, completed without a machine-code invocation. The correct denominator for cases that invoked generated code is 6,737 of 6,747.
+
+From this ticket directory run `python3 scripts/03-compare.py` after the CL-018 evidence files are present. For a separate worktree, pass its CL-018 `sources/` directory as the sole argument. The inputs are `15-vm-arm64.gate.txt` and `71-reference.tsv` as recorded at `0db6352`. The script uses a temporary directory for its verified tables. The packed receipts remain unchanged. [The focused reproduction](../sources/16-article.txt) also exercised the application tests and all three independent ticket experiments together on local x86-64.
 
 ## Implementation and qualification sequence
 

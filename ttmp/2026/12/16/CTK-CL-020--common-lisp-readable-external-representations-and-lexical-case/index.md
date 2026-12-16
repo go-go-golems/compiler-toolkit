@@ -30,4 +30,5 @@ This [roadmap](../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index
 - [Inspect pre-change observations](sources/02-observations.txt) for the VM, native compiler and SBCL.
 - Compare [post-change file results](sources/14-probe.txt) and inspect the expanded [float experiment](scripts/02-float-files.mjs) on [x86-64](sources/14-floats-x64.txt) and [AArch64](sources/14-floats-arm64.txt).
 - Inspect the [complete checkpoint](sources/14-checkpoint.txt) and [independent decimal calculations](sources/15-coefficients-log.txt).
+- Verify the [original chapter results](sources/13-comparison.txt) with [the comparison script](scripts/03-compare.py). Both engines matched 6,741 of 6,747 original expectations. The six FORMAT differences are retained.
 - Follow the implementation guide for the supported domain, review criteria and reproduction commands.

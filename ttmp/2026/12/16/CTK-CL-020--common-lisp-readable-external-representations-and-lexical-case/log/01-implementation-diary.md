@@ -561,3 +561,103 @@ for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external
 PY
 git diff --check; git diff --stat; date -u
 ```
+
+## Step 9 — Reconcile complete native and VM receipts and prepare the technical report
+
+The remote checkpoint and the VM coefficient experiment are preserved in `d21fcaf`. The [ordered local request](../sources/13-registry.txt) has now finished both original-driver observations on tree `d489da8313779a0b`. No production code changed after the checkpoint candidate `5a1aa5f`.
+
+### Prompt Context
+
+Continuing Step 1. The coordinator requested an untracked draft for the go-go-parc report, with final vault review, transfer, push and ticket closure assigned to the coordinator.
+
+### What I did
+
+Preserved the [native receipt](../sources/13-native.gate.txt) including its original compressed transcript. Passed both the raw and packed logs through CL-018's `03-ledger.py`. Added [a comparison](../scripts/03-compare.py) that uses those verified rows, the complete release VM receipt and the ordered and stock SBCL table. Read the existing CTK-CL-016 and RET5 vault reports and the Obsidian and textbook authoring guidance. Prepared the article under `sources/article.md` for transfer, deliberately excluding it from the compiler Git commits. Reviewed the whole explanation, corrected how dynamic bindings, logical blocks, character representation and generated invocations are introduced, and verified the archived case names and all cited relative paths. Ran the article's complete local request in tmux.
+
+### Why
+
+A registry count could look stable even if individual cases broke and unrelated ones recovered. Ordered names and the original disposition are the comparison keys. A generated entry can request a runtime service without a machine-code invocation. Recording both counters avoids attributing machine-code execution to those ten isolated examples.
+
+### What worked
+
+[The joined rows](../sources/13-comparison.txt) agree on 6,741 matches and the same six differences for the VM, native code and the corresponding selection from the full CL-018 run. The VM and native failure reports are identical. Compared with the full release, only `FORMAT.E.26` has different diagnostic contents. In the local native profile 6,747 cases reached a compiled entry and 6,737 invoked generated code. The [article request](../sources/16-article.txt) passed all four suites. A minimal YAML probe parsed the article type and alias. The final frontmatter, 20 local source references and three vault aliases resolved. The docmgr doctor check passed.
+
+### What didn't work
+
+The guessed source path in the `rg` command below produced `rg: apps/common-lisp/src/world/native-machine.ts: IO error for operation on apps/common-lisp/src/world/native-machine.ts: No such file or directory (os error 2)`. The implementation is in `world/machine.ts` and `world/native-transfer.ts`. The test file uses the longer name.
+
+### What I learned
+
+The local ten-chapter run has 273,176 native entry events and 44,514,166 invocations. The earlier SBCL recording has 6,630 matching results, 113 differing results and four disabled tests among these names. The six CTK disagreements all occur among those 113. This says nothing about how quickly either implementation runs.
+
+### What was tricky to build
+
+The archived registry records the historical state `pending` for some tests that subsequently passed. Current execution status is a distinct result column. The last native chapter snapshot reports 14,420 linked and 14,419 released units with 44,008 live bytes before the session closes. It is a snapshot of the running Lisp world. No post-close resource claim is derived from it.
+
+### What warrants a second pair of eyes
+
+The comparison command takes a separate directory because CL-020 branched before the archive evidence in `0db6352`. Both referenced input hashes were checked during Step 8. Keep the four disabled SBCL cases distinct from any language failures. The article reread is an author check and the coordinator will review the draft.
+
+### What should be done in the future
+
+The coordinator owns ticket closure and publication of the go-go-parc article, including the vault commit and push. All six ticket tasks are checked. A future change to the alphabet should revisit the Greek terminal and FORMAT examples in Step 4.
+
+### Code review instructions
+
+Inspect [the design and results](../design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md), then run `03-compare.py` with a CL-018 `sources` directory. Follow the native entry example into `Machine.drive`. The article handoff is separate from this repository's evidence files.
+
+### Technical details
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case
+npm run -s gate -- link "$ticket/gate/75-readability.ts"
+npm run -s gate -- link "$ticket/gate/77-coefficients.ts"
+npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+  --suites cl/readability,cl/readability-probe,cl/readability-floats,cl/readability-coefficients
+npm run -s gate -- unlink 75-readability.local.ts
+npm run -s gate -- unlink 77-coefficients.local.ts
+python3 -c 'import yaml; print(yaml.safe_load("type: article\naliases: [CTK-CL-020]"))'
+rg -n 'entry|entries|resume|invocation' apps/common-lisp/src/world/native-machine.ts |head -n 28
+sed -n '691,711p' apps/common-lisp/src/world/machine.ts
+sed -n '87,105p' apps/common-lisp/src/world/native-transfer.ts
+rg -B1 -A2 '^START PRINT-BASE.INIT.1' /home/manuel/.cache/ctk-gate/gated/local-jobs/685111-j3/log
+grep -E '^#gate |^LEDGER-GZIP ' /home/manuel/.cache/ctk-gate/gated/local-jobs/685111-j3/log > ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/13-native.gate.txt
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/685111-j3/log
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --packed ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/13-native.gate.txt
+python3 ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/03-compare.py /tmp/ctk-cl-018-qualify/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/ > ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/13-comparison.txt && cat ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/13-comparison.txt
+python3 - <<'PY'
+import re
+from pathlib import Path
+import yaml
+article = Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/article.md')
+body = article.read_text()
+_, metadata, chapter = body.split('---', 2)
+fields = yaml.safe_load(metadata)
+assert fields['type'] == 'article' and fields['aliases'] == ['CTK-CL-020']
+assert chapter.strip().startswith('# ' + fields['title'] + '\n')
+assert chapter.count('```') % 2 == 0
+assert not [line for line in body.splitlines() if line.rstrip() != line]
+paths = re.findall(r'`((?:src/|test/|scripts/|sources/)[\w./-]+)`', chapter)
+for path in paths:
+    root = Path('apps/common-lisp') if path.startswith(('src/', 'test/')) else article.parents[1]
+    assert (root / path).is_file(), (root, path)
+aliases = re.findall(r'\[\[(CTK-CL-[0-9A-Z]+)\]\]', chapter)
+for alias in aliases:
+    f, = Path('/home/manuel/code/wesen/go-go-golems/go-go-parc/Projects/2026/12').glob('*/PROJECT REPORT - '+alias+' - *.md')
+    assert 'aliases: ['+alias+']' in f.read_text()
+print(fields['title'], len(body.split()), 'words,', len(paths), 'local paths,', aliases, 'vault aliases')
+PY
+docmgr task check --ticket CTK-CL-020 --id 768s && docmgr changelog update --ticket CTK-CL-020 --entry 'Recorded checkpoint r9492, both architecture and checking modes, and original chapter receipts. The five narrow fields and separate exact decimal calculations are retained as archive differences.'
+git diff --check 8df03f6
+git diff --name-only 5a1aa5f HEAD -- apps/common-lisp
+git status --porcelain
+docmgr doctor --ticket CTK-CL-020 --stale-after 30
+python3 - <<'PY'
+from pathlib import Path
+import re
+for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/index.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/log/01-implementation-diary.md')]:
+    links = [link for link in re.findall(r'\]\(([^)]+)\)',document.read_text()) if not link.startswith(('https://','http://','#'))]
+    pending = [link for link in links if not (document.parent / link.split('#')[0]).exists()]
+    print(document.name, len(links), pending)
+PY
+```

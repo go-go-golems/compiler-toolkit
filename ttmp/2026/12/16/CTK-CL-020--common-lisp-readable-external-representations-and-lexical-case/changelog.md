@@ -23,3 +23,7 @@ Adopted one-to-one case conversion and protected the package prefix in inversion
 ## 2026-12-16
 
 Reopened physical Unicode files in eea7aa7, checked all 35 bases and compared 14,266 exact floats per execution engine and reader default. Both local checking modes passed.
+
+## 2026-12-16
+
+Recorded checkpoint r9492, both architecture and checking modes, and original chapter receipts. The five narrow fields and separate exact decimal calculations are retained as archive differences.

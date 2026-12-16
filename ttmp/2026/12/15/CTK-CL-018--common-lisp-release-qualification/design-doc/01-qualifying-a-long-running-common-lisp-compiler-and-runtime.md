@@ -150,6 +150,36 @@ The first successful load registered 21,822 names. Compare the ordered symbol na
 
 After this work the [first verified execution](../sources/02-first.txt) registered **21,830** names. The common projection has **21,829** names in the exact reference order. The SHA-256 of that ordered projection, joined by newlines without a final newline, is `1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3`. The unmodified registration names have a separate digest in the same log. The first case, `SYMBOL-&ALLOW-OTHER-KEYS`, returned its own name from `RT:DO-TEST`.
 
+### Audit the execution log independently
+
+The [review index](../scripts/03-review.py) locates possible host calls, file changes, reads and resource-intensive forms in the pinned source. Use `tar -xOzf` with the recorded revision and path for the surrounding definition. This index assists a human review. It does not grant permissions. Excluded driver branches have host exit and process operations. The CTK worker loads only the two chapter drivers, has its own memory filesystem, supplies no terminal input, foreign library, interactive editor or system runner, and exits at the end of its observation job. The host-only SBCL branch of the reference comparison never evaluates `DISASSEMBLE.ERROR.3`.
+
+The [runner](../scripts/03-run.mjs) reproduces `doit.lsp` removal of the two loader-context tests. It sets the default directory to the fixture's `sandbox/`, enumerates the symbols returned by `RT:PENDING-TESTS` and checks all expected names. The four `OPEN` cases use the note `:OPEN-IF-EXISTS-NEW-VERSION-NO-ERROR`. That note disables them on the reference configuration. CTK enables them, yielding 21,828 active cases including the single CTK-only name. Reports preserve these separate states.
+
+For native measurements, `Session.use(native(nativeWindow))` is called after registry construction. RT and its helper library remain VM code. Each nested `EVAL` or `COMPILE` uses the selected backend for new code. A successful RT answer with zero generated invocations is visible as such. An observation with at least one invocation establishes entry into generated code during that test. It says nothing about how much of the work ran there. Neither case alone certifies a fully native system. The application test lanes that also compile the library are a separate experiment.
+
+The [independent parser](../scripts/03-ledger.py) reads the old 21,829-name inventory. It inserts the additional name immediately after `DISASSEMBLE.ERROR.2` by source order. It rejects a missing, repeated or reordered completion, a changed disposition or an inaccurate chapter total. It checks every chapter's invocation sum and the SHA-256 of the completed JSON rows. The driver also compares the number of successful results against the remaining pending set. Use `--partial` to inspect progress during execution. Only complete logs can produce evidence files. A successful collection job means that it obtained results. Read the ledger for the Lisp verdicts.
+
+### Debugger design exposed by the first chapters
+
+The first ordered execution found `STEP` missing from `MACRO-FUNCTION` and ten unbound variables in a session created without a REPL. A fresh `World` should create the special variables, leaving `Repl.submit` responsible for advancing their values. The [history of input forms](https://www.lispworks.com/documentation/HyperSpec/Body/v_pl_plp.htm) and the [history of result packets](https://www.lispworks.com/documentation/HyperSpec/Body/v_sl_sls.htm) are independent of the function bindings on the same symbols. A user may also attach a REPL to an image that already has history.
+
+[STEP](https://www.lispworks.com/documentation/HyperSpec/Body/m_step.htm) permits normal evaluation alone. That is the simplest policy for a host without an attached debugger. With a debugger, expose dynamic call entry in the existing invocation service. A zero-argument function created in the caller's environment preserves lexical scope, nonlocal exits and arbitrary result packets. A macro that walks lists and inserts breaks in arguments could inadvertently evaluate quoted data or change an operator's treatment of its arguments.
+
+```text
+STEP macro expands once to a call on a lexical thunk
+    no debugger -> evaluate thunk
+    debugger active -> install dynamic stepping for this call
+        choose a callable without firing the debugger
+        when actually called, protect its live arguments
+        create a SIMPLE-CONDITION and offer CONTINUE
+        let the debugger inspect the suspended caller
+        resume the original call and preserve any TRACE reports
+    restore stepping policy on every exit
+```
+
+The suspension must use `Conditions.pause` and `Restarts.offer`. An opaque exception into the host would unwind the stack before the user could inspect it. Native specialization uses the same passive observer query to determine whether an operator call must remain visible. Never signal or execute user code from that query. Test reentrant debugger evaluation under collection, a traced callee, multiple values and an abrupt exit followed by another ordinary call.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

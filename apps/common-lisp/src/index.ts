@@ -187,6 +187,7 @@ export type { Image } from './world/image.ts';
 export { Session, restore, type CompileEvent } from './world/session.ts';
 export type { ExpansionEvent } from './world/expand.ts';
 export type { Clock } from './world/calendar.ts';
+export type { HostCall, HostFunction } from './world/host-call.ts';
 export type { Arity } from './world/primitives.ts';
 export type { HostField, ModulePaths, Platform } from './world/platform.ts';
 export { CompiledFile } from './world/unit.ts';

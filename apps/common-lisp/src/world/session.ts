@@ -180,8 +180,10 @@ export class KernelSession extends Documented {
     try {
       return perform();
     } finally {
-      try { this.streams.reap(); }
-      finally { this.running = false; }
+      try {
+        try { this.platformServices.reap(); }
+        finally { this.streams.reap(); }
+      } finally { this.running = false; }
     }
   }
 

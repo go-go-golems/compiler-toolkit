@@ -227,3 +227,64 @@ test('INSPECT navigates and updates a live object through the query stream and r
     s.world.heap.verify();
   } finally { s.close(); }
 });
+
+test('a host callback retains a pending multiple-value exit until the suspended call resumes', () => {
+  const s = new Session(stress()), w = s.world, h = w.heap;
+  const seen: number[] = [];
+  try {
+    const host = s.platform().install(w.intern('VISIT'), 1, ([fn], call) => {
+      const visit = call.callback(fn, ([text]: [string], keep) => [keep(h.string(text))]);
+      if (false) {
+        // @ts-expect-error callback conversion requires one string argument
+        visit(10);
+      }
+      const stop = visit('row');
+      const { activeCalls, retainedCallbacks } = host.describe();
+      assert.equal(activeCalls, retainedCallbacks);
+      seen.push(activeCalls);
+      assert.throws(() => host.assertIdle(), /host call/);
+      h.collect(); // callback has already returned, its transfer has not reached the unwinder
+      return [h.integer(BigInt(stop))];
+    });
+    const show = printer(w);
+    const run = (src: string) => s.evaluate(src).map(x => show.print(x));
+    assert.deepEqual(run(`(catch 'done
+      (visit (lambda (a)
+        (visit (lambda (b) (throw 'done (values (list a b) (list b a))))))))`),
+      ['("row" "row")','("row" "row")']);
+    assert.deepEqual(seen, [2, 1]);
+    assert.deepEqual(run('(values (visit (constantly nil)) (visit (constantly t)))'), ['0','1']);
+    host.assertIdle();
+    assert.equal(host.describe().retainedCallbacks, 0);
+    h.verify();
+  } finally { s.close(); }
+});
+
+test('opaque resources are scoped by the releasing host, including collection and teardown', () => {
+  const s = new Session(stress()), w = s.world, h = w.heap;
+  const released: bigint[] = [];
+  const dispose = (data: bigint) => { released.push(data); };
+  try {
+    const host = s.platform()
+      .install(w.intern('RESERVE'), 1, ([value], call) => [call.own(dispose, h.integerValue(value))])
+      .install(w.intern('FETCH'), 1, ([key], call) => [h.integer(call.borrow(dispose, key))])
+      .install(w.intern('RETIRE'), 1, ([key], call) => { call.close(dispose, key); return []; })
+      .install(w.intern('OTHER'), 1, ([key], call) => { call.close(() => {}, key); return []; });
+    const show = printer(w);
+    const run = (src: string) => s.evaluate(src).map(x => show.print(x));
+    assert.deepEqual(run('(defvar *key* (reserve 1)) (fetch *key*)'), ['1']);
+    h.collect();
+    assert.throws(() => host.assertIdle(), /foreign handle/);
+    assert.deepEqual(run('(handler-case (other *key*) (error () :wrong))'), [':WRONG']);
+    run('(retire *key*)');
+    assert.deepEqual(run('(handler-case (fetch *key*) (error () :closed))'), [':CLOSED']);
+    run('(progn (reserve 2) nil)');
+    h.collect();
+    host.assertIdle();
+    assert.deepEqual(released, [1n,2n]);
+    run('(setf *key* (reserve 3)) nil');
+    assert.equal(host.describe().openHandles, 1);
+    h.verify();
+  } finally { s.close(); }
+  assert.deepEqual(released, [1n,2n,3n]);
+});

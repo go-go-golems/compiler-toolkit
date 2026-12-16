@@ -256,6 +256,38 @@ resolves paths once and calls LOAD on each in order using the current session.
 Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
 PROVIDE when ready. Install a filesystem provider for actual loads.
 
+### Synchronous host calls
+
+A host function can accept a second parameter, the active `HostCall`. A call
+can retain a Lisp function, convert arguments in a temporary root scope and
+accept a synchronous stop decision.
+
+```ts
+const w = session.world
+session.platform().install(w.intern('VISIT'), 1, ([fn], call) => {
+  const visit = call.callback(fn, ([text]: [string], keep) => [keep(w.heap.string(text))])
+  for (const line of ['first', 'second']) if (visit(line)) break
+  return []
+})
+session.evaluate('(visit (lambda (text) (write-line text) nil))')
+const { activeCalls, openHandles, retainedCallbacks } = session.platform().describe()
+```
+
+The callback returns zero for NIL and one for any true value. An escaping
+condition or nonlocal transfer also requests cancellation. The suspended
+caller receives that transfer after the host function returns and releases
+its borrows. Never save the callback beyond the synchronous invocation.
+
+`call.own(dispose, value)` creates an opaque Lisp record. Use the same
+disposer identity for `call.borrow(dispose, word)` and `call.close(dispose, word)`.
+A borrow lasts until the call returns, including through recursive callbacks.
+Closing a borrowed handle is an error. Lisp should close resources explicitly
+in UNWIND-PROTECT. Collection queues forgotten handles for disposal outside
+the collector on the next host call or submission boundary. After a direct
+host-side collection, `platform.reap()` drains that queue. Session close
+releases every remaining handle. Active calls and live handles prevent
+image creation.
+
 ### Time
 
 The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns

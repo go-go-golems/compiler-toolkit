@@ -92,7 +92,7 @@ export default (g: GateConfig) => {
 | `inputRule(workspace, globs)` | `void` | what dependents read of a workspace (§8.1) |
 | `dataPins(provider)` | `void` | third-party data pins (§8.2) |
 | `onRequest(engines)` | `void` | engines whose suites run only when asked for (§8.3) |
-| `inert(paths)` | `void` | directories no suite reads (§8.4) |
+| `inert(paths)` | `void` | directories excluded by default (§8.4) |
 | `server(def)` | `void` | where gated runs (§5) |
 
 ## 2. Named declarations and overrides: `Declare<T>`
@@ -583,9 +583,16 @@ g.onRequest(['interp', 'rv32emu']);   // native only by default
 
 ### 8.4 `g.inert(paths)`
 
-Directories no suite reads: a change there reaches nothing. Each path is relative to the root and ends in `/`
-(`inert ttmp: a directory from the root, ending in /`). The check that no code names them is a suite the repository
-declares; this repository's is `check/ticket-references` (`node tools/gate/refs.ts --inert ttmp/`).
+Mark a directory as excluded by default. Each path is relative to the root and ends in `/`
+(`inert ttmp: a directory from the root, ending in /`). A suite can still select a driver under that
+directory in `inputs.paths`. The normal ordered glob rules apply, including exclusions. Such an input
+affects change selection, the execution copy and the fingerprint. The default also limits unenforced jobs
+to their explicit declarations inside that directory. Outside it they continue to cover the whole tree.
+
+For example, a job with `paths: ['ttmp/A/scripts/**', '!ttmp/A/scripts/notes.md']` depends on
+`ttmp/A/scripts/driver.mjs`. Editing the excluded notes leaves the job's evidence unchanged.
+The separate `check/ticket-references` check (`node tools/gate/refs.ts --inert ttmp/`) still keeps
+workspace code independent of ticket files.
 
 ### 8.5 `g.fetch(def)`
 

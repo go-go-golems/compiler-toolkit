@@ -1,0 +1,11 @@
+✔ an explicit input under an inert directory is copied, reached and fingerprinted by its own family (2621.89882ms)
+﹣ the fixture is what git says the pull requests changed (0.144399ms) # not a git checkout with these commits (a gate copy, a shallow clone)
+﹣ fingerprints: equal for a family whose inputs a change did not touch, different where it did (#26: apps/c only) (0.115903ms) # not a git checkout with these commits
+﹣ remote: every job enforced; a read outside the declared inputs fails each item by name; toolchains from the hello (0.353403ms) # no strace here (inside an enforced gate: strace does not nest)
+﹣ remote: a campaign runs enforced, on its declared inputs: a read outside fails its seeds, and is no evidence (0.191625ms) # no strace here (inside an enforced gate: strace does not nest)
+﹣ toy: a read outside the declared inputs is named in the text verdict, with the job's log where it is (1.067248ms) # needs strace
+✔ toy: status without ids lists this worktree's requests; --all lists everyone's (CTK-033 C8) (1544.880165ms)
+✔ toy: status and wait of a superseded request say SUPERSEDED by its successor, never FAIL; wait exits 1 (CTK-035 item 4) (1351.999431ms)
+✔ toy: status --head lists the requests on this tree, anyone's, and this worktree's on a tree that differs only in ttmp/; not the others (CTK-035 item 6) (1529.59048ms)
+✔ toy: status --head counts a request only under this checkout's configuration: a .local script under ttmp/ edited after the test is not proven by it (CTK-035 item 6) (2432.353771ms)
+✔ toy: status --head proves an event only when every request of its submission passed: a pr's campaign running, then failed; a request without a record (CTK-035 item 6) (2362.937042ms)

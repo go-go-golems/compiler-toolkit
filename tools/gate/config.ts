@@ -10,7 +10,7 @@
 //     g.inputRule('apps/c', ['!corpus/**']);          // what dependents read of a workspace, beyond the default
 //     g.dataPins(root => ({ 'wasi-libc-…': 'sha256…' }));
 //     g.onRequest(['interp', 'rv32emu']);            // engines whose suites run only when asked for
-//     g.inert(['ttmp/']);                            // paths no suite reads: a change there reaches nothing
+//     g.inert(['ttmp/']);                            // paths ignored unless explicitly selected by a suite
 //     g.event('checkpoint', { ... });
 //     g.join('test', { suites: ['spec/eh'], when: 'reached', strength: 'required', why: '…' });   // any file's number
 //     g.suite.replace('spec/native', s => ({ ...s, expect: { ... } }));    // a later file builds on an earlier one

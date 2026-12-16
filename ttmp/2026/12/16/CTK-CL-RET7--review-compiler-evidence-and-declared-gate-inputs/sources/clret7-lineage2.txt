@@ -1,0 +1,13 @@
+.gate.d/51-lineage.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/51-lineage.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-lineage.local.ts -> ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/51-lineage.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret7-evidence for ctk-cl-ret7-evidence on tree 816dfddf2b771daf (HEAD 8df03f6 + changes): 1 demands, 1 items before listing
+  required    cl/proof-lineage                    x64
+  --also cl/proof-lineage: test takes it already
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/ret7-evidence: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret7-evidence (r1) on tree 816dfddf2b771daf after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/proof-lineage: part of test's plan
+  (judged by the expectations it was submitted with, config 014c8d90f702; this checkout is tree 4f62cb10d5accc9d)
+pass  cl/proof-lineage @x64                laptop    ok 1
+removed .gate.d/51-lineage.local.ts

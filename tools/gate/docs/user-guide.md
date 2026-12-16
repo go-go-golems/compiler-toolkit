@@ -535,7 +535,7 @@ A changed file *reaches* a suite when the suite reads it, by the suite's declare
   workspace added reaches that workspace, a dependency changed reaches everything;
 - a changed `.gate.d/` script reaches the suites it declares, and a worktree's `.local` script's suites are always
   reached (their definitions are not main's);
-- a file under an *inert* path reaches nothing (`g.inert`; here `ttmp/`, where tickets live);
+- a file under an *inert* directory (`g.inert`) reaches only families whose inputs match it. Here `ttmp/` holds tickets and their test scripts.
 - any other file outside the workspaces reaches the suites that declare it.
 
 Each row of an event names suite patterns (a name, a prefix up to a slash, or a glob such as `test/*`), a condition, a
@@ -550,7 +550,7 @@ strongly. `required` work is never cut; `recommended` work is cut to fit the eve
 A workspace's type-check (`typecheck/<workspace>`) is taken beside its tests, which do not type-check (CTK-JS-010).
 
 Two plans show the rules at work. A change to the gate's documentation reaches only the gate's own tests; a change
-under `ttmp/` reaches nothing:
+to an undeclared note under `ttmp/` reaches nothing.
 
 ```
 $ npm run -s gate -- plan test --changed tools/gate/docs/user-guide.md
@@ -897,7 +897,7 @@ it. Do not mark a suite `inputs.unenforced` to make the message go away (§5.4).
 - `strace` does not nest. A suite that runs enforced jobs itself (the gate's own tests) skips those tests inside an
   enforced job.
 - A suite that cannot run in a copy of its inputs may say why in `inputs.unenforced`. It then runs in the whole tree,
-  and every change but those under inert paths selects it. None is marked so in this repository.
+  and every change outside inert directories selects it. Within those directories it still depends on its explicit inputs.
 
 **Summary.**
 
@@ -1230,7 +1230,7 @@ workspace that compiles code, so it is nine demands at `test` and fourteen at `c
 - a change to a shared package (the toolkit, `packages/mid`, `packages/backend`) is expensive however small; plan it
   before sending, and batch your edits to it into fewer requests;
 - unrelated changes in one tree cost the union of what each reaches, not more;
-- a change to a workspace's documents reaches its own tests only, and a change under `ttmp/` reaches nothing.
+- a change to a workspace's documents reaches its own tests only, and a change under `ttmp/` reaches only jobs declaring that path.
 
 ### 8.4 Measuring the change: `--base`
 
@@ -1520,11 +1520,15 @@ campaign as a request of its own, and the `pr` command passes only when both pas
 - the campaign's line says `sent with pr rM`;
 - `missing:` names the campaign that runs or what it failed.
 
-Files that no suite reads do not change what is proven. The configuration names such *inert* directories (this
-repository's `ttmp/`, where tickets and diaries live). No suite reads them, so a change there leaves the fingerprint of
-every suite as it was (§6.1), and the fingerprints are what evidence rests on: a checkpoint of the tree before the
-change proves the same about the tree after it. `status --head` therefore also lists your requests on a tree that
-differs from this one only in inert directories, marked, and counts them. The configuration is part of every
+Evidence depends on the files a family reads. This repository marks `ttmp/` as *inert* by default.
+An ordinary ticket note can change without altering the fingerprint of any family. When a ticket declares
+a test driver under `inputs.paths`, the driver's path and Git object enter that family's fingerprint.
+Editing the driver changes the key even if the linked configuration text stays identical. A local
+configuration can select a suite automatically, but the driver must still appear in its inputs.
+
+`status --head` can count this worktree's previous requests when the trees differ only under inert
+prefixes and no current family reads any changed file. A change to a declared driver excludes the nearby tree
+from this comparison. The configuration contributes to every
 fingerprint too, so a request counts only when it was planned with this checkout's configuration. A `.local` script
 (§9.2) usually lives in a ticket under `ttmp/`, so editing it after a checkpoint changes the tree only in an inert
 directory, yet changes what the suites are. `status --head` then lists the checkpoint with `its configuration differs:
@@ -2298,7 +2302,7 @@ the machines' owner's to read, so tell the owner if the host does not come back.
 | fetch | a repository command that makes a suite's data on the host before its jobs | §10.3 |
 | fingerprint | a hash of everything a demand's result depends on; `?` when a part is unknown | §6.1 |
 | gated | the server: one scheduler for every requester | §7.1 |
-| inert path | a path no suite reads; a change there reaches nothing | §4.2 |
+| inert path | a path excluded by default, still eligible for explicit input declarations | §4.2 |
 | item | the smallest unit a suite reports on | §3.1 |
 | job | one suite's command on one host, for some of its items | §3.1 |
 | join | a row added to an event by `g.join`, from any file | §9.2 |

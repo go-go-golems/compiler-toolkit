@@ -484,7 +484,8 @@ The host chooses IO, registered functions and an execution backend for the
 new session. For example, `restore(bytes, s => s.files(files).use(native(nativeWindow)))`
 rebuilds the saved Core programs as native regions. Omit `use` for the VM.
 The callback runs once while the fresh kernel is idle, before reconnecting
-saved names. Install the same named platform operations there. Evaluation
+saved names. Install platform operations there with matching package, symbol, setter
+status and argument range. A fixed arity of `2` and `[2, 2]` agree. Evaluation
 and nested saves during setup are unavailable. The optional third argument
 sets the same `ArtifactLimits` as a compiled file.
 

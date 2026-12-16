@@ -118,7 +118,7 @@ export class Platform extends Documented<Settings> {
   install(symbol: Word, arity: Arity, procedure: HostFunction): this {
     const w = this.world, fn = w.symbol(symbol);
     if (!w.symbol(fn.accessor ?? symbol).home) throw Error('host function needs an interned name');
-    this.machine.install(symbol, checked(fn.name, arity, args => this.calls.invoke(args, procedure)));
+    this.machine.install(symbol, checked(fn.name, arity, args => this.calls.invoke(args, procedure)), arity);
     return this;
   }
 

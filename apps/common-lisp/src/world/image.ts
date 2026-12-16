@@ -89,9 +89,9 @@ export function saveImage(rt: Runtime, library: Library, entry?: Entry) {
   const { machine, conditions, generics, streams, classes, reading, paths, platform } = rt;
   const w = machine.world, h = w.heap;
   if (entry) entryPoint(machine, entry);
-  platform.assertIdle();
   generics.lookup.clear();
   h.collect();
+  platform.assertIdle();
   const live = h.imageLiveness(), owners = new Set([...h.owners()].filter(live));
   const include = (key: Word) => {
     owners.delete(key);

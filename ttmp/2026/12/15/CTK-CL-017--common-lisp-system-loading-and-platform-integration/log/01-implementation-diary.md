@@ -528,3 +528,69 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/51-ledger.py
 rg -n 'CTK|version|kernel|image' apps/common-lisp/src/image.ts | head -22
 ```
+
+## Step 9 — Measure independent applications and repair the historical comparison paths
+
+I integrated the ASDF, Flexi-Streams and foreign resource results. I submitted an unmodified checkpoint on the combined production source in a separate worktree. The historical replay exposed two obsolete observation paths, one affecting both processors.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged bounded borrowed stream loading and the Alexandria logs in `d6c9eca` and `2a67aad`, the restore and timing work in `ff7da3a`, `62a6bd3`, `81b11ec` and `5cdb178`, the disjoint Flexi-Streams audit in `3374317` and the CL-PPCRE source groups in `eb38cf6`.
+- Audited the ASDF rotation with `scripts/47-summary.py`. Linked the results for short SQLite use and database transactions. Documented the file, cache, system, native module and image trust boundaries with source and test references.
+- Started checkpoint r8535 and historical replay r8598. Fixed the octet-vector observation and direct C descriptor probe in `a566706` and submitted r8755 using the original replay script and expectations.
+
+### Why
+
+Cross-release tests must follow current runtime and build-layer data representations. Comparing printed text with a structural packet can report different syntax for exactly the same value.
+
+### What worked
+
+- r8362, tree `78b8100d6307ab90`, 920 rows across 48 fresh workers. The first cold answer under the native policy took a median 149.992 seconds versus 29.040 under the VM. ASDF and bootstrap consumed 147.430 and 27.423 seconds respectively. Selecting the application code for native compilation while keeping bootstrap in the VM produced a first answer in 28.904 seconds.
+- r8512 passed the real image and live-system reopens in both directions and the 77-name construction comparison. Both processors completed the CL-PPCRE file groups, both engines and both checks settings in r8351. The separate source evidence accounts for 1,704 applicable cases per pass. r8593 passed the SQLite rotation. All 3,672 Flexi comparisons were present in the group audit.
+
+### What didn't work
+
+- The initial non-elevated `npm run -s gate -- plan checkpoint --base 7a2a98a` could not prepare temporary Git data. It reported `error: unable to create temporary file: Read-only file system`. I repeated it with the worktree's Git access. `tail -5 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-{receive2,timing}.txt` reported `option used in invalid context -- 5`. I used `tail -n 5`.
+- r8598 passed 152/155. Job j8619 reported `actual: [ 'MAKE-SEQUENCE.24' ]` against an empty difference list. The record was `["#(17,17,17,17,17)"]` versus `["#(17 17 17 17 17)"]`. The new octet-vector storage kind missed the shared encoder's logical vector branch. Jobs j8717 and j8718 failed with `TypeError: buildWindowLoader is not a function` in `12-descriptor.mjs:26`. I used the same `buildNodeAddon` inputs as `packages/run/src/native/window-image.ts` and left every positive and negative assertion intact.
+- Initial lookups `packages/run/src/native/*addon*.ts`, `apps/common-lisp/src/linux*.ts`, `apps/common-lisp/src/foreign*.ts` and `apps/common-lisp/src/*/foreign*.ts` had no matches. The actual paths are `native/build.ts`, `src/node-files.ts`, `src/node-foreign.ts` and `src/foreign/`.
+
+### What I learned
+
+The calibrated SQLite runs showed roughly 8,237 generated region entries per transaction with 258 application callbacks. Measuring only the database or only calls to the compiled entry would leave an important cost unobserved.
+
+### What was tricky to build
+
+A native image owns a mapping, a temporary shared object and the compiler inputs on different lifetimes. A helper that builds a loader must pass the right C path and linker inputs without reintroducing the removed public helper. The direct descriptor test invokes the private guard because normal callers are checked earlier.
+
+### What warrants a second pair of eyes
+
+Check the archived source grouping and the correspondence between compiler policy and timed phases. Confirm that the historical comparison changes use the same oracle and do not suppress a mismatched result.
+
+### What should be done in the future
+
+Finish the combined regression runs, record the architecture-specific results and deliver the updated guide and project report.
+
+### Code review instructions
+
+Start with `sources/49-mismatch.txt` and `49-j8717.txt`, then inspect `a566706`. Read the action transcript in the ASDF reference and the counts in `sources/28-ppcre-counts.txt`. Use the actual C filenames in `src/node-foreign.ts` for the trust review.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts && PATH="/tmp/ctk-cl-017-system/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources tools/bench/uu.sh cl17-systems; npm run -s gate -- unlink 71-system-bench.local.ts
+python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/47-summary.py
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/75-construction.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/image-receive,cl/image-system,cl/ansi-construction; npm run -s gate -- unlink 75-construction.local.ts; npm run -s gate -- unlink 70-image-transfer.local.ts
+git merge --ff-only 2a67aad
+npm run -s gate -- plan checkpoint --base 7a2a98a
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 7a2a98a --no-supersede --also test/packages/backend,typecheck/packages/backend,test/packages/mid,typecheck/packages/mid,test/packages/toolkit,typecheck/packages/toolkit
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 7a2a98a
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8598 cl/ansi-sequences@x64 --tail 65
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8598 cl/window-descriptor@x64 --tail 65
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8598 cl/window-descriptor@arm64 --tail 65
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8598 cl/ansi-sequences@x64 --tail 3510 | grep -E "MAKE-SEQUENCE.2[45]|mismatch|encoding"
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 7a2a98a
+```

@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+r8595 cl/image-feed @arm64 (job j8597 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8597/log, its last 10 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/image-feed: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/14-image-feed.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8597/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T05:29:22.775Z
+    | #gate enforced: 532 of the tree's 9131 files (its declared inputs), traced
+    | image bytes 428471
+    | {"mode":"vm","arch":"arm64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}
+    | {"mode":"native","arch":"arm64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}
+    | image bytes 428471
+    | {"mode":"vm","arch":"arm64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}
+    | {"mode":"native","arch":"arm64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}

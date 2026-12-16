@@ -1,0 +1,14 @@
+.gate.d/67-measure.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-measure.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 67-measure.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-measure.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-platform for ctk-cl-017-platform on tree db74d609473744db (HEAD a006024 + changes): 3 demands, 3 items before listing
+  required    cl/ffi-vm                           x64
+  required    cl/ffi-native                       x64
+  required    cl/ffi-sbcl                         x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree db74d609473744db in 8.7 s
+submitted r8520: test ctk-cl/017-platform: 3 items, expected about 3 min (configured times: no run of these suites measured yet)
+r8520
+npm run gate -- wait r8520   (explain ID: why one waits)
+removed .gate.d/67-measure.local.ts

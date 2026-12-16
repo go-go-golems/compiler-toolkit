@@ -20,11 +20,13 @@ export default (g: GateConfig) => {
     const name = 'cl/asdf-' + entry;
     const argv = [...NODE, scripts + script + '.mjs', '{thirdParty}/' + data, ...args];
     const native = args.includes('--native'), upstream = args.includes('--upstream');
-    // A verbose sweep reached probability .001 after ~14 min at 0.
-    // Five probabilities in both modes plus Perl and simple tests can
-    // fit the VM budget. Native Gate runs of the real report took more
-    // than four times as long as the VM before retention was fixed.
-    const exhaustiveNative = upstream && native && !args.includes('--files');
+    // The VM file groups needed ~25 Gate minutes in the first mode.
+    // The verbose sweep needed ~24 more for its second probability.
+    // Five such groups plus file tests, twice, can exceed the initial
+    // 240 min allowance. Reserve one such budget per VM mode. Keep
+    // the larger native allowance from the report workload.
+    const full = upstream && !args.includes('--files') && !args.includes('--sweep');
+    const scale = full ? (native ? 4 : 2) : 1;
     const workspaces = ['apps/common-lisp','packages/toolkit','packages/mid'];
     if (native) workspaces.push('packages/run', 'packages/backend');
     const paths = [scripts + '20-fixture.mjs', scripts + script + '.mjs'];
@@ -37,8 +39,8 @@ export default (g: GateConfig) => {
       name, what, cwd: '.', report: 'exit',
       argv: reference || args.includes('--sweep') ? argv : ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'two-modes', ...argv],
       arch: reference ? ['x64'] : ['x64','arm64'], jobs: 1,
-      minutes: exhaustiveNative ? 4 * 60 : upstream ? 60 : entry === 'native-events' ? 16 : native ? 6 : 2,
-      timeout: exhaustiveNative ? 4 * 240 : upstream ? 240 : entry === 'native-events' ? 60 : 20, fetch: [data], workspaces,
+      minutes: upstream ? scale * 60 : entry === 'native-events' ? 16 : native ? 6 : 2,
+      timeout: upstream ? scale * 240 : entry === 'native-events' ? 60 : 20, fetch: [data], workspaces,
       inputs: { paths, tools: reference || native ? NATIVE_TOOLS : ['node'], npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });

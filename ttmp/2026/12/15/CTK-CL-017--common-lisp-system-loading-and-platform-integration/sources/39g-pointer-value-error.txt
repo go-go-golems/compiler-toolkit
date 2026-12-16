@@ -1,0 +1,7 @@
+Heap exhausted during allocation: 1045692416 bytes available, 1096890521797584 requested.
+Unhandled SB-KERNEL::HEAP-EXHAUSTED-ERROR in thread #<SB-THREAD:THREAD "main thread" RUNNING
+                                                       {1001AC8003}>:
+  Heap exhausted (no more space for allocation).
+1045692416 bytes available, 1096890521797584 requested.
+
+PROCEED WITH CAUTION.

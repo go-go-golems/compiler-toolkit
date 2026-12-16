@@ -773,3 +773,138 @@ npm run -s gate -- plan test --base 54feebc --suites cl/flexi-files-kafka,cl/fle
 npm run -s gate -- plan test --base 54feebc --suites cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be
 npm run -s gate -- plan test --base 54feebc --suites cl/flexi-coverage && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-coverage
 ```
+
+## Step 14 — Load a compiled file from owned Lisp data and resume that stream in cold processes
+
+A borrowed binary stream previously used the compiled-file path only when the implementation could extract a direct file handle. I documented the extension in `f6baa41` before editing the loader, implemented it in `70b530e`, and added a process-isolated probe in `3924ceb`.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Shared the envelope header check between the bounded stream read and normal decoding. The early header reads only the magic and two unsigned 32-bit fields. A declaration over budget fails before requesting any payload.
+- Classified the current stream element through Types.streamElement. Ordinary file input keeps its direct provider read. A Gray or composed stream fills a rooted unsigned octet vector through CL:READ-SEQUENCE. An unknown-length input can deliver partial blocks. A final read establishes EOF. Lisp calls remain outside the host error translator.
+- Added tests for a DEFTYPE alias, short blocks, collection during a copy, concatenated sources, invalid counts, wrong widths, bad length and checksum, ownership, dynamic pathname bindings and non-local transfer. Also used the actual Flexi in-memory implementation and an opposite-host artifact with a user-defined block-only method.
+- Saved a world with a Lisp instance holding a partially consumed vector. Closed the session and provider. Independently restored the same image twice in child processes, once for VM execution and once for native execution.
+
+### Why
+
+A binary stream can be defined entirely in Lisp. The loader needs the byte contents and the element contract. Requiring a host file handle prevents otherwise ordinary applications from keeping compiled definitions in memory or preserving queued work in an image.
+
+### What worked
+
+The wire probe confirmed two unsigned 32-bit fields occupy eight bytes. Local Gate passed typechecking and 44 artifact and file tests per mode. In both modes, actual Flexi read the COMPILE-FILE output and returned `T`, `(NIL NIL 42)`, `T` and `:EOF`. Both cross-ISA directions loaded via the block-only method on VM and native execution. Gate r8595 also passed on both hosts, running the two cold child processes in each checks mode. Each child saw a specialized array, preserved index 1, an initially unbound answer, successful LOAD, answer `(NIL NIL 42)`, an open stream and EOF.
+
+### What didn't work
+
+The initial `14-before.txt` run passed the nine original tests and failed the two new tests with `Error: cannot print record readably`. The fixture tried to print the final DEFMETHOD result. I switched setup to `Session.evaluate` and used the test printer only on visible observable results. This failure occurred during fixture setup and does not demonstrate the original loader behavior. A source search using `rg -n -i "artifact|file-format" apps/common-lisp/src/world/index.ts` also reported `No such file or directory (os error 2)`. The public entry point is `apps/common-lisp/src/index.ts`.
+
+### What I learned
+
+The ordinary Lisp READ-SEQUENCE path handles a user implementation that only defines block transfer. Its default Gray method also works with an implementation that supplies only individual bytes. This avoided a special loader interface. Pre-existing image support can reconstruct the vector and cursor directly from ordinary CLOS slots.
+
+### What was tricky to build
+
+File provider errors become stream conditions through accessFile. Wrapping the call into Lisp with the same translator would intercept THROW and other lexical transfers. Only the header and final decoder are translated. A test throws from a Gray sequence method to an outer CATCH.
+
+### What warrants a second pair of eyes
+
+Inspect the scratch vector lifetime, short-read advancement and EOF probe in `src/world/file-loader.ts`. The scratch size balances upper bounds on retained words and full-block reads at the existing artifact byte budget. Check that `frameHeader` and `unframe` share the byte cap before the payload allocation.
+
+### What should be done in the future
+
+Collect the final scoped r8524 verdict and the remaining comparison logs. No new frame version, builtin symbol, generic method or image table was needed for the borrowed stream path.
+
+### Code review instructions
+
+Start with the example in the octet guide, run `cl/file-calls` and examine `14-extended-flexi.txt` and the per-host `14-image-*.txt` logs. The producer and consumers are in `scripts/14-image-feed.mjs`. The cross-host packet includes the result of the extra borrowed-stream load in `14-receive-*.txt`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-calls,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/file-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-calls,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/file-calls,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-files.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- plan test --base 54feebc --suites cl/portable-files,typecheck/apps/common-lisp,cl/flexi && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/portable-files,typecheck/apps/common-lisp,cl/flexi; npm run -s gate -- unlink 62-files.local.ts
+npm run -s gate -- plan test --base 54feebc --suites cl/artifact-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/artifact-probe
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-receive,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/file-receive,typecheck/apps/common-lisp; npm run -s gate -- unlink 63-file-transfer.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-receive,cl/portable-files,cl/flexi,cl/gray,cl/file-sbcl,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/file-receive,cl/portable-files,cl/flexi,cl/gray,cl/file-sbcl,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-gray.local.ts; npm run -s gate -- unlink 63-file-transfer.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-image-feed.ts && npm run -s gate -- plan test --base 54feebc --suites cl/image-feed && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/image-feed; npm run -s gate -- unlink 62-image-feed.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-image-feed.ts && npm run -s gate -- plan test --base 54feebc --suites cl/image-feed && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/image-feed; npm run -s gate -- unlink 62-image-feed.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/02-specialized-octet-vectors-for-bivalent-gray-stream-i-o.md --file-note 'apps/common-lisp/src/world/file-loader.ts:Borrowed octet and character stream loading with ordinary dynamic bindings' --file-note 'apps/common-lisp/src/world/artifact.ts:Shared envelope length and integrity checks before payload decoding' --file-note 'apps/common-lisp/test/compile-file.test.ts:Ownership, short reads, non-local exits and malformed frame cases'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-hosts-wait.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-hosts-wait.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8595 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-image-wait.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-image-wait.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8524 cl/file-receive@x64 --tail 43 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-receive-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-receive-x64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8524 cl/file-receive@arm64 --tail 43 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-receive-arm64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-receive-arm64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8595 cl/image-feed@x64 --tail 20 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-image-x64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-image-x64.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8595 cl/image-feed@arm64 --tail 20 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-image-arm64.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-image-arm64.txt|cut -c1-180
+```
+
+## Step 15 — Close the upstream Flexi comparison matrix
+
+The complete run covers all 3,672 upstream file checks and the other eight groups. The results came from separate Gate requests on the development branch. The logs record the relevant development tree for each run. A dedicated audit checks the combined input coverage.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Collected both upstream assertions and program output from the six unsliced families and five Unicode jobs. The committed data includes every progress dot and a final summary for each job.
+- Extended the coverage script to verify the independent count of variants for each family, three distinct inputs per Unicode group, one occurrence of every input, all target columns, and eleven production jobs.
+- Replayed the coverage check in the ticket’s Gate configuration on the pinned source directory. Updated the guide with the comparison dimensions, projected work and actual evidence.
+
+### Why
+
+A single aggregate count could include a repeated block and omit another block of equal size. By asserting the source set, its disjointness, the family sizes and the upstream per-job count, the check makes this kind of omission visible.
+
+### What worked
+
+Gate r8436 passed Kafka, Hebrew and Tilton. Gate r8506 passed all five Unicode groups. The final `cl/flexi-coverage` job passed and returned `{"jobs":11,"sources":51,"pairs":459,"answers":3672}`. Both direct comparison modes ran for each pair along with all four direction combinations. Earlier results in `13-corpus-log.txt` cover the other eight upstream groups.
+
+### What didn't work
+
+I tried to read a job before its result had been associated with the request. `log r8506 --job j8507 --tail 48` returned `gate: j8507 is not a job of r8506: log shows the jobs whose outcomes r8506 has (none yet)`. The later completed job log confirmed j8507 was the UTF-8 group of r8506. The two outputs are `13-running-utf8.txt` and `13-files-unicode_demo-utf8.txt`.
+
+### What I learned
+
+All nine upstream group entry points have been exercised across separate requests. The long jobs use ordinary checks-off execution, while the shorter TGS and Flexi exercises run in both modes. The timed 102-copy sample and the 24-check XJT subset pilot are excluded from the 3,672 production total.
+
+### What was tricky to build
+
+Gate prints a prefix before each line of a remote log. The coverage script removes that prefix before recognizing lines containing only dots. The longest upstream progress report contains 65 lines of dots for 648 checks, plus Gate metadata and the JSON summary. A 96-line tail includes the full output for every group.
+
+### What warrants a second pair of eyes
+
+The final checks record the tree each job ran on. The matrix preceded the later generic octet-stream LOAD change. The direct Flexi smoke suite exercised that later change independently. Report the separate component runs and their recorded trees when describing the aggregate result.
+
+### What should be done in the future
+
+Preserve the raw `13-files-*.txt` logs with their verdicts. A future rerun after a runtime change should replace all corresponding group logs before collecting the new coverage result.
+
+### Code review instructions
+
+Open `sources/13-coverage-log.txt` first. Follow the per-group log references into `scripts/13-transcodes.mjs` and the pinned library’s `test/test.lisp`. The [coverage checker](../scripts/13-coverage.mjs) reads only the production files and the pinned source inventory.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8422 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-hosts-wait.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-hosts-wait.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8436 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-medium-wait.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-medium-wait.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r8436 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-medium-progress.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-medium-progress.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r8506 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-progress.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-progress.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8506 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-later.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-later.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8506 --job j8507 --tail 48 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-running-utf8.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-running-utf8.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8506 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-first.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-first.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8506 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-four.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-unicode-four.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8436 cl/flexi-files-hebrew@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-hebrew.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-hebrew.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8436 cl/flexi-files-tilton@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-tilton.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-tilton.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8436 cl/flexi-files-kafka@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-kafka.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-kafka.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8506 cl/flexi-files-unicode_demo-ucs2_le@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_le.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_le.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8506 cl/flexi-files-unicode_demo-ucs2_be@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_be.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs2_be.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8506 cl/flexi-files-unicode_demo-utf8@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-utf8.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-utf8.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8506 cl/flexi-files-unicode_demo-ucs4_le@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_le.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_le.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8506 cl/flexi-files-unicode_demo-ucs4_be@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_be.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_be.txt|cut -c1-180
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-coverage && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-coverage
+```

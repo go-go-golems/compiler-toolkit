@@ -1,0 +1,60 @@
+#gate node_modules ready
+#gate cl/file-calls: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/compile-file.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/compile-file.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:15:21.525Z
+#gate enforced: 513 of the tree's 9108 files (its declared inputs), traced
+✔ COMPILE-FILE-PATHNAME merges components, accepts compiler options and needs no filesystem (6462.471248ms)
+✔ COMPILE-FILE-PATHNAME accepts both open and closed file streams (2117.820861ms)
+✔ compile-file publishes a reloadable unit with dynamic bindings and observer lifetime (2510.100251ms)
+✔ nested source and compiled loads use one dynamic extent and preserve nonlocal control (2428.728291ms)
+✔ caller-owned character and compiled octet streams remain open, positioned after input (60.469826ms)
+✔ warnings, print controls, nested diagnostics and subscriber disposal are scoped to the requested operation (97.623988ms)
+✔ a borrowed stream reads one form at a time and remains positioned at the nonlocal exit (2343.408737ms)
+✔ bounded input handles fragmented reads and rejects invalid file bytes before user code (93.787937ms)
+✔ failed publication preserves the previous file and releases all temporary handles (134.999503ms)
+✖ LOAD reads finite Gray and concatenated octet streams without a filesystem and keeps them open (234.056163ms)
+✖ borrowed compiled streams check framing before loading and preserve a Lisp transfer (212.57704ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 9
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23413.462001
+
+✖ failing tests:
+
+test at test/compile-file.test.ts:256:1
+✖ LOAD reads finite Gray and concatenated octet streams without a filesystem and keeps them open (234.056163ms)
+  Error: cannot print record readably
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at unreadable (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:252:54)
+      at Printer.emit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:394:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:238:40
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Printer.print (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:238:21)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/test/compile-file.test.ts:15:84
+      at Array.map (<anonymous>)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/test/compile-file.test.ts:15:73)
+      at borrowed (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/test/compile-file.test.ts:235:3) {
+    type: 'PRINT-NOT-READABLE',
+    fields: { OBJECT: 347215n }
+  }
+
+test at test/compile-file.test.ts:273:1
+✖ borrowed compiled streams check framing before loading and preserve a Lisp transfer (212.57704ms)
+  Error: cannot print record readably
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at unreadable (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:252:54)
+      at Printer.emit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:394:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:238:40
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Printer.print (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/src/world/printer.ts:238:21)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/test/compile-file.test.ts:15:84
+      at Array.map (<anonymous>)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/test/compile-file.test.ts:15:73)
+      at borrowed (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/40f42e-j3/enforce/apps/common-lisp/test/compile-file.test.ts:235:3) {
+    type: 'PRINT-NOT-READABLE',
+    fields: { OBJECT: 428127n }
+  }

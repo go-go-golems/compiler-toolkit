@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 66-environment.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (2 .local: this worktree's own)
+[1:04] r8495: 4 of 10 items have an outcome; 5 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[2:00] r8495: 8 of 10 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[3:04] r8495: 9 of 10 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+PASS  test ctk-cl/017-platform (r8495) on tree d08beb1b47654e94 after 3:39: 10 items, 10 run, 0 shared, 0 already proven
+  narrowed to --suites cl/platform,cl/tracing,cl/ffi,cl/sqlite,cl/platform-ansi,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config e93eb9de2c09; this checkout is tree 3ad69b0ff160d5b8)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/platform-ansi @x64                uu        ok 1
+pass  cl/tracing @x64                      uu        ok 1
+pass  cl/tracing @arm64                    bling     ok 1
+pass  cl/platform @x64                     uu        ok 1
+pass  cl/platform @arm64                   bling     ok 1
+pass  cl/ffi @x64                          uu        ok 1
+pass  cl/ffi @arm64                        bling     ok 1
+pass  cl/sqlite @x64                       uu        ok 1
+pass  cl/sqlite @arm64                     bling     ok 1

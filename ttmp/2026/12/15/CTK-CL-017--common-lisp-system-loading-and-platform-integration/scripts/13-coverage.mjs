@@ -21,7 +21,10 @@ for (const job of jobs) {
   assert(all.length > 0, job);
   // The six smaller families ran the complete, unsliced input. Only the
   // Unicode jobs restrict source names, with all target names retained.
-  const selected = report.family === 'unicode_demo' ? report.sources : all;
+  const selected = report.sources ?? all;
+  assert.equal(report.destinations ?? report.variants, all.length, job);
+  if (report.family === 'unicode_demo') assert.equal(selected.length, 3, job);
+  else assert.deepEqual([...selected].sort(), all, job);
   for (const source of selected) {
     assert(all.includes(source), source);
     assert(!sources.has(source), 'overlap at ' + source);
@@ -36,6 +39,7 @@ for (const job of jobs) {
   answers += progress;
 }
 assert.deepEqual([...sources].sort(), files);
+assert.equal(jobs.length, 11); // six complete families and five Unicode input groups
 assert.equal(sources.size, 51);
 assert.equal(pairs.size, 459);
 assert.equal(answers, 3672);

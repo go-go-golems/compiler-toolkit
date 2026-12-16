@@ -1,10 +1,10 @@
 import type { GateConfig } from '@go-go-golems/ctk-gate';
 import { ALL, at, NATIVE_TOOLS, NODE } from '#gate/lib.ts';
 
-const scripts = 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/';
-const workspaces = ['apps/common-lisp','packages/toolkit','packages/mid','packages/run','packages/backend'];
-const sqlite = 'sqlite-3.54.1';
-const source = '{thirdParty}/'+sqlite+'/0/sqlite-amalgamation-3540100';
+export const scripts = 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/';
+export const workspaces = ['apps/common-lisp','packages/toolkit','packages/mid','packages/run','packages/backend'];
+export const sqlite = 'sqlite-3.54.1';
+export const source = '{thirdParty}/'+sqlite+'/0/sqlite-amalgamation-3540100';
 export default (g: GateConfig) => {
   g.fetch({ name:sqlite, what:'SQLite sources from the C workload manifest', argv:[...NODE,scripts+'35-sqlite.mjs'] });
   g.suite({
@@ -44,6 +44,14 @@ export default (g: GateConfig) => {
     expect:{ok:at(1)},tiers:ALL,
   });
   g.join('test',{suites:['cl/sqlite'],when:'reached',strength:'required',why:'Exercise SQLite callbacks and saved images'});
+  g.suite({
+    name:'cl/alien-probe',what:'Check SBCL callback ABI, text vectors, cancellation and nested SQLite statements',
+    cwd:'.',argv:['bash','-ec','here="$(pwd)/$2" && cd "$1" && bash "$here/39g-build.sh" -O0 "$3" && sbcl --noinform --no-userinit --no-sysinit --disable-debugger --script "$here/39g-probe.lisp" "$here/39g-alien.lisp"',
+      'cl/alien-probe','{work}',scripts,source],report:'exit',
+    arch:['x64'], jobs:1, minutes:1, timeout:10, workspaces, fetch:[sqlite],
+    inputs:{paths:[scripts+'39g-*'],tools:NATIVE_TOOLS,npm:true},expect:{ok:at(1)},tiers:ALL,
+  });
+  g.join('test',{suites:['cl/alien-probe'],when:'reached',strength:'required',why:'Verify SBCL FFI through the same adapter'});
   const name = 'cl/ffi-probe';
   const what = 'Check typed Node-API calls, scoped handles and synchronous SQLite cancellation';
   g.suite({

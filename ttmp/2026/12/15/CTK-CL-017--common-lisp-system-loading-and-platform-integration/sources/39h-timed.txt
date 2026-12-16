@@ -1,0 +1,27 @@
+.gate.d/67-measure.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-measure.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 67-measure.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-measure.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl17-foreign for ctk-cl-017-platform on tree de0eaf6fdce53c24 (HEAD 26a098d + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree de0eaf6fdce53c24 in 9.7 s
+submitted r8593: timing timing/cl17-foreign: 1 items, expected about 15 min (measured times)
+[1:00] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[2:03] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[3:02] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[4:03] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[5:01] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[6:03] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[7:03] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[8:04] r8593: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[9:00] r8593: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[10:00] r8593: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[11:00] r8593: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[12:03] r8593: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+PASS  timing timing/cl17-foreign (r8593) on tree de0eaf6fdce53c24 after 12:43: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config ee9a0b655c41; this checkout is tree 9950ccc29c153ef7)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j8594: at its start 12 cores of other work (j8288 cl/asdf-ppcre-upstream; j8357 cl/asdf-native-ppcre-files; j8360 cl/asdf-native-ppcre-upstream; j8510 cl/flexi-files-unicode_demo-ucs4_le; j8511 cl/flexi-files-unicode_demo-ucs4_be; j8509 cl/flexi-files-unicode_demo-ucs2_be; j8508 cl/flexi-files-unicode_demo-ucs2_le; j8507 cl/flexi-files-unicode_demo-utf8; j8364 test/apps/js), load 16.04 17.28 16.84
+timed job j8594: at its end 11 cores of other work (j8288 cl/asdf-ppcre-upstream; j8357 cl/asdf-native-ppcre-files; j8360 cl/asdf-native-ppcre-upstream; j8510 cl/flexi-files-unicode_demo-ucs4_le; j8511 cl/flexi-files-unicode_demo-ucs4_be; j8509 cl/flexi-files-unicode_demo-ucs2_be; j8507 cl/flexi-files-unicode_demo-utf8; j8364 test/apps/js), load 16.51 16.89 16.79
+results: /tmp/ctk-cl-017-platform/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.jsonl, cl17-foreign.state.txt
+removed .gate.d/67-measure.local.ts

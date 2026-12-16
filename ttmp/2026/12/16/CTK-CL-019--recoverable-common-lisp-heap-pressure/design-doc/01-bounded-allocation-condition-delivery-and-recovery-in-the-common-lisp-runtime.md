@@ -35,6 +35,8 @@ RelatedFiles:
       Note: Reproducible demand and accounting requests
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts
       Note: Historical negative control only
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts
+      Note: Check each ordinary workload independently before measuring
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/01-probe.mjs
       Note: Trace five charged words and check exact class and parent dispatch
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/02-demand.lisp
@@ -49,6 +51,12 @@ RelatedFiles:
       Note: New assertions for unchanged CL-018 budget and preflight fixtures
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/07-exits.mjs
       Note: Hard-failure and repeated rearming controls
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/runner.py
+      Note: Balanced order and exact fingerprint for each worker
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.py
+      Note: Pin the two source revisions by independently generated digests
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/worker.mjs
+      Note: Use the real Lisp kernels and the direct CONS primitive
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/exercise.mjs
       Note: Shared marks for prepared and physically constrained recovery
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-arm64.txt
@@ -65,6 +73,8 @@ RelatedFiles:
       Note: 288 constrained runtime rows and matching controls on two hardware workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/36-exits-raw.txt
       Note: 128 exit and nested-exhaustion attempts on both workers
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/37-stage-local.txt
+      Note: Verify imports, occupancy and the charged words used for the cost model
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/40-records-local.txt
       Note: Verified comparison of every backend, collection schedule and trigger
 ExternalSources: []
@@ -608,3 +618,13 @@ Read the ratios in this order.
 - `B / A` shows the previous implementation's own response to setting a limit.
 
 Qualify the staging mechanism through a minimal Gate probe before using it. Request distinct Gate items for each version, backend and finite/unlimited choice. The probes execute the exact checksum and counter paths without recording timings. The timed command alone is submitted through `tools/bench/uu.sh` after the fingerprints are verified. Keep caveats such as abnormal worker load, mismatched charge distributions and unstable ratios beside the results. No speed threshold determines correctness.
+
+### Pilot source, private installation and cost model
+
+The [staging probe](../sources/37-stage-local.txt) verified [both manifests](../scripts/08-timing/sources.json) from clean temporary package roots. The [staging code](../scripts/08-timing/sources.py) hashes a sorted inventory of filenames and content digests from the package manifest and source tree. The before and candidate copies each contain 148 files. The baseline is reconstructed by applying a [reviewable reverse patch](../scripts/08-timing/before.patch) to a private copy of the candidate application. A fresh Node process resolves the public package name inside the selected root. The probe also verifies the selected file's real path and the presence or absence of the new field in each revision. No installed app files are modified.
+
+The pilot observed an 8,192-word arena and at most 3,549 live words after collection. An ordinary 256-pair list adds 768 words. Their sum, 4,317, exceeds half the pilot arena. [The allocator's ordinary growth rule](../../../../../../apps/common-lisp/src/world/heap.ts) may double the capacity when a triggered collection leaves more than half of the arena occupied. Use that next 16,384-word capacity from the beginning in all four configurations. Position the finite maximum another ordinary growth step away at 32,768. The worker checks that capacity is unchanged and that each list or direct-primitive repetition charged 768 words for 256 allocations. The arithmetic control should charge zero.
+
+The [worker](../scripts/08-timing/worker.mjs) obtains the call count, actual native invocations, allocations, cumulative charges and collection count immediately around each batch. The [coordinator](../scripts/08-timing/runner.py) runs each variant in a separate process, including pilot calibration. The host case is included only in the VM worker because invoking `CONS` directly has no generated caller. Its reported per-call time includes the API, argument preparation, dispatch, allocation, element access and checksum. It does not isolate the cost of a single reservation comparison in compiled machine code.
+
+Each qualified combination has a SHA-256 fingerprint over the driver and measurement inputs, the shared Lisp fixture, the exact source inventory, the budget policy and the backend. The protocol uses the same instrumented worker in an unclocked Gate probe and in the timed process. The qualified inputs include the worker, the coordinator, the private source preparation, the reverse patch, the measurement wrapper, `tools/uu/timed.sh` and the CPU calibration source. The [initial local checks](../sources/38-fingerprints.txt) ran the isolated staging probe and all eight version, budget and backend combinations.

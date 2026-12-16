@@ -31,3 +31,7 @@ Deliver bounded pressure through the live machine, protect pending exits, preser
 ## 2026-12-16
 
 r9459 and r9473 passed 12 jobs on both workers. Account for 288 constrained recoveries and 128 rearm or hard-failure attempts in the archived record review.
+
+## 2026-12-16
+
+Pin isolated before and candidate app graphs, qualify the staged public imports and register independent ordinary workload fingerprints for uu timing.

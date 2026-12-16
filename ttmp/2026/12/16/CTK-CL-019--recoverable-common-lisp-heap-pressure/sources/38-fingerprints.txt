@@ -1,0 +1,29 @@
+.gate.d/73-compare.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-compare.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/019-storage for ctk-cl-019-storage on tree 08037ce55381a97e (HEAD c07e5ea + changes): 9 demands, 9 items before listing
+  required    cl/storage-stage                    x64
+  required    cl/storage-check-a-vm               x64
+  required    cl/storage-check-a-native           x64
+  required    cl/storage-check-b-vm               x64
+  required    cl/storage-check-b-native           x64
+  required    cl/storage-check-c-vm               x64
+  required    cl/storage-check-c-native           x64
+  required    cl/storage-check-d-vm               x64
+  required    cl/storage-check-d-native           x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/019-storage: 9 items, expected about 3 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/019-storage (r1) on tree 08037ce55381a97e after 0:58: 9 items, 9 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native: part of test's plan
+  (judged by the expectations it was submitted with, config 4880d3902de4; this checkout is tree 628693fa2c4f0cf4)
+pass  cl/storage-stage @x64                laptop    ok 1
+pass  cl/storage-check-a-vm @x64           laptop    ok 1
+pass  cl/storage-check-a-native @x64       laptop    ok 1
+pass  cl/storage-check-b-vm @x64           laptop    ok 1
+pass  cl/storage-check-b-native @x64       laptop    ok 1
+pass  cl/storage-check-c-vm @x64           laptop    ok 1
+pass  cl/storage-check-c-native @x64       laptop    ok 1
+pass  cl/storage-check-d-vm @x64           laptop    ok 1
+pass  cl/storage-check-d-native @x64       laptop    ok 1
+removed .gate.d/73-compare.local.ts

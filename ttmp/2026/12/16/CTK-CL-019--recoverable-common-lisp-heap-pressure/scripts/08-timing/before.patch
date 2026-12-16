@@ -1,0 +1,270 @@
+diff --git a/apps/common-lisp/src/world/conditions.ts b/apps/common-lisp/src/world/conditions.ts
+index a0200d30519dccb5d47a15776c621a280a571ec1..b7c7bf31c813d023e828f1a90203fd32cd38584b 100644
+--- a/apps/common-lisp/src/world/conditions.ts
++++ b/apps/common-lisp/src/world/conditions.ts
+@@ -3,7 +3,7 @@ import type { MethodTable } from './generics.ts';
+ import { ConditionClasses } from './condition-classes.ts';
+ import { stopAt, type Debugger } from './debugger.ts';
+ import type { MacroRuntime } from './expand.ts';
+-import { fault, typeFault, LispFault } from './faults.ts';
++import { fault, typeFault, type LispFault } from './faults.ts';
+ import type { Word } from './heap.ts';
+ import type { Machine } from './machine.ts';
+ import { Output } from './output.ts';
+@@ -20,7 +20,6 @@ export type Prompt = (message: string) => string | undefined;
+ export class Conditions {
+   private readonly world: World;
+   private readonly machine: Machine;
+-  private prepared?: ReturnType<World['retain']>;
+   readonly classes: ConditionClasses;
+   private readonly restarts: Restarts;
+   private readonly handlers: Word;
+@@ -95,20 +94,7 @@ export class Conditions {
+     machine.onFault = problem => this.problem(problem);
+   }
+
+-  /** The final world must already own its classes, including after restore.
+-   * CTK-CL-019 scripts/02-demand measured 44 charged words through the
+-   * longest complete callback, restart and debugger paths on both ISAs. */
+-  prepareStorage() {
+-    const { world, machine } = this;
+-    if (world.heap.describe().maxWords === Number.MAX_SAFE_INTEGER) return;
+-    this.prepared = world.retain(this.classes.allocate(world.cl('STORAGE-CONDITION')));
+-    machine.storage = { words: 44, refusal: new LispFault('heap word limit exceeded', 'STORAGE-CONDITION', {}) };
+-  }
+-
+   close() {
+-    this.prepared?.release();
+-    this.prepared = undefined;
+-    this.machine.storage = undefined;
+     this.machine.onFault = undefined;
+     this.classes.close();
+   }
+@@ -215,8 +201,7 @@ export class Conditions {
+     const { world: w } = this;
+     return w.heap.scope(keep => {
+       const pairs = Object.entries(problem.fields).flatMap(([k, v]) => [w.keyword(k), keep(v)]);
+-      const condition = problem === this.machine.storage?.refusal
+-        ? this.prepared!.get() : keep(this.classes.make(w.cl(problem.type), pairs));
++      const condition = keep(this.classes.make(w.cl(problem.type), pairs));
+       this.signal(condition);
+       return this.enter(condition, problem.message);
+     });
+diff --git a/apps/common-lisp/src/world/heap.ts b/apps/common-lisp/src/world/heap.ts
+index a76e9f196a0f1b1cdc080b849ec8cdc517f674c9..9ecadcb3d3555c95980a8a09f9530101e9b9a278 100644
+--- a/apps/common-lisp/src/world/heap.ts
++++ b/apps/common-lisp/src/world/heap.ts
+@@ -17,10 +17,6 @@ type Kind = Mutable | 'string' | 'bit-vector' | 'octet-vector' | 'integer' | 'ra
+ export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
+ type Metadata = { edges: () => Iterable<Word>; retire?: () => void };
+ type Entry = { offset: number; kind: Kind; length: number };
+-type Reservation = {
+-  limit: number; rearmAt: number; refusal: Error;
+-  phase: 'armed' | 'delivering' | 'eligible';
+-};
+
+ // A live object occupies [handle, ...payload]. Only the suffix beginning at firstStrong is traced.
+ type Layout = { length?: number; firstStrong?: number; raw?: true; immutable?: true };
+@@ -45,7 +41,6 @@ export class Heap extends Documented<HeapStats> {
+   private readonly persistent = new Set<() => Iterable<Word>>();
+   private readonly sources = new Set<() => Iterable<Word>>();
+   private readonly maxWords: number;
+-  private reservation?: Reservation;
+   private readonly stress: boolean;
+   private readonly checking: boolean;
+   private used = 0;
+@@ -73,20 +68,6 @@ export class Heap extends Documented<HeapStats> {
+     };
+   }
+
+-  /** @internal Protect words during one outer drive. Nested calls share its
+-   * allowance. Only the selected transfer reaching its destination permits
+-   * rearming, and its continuation may itself need the same amount of space. */
+-  reserve(words: number, refusal: Error) {
+-    if (this.reservation) throw Error('heap reservation already active');
+-    const limit = this.maxWords - words;
+-    const r: Reservation = { limit, rearmAt: limit - words, refusal, phase: 'armed' };
+-    this.reservation = r;
+-    return {
+-      delivered() { r.phase = 'eligible'; },
+-      release: () => { if (this.reservation === r) this.reservation = undefined; },
+-    };
+-  }
+-
+   /** Host fields with the lifetime of their owning symbol or arena object.
+    * Both callbacks run inside collection and must not allocate Lisp objects. */
+   attach(owner: Word, edges: () => Iterable<Word>, retire?: () => void) {
+@@ -350,22 +331,12 @@ export class Heap extends Documented<HeapStats> {
+   private make(kind: Kind, fields: readonly Word[] | { length: number; initial: Word }): Word {
+     const size = fields.length + 1;
+     const full = this.used + size > this.arena.length;
+-    const r = this.reservation;
+-    if (this.stress || full || (r && r.phase !== 'delivering' && this.used + size > r.limit)) {
++    if (this.stress || full) {
+       // The weak referent must survive construction, even though the resulting field won't mark it.
+       const trace = layouts[kind].firstStrong !== undefined || kind === 'weak';
+       this.compact(trace ? ('initial' in fields ? [fields.initial] : fields) : []);
+     }
+     const end = this.used + size;
+-    if (r) {
+-      if (r.phase === 'eligible' && this.used <= r.rearmAt) r.phase = 'armed';
+-      if (r.phase === 'armed' && end > r.limit) {
+-        // Publish no handle. Open the allowance before the machine sees
+-        // the refusal, so recovery itself cannot recursively signal it.
+-        r.phase = 'delivering';
+-        throw r.refusal;
+-      }
+-    }
+     if (end > this.maxWords) throw Error('heap word limit exceeded');
+     // If less than a live set is free after an allocation-triggered
+     // collection, reserve another arena doubling. This amortizes tracing
+diff --git a/apps/common-lisp/src/world/machine.ts b/apps/common-lisp/src/world/machine.ts
+index b67b31436c31eacaeb68e159b916465ff1172258..a3db1af7895316cf8bed3e978fed774a97862c2d 100644
+--- a/apps/common-lisp/src/world/machine.ts
++++ b/apps/common-lisp/src/world/machine.ts
+@@ -2,7 +2,7 @@ import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
+ import type { Bytecode, Code, Instruction } from './bytecode.ts';
+ import { effect } from './native-abi.ts';
+ import type { Context, CoreProgram } from './core.ts';
+-import type { Heap, Word } from './heap.ts';
++import type { Word } from './heap.ts';
+ import type { Arity } from './primitives.ts';
+ import { eql } from './equality.ts';
+ import { checked, primitives } from './primitives.ts';
+@@ -125,9 +125,6 @@ export class Machine {
+   private floor = 0;
+   private running = false;
+   onFault?: (problem: LispFault) => never;
+-  storage?: { words: number; refusal: LispFault };
+-  private reservation?: ReturnType<Heap['reserve']>;
+-  private recoveryExit?: Transfer;
+   /** Selection is passive. The native identity check can ask whether a
+    * function requires observation without reporting a call to that function. */
+   observeCall?: (fn: Word) => ((args: Word[]) => OnReturn | undefined) | undefined;
+@@ -455,12 +452,6 @@ export class Machine {
+         const record = f.controls.pop()!;
+         f.stack.length = record.depth;
+         if ('destination' in transfer && record === transfer.destination) {
+-          // An unrelated exit in a handler or protected cleanup must not
+-          // close the allowance while the selected packet is still pending.
+-          if (transfer === this.recoveryExit) {
+-            this.recoveryExit = undefined;
+-            this.reservation!.delivered();
+-          }
+           if (record.kind === 'tagbody') {
+             f.controls.push(record);
+             f.pc = record.targets[transfer.index!];
+@@ -682,30 +673,9 @@ export class Machine {
+     }
+   }
+
+-  /** An ordinary fault can exhaust the arena while preparing its condition.
+-   * Hand off to the prepared record once. A failure during that delivery
+-   * unwinds normally, without another attempt at reporting pressure. */
+-  private dispatchFault(cause: unknown): unknown {
+-    const { onFault, storage } = this;
+-    if (!onFault || !(cause instanceof LispFault)) return cause;
+-    if (!storage || cause !== storage.refusal) {
+-      try { return onFault(cause); }
+-      catch (exit) {
+-        if (!storage || exit !== storage.refusal) return exit;
+-      }
+-    }
+-    try { return onFault(storage.refusal); }
+-    catch (exit) {
+-      if (exit instanceof Crossing) this.recoveryExit = exit.transfer;
+-      return exit;
+-    }
+-  }
+-
+   private drive(start: () => Packet | undefined): Packet {
+     const floor = this.frames.length, dynamic = this.dynamic.length;
+     const previous = this.floor, outer = this.running;
+-    if (!outer && this.storage)
+-      this.reservation = this.world.heap.reserve(this.storage.words, this.storage.refusal);
+     const restoreTypes = this.world.types.enter(this);
+     const release = outer ? undefined : this.world.heap.roots(() => this.roots());
+     this.floor = floor;
+@@ -713,7 +683,10 @@ export class Machine {
+     try {
+       let direct: Packet | undefined;
+       try { direct = start(); }
+-      catch (cause) { throw this.dispatchFault(cause); }
++      catch (cause) {
++        if (cause instanceof LispFault && this.onFault) this.onFault(cause);
++        throw cause;
++      }
+       if (direct !== undefined) return direct;
+       for (;;) {
+         const frame = this.frames[this.frames.length - 1];
+@@ -750,7 +723,10 @@ export class Machine {
+           if (result) return result;
+         } catch (cause) {
+           if (this.frames.length === floor) throw cause;
+-          cause = this.dispatchFault(cause);
++          if (cause instanceof LispFault && this.onFault) {
++            try { this.onFault(cause); }
++            catch (result) { cause = result; }
++          }
+           if (cause instanceof Crossing) {
+             this.unwind(cause.transfer);
+             continue;
+@@ -766,12 +742,7 @@ export class Machine {
+       this.dynamic.length = dynamic;
+       this.floor = previous;
+       this.running = outer;
+-      if (!outer) {
+-        this.reservation?.release();
+-        this.reservation = undefined;
+-        this.recoveryExit = undefined;
+-        this.prune();
+-      }
++      if (!outer) this.prune();
+     }
+   }
+ }
+diff --git a/apps/common-lisp/src/world/reader.ts b/apps/common-lisp/src/world/reader.ts
+index 0eadf76e40059573bd803b63c966b1599b2e6491..d323929a958d37beb8ff16be15b3ec16e0e461c0 100644
+--- a/apps/common-lisp/src/world/reader.ts
++++ b/apps/common-lisp/src/world/reader.ts
+@@ -5,7 +5,7 @@ import { isString, text } from './array-text.ts'
+ import { spelling } from './package-macros.ts'
+ import { structureStart } from './structures.ts'
+ import { textCursor } from './text-cursor.ts'
+-import { fault, LispFault } from './faults.ts'
++import { fault } from './faults.ts'
+ import { occurrence as generated } from './syntax.ts'
+ import { parsePathname } from './pathnames.ts'
+ import { unpack } from './list.ts'
+@@ -149,9 +149,7 @@ export class Reader extends Documented {
+   private literal<T>(build: () => T): T {
+     try { return build() }
+     catch (e) {
+-      // A valid literal can exceed the active world's ordinary allocation
+-      // limit. Preserve the typed refusal for the surrounding Lisp call.
+-      if (!(e instanceof Error) || (e instanceof LispFault && e.type === 'STORAGE-CONDITION')) throw e
++      if (!(e instanceof Error)) throw e
+       this.invalid(e.message)
+     }
+   }
+diff --git a/apps/common-lisp/src/world/session.ts b/apps/common-lisp/src/world/session.ts
+index bce63a54764074fecd322fd4085818d764728ec3..7a0fef8a9561dd7f081ad77688046bc8fbe1137d 100644
+--- a/apps/common-lisp/src/world/session.ts
++++ b/apps/common-lisp/src/world/session.ts
+@@ -159,7 +159,7 @@ export class KernelSession extends Documented {
+     }
+   }
+   describe() {
+-    return { ...this.machine.describe(), heap: this.world.heap.describe(), recoveryWords: this.machine.storage?.words ?? 0,
++    return { ...this.machine.describe(), heap: this.world.heap.describe(),
+       streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
+   }
+
+@@ -389,7 +389,6 @@ export class Session extends KernelSession {
+         for (const { unit } of files) this.load(unit);
+         this.initialized = { entry: undefined, library: files.map(({ unit }) => unit.describe()) };
+       }
+-      this.runtime().conditions.prepareStorage();
+     } catch (error) {
+       this.close();
+       throw error;

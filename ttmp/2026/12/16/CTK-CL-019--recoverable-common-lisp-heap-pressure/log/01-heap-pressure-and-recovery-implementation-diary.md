@@ -467,3 +467,63 @@ PY
 rg -n '^### Recovering from a bounded Lisp heap' apps/common-lisp/README.md
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 8 — Prepare an isolated ordinary-allocation comparison
+
+The complete constrained evidence is `f9e8fda`. The coordinator requested a separate quantitative check for the cost of adding a reservation test and enabling the bounded service. This step prepares the timing study. No local timing data were collected.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Reused the CL-015 source kernels. Derived two package digests from `git archive` and a reverse patch touching only the application's five changed source files. Built an isolated package consumer per variant and checked the public import path. Added a driver for ordinary direct CONS calls, a nonallocating loop and a list workload. Registered a staging check and eight independent version, budget and backend checks.
+
+### Why
+
+Toggling the policy in a single session would share runtime state. Two unrelated requests for the two revisions would also expose the comparison to different scheduling and clock conditions. Separate processes in balanced order within one timed request let each variant occupy each position once.
+
+### What worked
+
+The minimal staging probe verified both 148-file source inventories, loaded their public modules, obtained checksum 32,640 in each engine, and observed 256 list allocations versus zero charged objects in the arithmetic loop. The first set of nine local Gate checks passed. The final driver also emits an explicit fingerprint binding every timed variant to its precise scripts, source digest and workload. The qualified worker request is r9501.
+
+### What didn't work
+
+A source lookup printed `rg: tools/gate/src/toolchain.ts: No such file or directory (os error 2)`. The toolchain declarations live in `tools/gate/types.ts` and `tools/gate/agent.ts`. The ordinary workspace tool list and explicit SHA-256 inventory cover the comparison inputs.
+
+### What I learned
+
+Live data from a single current list could already exceed half the pilot capacity, which is relevant to arena doubling. The worker therefore starts with the next ordinary capacity and verifies that it stays fixed. Each budgeted version has a cap one further growth step away.
+
+### What was tricky to build
+
+Use a stable ordering and one common repetition count per backend and workload. The exact original graph is reconstructed only inside a temporary comparison root. Neither runtime imports an alternative implementation from the application.
+
+### What warrants a second pair of eyes
+
+The benchmark includes the cost of `Session.call` and checking the result. The standalone host CONS case is per primitive call, while the loop cases include all 256 inputs per invocation.
+
+### What should be done in the future
+
+Wait for the qualified uu fingerprints, then submit the timed command through `tools/bench/uu.sh`. Compare the observed fingerprints, charged words and actual invocations before interpreting ratios.
+
+### Code review instructions
+
+Review `gate/73-compare.ts` and `scripts/08-timing/runner.py`. Check the four balanced orders and the digest inputs. Run `python3 scripts/08-timing/sources.py` from the ticket only to regenerate the two historical manifests, in a checkout containing the source revisions.
+
+### Technical details
+
+```sh
+sed -n '17,49p' ttmp/2026/12/15/CTK-CL-015*/scripts/47-input.lisp; cat .gate.d/lib.ts |rg -n 'NATIVE_TOOLS|TOOL|git' |head -16; sed -n '1,92p' ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs; rg -n 'patch|\bgit\b' tools/gate/src/{inputs,toolchain}.ts |head -12; rg -n '^.*\$\(' ttmp/2026/12/15/CTK-CL-017*/scripts/39h-runs.py |head
+rg -n 'type Tool\b|interface Toolchain\b|const TOOLS\b|toolchain\(' tools/gate |head -9
+python3 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-sources.py && cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-sources.json && wc -lc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-before.patch
+mkdir -p ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/ && mv ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-sources.py ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.py && mv ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-before.patch ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/before.patch && mv ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-sources.json ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.json
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-stage; npm run -s gate -- unlink 73-compare.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native; npm run -s gate -- unlink 73-compare.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native; npm run -s gate -- unlink 73-compare.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9501
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts:Check each ordinary workload independently before measuring' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/sources.py:Pin the two source revisions by independently generated digests' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/runner.py:Balanced order and exact fingerprint for each worker' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/worker.mjs:Use the real Lisp kernels and the direct CONS primitive' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/37-stage-local.txt:Verify imports, occupancy and the charged words used for the cost model'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Pin isolated before and candidate app graphs, qualify the staged public imports and register independent ordinary workload fingerprints for uu timing.'
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+```

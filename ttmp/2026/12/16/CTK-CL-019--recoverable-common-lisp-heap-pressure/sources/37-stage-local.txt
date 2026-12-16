@@ -1,0 +1,14 @@
+#gate node_modules ready
+#gate cl/storage-stage: python3 -B ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/08-timing/probe.py
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/cbc11b-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:54:36.000Z
+#gate enforced: 578 of the tree's 9709 files (its declared inputs), traced
+STAGE {'revision': '8df03f66d4d36ea97b7f9d08d462e579b155c647', 'files': 148, 'sha256': 'dab64b6d53773b5375205f89e4cf1b002aac1c8a6c89bb0ff902a298a1c07ffa'}
+PILOT {"version":"before","backend":"vm","kernel":"SUM-KERNEL","checksum":32640,"heap":{"objects":1213,"usedWords":3546,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3358,"collections":15,"reclaimedWords":6361,"movedWords":1620},"allocations":0}
+PILOT {"version":"before","backend":"vm","kernel":"LIST-KERNEL","checksum":32640,"heap":{"objects":1213,"usedWords":3546,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3614,"collections":16,"reclaimedWords":7129,"movedWords":1620},"allocations":256}
+PILOT {"version":"before","backend":"native","kernel":"SUM-KERNEL","checksum":32640,"heap":{"objects":1214,"usedWords":3549,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3359,"collections":15,"reclaimedWords":6361,"movedWords":1617},"allocations":0}
+PILOT {"version":"before","backend":"native","kernel":"LIST-KERNEL","checksum":32640,"heap":{"objects":1214,"usedWords":3549,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3615,"collections":16,"reclaimedWords":7129,"movedWords":1617},"allocations":256}
+STAGE {'revision': 'c07e5eaf73ecce197336d496fb71d465e4243ff8', 'files': 148, 'sha256': 'e18746995d62d21571735234861e3d51bce3e83b8ee6db43422d70e6bb3ca90b'}
+PILOT {"version":"candidate","backend":"vm","kernel":"SUM-KERNEL","checksum":32640,"heap":{"objects":1214,"usedWords":3548,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3359,"collections":15,"reclaimedWords":6361,"movedWords":1619},"allocations":0}
+PILOT {"version":"candidate","backend":"vm","kernel":"LIST-KERNEL","checksum":32640,"heap":{"objects":1214,"usedWords":3548,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3615,"collections":16,"reclaimedWords":7129,"movedWords":1619},"allocations":256}
+PILOT {"version":"candidate","backend":"native","kernel":"SUM-KERNEL","checksum":32640,"heap":{"objects":1214,"usedWords":3549,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3359,"collections":15,"reclaimedWords":6361,"movedWords":1617},"allocations":0}
+PILOT {"version":"candidate","backend":"native","kernel":"LIST-KERNEL","checksum":32640,"heap":{"objects":1214,"usedWords":3549,"capacityWords":8192,"maxWords":9007199254740991,"allocations":3615,"collections":16,"reclaimedWords":7129,"movedWords":1617},"allocations":256}

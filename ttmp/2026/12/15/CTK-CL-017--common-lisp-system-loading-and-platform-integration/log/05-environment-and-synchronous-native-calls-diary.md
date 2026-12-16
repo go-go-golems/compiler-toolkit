@@ -958,3 +958,56 @@ Read `39g-probe.lisp` first. Follow the call through `visit-rows`, `bench_exec` 
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/alien-probe; npm run -s gate -- unlink 67-foreign.local.ts
 ```
+
+## Step 18 — Exercise shared Lisp queries and nested transaction cancellation in three engines
+
+Commit `d56c8e1` established a working SBCL path. Gate r8520 then executed the CTK checked-bytecode VM, CTK native code and SBCL workers on uu with ordinary collection and the clocks disabled.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added the balanced worker driver `39h-runs.py`, `39h-workload.lisp`, two runtime front ends, the uu timing entry point and `gate/67-measure.ts`. Every process creates a private in-memory database. Each worker compiles its own SQLite 3.54.1 shared object at `-O2` with the same C connection logic. Both use `apps/common-lisp/src/foreign/sqlite.lisp` as their Lisp API.
+
+### Why
+
+The shortest program exercises open, execute, one callback and close. The transaction program isolates the much larger cost of visiting many rows including the nested query and exercises both commit and rollback. The first scenario alone could hide a per-row or retention regression.
+
+### What worked
+
+All three workers passed. Each transaction iteration observed 258 rows including one nested aggregate, one commit and one cancelled statement followed by rollback. The remaining IDs sum to 32,640. NULL and empty text remain distinct. The other 254 values occupy 1,016 scalar positions and 2,286 UTF-8 bytes. The selected CTK backend reported native invocations when requested. Accessed through the worker audit, the handle and callback counters returned to zero.
+
+### What didn't work
+
+`git diff --cached --check` on the preceding probe found `sources/39g-pointer-value-error.txt:8: new blank line at EOF.` I removed the extra blank line and re-ran the staged diff check before `d56c8e1`. No worker failed r8520.
+
+### What I learned
+
+The callback stopping `sqlite3_exec` suppresses the pending COMMIT without ending the transaction. The nested aggregate sees 257 rows summing to 32,896 before the rollback. The next scan sees 256 rows, proving restoration independently of the SQL return code.
+
+### What was tricky to build
+
+The audit calls a registered observer from Lisp while other calls are still live. CTK subtracts the observer itself from the active host-call count. SBCL binds one visitor per execute and checks the dynamic binding becomes unbound again. The separate forced-collection tests in `38-sqlite.mjs` exercise root preservation under movement.
+
+### What warrants a second pair of eyes
+
+Compare the measured boundaries. The process-to-bound phase includes C compilation. The later Lisp load starts after binding and precedes the first call. The per-request wall clock includes the pipe exchange while the worker CPU counter covers the Lisp call. A repeated batch crosses the pipe once.
+
+### What should be done in the future
+
+Run one balanced rotation per engine position through `tools/bench/uu.sh`, retain the raw records and inspect run-state interference.
+
+### Code review instructions
+
+Begin with `39h-workload.lisp`, check `cases` in `39h-runs.py`, then trace the audit protocol through both workers. Gate evidence lives in `39h-hosts.txt` and `39h-verdict.txt`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-measure.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/ffi-vm,cl/ffi-native,cl/ffi-sbcl; npm run -s gate -- unlink 67-measure.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8520
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8520
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8520 cl/ffi-vm@x64 --tail 14 |cut -c1-165
+```

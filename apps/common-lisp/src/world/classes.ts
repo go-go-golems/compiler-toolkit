@@ -1,5 +1,5 @@
 import { text } from './array-text.ts';
-import { checkSlot, classForm, decodeDefinition, slotNames, suppliedValue } from './class-forms.ts';
+import { checkSlot, classForm, decodeDefinition, slotNames, suppliedValue, type Effective } from './class-forms.ts';
 import { added, Layouts, type Layout } from './class-layouts.ts';
 import type { ConditionClasses } from './condition-classes.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -107,20 +107,26 @@ export class Classes {
       return w.structures.access(shape, w.heap.integer(BigInt(ordinal)), obj, value);
     }
     if (op === 'SETF' || op === 'SLOT-MAKUNBOUND') {
-      if (layout) {
-        if (value !== undefined && slot!.types.length) {
-          // SATISFIES may run Lisp, including CHANGE-CLASS or a lazy migration.
-          // Only an unchanged layout can authorize a store by this offset.
-          checkSlot(w, slot!, value);
-          if (this.require(obj) !== layout) return this.access(op, obj, key, value);
-        }
-        layouts.write(obj, slot!, value);
-      } else conditions.write(obj, key, value, condition);
+      if (layout) this.assign(obj, slot!, value);
+      else conditions.write(obj, key, value, condition);
       return value ?? obj;
     }
     const found = layout ? layouts.read(obj, slot!) : conditions.read(obj, key, condition);
     if (op === 'SLOT-BOUNDP') return found === undefined ? w.nil : w.t;
     return found ?? methods.call(w.cl('SLOT-UNBOUND'), [w.types.classOf(obj), obj, key])[0] ?? w.nil;
+  }
+
+  private assign(obj: Word, slot: Effective, value?: Word) {
+    if (value !== undefined && slot.types.length) {
+      // SATISFIES may run Lisp, including CHANGE-CLASS or a lazy migration.
+      // Only an unchanged slot can authorize a store by this offset.
+      checkSlot(this.w, slot, value);
+      if (this.require(obj).slots.get(slot.name) !== slot) {
+        this.access('SETF', obj, slot.name, value);
+        return;
+      }
+    }
+    this.layouts.write(obj, slot, value);
   }
 
   private installProtocol() {
@@ -215,16 +221,21 @@ export class Classes {
       // Retain the original name and initarg plan across callbacks. Resolve
       // the current location and constraints at each individual assignment.
       keep(layout.owner);
+      let current = layout;
       for (const slot of layout.slots.values()) {
         const value = suppliedValue(slot, supplied);
-        if (value !== undefined) this.access('SETF', obj, slot.name, value);
+        if (value === undefined) continue;
+        if (current === layout) this.assign(obj, slot, value);
+        else this.access('SETF', obj, slot.name, value);
+        if (current !== layout || slot.types.length) current = this.require(obj);
       }
-      for (const key of layout.slots.keys()) {
-        if (selected && !selected.has(key)) continue;
-        const slot = this.require(obj).slots.get(key);
+      for (const original of layout.slots.values()) {
+        if (selected && !selected.has(original.name)) continue;
+        const slot = current === layout ? original : current.slots.get(original.name);
         if (slot?.init === undefined || layouts.read(obj, slot) !== undefined) continue;
         const value = keep(machine.call(slot.init, [])[0] ?? w.nil);
-        this.access('SETF', obj, key, value);
+        this.access('SETF', obj, original.name, value);
+        current = this.require(obj);
       }
       return obj;
     });

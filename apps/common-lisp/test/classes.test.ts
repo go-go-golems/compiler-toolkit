@@ -381,3 +381,21 @@ test('after a callback the current slot determines allocation and validation', t
     ':UNTOUCHED', 'NIL', '99', '99');
   heap.verify();
 });
+
+test('class change during a writer forwards a removed name to SLOT-MISSING once', t => {
+  const { check, run, heap } = fixture(t, true);
+  run(`(defvar *target* nil) (defvar *observed* nil)
+       (defclass revised () (neighbor))
+       (defmethod slot-missing (class (x revised) name op &optional value)
+         (push (list (eq x *target*) name op value) *observed*))
+       (defun redirect (v)
+         (change-class *target* 'revised)
+         (consp v))
+       (defclass previous () ((item :type (satisfies redirect) :accessor payload) neighbor))
+       (setq *target* (allocate-instance (find-class 'previous)))
+       (setf (slot-value *target* 'neighbor) :original)`);
+  check(`(values (setf (payload *target*) (list 1 2)) (slot-value *target* 'neighbor)
+                 *observed* (slot-exists-p *target* 'item))`,
+    '(1 2)', ':ORIGINAL', '((T ITEM SETF (1 2)))', 'NIL');
+  heap.verify();
+});

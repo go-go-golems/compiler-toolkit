@@ -308,3 +308,59 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-represe
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/ret4-classes,cl/reentrant-slots,typecheck/apps/common-lisp; npm run -s gate -- unlink 55-reentrant-slots.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-integrated; npm run -s gate -- unlink 92-slots-timing.local.ts
 ```
+
+## Step 6 — Separate the checked assignment from the name lookup and measure both
+
+I merged `a93ed8b` in `f58fd34`, composed the prior campaign in `411aea9` and compared three correct implementations of standard slot assignment. Each trial used the same existing source and sample ordinals.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I timed `85dff0b` as `integrated` on CPU 15 of uu (`r7532`), then a variant refreshing the plan only after calls (`r7534`, `reuse`). I extracted the store of a known effective field into `Classes.assign`. That step has the same validation logic for direct writers and construction. The caller can reuse an effective field until a callback invalidates it. I ran that variant twice (`r7536` and `r7538`). Each request retained 248 observations. I also added a holdout changing the class in an accessor's predicate. A missing slot handler receives its original name, value and operation once, and the adjacent value remains intact.
+
+### Why
+
+Looking up a field on every pass of a loop repeated an operation in a region where no Lisp could run. Resolving the already selected supplied field again cost another lookup. The acquisition and validation steps have different inputs. The unsafe alternative would skip validation when those inputs were already available.
+
+### What worked
+
+The local Gate cases and type check passed for all three variants and again on the holdout tree `d80123a09c2fd759`. Eight-slot construction medians relative to the original ticket baseline were 1.14, 1.09, 1.01 and 1.00. Four slots gave 1.12, 1.13, 1.02 and 1.05. I retained the last variant. `20-compare.mjs` confirmed identical workload signatures, case counts, checksums and pair keys. On the selected implementation, eight-slot condition reads measured 0.70 and 0.69, writes 0.69 and 0.67, construction 0.70 and 0.69. Revision measured 1.07 and 1.02. The two repeated requests use one baseline, so these are descriptive ratios.
+
+### What didn't work
+
+The first optimization alone gave mixed results. The `reuse` form made four-slot construction slightly slower in the recorded medians. An earlier `git diff --cached --check` on the prior evidence stopped with `40-compose-probe.txt:7: new blank line at EOF.` I removed the final blank line and reran the commit. A diagnostic `ls .gate.d/*local*` returned `zsh:1: no matches found: .gate.d/*local*` when no links existed. I switched to `find .gate.d -type l`. In an earlier listing `ls -t /home/manuel/.cache/ctk-gate/gated/local-jobs | head -6` reported `ls: write error: Broken pipe` after the six requested names.
+
+### What I learned
+
+The gain comes from carrying a known effective slot to the single checked store while it remains valid. A change of class can remove that slot altogether. Reentering the name-based protocol in the changed case preserves SLOT-MISSING as well as the new constraints.
+
+### What was tricky to build
+
+A predicate may cause redefinition without touching the instance. Querying `require` after it returns forces a pending migration before comparing effective field identities. A cached descriptor alone would have missed that case.
+
+### What warrants a second pair of eyes
+
+Look at the supplied-argument loop in `Classes.shared`. The only path that carries a field across iterations without an intervening layout check has an unchanged layout and an untyped field. It runs no Lisp. See the final test in `test/classes.test.ts` for the deleted name.
+
+### What should be done in the future
+
+Run the normal checkpoint on the selected compiler and the combined replay on both hosts. Publish the implementation guide and detailed retrospective.
+
+### Code review instructions
+
+From `85dff0b`, `scripts/33-reuse.patch` records the discarded variant. The selected variant is the source change and also appears as a zero-context diff in `scripts/33-assign.patch`. Use `git apply --unidiff-zero` for the latter in a disposable checkout of the base. Each timing label has its own JSONL, CPU state and paired CSV under `sources/`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/ret4-classes,cl/reentrant-slots,typecheck/apps/common-lisp; npm run -s gate -- unlink 55-reentrant-slots.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-reuse; npm run -s gate -- unlink 92-slots-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/ret4-classes,cl/reentrant-slots,typecheck/apps/common-lisp; npm run -s gate -- unlink 55-reentrant-slots.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-assign; npm run -s gate -- unlink 92-slots-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-assign-repeat; npm run -s gate -- unlink 92-slots-timing.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/ret4-classes,cl/reentrant-slots,typecheck/apps/common-lisp; npm run -s gate -- unlink 55-reentrant-slots.local.ts
+for label in integrated reuse assign assign-repeat; do node ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/20-compare.mjs "$label" > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-pairs-"$label".csv; done
+```

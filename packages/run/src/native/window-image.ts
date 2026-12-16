@@ -72,6 +72,12 @@ function verifyWindow({ module: m, ir }: MidProgram, words: readonly number[]): 
 type Load = (path: string, words: Uint32Array) => Omit<NativeWindow, 'bytes'>;
 let loader: Load | undefined;
 
+// The loader's lexical scope also holds the cloned Mid program and assembly
+// for stage callbacks. A published method must keep only its N-API receiver.
+function loaded(handle: ReturnType<Load>, bytes: number): NativeWindow {
+  return { bytes, invoke: (i, frame) => handle.invoke(i, frame), close: () => handle.close() };
+}
+
 /** Internal lifetime boundary. The opener is valid only during use. Each
  * opened handle owns a reference to the code, independent of its disk file. */
 export function withWindowImage<T>(program: MidProgram, words: readonly number[], use: (open: () => NativeWindow) => T): T {
@@ -104,7 +110,7 @@ export function withWindowImage<T>(program: MidProgram, words: readonly number[]
         // The instrument observes the phase, never the private loader handle.
         // If its after-hook throws, nobody else can release this new reference.
         tk.stage('window.open', () => { handle = load(path, counts); });
-        return { bytes, invoke: (i, frame) => handle.invoke(i, frame), close: () => handle.close() };
+        return loaded(handle, bytes);
       } catch (cause) {
         handle?.close();
         throw cause;

@@ -4,6 +4,9 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import { compiler, decode } from '@go-go-golems/ctk-scheme';
 import { keepCollectorsCalled, mid, profileMid, readProfile, ROOT_SLOT_BYTES, verifyMid } from '@go-go-golems/ctk-mid';
 import { instantiateWeb } from '@go-go-golems/ctk-run/web';
+import { PAGE } from '@go-go-golems/ctk-run';
+import { nativeInstance } from '@go-go-golems/ctk-run/instance';
+import { traversal, cycle, merge, shared } from './12-programs.mjs';
 import { rootStack } from '../../../../../../apps/scheme/src/heap.ts';
 
 const heap = { stress: true, heapBytes: 4096, rootBytes: 1024 }; // heap.test.ts bounded stress space and root area
@@ -73,7 +76,7 @@ function observe(app) {
   const counters = limit + 2 * heap.heapBytes;
   const peak = 0, atReturn = 4, moved = 8, bytes = 12;
   // Account for all three 32-bit observations before profileMid reserves pages.
-  const pages = Math.ceil((counters + bytes) / 65536);
+  const pages = Math.ceil((counters + bytes) / PAGE);
   module.mems[0].limits = { min: pages, max: pages };
   ir.apply(tk.pass('scheme-observe').doc({ summary: 'Record peak and final frame depth and changed roots.' }).each(v => {
     function record(slot, value) {
@@ -136,6 +139,21 @@ function count(app, ops, profile) {
   return { emitted, executed, edges, sites };
 }
 
+function onNative(app, trace) {
+  const vm = nativeInstance(app.program);
+  try {
+    const [raw] = vm.invoke('main', [], { params: [], results: ['i64'] });
+    // A non-scalar result in this corpus always uses memory. The configured
+    // bounded heap fits in the original minimum of a single Wasm page.
+    const result = decode(raw, raw & 3n ? vm.snapshot(0, PAGE) : undefined);
+    const [collections] = vm.invoke('__collections', [], { params: [], results: ['i32'] });
+    if (!trace) return { result, collections };
+    const { layout, counters, bytes } = trace;
+    const observations = trace.read(vm.snapshot(counters, bytes), vm.snapshot(layout.base, layout.bytes));
+    return { result, collections, ...observations };
+  } finally { vm.close(); }
+}
+
 function compile(item, route) {
   const app = compiler(item.source, { file: item.name + '.scm', heap }).get(route);
   const ops = annotate(app);
@@ -146,35 +164,62 @@ function compile(item, route) {
   const control = instantiateWeb(app.wasm()).exports;
   const result = decode(control.main(), new DataView(control.memory.buffer));
   assert.deepEqual(result, item.expected, item.name + ' before instrumentation');
+  const collections = control.__collections();
+  const limits = app.program.module.mems[0].limits;
+  assert.equal(limits.min, limits.max);
+  assert.equal(limits.min, 1);
+  assert.deepEqual(onNative(app), { result, collections }, item.name + ' native without instrumentation');
   const trace = observe(app);
   const web = instantiateWeb(app.wasm()).exports;
   const value = decode(web.main(), new DataView(web.memory.buffer));
   assert.deepEqual(value, result);
-  const collections = web.__collections();
-  assert.equal(collections, control.__collections());
+  assert.equal(web.__collections(), collections);
   const snapshot = (offset, size) => new DataView(web.memory.buffer, offset, size);
   const { layout, counters, bytes } = trace;
   const { peak, moved, profile } = trace.read(snapshot(counters, bytes), snapshot(layout.base, layout.bytes));
   assert.equal(profile.functions.find(f => f.name === 'collect')?.calls ?? 0, collections);
   const { sites, ...counts } = count(app, ops, profile);
+  const native = onNative(app, trace);
+  assert.deepEqual({ ...native, profile: undefined }, { result, collections, peak, moved, profile: undefined });
+  const actual = count(app, ops, native.profile);
+  assert.deepEqual(actual, { sites, ...counts }, item.name + ' native and WebAssembly root sites');
   const summary = { name: item.name, route, value, collections, moved, peak, ...counts };
   console.log(JSON.stringify(summary));
   if (item.trace) console.log(JSON.stringify({ name: item.name, route, sites }));
+  if (item === merge) {
+    // choose executes twice through an escaping closure. Only the true path
+    // executes touch. Its root reaches the same car instruction either way.
+    const branch = sites.filter(s => s.function === 'choose' && s.callee !== 'collect');
+    for (const op of ['save', 'reload']) {
+      const visited = branch.filter(s => s.kind === op);
+      assert(visited.length > 0 && visited.every(s => s.times === 1));
+    }
+  }
   assert(peak >= ROOT_SLOT_BYTES && peak <= heap.rootBytes);
   assert(moved > 0, item.name + ' must change the address of a live root');
   return summary;
 }
 
-import { traversal, cycle, merge, shared } from './12-programs.mjs';
-
-for (const route of ['direct', 'checked']) {
-  staleControl(route);
-  compile(merge, route);
-  compile(cycle, route);
-  for (const kind of ['self', 'known', 'indirect', 'recurse']) {
-    for (const n of [2, kind === 'recurse' ? 8 : heap.rootBytes / ROOT_SLOT_BYTES + 1]) {
-      compile(traversal(kind,n), route);
-    }
-  }
-  compile(shared, route);
+const route = process.argv[2];
+assert(['direct', 'checked'].includes(route));
+console.log(JSON.stringify({ route, arch: process.arch, node: process.version, heap,
+  plan: mid.standard.name, control: 'without instrumentation', engines: ['native', 'WebAssembly'] }));
+staleControl(route);
+compile(merge, route);
+compile(cycle, route);
+for (const kind of ['self', 'known', 'indirect', 'recurse']) {
+  // Two steps exercise both directions in the mutual case. Then exceed the
+  // capacity of the entire stack even if each step leaks a single root.
+  // For the positive control use the last safe depth predicted by the two
+  // calibration runs in 12-select-job.txt (56 fixed bytes plus 32 per call).
+  const deep = kind === 'recurse' ? Math.floor((heap.rootBytes - 56) / 32) : heap.rootBytes / ROOT_SLOT_BYTES + 1;
+  const [shallow, high] = [2, deep].map(n => {
+    const outcome = compile(traversal(kind,n), route);
+    assert.equal(outcome.edges[kind], n, kind + ' transfer did not survive optimization');
+    assert(outcome.collections >= n + 1);
+    return outcome;
+  });
+  if (kind === 'recurse') assert(high.peak > shallow.peak, 'ordinary recursion should retain suspended callers');
+  else assert.equal(high.peak, shallow.peak, kind + ' should release its current frame before transfer');
 }
+compile(shared, route);

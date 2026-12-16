@@ -206,3 +206,58 @@ Start with `apps/scheme/test/publication.test.ts`. The setup shares one compiler
 git merge --no-edit 8415440
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/67-scheme-snapshot.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/scheme-snapshot,typecheck/apps/scheme
 ```
+
+## Step 4 — Compare the same optimized programs with and without instrumentation on both engines
+
+With the archive and snapshot checks in `11b14ae`, I expanded the selection study into two independent route suites for the two native hosts. A single source case is now compiled into Mid once per route. The runner captures the uninstrumented result before inserting the ticket-only observation pass. The evidence for this step is the submission and launcher configuration. The outcome is recorded separately after the request completes.
+
+### Prompt Context
+
+See Step 1 for the user request. The remaining comparison must verify the real native paths under the same GC stress and input distribution used on WebAssembly.
+
+### What I did
+
+- Added `onNative` to `scripts/11-scheme-publication.mjs` and compared the source result, collection count, peak depth, moved slot count and per-site traffic.
+- Required actual control flow to exhibit the intended number of transitions. Added pressure at the measured ordinary recursion limit and branch-specific slot assertions.
+- Split `gate/66-scheme.ts` by compiler route. Wrote `scripts/13-root-summary.py` to group existing JSON observations and the methodology in `sources/15-scheme-publication.md`.
+- Submitted `r7971` to Gate on tree `04235c672602ec1f` and kept the waiting client in tmux.
+
+### Why
+
+Separating the route jobs keeps the per-host work parallelizable. The same source meaning and the root observer must survive native code generation. A test that only executed WebAssembly could overlook errors in native tail transfer, stack storage or memory loads.
+
+### What worked
+
+The local archive probe `python3 <ticket>/scripts/13-root-summary.py <ticket>/sources/12-select-job.txt` grouped the two compiler routes into matching rows for the selection run. Docmgr accepted the five dedicated file relations and `docmgr doctor --ticket CTK-CL-RET5 --stale-after 30` passed. Gate accepted seven items, including four route and architecture combinations.
+
+### What didn't work
+
+No submission failed. At 87 seconds `explain r7971` reported every job queued at rank 1 because existing jobs held the required cores on uu and bling. I kept the original request.
+
+### What I learned
+
+The native snapshot can read a short 12-byte observation region independently of the full profiling buffer. A page prefix is necessary for this decoder's heap objects, while profile data carries its own relative layout.
+
+### What was tricky to build
+
+The checked and direct routes run their own prepared program. Comparing per-site observations between native and WebAssembly within each route avoids requiring identical optimized shapes between the routes.
+
+### What warrants a second pair of eyes
+
+Review the counter layout and the lack of production switches. Only the study modifies the program's minimum pages and adds instrumentation. The workspace test uses an uninstrumented module.
+
+### What should be done in the future
+
+Inspect the host verdicts and raw job logs. The coordinator owns the integrated checkpoint, including tests outside these educational suites.
+
+### Code review instructions
+
+See `sources/15-scheme-publication.md` for the methodology and reproduction commands.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites cl/scheme-roots-direct,cl/scheme-roots-checked,cl/scheme-snapshot,typecheck/apps/scheme
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r7971
+python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/13-root-summary.py ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/12-select-job.txt
+```

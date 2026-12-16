@@ -1,0 +1,44 @@
+#gate node_modules ready
+#gate cl/ffi: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/foreign.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/foreign.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/7b0b4a-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:45:06.906Z
+#gate enforced: 531 of the tree's 9011 files (its declared inputs), traced
+✔ foreign declaration inspection is passive, documented and independent of compilation (27.076669ms)
+✖ all fixed-width signed and unsigned boundaries are checked in the generated C wrapper (18723.113825ms)
+✔ C callbacks operate on bounded copies and leased resources in vm (7376.526236ms)
+✔ C callbacks operate on bounded copies and leased resources in native (11686.612078ms)
+✔ an image rejects a different ABI even when the Lisp name and arity match (2068.138666ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 47770.89071
+
+✖ failing tests:
+
+test at apps/common-lisp/test/foreign.test.ts:87:1
+✖ all fixed-width signed and unsigned boundaries are checked in the generated C wrapper (18723.113825ms)
+  AssertionError [ERR_ASSERTION]: #(256)
+  + actual - expected
+
+    [
+  +   'T'
+  -   'NIL'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7b0b4a-j3/enforce/apps/common-lisp/test/foreign.test.ts:114:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'T' ],
+    expected: [ 'NIL' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

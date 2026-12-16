@@ -1,0 +1,49 @@
+#gate node_modules ready
+#gate cl/platform: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/7b0b4a-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:45:06.905Z
+#gate enforced: 531 of the tree's 9011 files (its declared inputs), traced
+✔ host facts are explicit per session and passive inspection cannot resolve a module (7792.264164ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (4267.97714ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (496.420221ms)
+✖ the clock and scheduler share exact microsecond units without sampling on inspection (4251.796213ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (5501.413624ms)
+✔ APROPOS searches accessible identities and writes binding information to dynamic standard output (5641.63261ms)
+✔ ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations (7068.688416ms)
+✔ INSPECT navigates and updates a live object through the query stream and regular SETF functions (5045.223467ms)
+✔ a host callback retains a pending multiple-value exit until the suspended call resumes (3770.729713ms)
+✔ opaque resources are scoped by the releasing host, including collection and teardown (2405.462175ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 9
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 51116.78202
+
+✖ failing tests:
+
+test at apps/common-lisp/test/platform.test.ts:88:1
+✖ the clock and scheduler share exact microsecond units without sampling on inspection (4251.796213ms)
+  AssertionError [ERR_ASSERTION]: (sleep -1)
+  + actual - expected
+
+    [
+  +   'T'
+  -   'NIL'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/7b0b4a-j2/enforce/apps/common-lisp/test/platform.test.ts:115:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'T' ],
+    expected: [ 'NIL' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

@@ -1,10 +1,11 @@
 import { Documented } from '@go-go-golems/compiler-toolkit';
-import { arrayInfo, rowMajorRef } from '../world/arrays.ts';
+import { arrayInfo, checkElement, rowMajorRef } from '../world/arrays.ts';
 import { isString, text } from '../world/array-text.ts';
 import { integerValue } from '../world/bounds.ts';
 import { fault, typeFault } from '../world/faults.ts';
 import type { Word } from '../world/heap.ts';
 import type { HostCall } from '../world/host-call.ts';
+import { list } from '../world/list.ts';
 import type { Session } from '../world/session.ts';
 import type { World } from '../world/world.ts';
 import { Callback, display, Handle, type Layout, type Signature } from './signature.ts';
@@ -14,12 +15,13 @@ type Owner = (value: unknown) => void;
 
 function octets(w: World, word: Word) {
   const h = w.heap, info = arrayInfo(h, word);
-  if (info?.dimensions.length !== 1 || isString(h, word)) typeFault(w, word, 'VECTOR', 'expected an octet vector');
+  if (info?.dimensions.length !== 1) typeFault(w, word, 'VECTOR', 'expected an octet vector');
+  if (isString(h, word)) typeFault(w, word, list(h, [w.cl('NOT'), w.cl('STRING')]), 'expected an octet vector');
   const bytes = new Uint8Array(info.fillPointer ?? info.totalSize);
   for (let i = 0; i < bytes.length; i++) {
-    const item = rowMajorRef(h, word, i), n = integerValue(w, item);
-    if (n < 0n || n > 255n) typeFault(w, item, 'UNSIGNED-BYTE', 'expected an octet');
-    bytes[i] = Number(n);
+    const item = rowMajorRef(h, word, i);
+    checkElement(w, 'OCTET', item);
+    bytes[i] = Number(h.integerValue(item));
   }
   return bytes;
 }

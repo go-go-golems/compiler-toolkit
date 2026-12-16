@@ -1,0 +1,5 @@
+PASS after 24.2 min  timing timing/clperf07-boundary on a6584299caf1e3c2 (r11047)
+  1 items run
+  (judged by the expectations it was submitted with, config ca22818e2d55; this checkout is tree 2d1a0c27b2daaaf2)
+  from HEAD 60420fe (+changes) on ctk/common-lisp-performance-roadmap, worktree /home/manuel/code/wesen/go-go-golems/compiler-toolkit
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

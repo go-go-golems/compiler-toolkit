@@ -384,3 +384,80 @@ python3 -B scripts/41-read.py r10999 r11007 r11018 | cmp - sources/41-comparison
 python3 -B scripts/41-read.py r11021 r11021 | cmp - sources/41-repeat.tsv
 echo verified
 ```
+
+## Step 6: Separate the cost of an allocation from reconstructing its callers
+
+I integrated the controlled boundary experiment and two service studies. The results separate work that recurs on a nonallocating call from work that occurs only at an actual collection. I also repeated all six permutations of the old release, heap intervention and integrated release.
+
+The first six permutations supported a build-time improvement. The second rotation independently showed a gain on every build, and the restored VM again used more peak memory. A change to the GC alone cannot explain the performance of the complete application.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Preserved deployment and pressure evidence at `76b2c0a`. The controlled profile started in `60420fe`. The shared worker checker now accepts a study definition without requiring another benchmark parser.
+- Integrated the service protocol at `dbf24a3` and the scanner/capacity comparison at `1d5d678`. The experiments have their own diary entries in this ticket.
+- Replayed nine timing receipts with checksums. Rebuilt the service and heap tables and compared each against the committed worker-derived table.
+- Recorded Git tree and blob IDs in `sources/15-inputs.tsv` for the deployed, measured and replay inputs.
+
+### Why
+
+A batch that calls CONS includes suspension, a host operation, argument/result transfer, and resumption. An adjacent nonallocating primitive allows the suspending path to run with zero Lisp collections.
+
+### What worked
+
+`r11047` shows 5.739 µs for the constant stack leaf at depth 16 and 84.865 µs for CAR of a constant list. Neither allocates a Lisp object. Replacing the second read with CONS costs a paired median 6.264 µs, with one reversal. In `r11056`, all six builds saved time and peak memory, with paired medians of 3.861 s and 30.922 MiB. A restored VM gained 4.617 MiB of peak memory and spent an extra 107.374 ms reaching its first answer at the paired median.
+
+`r11054` marked exactly 11 of each 1,000 reports on our engines. `r11064` independently measured the actual compaction intervals. Doubling the initial arena reduced the count to three while increasing the median maximum. The result depends on the produced image. Both hosts passed the underlying service checks.
+
+### What didn't work
+
+The first standalone `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r11047` lookup encountered the automatic approval review timeout described in Step 5. The combined status capture succeeded. No timing job was resubmitted. `head -110 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-worker.mjs` reported `No such file or directory`. The correct file is `52-ctk.mjs`. Piping concatenated files to head emitted `cat: write error: Broken pipe` when the reader closed. The scripts and records were unaffected.
+
+### What I learned
+
+The first read dominates the recursive slowdown at depth 16 even with no allocation. A lower p99 can follow from a change in rank alone. It is useful to study collections as a source of request latency separately from recurring call cost.
+
+### What was tricky to build
+
+The two service campaigns have independent image and CPU assignments. Only paired rows within one campaign support a controlled comparison. Measured revision labels with a plus sign require the Gate tree and configuration as well as a Git commit.
+
+### What warrants a second pair of eyes
+
+Check that each of the four profiles enters the same geometric depth. Audit the ledger of grouped workers for late GC and closure effects. Review `sources/52-events.tsv` for first-slide costs before interpreting the scanner comparison.
+
+### What should be done in the future
+
+Compare pre-service collection against automatic scheduling, charge that amount to setup, and finish the registry and real-system verdicts. Track the collector design separately in CTK-CL-GC-01.
+
+### Code review instructions
+
+Start with `scripts/24-boundary.py` and `scripts/25-summary.py`. The shared validation is in PERF-04 `scripts/08-summary.py`. Check indices and measures in `scripts/51-summary.py` and `scripts/52-summary.py`. Check the archive IDs in `scripts/15-manifest.py`.
+
+### Technical details
+
+The minimal Git probes `git ls-tree -rz e544e74 -- apps/common-lisp/src/world/heap.ts` and `git cat-file --batch` identified blob `82ab79c1383fc40df108371fa107343b7f115681` with 29,436 bytes.
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/25-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-boundary.jsonl > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-boundary.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-revisions.py audit ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-revisions-repeat.jsonl > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-revisions-repeat.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/13-audit.py > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/13-timings.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service.jsonl  | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/50-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service.jsonl --ranges | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/50-ranges.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl  | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-workers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl --ranges | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-ranges.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl --events | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-events.tsv
+```

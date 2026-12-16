@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const files = readdirSync(join(process.argv[2], 'flexi-streams', 'test')).filter(f => f.endsWith('.txt')).sort();
-const dir = new URL('../sources/', import.meta.url);
+const [systems, dir] = process.argv.slice(2);
+const files = readdirSync(join(systems, 'flexi-streams', 'test')).filter(f => f.endsWith('.txt')).sort();
 const jobs = readdirSync(dir).filter(f => /^13-files-.*\.txt$/.test(f)).sort();
 const sources = new Set();
 const pairs = new Set();
 let answers = 0;
 for (const job of jobs) {
-  const lines = readFileSync(new URL(job, dir), 'utf8').trimEnd().split('\n').map(line => line.replace(/^\s*\|\s*/, ''));
+  const lines = readFileSync(join(dir, job), 'utf8').trimEnd().split('\n').map(line => line.replace(/^\s*\|\s*/, ''));
   const summaries = lines.filter(line => line.startsWith('{"family":'));
   assert.equal(summaries.length, 1, job);
   const report = JSON.parse(summaries[0]);

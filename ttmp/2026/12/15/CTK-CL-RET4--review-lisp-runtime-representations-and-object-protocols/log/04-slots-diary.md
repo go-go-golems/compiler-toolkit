@@ -279,3 +279,96 @@ Read the new pure test as a minimal call, composed extension and passive inspect
 ### Technical details
 
 A slot initialized by an explicitly supplied NIL remains bound. Zero-valued words are valid. The first matching argument in the supplied map wins even when a parent declared that key. No executable initializer runs during field derivation.
+
+## Step 5 — Give each condition its creation order
+
+I tried sharing only effective declarations, then shared the immutable sequence of local names. The first representation remained available as a commit for the comparison. The second keeps each value directly in the record and the nominal name at field zero.
+
+### Prompt Context
+
+**User prompt** See step 1.
+
+**Assistant interpretation** Determine whether sharing the order pays its own cost and verify the old instance behavior independently.
+
+**Inferred user intent** Remove redundant translation and make ownership of storage and roots visible.
+
+**Commit** `4692af4` — Share effective slot declarations and root pending condition initializers.
+
+### What I did
+
+The declarations-only run `r7499` passed on uu, tree `6c8526816277f366`, job `j7500`, CPU 15, 21 seconds. The 248 rows matched the baseline on source digest, engine, phase, round, operation count and checksum. For widths 0, 1, 4 and 8, the medians of paired elapsed time divided by baseline were 0.86, 0.86, 0.82, 0.81 for condition reads and 0.82, 0.86, 0.82, 0.78 for writes. For constructing they were 1.05, 0.92, 0.83, 0.78. For editing before each construction they were 0.98, 1.04, 1.04, 1.07.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/tmp/ctk-cl-ret4-slots/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret4-slots/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-fields; rc=$?; npm run -s gate -- unlink 92-slots-timing.local.ts; exit $rc
+```
+
+I stored an empty condition as its name alone, one local as the original three fields and multiple locals as the type, a vector of local names and the sequence of values. Every layout uses its own order word. An instance and the active registry can each keep that order alive. I also removed the `ForeignSlots` interface and `recordSlots` adapter. The session supplies its condition registry to `Classes` at construction, and structure operations use the existing `Structures` owner.
+
+### Why
+
+With an equal current order, the offset is the effective index plus two. A different order may still describe an existing instance. Its old names suffice to find the local by identity. Old initializers and obsolete class cells have no role in that lookup. A separate test exercises a two-local condition occupying four record fields, the same count used by a standard record with a different marker.
+
+### What worked
+
+The linked local Gate suite passed on tree `c54a6a4a341a4118` in 25 s. After removing the adapter, the default remote test `r7520`, tree `e48f3307cc614a00`, passed 270 of 270 in 1:45. Both uu and bling ran 637 tests in each mode. Both x64 application type checks passed.
+
+```sh
+tmux new-session -d -c /tmp/ctk-cl-ret4-slots -s ret4-slots-offsets '(CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 84ba92f --no-supersede --suites cl/ret4-slots) > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-offsets.log 2>&1; echo status=$? >> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-offsets.log'
+tmux new-session -d -c /tmp/ctk-cl-ret4-slots -s ret4-slots-protocol '(ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 84ba92f --no-supersede) > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-protocol.log 2>&1; echo status=$? >> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-protocol.log'
+```
+
+### What didn't work
+
+An initial documentation search `rg -n 'condition.*slot|slot.*condition|DEFINE-CONDITION' apps/common-lisp/README.md apps/common-lisp/docs/*.md` returned `zsh:1: no matches found: apps/common-lisp/docs/*.md`. I changed it to `rg -n 'condition.*slot|slot.*condition|DEFINE-CONDITION' apps/common-lisp --glob '*.md'`.
+
+For the deliberate fault I changed `if (order === layout.locals)` to `if (order === layout.locals || layout.size > 1)`. The linked Gate test failed as intended on tree `afe77ba39a12bc4e` after 16 s. Thirteen tests passed and three failed. I restored the original condition immediately.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/52-slots.ts
+tmux new-session -d -c /tmp/ctk-cl-ret4-slots -s ret4-slots-fault '(CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 84ba92f --no-supersede --suites cl/ret4-slots) > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-fault.log 2>&1; echo status=$? >> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-fault.log'
+tail -70 /home/manuel/.cache/ctk-gate/gated/local-jobs/d1b2ba-j2/log
+```
+
+```text
+Error: <string>:63: field index out of bounds
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+actual: [ '(:BEFORE)', ':FIRST', '(:CHANGED)', ':LAST', '(:AFTER)', 'NIL' ],
+expected: [ ':FIRST', '(:BEFORE)', '(:CHANGED)', ':LAST', '(:AFTER)', 'NIL' ],
+```
+
+### What I learned
+
+The reentrant default test exposes a silent slot exchange. Testing a shorter obsolete record alone would only establish bounds safety.
+
+### What was tricky to build
+
+The name vector may be allocated before a callback in the constructor that replaces the definition. Keeping it in the active heap scope protects the exact creation order independently of changes to the registry.
+
+### What warrants a second pair of eyes
+
+On any condition edit I clear the derived layout map. This is simple and bounds retention. Unrelated edits can cause a previously current condition to take the historical name search. The profile's edit phase measures a related edit per constructor.
+
+### What should be done in the future
+
+Compare release after two edits to release at session close. Measure the full representation with unchanged repetitions.
+
+### Code review instructions
+
+Follow `Classes.access` for missing slots, unbound markers and NIL. Then inspect the condition header, historical offset and typed writes in `condition-classes.ts`. Check that structure reads return their value directly and structure unbinding reports its existing error.
+
+### Technical details
+
+The warm payload is 2 words for zero local values, 4 for one, and `3 + n` for n greater than one. In the latter case the first new record on a declaration adds `1 + n` words for a name vector, paid once per demanded order.
+
+
+### Ownership observation after the restored check
+
+I added `scripts/20-lifetime.mjs` to the linked suite. It reads the session's condition registry in the dedicated probe and asserts reachability of individual handles. The measured compiler and the timing driver have no instrumentation for this. The augmented suite on tree `47bd405618aaa718`, request `r7525`, passed both native hosts in 30 s.
+
+```sh
+tmux new-session -d -c /tmp/ctk-cl-ret4-slots -s ret4-slots-lifetime '(ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 84ba92f --no-supersede --suites cl/ret4-slots) > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-lifetime.log 2>&1; echo status=$? >> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-lifetime.log'
+npm run -s gate -- unlink 52-slots.local.ts
+for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7525 cl/ret4-slots@$arch --tail 250 | sed -n "s/^.*| slots {/{\"gate\":\"r7525\",\"arch\":\"$arch\",/p"; done > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-lifetime.jsonl && cat ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-lifetime.jsonl && sed -i 's/ *$//' ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/20-ret4-slots-fields.state.txt
+```
+
+On x64 the live word counts after definition, holding two instances, the first edit, the second edit, release and close were 3176, 3195, 3200, 3200, 3181, 3157. On ARM64 they were 3173, 3192, 3197, 3197, 3178, 3154. The two instances add fourteen words and their shared order five. The first edit retains a second five-word order. The old captured class value and the intermediate order both die while the first two objects are still live. After releasing the two objects and the original order, each host retains five more words than at definition time. One current layout with five effective fields stays live alongside eleven direct definitions, including the built-ins. The layout count and direct definition count both reach zero on session close. The remaining VM data includes the session world's interned objects. The complete records are in `sources/20-lifetime.jsonl`.

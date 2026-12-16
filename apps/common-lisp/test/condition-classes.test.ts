@@ -398,3 +398,25 @@ test('a reentrant default preserves pending inherited lexical initializers only 
     h.verify();
   } finally { s.close(); }
 });
+
+test('condition storage keeps empty and singleton histories distinct after new declarations', () => {
+  const s = new Session(stress()), h = s.world.heap;
+  try {
+    s.evaluate(`
+      (define-condition small () ())
+      (defparameter *empty* (make-condition 'small))
+      (define-condition small () ((x :initform (list 1))))
+      (defparameter *one* (make-condition 'small))
+      (define-condition small () ((y :initform (list 2))))
+      (defparameter *other* (make-condition 'small))
+      (define-condition small () ((y :initform (list 3)) (x :initform nil)))
+      (defparameter *two* (make-condition 'small))`);
+    h.collect();
+    assert.deepEqual(show(s, `
+      (values (slot-boundp *empty* 'x) (slot-boundp *one* 'y) (slot-value *one* 'x)
+              (slot-value *other* 'y) (slot-boundp *other* 'x)
+              (slot-boundp *two* 'x) (slot-value *two* 'x) (slot-value *two* 'y)
+              (eq (class-of *two*) (find-class 'small)))`),
+      ['NIL', 'NIL', '(1)', '(2)', 'NIL', 'T', 'NIL', '(3)', 'T']);
+  } finally { s.close(); }
+});

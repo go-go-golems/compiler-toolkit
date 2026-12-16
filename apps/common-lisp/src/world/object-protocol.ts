@@ -1,6 +1,3 @@
-import type { ForeignSlots } from './classes.ts';
-import type { ConditionClasses } from './condition-classes.ts';
-import { structureStart } from './structures.ts';
 import { fault, typeFault } from './faults.ts';
 import type { MethodTable } from './generics.ts';
 import type { Machine } from './machine.ts';
@@ -32,35 +29,4 @@ export function installClassNames(w: World, m: Machine, generics: MethodTable) {
   });
   generics.builtin(w.setter(w.cl('CLASS-NAME')), [types.requireClass(w.t), meta],
     ([name, cls]) => [types.setClassName(cls, name)]);
-}
-
-/** These storage operations preserve each existing record layout. The
- * public slot protocol decides how to handle missing and unbound slots. */
-export function recordSlots(w: World, conditions: ConditionClasses): ForeignSlots {
-  const { structures, heap, types } = w;
-  return {
-    has: (obj, key) => structures.of(obj)?.fields.some(f => f.name === key) ?? conditions.has(obj, key),
-    names: (obj, localOnly) => structures.of(obj)?.fields.map(f => f.name) ?? conditions.names(obj, localOnly),
-    allocate(cls) {
-      const name = types.className(cls);
-      if (name !== undefined && types.derives(name, w.cl('CONDITION'))) return conditions.allocate(name);
-    },
-    read(obj, key) {
-      const shape = structures.of(obj);
-      if (!shape) return conditions.read(obj, key);
-      const i = shape.fields.findIndex(f => f.name === key);
-      return heap.get(obj, structureStart + i);
-    },
-    write(obj, key, value) {
-      const shape = structures.of(obj);
-      if (!shape) { conditions.write(obj, key, value); return; }
-      if (value === undefined) fault('cannot unbind a structure slot', 'ERROR');
-      const i = shape.fields.findIndex(f => f.name === key);
-      structures.access(shape, heap.integer(BigInt(i)), obj, value);
-    },
-    make(cls, args) {
-      const name = types.className(cls);
-      if (name !== undefined && types.derives(name, w.cl('CONDITION'))) return conditions.make(name, args);
-    },
-  };
 }

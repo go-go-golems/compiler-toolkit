@@ -8,7 +8,7 @@ import { Classes } from './classes.ts';
 import { installDocumentation } from './documentation.ts';
 import type { DispatchControl } from './generic-cache.ts';
 import { Generics } from './generics.ts';
-import { installClassNames, recordSlots } from './object-protocol.ts';
+import { installClassNames } from './object-protocol.ts';
 import { installStructures } from './structures.ts';
 import { installStreamOperations } from './stream-ops.ts';
 import { installStreamMacros } from './stream-macros.ts';
@@ -81,8 +81,7 @@ export class KernelSession extends Documented {
         release();
       }
     }, this.streams, this.generics, obj => this.classes.slotNames(obj));
-    this.classes = new Classes(world, this.machine, this.macros, this.generics);
-    this.classes.foreign = recordSlots(world, this.conditions.classes);
+    this.classes = new Classes(world, this.machine, this.macros, this.generics, this.conditions.classes);
     this.customLiteral = installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
     this.release = world.heap.roots(() => this.result);

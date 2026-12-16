@@ -1,6 +1,7 @@
 import { text } from './array-text.ts';
 import { classForm, decodeDefinition, slotNames, suppliedValue } from './class-forms.ts';
 import { added, Layouts, type Layout } from './class-layouts.ts';
+import type { ConditionClasses } from './condition-classes.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
 import type { MethodTable } from './generics.ts';
@@ -10,15 +11,6 @@ import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { checked } from './primitives.ts';
 import type { World } from './world.ts';
-
-export interface ForeignSlots {
-  has(obj: Word, key: Word): boolean;
-  names(obj: Word, localOnly?: boolean): Word[] | undefined;
-  read(obj: Word, key: Word): Word | undefined;
-  write(obj: Word, key: Word, value: Word | undefined): void;
-  make?(cls: Word, args: Word[]): Word | undefined;
-  allocate?(cls: Word): Word | undefined;
-}
 
 type Operation = 'SLOT-EXISTS-P' | 'SLOT-BOUNDP' | 'SLOT-VALUE' | 'SLOT-MAKUNBOUND' | 'SETF';
 const update = 'UPDATE-INSTANCE-FOR-REDEFINED-CLASS';
@@ -32,9 +24,10 @@ export class Classes {
   private readonly methods: MethodTable;
   private readonly layouts: Layouts;
   private readonly updating = new Set<Word>();
-  foreign?: ForeignSlots;
+  private readonly conditions: ConditionClasses;
 
-  constructor(w: World, machine: Machine, macros: MacroRuntime, methods: MethodTable) {
+  constructor(w: World, machine: Machine, macros: MacroRuntime, methods: MethodTable, conditions: ConditionClasses) {
+    this.conditions = conditions;
     this.w = w;
     this.machine = machine;
     this.methods = methods;
@@ -86,16 +79,19 @@ export class Classes {
   }
 
   slotNames(obj: Word, localOnly = false): Word[] {
-    const layout = this.ensure(obj);
-    if (!layout) return this.foreign?.names(obj, localOnly) ?? [];
-    return slotNames(layout, localOnly);
+    const layout = this.ensure(obj) ?? this.conditions.of(obj);
+    return layout ? slotNames(layout, localOnly) : this.w.structures.of(obj)?.fields.map(f => f.name) ?? [];
   }
 
   private access(op: Operation, obj: Word, key: Word, value?: Word): Word {
-    const { w, layouts, methods, foreign } = this;
+    const { w, layouts, methods, conditions } = this;
     if (w.heap.kind(key) !== 'symbol') typeFault(w, key, 'SYMBOL', 'expected a slot name');
-    const layout = this.ensure(obj), slot = layout?.slots.get(key);
-    const exists = layout ? !!slot : foreign?.has(obj, key);
+    const layout = this.ensure(obj);
+    const shape = layout ? undefined : w.structures.of(obj);
+    const condition = !layout && !shape ? conditions.of(obj) : undefined;
+    const slot = (layout ?? condition)?.slots.get(key);
+    const ordinal = shape?.fields.findIndex(f => f.name === key) ?? -1;
+    const exists = slot !== undefined || ordinal >= 0;
     if (op === 'SLOT-EXISTS-P') return exists ? w.t : w.nil;
     if (!exists) {
       const args = [w.types.classOf(obj), obj, key, w.cl(op)];
@@ -105,12 +101,17 @@ export class Classes {
       if (op === 'SLOT-MAKUNBOUND') return obj;
       return op === 'SLOT-BOUNDP' && primary !== w.nil ? w.t : primary;
     }
+    if (shape) {
+      if (op === 'SLOT-BOUNDP') return w.t;
+      if (op === 'SLOT-MAKUNBOUND') fault('cannot unbind a structure slot', 'ERROR');
+      return w.structures.access(shape, w.heap.integer(BigInt(ordinal)), obj, value);
+    }
     if (op === 'SETF' || op === 'SLOT-MAKUNBOUND') {
-      if (slot) layouts.write(obj, slot, value);
-      else foreign!.write(obj, key, value);
+      if (layout) layouts.write(obj, slot!, value);
+      else conditions.write(obj, key, value, condition);
       return value ?? obj;
     }
-    const found = slot ? layouts.read(obj, slot) : foreign!.read(obj, key);
+    const found = layout ? layouts.read(obj, slot!) : conditions.read(obj, key, condition);
     if (op === 'SLOT-BOUNDP') return found === undefined ? w.nil : w.t;
     return found ?? methods.call(w.cl('SLOT-UNBOUND'), [w.types.classOf(obj), obj, key])[0] ?? w.nil;
   }
@@ -128,7 +129,10 @@ export class Classes {
     install('MAKE-INSTANCE', [symbol], ([name, ...args]) =>
       methods.call(w.cl('MAKE-INSTANCE'), [w.types.requireClass(name), ...args]));
     install('MAKE-INSTANCE', [standard], ([c, ...args]) => [this.make(c, args)]);
-    install('ALLOCATE-INSTANCE', [standard], ([c]) => [this.foreign?.allocate?.(c) ?? layouts.allocate(c)]);
+    install('ALLOCATE-INSTANCE', [standard], ([c]) => {
+      const name = this.conditions.className(c);
+      return [name === undefined ? layouts.allocate(c) : this.conditions.allocate(name)];
+    });
     install('INITIALIZE-INSTANCE', [obj], ([x, ...args]) => {
       methods.call(w.cl('SHARED-INITIALIZE'), [x, w.t, ...args]);
       return [x];
@@ -166,8 +170,8 @@ export class Classes {
   private make(cls: Word, args: Word[]) {
     const { w, methods, layouts, machine } = this;
     if (!layouts.has(cls)) {
-      const other = this.foreign?.make?.(cls, args);
-      if (other !== undefined) return other;
+      const name = this.conditions.className(cls);
+      if (name !== undefined) return this.conditions.make(name, args);
       fault('cannot construct this class', 'ERROR');
     }
     return w.heap.scope(keep => {

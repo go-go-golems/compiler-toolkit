@@ -9,7 +9,7 @@ import type { Machine } from './machine.ts';
 import { unpack } from './list.ts';
 import type { World } from './world.ts';
 
-type ConditionLayout = Fields & { report?: Word };
+type ConditionLayout = Fields & { report?: Word; locals?: Word };
 
 const standardSlots: [string, string[]][] = [
   ['SIMPLE-CONDITION', ['FORMAT-CONTROL', 'FORMAT-ARGUMENTS']],
@@ -23,8 +23,9 @@ const standardSlots: [string, string[]][] = [
   ['PRINT-NOT-READABLE', ['OBJECT']],
 ];
 
-/** Condition records store [type, slot-name, value, ...]. Class slots live
- * with the defining class, so inheriting instances share the same storage. */
+/** Conditions keep their nominal type followed, when there are local
+ * slots, by their original name order and one inline word per local.
+ * Inherited class slots always use the defining class's current cell. */
 export class ConditionClasses {
   private readonly world: World;
   private readonly machine: Machine;
@@ -67,6 +68,7 @@ export class ConditionClasses {
 
   private *roots() {
     yield this.unbound;
+    for (const layout of this.layouts.values()) if (layout.locals !== undefined) yield layout.locals;
     for (const [name, d] of this.definitions) {
       yield name;
       yield* definitionEdges(d);
@@ -149,54 +151,75 @@ export class ConditionClasses {
     });
   }
 
-  private of(condition: Word): ConditionLayout | undefined {
+  className(cls: Word) {
+    const w = this.world, name = w.types.className(cls);
+    if (name !== undefined && w.types.derives(name, w.cl('CONDITION'))) return name;
+  }
+
+  of(condition: Word): ConditionLayout | undefined {
     const w = this.world, name = w.types.of(condition);
     return this.layouts.get(name) ?? (w.types.derives(name, w.cl('CONDITION')) ? this.layout(name) : undefined);
   }
 
-  has(condition: Word, key: Word) {
-    return this.of(condition)?.slots.has(key) ?? false;
-  }
-
-  names(condition: Word, localOnly = false): Word[] | undefined {
-    const layout = this.of(condition);
-    if (layout) return slotNames(layout, localOnly);
+  /** Only the names survive with an older instance. A singleton order
+   * fits in the descriptor word itself, an empty order needs no word. */
+  private header(name: Word, layout: ConditionLayout) {
+    if (!layout.size) return [name];
+    if (layout.locals === undefined) {
+      const names = slotNames(layout, true);
+      layout.locals = names.length === 1 ? names[0] : this.world.heap.allocate('vector', names);
+    }
+    return [name, layout.locals];
   }
 
   allocate(name: Word) {
-    const data = [name];
-    for (const key of slotNames(this.layout(name), true)) data.push(key, this.unbound);
+    const layout = this.layout(name), data = this.header(name, layout);
+    for (let i = 0; i < layout.size; i++) data.push(this.unbound);
     return this.world.heap.allocate('record', data);
   }
 
-  private offset(condition: Word, key: Word) {
+  private offset(condition: Word, key: Word, layout: ConditionLayout) {
     const h = this.world.heap;
-    for (let i = 1; i < h.length(condition); i += 2) if (h.get(condition, i) === key) return i + 1;
+    if (h.length(condition) === 1) return;
+    const order = h.get(condition, 1);
+    if (order === layout.locals) {
+      const slot = layout.slots.get(key);
+      if (slot) return slot.index + 2;
+    } else if (h.length(condition) === 3) {
+      if (order === key) return 2;
+    } else {
+      // Only a historical order needs a search. A newly added slot can
+      // exist in the current definition but have no local storage here.
+      for (let i = 0; i < h.length(order); i++) if (h.get(order, i) === key) return i + 2;
+    }
   }
 
-  read(condition: Word, key: Word): Word | undefined {
-    const shared = this.of(condition)?.slots.get(key)?.shared;
+  read(condition: Word, key: Word, layout = this.of(condition)): Word | undefined {
+    if (!layout) return;
+    const shared = layout.slots.get(key)?.shared;
     if (shared) return shared.value;
-    const index = this.offset(condition, key);
+    const index = this.offset(condition, key, layout);
     if (index === undefined) return;
     const value = this.world.heap.get(condition, index);
     return value === this.unbound ? undefined : value;
   }
 
   private bound(condition: Word, key: Word): Word {
-    if (!this.has(condition, key)) fault('missing condition slot');
-    const value = this.read(condition, key);
+    const layout = this.of(condition);
+    if (!layout?.slots.has(key)) fault('missing condition slot');
+    const value = this.read(condition, key, layout);
     if (value === undefined)
       fault('unbound condition slot', 'UNBOUND-SLOT', { NAME: key, INSTANCE: condition });
     return value;
   }
 
-  write(condition: Word, key: Word, value: Word | undefined): Word {
-    const slot = this.of(condition)?.slots.get(key);
+  write(condition: Word, key: Word, value: Word | undefined, layout = this.of(condition)): Word {
+    if (!layout) fault('missing condition slot');
+    const slot = layout.slots.get(key);
     if (slot && value !== undefined) checkSlot(this.world, slot, value, 'invalid condition slot value');
     if (slot?.shared) slot.shared.value = value;
     else {
-      const index = this.offset(condition, key);
+      const index = this.offset(condition, key, layout);
       if (index === undefined) fault('missing condition slot');
       this.world.heap.set(condition, index, value ?? this.unbound);
     }
@@ -246,7 +269,8 @@ export class ConditionClasses {
       const { name, check } = this.selectClass(spec), layout = this.layout(name);
       const supplied = parseKeywords(w, initargs, 0, layout.initargs);
       const evaluate = (fn: Word) => keep(this.machine.call(fn, [])[0] ?? w.nil);
-      const data = [name];
+      const data = this.header(name, layout);
+      if (layout.locals !== undefined) keep(layout.locals);
       this.initializing(layout, () => {
         for (const [arg, init] of layout.defaults)
           if (!supplied.has(arg)) supplied.set(arg, evaluate(init));
@@ -254,7 +278,7 @@ export class ConditionClasses {
           let value = suppliedValue(slot, supplied);
           if (value === undefined && !slot.shared && slot.init !== undefined) value = evaluate(slot.init);
           if (value !== undefined) checkSlot(w, slot, value, 'invalid condition slot value');
-          if (!slot.shared) data.push(slot.name, value ?? this.unbound);
+          if (!slot.shared) data.push(value ?? this.unbound);
           else if (value !== undefined) slot.shared.value = value;
         }
       });

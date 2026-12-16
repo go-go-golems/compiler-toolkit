@@ -47,6 +47,12 @@ RelatedFiles:
       Note: Weak observations of seven Lisp objects across nested SQLite callbacks
     - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-method.md
       Note: Measured boundaries, workload and counter definitions
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-results.md
+      Note: Wall time, worker CPU, RSS and runtime counters on uu
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.jsonl
+      Note: Full nine-worker rotation and calibration records
+    - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.state.txt
+      Note: CPU assignment and sibling traffic on uu
 ExternalSources: []
 Summary: Platform services, module resolution and scoped foreign call ownership.
 LastUpdated: 2026-12-15T22:41:29.396250159-05:00
@@ -1081,4 +1087,64 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 git diff --exit-code -- apps/common-lisp/src/world/host-call.ts && git apply --check ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff && git apply ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff && ( trap 'git apply -R ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff' EXIT; npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-release.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-release; npm run -s gate -- unlink 67-release.local.ts ) && git diff --exit-code -- apps/common-lisp/src/world/host-call.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-release.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-release; npm run -s gate -- unlink 67-release.local.ts
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs:Weak observations of seven Lisp objects across nested SQLite callbacks' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-no-detach.diff:Controlled missing root detach experiment'
+```
+
+## Step 20 — Measure the balanced SQLite rotation on uu and preserve all 228 observations
+
+Worker commit `26a098d` preceded Gate request r8593. The benchmark snapshot was `de0eaf6fdce53c24`, marked `26a098d+` because the timing client wrote its as-yet untracked transcript before the upload. Separate commit `a8db8d7` records the collector probe. Its deliberate mutation happened in the local worktree after the measured tree was already uploaded.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Ran `tools/bench/uu.sh cl17-foreign` through the existing tailnet wrapper and reserved timing service. Saved the entire JSONL result, CPU state and Gate transcript. Wrote `39i-report.py` with an independent check of every packet, expected engine order, callback counts, payload lengths, transaction counts, calibration decisions and collected audit samples. Added the report suite and the detailed method and interpretation notes. Linked the files to this diary via docmgr.
+
+### Why
+
+All three engines must occupy each order position once. A single trial could conflate process startup, normal execution and warmup. The raw rows also let another reader inspect an outlier before making a decision about native lowering.
+
+### What worked
+
+Gate r8593 passed after 12:43 including queue time. The timing process ran for 268 seconds on CPU 15. Its clock changed from 3,795 to 3,794 MHz. The other seven CPUs sharing the L3 reported 0.6% to 1.8% activity. Both independent report checks passed. The medians for VM, native and SBCL were 225.39, 324.24 and 30.85 µs per short operation and 41.97, 65.53 and 6.03 ms per transaction operation. The runtime and SQL result checks cover all nine workers and all 228 records.
+
+### What didn't work
+
+Native execution took 1.44 times the VM time on the short path and 1.56 times on the transaction path. The four-repetition native transaction sample measured 347.84 ms wall against 284.93 ms CPU. No sample was excluded. Gate queued the run until the other work on uu reached the configured 12-core limit. The housekeeping command `ls -1 .gate.d/*local*` reported `zsh:1: no matches found: .gate.d/*local*`. `find` confirmed that all ticket links had been removed.
+
+### What I learned
+
+The transaction makes seven database operations and delivers 258 callback rows. The native worker recorded a median 8,237 physical entries into compiled regions per transaction and zero VM instructions. A large number of service transitions is a plausible contributor to the cost. The counters alone do not identify its share of the slowdown.
+
+### What was tricky to build
+
+The isolated repetitions run inside Lisp. The pipe exchange occurs once per batch. An individual steady batch may finish sooner than its preceding 100 ms calibration. The shortest native query batch measured 76.96 ms, so a 1 ms disturbance in that sample contributes about 1.3%. The methodology identifies that limit and separates worker RSS, CPU and elapsed boundaries. I stripped one trailing space from the CPU-state text and re-ran the report check on the file to be committed. The JSONL samples are unmodified.
+
+### What warrants a second pair of eyes
+
+Check the different scopes of C compilation, process start, Lisp loading and first use across the workers. The large startup numbers include a fresh SQLite compilation per process. The per-operation ratios cover SQL plus Lisp, data conversion, nested callbacks, checks and cleanup. Do not use them as estimates of one isolated call instruction.
+
+### What should be done in the future
+
+A useful follow-up is to profile runtime services and the frame words transferred per compiled region while keeping this SQL workload and its validation fixed. The parent owns integrated checkpoint and publication work.
+
+### Code review instructions
+
+Read `sources/39i-method.md`, then `sources/39i-results.md`. Use `gate/67-report.ts` to regenerate the table from `sources/cl17-foreign.jsonl` and `sources/cl17-foreign.state.txt` without rerunning the timing service. The verdict files `39h-timed.txt`, `39i-report.txt` and `39i-replay.txt` preserve request and tree identifiers.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-measure.ts && PATH="/tmp/ctk-cl-017-platform/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-017-platform/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources tools/bench/uu.sh cl17-foreign; npm run -s gate -- unlink 67-measure.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8593
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts |head -23 |cut -c1-120
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8520 cl/ffi-native@x64 --tail 14 |rg '"phase":"steady"'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-report.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-report; npm run -s gate -- unlink 67-report.local.ts
+rg -l -F '#gate cl/ffi-report:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log |xargs -r ls -t |head -1 |xargs -r sed -n '/^# SQLite foreign calls/,$p' |sed 's/[[:blank:]]*$//' >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-results.md
+sed -i 's/[[:blank:]]*$//' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.state.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-report.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-report; npm run -s gate -- unlink 67-report.local.ts
+find .gate.d -maxdepth 1 -name '*.local.ts' -print
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md --file-note 'apps/common-lisp/src/world/tracing.ts:TIME expansion and TRACE observations' --file-note 'apps/common-lisp/test/tracing.test.ts:Stress GC, identity and values through recursive TRACE output' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39g-alien.lisp:Independent SBCL callback adapter' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39h-workload.lisp:Shared SQLite query, nested rollback and scan' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39h-runs.py:Balanced worker driver and full answer checks' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39i-report.py:Validate the timing rotation and regenerate its measurements' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-method.md:Measured boundaries, workload and counter definitions'
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/log/05-environment-and-synchronous-native-calls-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/39i-results.md:Wall time, worker CPU, RSS and runtime counters on uu' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.jsonl:Full nine-worker rotation and calibration records' --file-note 'ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.state.txt:CPU assignment and sibling traffic on uu'
 ```

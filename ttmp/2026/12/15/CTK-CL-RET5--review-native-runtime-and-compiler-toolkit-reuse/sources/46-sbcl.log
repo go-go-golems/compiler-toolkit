@@ -1,0 +1,5 @@
+#gate node_modules ready
+#gate cl/visitor-sbcl: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/46-visitor.mjs --sbcl
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b852bb-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:16:40.196Z
+#gate enforced: 483 of the tree's 8684 files (its declared inputs), traced
+sbcl ["((7 :VISITED) 2 2)","((17 :VISITED) 2 2)","(((:SAVED 4) :STOP) 2 2)","((23 :VISITED) 2 2)","((123 :VISITED) 3 3)","(NIL 2 2)","((123 :VISITED) 2 2)"]

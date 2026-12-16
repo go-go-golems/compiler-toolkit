@@ -8,12 +8,22 @@ Topics:
 DocType: reference
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/bytecode.ts
+      Note: Packet lowering and verification
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Runtime closure, root and debugger semantics
+    - Path: repo://apps/common-lisp/src/world/method-syntax.ts
+      Note: Two nonrecursive helper closures per method
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/30-elide.mjs
+      Note: Experimental rewrite
+    - Path: repo://ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/31-study.mjs
+      Note: Allocation and execution evidence
 ExternalSources: []
-Summary: ""
+Summary: A verified post-expansion experiment with closure creation, live method replacement and debug observability.
 LastUpdated: 2026-12-16T11:55:21.779969978-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Decide whether unused lexical functions should generate closures.
+WhenToUse: During review of the packed heap workload and future Lisp lowering passes.
 ---
 
 # Eliminating unused FLET allocations

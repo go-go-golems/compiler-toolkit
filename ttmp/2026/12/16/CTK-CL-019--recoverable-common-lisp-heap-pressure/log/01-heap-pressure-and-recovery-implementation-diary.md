@@ -856,3 +856,65 @@ for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressur
 PY
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 14 — Activate a session-owned reservation only during outer execution
+
+The coordinator reviewed `b579eb9` and verified its updated guide in `/ai/2026/12/16/Compiler-Toolkit/Common-Lisp/CTK-CL-019 Heap recovery and reservation lifetime - design and measurements.pdf` before authorizing changes. Production candidate `01ccbcf` uses one reservation per bounded session. The original `c07e5ea` results remain alongside it.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Replaced immediate reservation creation with a passive `Heap.reservation` and three operations. The session retains one owner. Entering and leaving an outer drive attach and detach it. Removed the second reservation field on the machine. Added a heap test for collision, wrong-owner detach and reentry, and an application test for idle capacity, active-close refusal and shutdown. Re-ran all six constrained profiles on both hardware workers and checked the original and candidate records separately.
+
+### Why
+
+A finite heap and a prepared condition already outlive a single call. A single reservation owns the same limits and refusal object for the same period. The heap should only observe it when executing Lisp.
+
+### What worked
+
+The first local checks passed typecheck and 19 heap, 8 session and 82 adjacent tests in each mode. The final test form passed locally and in the 20 fresh jobs of r9855. The new constrained audit confirmed 288 full-data rows, 192 demand rows, 96 completed transfers and 32 bounded hard failures with unchanged allocation charges and expected native entry counts. The post-release live-set range stayed within 3,410 to 3,413 words. No application runtime test failed.
+
+### What didn't work
+
+A file search reported `zsh:1: no matches found: apps/common-lisp/test/host-call*.ts`. Repeated against the test directory. Looking up an intermediate test log via `ls -t | head -1` printed `ls: write error: Broken pipe` after head stopped reading. Switched the lookup to `sed -n 1p` to consume the complete list. Neither issue affected a Gate job.
+
+### What I learned
+
+The recorded ownership is simpler because the configured service is the only durable owner. The active heap field is empty between calls, independently of whether the last drive exited through a typed condition or a hard diagnostic.
+
+### What was tricky to build
+
+The saved world remains independent of the runtime’s temporary owner. No new Lisp values were allocated by the lifetime change. A nested host callback observes exactly the same transfer identities as before.
+
+### What warrants a second pair of eyes
+
+Review the order of setting the armed phase and attaching the active owner. Confirm that a different owner cannot detach the active reservation, and that a failed drive leaves all remaining words available to the idle caller.
+
+### What should be done in the future
+
+Finish the independent checkpoint and exact direct timing. Compare both costs and correctness before finalizing the implementation choice.
+
+### Code review instructions
+
+Inspect `git show 01ccbcf -- apps/common-lisp`, `sources/54-verdict.txt` and `sources/57-replay-local.txt`. The prior totals are in `sources/40-records-local.txt`.
+
+### Technical details
+
+```sh
+rg -n 'cannot close an active session|after close|close\(\);.*close|close twice|reenter|nested' apps/common-lisp/test/{session,storage-pressure,heap,image,host-call,native-machine}*.ts |head -30
+rg -l -F '#gate typecheck/apps/common-lisp:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1 | xargs -r tail -4 |cut -c1-174
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-heap,cl/storage-session,cl/storage-regressions,typecheck/apps/common-lisp; npm run -s gate -- unlink 72-focused.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede --detach
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9842
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical,cl/storage-exits,cl/storage-heap,cl/storage-session,cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host; npm run -s gate -- unlink 70-pressure.local.ts 72-focused.local.ts 76-host.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9855
+for arch in x64 arm64; do for suite in storage-probe storage-demand storage-full storage-literal storage-historical; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9855 cl/$suite@$arch --tail 220; done; done
+for arch in x64 arm64; do for suite in storage-exits; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9855 cl/$suite@$arch --tail 68; done; done
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/75-costs.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-heap,cl/storage-session,cl/storage-costs,cl/storage-late,cl/storage-direct; npm run -s gate -- unlink 72-focused.local.ts 75-costs.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/74-records.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-records,cl/storage-replay; npm run -s gate -- unlink 74-records.local.ts
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-verdict.txt:Twenty fresh Gate jobs on the session-owned candidate' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-hardware-raw.txt:Rerun of the original full-data and trigger set' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-exits-raw.txt:Nested and hard-limit transfer observations after the lifetime change' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/57-replay-local.txt:Independent profile and charge summary of the second implementation' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/54-host-raw.txt:Four fresh worker qualifications with the original direct workload'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Coordinator reviewed and uploaded b579eb9 before 01ccbcf. Reuse the prepared reservation on each outer drive. All 20 hardware items and both constrained record audits passed.'
+```

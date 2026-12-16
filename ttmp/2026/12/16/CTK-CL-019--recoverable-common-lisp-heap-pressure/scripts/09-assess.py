@@ -4,11 +4,12 @@ from itertools import product
 from pathlib import Path
 import json
 import re
+import sys
 
-evidence = Path(__file__).resolve().parent.parent / 'sources'
+hardware, exits = map(Path, sys.argv[1:])
 rows = defaultdict(list)
-for name, jobs in [('34-hardware-raw', 10), ('36-exits-raw', 2)]:
-    data = (evidence / (name + '.txt')).read_text()
+for path, jobs in [(hardware, 10), (exits, 2)]:
+    data = path.read_text()
     assert data.count('its items passed') == jobs
     for kind, body in re.findall(r'^ *\| ([A-Z]+) (\{.*\})$', data, flags=re.MULTILINE):
         rows[kind].append(json.loads(body))

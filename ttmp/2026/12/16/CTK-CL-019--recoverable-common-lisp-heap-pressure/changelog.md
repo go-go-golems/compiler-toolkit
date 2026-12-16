@@ -51,3 +51,7 @@ Verify all 791 records from the repeated uu comparison r9535. Separate the mixed
 ## 2026-12-16
 
 Confirm the narrow direct-call slowdown on uu in r9698, +13.97 percent for the finite budget. Design the reusable reservation experiment with an unchanged timing workload.
+
+## 2026-12-16
+
+Coordinator reviewed and uploaded b579eb9 before 01ccbcf. Reuse the prepared reservation on each outer drive. All 20 hardware items and both constrained record audits passed.

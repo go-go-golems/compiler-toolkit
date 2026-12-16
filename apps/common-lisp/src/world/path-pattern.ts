@@ -1,3 +1,4 @@
+import { lowerText, upperText } from './characters.ts';
 import { fault } from './faults.ts';
 import { marked, marker, namestring, same, type Directory, type Part, type Path } from './pathnames.ts';
 
@@ -100,7 +101,7 @@ export const matches = (p: Path, pattern: Path) => match(p, pattern) !== undefin
 // host. Logical names already use common case.
 export function common(x: string) {
   const lower = /[a-z]/.test(x), upper = /[A-Z]/.test(x);
-  return lower === upper ? x : lower ? x.toUpperCase() : x.toLowerCase();
+  return lower === upper ? x : lower ? upperText(x) : lowerText(x);
 }
 
 export function translate(p: Path, from: Path, to: Path): Path {

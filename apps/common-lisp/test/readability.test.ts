@@ -143,10 +143,26 @@ next line"))
                        (let* ((text (write-to-string symbols :escape t :readably nil :case letter-case))
                               (copy (read-from-string text))
                               (readable (write-to-string symbols :readably t :case letter-case)))
-                         (assert (every #'eq symbols copy))
+                         (assert (equal symbols copy))
                          (let ((*readtable* (copy-readtable nil)))
-                           (assert (every #'eq symbols (read-from-string readable)))))))))
+                           (assert (equal symbols (read-from-string readable)))))))))
             (delete-package p))))
       t)`);
+  });
+
+  test(mode + ' physical :common components reopen the original Unicode file', t => {
+    const pass = fixture(t, mode === 'native');
+    pass(String.raw`(loop for (local common) in '(("aß" "Aß") ("aſ" "Aſ") ("Aİ" "aİ")
+                                                  ("aé" "Aé") ("MiXß" "MiXß") ("file" "FILE"))
+      always
+        (let* ((path (make-pathname :directory (list :relative local) :name local :type local :case :local))
+               (name (pathname-name path :case :common))
+               (copy (make-pathname :directory (pathname-directory path :case :common)
+                                    :name name :type (pathname-type path :case :common) :case :common)))
+          (ensure-directories-exist path)
+          (with-open-file (out path :direction :output :if-exists :supersede :if-does-not-exist :create)
+            (write-string local out))
+          (and (equal name common) (equal (namestring path) (namestring copy))
+               (with-open-file (in copy) (string= (read-line in) local)))))`);
   });
 }

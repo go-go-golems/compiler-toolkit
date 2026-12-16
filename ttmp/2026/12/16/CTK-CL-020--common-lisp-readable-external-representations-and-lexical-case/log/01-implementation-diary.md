@@ -289,3 +289,56 @@ cp /home/manuel/.cache/ctk-gate/gated/local-jobs/dbd2ee-j3/log ttmp/2026/12/16/C
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-clients && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-clients; npm run -s gate -- unlink 75-readability.local.ts
 docmgr task check --ticket CTK-CL-020 --id agpd && docmgr changelog update --ticket CTK-CL-020 --entry 'Adopted one-to-one case conversion and protected the package prefix in inversion mode. Rechecked both runtime and generated clients. Recorded physical pathname losses as a new independent counterexample.'
 ```
+
+## Step 5 — Preserve physical filename components during a common-case exchange
+
+The lexical policy landed in `74f5448` together with a design extension justified by the previous pathname experiment. The implementation changes only the mapping for physical common-case components. It now agrees with the case classification that selects its branch.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Replaced the two host case conversions in `world/path-pattern.ts:common` with the scalar-preserving bulk operations from `world/characters.ts`.
+- Added a real file test for directory, name and type in both execution modes. Strengthened the package list assertions to compare lengths as well as individual symbol identity.
+- Included the pathname tests in the ticket's targeted client suite.
+
+### Why
+
+The common-case protocol in [CLHS 19.2.2.1.2.2](https://www.lispworks.com/documentation/HyperSpec/Body/19_bbabb.htm) preserves the path through a local, common and local sequence. The original `aß` became `ass`. Using this result as a filename would risk reading a different regular file.
+
+### What worked
+
+[Gate passed](../sources/09-paths.txt) typecheck, 14 focused tests, 117 clients per checking mode and the differential probe. [The raw observations](../sources/09-path-after.txt) preserve the original names through all six CTK and SBCL comparisons.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+SBCL's common-case `AÉ` for `aé` and CTK's `Aé` are different valid choices for their paired alphabets. Each reconstructs the original pathname.
+
+### What was tricky to build
+
+Target only `common`. Physical local names remain exact and the separate logical pathname grammar, glob matching and host lookup have no changes.
+
+### What warrants a second pair of eyes
+
+Verify the file is opened first by original name, then by a pathname rebuilt from three common-case components, not by reusing the original path.
+
+### What should be done in the future
+
+Measure binary floating-point readback at exponent boundaries in a separate ticket probe. Use real Lisp files in the routine radix and float tests.
+
+### Code review instructions
+
+Inspect `common` and the test named `physical :common components reopen the original Unicode file`. Compare the pre-change observation linked in step 4 with the new one.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability,cl/readability-clients,cl/readability-probe,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability,cl/readability-clients,cl/readability-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/3d1295-j3/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/09-path-after.txt
+```

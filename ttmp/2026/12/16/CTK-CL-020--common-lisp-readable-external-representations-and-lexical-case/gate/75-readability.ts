@@ -19,17 +19,17 @@ export default (g: GateConfig) => {
     name: suite, what: 'Round-trip readable Lisp values through UTF-8 files on the VM and native executor',
     cwd: 'apps/common-lisp', report: 'node-test', argv: ['bash', '-ec', run + '\nTK_CHECKS=1 ' + run],
     arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 20, workspaces,
-    inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(12), 'checks-on': at(12) }, tiers: ALL,
+    inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(14), 'checks-on': at(14) }, tiers: ALL,
   });
   g.join('test', { suites: [suite], when: 'reached', strength: 'required', why: what });
   const clients = 'cl/readability-clients';
-  const files = ['format', 'format-plan', 'packages', 'printing', 'reader', 'reader-cursor', 'reader-stream', 'text', 'world-strings'];
+  const files = ['format', 'format-plan', 'packages', 'pathnames', 'printing', 'reader', 'reader-cursor', 'reader-stream', 'text', 'world-strings'];
   const test = [...NODE, '--test', ...files.map(file => 'test/' + file + '.test.ts')].join(' ');
   g.suite({
     name: clients, what: 'Check the existing Lisp reader, package, printer, FORMAT and compiled text clients',
     cwd: 'apps/common-lisp', report: 'node-test', argv: ['bash', '-ec', test + '\nTK_CHECKS=1 ' + test],
     arch: ['x64', 'arm64'], jobs: 1, minutes: 1, timeout: 20, workspaces,
-    inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(114), 'checks-on': at(114) }, tiers: ALL,
+    inputs: { tools: NATIVE_TOOLS, npm: true }, expect: { 'checks-off': at(117), 'checks-on': at(117) }, tiers: ALL,
   });
   g.join('test', { suites: [clients], when: 'reached', strength: 'required', why: what });
 };

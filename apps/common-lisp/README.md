@@ -269,7 +269,9 @@ case. For example, reading `ß` and `SS` interns distinct symbols. Non-ASCII
 letters are uncased in CTK, so `STRING-CAPITALIZE` and `~:(...~)` both start
 a new word at the next ASCII alphanumeric character. With readtable case
 `:invert`, the escaped printer quotes a package prefix to keep its letters
-out of the following symbol's case decision.
+out of the following symbol's case decision. Physical pathname components
+also use this rule. Reading `aß` with `:case :common` yields `Aß`, and
+reconstructing the pathname with `:case :common` recovers `aß`.
 
 The [layout tape](src/world/pretty-layout.ts) preserves a literal blank in
 character syntax before removing separator blanks at a conditional line break.

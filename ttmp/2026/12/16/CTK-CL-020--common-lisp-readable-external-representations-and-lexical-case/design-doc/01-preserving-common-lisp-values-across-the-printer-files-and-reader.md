@@ -309,6 +309,8 @@ The [pre-change comparison](../sources/07-path-before.txt) ran this operation an
 
 Treating every name containing a non-ASCII scalar as opaque is simpler but ignores ordinary ASCII letters in `aß`. Changing all pathname parsing would exceed the observed defect. Keep host selection, logical pathname syntax, local file access, namestring grammar and wildcard matching unchanged. Reconstruct the directory, name and type from common components. Use the result to reopen the same UTF-8 file and compare its contents, so a changed pathname cannot satisfy the test by resolving to another file.
 
+The [corrected comparison](../sources/09-path-after.txt) reports equality on all six names for the VM, native program and SBCL. CTK preserves the uncased accented character in `Aé`. The corresponding live test constructs each directory, name and type from the same local component, writes a UTF-8 file there, reconstructs the components using common case, compares namestrings and reads the expected contents from the rebuilt pathname.
+
 ## Implementation and qualification sequence
 
 1. Start with the existing ticket probe on the named base. Inspect the raw file spelling, first character code, symbol identity, shared cell identities and float format. Record the commands and the job transcript together.

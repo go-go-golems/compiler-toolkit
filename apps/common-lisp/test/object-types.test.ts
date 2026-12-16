@@ -137,3 +137,32 @@ test('a redirect holds its new target and arguments across allocations until the
     assert(target !== undefined && !h.alive(target));
   } finally { m.close(); }
 });
+
+test('metaclasses distinguish callable and method records from extensible stream instances', t => {
+  const s = new Session();
+  t.after(() => s.close());
+  const out = printer(s.world);
+  const run = (form: string) => s.evaluate(form).map(w => out.print(w));
+  assert.deepEqual(run(`
+    (defgeneric label (item))
+    (defmethod label ((item generic-function)) :generic)
+    (defmethod label ((item standard-method)) :method)
+    (defmethod label ((item standard-generic-function)) :specific)
+    (let* ((gf (function label))
+           (cls (class-of gf))
+           (method (find-method gf nil (list cls))))
+      (values (class-name cls)
+              (class-name (class-of cls))
+              (class-name (class-of (class-of method)))
+              (typep gf 'function)
+              (typep gf 'generic-function)
+              (label gf) (label method)
+              (class-name (class-of (find-class 'stream)))
+              (subtypep (class-of cls) 'standard-class)))`),
+    ['STANDARD-GENERIC-FUNCTION', 'BUILT-IN-CLASS', 'BUILT-IN-CLASS', 'T', 'T', ':SPECIFIC', ':METHOD',
+      'STANDARD-CLASS', 'NIL']);
+  for (const name of ['generic-function', 'standard-generic-function', 'method', 'standard-method', 'method-combination'])
+    assert.deepEqual(run(`(handler-case (defclass derived (${name}) ()) (error () :restricted))`), [':RESTRICTED']);
+  assert.deepEqual(run(`(defclass my-stream (stream) ((data :initform 7)))
+    (let ((s (make-instance 'my-stream))) (values (typep s 'stream) (slot-value s 'data)))`), ['T', '7']);
+});

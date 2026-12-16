@@ -40,8 +40,10 @@ function linearize(root: Word, bases: (node: Word) => readonly Word[]) {
   return result;
 }
 
-const standard = ['CLASS', 'STANDARD-CLASS', 'STRUCTURE-CLASS', 'BUILT-IN-CLASS', 'STANDARD-OBJECT',
-  'GENERIC-FUNCTION', 'STANDARD-GENERIC-FUNCTION', 'METHOD', 'STANDARD-METHOD', 'METHOD-COMBINATION'];
+// The name STANDARD-GENERIC-FUNCTION describes the default callable class.
+// Its instances are machine closures, and methods are dedicated records.
+// Neither representation has extensible instance slots. STREAM does.
+const standard = ['CLASS', 'STANDARD-CLASS', 'STRUCTURE-CLASS', 'BUILT-IN-CLASS', 'STANDARD-OBJECT', 'STREAM'];
 // These finer predicates do not introduce independently specializable classes.
 const classifiers = ['BOOLEAN', 'KEYWORD', 'STANDARD-CHAR', 'COMPILED-FUNCTION'];
 
@@ -119,7 +121,7 @@ export abstract class NominalTypes {
     };
     for (const op of ['DECLARATION', 'DYNAMIC-EXTENT', 'FTYPE', 'IGNORABLE', 'IGNORE', 'INLINE',
       'NOTINLINE', 'OPTIMIZE', 'SPECIAL', 'TYPE']) world.symbol(world.cl(op)).declaration = true;
-    group('STANDARD-OBJECT', 'CLASS', 'METHOD', 'METHOD-COMBINATION', 'GENERIC-FUNCTION');
+    group('STANDARD-OBJECT', 'CLASS', 'STREAM');
     group('METHOD', 'STANDARD-METHOD');
     group('GENERIC-FUNCTION', 'STANDARD-GENERIC-FUNCTION');
     group('FUNCTION', 'GENERIC-FUNCTION');
@@ -167,7 +169,7 @@ export abstract class NominalTypes {
     const w = this.world;
     const names = new Set(this.parents.keys());
     for (const name of ['T', 'HASH-TABLE', 'PACKAGE', 'RANDOM-STATE', 'READTABLE', 'RESTART',
-      'STRUCTURE-OBJECT', ...standard]) names.add(w.cl(name));
+      'STRUCTURE-OBJECT', 'METHOD-COMBINATION', ...standard]) names.add(w.cl(name));
     for (const name of classifiers) names.delete(w.cl(name));
     for (const name of names) {
       if (this.classes.has(name)) continue;
@@ -256,6 +258,8 @@ export abstract class NominalTypes {
       const cls = keep(old !== undefined && this.className(old) === name ? old : this.forward(name));
       if (!this.isStandard(cls)) fault('expected a standard class', 'ERROR');
       const parents = names.map(parent => keep(this.classes.get(parent) ?? this.forward(parent)));
+      for (const parent of parents)
+        if (h.get(parent, 0) === w.cl('BUILT-IN-CLASS')) fault('cannot subclass a built-in class', 'ERROR');
       // A layout-only revision still runs the instance update protocol.
       // Its class identity and the precedence facts used by dispatch persist.
       const previous = h.get(cls, 4);

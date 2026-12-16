@@ -1,0 +1,56 @@
+#gate node_modules ready
+#gate cl/registry-boot: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/01-boot.mjs /home/manuel/code/wesen/go-go-golems/_third_party
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:22:24.236Z
+#gate enforced: 535 of the tree's 9154 files (its declared inputs), traced
+GUIDE v24.18.0 x64 42 315908
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906 1814
+COMPILE /rt.lsp /rt.ctkfasl
+COMPILE /auxiliary/ansi-aux-macros.lsp /auxiliary/ansi-aux-macros.ctkfasl
+COMPILE /auxiliary/random-aux.lsp /auxiliary/random-aux.ctkfasl
+COMPILE /auxiliary/ansi-aux.lsp /auxiliary/ansi-aux.ctkfasl
+BOOT 259 360225
+BEFORE 0
+COMPILE /auxiliary/cl-symbols-aux.lsp /auxiliary/cl-symbols-aux.ctkfasl
+COMPILE /auxiliary/cons-aux.lsp /auxiliary/cons-aux.ctkfasl
+STOP TYPE-ERROR PUSH [["COMPILE-AND-LOAD","/compile-and-load.lsp",1538,1579],["COMPILE-AND-LOAD*","/compile-and-load.lsp",695,763],["<toplevel>","/data-and-control-flow/load.lsp",70,106],["<toplevel>","/gclload2.lsp",202,241],["<toplevel>","<string>",0,21]]
+file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:729
+          this.unwind({ error: Error(op.span.file + ':' + op.span.start + ': ' + message, { cause }) });
+                               ^
+
+Error: <string>:0: /gclload2.lsp:202: /compile-and-load.lsp:1538: expected a real
+    at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:729:32)
+    ... 5 lines matching cause stack trace ...
+    at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+    at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+    at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+  [cause]: Error: /gclload2.lsp:202: /compile-and-load.lsp:1538: expected a real
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:729:32)
+      ... 8 lines matching cause stack trace ...
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:320:13 {
+    [cause]: Error: /compile-and-load.lsp:1538: expected a real
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:729:32)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+        ... 2 lines matching cause stack trace ...
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+        at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:107:19
+        at Machine.withBinding (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:300:18)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:320:13 {
+      [cause]: Error: expected a real
+          at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/conditions.ts:145:11)
+          at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/conditions.ts:196:19
+          at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+          at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/conditions.ts:192:19)
+          at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/conditions.ts:84:39)
+          at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:721:24)
+          at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+          at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+          at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+          at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/ac8306-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+    }
+  }
+}
+
+Node.js v24.18.0

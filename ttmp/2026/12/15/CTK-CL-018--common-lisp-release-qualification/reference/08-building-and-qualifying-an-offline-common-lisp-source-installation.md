@@ -9,10 +9,14 @@ DocType: reference
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/docs/install.md
+      Note: Operator installation instructions
     - Path: repo://apps/common-lisp/package.json
       Note: Private runtime exports and REPL launcher
     - Path: repo://apps/common-lisp/scripts/embed-library.ts
       Note: Derive the embedded library from checked Lisp modules
+    - Path: repo://apps/common-lisp/scripts/stage.ts
+      Note: Private lock projection and staged source writer
     - Path: repo://apps/common-lisp/src/systems.ts
       Note: ASDF boot, dependencies, action observations and resume
     - Path: repo://apps/common-lisp/src/world/artifact.ts
@@ -21,6 +25,12 @@ RelatedFiles:
       Note: Exact production workspace targets and resolved versions
     - Path: repo://packages/run/src/native/build.ts
       Note: Node addon, native host compiler and headers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs
+      Note: Two-root setup, toolchain checks and dependency controls
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-consumer.mjs
+      Note: Compiled application and session transfer checks
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs
+      Note: Historical and current Lisp artifact readers
 ExternalSources: []
 Summary: Runtime workspace closure, repeatable private source distribution, independent process tests and rollback.
 LastUpdated: 2026-12-16T00:49:54.584696396-05:00
@@ -70,7 +80,7 @@ ctk-common-lisp
 | [packages/backend](../../../../../../packages/backend/package.json) | Host instruction selection and assembler generation. This is a runtime dependency of `ctk-run` even though Lisp's direct references to the backend are in tests. |
 | [packages/rv32](../../../../../../packages/rv32/package.json) | A declared runtime dependency of the backend. Its inclusion in an installation does not request a RISC-V test engine. |
 
-A six-name handwritten copy list would work today but could omit tomorrow's dependency. The packaging command will traverse the actual production edges. The qualification runner will separately assert the reviewed set of six names. A new edge therefore changes the package automatically and requires review in the qualification data.
+A six-name handwritten copy list would work today but could omit tomorrow's dependency. The [packaging command](../../../../../../apps/common-lisp/scripts/stage.ts) traverses the actual production edges. The [qualification runner](../scripts/81-roots.mjs) separately asserts the reviewed set of six names. A new edge therefore changes the package automatically and requires review in the qualification data.
 
 The first place to look for workspace traversal is [Gate's selector](../../../../../../tools/gate/select.ts). Its `readWorkspaces` combines runtime and development dependencies and drops external names. That behavior is correct for selecting tests. Installation needs the opposite treatment of a missing production dependency. It must identify the missing name and stop. Use the lockfile's own `node_modules/<name>` link records directly. There is no need to implement another npm resolver, semver parser or generic build system. Use npm itself to validate the final projected lockfile and create local links.
 
@@ -96,7 +106,7 @@ A source distribution needs the TypeScript implementation, the C and header file
 
 The [library generator](../../../../../../apps/common-lisp/scripts/embed-library.ts) reads [the manifest](../../../../../../apps/common-lisp/lib/manifest.json), calculates SHA-256 for each directory-local Lisp source and emits [library-sources.ts](../../../../../../apps/common-lisp/src/world/library-sources.ts). Reuse `embedLibrary()` in the producer. Reject a stale generated module with its path and the regeneration command. Regenerating in place during packaging could silently repair a dirty checkout and hide the release defect.
 
-The proposed invocation is `node apps/common-lisp/scripts/stage.ts /absolute/fresh-root`. The destination is a new directory owned by the caller. A subsequent `npm ci --offline --ignore-scripts --no-audit --no-fund` in that directory will install the workspace links. Use an empty cache during qualification. A successful installation must never depend on the monorepo's developer packages. Verify both commands through a minimal probe first. Keep the projected manifests private, preserve runtime exports, retain the REPL and document what is intentionally omitted. Exclude repository tests, development-only packages, generated native mappings and prior installations.
+The invocation is `node apps/common-lisp/scripts/stage.ts /absolute/fresh-root`. The destination is a new directory owned by the caller. A subsequent `npm ci --offline --ignore-scripts --no-audit --no-fund` in that directory installs the workspace links. Use an empty cache during qualification. A successful installation must never depend on the monorepo's developer packages. [81-probe.mjs](../scripts/81-probe.mjs) verifies the npm link and loader behavior before the full consumer tests. Keep the projected manifests private, preserve runtime exports, retain the REPL and document what is intentionally omitted. Exclude repository tests, development-only packages, generated native mappings and prior installations.
 
 Track content using a canonical sequence of relative file paths and SHA-256 digests sorted by path. Root paths, hostnames, timestamps and architecture-specific outputs must stay out of the portable source identity. Hash the source contents in each clean root independently. Compare every expected file and its digest before executing the installed code. Retain tool versions and observations separately from the repeatable payload. This supports a precise same-input source reproducibility claim. It makes no claim about GZip headers, npm cache records, compiled machine instructions or serialized object numbering.
 
@@ -164,7 +174,87 @@ An installed Lisp application has several kinds of state. A **FASL** is a compil
 | Native program | `native(nativeWindow)` on the producer | Recompile or restore through the consuming host's native backend. Verify invocation there, independent of the writer's mappings. |
 | System products | `systems(session.readEval(), files).sources(...).artifacts(cache, revision)` | Load a real provider and client with `:depends-on`. Check `actions().describe()` or `observe` to distinguish cold compile, reuse and changes. |
 
-The application has no previously published version to import. Qualify both directions between the two equal-source roots. Simulate format incompatibility separately by editing only the version bytes of a dedicated copy. [artifact.ts](../../../../../../apps/common-lisp/src/world/artifact.ts) checks the NUL-terminated marker before decoding any payload. Record the reader's expected-format diagnostic. Leave the good specimen untouched. Build a fresh artifact from trusted source and recover the original result. Preserve the original installation and its matching image so a separate rollback worker can still recover the saved state. This experiment does not claim compatibility with an old release. The coordinator owns the independent cross-host transport of actual candidate data.
+[82-artifacts.mjs](../scripts/82-artifacts.mjs) exercises the equal-revision case with a VM writer and native reader, then a native writer and VM reader. Each direction runs in both toolkit checking modes. The consumer rejects damaged copies before opening the retained bytes. [artifact.ts](../../../../../../apps/common-lisp/src/world/artifact.ts) checks a NUL-terminated marker, the framed length and the payload checksum. Altering a header alone exercises the first check. An actual runtime revision test also needs a well-framed payload produced by a different compiler.
+
+[82-state.lisp](../scripts/82-state.lisp) separates constants and allocated state. A trusted read-time form produces an immutable displaced octet literal. The runtime creates a fresh writable displaced array and a cell initialized by `LOAD-TIME-VALUE`. A cyclic cons detects loss of identity in another part of the graph. [82-consumer.mjs](../scripts/82-consumer.mjs) implements the following protocol.
+
+```text
+writer       compile source, load compiled bytes, advance 40 by 5, save
+reader       check transport digests and reject three corrupted copies of each file
+fresh load   add 3, then 7 to an initial 40            -> 43, 50
+resume       add 3, then 7 to the saved 45            -> 48, 55
+rollback     reopen retained state under the writer   -> 48, 55
+```
+
+The full packet checks the displaced writable view after wraparound, one initialization, the cycle, aliasing, the octet type and contents. The worker samples native invocations around each named call and checks that native execution entered the backend. The counter itself can change as the compiler evolves. The [local record](../sources/82-results.txt) gives the actual packets. The coordinator separately transfers candidate files between machines.
+
+### Upgrade and rollback with genuine historical files
+
+A useful earlier revision must declare its execution dependency and predate the specialized octet format. Commit `5ba799ba60f330abedc09da7461226276cb8c810` meets both conditions. The first candidate used here is `8a0833b0fab9805ca2916cb4534aefd2835c41c2`. Both packages call themselves version 0.1.0. Their supported payloads differ. Use the source identity and the actual reader checks to choose matching products.
+
+| Reader | Artifact produced by | Observed result |
+|---|---|---|
+| Historical | Historical | FASL load returns 17. Image continuation returns 22 and 23. |
+| Candidate | Historical | `invalid compiled file runtime revision` and `expected artifact format CTK-IMAGE/2` |
+| Candidate | Recompiled trusted source | FASL load returns 17. Image continuation returns 22 and 23. |
+| Historical | Candidate | `invalid compiled file runtime revision` and `expected artifact format CTK-IMAGE/1` |
+| Historical | Retained historical pair after refusal | FASL load returns 17. Image continuation returns 22 and 23. |
+
+[83-shared.lisp](../scripts/83-shared.lisp) uses syntax and state available at both revisions. The writer advances a new cell from 10 to 15 before exporting its entry. The independently loaded FASL starts with a new cell. This explains the difference between 17 and 22 on the same input of 7. Each packet contains a second value of 1 for the single initialization. A rebuild cannot recover mutable user data from an unreadable image. The service operator retains the earlier installation, state, cache configuration and any application data required to continue operation.
+
+Both compiled files use the outer format `CTK-FASL/1`. The payload requires `ctk-cl-core/1` or `ctk-cl-core/2`. A valid checksum and matching outer marker therefore do not suffice to identify a usable file. [83-worker.mjs](../scripts/83-worker.mjs) exercises the real readers. Raw pairs are retained as two gzip and base64 records with lengths and SHA-256 per artifact in [83-before.txt](../sources/83-before.txt) and [83-after.txt](../sources/83-after.txt). The historical and candidate pairs occupy 57,731 and 57,931 bytes in this text representation for the first rehearsal. See the [historical producer](../sources/83-legacy-results.txt), [candidate build](../sources/83-upgrade-results.txt) and [rollback](../sources/83-rollback-results.txt) records for the raw digests and diagnostics.
+
+#### A case the entry point alone missed
+
+Commit `f6fc0494b9427e78724f742453fc9ab062d4ec21` changed the initial world. The interpreter now binds all ten history symbols in a fresh session, registers `STEP` and treats `CONDITION` and `METHOD` as subtypes of `STANDARD-OBJECT`. Running the installation harness with that revision's unmodified compiler sources revealed a specific problem. It accepted the earlier `CTK-IMAGE/2` from `8a0833b`. Both entry-point values were correct, yet the restored environment disagreed with a fresh session.
+
+| Case on f6fc049 | STEP macro available | Bound history variables | CONDITION and METHOD subtypes | Application |
+|---|---|---:|---|---|
+| Load the earlier compiled file | Yes | 10 | Both | 17, with native entry |
+| Resume the earlier image | No | 0 | Neither | 22 then 23 |
+| Resume a new image | Yes | 10 | Both | 22 then 23 |
+
+The [comparison log](../sources/83-revision-results.txt) records both digests and the failed assertion. The same predicates agree on each of the [original historical](../sources/83-confirm-old-results.txt) and [original candidate](../sources/83-confirm-candidate-results.txt) matched pairs. This means the image contract needs to identify changes in the initial world as well as changes in its serialized layout. Compiled code still runs correctly in the destination world. A new image marker can preserve the working compiled-file route while refusing the incompatible saved environment.
+
+#### Reproduce with an exact revision
+
+Run the following from a fresh detached candidate worktree containing the ticket scripts, with the installed offline development cache available. Record `git rev-parse HEAD` and the staging manifest digest. For the original candidate verify that `git diff 8a0833b -- apps/common-lisp packages package.json package-lock.json LICENSE` has no changes relevant to the installation. Use the existing Gate client and a tmux session. Replace the local paths with the actual paths on the build machine. Both modes use the same [Gate definition](../gate/83-compatibility.ts).
+
+```sh
+ticket=ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification
+old=/tmp/ctk-cl-018-legacy
+jobs=/home/manuel/.cache/ctk-gate/gated/local-jobs
+candidate=$(pwd)
+npm ci --offline --ignore-scripts --no-audit --no-fund
+git worktree add --detach "$old" 5ba799ba60f330abedc09da7461226276cb8c810
+(cd "$old" && npm ci --offline --ignore-scripts --no-audit --no-fund)
+
+run_install_case() (
+  set -e
+  cd "$1"
+  npm run -s gate -- link "$ticket/gate/83-compatibility.ts"
+  trap 'npm run -s gate -- unlink 83-compatibility.local.ts' EXIT
+  CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party \
+    npm run -s gate -- test --here --base 075da21 --no-supersede --suites "cl/install-$2"
+)
+run_install_case "$candidate" upgrade
+"$ticket/scripts/83-prepare.sh" "$old"
+run_install_case "$old" rollback
+```
+
+For a fresh candidate production, preserve the checked-in pair first. Move `83-after.txt` to an external work directory **in the disposable checkout only**. With that file absent, `upgrade` verifies the historical refusal, builds the candidate, checks its own bytes and emits two `HISTORY` records. Use the full local worker log, since the summary does not contain the bytes. Confirm its tree and producer digest before selecting the log. Restore the candidate file from the verified records. The following commands show the extraction for a single local producer.
+
+```sh
+run_install_case "$candidate" upgrade
+log=$(rg -l -F '#gate cl/install-upgrade:' "$jobs"/*/log | xargs -r ls -t | head -1)
+rg -v '^HISTORY ' "$log"
+rg '^HISTORY ' "$log" > "$ticket/sources/83-after.txt"
+run_install_case "$candidate" upgrade
+"$ticket/scripts/83-prepare.sh" "$old"
+run_install_case "$old" rollback
+```
+
+To regenerate the historical fixture, start with a fresh detached historical worktree. Preserve both text files outside the disposable candidate checkout. Run [83-prepare.sh](../scripts/83-prepare.sh) against that historical tree. It checks the exact revision and a clean tracked diff, then copies only the deployment producer, the installation manual and the ticket harness. With no historical pair present, `run_install_case "$old" legacy` invokes the earlier compiler. Extract the records as above, selecting `#gate cl/install-legacy:` and writing `83-before.txt`. The initial candidate check consumes this file. The only material transferred back into the repository is the pair and its evidence. This is an engineering rehearsal against a known commit. No compatibility promise for published versions follows from the result.
 
 ### Dependent system
 

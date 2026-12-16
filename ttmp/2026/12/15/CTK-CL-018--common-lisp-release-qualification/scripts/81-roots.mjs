@@ -121,16 +121,23 @@ export function roots(work,node=process.execPath) {
     'embed',sha(read(app+'/scripts/embed-library.ts')));
   const first = materialize(a,false);
   assert.equal(materialize(b,true),first);
-  for (const r of [a,b]) {
-    // Producer npm script execution may have written log metadata. The
-    // consumer gets a separate cache, verified empty just before npm ci.
-    r.cache = join(r.consumer,'empty-cache');
-    mkdirSync(r.cache);
-    install(r);
-    symlinkSync(relative(r.consumer,join(r.release,'node_modules')),join(r.consumer,'node_modules'),'dir');
-    r.identity = sha(first);
-  }
-  return [a,b];
+  return [a,b].map(r => finish(r,first));
+}
+
+export function single(work) {
+  const r = layout(work,'instance',process.execPath);
+  return finish(r,materialize(r,false));
+}
+
+function finish(r,manifest) {
+  // Producer npm script execution may have written log metadata. The
+  // consumer gets a separate cache, verified empty just before npm ci.
+  r.cache = join(r.consumer,'empty-cache');
+  mkdirSync(r.cache);
+  install(r);
+  symlinkSync(relative(r.consumer,join(r.release,'node_modules')),join(r.consumer,'node_modules'),'dir');
+  r.identity = sha(manifest);
+  return r;
 }
 
 export function consume(r, script, ...args) {

@@ -13,6 +13,8 @@ RelatedFiles:
       Note: Install, validate and roll back from source
     - Path: repo://apps/common-lisp/scripts/stage.ts
       Note: Create the private production-only source workspace
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts
+      Note: Historical and candidate Gate jobs
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md
       Note: Design and phase-specific release evidence
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-imports.mjs
@@ -25,10 +27,18 @@ RelatedFiles:
       Note: Packet checks in an independent process
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-state.lisp
       Note: Runtime aliases and literal graphs
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh
+      Note: Detached earlier compiler installation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs
+      Note: Version checks, source rebuild and state continuation
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-native-hosts.txt
       Note: Toolchain versions and Linux native evidence
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-results.txt
       Note: Both directions and checks settings
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt
+      Note: Unmodified compressed 8a0833b artifacts
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt
+      Note: Unmodified compressed 5ba799b artifacts
 ExternalSources: []
 Summary: Source packaging, installation isolation, application upgrade and compatibility rehearsals.
 LastUpdated: 2026-12-16T00:49:53.313742062-05:00
@@ -220,4 +230,73 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/install-artifacts; npm run -s gate -- unlink 82-artifacts.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8766
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-state.lisp:Runtime aliases and literal graphs' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-artifacts.mjs:Cross-installation orchestration' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-consumer.mjs:Packet checks in an independent process' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/81-native-hosts.txt:Toolchain versions and Linux native evidence' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/82-results.txt:Both directions and checks settings'
+```
+
+## Step 4 — Rehearse actual historical readers and discover the reused image identity
+
+Commit `709754b` recorded successful transfer tests on equivalent installations. The next step asked what changes when the compiler itself changes. A historical /1 pair exercised the expected mismatch behavior. A second /2 example demonstrated an unintended acceptance that an entry-point test would have missed.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--define-the-private-installation-and-its-release-evidence).
+
+### What I did
+
+Created a detached `5ba799b` worktree. The earlier revision `50f6ea3` lacked the complete execution package declaration. The next commit supplies it before the octet representation changed. Added a shared one-installation setup and a separate external worker that uses only public module imports. Generated a real compiled file and live image through that detached compiler, retained their counted and hashed bytes in the ticket, and tested them in the first candidate `8a0833b`. Rebuilt from the same trusted source and used the resulting pair to test refusal and real recovery in the earlier reader. Extended the worker to inspect the destination's STEP macro, ten history bindings and two nominal subtype edges after both the load and the continuation. Ran it on a detached `f6fc049` tree where these facts changed. Updated the reference guide with commands, observations and interpretation.
+
+### Why
+
+The format marker and compiled runtime revision are independent decisions. Header editing alone never reaches the latter. The arithmetic entry point distinguishes initial state from saved state but cannot cover changes elsewhere in the initial world.
+
+### What worked
+
+The `5ba799b` producer and matching recovery both passed. The `8a0833b` candidate refused the incorrect runtime and image format and rebuilt its native entry from source. Each version returned 17 from a fresh compiled load and 22 and 23 from its saved image. The old reader gave `invalid compiled file runtime revision` and `expected artifact format CTK-IMAGE/1` on the candidate pair. The candidate reader gave the same compiled runtime error and `expected artifact format CTK-IMAGE/2` on the old pair. The `83-confirm-old` and `83-confirm-candidate` reruns passed including the new predicates.
+
+### What didn't work
+
+The command recorded as `83-revision` below failed, Gate tree `5b2a7c2bcc014dfa`. The new `f6fc049` reader silently accepted the previous /2 image. The new assertion after continuation raised `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:` with `actual: [ 'NIL', '(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)', 'NIL', 'NIL' ]` and `expected: [ 'T', '(T T T T T T T T T T)', 'T', 'T' ]`. See [83-revision-results.txt](../sources/83-revision-results.txt). The compiled-only result of 17, eight observed native entries, image results 22 and 23, and ten unbound history symbols all came from that run. During file inspection, `ls -l /tmp/ctk-cl-018-legacy/apps/common-lisp/{scripts,docs}` also reported `ls: cannot access '/tmp/ctk-cl-018-legacy/apps/common-lisp/docs': No such file or directory`. The historical tree has no installation guide. The preparation script supplies the staging script and documentation as untracked files and checks that its tracked contents remain unchanged.
+
+### What I learned
+
+The old and new /2 images both fit a wire layout, and their bytecode starts correctly. Restoring the old package state reinstates old macro visibility and old bindings. The image selector must change. The compiled-file protocol still works, because compiling or loading into a fresh world uses current definitions.
+
+### What was tricky to build
+
+Avoided keeping an old compiler fork by using the exact Git revision and two retained gzip and base64 transport records. Gate emitted the raw bytes in the local job log. The checked artifacts are 57,731 and 57,931 bytes in this representation. Decompression is bounded by each trusted fixture's original length, with an independent digest and header check before using the real readers. A clean tracked diff was checked in both historical worktrees.
+
+### What warrants a second pair of eyes
+
+Verify `git diff 8a0833b -- apps/common-lisp packages package.json package-lock.json LICENSE` at this step. Check [the shared program](../scripts/83-shared.lisp) for accidental reliance on later features. Compare the fresh and hydrated state predicates in [83-worker.mjs](../scripts/83-worker.mjs) with the exact failure.
+
+### What should be done in the future
+
+The coordinator is advancing the image marker to /3. Retain the /1 and /2 pairs and add a fresh /3 producer and reverse reader tests. The new reader should reject the old /2 image and use the /2 compiled file in a fresh world. Preserve the full cross-architecture and ASDF records separately.
+
+### Code review instructions
+
+Inspect the command log below and the reference guide's artifact matrix. The copied files on historical revisions are only the installation recipe, its operator guide, the test harness and its input records. The real source versions are immutable Git objects. The command that uses `cp --parents` targets the isolated `f6fc049` worktree for the failing comparison.
+
+### Technical details
+
+```sh
+git worktree add --detach /tmp/ctk-cl-018-legacy 5ba799ba60f330abedc09da7461226276cb8c810
+cd /tmp/ctk-cl-018-legacy && npm ci --offline --ignore-scripts --no-fund --no-audit
+ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh /tmp/ctk-cl-018-legacy && cd /tmp/ctk-cl-018-legacy && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-legacy; npm run -s gate -- unlink 83-compatibility.local.ts
+log=$(rg -l -F '#gate cl/install-legacy:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1) && rg -v '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-legacy-results.txt && rg '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt && wc -lc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-upgrade; npm run -s gate -- unlink 83-compatibility.local.ts
+log=$(rg -l -F '#gate cl/install-upgrade:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1) && rg -v '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-upgrade-results.txt && rg '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt && wc -lc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt
+ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh /tmp/ctk-cl-018-legacy && cd /tmp/ctk-cl-018-legacy && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-rollback; npm run -s gate -- unlink 83-compatibility.local.ts
+log=$(rg -l -F '#gate cl/install-rollback:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1) && rg -v '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-rollback-results.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/install-upgrade; npm run -s gate -- unlink 83-compatibility.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8769
+git worktree add --detach /tmp/ctk-cl-018-compare f6fc049
+cd /tmp/ctk-cl-018-compare && npm ci --offline --ignore-scripts --no-fund --no-audit
+cp --parents apps/common-lisp/scripts/stage.ts apps/common-lisp/docs/install.md ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/{81-install,83-compatibility}.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/{81-roots.mjs,83-*} ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-{before,after}.txt /tmp/ctk-cl-018-compare && cd /tmp/ctk-cl-018-compare && git diff --exit-code HEAD -- && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-upgrade; npm run -s gate -- unlink 83-compatibility.local.ts
+log=$(rg -l -F '#gate cl/install-upgrade:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1) && rg -v '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-revision-results.txt
+ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh /tmp/ctk-cl-018-legacy && cd /tmp/ctk-cl-018-legacy && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-rollback; npm run -s gate -- unlink 83-compatibility.local.ts
+log=$(rg -l -F '#gate cl/install-rollback:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1) && rg -v '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-old-results.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-upgrade; npm run -s gate -- unlink 83-compatibility.local.ts
+log=$(rg -l -F '#gate cl/install-upgrade:' /home/manuel/.cache/ctk-gate/gated/local-jobs/*/log | xargs -r ls -t | head -1) && rg -v '^HISTORY ' "$log" > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-confirm-candidate-results.txt
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts:Historical and candidate Gate jobs' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh:Detached earlier compiler installation' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs:Version checks, source rebuild and state continuation' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt:Unmodified compressed 5ba799b artifacts' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt:Unmodified compressed 8a0833b artifacts'
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md --file-note 'apps/common-lisp/docs/install.md:Operator installation instructions' --file-note 'apps/common-lisp/scripts/stage.ts:Private lock projection and staged source writer' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs:Two-root setup, toolchain checks and dependency controls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/82-consumer.mjs:Compiled application and session transfer checks' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs:Historical and current Lisp artifact readers'
 ```

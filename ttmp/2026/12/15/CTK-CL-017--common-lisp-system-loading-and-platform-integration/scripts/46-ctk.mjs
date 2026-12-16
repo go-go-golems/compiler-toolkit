@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Session, restore, native } from '@go-go-golems/ctk-common-lisp';
+import { Session, restore, native, onEntry } from '@go-go-golems/ctk-common-lisp';
 import { systems } from '@go-go-golems/ctk-common-lisp/systems';
 import { nodeFiles } from '@go-go-golems/ctk-common-lisp/node-files';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
@@ -15,8 +15,12 @@ const cpu = () => {
 const files = nodeFiles(root);
 const system = s => systems(s.readEval(), files).sources('/sample').artifacts('/cache/', 'ctk-cl-017');
 let app;
+const application = file => file === '46-protocol.lisp' || file.startsWith('/sample/');
 function install(s) {
   if (mode === 'native') s.use(native(nativeWindow));
+  if (mode === 'entry') s.use(onEntry(native(nativeWindow)));
+  if (mode === 'functions') s.use(onEntry(native(nativeWindow)).when(e => e.id !== 0));
+  if (mode === 'application') s.use(onEntry(native(nativeWindow)).when(e => e.id !== 0 && application(e.file)));
   if (mode === 'selected') {
     const target = native(nativeWindow);
     // Frontend spans survive both FASL and image relocation. Select the
@@ -24,7 +28,7 @@ function install(s) {
     s.use({
       compile(graph, ...rest) {
         const file = graph.get('core').lambdas[0].body.span.file;
-        if (file === '46-protocol.lisp' || file.startsWith('/sample/'))
+        if (application(file))
           return target.compile(graph, ...rest);
       },
     });
@@ -67,7 +71,10 @@ try {
       allocations:after.heap.allocations-before.heap.allocations,
       collections:after.heap.collections-before.heap.collections,
       used_words:after.heap.usedWords,
+      native_entries:after.native.entries-before.native.entries,
       native_invocations:after.native.invocations-before.native.invocations,
+      linked_before:before.native.linked,
+      released:after.native.released,
       live_native_bytes:after.native.liveBytes,
       linked:after.native.linked,
       linked_bytes:after.native.bytes,
@@ -76,4 +83,9 @@ try {
     };
     packet(op+' '+elapsed+' - '+result+actions+' '+JSON.stringify(stats));
   }
-} finally { s.close(); files.close(); }
+} finally {
+  s.close();
+  files.close();
+  const { linked, released, liveBytes } = s.describe().native;
+  if (linked !== released || liveBytes) throw Error('native mappings retained after close');
+}

@@ -45,6 +45,12 @@ RelatedFiles:
       Note: Historical full-heap and preallocated-record controls
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs
       Note: Valid 46-word integer classified as a reader error with 44 free words
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/06-historical.mjs
+      Note: New assertions for unchanged CL-018 budget and preflight fixtures
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/07-exits.mjs
+      Note: Hard-failure and repeated rearming controls
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/exercise.mjs
+      Note: Shared marks for prepared and physically constrained recovery
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-arm64.txt
       Note: Unchanged compiler on bling under 96 measured paths
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-x64.txt
@@ -55,6 +61,12 @@ RelatedFiles:
       Note: Historical zero-margin and measured-margin trials on both workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/26-reader-local.txt
       Note: Preimplementation VM and native observations with checks off and on
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/34-hardware-raw.txt
+      Note: 288 constrained runtime rows and matching controls on two hardware workers
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/36-exits-raw.txt
+      Note: 128 exit and nested-exhaustion attempts on both workers
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/40-records-local.txt
+      Note: Verified comparison of every backend, collection schedule and trigger
 ExternalSources: []
 Summary: Translate a configured word-budget refusal into a live Lisp condition with measured headroom.
 LastUpdated: 2026-12-16T03:03:22.010114787-05:00
@@ -475,7 +487,7 @@ Preserve a typed storage fault through the literal builder before mapping ordina
 
 ### How to replay the baseline
 
-Use the compiler and ticket at the measured preimplementation revision. The ordinary probes are in [gate/70-pressure.ts](../gate/70-pressure.ts). The [historical controls](../gate/71-before.ts) deliberately encode the original behavior and are only linked at this revision. A new implementation must use the updated integration expectations. Run the commands from the repository root in a tmux session with the installed workspace links.
+Use the compiler and ticket at `828c0e1`, the measured preimplementation revision. The ordinary probes are in [gate/70-pressure.ts](../gate/70-pressure.ts). The [historical controls](../gate/71-before.ts) deliberately encode the original behavior and are only linked at this revision. A new implementation must use the updated integration expectations. Run the commands from the repository root in a tmux session with the installed workspace links.
 
 ```sh
 ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
@@ -509,3 +521,90 @@ At [the arena boundary](../../../../../../apps/common-lisp/src/world/heap.ts) `r
 [Conditions.prepareStorage](../../../../../../apps/common-lisp/src/world/conditions.ts) retains the condition after the session has either loaded its library or completed image restoration. It supplies the machine with the measured count and a distinguished Lisp fault. Both fault boundaries use [Machine.dispatchFault](../../../../../../apps/common-lisp/src/world/machine.ts). If a normal fault hits this refusal during its construction, the method makes one further dispatch attempt. During emergency delivery any crossing that escapes the handler can be identified by the original transfer object at `unwind`. It remains ineligible until that object reaches its destination. Another ordinary condition with the same printed text has no access to the prepared record.
 
 The [seven permanent regressions](../../../../../../apps/common-lisp/test/storage-pressure.test.ts) cover the prepared condition, rest-list creation before frame publication, partial condition construction, repeated recovery, hard failure during handler or pending cleanup, direct primitive entry, raw host errors, reader classification, image liveness and session close. [The first local session request](../sources/29-session.txt) passed the type check and both checks modes. [The adjacent regression request](../sources/30-previous.txt) passed 82 existing tests in each mode, including the native machine and reader suites. The [application reference](../../../../../../apps/common-lisp/README.md#recovering-from-a-bounded-lisp-heap) documents the public budget and passive session description.
+
+## Constrained execution on the implemented runtime
+
+Two complete hardware requests exercised the source at `c07e5ea`. [Gate r9459](../sources/34-verdict.txt) passed all ten jobs. [Gate r9473](../sources/36-verdict.txt) passed both destination and hard-limit jobs. The [runtime records](../sources/34-hardware-raw.txt) and [transfer records](../sources/36-exits-raw.txt) retain the marks used by the [independent record assessment](../scripts/09-assess.py). The [checked summary](../sources/40-records-local.txt) also records the invocations actually reported by generated code.
+
+### Recoveries with no ordinary capacity available
+
+[The shared driver](../scripts/exercise.mjs) runs the same receiving code for both the original controls and [the constrained trial](../scripts/05-full.mjs). The ordinary limit was 8,148 words in an 8,192-word arena. In the first trial the protected expression requested an empty vector with 8,148 live words. In the second it requested a call to a function taking `&REST` with 8,145 live words. The first pair cost three words. The second could not fit. The third trial evaluated `(car 1)` at 8,148 live words. There was no ordinary capacity to build the original type-error instance.
+
+Each trigger ran with six different recovery choices under both execution engines, both checks settings, both collection schedules and both workers. This gives `3 × 6 × 2 × 2 × 2 × 2 = 288` constrained paths. The 240 selected exits returned the right packet. The 48 deliberately declined cases each preserved their store, completed cleanup and went through the debugger. The first handler mark saw exactly the three-word partial charge for the rest case and no prior charge in the two other cases.
+
+| Recovery choice | Attempts | Additional charged words after refusal |
+|---|---:|---:|
+| Exact `HANDLER-CASE` | 48 | 29 |
+| Parent `SERIOUS-CONDITION` | 48 | 29 |
+| Restart with an argument | 48 | 36 |
+| Restart crossing a suspended host callback | 48 | 36 |
+| Debugger selecting a restart by identity | 48 | 36 |
+| Decline with an unhandled diagnostic | 48 | 12 |
+
+The largest additional charge was 36 of 44 protected words. The largest total including construction before the refusal was 39. These counts differ from a sampled live set. The ordinary schedule reached a sampled maximum of 8,168 words. Collecting on every allocation and at every mark reduced the maximum to 8,162. The released fixed state ranged from 3,410 to 3,413 words. Each of the eight native profiles reported 999 actual invocations during the 18 constrained calls. The fixture confirms that the prepared instance, callback transfer, protected cleanup and receiving closure can survive collection.
+
+### A precise exit boundary and hard exhaustion
+
+[The second Lisp fixture](../scripts/07-exits.lisp) performs a block selection, a catch, a tagbody exit and a further block selection in one drive. The [host driver](../scripts/07-exits.mjs) drops and collects the old padding, then fills ordinary capacity inside the next protected expression. The final block selection verifies rearming after a `GO`. The ordinary test file separately uses two successive handler cases in a single `PROGN`.
+
+The failure control fills **all** 8,192 words during a handler. A second control drops the padding and executes a local throw inside protected cleanup before filling all 8,192 words there. Although that cleanup temporarily has enough space for two allowances, the local catch does not complete the original transfer. Any rearm at that catch would incorrectly refuse the request for the final pad.
+
+In both cases the next empty vector reached the hard diagnostic. A nonallocating counter in cleanup and an independent submission checked that each attempt completed one store, one signal visit and one cleanup. The sixteen profiles produced 96 completed transfers and 32 hard failures across 128 attempts. A succeeding independent call followed each hard failure. The real program can still exhaust its measured allowance. This result bounds the response to that exhaustion and verifies that the runtime does not recurse into another storage delivery.
+
+### Results against earlier source programs
+
+- The [successor harness](../scripts/06-historical.mjs) imports the unmodified CL-018 budget and preflight Lisp programs. All eight worker profiles observed `(:TOP 2 1 (:INSIDE 2))` and one debugger visit after the decline, followed by `(:TOP 3 1 (:INSIDE 3))` on success. The preflight then raised the count to two. The earlier source diagnostic still reports `92-budget.lisp:339: heap word limit exceeded` for the declined allocation.
+- The corrected [literal driver](../scripts/04-reader.mjs) returned `STORAGE-CONDITION` for the valid 46-word integer in all eight profiles and `READER-ERROR` for `#xQ`. A subsequent unpadded read returned the exact integer. To see the original `READER-ERROR` expectation for the valid literal, use `04-reader.mjs` at `828c0e1`.
+- The demand controls still produced the original 44-word maximum. The result is a bound for the specified paths. It does not give an arbitrary handler enough space to compile a new program or grow an unbounded sequence.
+
+### Reproduce the post-change results
+
+In a tmux session at the repository root, use the recorded revision and its installed workspace links. The first request checks the program. The second reads this ticket's immutable worker records. A new run needs its own evidence files before the record reader can assess it.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+gate=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/70-pressure.ts" "$ticket/gate/74-records.ts"
+  trap 'npm run -s gate -- unlink 70-pressure.local.ts 74-records.local.ts' EXIT
+  "$gate" test --base 8df03f6 --no-supersede \
+    --suites cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical,cl/storage-exits
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-records
+)
+```
+
+## Measure ordinary allocation cost separately from recovery demand
+
+The allocator now checks a reservation when it makes an object. A bounded drive also installs and releases that reservation. Neither cost is visible in the number of words consumed. A controlled timing on uu should separate the branch added to ordinary unbounded execution from the cost of enabling the bounded service. Keep the existing application's source entry points and the scheduler's `tools/bench/uu.sh` path.
+
+### Paired ordinary workloads
+
+Use four configurations in isolated Node processes. The first two use the source graph at `8df03f6` with either no explicit limit or a finite cap. The second two use `c07e5ea` with the same respective budget choices. A private working copy of the application source in each process avoids module cache sharing. Apply only the reverse source patch to the baseline copy and verify the resulting package and source inventory against a digest made from the original Git revision. Both use the same workspace packages. The temporary version comparison is not a second runtime shipped to users.
+
+A single timing request can then execute all four cases on one reserved worker. Two independent requests would add processor, load and clock differences to a relatively small expected effect. A single process that toggles modes would conflate the two configurations' JavaScript optimization histories. Use separate processes in balanced order.
+
+```text
+A    existing unlimited       B    existing finite limit
+C    candidate unlimited      D    candidate finite limit
+
+round 1       A       B       D       C
+round 2       B       C       A       D
+round 3       C       D       B       A
+round 4       D       A       C       B
+```
+
+Each configuration occupies each order position once, and each ordered adjacent pair occurs once. Four rounds are the smallest complete design for those four positions. Report paired per-round ratios, their median and spread. These paired results are descriptive. The timed script must record the actual tree, source digest, worker version, engine and allocation counts.
+
+Use [the CL-015 arithmetic and list kernels](../../../15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/47-input.lisp) with the complete octet domain `0…255`. Both return the sum `256 × 255 / 2 = 32,640`. The list kernel allocates 256 pairs, reverses the list and reduces it. The arithmetic kernel controls for a loop without the list. A separate host-to-Lisp case calls the ordinary `CONS` primitive once for each of the same 256 inputs and reads the result. It exercises the outer-drive cost directly. It has no generated Lisp body, so it belongs in one host series. The two Lisp kernels run on both VM and native and must prove that the latter entered emitted code.
+
+Choose an ample finite budget from the capacity occupied in the pilot. Use an additional ordinary arena growth step to separate the active guard from cap-induced collection. Report collections and successful word charges for each batch. Run first use separately, warm at the same count used for measurement, then measure fresh work. Adopt [the CL-017 calibration criterion](../../../15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39h-runs.py) of at least 100 ms per pilot batch so one millisecond of scheduling noise is at most one percent of that interval. Use a common count across all four variants for each workload and backend. Keep the raw durations of the measured batches even if a faster run later falls below the pilot target.
+
+Read the ratios in this order.
+
+- `D / C` compares the bounded candidate with the ordinary candidate in the same revision.
+- `C / A` estimates the change for an unlimited caller from the previous compiler to this one.
+- `D / B` estimates the revision change for an explicitly bounded caller.
+- `B / A` shows the previous implementation's own response to setting a limit.
+
+Qualify the staging mechanism through a minimal Gate probe before using it. Request distinct Gate items for each version, backend and finite/unlimited choice. The probes execute the exact checksum and counter paths without recording timings. The timed command alone is submitted through `tools/bench/uu.sh` after the fingerprints are verified. Keep caveats such as abnormal worker load, mismatched charge distributions and unstable ratios beside the results. No speed threshold determines correctness.

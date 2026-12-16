@@ -383,3 +383,87 @@ docmgr changelog update --ticket CTK-CL-019 --entry 'Deliver bounded pressure th
 for job in da97ec-j2 da97ec-j3; do tail -42 /home/manuel/.cache/ctk-gate/gated/local-jobs/$job/log |cut -c1-184; done
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 7 — Verify live recovery and controlled hard failure across both architectures
+
+Revision `c07e5ea` is the runtime under qualification. Gate r9459 and r9473 passed twelve hardware jobs. The full checkpoint r9296 is a separate request and is still running.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Moved the shared driver into `exercise.mjs`, keeping the original Lisp scripts and allocation marks. Added a real near-full drive for empty vectors, partial rest-list allocation and secondary faults. Replayed the earlier CL-018 Lisp sources with updated expectations. Added a hard exhaustion control on the handler path and on the cleanup path. Qualified and inspected all records with `09-assess.py` through Gate.
+
+### Why
+
+A prepared error on an unconstrained heap is a model of expected charge. The direct comparison needs the same code on an arena whose ordinary capacity is entirely occupied. The separate hard control proves that delivery cannot keep borrowing space past the limit.
+
+### What worked
+
+The first local runs passed. Gate r9459 passed ten jobs and r9473 passed two. The record reader verified 288 constrained calls, 96 completed destination transfers and 32 hard-limit failures. The post-refusal maximum was 36 words. Charges never crossed the 44-word allowance. All eight valid reader cases now report `STORAGE-CONDITION` and every legacy witness reflects the updated signal count.
+
+### What didn't work
+
+The relative-link inventory initially printed `missing ../../../../../../apps/common-lisp/README.md#recovering-from-a-bounded-lisp-heap` because it treated the fragment as part of the filename. Splitting off the fragment and checking the actual heading confirmed the link. All runtime requests passed.
+
+### What I learned
+
+The largest sampled occupancy was 8,168 of 8,192 words in ordinary execution. The forced-collection schedule reduced it to 8,162. The total charged words account for the full cost even when some temporary garbage is already gone.
+
+### What was tricky to build
+
+The hard cleanup can release its original padding and run an unrelated local catch. It must still be able to allocate through the last physical word. The original selected exit remains pending at that point.
+
+### What warrants a second pair of eyes
+
+The driver uses a named host callback to observe the pending packet. Check the host callback lease and the exact identity of the selected exit before generalizing this result to another calling convention.
+
+### What should be done in the future
+
+Measure the ordinary cost of the new branch and the explicit bounded policy separately. Keep the two baseline revisions and both budget modes distinct. Collect the full checkpoint when ready.
+
+### Code review instructions
+
+Start with `sources/40-records-local.txt`. Compare the retained historical state in `sources/34-hardware-raw.txt` with the destination sequence and full physical occupancy in `sources/36-exits-raw.txt`.
+
+### Technical details
+
+```sh
+npm run -s gate -- plan checkpoint --base 8df03f6 | tail -15
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede --detach
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9296
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-demand,cl/storage-full; npm run -s gate -- unlink 70-pressure.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-literal,cl/storage-historical; npm run -s gate -- unlink 70-pressure.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-probe,cl/storage-demand,cl/storage-full,cl/storage-literal,cl/storage-historical; npm run -s gate -- unlink 70-pressure.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9459
+for arch in x64 arm64; do for suite in storage-probe storage-demand storage-full storage-literal storage-historical; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9459 cl/$suite@$arch --tail 220; done; done
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-exits; npm run -s gate -- unlink 70-pressure.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-exits; npm run -s gate -- unlink 70-pressure.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9473
+for arch in x64 arm64; do for suite in storage-exits; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9473 cl/$suite@$arch --tail 68; done; done
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/74-records.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-records; npm run -s gate -- unlink 74-records.local.ts
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/exercise.mjs:Shared marks for prepared and physically constrained recovery' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/06-historical.mjs:New assertions for unchanged CL-018 budget and preflight fixtures' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/07-exits.mjs:Hard-failure and repeated rearming controls' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/34-hardware-raw.txt:288 constrained runtime rows and matching controls on two hardware workers' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/36-exits-raw.txt:128 exit and nested-exhaustion attempts on both workers' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/40-records-local.txt:Verified comparison of every backend, collection schedule and trigger'
+docmgr task check --ticket CTK-CL-019 --id z4pl && docmgr task check --ticket CTK-CL-019 --id p6pv && docmgr changelog update --ticket CTK-CL-019 --entry 'r9459 and r9473 passed 12 jobs on both workers. Account for 288 constrained recoveries and 128 rearm or hard-failure attempts in the archived record review.'
+python3 - <<'PY'
+from pathlib import Path
+import re
+for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md'),Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md')]:
+    links=re.findall(r'\]\(([^)]+)\)',d.read_text())
+    print(d.name,len(links))
+    for link in links:
+        if not (d.parent/link).exists(): print("missing",link)
+PY
+python3 - <<'PY'
+from pathlib import Path
+import re
+for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md'),Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md')]:
+    links=re.findall(r'\]\(([^)]+)\)',d.read_text())
+    print(d.name,len(links))
+    for link in links:
+        if not (d.parent/link.split('#',1)[0]).exists(): print("missing",link)
+PY
+rg -n '^### Recovering from a bounded Lisp heap' apps/common-lisp/README.md
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+```

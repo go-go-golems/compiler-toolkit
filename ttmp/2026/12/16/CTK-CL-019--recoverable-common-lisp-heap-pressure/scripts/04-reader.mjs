@@ -18,8 +18,10 @@ for (const backend of backends) {
     return heap.collect().capacityWords;
   });
   withSession(backend, { maxWords }, ({ s, heap, world, load, call, display }) => {
-    let begin, owner;
+    assert.equal(s.describe().recoveryWords, free);
+    let begin, owner, pad = true;
     s.platform().install(world.intern('STAMP'), 1, () => {
+      if (!pad) return [world.nil];
       const room = maxWords - heap.collect().usedWords;
       owner = world.retain(heap.filled('vector', room - free - 1, world.nil));
       begin = heap.collect();
@@ -37,6 +39,10 @@ for (const backend of backends) {
     emit('LITERAL', { backend, digits, maxWords, used: begin.usedWords, words, invocations, packet });
     assert.equal(begin.usedWords, maxWords - free);
     assert.equal(invocations > 0, backend === 'native');
-    assert.deepEqual(packet, ['READER-ERROR']);
+    assert.deepEqual(packet, ['STORAGE-CONDITION']);
+    pad = false;
+    assert.deepEqual(display(call('READ-PROTECTED', heap.string('#xQ'))), ['READER-ERROR']);
+    const [n] = call('READ-PROTECTED', heap.string(literal));
+    assert.equal(heap.integerValue(n), 1n << BigInt(4 * digits));
   });
 }

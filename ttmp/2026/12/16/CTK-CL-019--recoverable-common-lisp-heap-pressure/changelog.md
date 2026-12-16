@@ -27,3 +27,7 @@ All sixteen demand profiles reached the same peak of 44 charged words. Implement
 ## 2026-12-16
 
 Deliver bounded pressure through the live machine, protect pending exits, preserve typed reader refusals and rebuild the retained condition on restore.
+
+## 2026-12-16
+
+r9459 and r9473 passed 12 jobs on both workers. Account for 288 constrained recoveries and 128 rearm or hard-failure attempts in the archived record review.

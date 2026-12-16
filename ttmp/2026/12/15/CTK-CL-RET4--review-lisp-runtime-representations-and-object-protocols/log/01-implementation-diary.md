@@ -197,3 +197,114 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-represe
 python3 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/30-compare.py orders plain > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/30-no-version.csv
 python3 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/30-compare.py base orders plain > ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/30-results.csv
 ```
+
+## Step 4 — Integrate collector observations and consolidate the prior Gate configuration
+
+I integrated the graph fixtures in `68c9a50` and the standard and condition class work through `75a81c7`. The two branches used separate test drivers. Their diaries are linked from the ticket. I then checked what a combined Gate request would actually exercise.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+The exhaustive study (`1b4daaf`, `7fe25c2`, `2928031`) defines one comparison on graph identities, with a codec for each collector. The condition study (`e94cea6`, `2461eb5`, `4692af4`, `b5cc16f`) replaces two independent computations of effective fields. I reviewed the resulting code at the boundary where a type check can call Lisp.
+
+`gate/85-prior.ts` imports the 44 previous configuration functions in ticket order. `scripts/05-replay.sh` composes them with the current checks and the two Scheme workspace checks. I used a small Gate plan to verify imports across ticket directories before depending on them.
+
+### Why
+
+Linking dozens of individual scripts hid which inputs the campaign included. Explicit composition keeps each existing suite responsible for its inputs, phase, architecture and expected outcomes. The wrapper rejects pre-existing links to protect other work on this checkout.
+
+### What worked
+
+`r7501` exercised the graph and heap controls on both hosts. The detailed observations in `sources/10-graphs.csv.gz` cover 4,096 graph and root combinations in three executions, followed by one pressure run for each. All agreed. The plan contained the previous 63 named CL checks and 13 additional named checks. `r7506` ran those 13 independently and passed. In particular the additional catalog, phase and reference checks can stay in the replay.
+
+### What didn't work
+
+An initial scratch import generator raised `AssertionError` when its short names for the two structure suites collided. I used separate names in the static file. The first sandboxed Gate planning probe failed when the tree snapshot attempted `git -C /home/manuel/code/wesen/go-go-golems/compiler-toolkit add -A`, with `error: unable to create temporary file: Read-only file system` and `fatal: updating files failed`. The authorized rerun printed both demands. See `sources/40-compose-probe*.txt` and `40-prior-plan.txt`.
+
+### What I learned
+
+A common assertion about the observed graph survives a change of collector and word width. An implementation of object copying assumes much more, including who owns a forwarding address and which values have to be rewritten.
+
+### What was tricky to build
+
+The earlier shell list also narrowed the selected suites. Reading only the script count would have missed the 13 additional demands.
+
+### What warrants a second pair of eyes
+
+Audit the imports against their original ticket scripts and check the two cases where `structures` is part of the file name. Review the graph codec's check for equal values with unequal identity.
+
+### What should be done in the future
+
+Probe a standard instance that migrates while a store is pending. Verify the combined tree and all the linked checks independently.
+
+### Code review instructions
+
+Start in `gate/85-prior.ts`, then `scripts/05-replay.sh` and `sources/10-results.txt`. Compare `class-forms.ts` and `condition-classes.ts` to `84ba92f`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts && npm run -s gate -- plan test --base 235f3ad --suites cl/object-cache >ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/40-compose-probe.txt 2>&1; npm run -s gate -- unlink 85-prior.local.ts;tail -8 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/40-compose-probe.txt|cut -c1-168
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts && npm run -s gate -- plan test --base 235f3ad --suites cl/object-cache >ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/40-compose-probe2.txt 2>&1; npm run -s gate -- unlink 85-prior.local.ts;tail -8 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/40-compose-probe2.txt|cut -c1-168
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 235f3ad --no-supersede --suites cl/identity-catalog,cl/io-catalog,cl/list-library-probe,cl/standard-catalog,cl/ansi-iteration,cl/ansi-cons,cl/ansi-more,cl/ansi-control,cl/ansi-io-loop,cl/classes-reference,cl/object-catalog,cl/object-reference,cl/object-fixtures; npm run -s gate -- unlink 85-prior.local.ts
+docmgr task check --ticket CTK-CL-RET4 --id ekk2,93g4
+```
+
+## Step 5 — Preserve slot identity across reentrant validation and initialization
+
+A field offset obtained before a Lisp call can refer to a different field by the time the call returns. I reproduced silent corruption with an explicit initializer and with a type predicate. `85dff0b` changes the only standard assignment path and adds regression tests.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I wrote `scripts/32-reentrant-slots.mjs` to allocate an instance with PAYLOAD followed by SPARE, bind SPARE to :UNTOUCHED, and run DEFCLASS while assigning PAYLOAD. Reading SPARE inside the callback migrates that same instance. I repeated the experiment using a SATISFIES type predicate and an explicit initform. I added three stress tests in `test/classes.test.ts` for a second supplied value of NIL, a second initform replaced during migration, and an allocation change to a shared integer.
+
+`Classes.shared` now roots the original name and initarg plan, rechecks each candidate initializer against the current layout and preserves its value over assignment. `Classes.access` runs the predicate and resolves the name again if the instance layout changed. `Layouts.write` has a single job, a store with no intervening Lisp.
+
+### Why
+
+The name determines the destination. A previous layout may be collected once migration publishes its successor. A host reference to a descriptor cannot keep a Lisp closure alive. The type and allocation on the new destination can also differ.
+
+### What worked
+
+The focused Gate run on `f8aa63b222ea115d` passed three items including type checking, both modes of the 21 class tests and the independent SBCL run. CTK now prints `(T (:CHANGED) T :UNTOUCHED)` and reports exactly one callback in each case. SBCL 2.2.9.debian omitted the type predicate, and returned `(NIL NIL T (:CHANGED))` for the initializer. I recorded the latter discrepancy as a separate observation. The CTK invariant always requires both the target and the neighbor. I make no portable conformance claim about changing this class during its own initialization.
+
+### What didn't work
+
+The first two invocations of the probe failed with `AssertionError [ERR_ASSERTION]: type`, actual `'(NIL NIL T (:CHANGED))'`, expected `'(T (:CHANGED) T :UNTOUCHED)'`. The second recorded both forms before asserting. On the integrated uncorrected tree, the three new class tests failed with `Error: classes.lisp:124: unbound slot OTHER`, `Error: classes.lisp:526: unknown heap handle` and `Error: cannot print record readably`. The last reported the returned object when the new constraint should have rejected the value. I made that unexpected success produce :ACCEPTED in the final assertion. The raw logs are in `sources/32-*.log`.
+
+### What I learned
+
+A discrepancy against a reference can expose the same behavior on both sides. Here observing the previously bound neighbor supplies an independent check. [SHARED-INITIALIZE](https://www.lispworks.com/documentation/HyperSpec/Body/f_shared.htm) and [redefining classes](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm) explain the ordinary operations in this composition.
+
+### What was tricky to build
+
+Resolving the current offset just before the first store fixes the visible swapped value but still leaves stale initializer handles in the loop. The stress heap found that second problem.
+
+### What warrants a second pair of eyes
+
+Inspect assignment from the generated writer, explicit SETF, a supplied keyword and an initializer. All reach the checked access path. Check how the original plan and the newly computed value remain reachable.
+
+### What should be done in the future
+
+Measure the cost of resolving names in the integrated standard class path, then run the milestone checkpoint and cumulative replay.
+
+### Code review instructions
+
+Read `sources/32-observations.log` beside the two earlier failures. Review `Classes.shared` followed by `Classes.access` and `Layouts.write`. The new stress tests are at the end of `apps/common-lisp/test/classes.test.ts`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/reentrant-slots; npm run -s gate -- unlink 55-reentrant-slots.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/reentrant-slots; npm run -s gate -- unlink 55-reentrant-slots.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/ret4-classes; npm run -s gate -- unlink 55-reentrant-slots.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 235f3ad --no-supersede --suites cl/ret4-classes,cl/reentrant-slots,typecheck/apps/common-lisp; npm run -s gate -- unlink 55-reentrant-slots.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-integrated; npm run -s gate -- unlink 92-slots-timing.local.ts
+```

@@ -1,0 +1,32 @@
+06-control.ts 2861b6ef6b9fe0c800735f02d07b7085f69d618cd814c6e7af7d84bc41c61fcf
+06-compare.mjs cd77320f00e58db0c88e1da7e23cbc77707a179cf7a5b72b45a6ca768a7b8bd5
+.gate.d/55-heap-programs.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/55-heap-programs.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-heap-programs.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/55-heap-programs.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/cl-perf-05 for ctk-perf05-memory on tree dd3e09a9ddaa6cc7 (HEAD 16ecaa7 + changes): 2 demands, 2 items before listing
+  required    cl/heap-programs                    x64
+  required    cl/heap-programs                    arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree dd3e09a9ddaa6cc7 in 3.9 s
+uu: copied tree dd3e09a9ddaa6cc7 in 9.3 s
+submitted r10734: test ctk/cl-perf-05: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/cl-perf-05 (r10734) on tree dd3e09a9ddaa6cc7 after 0:13: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/heap-programs: part of test's plan
+  (judged by the expectations it was submitted with, config 2cbe7957e776; this checkout is tree 0599b852c86f8646)
+pass  cl/heap-programs @x64                uu        ok 1
+pass  cl/heap-programs @arm64              bling     ok 1
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-heap-programs.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/55-heap-programs.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/perf05-programs for ctk-perf05-memory on tree 8607cc3ea3c376c8 (HEAD 16ecaa7 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 8607cc3ea3c376c8 in 9.7 s
+submitted r10737: timing timing/perf05-programs: 1 items, expected about 2 min (measured times)
+PASS  timing timing/perf05-programs (r10737) on tree 8607cc3ea3c376c8 after 0:44: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 2cbe7957e776; this checkout is tree e45794fa4e0f324b)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10738: at its start 0 cores of other work (j10547 bench/timed), load 2.79 3.59 5.35
+timed job j10738: at its end 0 cores of other work (j10547 bench/timed), load 3.23 3.58 5.25
+results: /tmp/ctk-perf05-memory/ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/sources/perf05-programs.jsonl, perf05-programs.state.txt
+removed .gate.d/55-heap-programs.local.ts

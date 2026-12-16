@@ -89,6 +89,18 @@ for request in sys.argv[1:]:
                       s['native']['liveBytes']-r['native']['liveBytes'],
                       round(a['rss']/mib,2),round(b['rss']/mib,2),
                       *[round((b[k]-a[k])/mib,2) for k in ('rss','anonymous','v8Physical','v8Used','arenaUsed')])
+    print(request,'release and retain, independent process counters, MiB except windows')
+    print('arch backend checks scale windows code_live buffers external rss_before noop_rss_change trim_drop '
+          'rss_after anon_after nonanon_after glibc_used glibc_free')
+    for arch in ['x64','arm64']:
+        for backend in ['vm','native']:
+            pairs = read(request,backend,arch,False)
+            for (check,scale),((row,),(sample,)) in sorted(pairs.items()):
+                i,c,t = (sample[k] for k in ['initial','control','treated'])
+                print(arch,backend,int(check),scale,row['host']['windows'],
+                      *[round(x/mib,3) for x in (row['native']['liveBytes'],row['host']['arrayBuffers'],
+                        row['host']['external'],i['rss'],c['rss']-i['rss'],c['rss']-t['rss'],t['rss'],
+                        t['anonymous'],t['rss']-t['anonymous'],t['arenaUsed'],t['arenaFree'])])
     if (sources/f'{request}-repeat-vm@x64.txt.gz').exists():
         print(request,'before and after each peak, after trim, MiB')
         print('arch backend checks live_words rss[4] physical_v8[4]')

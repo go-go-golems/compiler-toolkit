@@ -1,0 +1,30 @@
+.gate.d/92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts
+.gate.d/56-heap-recovery.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/56-heap-recovery.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 55-heap-programs.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/55-heap-programs.ts, 56-heap-recovery.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/gate/56-heap-recovery.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 92-faults.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts (3 .local: this worktree's own)
+test ctk/cl-perf-05 for ctk-perf05-memory on tree a8de5ca302b1be90 (HEAD 16ecaa7 + changes): 8 demands, 8 items before listing
+  required    cl/heap-recovery                    x64
+  required    cl/heap-recovery                    arm64
+  required    cl/heap-interruption                x64
+  required    cl/heap-interruption                arm64
+  required    cl/fault-recovery                   x64
+  required    cl/fault-recovery                   arm64
+  required    cl/fault-native                     x64
+  required    cl/fault-native                     arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree a8de5ca302b1be90 in 4.3 s
+uu: copied tree a8de5ca302b1be90 in 10.4 s
+submitted r10742: test ctk/cl-perf-05: 8 items, expected about 2 min (measured, and configured for 4 of 8 demands not measured yet)
+PASS  test ctk/cl-perf-05 (r10742) on tree a8de5ca302b1be90 after 0:32: 8 items, 8 run, 0 shared, 0 already proven
+  narrowed to --suites cl/fault-recovery,cl/fault-native,cl/heap-recovery,cl/heap-interruption: part of test's plan
+  (judged by the expectations it was submitted with, config ba6d4fbff96c; this checkout is tree bbbbfc16c696d765)
+pass  cl/heap-recovery @x64                uu        ok 1
+pass  cl/heap-recovery @arm64              bling     ok 1
+pass  cl/heap-interruption @x64            uu        ok 1
+pass  cl/heap-interruption @arm64          bling     ok 1
+pass  cl/fault-recovery @x64               uu        ok 1
+pass  cl/fault-recovery @arm64             bling     ok 1
+pass  cl/fault-native @x64                 uu        ok 1
+pass  cl/fault-native @arm64               bling     ok 1
+removed .gate.d/56-heap-recovery.local.ts, .gate.d/92-faults.local.ts

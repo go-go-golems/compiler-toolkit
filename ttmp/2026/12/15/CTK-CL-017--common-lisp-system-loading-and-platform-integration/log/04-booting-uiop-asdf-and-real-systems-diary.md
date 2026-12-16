@@ -156,3 +156,56 @@ From the ticket worktree link `gate/64-asdf.ts`, then use the second command. Co
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-boot
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-boot,typecheck/apps/common-lisp
 ```
+
+## Step 3 — Run a user-defined ASDF method on the real plan
+
+The bootstrap in `46aeeee` loaded all upstream definitions. I then asked the planner to operate on an in-memory DEFSYSTEM that adds its own TEST-OP. This isolates dispatch from file compilation, which is under active development in the file worktree.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged `992fbb0` as `05f8bf8` so observers are ordinary session-owned Lisp function cells.
+- Added a focused compiler-interface suite in `64-asdf.ts` and implemented WITH-COMPILATION-UNIT in `63ac642`.
+- Verified successful TEST-OP dispatch after the macro was installed. The attached observer received a detached event without replacing the ASD method.
+
+### Why
+
+ASDF executes user code through CLOS. The test increments a Lisp variable in its own method, so merely loading the source cannot produce the expected value.
+
+### What worked
+
+Local Gate tree `1d0540b0d2821ab2` passed all three requested items. The compiler-interface checks ran with TK_CHECKS disabled and enabled. The in-memory system performed exactly once. See `sources/20-interface.txt` and `sources/20-method.txt`.
+
+### What didn't work
+
+The initial `cl/asdf-boot` request on `058648b597581b4f` stopped with `Error: asdf.lisp:551109: unbound function WITH-COMPILATION-UNIT`. The nearest stack frame was ASDF’s PERFORM-PLAN wrapper. The error is unrelated to the ASDF portability branch.
+
+### What I learned
+
+CTK emits diagnostics as they occur. No warning queue currently spans COMPILE calls. A compilation unit still has visible semantics for :OVERRIDE, zero or multiple values, nested units and nonlocal exits.
+
+### What was tricky to build
+
+An empty body must return NIL even when :OVERRIDE has a true value. A separate body PROGN preserves both this rule and arbitrary result packets.
+
+### What warrants a second pair of eyes
+
+If compilation later defers diagnostics, the condition machinery will need an enclosing dynamic boundary and independent nested units when :OVERRIDE is true.
+
+### What should be done in the future
+
+Observe actual compile and load actions. Associate provider content evidence with translated ASDF outputs.
+
+### Code review instructions
+
+Inspect `installCompilation` and the final test in `test/compiler-interface.test.ts`. Follow `plan.lisp` from PERFORM-PLAN to PERFORM-WITH-RESTARTS and then the inline system method.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-boot
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/asdf-interface,cl/asdf-boot,typecheck/apps/common-lisp
+```

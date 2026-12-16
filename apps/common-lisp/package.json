@@ -26,6 +26,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./node-files": "./src/node-files.ts"
+    "./node-files": "./src/node-files.ts",
+    "./systems": "./src/systems.ts"
   }
 }

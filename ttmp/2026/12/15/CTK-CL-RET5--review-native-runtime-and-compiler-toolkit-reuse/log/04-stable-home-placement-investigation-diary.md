@@ -244,3 +244,121 @@ CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gat
 ```sh
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites cl/home-tests,cl/stable-homes,typecheck/packages/mid,typecheck/apps/common-lisp
 ```
+
+## Step 4 — Verify both clients on x64 and arm64
+
+Implementation commit `01310d56b13c15af2aabfebb6b17390793e728de` carries the sparse rule and the tests. The corresponding request `r7979` ran all six focused items on tree `a45b7731b8040368`. It passed after 5 minutes 43 seconds including queueing. This is the scoped component check. The coordinator owns the integrated checkpoint.
+
+### Prompt Context
+
+See Step 1 for the full request.
+
+### What I did
+
+Saved the two corpus logs and x64 focused test log using the routed Gate CLI. Rechecked the gate's suite report and typechecks against the code submitted before committing the diary update. Wrote `scripts/37-footprint.py` for the census totals. A small probe parsed the three `scope` rows both from plain output and through the CLI's `|` prefix using `str.partition`. The sums were 24,256 and 23,376 bytes.
+
+### Why
+
+A single native link allocates scratch space for its largest function. Comparing the sum of all function layouts alone can misstate the memory change. A service's actual tagged traffic is a third measurement.
+
+### What worked
+
+Both x64 and arm64 ran all 30 focused tests with checks off and on, both corpus comparisons passed, and the two typechecks passed on x64. The x64 runner reported 16,472.56 and 16,893.08 ms for the two focused batches. The capture and cleanup stress case accounted for 1,993.61 and 1,625.31 ms. Enumerating the 1,024 graphs took 35.39 and 11.37 ms. These are diagnostic execution costs under Gate tracing.
+
+Observed 594 logical Lisp pairs, 539 physical pairs and 87 linked arrays. Total lexical capacity went from 9,504 bytes to 8,624 bytes. Total linked capacity went from 24,256 bytes to 23,376 bytes. Both hosts recorded 2,564 observed requests and 187,960 tagged input plus output bytes. These client-only results precede the separate projection change. Both Scheme routes used 23,960 bytes of stable slots across their example modules. Their distinct controls needed 32,384 and 32,376 bytes.
+
+### What didn't work
+
+No check failed. When the x64 jobs remained queued for several minutes I inspected `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r7979`. The scheduler showed `waiting for 1 cores on uu; the jobs holding them have run past their estimates`. The requests subsequently ran without resubmission.
+
+### What I learned
+
+Of 197 Lisp functions, 16 had reusable pairs in the measured order. The largest units in the library and CL-016 fell from 808 to 672 and 640 to 480 bytes respectively. The examples showed no benefit. Keeping both positive and negative examples matters for a representative decision.
+
+### What was tricky to build
+
+In the CL-016 driver `session.use()` selects bytecode for the small wrapper submitted after loading the workloads. Each already-compiled function retains its native executable and its own observer. The recorded requests therefore belong to the unit that supplied the executable.
+
+### What warrants a second pair of eyes
+
+Confirm that only tagged traffic is compared here. Flags, packet counts and other raw metadata pass through the ABI but do not enter the word counters. The numbered evidence documents profile the parent-independent implementation.
+
+### What should be done in the future
+
+Compare the final sparse solver to all controls on uu, using the saved CPU state and paired rotations.
+
+### Code review instructions
+
+Inspect `sources/35-remote.txt`, the two architecture logs, `sources/35-tests.txt`, and the combined `sources/37-footprint.txt`. Review the [decision record](../sources/37-stable-homes.md) beside the current native ABI if using the numbers after integration.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7979 cl/stable-homes@arm64 --tail 60
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7979 cl/stable-homes@x64 --tail 60
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7979 cl/home-tests@x64 --tail 140
+python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/37-footprint.py ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/31-baseline-output.txt ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/35-x64.txt ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/35-arm64.txt > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/37-footprint.txt
+```
+
+## Step 5 — Pair the final solver with both controls on uu
+
+The committed sparse rule was slower than distinct placement on Lisp and faster than the earlier Scheme rule in every paired comparison. It reduced Lisp scratch capacity and kept Scheme's existing widths. This combination justifies retaining one assignment operation and keeping every component of publication in its client.
+
+### Prompt Context
+
+See Step 1 for the full request.
+
+### What I did
+
+Used `tools/bench/uu.sh` in tmux on `01310d5` plus evidence files. Captured the source groups outside the timed region, checked the example results, replayed the actual objects with each strategy and rotated every method through each order position. Saved all JSON lines and CPU states. Preserved both final runs and the earlier dense trial. Removed the two local Gate links after both runs.
+
+### Why
+
+The first final run had activity on a neighboring core. Repeating the same complete experiment gave an independent view of variability. A paired comparison controls for a change of baseline across CPU conditions. It cannot separate all causes of timing variation.
+
+### What worked
+
+`r7990` ran tree `f23f108ce88d2b66` after 6:40 including 36 seconds of measurement on CPU 11. `r8210` ran tree `f2b3c915bfffb709` after 3:21 including 28 seconds of measurement on CPU 11. Checksums were 8,095 Scheme keys and 594 Lisp keys in each run. The median within-rotation Scheme sparse/original ratios were 0.421 and 0.415. The Lisp sparse/distinct ratios were 1.359 and 1.206. In the second run all seven other CPUs of the L3 group reported 0.0% activity and the CPU showed 3,795 MHz at both observations.
+
+In the second run Scheme required 3.121 ms for 1,656 assignments against 7.506 ms for the former algorithm. The Lisp batch of 197 assignments took 205.50 µs against 170.24 µs for the former distinct placement. The difference of medians was 35.26 µs, smaller than the 68.06 µs in the first run. See the [decision record](../sources/37-stable-homes.md) for the complete tables and limits.
+
+### What didn't work
+
+The first run had CPU 8 active for 7.2% of the measurement. The other group members reported 0.1–1.6%. The scheduler indicated `timing on uu: every open slot is in use (15: j7961, 11: j7987)` while waiting. The second request initially showed `waiting for uu to quiet: 12 cores of other work running, at most 8 beside a timed run`. No benchmark check failed. The sandboxed command `tail --pid=1116843 -n 2 -f ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/36-final-request.txt` exited immediately without an error while the external tmux session was still alive. Following the same log from the session's process namespace ran through completion.
+
+### What I learned
+
+The clean run's depth-224 sequential prefixes required 59.09 ms with full neighbor enumeration and 0.895 ms using sparse cursors. The simpler distinct rule took only 0.199 ms. Deep lexical nesting still costs more with shared stable slots. The peak observed application depth was 14.
+
+### What was tricky to build
+
+The first trial converted each input to call pairs for the private procedure. The final control works on source groups directly. Restrict comparisons to a single request. The two final trees differed only in reporting work. All code and benchmark paths were unchanged.
+
+### What warrants a second pair of eyes
+
+Check the two state files and raw JSON lines before comparing absolute timings. Each state transcript has trailing whitespace stripped. The two runs support the same directional conclusion but different absolute overheads. Counts of service payload bytes do not characterize the cost of scanning the metadata and handling a service.
+
+### What should be done in the future
+
+The coordinator has the implementation and owns combined qualification. Revisit the prefix invariant if future direct instructions or new transfer mechanisms can discard a binding without publishing first.
+
+### Code review instructions
+
+Read [the paired comparison](../scripts/32-compare.mjs), [the state of the first run](../sources/36-homes-sparse.state.txt) and [the quieter repeat](../sources/38-homes-repeat.state.txt). Reproduce the tables with the following commands. The diary, implementation and related tests stay on `ctk-cl/ret5-homes` for integration.
+
+### Technical details
+
+```sh
+PATH="/tmp/ctk-cl-ret5-homes/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-homes/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh 36-homes-sparse
+```
+
+```sh
+PATH="/tmp/ctk-cl-ret5-homes/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-homes/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh 38-homes-repeat
+```
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/32-summary.py ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/36-homes-sparse.jsonl > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/36-final-summary.txt
+python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/32-summary.py ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/38-homes-repeat.jsonl > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/38-repeat-summary.txt
+npm run -s gate -- unlink 70-homes.local.ts 71-home-tests.local.ts
+docmgr doctor --ticket CTK-CL-RET5 --stale-after 30
+```

@@ -1,0 +1,174 @@
+#gate node_modules ready
+#gate cl/qual-debug: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/tracing.test.ts test/session.test.ts test/recovery.test.ts test/native-machine.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/tracing.test.ts test/session.test.ts test/recovery.test.ts test/native-machine.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:53:28.852Z
+#gate enforced: 533 of the tree's 9204 files (its declared inputs), traced
+✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (2787.036049ms)
+✔ two captured functions, recursive reentry and opaque packets retain identities through collection (4503.744419ms)
+✔ the evaluated callable survives a change to its cell while the last argument runs (307.196892ms)
+✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (3621.23214ms)
+✔ old bytecode callers see relocated native closures and old function objects still run (341.554732ms)
+✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (3725.519199ms)
+✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (63.907355ms)
+✔ a native type predicate that reorders a class cannot redirect an assignment to the old neighbor (3804.750271ms)
+✔ the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart (3173.238212ms)
+✔ a primitive failure carries its operands into a live Lisp handler before cleanup (5964.766028ms)
+✔ the runtime distinguishes cell, type, control and argument failures (3539.743487ms)
+✔ a declining warning handler permits output, MUFFLE-WARNING exits through cleanup (3553.994084ms)
+✔ CERROR offers a lazy report and returns only through its own CONTINUE (3250.13689ms)
+✔ reports write streamed text and invoke lexical closures, object output respects escaping (2286.169818ms)
+✔ the debugger hook executes with its previous value disabled and can recover without a client (2570.896414ms)
+✔ a live debugger separates passive inspection, report callbacks and lexical transfer (2586.708908ms)
+✔ BREAK disables the hook, and break-on-signals pauses before normal handler search (2518.084509ms)
+✔ returning interactive actions retain packets, leaving the stop runs protected cleanups exactly once (1837.521521ms)
+✔ old closure keeps its mutable location, direct calls see redefinition (3323.144354ms)
+✔ pending packets, dynamic restoration and superseding transfers (3046.034797ms)
+✔ nonlocal exits preserve destination demand and invalidate escaped targets (2429.272782ms)
+✔ GO crosses a closure and cleanup repeatedly, including a final tag (2272.227412ms)
+✔ binding defaults are sequential, rest retains duplicate keywords and first value wins (2682.198823ms)
+✔ parallel and sequential specials, defaults and skipped DEFVAR initializers (2000.617258ms)
+✔ zero results and multiple-value calls, padding, discards and saved packets (1773.654985ms)
+✔ shared captured mutations and transitive captures differ across factory calls (2429.952271ms)
+✔ abrupt primitive errors run cleanups and report a source offset (1988.241936ms)
+✔ metadata follows a live literal vector through collection and release (2255.197428ms)
+✔ Lisp recursion uses the VM stack and returns through every continuation (689.13458ms)
+✔ interactive input resumes only an unfinished suffix and binds history across submissions (1840.884956ms)
+✔ a top-level form can change how the next form is read (1367.13307ms)
+✔ variable updates evaluate side effects before fetching the stored value (1781.686593ms)
+✔ escaping local functions keep their code without an extra mutable location (1151.65282ms)
+✖ history belongs to the initial world and only REPL evaluation advances it (28.505594ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in vm (4792.041175ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in native (4720.8623ms)
+✔ a reporting stream can invoke Lisp and collect before delivering a fresh result packet (245.212559ms)
+✔ saved trace names reattach to restored definitions and do not leak into a new session (187.051728ms)
+✖ STEP suspends real calls and resumes the same evaluated function in vm (1072.152074ms)
+✖ STEP suspends real calls and resumes the same evaluated function in native (1307.003744ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 37
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 42155.868719
+
+✖ failing tests:
+
+test at test/session.test.ts:207:1
+✖ history belongs to the initial world and only REPL evaluation advances it (28.505594ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   '(5 1 NIL #1=(+ 2 3) (VALUES 1 2) NIL (5) (1 2) NIL #1#)'
+  -   '(5 1 NIL (+ 2 3) (VALUES 1 2) NIL (5) (1 2) NIL (+ 2 3))'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/test/session.test.ts:216:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '(5 1 NIL #1=(+ 2 3) (VALUES 1 2) NIL (5) (1 2) NIL #1#)' ],
+    expected: [ '(5 1 NIL (+ 2 3) (VALUES 1 2) NIL (5) (1 2) NIL (+ 2 3))' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/tracing.test.ts:123:38
+✖ STEP suspends real calls and resumes the same evaluated function in vm (1072.152074ms)
+  Error: observe.lisp:13: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   22n
+  -   11n
+    ]
+
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:286:35)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:303:24
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   22n
+    -   11n
+      ]
+
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/test/tracing.test.ts:138:12
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/debugger.ts:89:7
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at stopAt (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/debugger.ts:82:14)
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/conditions.ts:151:7)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/conditions.ts:160:73
+        at Machine.withBinding (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:300:18)
+        at Restarts.associate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/restarts.ts:71:20)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/restarts.ts:83:59
+        at Machine.withBinding (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:300:18) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: [ 22n ],
+      expected: [ 11n ],
+      operator: 'deepStrictEqual',
+      diff: 'simple'
+    }
+  }
+
+test at test/tracing.test.ts:123:38
+✖ STEP suspends real calls and resumes the same evaluated function in native (1307.003744ms)
+  Error: observe.lisp:13: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   22n
+  -   11n
+    ]
+
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:286:35)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:303:24
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   22n
+    -   11n
+      ]
+
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/test/tracing.test.ts:138:12
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/debugger.ts:89:7
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at stopAt (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/debugger.ts:82:14)
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/conditions.ts:151:7)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/conditions.ts:160:73
+        at Machine.withBinding (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:300:18)
+        at Restarts.associate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/restarts.ts:71:20)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/restarts.ts:83:59
+        at Machine.withBinding (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3e137d-j3/enforce/apps/common-lisp/src/world/machine.ts:300:18) {
+      generatedMessage: true,
+      code: 'ERR_ASSERTION',
+      actual: [ 22n ],
+      expected: [ 11n ],
+      operator: 'deepStrictEqual',
+      diff: 'simple'
+    }
+  }

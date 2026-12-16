@@ -73,6 +73,14 @@ export abstract class NominalTypes {
 
   restoreTypes(data: unknown, read: Read) {
     const state = nominalState.read(data, read);
+    // The fresh kernel and the image share interned standard symbols.
+    // User types may extend the graph. Direct built-in parents, including
+    // their order in multiple inheritance, must agree with this runtime.
+    for (const [name, bases] of this.parents) {
+      const saved = state.parents.get(name);
+      if (!saved || saved.length !== bases.length || bases.some((base, i) => base !== saved[i]))
+        throw Error('incompatible built-in type hierarchy in image');
+    }
     this.marker = state.marker;
     this.tag = state.tag;
     replace(this.parents, state.parents);
@@ -121,7 +129,7 @@ export abstract class NominalTypes {
     };
     for (const op of ['DECLARATION', 'DYNAMIC-EXTENT', 'FTYPE', 'IGNORABLE', 'IGNORE', 'INLINE',
       'NOTINLINE', 'OPTIMIZE', 'SPECIAL', 'TYPE']) world.symbol(world.cl(op)).declaration = true;
-    group('STANDARD-OBJECT', 'CLASS', 'STREAM');
+    group('STANDARD-OBJECT', 'CLASS', 'STREAM', 'CONDITION', 'METHOD');
     group('METHOD', 'STANDARD-METHOD');
     group('GENERIC-FUNCTION', 'STANDARD-GENERIC-FUNCTION');
     group('FUNCTION', 'GENERIC-FUNCTION');

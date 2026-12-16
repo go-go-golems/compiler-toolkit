@@ -1,5 +1,5 @@
 import { entries, list, row, value, type Read, type Ref } from './wire.ts';
-import { compareReal, realValue } from './arithmetic.ts';
+import { compareReal, real, realValue } from './arithmetic.ts';
 import { isString, text } from './array-text.ts';
 import { integerValue } from './bounds.ts';
 import { equal } from './equality.ts';
@@ -7,7 +7,7 @@ import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import { parseKeywords } from './keywords.ts';
-import { spine } from './list.ts';
+import { list as lispList, spine } from './list.ts';
 import type { Machine } from './machine.ts';
 import { LayoutTape, type BreakKind, type TabKind } from './pretty-layout.ts';
 import { width } from './format-numbers.ts';
@@ -43,6 +43,8 @@ export class Pretty {
     if (!m.bound(dispatch)) m.assign(dispatch, this.copy(nil));
     m.define('COPY-PPRINT-DISPATCH', [0, 1], ([table = m.value(dispatch)]) => [this.copy(table)]);
     m.define('SET-PPRINT-DISPATCH', [2, 4], ([type, fn, priority = 0n, table = m.value(dispatch)]) => {
+      // A replacement can leave no other priorities to compare against.
+      if (!real(h.kind(priority))) typeFault(w, priority, 'REAL', 'expected a real pprint priority');
       const entries = this.entries(table);
       const i = entries.findIndex(e => equal(w, 'EQUAL', e.type, type));
       if (i !== -1) entries.splice(i, 1);
@@ -62,6 +64,7 @@ export class Pretty {
       return [nil];
     });
     m.define('PPRINT-INDENT', [2, 3], ([relative, amount, s]) => {
+      if (!real(h.kind(amount))) typeFault(w, amount, 'REAL', 'expected a real indentation');
       const number = realValue(h, amount);
       this.indent(streams.output(s), this.mode(relative, ['BLOCK', 'CURRENT']) === 'CURRENT',
         Math.round(isFloat(number) ? number.value : roundTo(...number, 'double').value));
@@ -136,12 +139,17 @@ export class Pretty {
     });
   }
 
-  private entries(table: Word) {
-    return this.tables.get(table) ?? typeFault(this.world, table, this.world.t, 'expected a pprint dispatch table');
+  private tableType() { return this.world.package('CTK').intern('PPRINT-DISPATCH-TABLE'); }
+  private entries(table: Word, allowNil = false) {
+    const entries = this.tables.get(table);
+    if (entries) return entries;
+    const w = this.world, type = this.tableType();
+    const expected = allowNil ? lispList(w.heap, [w.cl('OR'), w.cl('NULL'), type]) : type;
+    typeFault(w, table, expected, 'expected a pprint dispatch table');
   }
   private copy(source: Word) {
-    const w = this.world, entries = source === w.nil ? [] : this.entries(source).slice();
-    const key = w.heap.allocate('record', [w.package('CTK').intern('PPRINT-DISPATCH-TABLE')]);
+    const w = this.world, entries = source === w.nil ? [] : this.entries(source, true).slice();
+    const key = w.heap.allocate('record', [this.tableType()]);
     this.track(key, entries);
     return key;
   }
@@ -161,7 +169,7 @@ export class Pretty {
   select(value: Word, table = this.machine.value(this.world.cl('*PRINT-PPRINT-DISPATCH*'))) {
     const w = this.world;
     if (table !== w.nil) {
-      const entries = this.entries(table);
+      const entries = this.entries(table, true);
       if (!entries.length) return;
       // A SATISFIES predicate can edit this table and force collection.
       return w.heap.scope(keep => {
@@ -179,7 +187,10 @@ export class Pretty {
   }
 
   private mode<T extends string>(value: Word, names: T[]): T {
-    return names.find(k => value === this.world.keyword(k)) ?? fault('invalid pretty printing mode');
+    const w = this.world, mode = names.find(k => value === w.keyword(k));
+    if (mode !== undefined) return mode;
+    const expected = lispList(w.heap, [w.cl('MEMBER'), ...names.map(k => w.keyword(k))]);
+    typeFault(w, value, expected, 'invalid pretty printing mode');
   }
   private enabled() { return this.machine.value(this.world.cl('*PRINT-PRETTY*')) !== this.world.nil; }
   private limit(name: string, fallback: number) {

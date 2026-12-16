@@ -9,12 +9,6 @@ export class Repl {
   private pending = '';
   constructor(session = new Session()) {
     this.session = session;
-    const { world } = session;
-    for (const name of ['*', '**', '***', '/', '//', '///', '+', '++', '+++', '-']) {
-      const symbol = world.symbol(world.cl(name));
-      symbol.special = true;
-      if (!symbol.value.bound) symbol.value.set(world.nil);
-    }
   }
 
   get incomplete() { return !!this.pending; }

@@ -115,13 +115,28 @@ test('domain and range errors use the arithmetic failure callback', () => {
   ] as const) assert.throws(() => call(name, ...args), /DIVISION-BY-ZERO/);
   assert.throws(() => call('EXP', z(1024)), /OVERFLOW/);
   assert.throws(() => call('EXP', z(-1024)), /UNDERFLOW/);
-  assert.throws(() => call('EXP', z(-710)), /UNDERFLOW/);
   for (const name of ['SIN', 'SINH', 'ATAN', 'ASIN', 'ASINH', 'ATANH', 'TAN', 'TANH']) {
     assert.throws(() => call(name, z(tiny)), /UNDERFLOW/);
     assert.deepEqual(call(name, z(-0)), z(-0));
   }
   assert.throws(() => call('EXP', z(128, undefined, 'single')), /OVERFLOW/);
   assert.throws(() => call('ABS', z(huge, huge)), /OVERFLOW/);
+});
+
+test('real exponentials preserve nonzero subnormals and detect rounding to zero in either format', () => {
+  for (const [format, low, normal] of [['single', -149, -126], ['double', -1074, -1022]] as const) {
+    const f = (x: number) => z(x, undefined, format);
+    const least = 2 ** low;
+    // e^(1/4) is between 1 and 1.5. Both values round to one unit.
+    for (const offset of [0, 1 / 4])
+      assert.deepEqual(call('EXP', f(Math.log(least) + offset)), f(least));
+    assert.deepEqual(call('EXPT', f(2), f(low)), f(least));
+    assert.deepEqual(call('EXPT', f(2), f(low + 1 / 4)), f(least));
+    assert.throws(() => call('EXPT', f(2), f(low - 1)), /UNDERFLOW/);
+    assert.throws(() => call('EXP', f(Math.log(least) - 1)), /UNDERFLOW/);
+    const { real } = call('EXP', f(normal * Math.LN2 - 1));
+    assert.ok(isFloat(real) && real.format === format && real.value > 0 && real.value < 2 ** normal);
+  }
 });
 
 test('normalization preserves finite logarithms, phases and square roots', () => {

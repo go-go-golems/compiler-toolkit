@@ -26,7 +26,7 @@ test('condition families preserve both paths through multiple inheritance', () =
   t.define(b, [w.cl('ERROR')]);
   t.define(c, [a, b]);
   t.define(d, [b, a]);
-  assert.deepEqual(t.precedence(c), [c, a, b, w.cl('ERROR'), w.cl('SERIOUS-CONDITION'), w.cl('CONDITION')]);
+  assert.deepEqual(t.precedence(c), [c, a, b, w.cl('ERROR'), w.cl('SERIOUS-CONDITION'), w.cl('CONDITION'), w.cl('STANDARD-OBJECT')]);
   assert.throws(() => t.define(e, [c, d]), /inconsistent class precedence/);
   assert.throws(() => t.define(a, [c]), /cyclic type inheritance/);
 });

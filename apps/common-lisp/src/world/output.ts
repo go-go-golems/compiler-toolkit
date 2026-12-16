@@ -10,7 +10,6 @@ import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
 import { Pretty } from './pretty.ts';
 import { printer, reference, type Labels, type Printer, type PrintSettings } from './printer.ts';
-import { installTracing } from './tracing.ts';
 import type { Streams } from './streams.ts';
 import type { World } from './world.ts';
 
@@ -59,7 +58,6 @@ export class Output {
     const escape = world.cl('*PRINT-ESCAPE*'), readable = world.cl('*PRINT-READABLY*');
     this.installDescription(methods, slotNames);
     installInspection(streams, word => this.show(word));
-    installTracing(macros, streams, word => this.show(word));
     this.methods = methods;
     const generic = world.cl('PRINT-OBJECT'), any = world.types.requireClass(t);
     this.defaults = [any, world.types.requireClass(world.cl('STANDARD-OBJECT')),
@@ -113,11 +111,14 @@ export class Output {
       const s = streams.output(dest);
       streams.write(s, '#<');
       if (type !== nil) {
-        streams.write(s, world.symbol(world.types.of(x)).name);
-        if (fn !== nil || identity !== nil) streams.write(s, ' ');
+        streams.write(s, world.symbol(world.types.of(x)).name + ' ');
       }
       if (fn !== nil) machine.call(fn, []);
-      if (identity !== nil) streams.write(s, (fn === nil ? '' : ' ') + '{' + x.toString(16).toUpperCase() + '}');
+      if (identity !== nil) {
+        // With both fields and no body the type already ended in a space.
+        if (type === nil || fn !== nil) streams.write(s, ' ');
+        streams.write(s, '{' + x.toString(16).toUpperCase() + '}');
+      }
       streams.write(s, '>');
       return [nil];
     });

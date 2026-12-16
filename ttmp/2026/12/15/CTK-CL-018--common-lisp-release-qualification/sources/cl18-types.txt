@@ -1,0 +1,25 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 54-chapters.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-qualify for ctk-cl-018-qualify on tree c7f66472f7c52f43 (HEAD 1821c24 + changes): 1 demands, 1 items before listing
+  required    cl/rt-vm-types                      x64
+  --also cl/rt-vm-types: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/rt-vm-types)
+submitted r1: test ctk-cl/018-qualify: 1 items, expected about 2 h 15 min (configured times: no run of these suites measured yet)
+  cl/rt-vm-types: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[3:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[4:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+[5:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 h 15 min more (configured times: no run of these suites measured yet)
+FAIL  test ctk-cl/018-qualify (r1) on tree c7f66472f7c52f43 after 5:36: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/rt-vm-types: part of test's plan
+  (judged by the expectations it was submitted with, config dd16bcb1e6bb; this checkout is tree 6f8e8a66fc899870)
+FAIL  cl/rt-vm-types @x64                  laptop    ok 0 (1 failed)
+      cl/rt-vm-types on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/f46c59-j2/log
+      cl/rt-vm-types/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/rt-vm-types @x64  cl/rt-vm-types  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/rt-vm-types@x64

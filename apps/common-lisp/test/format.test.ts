@@ -316,3 +316,20 @@ test('default structure syntax keeps keyword markers when printing aesthetic slo
       ['"#S(EXAMPLE ...)"', '"#S(EXAMPLE :TEXT abc ...)"', '"#S(EXAMPLE :TEXT abc :COLOR GREEN)"']);
   } finally { s.close(); }
 });
+
+test('FORMAT and FORMATTER consume NIL radix arguments and normalize negative padding minima', t => {
+  const s = new Session();
+  t.after(() => s.close());
+  const controls = [
+    ['~vR/~v:R/~v@R', 'nil 5 nil 7 nil 9', 'five/seventh/IX'],
+    ['~10,-1R/~-1D/~vB/~vO/~vX', '123 123 huge 9 huge 9 huge 9', '123/123/1001/11/9'],
+    ['~-100000000000000000000A/~4,,vA/~vS', '"xyz" -1 "abcd" huge 123', 'xyz/abcd/123'],
+    ['~5,2,vA/~v,2,1A', '-1 "x" huge "z"', 'x    /z '],
+  ];
+  for (const [control, args, expected] of controls) {
+    const values = s.evaluate(`(let ((huge (- (ash 1 100))))
+      (values (format nil "${control}" ${args})
+              (format nil (formatter "${control}") ${args})))`);
+    assert.deepEqual(values.map(x => s.world.heap.text(x)), [expected, expected], control);
+  }
+});

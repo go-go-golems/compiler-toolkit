@@ -203,3 +203,17 @@ test('escaping local functions keep their code without an extra mutable location
   assert.deepEqual(run('(labels ((walk (n) (if (= n 0) n (walk (1- n))))) (walk 4))'), ['0']);
   assert.equal(s.describe().cells, 1);
 });
+
+test('history belongs to the initial world and only REPL evaluation advances it', t => {
+  const s = new Session();
+  t.after(() => s.close());
+  const show = printer(s.world);
+  const state = () => s.evaluate('(list * ** *** + ++ +++ / // /// -)').map(x => show.print(x));
+  assert.deepEqual(state(), ['(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)']);
+  const repl = new Repl(s);
+  repl.submit('(values 1 2)', () => {});
+  new Repl(s).submit('(+ 2 3)', () => {});
+  assert.deepEqual(state(), ['(5 1 NIL #1=(+ 2 3) (VALUES 1 2) NIL (5) (1 2) NIL #1#)']);
+  assert.deepEqual(s.evaluate('(let ((* 9)) (list * (* 2 3)))').map(x => show.print(x)), ['(9 6)']);
+  assert.equal(s.world.heap.integerValue(s.evaluate('*')[0]), 5n);
+});

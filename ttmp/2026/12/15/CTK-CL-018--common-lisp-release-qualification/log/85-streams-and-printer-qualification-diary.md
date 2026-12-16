@@ -1,0 +1,212 @@
+---
+Title: Streams and printer qualification diary
+Ticket: CTK-CL-018
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md
+      Note: Implementation plan and qualification criteria
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-initial.txt
+      Note: Partial caller log through PRINT.SYMBOL.RANDOM.3
+ExternalSources: []
+Summary: Reproduce archived stream, printer and format cases across the reader, runtime and condition system.
+LastUpdated: 2026-12-16T01:03:18.071389881-05:00
+WhatFor: Identify and audit source changes, regression cases, unsuccessful attempts and commits.
+WhenToUse: Before repeating an upstream observation or assessing unresolved discrepancies.
+---
+
+# Streams and printer qualification diary
+
+
+## Step 1 — Read the live RT results and set the review boundary before implementation
+
+The first inspection separates mistaken condition fields from failures to reconstruct an object. The refreshed [qualification guide](../design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md) describes the release experiment. My [applied guide](../reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md) follows the application's stream and printing paths at `1821c24`.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, the goal is to create an industrial-grade lisp compiler. continue following the roadmap and for whatever tickets ahead of you Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> As you then go trough the tickets and work (in parallel subagents or serially), before you start a ticket, make sure to flesh out the design document in full with all the gained new knowledge, and then start working on them, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each ticket is done,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>
+> Do add some "retrospective" tickets in there that are used to assess and refactor and tighten up things and take a step back, to stay in line with building a powerful reusable toolkit, using common lisp as a pressure point to make the thing coherent, elegant, reusable, consistent, around a set of sound core components.
+>
+> Leverage the fact that we can so easily define IRs and compiler passes and different approaches to be bold and not hesitate to run experiments and try different avenues.
+>
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assignment.** Own stream and printer discrepancies from the first original chapter replay. The coordinating branch owns ticket publication, aggregate claims and other chapters.
+
+### What I did
+
+Created the separate `ctk-cl/018-streams` worktree and two docmgr documents. Read the first I/O log, the independent parser, the pinned printer helper, prior implementation history and the relevant HyperSpec pages linked in the reference. The initial failure snapshot ends immediately before execution of `PRINT.SYMBOL.RANDOM.4`.
+
+### Why
+
+The original Lisp predicates inspect data and replay printed output in a fresh standard readtable. Local checks based on a JS exception message or a writer and reader with identical dynamic bindings miss these errors.
+
+### What worked
+
+The offline installation added 40 packages. `docmgr status --summary-only` located the worktree root. The partial ledger at the capture point reported 1,360 completions, 1,353 successes and seven failures in the I/O selection, including 800/803 stream successes. The live log subsequently added `PRINT.SYMBOL.RANDOM.4` as another failure.
+
+### What didn't work
+
+The initial `git status -sb` attempted to enter the worktree before creation. The tool reported `Rejected("Failed to create unified exec process: No such file or directory (os error 2)")`. I located the base with `git worktree list` and added the worktree. Two source searches used unmatched zsh globs. `rg -n 'make-(broadcast|concatenated|two-way|echo)-stream|pprint-dispatch' apps/common-lisp/test/*{stream,pretty}*` reported `zsh:1: no matches found: apps/common-lisp/test/*pretty*`, and `rg -n 'invert|INVERT|readtableCase|READTABLE-CASE|caseMode' apps/common-lisp/src/{reader*,world}` reported `zsh:1: no matches found: apps/common-lisp/src/reader*`. I used `apps/common-lisp/test` and `apps/common-lisp/src/world` instead.
+
+### What I learned
+
+The shared I/O guard originated at `d4651309`. The broad `T` condition and current-table round trip originated at `26db2a4b`. `3dcdabea` already deals with potential numbers. These checks predate the Gray stream extension.
+
+### What was tricky to build
+
+An incorrect stream can still satisfy `STREAM`. An actual dispatch table is a record tagged by a symbol in the session's CTK package. A useful expected type must accept positive examples while rejecting the datum.
+
+### What warrants a second pair of eyes
+
+Review the distinction between stream component checks and subsequent I/O, and the standard-readtable requirement for readable output.
+
+### What should be done in the future
+
+Write application regressions and repeat the original entries via Gate, preserving all observed failures.
+
+### Code review instructions
+
+Inspect the first seven full diagnostics in `sources/85-initial.txt`. Match the bound readtable in upstream `RANDOMLY-CHECK-READABILITY` with the conditional logic in `Printer.symbol`.
+
+### Technical details
+
+```sh
+git worktree add -b ctk-cl/018-streams /tmp/ctk-cl-018-streams 1821c24
+cd /tmp/ctk-cl-018-streams
+tmux new-session -d -c /tmp/ctk-cl-018-streams -s cl18-streams-install 'npm install --offline --no-fund --no-audit >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-install.txt 2>&1'
+docmgr status --summary-only
+docmgr doc add --ticket CTK-CL-018 --doc-type log --title 'Streams and printer qualification diary'
+docmgr doc add --ticket CTK-CL-018 --doc-type reference --title 'Qualifying composite streams and the Common Lisp printer'
+mv ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/03-streams* ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/85-streams-and-printer-qualification-diary.md
+mv ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/01-qualifying* ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log --partial
+awk '/^#gate|^TREE |^PROFILE |^CHAPTER |^RESULT .*","fail",/ {print} /^START PRINT.SYMBOL.RANDOM.4$/ {print;exit}' /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-initial.txt
+tar -xOzf /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b/auxiliary/printer-aux.lsp | grep -i -A83 '^(defun randomly-check-readability'
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md --file-note 'apps/common-lisp/src/world/streams.ts:Direction queries and composite stream construction' --file-note 'apps/common-lisp/src/world/pretty.ts:Ownership of the dispatch table entries' --file-note 'apps/common-lisp/src/world/printer.ts:Readtable-sensitive symbol emission' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-run.mjs:Original registered tests and chapter observations'
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/85-streams-and-printer-qualification-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md:Implementation plan and qualification criteria' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/85-initial.txt:Partial caller log through PRINT.SYMBOL.RANDOM.3'
+```
+
+## Step 2 — Restore direction errors, pretty table types and readable symbol identity
+
+**Commits** `5c25301` documents the first diagnosis and `0296b26` includes both application changes and tests. A controlled registration experiment then exposed a separate persistent printer-table mutation.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I added Gate suite `cl/qual-printing`, reran its 51 prior cases plus three new regressions and corrected the resulting defects. I reused the existing stream direction query, tagged table type, and ordinary symbol escaping path. The design supplement now includes the next printer cases and the controlled order experiment.
+
+### Why
+
+Successful stream direction tests should retain the existing dispatch paths. A failing constructor needs an expected type that a Lisp handler can inspect. An active readtable alone cannot check whether a readable symbol spelling survives a standard reader.
+
+### What worked
+
+Gate `e203bd0ef4665985` reported typecheck and 54 unit tests in each checks mode. The matrix includes all four readtable modes times the three print cases and eight symbol names. In the isolated dispatch experiment `PPRINT-FILL.4` returned its own registered symbol on the first call and `NIL` after the invalid write. The selector now chose `IDENTITY` in the captured initial table.
+
+### What didn't work
+
+On `0848de6383ce3c81`, `cl/qual-printing` reported `checks-off 51 (3 failed)`. The stream error was `Error: streams.lisp:577: expected an output stream` and the handler type assertions returned `[1n,1n,1n,5n]` rather than `[5n,5n,5n,5n]`. The new symbol matrix also had a missing closing parenthesis, `Error: printing.lisp:624: missing )`. I fixed the test expression before rerunning. A passing symbol test after this correction must be read with the original archived failures, since its first run stopped during parsing.
+
+`cl/print-effects` on `d28c00f65d4621e1` exited with `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:` with actual `{ before: true, priority: false, after: false }`. See `sources/86-before-log.txt` for both complete observations. Earlier exploratory paths in `rg -n 'function isReal|typeFault\\(.*REAL|\\(.*REAL.*[)]' apps/common-lisp/src/world/{arithmetic,numbers,number-ops,types,primitives}.ts` included `rg: apps/common-lisp/src/world/numbers.ts: No such file or directory (os error 2)` and the same diagnostic for `number-ops.ts`. `rg -n 'FORMAT.F.5|FORMAT.F.8' ttmp/2026/12/*/CTK-CL-*/{sources/*.tsv}` reported `zsh:1: no matches found: ttmp/2026/12/*/CTK-CL-*/{sources/*.tsv}`. Searching existing directories with `--glob '*.tsv'` worked.
+
+### What I learned
+
+A fresh set of special bindings can still refer to the previously mutated table. The prior case supplied a local table variable but never passed it as the fourth argument.
+
+### What was tricky to build
+
+The Gate runner registers all 21,830 names even for the three-call sequence. Its recorded symbols and Lisp predicates matter. The abbreviated diagnostic sequence is deliberately excluded from the full ledger.
+
+### What warrants a second pair of eyes
+
+Check the direct nominal type extension for dispatch defaults, the preexisting stream operational errors, the basename escaping rule, and the two dispatch observations in the diagnostic log.
+
+### What should be done in the future
+
+Check every priority independently of table size, restore precise mode errors, and test the structural output and numeric widths recorded in the additional guide section.
+
+### Code review instructions
+
+Compare `85-before-log.txt` with `85-cases-log.txt`, then search `86-before-log.txt` for `DISPATCH` and `OBSERVE`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/qual-printing; npm run -s gate -- unlink 85-streams.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 85-streams.local.ts
+grep -E '^RESULT \["(PRINT-STRUCTURE.1|SET-PPRINT-DISPATCH.ERROR.4|PPRINT-FILL.4|PPRINT-NEWLINE.ERROR.1|PRINT-UNREADABLE-OBJECT.(2|3)|FORMAT.R.8|FORMAT.D.28|FORMAT.D.29|FORMATTER.O.29)","fail",' /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-observations.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-effects && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-effects; npm run -s gate -- unlink 86-print-effects.local.ts
+```
+
+## Step 3 — Isolate persistent priority effects and recover the interrupted FORMAT suffix
+
+**Commits** `78bf1a7` documents the diagnostic and `8131fa1` checks the arguments and fixes the field lower bounds. I followed the before and after observations with a separate SBCL comparison.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Validated real priorities independently of table length, returned finite keyword member types for mode errors, preserved structure identifiers under PRINC, and handled the bodyless unreadable marker separators. Added one exact minimum calculation for integers and object fields. Replayed the interrupted printer suffix and isolated generation of tiny values from the real-value formatter.
+
+### Why
+
+An omitted argument, a negative lower bound and a positive request for storage are distinct conditions even when a single parameter occupies that position. The latter still has the same resource check. The suffix probe saves repeating all earlier random tests to learn whether another case interrupts evaluation.
+
+### What worked
+
+`5c562eef74606baf` reported typecheck and three successful observations. The original `IDENTITY` selection no longer appeared. `23ddec36a18c9cf6` reported typecheck and 58/58 both modes. The suffix started with `FORMAT.A.58` returning its registered symbol, then completed 1,164 observations, including seven discrepancies. The differential probe `571a1becfee21f83` used the same Lisp source in both implementations. See `87-before-log.txt`.
+
+### What didn't work
+
+The initial full I/O job `7647d9-j3` stopped at `FORMAT.A.58` with `/rt.lsp:9402: <eval>:0: FORMAT field exceeds string length limit`, after 2,338 completions and 118 mismatches. An original form requested `~-100000000000000000000a`. The separate float probe observed `FLOATING-POINT-UNDERFLOW` during `EXP` at both tested offsets for both least-positive floats. I sent the report and the reproduction to the arithmetic owner. The decision to count printer mismatches remains independent of that fix.
+
+Minor inspection issues included `ls .gate.d/*local.ts` reporting `zsh:1: no matches found: .gate.d/*local.ts` after unlink, and `rg -n 'formatCompiler|FormatPlan|FORMAT graph|~:@>' apps/common-lisp/{README.md,src/index.ts,test,docs}` reporting `rg: apps/common-lisp/docs: No such file or directory (os error 2)`. The API reference lives in the app README. The query `rg -n "case '\\\\n'|case '\\n'|case '%'" apps/common-lisp/src/world/format.ts` reported `rg: the literal "\\n" is not allowed in a regex`, so I used source ranges instead.
+
+### What I learned
+
+A correct two-argument dispatch method does not receive a call if its entry was erroneously replaced by a one-argument function. Seven remaining suffix discrepancies concentrate in nested literal blanks, a callback argument and single-segment justification. SBCL and the original expectations differ on several narrow decimal fields.
+
+### What was tricky to build
+
+The registration runner validates the same symbol names even when executing a selective experiment. A clean Gate exit for the suffix still recorded incorrect Lisp results. The ledger remains separate.
+
+### What warrants a second pair of eyes
+
+Inspect the ordered output of `86-effects-log.txt` and the `OBSERVE` lines in `86-suffix-sample.txt`. Verify the positive allocation limit and the behavior of a negative bignum in the local regressions.
+
+### What should be done in the future
+
+Resolve the seven remaining discrepancies, evaluate the zero-width numeric cases and replay both complete chapters without resetting shared state.
+
+### Code review instructions
+
+Inspect the code of `Formatter.params`, `minimum`, `Pretty.mode`, `CTK:UNREADABLE` and the original `SET-PPRINT-DISPATCH` form. The arithmetic owner can rerun `cl/print-fields` before merging any numerical changes.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j3/log --partial
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-effects,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-effects,typecheck/apps/common-lisp; npm run -s gate -- unlink 86-print-effects.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-suffix && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-suffix; npm run -s gate -- unlink 86-print-effects.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 85-streams.local.ts
+grep -E '^OBSERVE .*false,|^SUFFIX|^#gate|^TREE|^REGISTERED|^DIGEST|^OBSERVE \["FORMAT(TER)?.A.58"' /home/manuel/.cache/ctk-gate/gated/local-jobs/bb0488-j2/log >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/86-suffix-sample.txt
+```

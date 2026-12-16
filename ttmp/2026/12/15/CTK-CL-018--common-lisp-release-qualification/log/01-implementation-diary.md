@@ -175,3 +175,247 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/registry-boot --suites cl/registry-boot; npm run -s gate -- unlink 50-bootstrap.local.ts
 npm run -s embed-library -w apps/common-lisp
 ```
+
+## Step 3 — Collect real RT verdicts and fix missing debugging operations
+
+Commit `075da21` completed the declaration scanner and identity check. In `662cac1` I started collecting one RT verdict for every enabled case. The first two chapters showed a missing STEP macro and unbound history variables. These affected the public language even in batch sessions.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Reviewed the original driver, RT predicate and environmental effects. Stored an index of file paths and line numbers for the pinned archive. Retained the unmodified notes and RT conditions. Implemented a separate Python audit from the independently recorded name order.
+- Started a continuous VM run and a separate native execution run after VM registration. Added a fresh registry selection for earlier feedback while expensive randomized array cases run.
+- Created the ten specials when constructing a world. Left rotation with the REPL, including preservation when a second REPL attaches to an existing session.
+- Implemented dynamic call observation for STEP in the existing TRACE service. Added a debugger pause using SIMPLE-CONDITION and CONTINUE. Native operator guards still ask a passive question. Only the actual call reports. The machine roots the chosen closure before entering the observer.
+
+### Why
+
+A macro returning its input could preserve results but leave the debugger unable to observe the caller. The two engines share invocation and restart services, which gives one place to handle stopped code and nested evaluation.
+
+### What worked
+
+Tree `6fd5a333ede91840` passed type checking and 40 tests per toolkit checking mode. In both engines a debugger redefined TRIP during the stop. The original function returned 10 and 9 through a collection. The next call returned :NEW and 1. Nonlocal transfer left through nested STEP without leaking the observer. All 1,145 initial native symbol cases entered generated code. Only 1,143 of them matched in that first run.
+
+### What didn't work
+
+- `cl18-debug-before` proved both gaps with `<string>:6: unbound variable *` and `observe.lisp:14: unbound function STEP`. `cl18-debug` failed the test fixtures with `Expected values to be strictly deep-equal`. The printer labeled the identical last form in `+` and `-`. The debugger returned the encoded word `22n` for 11. I corrected the fixture to check sharing and decode the word using `heap.integerValue`.
+- `cl18-debug-packet` still saw `AssertionError [ERR_ASSERTION]: The input did not match the regular expression /STEP requires one form/`. The test callback was still assuming every condition was a step when the deliberate invalid invocation produced `PROGRAM-ERROR`. I detached the debugger for that assertion. See `sources/04-*.txt`.
+- During reconnaissance, `rg ... apps/common-lisp/src/world/{*.ts}` produced `no matches found`. I used `apps/common-lisp/src/world/*.ts`. `head -25 apps/common-lisp/test/native.test.ts` and `rg ... apps/common-lisp/docs` reported `No such file or directory`. The tests are in `native-machine.test.ts`. Searches for `CTK-CL-*iteration*/design-doc/*.md` and `CTK-CL-014D*/reference/*.md` found no matches. The original LOOP evidence is in the CL-014D diary and `sources/40-results.tsv`. An index display truncated with `head` produced `cut: write error: Broken pipe`. The initial web lookup assumed a structured response and got `TypeError: Cannot read properties of undefined (reading 'map')`. Retried reading the returned text.
+
+### What I learned
+
+RT enabled four OPEN tests under CTK that were disabled on SBCL. Two other load-context omissions still apply. This makes 21,828 live executions distinct from 21,829 reference names and 21,830 CTK registrations.
+
+### What was tricky to build
+
+The observer must distinguish checking a potential native call from entering it. A nested evaluation can allocate, change a binding or transfer control. The selected closure needs protection before the observer, even though a machine frame for it does not yet exist.
+
+### What warrants a second pair of eyes
+
+Verify the dynamic extent of reporting and stepping in `src/world/tracing.ts`. Check the ownership of the callee through collection in `Machine.invoke` and the no-debugger redirect. Inspect both observation streams independently of Gate job success.
+
+### What should be done in the future
+
+Inspect the results of the repeat, prioritize real reader and condition failures and record the known four arithmetic LOOP discrepancies separately.
+
+### Code review instructions
+
+Review `03-ledger.py`, `03-run.mjs`, `test/tracing.test.ts` and `test/session.test.ts`. Read the "Interactive inspection" section of the application README.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-review.py /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/03-review.tsv
+# cl18-ordered
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm --suites cl/rt-vm; npm run -s gate -- unlink 52-observe.local.ts
+# cl18-native
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-native --suites cl/rt-native
+# cl18-debug-before
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug --suites cl/qual-debug; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-debug
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug,typecheck/apps/common-lisp --suites cl/qual-debug,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-debug-packet
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug,typecheck/apps/common-lisp --suites cl/qual-debug,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-debug-arity
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug,typecheck/apps/common-lisp --suites cl/qual-debug,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-later
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-language,cl/rt-vm-io --suites cl/rt-vm-language,cl/rt-vm-io; npm run -s gate -- unlink 54-chapters.local.ts
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial /home/manuel/.cache/ctk-gate/gated/local-jobs/6b6b01-j2/log
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial /home/manuel/.cache/ctk-gate/gated/local-jobs/c1e54a-j2/log
+```
+
+## Step 4 — Reproduce the maximum-rank boundary and classify reference differences
+
+The debugger work landed as `1821c24`. A fresh application of the unmodified drivers confirmed that all five missing symbol and evaluation cases now match. I traced a different failure in MAKE-ARRAY.28 to the reader's recursion budget.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Applied the independent ledger checker to the six chapters and preserved rows and failure diagnostics.
+- Replayed the arithmetic indices and compound condition requests as authored examples on SBCL 2.2.9.debian. Read the archive's notes on the ambiguous condition case.
+- Added a nonempty maximum-rank round trip with collection and heap verification. Updated both negative nesting boundaries and the manual.
+
+### Why
+
+A rank limit counts axes. A reader activation also needs the outer dispatch form and the last operand. Raising the limit arbitrarily would not express this relationship.
+
+### What worked
+
+The six-chapter audit completed 5,213 cases with 5,208 matches. Local Gate tree `263c718774797323` passed all 41 reader and array tests in each checking mode plus type checking. The corrected reference script read rank 128 at its own maximum.
+
+### What didn't work
+
+- My first SBCL script requested CTK's rank 255 and got `The value 129 is not of type (MOD 129)` from SBCL. I read the reference's own `ARRAY-RANK-LIMIT` and checked its last supported rank.
+- The first CTK test raised `Error: <string>:260: reader nesting limit exceeded`, the same defect as the upstream expression. The old budget admitted the outer dispatch and all 255 list levels. It had no space left for the element.
+
+### What I learned
+
+CL-014D already diagnosed the arithmetic indices. The reference implementation and CTK agree with each other and disagree with the expected values in the archive. This is different from an internal inconsistency between reading and array allocation.
+
+### What was tricky to build
+
+The common cursor handles terminal delimiters and ordinary operands. Keeping its single recursion guard covers both host-defined reader functions and built-in macros.
+
+### What warrants a second pair of eyes
+
+Check that the rank and nesting tests still include a negative control and that the physical reader stack supports the reported maximum in both architectures.
+
+### What should be done in the future
+
+Audit signed-zero hashes, standard method and condition precedence and the recognizable subtype returned by TYPE-OF.
+
+### Code review instructions
+
+Start with `sources/04-language.json` and `05-sbcl.txt`. Compare the failing and successful tests, then inspect the definition of `nestingLimit` in `src/world/reader.ts`.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --save 04-language /home/manuel/.cache/ctk-gate/gated/local-jobs/7647d9-j2/log
+# cl18-types
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-types --suites cl/rt-vm-types
+# cl18-boundaries
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/55-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-boundaries --suites cl/rt-boundaries; npm run -s gate -- unlink 55-reference.local.ts
+# cl18-sbcl-limit
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/55-reference.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-boundaries --suites cl/rt-boundaries; npm run -s gate -- unlink 55-reference.local.ts
+# cl18-rank-before
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-reader --suites cl/qual-reader; npm run -s gate -- unlink 56-reader.local.ts
+# cl18-rank
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/56-reader.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-reader,typecheck/apps/common-lisp --suites cl/qual-reader,typecheck/apps/common-lisp; npm run -s gate -- unlink 56-reader.local.ts
+```
+
+## Step 5 — Use the same type relations at dispatch, inspection and the Lisp handler boundary
+
+Commit `f6fc049` repairs the original six chapters from hash tables through characters. I used the first host escape and the pending RT entries as separate findings. I integrated the printer team's commits through `7b90dcd` as `4a49643` after this test.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Split public type specifiers from dispatch classes for nonnegative integers and used the existing nominal graph for the condition and method edges.
+- Normalized both signs of floating zero in `SXHASH`. Retained `EQL` collision checks, including for complex components.
+- Passed the string designator and active length through the existing sequence and array checks. Character errors now reach Lisp conditions with inspectable fields. Added collection-sensitive and behavioral tests.
+- Added `57-identity.ts` and replayed the original RT group from the full registry. See `sources/06-*`.
+
+### Why
+
+The original `TYPE-OF.1` goes beyond “can I apply TYPEP?”. It also asks for the provable containment of the answer in built-in types. Altering the dispatch class to return an integer range would have changed class lookup and specialization.
+
+### What worked
+
+Gate tree `5592ccb2fe1be199` passed type checking and 87 tests in each mode. In `4ad87c-j2` the VM reported 158 + 500 + 1,394 + 626 + 509 + 259 = 3,446 matches. The ledger independently checked the name order and empty unresolved set.
+
+### What didn't work
+
+`f46c59-j2` recorded eight mismatches, then `/rt.lsp:9402: /auxiliary/char-aux.lsp:3086: expected one character` escaped at `CHARACTER.2`. On `9437cb-j2`, the initial class, interval and hash assertions failed as expected. I also wrote a Lisp character literal inside a JS template without `String.raw`. It failed to load with `SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]: Bad character escape sequence, expected 2 hex characters`. I corrected the template. On `89ea7f-j3`, 84 tests passed. Two class precedence expectations lacked `STANDARD-OBJECT` and a string length check expected `/invalid string length/` but got `text.lisp:0: sequence index out of bounds`. I changed the latter to exercise the Lisp handler and check the datum. The two failed attempts and the final request below are in chronological order.
+
+### What I learned
+
+A more precise public specifier can improve the information available to a compiler without changing the run-time tagging scheme.
+
+### What was tricky to build
+
+An open lower bound above the most positive fixnum expresses the positive bignums without allocating a new threshold bignum. The nested type list has to survive the allocator.
+
+### What warrants a second pair of eyes
+
+Inspect the two signed-zero keys in `test/types.test.ts`. The shared bucket is intentional. Confirm the class edges and fixed-layout method restrictions remain independent.
+
+### What should be done in the future
+
+Check the inherited state in the full run. Test the tiny values generated by the original numeric formatting cases.
+
+### Code review instructions
+
+Read the type specifier in `src/world/types.ts`, then the two consumers of `range` in `src/world/strings.ts`. Compare `06-types-escape.txt` and `06-types.txt` before reading the per-name TSV.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-types --suites cl/rt-vm-types
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/57-identity.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-identity --suites cl/qual-identity; npm run -s gate -- unlink 57-identity.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/57-identity.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-identity,typecheck/apps/common-lisp --suites cl/qual-identity,typecheck/apps/common-lisp; npm run -s gate -- unlink 57-identity.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/57-identity.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-identity,typecheck/apps/common-lisp --suites cl/qual-identity,typecheck/apps/common-lisp; npm run -s gate -- unlink 57-identity.local.ts
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-types --suites cl/rt-vm-types
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --save 06-types /home/manuel/.cache/ctk-gate/gated/local-jobs/4ad87c-j2/log
+```
+
+## Step 6 — Trace the apparent formatting error to the producer of the number
+
+Commit `1621685` changes the final rounding path for real exponentials. The upper and lower control cases continue to signal.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I compared the original `87-fields.lisp` component stages in SBCL and CTK. The old path treated a very negative exponent as evidence for the same tiny-root policy used by `SIN`. I used the existing explicit format conversion in the real power branch and kept a separate guard for binary64 underflow before conversion.
+
+### Why
+
+The printer is allowed to see the smallest positive subnormal. No formatter adjustment can repair a condition that ends argument evaluation.
+
+### What worked
+
+`f8ae53200db76d51` passed type checking, 25 tests in both modes, the comparison with SBCL and the 663-case historical driver. `sources/08-exp.txt` has all eight nonzero round trips. The offset one quarter is small enough for the exact exponential factor to round to one unit at the lower endpoint.
+
+### What didn't work
+
+The original `sources/87-before-log.txt` reports `:EXP FLOATING-POINT-UNDERFLOW` on five of eight inputs. The first staged diff check below reported `sources/08-exp.txt:50: new blank line at EOF.` I removed the empty terminal log line and reran the check.
+
+### What I learned
+
+The distinction between inexact conversion to a nonzero subnormal and loss to zero already exists in `asFloat`. The power branch needs both this distinction and detection of a zero that arrived from the host computation.
+
+### What was tricky to build
+
+For the input with negative infinite mathematical range, checking the converted value alone loses the original signal. The control uses a finite exponent whose exponential rounds to zero on the host.
+
+### What warrants a second pair of eyes
+
+Check that the integer and complex paths retain their separate operations, and that `SIN` and `SCALE-FLOAT` keep their inexact tiny-result behavior.
+
+### What should be done in the future
+
+Verify the complete printed fields through the original Lisp driver. Record unrelated field width differences separately.
+
+### Code review instructions
+
+Start with `test/complex.test.ts`, compare the logs and step into `elementary` only once the failing stage is known.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/58-powers.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/80-numbers.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/print-fields,cl/qual-powers,typecheck/apps/common-lisp,cl/numbers --suites cl/print-fields,cl/qual-powers,typecheck/apps/common-lisp,cl/numbers; npm run -s gate -- unlink 80-numbers.local.ts; npm run -s gate -- unlink 87-fields.local.ts; npm run -s gate -- unlink 58-powers.local.ts
+git diff --cached --check -- apps/common-lisp ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/01-implementation-diary.md ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/58-powers.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/{08-*,cl18-powers.txt}
+sed -i '${/^$/d;}' ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/08-exp.txt
+```

@@ -1,0 +1,11 @@
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906
+REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA [ 'DISASSEMBLE.ERROR.3' ]
+DIGEST-RAW ad522199c293f9ad5cc8e88e34aac6b01bda7ab920ce7b4d64e8161a504db8eb DIGEST-COMMON 1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3
+PROFILE vm x64 v24.18.0 symbols,eval-and-compile,data-and-control-flow,iteration,objects,conditions 5213
+CHAPTER {"chapter":"symbols","number":1145,"passed":1145,"entered":0,"instructions":1079531,"calls":189171,"invocations":0,"objects":895353,"words":3324114,"allocations":64682}
+CHAPTER {"chapter":"eval-and-compile","number":326,"passed":326,"entered":0,"instructions":1018450,"calls":195393,"invocations":0,"objects":895454,"words":3324712,"allocations":176318}
+CHAPTER {"chapter":"data-and-control-flow","number":1423,"passed":1423,"entered":0,"instructions":29786271,"calls":4309590,"invocations":0,"objects":895495,"words":3324879,"allocations":1921441}
+CHAPTER {"chapter":"iteration","number":841,"passed":837,"entered":0,"instructions":689784,"calls":96813,"invocations":0,"objects":895497,"words":3324883,"allocations":120169}
+CHAPTER {"chapter":"objects","number":805,"passed":805,"entered":0,"instructions":1002951,"calls":166813,"invocations":0,"objects":898042,"words":3334163,"allocations":153467}
+CHAPTER {"chapter":"conditions","number":673,"passed":672,"entered":0,"instructions":392674,"calls":59031,"invocations":0,"objects":898049,"words":3334184,"allocations":47912}
+END 5208 5213 a027f3b902d616734196de2594cbf1bcdba501e4b37b20a82eec2af24b9099d8

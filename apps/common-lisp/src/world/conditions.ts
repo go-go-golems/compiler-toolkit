@@ -7,6 +7,7 @@ import { fault, typeFault, type LispFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import { Output } from './output.ts';
+import { installTracing } from './tracing.ts';
 import type { Streams } from './streams.ts';
 import { list, unpack } from './list.ts';
 import { Restarts } from './restarts.ts';
@@ -44,6 +45,15 @@ export class Conditions {
       return true;
     }, io, methods, slotNames);
     this.restarts = new Restarts(world, machine, this.output);
+    installTracing(macros, io, word => this.output.show(word), () => {
+      if (!this.debug) return;
+      return fn => h.scope(keep => {
+        if (!this.debug) return;
+        const name = machine.functionInfo(fn).name ?? world.cl('LAMBDA');
+        const condition = keep(this.simple('SIMPLE-CONDITION', h.string('Step into ~S'), [name]));
+        this.pause(condition, 'Enter the function.');
+      });
+    });
     this.handlers = world.package('CTK').intern('*HANDLERS*');
     this.hook = world.cl('*DEBUGGER-HOOK*');
     this.breaks = world.cl('*BREAK-ON-SIGNALS*');

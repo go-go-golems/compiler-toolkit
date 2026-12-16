@@ -21,7 +21,9 @@ import type { Streams } from './streams.ts';
 import { isTable } from './table-storage.ts';
 import { entries, flag, id, list, oneOf, optional, replace, row, scalar, text, value, vector, type Read } from './wire.ts';
 
-const format = 'CTK-IMAGE/2';
+// This revision covers the saved kernel bindings and class graph too.
+// Library digests cannot detect bootstrap changes in the TypeScript host.
+const format = 'CTK-IMAGE/3';
 type Entry = { package: string; name: string };
 type Settings = { entry?: Entry };
 

@@ -1,0 +1,224 @@
+#gate node_modules ready
+#gate cl/qual-identity: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/types.test.ts test/object-types.test.ts test/condition-classes.test.ts test/hash-tables.test.ts test/arithmetic.test.ts test/printing.test.ts test/format.test.ts test/world-strings.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/types.test.ts test/object-types.test.ts test/condition-classes.test.ts test/hash-tables.test.ts test/arithmetic.test.ts test/printing.test.ts test/format.test.ts test/world-strings.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9437cb-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T06:10:08.545Z
+#gate enforced: 533 of the tree's 9227 files (its declared inputs), traced
+✔ a deferred constant owns one heap value and never allocates during tracing (24.097199ms)
+✔ named constants distinguish their value from their symbol in all four spellings (6098.092482ms)
+✔ decimal literals round once at destination precision and observe active reader bindings (2701.315907ms)
+✔ the shortest printed decimal recovers subnormals, normal boundaries and signed zero (2520.753163ms)
+✔ arithmetic, comparison and equality have distinct rules for contagion (3003.897852ms)
+✔ complex parts and explicit coercions preserve signed zero and the requested format (3891.351457ms)
+✔ the original operands and operation remain visible through handlers under collection (11989.090429ms)
+✔ a compiled file relocates named and literal values and publishes full packets in another heap (7261.24606ms)
+✔ condition families preserve both paths through multiple inheritance (95.501469ms)
+✔ TYPEP primitives recognize intersections, exact interval endpoints and typed literals (74.389921ms)
+✔ standard condition slots preserve their object identity, NIL defaults and inheritance under GC (1397.445083ms)
+✔ definition and construction obey distinct dynamic environments and share lexical captures (5267.729697ms)
+✔ condition definitions are usable while compiling and relocate defaults, accessors and reports (8667.446881ms)
+✔ a shared reader dispatches on the actual condition and the most specific slot (4591.09912ms)
+✔ bad slots, missing readers and invalid class options report structured conditions (7638.839866ms)
+✔ slot operations distinguish missing, unbound, bound NIL and inherited shared slots (6391.976805ms)
+✔ a redefinition drops old class roots and leaves same-spelled types in another world alone (9835.396339ms)
+✔ inherited default initargs, repeated keys and a lexical report function use Lisp evaluation rules (7547.820402ms)
+✔ redeclaring shared allocation inherits an initializer without sharing the parent cell (5257.851006ms)
+✔ old condition locals keep their original offsets across inherited changes and current shared cells (8131.710224ms)
+✔ condition readers, writers and handlers share ordered inherited keys and all slot type checks (7872.867569ms)
+✔ field derivation is passive and combines declarations in precedence order (0.385517ms)
+✔ a reentrant default preserves pending inherited lexical initializers only while needed (6056.399436ms)
+✔ condition storage keeps empty and singleton histories distinct after new declarations (5368.75451ms)
+✔ nested FORMAT controls preserve the right argument cursor and escape destination (5627.224914ms)
+✔ FORMATTER survives a fresh load and nested callback effects execute once on the selected stream (3096.037058ms)
+✔ WRITE obeys temporary overrides, printer bounds, graph labels and readable restrictions (3845.389326ms)
+✔ logical blocks lay out buffered actions once, observing the margin and dynamic print limits (3823.981739ms)
+✔ pprint dispatch copies keep captured closures live and honor priority and deletion (4578.323626ms)
+✔ graph labels span custom printers, fallback PRINT-OBJECT and PPRINT-POP across collection (7468.044869ms)
+✔ conditional breaks, character readback and explicit unreadability (7482.101316ms)
+✔ PPRINT-POP counts requests even when NIL supplies all popped values (10355.715182ms)
+✔ PRINC changes only letters affected by readtable case and recognizes digits inside words (7767.644776ms)
+✔ printing a huge empty array bounds repeated prefixes by both level and length (3505.270837ms)
+✔ nested FORMAT fields finish their own layout and observe the logical prefix column (4203.313164ms)
+✔ every non-graphic scalar has a readable name and ~:C uses it (5746.139017ms)
+✔ shared list tails contribute labels only when visible within the length limit (8875.047042ms)
+✔ default structure syntax keeps keyword markers when printing aesthetic slot values (6532.243555ms)
+✔ four tests distinguish identity, numeric type, exact projection and case folding (1563.462347ms)
+✔ logical array hashes observe active vector elements, full ranks and equalp specialization rules (557.924027ms)
+✔ empty NIL vectors have string equality and hash even with an inactive tail (679.247107ms)
+✔ rehash, current-entry removal, clearing and loss of the owner release exactly the expected edges (526.65418ms)
+✔ shared dags and deep lists hash without recursion, and equal cycles of different periods agree (3370.335143ms)
+✔ EQUALP table searches roll back failed cyclic candidate pairs and compare values by content (839.206678ms)
+✔ SXHASH is stable across worlds, differing allocations, sharing and changes invisible to EQUAL (2033.589292ms)
+✔ standard names and structured keys measure bucket distribution and survive each growth mode (1402.929495ms)
+ℹ {"family":"symbol","initial":0,"additive":false,"changes":10,"count":978,"size":1024,"occupied":637,"longest":5}
+ℹ {"family":"symbol","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":611,"longest":6}
+ℹ {"family":"pair","initial":978,"additive":false,"changes":0,"count":978,"size":978,"occupied":633,"longest":5}
+ℹ {"family":"pair","initial":0,"additive":true,"changes":1,"count":978,"size":979,"occupied":626,"longest":4}
+✔ zero and fractional thresholds are hints, additive and multiplicative growth preserve settings (3497.806845ms)
+✔ a compiled iterator evaluates the source once, visits NIL, supports removal and returns a single final NIL (5748.872076ms)
+✔ generated update, remove and lookup traces agree with a linear association list (612.618574ms)
+✔ tables used as keys use their own test, including deeply nested structural probes (378.664038ms)
+✔ invalid growth and threshold conditions describe their exact domains (8763.996245ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (228.497988ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (126.65469ms)
+✔ class objects, type algebra, condition ancestry and nominal structures agree (7882.167498ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (392.396716ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (420.825976ms)
+✔ metaclasses distinguish callable and method records from extensible stream instances (150.349423ms)
+✔ PRINT-OBJECT replacement, inherited methods, readable output and nested stream delegation (741.785172ms)
+✔ pretty selection precedes ordinary methods, and its fallback keeps children dispatchable (189.476701ms)
+✔ custom slot graphs label repeated output once and preserve print-level (4762.981718ms)
+✔ work waiting on the printer stack remains traced after a callback cuts the original list (2497.919232ms)
+✔ condition reports use the supplied destination with a generic override and default delegation (127.389935ms)
+✔ DESCRIBE dispatches to user methods, ignores values and bounds recursion on the same stream (95.08739ms)
+✔ writes to an independent destination start new labels and escaping a printer restores the graph (42.344277ms)
+✔ DESCRIBE selects stream designators without requesting input or returning a packet (71.821014ms)
+✔ field widths and mixed pretty settings preserve circular references through a live stream (63.385965ms)
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (4338.78385ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (4338.637414ms)
+✔ SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints (502.169902ms)
+✔ exact real bounds honor representable float neighbors and canonical rational complexes (44.388243ms)
+✔ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (2716.205527ms)
+✔ MAKE-CONDITION tests predicate constraints on the initialized record (1432.898985ms)
+✔ DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments (3344.09452ms)
+✔ STRING is a union when discriminating and creates CHARACTER storage when constructing (1677.435996ms)
+✔ TYPE-OF returns a recognizable type for every visible representation including rank and capacity (1557.742776ms)
+✖ TYPE-OF reports a recognizable subtype of each integer class and sign restriction (1566.808039ms)
+✖ method and condition class precedence agrees with nominal membership and dispatch (1550.819374ms)
+✖ SXHASH treats signed zero as similar without changing EQL key identity (1412.06633ms)
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+file:///home/manuel/.cache/ctk-gate/gated/local-jobs/9437cb-j2/enforce/apps/common-lisp/test/world-strings.test.ts:137
+    (char-code (character (make-symbol "🦉")))
+    (char-code (character (make-array 3 :element-type 'character :initial-element #\x :fill-pointer 1))))`),
+                                                                                   ^^
+    ['129417', '129417', '120']);
+
+SyntaxError [ERR_INVALID_TYPESCRIPT_SYNTAX]: Bad character escape sequence, expected 2 hex characters
+    at parseTypeScript (node:internal/modules/typescript:72:36)
+    at processTypeScriptCode (node:internal/modules/typescript:146:42)
+    at stripTypeScriptModuleTypes (node:internal/modules/typescript:209:22)
+    at ModuleLoader.<anonymous> (node:internal/modules/esm/translators:680:29)
+    at #translate (node:internal/modules/esm/loader:434:20)
+    at afterLoad (node:internal/modules/esm/loader:502:29)
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:507:12)
+    at #getOrCreateModuleJobAfterResolve (node:internal/modules/esm/loader:560:36)
+    at afterResolve (node:internal/modules/esm/loader:607:52)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:613:12) {
+  code: 'ERR_INVALID_TYPESCRIPT_SYNTAX'
+}
+
+Node.js v24.18.0
+✖ test/world-strings.test.ts (1119.222442ms)
+ℹ tests 79
+ℹ suites 0
+ℹ pass 75
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 115209.792746
+
+✖ failing tests:
+
+test at test/types.test.ts:238:1
+✖ TYPE-OF reports a recognizable subtype of each integer class and sign restriction (1566.808039ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   'NIL',
+  +   'FIXNUM',
+  +   'FIXNUM'
+  -   'T',
+  -   'BIT',
+  -   'BIT'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/9437cb-j2/enforce/apps/common-lisp/test/types.test.ts:241:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'NIL', 'FIXNUM', 'FIXNUM' ],
+    expected: [ 'T', 'BIT', 'BIT' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/types.test.ts:254:1
+✖ method and condition class precedence agrees with nominal membership and dispatch (1550.819374ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   'NIL',
+  +   'NIL',
+  +   'NIL',
+  -   'T',
+  -   'T',
+  -   'T',
+      ':METHOD',
+  +   'NIL',
+  +   'NIL',
+  +   ':ORDINARY'
+  -   'T',
+  -   'T',
+  -   ':OBJECT'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/9437cb-j2/enforce/apps/common-lisp/test/types.test.ts:257:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'NIL', 'NIL', 'NIL', ':METHOD', 'NIL', 'NIL', ':ORDINARY' ],
+    expected: [ 'T', 'T', 'T', ':METHOD', 'T', 'T', ':OBJECT' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/types.test.ts:267:1
+✖ SXHASH treats signed zero as similar without changing EQL key identity (1412.06633ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   'NIL',
+  +   'NIL',
+  +   'NIL',
+  -   'T',
+  -   'T',
+  -   'T',
+      ':PLUS',
+      ':MINUS',
+      '2'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/9437cb-j2/enforce/apps/common-lisp/test/types.test.ts:270:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'NIL', 'NIL', 'NIL', ':PLUS', ':MINUS', '2' ],
+    expected: [ 'T', 'T', 'T', ':PLUS', ':MINUS', '2' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/world-strings.test.ts:1:1
+✖ test/world-strings.test.ts (1119.222442ms)
+  'test failed'

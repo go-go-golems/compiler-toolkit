@@ -150,6 +150,102 @@ The first successful load registered 21,822 names. Compare the ordered symbol na
 
 After this work the [first verified execution](../sources/02-first.txt) registered **21,830** names. The common projection has **21,829** names in the exact reference order. The SHA-256 of that ordered projection, joined by newlines without a final newline, is `1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3`. The unmodified registration names have a separate digest in the same log. The first case, `SYMBOL-&ALLOW-OTHER-KEYS`, returned its own name from `RT:DO-TEST`.
 
+### Audit the execution log independently
+
+The [review index](../scripts/03-review.py) locates possible host calls, file changes, reads and resource-intensive forms in the pinned source. Use `tar -xOzf` with the recorded revision and path for the surrounding definition. This index assists a human review. It does not grant permissions. Excluded driver branches have host exit and process operations. The CTK worker loads only the two chapter drivers, has its own memory filesystem, supplies no terminal input, foreign library, interactive editor or system runner, and exits at the end of its observation job. The host-only SBCL branch of the reference comparison never evaluates `DISASSEMBLE.ERROR.3`.
+
+The [runner](../scripts/03-run.mjs) reproduces `doit.lsp` removal of the two loader-context tests. It sets the default directory to the fixture's `sandbox/`, enumerates the symbols returned by `RT:PENDING-TESTS` and checks all expected names. The four `OPEN` cases use the note `:OPEN-IF-EXISTS-NEW-VERSION-NO-ERROR`. That note disables them on the reference configuration. CTK enables them, yielding 21,828 active cases including the single CTK-only name. Reports preserve these separate states.
+
+For native measurements, `Session.use(native(nativeWindow))` is called after registry construction. RT and its helper library remain VM code. Each nested `EVAL` or `COMPILE` uses the selected backend for new code. A successful RT answer with zero generated invocations is visible as such. An observation with at least one invocation establishes entry into generated code during that test. It says nothing about how much of the work ran there. Neither case alone certifies a fully native system. The application test lanes that also compile the library are a separate experiment.
+
+The [independent parser](../scripts/03-ledger.py) reads the old 21,829-name inventory. It inserts the additional name immediately after `DISASSEMBLE.ERROR.2` by source order. It rejects a missing, repeated or reordered completion, a changed disposition or an inaccurate chapter total. It checks every chapter's invocation sum and the SHA-256 of the completed JSON rows. The driver also compares the number of successful results against the remaining pending set. Use `--partial` to inspect progress during execution. Only complete logs can produce evidence files. A successful collection job means that it obtained results. Read the ledger for the Lisp verdicts.
+
+### Debugger design exposed by the first chapters
+
+The first ordered execution found `STEP` missing from `MACRO-FUNCTION` and ten unbound variables in a session created without a REPL. A fresh `World` should create the special variables, leaving `Repl.submit` responsible for advancing their values. The [history of input forms](https://www.lispworks.com/documentation/HyperSpec/Body/v_pl_plp.htm) and the [history of result packets](https://www.lispworks.com/documentation/HyperSpec/Body/v_sl_sls.htm) are independent of the function bindings on the same symbols. A user may also attach a REPL to an image that already has history.
+
+[STEP](https://www.lispworks.com/documentation/HyperSpec/Body/m_step.htm) permits normal evaluation alone. That is the simplest policy for a host without an attached debugger. With a debugger, expose dynamic call entry in the existing invocation service. A zero-argument function created in the caller's environment preserves lexical scope, nonlocal exits and arbitrary result packets. A macro that walks lists and inserts breaks in arguments could inadvertently evaluate quoted data or change an operator's treatment of its arguments.
+
+```text
+STEP macro expands once to a call on a lexical thunk
+    no debugger -> evaluate thunk
+    debugger active -> install dynamic stepping for this call
+        choose a callable without firing the debugger
+        when actually called, protect its live arguments
+        create a SIMPLE-CONDITION and offer CONTINUE
+        let the debugger inspect the suspended caller
+        resume the original call and preserve any TRACE reports
+    restore stepping policy on every exit
+```
+
+The suspension must use `Conditions.pause` and `Restarts.offer`. An opaque exception into the host would unwind the stack before the user could inspect it. Native specialization uses the same passive observer query to determine whether an operator call must remain visible. Never signal or execute user code from that query. Test reentrant debugger evaluation under collection, a traced callee, multiple values and an abrupt exit followed by another ordinary call.
+
+### Classify divergences before changing a language rule
+
+The [six-chapter replay](../sources/04-language.txt) after implementing STEP and binding the history variables visited 5,213 cases. All 1,145 symbol and 326 evaluation cases matched. All 1,423 control-flow and 805 object cases also matched. The five remaining differences are informative.
+
+- `LOOP.1.40` through `LOOP.1.43` inspect the index in `FINALLY`. The archive expects `(5 4 0 1)`. Both CTK and the [independent SBCL probe](../sources/05-sbcl.txt) produce `(6 5 -1 0)`. The [arithmetic iteration rule](https://www.lispworks.com/documentation/HyperSpec/Body/06_abaa.htm) describes advancing the index to the termination point. Retain the implementation and record four differences. Undoing the last increment would change parallel driver groups and contradict existing tests.
+- `MAKE-CONDITION.4` requests `(and simple-error type-error)`. The archive marks the test with both `:make-condition-with-compound-name` and `:ansi-spec-problem`. [MAKE-CONDITION](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_cnd.htm) accepts a condition type specifier. SBCL 2.2.9 rejects the compound type. The CTK constructor can already choose a declared class satisfying the entire request. The two specified parent names alone give no such class. Replacing the result by an unrelated built-in type would violate the observable membership requirement. In particular [SIMPLE-TYPE-ERROR](https://www.lispworks.com/documentation/HyperSpec/Body/e_smp_tp.htm) does not require `SIMPLE-ERROR` in its precedence list.
+- `MAKE-ARRAY.28` revealed a genuine off-by-one error. The largest supported rank is `ARRAY-RANK-LIMIT - 1`. The dispatching macro, one list per axis and a terminal read require `1 + (limit - 1) + 1` simultaneously active reads. The previous budget had no room for the last element. The revised budget accepts a complete rank-255 literal and still rejects the next recursive depth. Run [the maximum-rank integration test](../../../../../../apps/common-lisp/test/array-integration.test.ts) together with [the hostile nesting tests](../../../../../../apps/common-lisp/test/reader.test.ts). The reference run uses its own exclusive limit, 129. Using the CTK limit for SBCL produced the wrong experiment.
+
+## Relate observed values to their representations
+
+Start with `(type-of 7)`. The machine tag tells the garbage collector and the dispatcher that the value is a fixnum. A program can ask an additional question. Does the reported type preserve the information that the number is an unsigned byte? A signed fixnum class alone cannot establish that fact. The original `TYPE-OF.1` checks membership and computable subtype relationships throughout its universe. The archived relaxed variant tests a weaker set of relationships. Keep the stronger observation. The [TYPE-OF contract](https://www.lispworks.com/documentation/HyperSpec/Body/f_tp_of.htm) explains the containment and recognition requirements.
+
+```text
+integer word ─── nominal classifier ─── class ─── applicable methods
+            └── TYPE-OF
+                  0 or 1           → BIT
+                  positive fixnum  → (INTEGER 0 most-positive-fixnum)
+                  positive bignum  → (INTEGER (most-positive-fixnum))
+                  negative         → nominal integer subtype
+```
+
+The diagram uses constant names for their values. Parentheses around a lower endpoint exclude that endpoint. Returning an integer singleton for every negative number would allocate extra lists without establishing another built-in class relationship here. Look in `src/world/types.ts` for the specifier builder and `test/types.test.ts` for the tests with collection during allocation. Check both values returned by `SUBTYPEP`. The second value establishes whether the answer is known.
+
+`src/world/nominal-types.ts` defines the superclass graph. In this implementation `CONDITION` and `METHOD` both lead to `STANDARD-OBJECT`. That graph determines method order and type relations. The representation of a method remains fixed even though a generic function can select a `STANDARD-OBJECT` method for it. Adding a special case in `TYPEP` would leave generic dispatch and class precedence inconsistent. Compare the descriptions of [STANDARD-OBJECT](https://www.lispworks.com/documentation/HyperSpec/Body/t_std_ob.htm), [STANDARD-METHOD](https://www.lispworks.com/documentation/HyperSpec/Body/t_std_me.htm) and the [metaclass rules](https://www.lispworks.com/documentation/HyperSpec/Body/04_caa.htm).
+
+A hash code and a key identity also serve separate operations. The [SXHASH contract](https://www.lispworks.com/documentation/HyperSpec/Body/f_sxhash.htm) covers similarity across images. `src/world/hashing.ts` uses the same zero contribution for both signs, including components of complex numbers and nested lists. Two colliding zero keys can still occupy separate entries in an `EQL` table. Test the lookups and the count, since comparing only the hashes cannot show this.
+
+An uncaught host exception ended a run in `CHARACTER.2`. The name supplied to `CHARACTER` contained several characters. The Lisp handler could not inspect the failing object. The corrected path uses the string designator view and its active length, then sends the original datum to `typeFault` on a length mismatch. The other character operations share array element checks. The substring and comparison operators use the existing sequence range function, whose only input requirement on the view is its length. This avoids another copy of integer and index checks. See `src/world/strings.ts`, `src/world/sequences.ts` and `test/world-strings.test.ts`.
+
+`sources/06-types-escape.txt` preserves eight mismatches and the interruption. `sources/06-types.tsv` records all 3,446 names in the new six-chapter run with zero mismatches. The run used an x64 VM and a fresh registry. It covers hash tables, packages, structures, types and classes, strings and characters. The targeted tests ran separately with checks off and on. These receipts make no assertion about the native backend or the state inherited by a chapter in a complete run.
+
+### Distinguish number generation from field rendering
+
+The archived `FORMAT.E` tests generate inputs by sampling exponents from a logarithmic interval. An error while computing the number can look like a formatting failure in the harness. Evaluate each producer before counting field mismatches. The [EXP and EXPT definitions](https://www.lispworks.com/documentation/HyperSpec/Body/f_exp_e.htm) and the [underflow condition](https://www.lispworks.com/documentation/HyperSpec/Body/e_floa_3.htm) provide the language context. The trapping policy here is an implementation choice.
+
+```lisp
+(let* ((small least-positive-single-float)
+       (candidate (exp (+ 1/4 (log small)))))
+  (values (float-precision candidate)
+          (= small candidate)
+          (= candidate (float (rationalize candidate) candidate))))
+```
+
+The reference and the corrected implementation produce a positive result with one significant bit. The mathematical factor exp(1/4) is strictly between 1 and 1.5. Rounding to nearest at the bottom of the format still gives one unit. The old tiny-result check for a function such as sine asked whether the **input** was zero. That test is unsuitable for a real exponential, which has no finite zero. Check for a host result of zero, then use the existing explicit conversion policy in `src/world/real.ts` for narrowing. The same rule applies to approximate real `EXPT` after handling zero, integer exponent and complex cases. Globally relaxing the arithmetic rule would also affect `SCALE-FLOAT` and rational arithmetic.
+
+`scripts/87-fields.lisp` observes the logarithm, sum, exponential, print and rationalization in sequence. Compare `sources/87-before-log.txt` with `sources/08-exp.txt`. Five of the eight CTK samples originally failed in `EXP`. All eight now complete and round-trip. SBCL and CTK can print different decimal strings that recover the same value. `test/complex.test.ts` separately checks rounded zero at half the least subnormal and below, both formats, exact subnormal units and the lower side of the normal range. `sources/08-numbers.txt` records the 663 historical numeric comparisons.
+
+### Treat the saved world and compiled file as distinct artifacts
+
+A fresh session constructs primitive definitions and the nominal class graph. A saved image stores the resulting bindings and graph, including mutable state. Restore installs them without replaying user code or running library initializers. A compiled file, by contrast, installs definitions **into** the current world. Source digests alone cannot detect a changed primitive definition in TypeScript.
+
+The clean installation experiment built a compiled file and an image on `8a0833b`. On `f6fc049` the compiled file produced 17 and all the expected runtime predicates held. The saved counter resumed at 22 and 23, yet the retrieved world lacked the `STEP` macro and REPL history bindings, and two nominal relationships had reverted. Both images advertised version 2. A counter alone would have produced a false release decision.
+
+Use `CTK-IMAGE/3` for the world with those bindings, class and metaclass relationships. Keep the compiled-file revision when the encoded Core and literal contract are unchanged. Reject earlier images at the envelope in `src/world/image.ts`. The earlier runtime is necessary to export application state that only exists in an older image. Rebuild from sources on the current runtime. Replaying initialization on restore could duplicate effects, so the current reader has no such fallback.
+
+```text
+old Core file ─── decode + verify ─── initialize on fresh world ── observe bindings
+old image     ─── read frame ──────── reject old revision
+new image     ─── read frame ──────── reconstruct words and owners
+                                       compare ordered built-in direct parents
+                                       relink closure pools on receiving backend
+                                       explicitly start entry
+```
+
+The parent check in `NominalTypes.restoreTypes` uses the newly bootstrapped graph, so adding a built-in edge does not require maintaining another list. Compare each ordered parent list by relocated symbol identity before replacing the map. Accept additional user-defined entries. Comparing the entire graph to a fresh one would reject legitimate user conditions and structures. Checking the frame alone would miss an incompatible graph in an envelope with the current revision. This check covers nominal edges. It cannot establish that a program stored in an image is trustworthy. The receiving host still needs a trusted producer and an explicit set of platform capabilities.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

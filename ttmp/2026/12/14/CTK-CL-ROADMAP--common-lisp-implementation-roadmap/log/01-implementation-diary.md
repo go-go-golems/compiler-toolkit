@@ -416,3 +416,57 @@ Start with the new roadmap table and follow each ticket's initial probe from its
 ```sh
 docmgr task add --ticket CTK-CL-ROADMAP --text 'Evaluate RET6 native program entry selection against identical system images and retain the measured policy' && docmgr task add --ticket CTK-CL-ROADMAP --text 'Qualify CL-019 heap recovery, CL-020 readable data and CL-021 compiler diagnostics independently and together' && docmgr task add --ticket CTK-CL-ROADMAP --text 'Compare CL-022 guarded local control against ordinary native execution, VM and SBCL' && docmgr task add --ticket CTK-CL-ROADMAP --text 'Reassess the combined Common Lisp build and publish a new qualification decision against the frozen CL-018 evidence'
 ```
+
+## Step 8 — Publish the completed system and runtime studies and isolate the next arithmetic experiment
+
+I integrated CL-017 into the roadmap branch at `6570a35`. The release work has distinct controls for the original build, the combined compiler and an experiment prompted by the paired measurements.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Checked the new chapters, the frozen registry comparison in r8844 and the live requests r8993, r9928 and r9935.
+- Kept integrated code at `68463ac` with evidence at `ee47129`. Created the separate CL-024 branch there.
+- Recorded the RET6 and CL-022 conclusions and the next retrospective on activation and guard ownership.
+
+### Why
+
+The five new compiler studies cover different failure modes. A result from an isolated branch cannot establish how the combined system behaves. A later speed experiment should not change the program under qualification.
+
+### What worked
+
+The independent chapters are in go-go-parc and the revised implementation guides are on reMarkable. The active integration requests have reached both architectures.
+
+### What didn't work
+
+The inspection `ls ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/reference/` found no directory (`No such file or directory`). The roadmap has a design document and a diary. An archival check with `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r5744 | tail -21 |cut -c1-151` returned `gate: no request r5744` for CL-006. Its old ticket has checked tasks and a submission, not the remote verdict. I left that record alone.
+
+### What I learned
+
+The new loop implementation exposed a distinct cost for an arithmetic helper. A source and image probe also showed a forward reference with an existing closure before its pool was registered during image restoration.
+
+### What was tricky to build
+
+The same program body appears on several branches while ticket state differs. The source objects and the separate per-branch evidence both need a recorded identity.
+
+### What warrants a second pair of eyes
+
+Keep the original failure counts and approved scope visible in a deployment decision. Native calls were observed in only a subset of the ordered tests and the implementation contains runtime services.
+
+### What should be done in the future
+
+Complete both qualifications and independently measure the new proof for calls in loops before considering wider optimization.
+
+### Code review instructions
+
+Read the chapter links in the roadmap index, then the frozen release matrix and the combined qualification diary in CTK-CL-023.
+
+### Technical details
+
+```sh
+docmgr task check --ticket CTK-CL-ROADMAP --id tsg3,6c6r && docmgr task add --ticket CTK-CL-ROADMAP --text "Qualify CTK-CL-024 arithmetic helpers under live definitions and separately measure the cost of compilation and calls" && docmgr task add --ticket CTK-CL-ROADMAP --text "Review ownership of arithmetic proofs, activation policies and call guards in CTK-CL-RET8 after the interprocedural experiment"
+git worktree add -b ctk-cl/024-helpers /tmp/ctk-cl-024-helpers ee47129
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r5744 | tail -21 |cut -c1-151
+```

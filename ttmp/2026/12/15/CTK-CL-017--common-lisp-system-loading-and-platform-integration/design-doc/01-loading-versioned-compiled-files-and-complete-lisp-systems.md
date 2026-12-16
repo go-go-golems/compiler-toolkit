@@ -580,7 +580,27 @@ CL-015 recorded no executed system-construction cases. This ticket exercises the
 
 The simplest comparison would generate short equivalents of each case against the TypeScript loader. It omits APPLY through a function designator, dynamic keyword defaults, nested file scopes, warning handlers, abnormal transfers and the original expected value packet. Evaluate the actual RT expression once, compare via its upstream equality function and record the printable packet for independent comparison. After the VM run, repeat through the native backend and require real entries while exercising the named programs. Report the two omitted cases as archive-only. If the host oracle disagrees, preserve its diagnostic and the archive expectation separately.
 
-In the first complete x64 run, all 77 cases matched the archive in both modes of both backends. `sources/50-results.txt` contains every result and the 2,381 native invocations per checks mode. SBCL reported the expected packet on 74 of the 75 pending programs. The discrepancy was `COMPILE-FILE.2`. That source issues a style warning while compiling. Its helper checks the second value and found it false under the tested SBCL. [COMPILE-FILE in the HyperSpec](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp_fi.htm) distinguishes warnings from failure. A detected style warning contributes to the warning flag and does not make compilation fail on its own. `Conditions.compiling` and `Conditions.signal` maintain those two observations across dynamic condition handling in CTK. Keep the extra SBCL observation separate from the expected values.
+In the first complete x64 run, all 77 cases matched the archive in both modes of both backends. The first capture at `5716658` recorded 2,381 native invocations per checks mode. SBCL reported the expected packet on 74 of the 75 pending programs. The discrepancy was `COMPILE-FILE.2`. That source issues a style warning while compiling. Its helper checks the second value and found it false under the tested SBCL. [COMPILE-FILE in the HyperSpec](https://www.lispworks.com/documentation/HyperSpec/Body/f_cmp_fi.htm) distinguishes warnings from failure. A detected style warning contributes to the warning flag and does not make compilation fail on its own. `Conditions.compiling` and `Conditions.signal` maintain those two observations across dynamic condition handling in CTK. Keep the extra SBCL observation separate from the expected values.
+
+The file tests had one outstanding program, `FILE-WRITE-DATE.4`. It needs the LOOP implementation and the helper definitions for wildcard tests. The current [capture](../sources/50-results.txt) includes the whole group of ten date programs to ensure the helper context remains faithful. Each run matched 87 archived packets with 3,272 native entries in the native runs. Nine date names had already run at CL-014C. Adding all ten to the previous total would be a counting error.
+
+The [ledger](../scripts/51-ledger.py) checks the packets against the previous chapter assignments and compares the exact set of test names with earlier observations. It includes all 209 environment cases from [the platform capture](../sources/39c-results.txt), of which 57 had already run. Thus 15,040 previously observed names plus 296 observations minus 66 repeats give [15,270 of 21,829](../sources/51-coverage.tsv). The historical union records an observation at least once. It cannot establish a result for every architecture, backend or later source tree.
+
+### Regression analysis for retained native code
+
+A native CL-PPCRE test job exhausted V8's heap on each host. The host object that published a machine-code mapping also retained both the input Mid program and the loader's private working copy. Changing the Lisp collector would leave both references intact. The small [control experiment](../scripts/49-window.mjs) keeps the executable reachable, drops its input, requests collection between turns and reads a weak reference to each program. A call returning 42 proves that testing collection did not dispose the executable. Keeping the closed handle live checks a second lifetime.
+
+`packages/run/src/native/window-image.ts` now constructs the published object in a separate function with only the native receiver and byte count. Its methods retain those arguments. Both references to IR were cleared in the [x64](../sources/49-window-x64.txt) and [AArch64](../sources/49-window-arm64.txt) observations. Weak references are diagnostic observations. The decisive result is [r8365](../sources/cl17-reload.txt) at the ordinary heap limit. It performed all three loads without inserting host collections between them. CL-PPCRE changes its Lisp features, so the second load rebuilt the same 43 sources. The third rebuilt none. A real match with both capture groups succeeded on each load.
+
+| Measurement | [x64](../sources/49-reload-x64.txt) | [AArch64](../sources/49-reload-arm64.txt) |
+|---|---:|---:|
+| Process peak RSS, KiB | 1,742,920 | 1,911,120 |
+| V8 used heap after the last call, MiB | 1,239.78 | 1,089.33 |
+| V8 used heap after explicit Lisp and host collection, MiB | 235.21 | 233.32 |
+| Remaining program pools | 1,709 | 1,709 |
+| Live executable bytes after collection | 15,924,792 | 45,629,080 |
+
+Peak resident memory includes allocations outside V8. Live executable bytes refer to materialized native programs and depend on target and collection history. Neither figure measures garbage reclaimed by V8. The application still has a substantial resident set. CL-018 must follow equivalent live sets across further edits and check the individual owners.
 
 ## Implementation and evidence
 

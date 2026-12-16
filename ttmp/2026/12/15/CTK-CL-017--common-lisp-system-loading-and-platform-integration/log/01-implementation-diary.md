@@ -469,3 +469,62 @@ remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--commo
 python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/51-ledger.py
 docmgr task check --ticket CTK-CL-017 --id 2ijj,pa6d
 ```
+
+## Step 8 — Close the file and environment chapters and verify both loader lifetimes
+
+The same close operation can be correct at the foreign boundary while a reachable JavaScript closure still holds unnecessary IR. I checked both questions and then repeated the real system build on both hosts. I also reconstructed the union of the original test identities instead of adding chapter totals.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged ASDF fixes through `9eac25e` and evidence through `591d5b4`, the platform work through `a006024`, and the file work through `8b6d2f8`. Reviewed the externally observable effect of invalidating an undeclared provider, the trace return-value roots and the partition of source rows for Flexi-Streams.
+- At `732bd49` added all ten file date entries and checked the one SBCL discrepancy down to its observed packet. At `64d60ef` saved producer images and read the four resource logs from uu and bling.
+- Updated the environment input to the complete 209-case record. Reconstructed the preceding 15,040 names from the original ticket ledgers. Wrote a phase reader for the pending timing job.
+
+### Why
+
+A second run in a different mode supplies compiler evidence for a name already counted. Neither a mode nor a second observation of FILE-WRITE-DATE.3 is another ANSI requirement.
+
+### What worked
+
+- `r8365` passed all 24 items, including package tests and the double compilation. Both machines loaded the 43 components again after the features changed. The following operation required zero recompilations. Forced collection left 1,709 programs on each machine.
+- `r8418` passed the combined database and 77-case group. Local Gate tree `50a5bc2a11f4e4b0` matched the new 87 cases four times. Each native run made 3,272 entries. The identity ledger reports 15,270 observed and 6,559 without observations.
+- `r8380` passed 11 items. Uncompressed image lengths were 331,000 and 331,003 bytes. Both transport hashes verified before submitting `r8512`.
+
+### What didn't work
+
+A file lookup under `apps/common-lisp/src/image.ts` returned `rg: apps/common-lisp/src/image.ts: IO error for operation on apps/common-lisp/src/image.ts: No such file or directory (os error 2)`. The implementation is in `src/world/image.ts`. The two-host receipt and comprehensive application runs still need their own verdicts.
+
+### What I learned
+
+On the two target machines 1,709 live pools correspond to different native byte counts. The current materialization set and target encoding affect that number. Compare heap, code and process counters separately.
+
+### What was tricky to build
+
+The suite's auxiliary definitions are ordered. The late file-date case depends on both the wildcard helper and LOOP. Leaving those dependencies implicit would let a valid test appear to be an implementation failure.
+
+### What warrants a second pair of eyes
+
+Inspect the archive-only and reference-error records in `sources/51-packets.tsv`. The count of observations is a history of evidence and carries no native platform claim.
+
+### What should be done in the future
+
+Verify image consumers and review first call, repeated load, and calibrated steady application samples on uu. Keep the controlled re-entry checks in the cumulative test request.
+
+### Code review instructions
+
+Start from `scripts/49-reload.mjs` and inspect `sources/49-reload-arm64.txt`. Read the new group in `scripts/50-construction.mjs` and rerun the ledger offline.
+
+### Technical details
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/ansi-construction
+set -e; for arch in arm64 x64; do for mode in reload window; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8365 cl/gc-$mode@$arch --tail 15 | sed -E 's/[[:blank:]]+$//' > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-$mode-$arch.txt; done; done; rg 'RELOAD|privateIR' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/49-*-*.txt |cut -c1-320
+set -e; for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8380 cl/image-emit@$arch --tail 10 | sed -n "s/^.*| IMAGE /IMAGE /p" > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/43-$arch.txt; done; python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-verify.py
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/75-construction.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites cl/image-receive,cl/image-system,cl/ansi-construction; npm run -s gate -- unlink 75-construction.local.ts; npm run -s gate -- unlink 70-image-transfer.local.ts
+python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/51-ledger.py
+rg -n 'CTK|version|kernel|image' apps/common-lisp/src/image.ts | head -22
+```

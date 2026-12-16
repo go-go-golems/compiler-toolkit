@@ -29,10 +29,11 @@ def results(path, copies):
     assert observations and set(counts.values())=={copies},counts
     return observations
 
-def write(env='39-updated-results.txt'):
+def write(env='39c-results.txt'):
     # Environment results are recorded twice for checks off/on, construction
     # has the two backends in both modes. Aggregate by test name once.
     platform, files = results(env,2), results('50-results.txt',4)
+    assert len(platform)==209 and all(r[0]=='environment' for r in platform.values())
     assert not (platform.keys() & files.keys()) and Counter(t[0] for t in files.values()) == {
         'system-construction':77, 'files':10,
     }

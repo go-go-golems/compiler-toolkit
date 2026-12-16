@@ -55,18 +55,20 @@ export function publish(fs: FileSystem, path: string[], bytes: Uint8Array) {
       if (!fs.stat(temp)) throw Error('cannot create temporary compiled file');
       continue;
     }
+    let closing = false;
     try {
       out.write(0, bytes);
       if (out.size() !== bytes.length) throw Error('incomplete compiled file write');
       out.finish();
+      closing = true;
       out.close(false);
       fs.rename(temp, path);
       return;
     } catch (cause) {
-      // A provider can remove a newly created handle on abort. A failed
-      // rename leaves a closed file whose name the writer still owns.
-      try { out.close(true); }
-      finally { if (fs.stat(temp)) fs.remove(temp); }
+      // Until close the provider can check the identity of a created
+      // handle on abort. A failed close or rename can leave a closed temporary.
+      if (!closing) out.close(true);
+      else if (fs.stat(temp)) fs.remove(temp);
       throw cause;
     }
   }
@@ -145,7 +147,7 @@ export function installFileLoader(io: Streams, runtime: FileRuntime, path: PathA
       const { bytes, canonical } = found;
       info = { file: namestring(original), print,
         path: keep(pathname(w, original)), truename: keep(pathname(w, canonical)) };
-      if (p.type === 'ctkfasl' || magic.every((byte, i) => bytes[i] === byte)) {
+      if ((typeof p.type === 'string' && p.type.toLowerCase() === 'ctkfasl') || magic.every((byte, i) => bytes[i] === byte)) {
         input = decode(p, () => CompiledFile.decode(bytes));
       } else {
         io.layout(undefined, opt('EXTERNAL-FORMAT'));

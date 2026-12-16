@@ -1,0 +1,37 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 58-native.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts, 60-inputs.ts, 62-mid-dispatch.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/62-mid-dispatch.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk-cl/016-mid for ctk-cl-016-mid on tree 96dcab7420815b3d (HEAD 1bf183b + changes): 5 demands, 5 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/native-application               x64
+  required    cl/native-application               arm64
+  required    cl/mid-packets                      x64
+  required    cl/mid-packets                      arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 96dcab7420815b3d in 1.8 s
+uu: copied tree 96dcab7420815b3d in 5.3 s
+submitted r7710: test ctk-cl/016-mid: 5 items, expected under a minute (measured, and configured for 2 of 5 demands not measured yet)
+PASS  test ctk-cl/016-mid (r7710) on tree 96dcab7420815b3d after 0:21: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites cl/native-application,typecheck/apps/common-lisp,cl/mid-packets: part of test's plan
+  (judged by the expectations it was submitted with, config a410f35829f2; this checkout is tree bd85d2ca1c785810)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/native-application @x64           uu        checks-off 22, checks-on 22
+pass  cl/native-application @arm64         bling     checks-off 22, checks-on 22
+pass  cl/mid-packets @x64                  uu        ok 1
+pass  cl/mid-packets @arm64                bling     ok 1
+    | ✔ inline selection requires the standard symbol and a supported primitive arity (7.635916ms)
+    | ✔ guarded calls and exact overflow in baseline web (133.784849ms)
+    | ✔ guarded calls and exact overflow in standard web (117.82322ms)
+    | ✔ guarded calls and exact overflow in standard nativeWindow (316.674736ms)
+    | ✔ ordinary branches publish only the chosen packets and lexical bindings (31.09131ms)
+    | ✔ kernel entry initializes arguments at done and falls through to the ordinary block when rejected (115.44384ms)
+    | ✔ a call miss publishes both the preceding assignment and evaluated operand packets (21.319374ms)
+    | ✔ the widest lambda determines how many complete pages the module needs (144.49467ms)
+    | ✔ inline selection requires the standard symbol and a supported primitive arity (13.094941ms)
+    | ✔ guarded calls and exact overflow in baseline web (285.520776ms)
+    | ✔ guarded calls and exact overflow in standard web (332.473485ms)
+    | ✔ guarded calls and exact overflow in standard nativeWindow (553.58279ms)
+    | ✔ ordinary branches publish only the chosen packets and lexical bindings (41.264034ms)
+    | ✔ kernel entry initializes arguments at done and falls through to the ordinary block when rejected (150.695911ms)
+    | ✔ a call miss publishes both the preceding assignment and evaluated operand packets (25.611025ms)
+    | ✔ the widest lambda determines how many complete pages the module needs (305.945653ms)

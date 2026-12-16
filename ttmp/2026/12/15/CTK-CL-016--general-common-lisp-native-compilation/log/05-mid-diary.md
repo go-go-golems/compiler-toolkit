@@ -271,3 +271,85 @@ Read the source fixtures in `native-mid.test.ts` and reproduce the two runs usin
 ### Technical details
 
 The six samples isolate packet construction, optionals, guarded arithmetic, a specialized definition, a callback inside cleanup and nested ordinary calls. Each module is freshly constructed per plan. The probe clones its Mid before target-specific transformations and emits WebAssembly through the independent backend.
+
+## Step 5: Keep temporary packet values in Mid until their next visible transfer
+
+I tested publishing only the packets still visible when a straight-line region transfers control. A temporary packet lives in a compile-time map keyed by stack depth. A direct consumer can reuse its Mid value. At an outgoing edge the compiler stores the modified packets that survive there. Lexical assignments remain explicit because an activation can expose those variables to the debugger even if no later expression reads them.
+
+I kept the change after two comparisons. The first version copied a primary word back to the same lane when projecting an incoming packet. This increased the load count on nested calls. The final version only changes the count of such a packet. It produced fewer stores in each of the six examples with no increase in standard-plan loads.
+
+### Prompt Context
+
+**User prompt.** See Step 1.
+
+**Assistant interpretation.** Use a bounded experiment to improve the generated code and validate the semantic cost of the new publication logic.
+
+**Inferred user intent.** Let an IR support genuinely different implementations, then retain only the stronger implementation in the compiler.
+
+**Commit (source tests and baseline).** `1bf183b` — Exercise native Lisp operator and packet guards through the source compiler.
+
+### What I did
+
+- Added a local pending-packet map, a primary-value read and a flush operation inside each generated block. Calls publish the common prefix before branching. Only a failed guard publishes the previously evaluated operands. A successful guard writes the replacement packet.
+- Ran `npm run -s gate -- test --here --base a267fee --no-supersede --suites cl/native-application,typecheck/apps/common-lisp,cl/mid-packets`. Tree `32cb98ee640664a7` passed type checking, 20 tests per mode and the size probe.
+- Represented projection of an existing primary separately from a freshly computed packet. Repeated `npm run -s gate -- test --here --base a267fee --no-supersede --suites cl/mid-packets` on tree `7245decfc20acbac`.
+- Extended raw frame testing to 26 primitive and arity combinations, a callable removed during argument evaluation, a mutation followed by a failed guard, and the first simple multiple-value constructor whose layout needs a second memory page.
+
+### Why
+
+For a temporary packet, storing to memory and loading it back is only necessary when the runtime or another block can observe the packet. The existing Mid optimizer knows that memory writes have effects but lacks the Lisp packet-depth contract. Encoding that knowledge while lowering preserves ordinary memory semantics.
+
+### What worked
+
+`scripts/31-mid-packets.mjs` produced the following sums over all six complete modules. Each variant compiles the identical source list in the same order. Static x64 and A64 counts are lines attributed to machine operations through `onInstruction`. The script generated both targets on the same x64 host.
+
+| Plan | Publication | Mid loads | Mid stores | Wasm bytes | x64 lines | A64 lines |
+|---|---|---:|---:|---:|---:|---:|
+| Baseline | Immediate | 126 | 244 | 5,570 | 859 | 1,028 |
+| Baseline | Delayed | 96 | 199 | 4,955 | 777 | 900 |
+| Baseline | Delayed with count-only projection | 94 | 196 | 4,915 | 771 | 892 |
+| Standard | Immediate | 82 | 244 | 4,843 | 795 | 948 |
+| Standard | Delayed | 84 | 199 | 4,461 | 748 | 866 |
+| Standard | Delayed with count-only projection | 82 | 196 | 4,421 | 742 | 858 |
+
+See `sources/32-materialized.txt`, `sources/34-pending.txt` and `sources/35-projected.txt`. With the standard plan the final version removes 48 stores, 422 WebAssembly bytes, 53 counted x64 lines and 90 counted A64 lines. Static size is an independent observation. A timed workload is required for any execution-speed claim.
+
+### What didn't work
+
+The initial delayed strategy emitted two extra loads for the nested-call sample under the standard plan. That sample went from 8 loads to 10, then back to 8 using the projection marker.
+
+I deliberately removed the guard miss's operand stores using `sed -i 's/^        flush(depth, index);$/        \/\/ fault: omitted operand publication/' apps/common-lisp/src/world/native-mid.ts`. The subsequent `npm run -s gate -- test --here --base a267fee --no-supersede --suites cl/native-application` on `2ccbe5233dee7177` failed with `checks-off 13 (7 failed)`. The independent WebAssembly and native tests reported `AssertionError [ERR_ASSERTION]: 1-(-9223372036854775808)`, actual `0n`, expected `-9223372036854775808n`. The integrated comparison separately reported `Error: <string>:39: invalid native packet width`. The fail-fast runner never entered checks-on. I restored `flush(depth, index)` before requesting the combined verdict. `sources/36-omit-miss.txt` includes the verdict and relevant job excerpts with trailing whitespace removed.
+
+### What I learned
+
+A service observing a miss must see all operands even when the immediately preceding operation only materialized the word in SSA. A projected incoming value can reuse its primary lane because both packing and zero-value construction initialize that lane to NIL for an empty result.
+
+### What was tricky to build
+
+A missing map entry, an empty array and a count-only projection have three separate interpretations. Absence leaves the original packet untouched. An empty array stores zero and a NIL primary. The projection marker changes only the original count to one. Every push writes its own depth. The successor's verifier-provided depth discards any writes belonging to popped entries.
+
+### What warrants a second pair of eyes
+
+Inspect optional defaults and the two branches of a guarded call. A false guard must publish the prefix, the callable and every evaluated argument. A taken fast path may discard the callable and arguments but must retain any earlier packet prefix.
+
+### What should be done in the future
+
+Study dynamic traffic on reserved timing hosts with the application workload. This static result alone does not measure memcpy costs, native linking latency or machine dispatch overhead.
+
+### Code review instructions
+
+Compare the three records above and then inspect `primary`, `flush`, `writePacket`, the `call` arm and the `one` arm of `emitFunction`. Reproduce the negative control in an isolated worktree. Restore the line before running the combined suite.
+
+### Technical details
+
+At each call the index of the function packet is `depth - arity - 1`. The prefix is the half-open range from zero to that index. The failure branch additionally publishes the range from that index to the original depth. For the page boundary test, N packet slots consume `(N + 1) + 2 * (N - 1)` lanes plus the header. The first N exceeding a 65,536-byte page is chosen from that calculation.
+
+### Cross-host validation
+
+I restored the missing miss-path stores and ran the routed client in tmux.
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base a267fee --no-supersede --suites cl/native-application,typecheck/apps/common-lisp,cl/mid-packets
+```
+
+Request `r7710` passed all five requested items on tree `96dcab7420815b3d`. The x64 type check passed. Both uu and bling passed the size script and all 22 application tests per checks mode. The eight cases in `native-mid.test.ts` account for about 888 and 1,708 milliseconds of individual test durations on uu. See `sources/37-check-remote.txt` for the verdict and selected lines from `gate log r7710 cl/native-application@x64 --tail 120`. This was the narrowed feature event. The coordinator owns the combined checkpoint.

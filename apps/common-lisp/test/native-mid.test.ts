@@ -12,6 +12,7 @@ const operators: [string, number][] = [
   ['+', 2], ['-', 2], ['*', 2], ['1+', 1], ['1-', 1], ['-', 1],
   ['<', 2], ['>', 2], ['<=', 2], ['>=', 2], ['=', 2], ['/=', 2], ['ZEROP', 1],
   ['EQ', 2], ['NOT', 1], ['NULL', 1], ['+', 0], ['*', 0], ['+', 3], ['*', 3], ['<', 3],
+  ['+', 1], ['*', 1], ['-', 3], ['=', 3], ['/=', 1],
 ];
 
 function compile(w: World, source: string, plan: MidPlan, link: NativeLink) {
@@ -107,9 +108,15 @@ for (const [plan, link] of engines) test('guarded calls and exact overflow in ' 
   }
   run('+', [], 0n);
   run('*', [], 2n);
+  run('+', [-14n], -14n);
+  run('*', [0n], 0n);
   run('+', [2n, 4n, 6n], 12n);
+  run('-', [14n, 4n, 6n], 4n);
   run('*', [-4n, 10n, 6n], -60n);
   run('<', [0n, 2n, 0n], w.nil);
+  run('=', [2n, 2n, 4n], w.nil);
+  run('/=', [2n], w.t);
+  run('/=', [w.t], undefined);
   run('+', [max * 2n, 2n, -2n], undefined); // partial overflow, even though the final result fits
   run('*', [min * 2n, -2n, 0n], undefined);
   run('EQ', [w.t, w.t], w.t);
@@ -122,6 +129,7 @@ for (const [plan, link] of engines) test('guarded calls and exact overflow in ' 
   run('+', [2n, 4n], undefined, { current: 0n, original: false });
   run('+', [2n, 4n], undefined, { original: false });
   run('+', [2n, 4n], undefined, { evaluated: w.cl('-') });
+  run('+', [2n, 4n], undefined, { evaluated: w.cl('+'), current: 0n, original: false });
   run('+', [2n, 4n], 6n, { evaluated: w.cl('+') });
 
   for (const invalid of [2n, -1n, 1n << 32n, (1n << 32n) + 1n]) {
@@ -218,4 +226,42 @@ test('kernel entry initializes arguments at done and falls through to the ordina
     assert.deepEqual(frame.stack, success ? [[value * value / 2n + 2n]] : []);
     if (value === 8n) replaced = true;
   }
+});
+
+test('a call miss publishes both the preceding assignment and evaluated operand packets', t => {
+  const s = new Session(), w = s.world;
+  t.after(() => s.close());
+  const input = reader(w, '(lambda (x) (values 11 (+ (setq x 17) x)))');
+  t.after(() => input.close());
+  const graph = bytecodeCompiler(w, input.read()!);
+  const code = graph.get('bytecode').functions[1], [x] = code.required;
+  const target = native(web).compile(graph, w, () => false);
+  t.after(() => target.close());
+  const frame = activation(new Map([[x, 2n]]));
+  const req = target.resume(1, frame);
+  assert.equal(req.misses, 1);
+  assert.equal(code.instructions[req.pc].op, 'call');
+  assert.equal(frame.slots.get(x), 34n);
+  assert.deepEqual(frame.stack, [[22n], [w.symbol(w.cl('+')).function.get()], [34n], [34n]]);
+});
+
+test('the widest lambda determines how many complete pages the module needs', t => {
+  // N packet positions consume (1 + N) + 2 * (N - 1) lanes for this
+  // constructor. Choose the first N whose frame exceeds one page.
+  const lanes = 65536 / BigInt64Array.BYTES_PER_ELEMENT;
+  const n = Math.floor((lanes - header.size + 1) / 3) + 1;
+  const w = new World(), input = reader(w, '(lambda () (values ' + '0 '.repeat(n - 1) + '9))');
+  t.after(() => input.close());
+  const g = native(web).plan(mid.baseline).extend(bytecodeCompiler(w, input.read()!), w);
+  const sites = g.get('sites');
+  assert.equal(sites.functions[1].layout.words, header.size + 3 * n - 1);
+  const unit = g.get('mid');
+  assert.equal(unit.module.mems[0].limits.min, 2);
+  const target = web(unit, sites.functions.map(fn => fn.layout.words));
+  t.after(() => target.close());
+  const { layout } = sites.functions[1];
+  const words = new BigInt64Array(layout.words);
+  target.invoke(1, words);
+  assert.equal(words[layout.packets[0].offset], BigInt(n));
+  assert.equal(words[layout.packets[0].offset + n], 18n);
 });

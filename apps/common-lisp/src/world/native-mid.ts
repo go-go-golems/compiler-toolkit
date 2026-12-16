@@ -87,8 +87,7 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
   const load = (lane: number) => b['i64.load'](base, at(lane));
   const store = (lane: number, value: V) => b['i64.store'](base, value, at(lane));
   const truth = (test: V) => b.select(word(world.t), nil, test);
-  const primary = (index: number) => load(layout.packets[index].offset + 1);
-  function packet(index: number, values: V[]) {
+  function writePacket(index: number, values: V[]) {
     const { offset } = layout.packets[index];
     store(offset, word(values.length));
     if (!values.length) store(offset + 1, nil);
@@ -147,7 +146,7 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
     c.branchOut(b['i32.eqz'](valid), ordinary);
     const raw = emitKernel(b, k, args.map(arg => b['i64.shr_s'](arg, one)));
     required.forEach((id, i) => assign(id, args[i]));
-    packet(0, [b['i64.shl'](raw, one)]);
+    writePacket(0, [b['i64.shl'](raw, one)]);
     store(header.kernel, one);
     c.goto(exit, word(instructions.length - 1), zero, zero, zero);
     c.bind(ordinary);
@@ -158,29 +157,59 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
     const [count, fast] = c.bind(block);
     if (first === 0 && fn.kernel) specialize(fn.kernel);
     const steps = (n: number) => n ? b['i64.add'](count, word(n)) : count;
+
+    // Only packets still on the stack at a transfer need stores. The map is
+    // local to this straight-line block. Every push replaces its depth, so a
+    // consumed value cannot reappear. Absent means untouched, null means
+    // project the existing primary to one value, [] means return zero values.
+    const pending = new Map<number, V[] | null>();
+    function primary(index: number) {
+      const values = pending.get(index);
+      return values ? values[0] ?? nil : load(layout.packets[index].offset + 1);
+    }
+    function flush(depth: number, from = 0) {
+      for (const [index, values] of pending) {
+        if (index < from || index >= depth) continue;
+        if (values === null) store(layout.packets[index].offset, one);
+        else writePacket(index, values);
+      }
+    }
+
     for (let pc = first; ; pc++) {
       const point = points.get(pc)!, { depth } = point;
       const op = instructions[pc];
-      const operator = fn.calls.get(pc);
       const before = pc - first;
-      if (point.effect === 'service' || (op.op === 'call' && !operator)) {
+      if (point.effect === 'service' || (op.op === 'call' && !fn.calls.has(pc))) {
+        flush(depth);
         c.goto(exit, word(pc), steps(before), fast, zero);
         break;
       }
-      const next = (target: number) => blocks.get(target)!.block.to(steps(before + 1), fast);
       if (op.op === 'branch') {
-        b.br(b['i64.eq'](primary(depth - 1), nil), next(op.pc), next(pc + 1));
+        flush(depth - 1);
+        const total = steps(before + 1);
+        b.br(b['i64.eq'](primary(depth - 1), nil),
+          blocks.get(op.pc)!.block.to(total, fast), blocks.get(pc + 1)!.block.to(total, fast));
         break;
       }
       if (op.op === 'jump') {
+        flush(depth);
         c.goto(blocks.get(op.pc)!, steps(before + 1), fast);
         break;
       }
       if (op.op === 'argument' && op.pc !== undefined) {
-        const offset = layout.args.get(op.id)!;
-        c.branchOut(b['i64.eqz'](load(offset + 1)), blocks.get(pc + 1)!, steps(before + 1), fast);
-        packet(depth, [load(offset)]);
-        c.goto(blocks.get(op.pc)!, steps(before + 1), fast);
+        flush(depth);
+        const offset = layout.args.get(op.id)!, total = steps(before + 1);
+        c.branchOut(b['i64.eqz'](load(offset + 1)), blocks.get(pc + 1)!, total, fast);
+        writePacket(depth, [load(offset)]);
+        c.goto(blocks.get(op.pc)!, total, fast);
+        break;
+      }
+      if (op.op === 'function') {
+        flush(depth);
+        const callee = load(layout.functions.get(op.name)!);
+        c.branchOut(b['i64.eqz'](callee), exit, word(pc), steps(before), fast, zero);
+        writePacket(depth, [callee]);
+        c.goto(blocks.get(pc + 1)!, steps(before + 1), fast);
         break;
       }
       if (op.op === 'call') {
@@ -189,35 +218,43 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
         const same = b['i64.eq'](load(offset), primary(index));
         const original = b['i64.eq'](load(offset + 1), one);
         const args = Array.from({ length: op.count }, (_, i) => primary(index + 1 + i));
-        const result = inline(b, operator!, args, truth, nil, b['i32.and'](same, original));
-        c.branchOut(b['i32.eqz'](result.valid), exit, word(pc), steps(before), fast, one);
-        packet(index, [result.value]);
+        const result = inline(b, fn.calls.get(pc)!, args, truth, nil, b['i32.and'](same, original));
+        // Both paths need the prefix. Only a miss publishes the original
+        // operands. A hit replaces the whole call with one result packet.
+        flush(index);
+        const hit = c.label('hit'), miss = c.label('miss');
+        c.markCold(miss);
+        c.branch(result.valid, hit, miss);
+        c.bind(miss);
+        flush(depth, index);
+        c.goto(exit, word(pc), steps(before), fast, one);
+        c.bind(hit);
+        writePacket(index, [result.value]);
         c.goto(blocks.get(pc + 1)!, steps(before + 1), b['i64.add'](fast, one));
         break;
       }
       switch (op.op) {
-        case 'literal': packet(depth, [word(program.literals[op.index])]); break;
-        case 'argument': packet(depth, [load(layout.args.get(op.id)!)]); break;
-        case 'supplied': packet(depth, [truth(b['i64.eq'](load(layout.args.get(op.id)! + 1), one))]); break;
-        case 'read': packet(depth, [load(layout.locals.get(op.id)!)]); break;
+        case 'literal': pending.set(depth, [word(program.literals[op.index])]); break;
+        case 'argument': pending.set(depth, [load(layout.args.get(op.id)!)]); break;
+        case 'supplied': pending.set(depth, [truth(b['i64.eq'](load(layout.args.get(op.id)! + 1), one))]); break;
+        case 'read': pending.set(depth, [load(layout.locals.get(op.id)!)]); break;
         case 'set': assign(op.target as number, primary(depth - 1)); break;
         case 'bind': op.ids.forEach((id, i) => assign(id, primary(depth - op.ids.length + i))); break;
         case 'values': {
           const index = depth - op.count;
-          packet(index, Array.from({ length: op.count }, (_, i) => primary(index + i)));
+          pending.set(index, Array.from({ length: op.count }, (_, i) => primary(index + i)));
           break;
         }
-        case 'one': store(layout.packets[depth - 1].offset, one); break;
+        case 'one': {
+          const top = depth - 1;
+          pending.set(top, pending.get(top) ? [primary(top)] : null);
+          break;
+        }
         case 'drop': break;
-        case 'function': {
-          const callee = load(layout.functions.get(op.name)!);
-          c.branchOut(b['i64.eqz'](callee), exit, word(pc), steps(before), fast, zero);
-          packet(depth, [callee]);
-          break;
-        }
         default: throw Error('missing native lowering for ' + op.op);
       }
       if (blocks.has(pc + 1)) {
+        flush(points.get(pc + 1)!.depth);
         c.goto(blocks.get(pc + 1)!, steps(before + 1), fast);
         break;
       }

@@ -669,3 +669,60 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 docmgr doc add --ticket CTK-CL-017 --doc-type reference --title "How CTK runs ASDF and validates a Lisp build"
 docmgr doctor --ticket CTK-CL-017
 ```
+
+## Step 12 — Retain per-test RT evidence and count distinct cases
+
+`591d5b4` archived the two-host application and cache verdicts. The Alexandria logs now also retain every test name and the surrounding compile and load sequence. Separating repeated invocations from distinct names matters when comparing implementations.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Retrieved the native Alexandria jobs from r8285 and the VM jobs from r8261. The full logs start with Gate's setup header and contain all four RT invocations in each job.
+- Compressed each unedited Gate response with `gzip -nc`. Verified decompressed bytes with `cmp`, including the 28 lines of trailing whitespace in each report.
+- Added `scripts/29-rt-evidence.sh` to inventory the names printed between RT's start and success lines. Stored the resulting summary in `sources/29-rt-counts.txt`.
+
+### Why
+
+A pair of equal totals alone cannot distinguish the same tests executed twice from two different sets of equal size. A name inventory can expose that difference and preserves evidence for a future comparison.
+
+### What worked
+
+The VM jobs each contained 769 Gate log lines and the native jobs each contained 853. All 16 RT passes reported 250 distinct names. The intersection and union also both had size 250, so all 4,000 observations describe repetitions of the same 250 cases on CTK. The independent x64 VM file-group run also returned T for both `SIMPLE-TESTS` and `PERL-TEST` before entering the second check mode.
+
+### What didn't work
+
+The initial `--tail 650` request began partway through the first suite and contained only three `Doing 250 pending tests` lines. The `--tail 2000` requests below cover the complete logs. The archive format avoids changing raw whitespace to meet the repository's text whitespace check.
+
+### What I learned
+
+A test name containing a package qualifier (`::`) identifies each RT case in these exact logs. Restricting the scan to RT's own start and success boundaries avoids counting unrelated package-qualified expressions in the ASDF trace.
+
+### What was tricky to build
+
+Prior results for native and VM were in different Gate requests. Specifically, r8285 also had two CL-PPCRE failures before the native retention correction. This inventory reads only r8285's successful Alexandria demands.
+
+### What warrants a second pair of eyes
+
+The count applies to this pinned Alexandria and RT combination. The SBCL-only Gaussian test makes its separately counted reference suite one case larger.
+
+### What should be done in the future
+
+Complete the independent CL-PPCRE file groups and the exhaustive character runs. Keep exact group verdicts distinct from the earlier load and scanner checks.
+
+### Code review instructions
+
+Run the inventory script and compare its last two lines to `sources/29-rt-counts.txt`. Use `gzip -dc` on any of the four raw logs to inspect a named test or the ASDF actions.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8261 cl/asdf-alexandria@x64 --tail 2000
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8261 cl/asdf-alexandria@arm64 --tail 2000
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-alexandria@x64 --tail 2000
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-alexandria@arm64 --tail 2000
+for f in ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/29-rt-*.txt; do gzip -nc "$f" > "$f.gz" && gzip -dc "$f.gz" | cmp - "$f" && mv "$f" /tmp/ctk17-asdf-spare-0449/ || exit 1; done
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/29-rt-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/29-rt-counts.txt
+```

@@ -28,6 +28,22 @@ export default (g: GateConfig) => {
     expect:{ok:at(1)},tiers:ALL,
   });
   g.join('test',{suites:['cl/ffi'],when:'reached',strength:'required',why:'Exercise foreign operations through real C code'});
+  g.suite({
+    name:'cl/sqlite-probe', what:'Probe nested sqlite3_exec and memory database configuration', cwd:'.',
+    argv:[...NODE,scripts+'38-probe.mjs',source,'{work}'], report:'exit', arch:['x64'],
+    jobs:1, minutes:1, timeout:10, workspaces, fetch:[sqlite],
+    inputs:{paths:[scripts+'38-probe.*'],tools:NATIVE_TOOLS,npm:true}, expect:{ok:at(1)},tiers:ALL,
+  });
+  g.join('test',{suites:['cl/sqlite-probe'],when:'reached',strength:'required',why:'Check SQLite callback contract before binding'});
+  const query = NODE.join(' ') + ' '+scripts+'38-sqlite.mjs "$1"';
+  g.suite({
+    name:'cl/sqlite', what:'Run the generated SQLite binding through Lisp callbacks, transfer, teardown and image restore',
+    cwd:'.', argv:['bash','-ec',query+' && TK_CHECKS=1 '+query,'cl/sqlite',source], report:'exit',
+    arch:['x64','arm64'], jobs:1, minutes:3, timeout:12, workspaces, fetch:[sqlite],
+    inputs:{paths:[scripts+'38-sqlite.mjs','apps/common-lisp/test/sqlite.ts'],tools:NATIVE_TOOLS,npm:true},
+    expect:{ok:at(1)},tiers:ALL,
+  });
+  g.join('test',{suites:['cl/sqlite'],when:'reached',strength:'required',why:'Exercise SQLite callbacks and saved images'});
   const name = 'cl/ffi-probe';
   const what = 'Check typed Node-API calls, scoped handles and synchronous SQLite cancellation';
   g.suite({

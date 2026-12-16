@@ -97,6 +97,21 @@ test('the same image can be opened, called and released beyond the spec host slo
   });
 });
 
+test('published methods retain their own receiver after the opener and file are gone', () => {
+  const before = mappings();
+  const [a, b] = withWindowImage(kernels(), [1, 3], open => [open(), open()]);
+  const { invoke, close } = b;
+  a.close();
+  try {
+    const frame = BigInt64Array.of(41n);
+    invoke(0, frame);
+    assert.equal(frame[0], 42n);
+    assert.equal(mappings(), before + 1);
+  } finally { close(); }
+  assert.equal(mappings(), before);
+  assert.throws(() => invoke(0, BigInt64Array.of(0n)), /closed/);
+});
+
 test('independently compiled modules own separate mappings and release them immediately', () => {
   const before = mappings();
   const unit = kernels(), first = nativeWindow(unit, [1, 3]);

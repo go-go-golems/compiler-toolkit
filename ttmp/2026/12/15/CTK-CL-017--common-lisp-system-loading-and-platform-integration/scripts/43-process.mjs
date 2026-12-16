@@ -1,5 +1,6 @@
 // Cross-process and cross-ISA application image exercise. No file system,
 // executable code or process-local pointers are embedded in the saved world.
+import { imageFormat } from '../../../../../../apps/common-lisp/src/world/image.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -47,7 +48,7 @@ function produce(mode) {
     const image = s.image().entry('SAMPLE','NEXT');
     const bytes = image.save();
     assert.equal(env.count(),1);
-    const [objects] = unframe('CTK-IMAGE/1', bytes);
+    const [objects] = unframe(imageFormat, bytes);
     console.log('producer', JSON.stringify({mode,arch:process.arch, bytes:bytes.length, sha:sha(bytes),
       objects:objects.length, procedureCalls:env.count(), results, native:s.describe().native}));
     if (mode === 'native') assert(s.describe().native.invocations > 0);

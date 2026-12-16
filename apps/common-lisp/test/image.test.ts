@@ -2,11 +2,11 @@ import { definition, fields } from '../src/world/class-forms.ts';
 import { classFields } from '../src/world/class-wire.ts';
 import { Streams } from '../src/world/streams.ts';
 import { Readtable } from '../src/world/readtable.ts';
-import { memoryFiles } from '../src/index.ts';
+import { imageFormat } from '../src/world/image.ts';
 import { memFS } from '@go-go-golems/ctk-run/wasi';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, Session, World, restore, printer } from '../src/index.ts';
+import { Heap, Session, World, memoryFiles, restore, printer } from '../src/index.ts';
 import { fromCore } from '../src/world/bytecode.ts';
 import { reindexTable } from '../src/world/hash-tables.ts';
 import { decodeArena, encoder } from '../src/world/image-arena.ts';
@@ -443,4 +443,58 @@ test('optional stream modules preserve bootstrap identity whether required befor
         ['T','CHARACTER','T']);
     } finally { s.close(); }
   }
+});
+
+test('direct calls observe redefinition and protect packets without reading any source', () => {
+  const s = restore(savedSession(`(defun echo (x) (values x (list :old x)))
+    (defun no-values () (values))`));
+  const w = s.world, h = w.heap, p = printer(w);
+  try {
+    h.scope(keep => {
+      const echo = w.intern('ECHO'), old = keep(s.evaluate("#'echo")[0]);
+      s.evaluate('(defun echo (x) (values (list :new x) x))');
+      const [input] = s.evaluate('(list 42)');
+      h.collect();
+      const initial = s.describe().programs;
+      const packet = s.call(old, input);
+      h.collect();
+      assert.deepEqual(packet.map(x => p.print(x)), ['(42)', '(:OLD (42))']);
+      const current = s.call(echo, packet[1]);
+      h.collect();
+      assert.deepEqual(current.map(x => p.print(x)), ['(:NEW (:OLD (42)))', '(:OLD (42))']);
+      assert.deepEqual(s.call(w.intern('NO-VALUES')), []);
+      assert.equal(s.describe().programs, initial);
+      s.platform().install(w.intern('PROBE'), 0, () => {
+        assert.throws(() => s.call(echo, w.t), /already evaluating/);
+        return [w.t];
+      });
+      assert.deepEqual(s.call(w.intern('PROBE')), [w.t]);
+    });
+  } finally { s.close(); }
+  assert.throws(() => s.call(w.t), /session is closed/);
+});
+
+test('reframing does not bypass digest, entry, program and closure checks', () => {
+  const bytes = savedSession('(defun answer () :present)');
+  const wrong = bytes.slice();
+  wrong[wrong.length-1] ^= 1;
+  assert.throws(() => restore(wrong), /checksum/);
+  assert.throws(() => restore(bytes, undefined, { maxBytes: bytes.length-1 }), /byte limit/);
+  function altered(edit: (arena: unknown[][], body: unknown[][]) => void) {
+    const [arena, body] = unframe(imageFormat, bytes) as [unknown[][],unknown[][]];
+    edit(arena, body);
+    return () => restore(frame(imageFormat, [arena, body]));
+  }
+  assert.throws(altered((_, body) => { body[1][0] = 'absent'; }), /different Lisp library/);
+  assert.throws(altered((_, body) => { body[0] = ['COMMON-LISP-USER','NO-SUCH-ENTRY']; }),
+    /missing image entry/);
+  assert.throws(altered((arena) => {
+    const closure = arena.find(([kind]) => kind === 'closure')!;
+    closure[1] = arena.length;
+  }), /invalid program closure/);
+  assert.throws(altered((_, body) => {
+    const pools = body[body.length-1];
+    pools.push(pools[0]);
+  }), /invalid literal pool/);
+  assert.throws(altered((_, body) => { body[body.length-1] = []; }), /invalid program closure/);
 });

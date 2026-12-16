@@ -493,6 +493,60 @@ The RET5 transfer study is a useful warning. Avoiding copies decreased CPU work 
 
 On uu, alternate the order of the modes so each occupies each position once. The number of positions determines a complete balanced cycle. Calibrate repeated steady-state batches to isolate timer resolution, leaving cold process samples distinct. Keep the individual rows and report spread, CPU assignment and sibling traffic. Compare SBCL using the same source, configuration, expected application behavior and comparable phases. Label the SBCL FASL and process-image measurements by their own implementation version. No time ratio can substitute for the behavior checks.
 
+### Compare four loading policies on the same component graph
+
+`scripts/46-runs.py` drives a private filesystem per implementation and rotation. Pass the pinned source root and `vm`, `native`, `selected` or `sbcl` for an untimed correctness job through Gate. The measurement entry point is `scripts/46-timing.sh`, invoked only on a reserved CPU through `tools/bench/uu.sh`. The correctness probe for SBCL saved a core after printing 42, resumed in a new process, read another line and returned 43. The probe also established that `wait4` returns per-child memory counters here. A child owns one Lisp process. Each role starts from a distinct state.
+
+| Role | Initial condition | Observations |
+| --- | --- | --- |
+| Cold | Empty cache, original source, new process | Ready, boot ASDF, compile and load all three components, return 41 and 42, save, exit. |
+| Restored | Cold image, original products and stamps | Restore through ready, return 43, load unchanged with no component actions, return 44, calibrate and measure calls. |
+| Warm | Fresh process, existing products, original source | Boot, load three artifacts, return 41. A second load performs no component actions and the next call returns 42. Change the macro and check that only ops and reader recompile and reload. The replacement counter starts with 42, then 44. |
+
+Keep each product's original stamp until after the restored role has completed. Changing stamps in an otherwise unchanged image run caused three real SBCL load actions. For the warm role the three epochs of source, products and edit are spaced at file-date resolution. Separate experiments in `24-resume.mjs` preserve timestamps even on edits to exercise CTK's additional content validation.
+
+`46-protocol.lisp` installs the same ASDF method qualifiers for the two implementations. Before methods push the process clock and after methods record elapsed CPU time, operation and component name. This measures inclusive action cost, including any protocol overhead. The controller checks the exact names for each operation separately. Use the difference between the complete LOAD request and these actions to investigate planning and bookkeeping. The residual includes I/O, protocol traffic and any observer work. It is not a direct ASDF planner timer.
+
+The simplest comparison uses just the default VM and SBCL. That misses two material choices the application controls. A full native session selects the existing backend before the first ASDF request. A selective session configures that same backend for only `/sample/` sources and the driver, based on the relocated Core spans. Its remaining forms use the VM. Both require positive native entry deltas on the measured calls. Neither mode adds a second bytecode interpreter. At cold startup the Session installs its bootstrap before the application selects a backend. On image resume all reachable pools can use the configured backend. Account for that asymmetry when explaining restore costs.
+
+```ts
+const target = native(nativeWindow)
+session.use({
+  compile(graph, world, isOriginal) {
+    const file = graph.get('core').lambdas[0].body.span.file
+    if (file.startsWith('/sample/') || file === '46-protocol.lisp')
+      return target.compile(graph, world, isOriginal)
+  }
+})
+const next = session.world.package('SAMPLE').find('NEXT')!
+const values = session.call(next)
+const counters = session.describe().native
+```
+
+Startup includes process creation, module import and runtime initialization. First-call wall time includes a controller round trip. Process CPU excludes the controller. ASDF boot includes loading instrumentation. Export includes writing the file and exiting. The dedicated steady loop accumulates a sum in Lisp. The controller independently predicts `n × initial + increment × n × (n + 1) / 2`. Starting with one iteration, double until the batch takes at least 100 ms, making a 1 ms disturbance at most one percent of that observation. Reuse the count in a separate sample with its own checksum. Report the range and median over one rotation per position. The four policies occupy each position exactly once. This design cannot establish a tail latency percentile.
+
+### Reopen a system with a foreign dependency
+
+The integration exercise uses the trusted in-process SQLite binding. An ASDF component defines a function that opens a private database, passes a Lisp closure to a query, collects rows and closes the database on every exit. Save only after all handles and callbacks have been released. The function can then be invoked through the stored entry with a newly registered module. Its ordinary Lisp cells survive export. The connection and the query cursor have process lifetimes. A simpler test could call SQLite outside ASDF and restore SAMPLE independently. It would miss mistakes in the package and callback registrations established while a system is loaded.
+
+```text
+install fresh module → boot ASDF → load dependencies → invoke report
+                                                       ↓
+                                              assert zero handles
+                                                       ↓
+restore registries ← install fresh module ← read saved program
+       ↓
+verify no callback on resume → invoke report → compare rows and generation
+       ↓
+change provider → rebuild dependents → call saved name against new binding
+```
+
+### Transfer ownership at the native loader
+
+Running ASDF twice under the same eager backend exercises a different resource boundary from the direct C bindings. In r8285 on bling, CL-PPCRE's feature change triggered a second compilation. V8 reported 4,062.9 MB live at its last collection. `scripts/49-window.mjs` isolates one linked function returning 42. Under Node's explicit collection flag an unretained control disappeared across a task boundary. With a callable window, both the input and private compiler IR stayed reachable. Closing the native handle and retaining the wrapper made no difference.
+
+In `packages/run/src/native/window-image.ts` the compiler, target assembly and loader stages use closures. The returned functions can retain the enclosing scope for the entire lifetime of the native window. The simplest response would increase the process heap limit. It leaves a path from each additional installed function to its compiler data. Instead construct the published methods in a separate top-level function whose arguments consist of the private native handle and byte count. The C methods require the original receiver. Detaching those two functions directly would break the checked object identity. Closing one handle must still leave another reference to the same code callable. Measure reachability, live bytes and the actual two-load application. Treat a weak reference observation as evidence on the tested runtime, not as a language guarantee about collection schedules.
+
 ## Implementation and evidence
 
 - First build the Core wire visitor and data validator in the application beside `world/unit.ts`. Use the existing file tests plus cyclic graphs, deferred package creation, changed symbol homes, negative zero and large integers. Force collection after every reconstruction step. Exercise malformed lengths and references at the byte boundary before running any user actions.

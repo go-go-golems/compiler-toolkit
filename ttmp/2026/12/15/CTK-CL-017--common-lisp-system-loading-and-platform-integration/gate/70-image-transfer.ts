@@ -4,8 +4,8 @@ import pinned, { data, scripts } from './61-pinned.ts';
 import image from './69-image.ts';
 
 export default (g: GateConfig) => {
-  pinned(g);
-  image(g);
+  if (!g.fetch.get(data)) pinned(g);
+  if (!g.suite.get('cl/image')) image(g);
   for (const task of ['process','stress','emit','receive','system']) {
     const name = 'cl/image-'+task, system = task === 'system';
     const what = 'Reopen live CTK images across processes, architectures and backends ('+task+')';

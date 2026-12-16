@@ -553,3 +553,60 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/platform,cl/ffi,cl/ffi-drift; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8278
 ```
+
+## Step 11 — Run the generated bridge against the SQLite amalgamation
+
+The C bridge from `2d63588` now has a real consumer. A host can compile the reviewed SQLite library, register its declarations in multiple sessions and pass a Lisp function to each query. Gate r8278 confirmed the bridge, platform and intentional prototype mismatch on all five requested jobs. The next check exercises nested calls through the SQLite statement executor.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+- Probed the exact SQLite 3.54.1 private-memory flags, authorizer, nested query and cancellation in `scripts/38-probe.c` before making them part of the binding.
+- Added the `node-sqlite` entry point. It declares a connection, close operation and execute call through the same typed builder as every C binding. The Lisp source defines `WITH-DATABASE` and `EXEC`.
+- Added GC-stressed VM and native runs, including SQL rollback, NULL, empty text, Unicode, nested callbacks, cancellation, a wrong query, an in-callback close, Lisp condition handling, THROW and RETURN-FROM. Added a separate saved-image round trip.
+- Moved `@go-go-golems/ctk-run` from devDependencies to dependencies. The node-foreign entry point now invokes its Node-API builder at runtime. A package-lock-only offline install updated precisely those two lines.
+
+### Why
+
+The simple choice was `sqlite3_exec` with an immediate copied text row. It supplies an actual synchronous native callback and supports nested statement execution. A prepared-statement API would preserve arbitrary binary fields and parameter binding, but those require extra object ownership and a distinct caller contract. The supported domain here is trusted SQL returning NUL-free text in a private database.
+
+### What worked
+
+The independent C probe completed the nested query and returned SQLITE_ABORT to its outer call. ATTACH, PRAGMA and VACUUM INTO were denied. The first x64 Gate run passed both checks modes against the actual amalgamation and the TypeScript check. Saving an open database failed as intended. Closing it allowed a save. Restore without declarations failed as intended. With declarations installed, the saved closed handle remained inert and a new handle completed a fresh query. See `sources/38-results.txt`. Remote r8324 is in progress.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+A nonzero row result means either an ordinary early stop or a pending Lisp exit. The C adapter maps only a stopped row with SQLITE_ABORT to the regular stop result. The host call checks for pending transfers before it returns a Lisp value. A SQLite diagnostic unrelated to cancellation is copied into an ordinary Lisp error.
+
+### What was tricky to build
+
+The cleanup form must retain the actual resource even if the body assigns to the caller's variable. The macro binds a hidden gensym and uses that binding in UNWIND-PROTECT. An allocation stress test overwrites the public binding before returning two values. Host assertions inspect both the returned values and the live-handle count.
+
+### What warrants a second pair of eyes
+
+Review [sqlite3_exec](https://www.sqlite.org/c3ref/exec.html), [the authorizer](https://www.sqlite.org/c3ref/set_authorizer.html), [memory databases](https://www.sqlite.org/inmemorydb.html) and [connection options](https://www.sqlite.org/c3ref/c_dbconfig_defensive.html) alongside `src/foreign/sqlite.c`. The library runs in the host process and assumes reviewed code and SQL.
+
+### What should be done in the future
+
+Confirm both architecture verdicts. Review the pinned ANSI environmental tests and the remaining standard function census.
+
+### Code review instructions
+
+Start with `apps/common-lisp/src/node-sqlite.ts`, follow `src/foreign/sqlite.lisp` into `src/foreign/sqlite.c`, and read `test/sqlite.ts` alongside `scripts/38-sqlite.mjs`. Check the callback counts during GC and after the last transfer.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/sqlite-probe; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/sqlite,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/sqlite; npm run -s gate -- unlink 67-foreign.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8324
+npm install --ignore-scripts --offline --no-audit --no-fund --package-lock-only
+```

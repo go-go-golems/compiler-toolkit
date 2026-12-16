@@ -414,3 +414,58 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-c
 python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/47-paired.py ret5-repeat > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/47-repeat.txt
 git diff --cached --check
 ```
+
+## Step 8 — Review the cross-host verdict and publish the measurements
+
+This closes the fifth retrospective. The application, Mid and Run trees of the verdict commit `7a2a98a` and the latest evidence commit `d1665c3` are identical. The implementation keeps the VM default, sparse placement and both exchange changes.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Checked the checkpoint log, repeated the three offline summaries, updated the guide, uploaded the measured results and the Scheme, transport and allocation studies together, verified the listing, wrote the technical chapter and pushed the explicitly staged note to go-go-parc. Closed the review with docmgr.
+
+### Why
+
+The earlier 155-item replay verifies the Lisp research exercises. The shared Mid changes also affect clients outside the Lisp workspaces. Their checkpoint is a distinct requirement.
+
+### What worked
+
+r7994 passed tree `59e2805933770bff` with 2,655 items, 2,638 executed and 17 prior proofs. The two architectures each passed 686 Common Lisp, 105 Scheme and 23 Run cases per mode. The native spec counts and skips are recorded in the design. The vault's main ref was verified at `8396e3a2e347df3e8284721d2f9927c95dec4e67`. Docmgr reported `All checks passed`.
+
+### What didn't work
+
+The final ARM64 Wasm suite waited for a reservation while active single-core jobs were charged for measured capacity. The initial near-zero estimate was not a reliable indication of wait time. There was no failed verdict. Gate printed `after 248:02` including queue time.
+
+### What I learned
+
+A measured improvement in the transfer protocol and 40 paired wins against the old implementation still leave only three wins against the VM. The next review needs to distinguish code generation cost from execution and account for which functions produce useful machine work.
+
+### What was tricky to build
+
+The two assignments must be compared with the prior policy of each client. I retained the Lisp cost increase and the real Scheme improvement in the article.
+
+### What warrants a second pair of eyes
+
+Check the input-demand proof if any new implementation ends a binding scope within uninterrupted native code. Confirm that the capacity and transfer observations are never conflated.
+
+### What should be done in the future
+
+CL-017 covers application loading, deployment and foreign operations. CL-018 qualifies live sessions and independent systems. A further review should measure lowering and linking per unit.
+
+### Code review instructions
+
+Start at `sources/ret5-checkpoint.txt` and `sources/ret5-replay.txt`. Follow the guide's three linked studies and the vault publication in the index.
+
+### Technical details
+
+```sh
+npm run -s gate -- plan checkpoint --base ff32cdc --also test/packages/toolkit,typecheck/packages/toolkit && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base ff32cdc --no-supersede --also test/packages/toolkit,typecheck/packages/toolkit
+git diff --stat 7a2a98a..HEAD -- apps packages tools
+(cd ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse && python3 scripts/13-root-summary.py sources/14-scheme-roots-direct.txt sources/14-scheme-roots-checked.txt && python3 scripts/23-summary.py && python3 scripts/47-paired.py ret5-repeat)
+remarquee upload bundle /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/design-doc/01-reviewing-native-call-boundaries-across-common-lisp-and-scheme.md /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/15-scheme-publication.md /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/24-transfer-review.md /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/37-stable-homes.md --name "CTK-CL-RET5 Native call boundaries in Lisp and Scheme with measured decisions" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep CTK-CL-RET5
+docmgr task check --ticket CTK-CL-RET5 --id tgcp && docmgr doc relate --ticket CTK-CL-RET5 --file-note "apps/common-lisp/src/world/native-transfer.ts:Backward region input analysis and direct service requests" --file-note "packages/mid/src/opt/slots.ts:Stable assignment for Scheme roots and Lisp lexicals" --file-note "packages/mid/src/functions.ts:Shared interpretation of function references" --file-note "packages/run/src/native/snapshot.ts:Owned ranges from persistent guest memory" && docmgr ticket close --ticket CTK-CL-RET5 --changelog-entry "Both publication studies, stable placement, transfers and tail references completed. r8054 passed 155 items and r7994 passed 2,655. Delivered the expanded guide with the three technical studies. Vault report 8396e3a pushed." && docmgr doctor --ticket CTK-CL-RET5 --stale-after 30
+```

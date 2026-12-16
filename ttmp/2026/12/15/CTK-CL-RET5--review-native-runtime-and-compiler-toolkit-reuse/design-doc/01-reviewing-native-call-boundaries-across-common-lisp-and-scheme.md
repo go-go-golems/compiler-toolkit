@@ -422,7 +422,15 @@ The shared invariant stops at placement. [The root publication study](../sources
 
 1. Read the program, the two changes and the counters in [45-paired.mjs](../scripts/45-paired.mjs). Compare the checked client with the VM, including the order of service events.
 2. Inspect [the first raw rows](../sources/ret5-factorial.jsonl) and [the repeat](../sources/ret5-repeat.jsonl). Run `python3 scripts/47-paired.py ret5-repeat` from this ticket directory. A win counts one paired wall measurement. Its magnitude appears in the ratio, independently of the win count.
-3. Check the [combined Lisp replay](../sources/ret5-replay.txt). Gate r8054 ran all 155 selected items on the qualification tree. It covers the earlier studies and the new review exercises. The repository-wide checkpoint is tracked separately.
+3. Check the [combined Lisp replay](../sources/ret5-replay.txt). Gate r8054 ran all 155 selected items on the qualification tree. It covers the earlier studies and the new review exercises. The [repository checkpoint](../sources/ret5-checkpoint.txt) is independent of the replay.
+
+### Disposition of this review
+
+**Keep both crossing changes, the stable slot assignment and the checked native memory copy.** Retain one default VM and expose the optional native compiler. The compiler can reserve one slot for disjoint bindings in Lisp and use the same assignment algorithm for precise Scheme roots. A Lisp activation owns state during a service. A Scheme caller must be able to reload a moved object. Putting the two publication policies in one pass would make both sets of assumptions harder to verify.
+
+The review also found inconsistent handling of function indices in the presence of direct and indirect tail transfers. Read `packages/mid/src/functions.ts` before editing a pass that deletes or inserts functions. A direct tail call names the callee. An indirect tail call refers to a signature and table. A `ref.func` in an initializer or in the function body still refers to an actual function. The shared enumeration and remapping rules now cover the code, exports, start function, element and global initializers, and optional debug names. The reference tests in `packages/mid/test/tail-references.test.ts` exercise renumbering, verification and profiling. A caller still owns updates to the function and type lists. Keeping a local list of operation spellings in every transform was simpler for a single pass and inadequate across inlining, elimination, alias analysis and profiling.
+
+Checkpoint **r7994** accepted 2,655 items on tree `59e2805933770bff`. It ran 2,638 and reused 17 prior proofs. On each architecture both checking configurations passed 686 Lisp tests, 105 Scheme tests and 23 Run tests. On x64 both modes passed 113 Mid and 87 toolkit tests. The native specification groups on both architectures report 18,830 v1, 52,811 v2 and 205 exception-handling checks with 430, 1,112 and 9 respective skips. The evidence includes the representative Doom, Lua, SQLite and zstd workloads. The development checkpoint covered the reached workspaces. It was not a release or pull request verdict. The scheduler's elapsed 248 minutes and 2 seconds included time waiting for a reservation alongside other work on bling. It is not a timing comparison.
 
 ## Later
 

@@ -393,3 +393,55 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/ffi-probe,test/packages/run,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8231
 ```
+
+## Step 8 — Fetch the exact SQLite archives on a fresh Gate runner
+
+The local build in `d4f9388d645f8eaa1e85084370858d03bcbaff78` used a source tree already present on this machine. Remote [r8215](../sources/34-platform-hosts.txt) passed both platform architectures and the SBCL calendar oracle. The separate native probe exposed a missing input on bling.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Replaced the preinstalled-data constraint with g.fetch. The fetch script loads the existing C manifest, checks version 3.54.1 and delegates archive verification and extraction to fetchProject. This uses the same data name, SHA-256 pins and source directory as the workbench and C workloads.
+
+### Why
+
+Gate can prepare a missing dependency on the assigned machine before the job starts. Making this explicit is reproducible on a fresh runner.
+
+### What worked
+
+[Gate r8245](../sources/35-fetch-verdict.txt) built the Node-API module and ran the scoped SQLite callback probe on both uu x64 and bling arm64.
+
+### What didn't work
+
+The first command below reported `cl/ffi-probe: error: no arm64 host has data:sqlite-3.54.1` and `(no log: no job ran them)`. While locating the existing implementation `rg -n 'fetch|extract' apps/c/realworld/{README*,*.ts} |head -35` returned `zsh:1: no matches found: apps/c/realworld/README*`. The file listing located apps/c/realworld/fetch.ts.
+
+### What I learned
+
+Data pinning and data availability are separate in Gate. The existing real-world suite declared the archive identities. Its setup alone did not download them for a new host.
+
+### What was tricky to build
+
+This check uses the public amalgamation archive and the full source archive referenced by the manifest. Avoid creating a second directory with the same pin and incomplete contents.
+
+### What warrants a second pair of eyes
+
+The version check prompts a deliberate review when the C workload pin changes.
+
+### What should be done in the future
+
+Use this same fetch for the generated SQLite binding test.
+
+### Code review instructions
+
+Read gate/67-foreign.ts, scripts/35-sqlite.mjs and apps/c/realworld/fetch.ts.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8231 cl/ffi-probe@arm64 --tail 40
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/ffi-probe; npm run -s gate -- unlink 67-foreign.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8245
+```

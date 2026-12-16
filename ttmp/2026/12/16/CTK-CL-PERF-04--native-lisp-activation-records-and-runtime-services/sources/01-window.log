@@ -1,0 +1,20 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+test ctk/cl-perf-04 for ctk-perf04-frames on tree fcd234710fc27b38 (HEAD 8f1f0fd + changes): 3 demands, 3 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    typecheck/packages/run              x64
+  --also typecheck/packages/run: test takes it already
+  --also test/packages/run: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree fcd234710fc27b38 in 4.1 s
+uu: copied tree fcd234710fc27b38 in 10.9 s
+submitted r10657: test ctk/cl-perf-04: 21 items, expected under a minute (measured times)
+  listed 1 of 1 suites' items on uu in 0.5 s
+PASS  test ctk/cl-perf-04 (r10657) on tree fcd234710fc27b38 after 0:38: 21 items, 21 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/packages/run,test/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree eff44f244aaa89e4)
+pass  test/packages/run @x64               uu        checks-on 29, checks-off 29
+pass  test/packages/run @arm64             bling     checks-off 29, checks-on 29
+pass  typecheck/packages/run @x64          uu        ok 1

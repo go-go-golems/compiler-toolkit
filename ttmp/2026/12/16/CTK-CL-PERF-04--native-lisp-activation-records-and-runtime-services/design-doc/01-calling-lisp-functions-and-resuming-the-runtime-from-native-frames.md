@@ -161,3 +161,41 @@ Measure logical Lisp calls, target invocations, completed generated calls per in
 
 - Concurrent movement of stack storage would require a different borrowing and synchronization contract.
 - General stack capture beyond current Lisp control semantics has no application requirement here.
+
+## Implementation revision after the first two pilots
+
+The starting integrated tree is `8f1f0fd`, merging the grouped restoration checkpoint `67469cc` into the call pilot `de5728f`. PERF-02 now provides `Linkage.resolve` and `Linkage.matches`. PERF-03 supplies `Native.compileGroup`, the checked `verified` stage and independent window leases. The r10616 private leaf experiment increased instruction and spill counts on both hosts. Use one native entry with an explicit frame stack before asking Run to support machine call instructions in its trusted leaf subset. Retain the existing machine implementation of effects.
+
+### The working boundary
+
+Accept a noncapturing, fixed-arity installed DEFUN with a named call to itself, a directly mentioned fixed-arity helper, or a checked function value that identifies a member of that set. Treat the other members as a closed set during one synchronous transfer. Compile only the directly mentioned definitions and the root. An edge to a third definition can publish the active chain and enter the ordinary machine. This avoids specializing a whole library because one entry calls it. Use the authoritative verified bytecode already held by a program pool. Reuse its structural walk, native flow and arithmetic guards.
+
+The first implementation handles tagged arithmetic, forward control flow, lexical binding, multiple-value packets, nested calls and returns. It materializes at operations delegated to the machine, including dynamic binding, allocation, stores outside a private lexical slot, signaling and nonlocal transfer. Publication can happen inside a callee. The caller must be waiting for that return, never poised to repeat the call. Preflight all compiled definitions and primitive permissions on entry. A changed target, pending policy or tracing takes the ordinary path. Do not enter the segment while a per-region observer requires individual machine effects.
+
+### Smallest sufficient new shared primitive
+
+An unrolled sequence of statically placed frames would duplicate code proportional to nesting. Instead give [Run's window verifier](../../../../../../packages/run/src/native/window-image.ts) a second admissible base expression, a runtime byte address masked with a constant whose low alignment bits are zero. The greatest possible unsigned address is the mask itself. Validate the immediate displacement and last complete eight-byte access against the function's declared width without wrapping the sum. Recheck after target preparation. No new C entry point, arbitrary pointer, import, trap operation or hidden process state is required. The same restricted access can express bounded slot arrays outside Lisp, including a native allocation trial. The bridge still holds exactly one verified, non-shared word prefix during an invocation.
+
+Use the smallest covering power-of-two stride and an extent derived from a selected word budget. Index the stack from its first frame using an aligned byte offset. Check space for the next frame before pushing. A mask alone cannot justify executing a Lisp call, since wraparound could overwrite a suspended caller. Use the same explicit bound on repeated work used by the existing loop experiment or return to the ordinary machine earlier. Record the high-water depth and actual calls rather than inferring them from physical frame writes.
+
+```text
+ordinary call to a selected entry
+  -> bind live cells and check target installation
+  -> one checked native invocation
+       use frame-relative offsets for arguments, locals and packets
+       push by storing parent call point and a verified return selector
+       pop by copying a packet into the caller and switching to its successor
+       stop before unsupported work, guard failure or stack exhaustion
+  -> reconstruct parent continuations and the final pre-service state
+  -> release the borrowed data before callbacks or collection
+  -> Machine.drive executes the pending operation once
+```
+
+Use a builder control on the existing native plan for the stack budget. Keep the existing default until the integrated comparison. Inspect that control without forcing a stage. Derive a verified description from the closed set at build time, and publish only scalar facts to the specialization selector. Measure scratch capacity per installed unit as well as elapsed time. Include the cost of this additional lowering when comparing a one-shot deployment.
+
+### Tests to run before accepting the pilot
+
+1. Run a masked-address probe on both native emitters. Include the last valid lane, a high-bit input, a negative selector, misalignment, an excess immediate, a nonconstant mask and a caller using a shorter subarray. This is an extension of the existing Run window tests.
+2. Differential tests exercise multiple return sites, recursion, a live helper that changes, an indirect call, empty and multiple packets, and nested lexical slots. Count completed native calls independently of invocations.
+3. Force a service while callers are suspended. Trigger Lisp collection and callback reentry at that point. Verify argument order, result consumption, pending cleanups, active lexical slots, and whether any visible operation ran twice. Exercise storage limits using the exact required extent and one frame less.
+4. Submit the paired comparison with an ordinary native configuration and VM control. Report transfer counts and any decline in coverage in addition to steady time. Revisit the default only after checking application behavior.

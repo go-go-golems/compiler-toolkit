@@ -1,0 +1,85 @@
+---
+Title: Implementation diary
+Ticket: CTK-CL-PERF-04
+Status: active
+Topics:
+    - backend
+    - frontend
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: Implementation evidence and decisions for CTK-CL-PERF-04
+LastUpdated: 2026-12-16T11:13:57.68420541-05:00
+WhatFor: Record the work and its validation
+WhenToUse: Before resuming implementation or interpreting the measurements
+---
+
+# Implementation diary
+
+## Step 1: Prove bounded native addressing before emitting stack code
+
+I built a common starting tree with the new resolved definitions and grouped leases, revised the design, and added one verified addressing form to Run. The feature probe runs identical loads and stores on both native architectures before and after the ordinary optimization pipeline.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> Then implement, you can use subagents when appropriate. All should commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each milestone / significant work is done:
+>  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation**
+
+Let generated callers and callees share a bounded execution stack and publish precise state at service exits.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Merged `67469cc` into `de5728f` at `8f1f0fd`.
+- Updated `packages/run/src/native/window-image.ts`, the window README and `window.test.ts`.
+- Ran the scoped Run package test and type check via Gate r10657.
+
+### Why
+
+An unrolled sequence duplicates code at every depth. A masked offset permits bounded indexing into the already borrowed array while leaving the C entry point and all permission checks intact.
+
+### What worked
+
+[r10657](../sources/01-window.log) passed all 21 items. Both hosts ran 29 Run tests in each checks mode. The probe exercised a real shared object, an offset view, negative indices and a high-bit input.
+
+### What didn't work
+
+The first tmux launch did not create its log because Git did not carry an empty directory to the new worktree. `tail -10 ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/sources/01-window.log` gave `tail: cannot open 'ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/sources/01-window.log' for reading: No such file or directory`. Created `gate`, `sources` and `scripts`, then repeated the exact launch below.
+
+### What I learned
+
+The new maximum address is the unsigned mask plus the unsigned displacement. A nonconstant base can be zero, so aligning just the maximum would be incorrect.
+
+### What was tricky to build
+
+Verify the full access after all target preparation. A custom pass can change the constant displacement or simplify an expression after the frontend checks.
+
+### What warrants a second pair of eyes
+
+Inspect the unsigned arithmetic and the distinction between an in-range memory operation and a logically valid frame push. The latter is a separate compiler obligation.
+
+### What should be done in the future
+
+Lower a checked closed set of direct and indirect callees to a single dispatcher, with explicit source-level publication.
+
+### Code review instructions
+
+Review the accepted and rejected masking examples in the two new Run tests, then the checker diff.
+
+### Technical details
+
+```sh
+tmux new-session -d -s 'pf04-01-window' -c '/tmp/ctk-perf04-frames' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base de5728f --no-supersede --also typecheck/packages/run,test/packages/run --suites typecheck/packages/run,test/packages/run ) >/tmp/ctk-perf04-frames/ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/sources/01-window.log 2>&1'
+```

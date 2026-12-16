@@ -1,4 +1,4 @@
-import type { StageGraph } from '@go-go-golems/compiler-toolkit';
+import { Documented, type StageGraph } from '@go-go-golems/compiler-toolkit';
 import type { Bytecode, Instruction } from './bytecode.ts';
 import type { CoreProgram, Span } from './core.ts';
 import type { Word } from './heap.ts';
@@ -28,6 +28,40 @@ export type Original = (name: Word, current: Word) => boolean;
 export interface Backend {
   compile<N extends FormStages>(graph: FormGraph<N>, world: World, original: Original): Executable | undefined;
 }
+
+/** One offer to compile a program. Index zero runs its initializer. */
+export interface ProgramEntry extends Readonly<Span> {
+  readonly id: number;
+  /** Entry count for this program pool, across all its lambdas. */
+  readonly calls: number;
+}
+
+export type EntrySelector = (entry: ProgramEntry) => boolean;
+
+/** Schedule a backend on the first accepted call to each installed program. */
+export class EntryPlan extends Documented<{ filtered: boolean }> {
+  private readonly backend: Backend;
+  private select?: EntrySelector;
+
+  constructor(backend: Backend) {
+    super();
+    this.backend = backend;
+    this.doc(({ params }) => ({ summary: params.filtered
+      ? 'Compile this program on the first entry accepted by the selector.'
+      : 'Compile this program on its first entry.' }));
+  }
+
+  /** Replace the predicate for future installations. A declined call uses bytecode. */
+  when(select: EntrySelector) { this.select = select; return this; }
+  describe() { return { filtered: !!this.select }; }
+  protected settings() { return this.describe(); }
+
+  /** @internal The program owns the decision, independently of later edits. */
+  pending() { return { backend: this.backend, select: this.select, calls: 0 }; }
+}
+
+export function onEntry(backend: Backend) { return new EntryPlan(backend); }
+export type Deployment = Backend | EntryPlan;
 
 /** The machine owns this state even while a generated region runs. */
 export interface Activation {

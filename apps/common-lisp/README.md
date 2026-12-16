@@ -971,6 +971,75 @@ nonlocal control use the [machine](src/world/machine.ts). A linked unit keeps it
 chosen policy until its code pool dies or the session closes. Loading a compiled file
 links its functions in the receiving world. Keep one session per live world.
 
+### Choosing when to compile
+
+The ordinary backend compiles at installation. Use `onEntry(backend)` to delay
+compilation of each installed program until it is first entered. This is
+especially useful when restoring an image. Saving a world retains reachable
+definitions, including those the next invocation may never use.
+
+```ts
+import { Session, native, onEntry, restore } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow } from '@go-go-golems/ctk-run/window';
+
+const builder = new Session();
+builder.evaluate('(defparameter *n* 40) (defun next () (incf *n*))');
+const bytes = builder.image().entry('COMMON-LISP-USER', 'NEXT').save();
+builder.close();
+
+const plan = onEntry(native(nativeWindow));
+const app = restore(bytes, s => s.use(plan));
+try {
+  console.log(app.describe().native.linked); // 0
+  console.log(app.world.heap.integerValue(app.start()[0])); // 41n
+  console.log(app.world.heap.integerValue(app.start()[0])); // 42n
+  console.log(app.describe().native.linked); // 1
+} finally {
+  app.close();
+}
+```
+
+A fresh source or file load runs the initializer, which is itself entry zero.
+A predicate can let the VM execute that body and wait for an application
+function. It receives a detached `ProgramEntry` with `file`, `start`, `end`,
+the function index `id` and the count `calls` of offers to this program pool
+across all its functions, starting at one. It runs before the compiler, once
+per eligible call. Service resumptions do not count as calls.
+
+```ts
+const selected = onEntry(native(nativeWindow).specialize(site => site.kind === 'call'))
+  .when(e => e.id !== 0 && e.file.startsWith('/sample/'))
+  .doc(({ params }) => ({ summary: params.filtered ? 'Application functions' : 'First use' }));
+console.log(selected.describe(), selected.help()); // no evaluation or compilation
+const s = new Session().use(selected);
+try {
+  s.evaluate('(defun add-one (x) (1+ x))', '/sample/math.lisp');
+  console.log(s.describe().native.linked); // 0
+  s.use(); // future forms use the VM, ADD-ONE keeps its entry policy
+  s.evaluate('(add-one 41)');
+  console.log(s.describe().native.linked); // 1
+} finally {
+  s.close();
+}
+```
+
+The first accepted entry compiles the complete pool. The current call and
+future calls use the returned executable. Suspended callers keep their
+original mode, including calls made recursively during selection or linking.
+A selector can decline a call and reconsider a later one. A `Backend.compile`
+that returns `undefined` chooses bytecode for the whole installation.
+A hook that throws unwinds through the ordinary machine. A later call may
+try again. An invocation is never replayed by the scheduler.
+
+Each installation captures the plan's current predicate. `when` replaces it
+for future installations. The backend reads its own settings at compilation.
+It receives the installed `core` and verified `bytecode` stages, without the
+original reader or expansion state. Saving an image stores neither compiled
+targets nor callbacks. Restore always validates the saved state and applies
+the receiving session's deployment.
+
+### Inspecting a backend
+
 To inspect a compilation without installing a definition, extend the form's graph.
 Here only call-site specialization is enabled. `specialize(() => false)` selects
 general native lowering throughout.

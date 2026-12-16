@@ -6,7 +6,7 @@ import { imageFormat } from '../src/world/image.ts';
 import { memFS } from '@go-go-golems/ctk-run/wasi';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, Session, World, memoryFiles, restore, printer } from '../src/index.ts';
+import { Heap, Session, World, memoryFiles, onEntry, restore, printer } from '../src/index.ts';
 import { fromCore } from '../src/world/bytecode.ts';
 import { reindexTable } from '../src/world/hash-tables.ts';
 import { decodeArena, encoder } from '../src/world/image-arena.ts';
@@ -493,10 +493,12 @@ test('reframing does not bypass digest, entry, program and closure checks', () =
   wrong[wrong.length-1] ^= 1;
   assert.throws(() => restore(wrong), /checksum/);
   assert.throws(() => restore(bytes, undefined, { maxBytes: bytes.length-1 }), /byte limit/);
+  const delayed = onEntry({ compile() { throw Error('unexpected compile'); } })
+    .when(() => { throw Error('unexpected entry'); });
   function altered(edit: (arena: unknown[][], body: unknown[][]) => void) {
     const [arena, body] = unframe(imageFormat, bytes) as [unknown[][],unknown[][]];
     edit(arena, body);
-    return () => restore(frame(imageFormat, [arena, body]));
+    return () => restore(frame(imageFormat, [arena, body]), s => s.use(delayed));
   }
   assert.throws(altered((_, body) => { body[4][2] = []; }), /incompatible built-in type hierarchy/);
   assert.throws(altered((_, body) => { body[1][0] = 'absent'; }), /different Lisp library/);

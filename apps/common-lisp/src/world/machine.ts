@@ -1,5 +1,5 @@
-import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
-import type { Bytecode, Code, Instruction } from './bytecode.ts';
+import { EntryPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages } from './backend.ts';
+import { fromCore, type Bytecode, type Code, type Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
 import type { Context, CoreProgram } from './core.ts';
 import type { Word } from './heap.ts';
@@ -47,7 +47,9 @@ type Control = {
   | { kind: 'pending'; saved: Packet | Transfer });
 
 type Frame = {
-  unit: Unit;
+  // A callee may activate the caller's pool. Resume each frame in the
+  // mode it entered, even when returning through a protected region.
+  executable?: Executable;
   id: number;
   code: Code;
   program: Bytecode;
@@ -97,7 +99,12 @@ function* names(program: Bytecode): Iterable<Word> {
   }
 }
 
-type Unit = { core: CoreProgram; program: Bytecode; executable?: Executable };
+type Unit = {
+  core: CoreProgram;
+  program: Bytecode;
+  pending?: ReturnType<EntryPlan['pending']>;
+  executable?: Executable;
+};
 
 export type HostCode = { code: Word; procedure?: Word };
 
@@ -395,9 +402,14 @@ export class Machine {
         const slots = new Map<number, Word>();
         code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
         const supplied = this.arguments(code, args);
-        this.frames.push({ unit, id, code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
-          dynamic: this.dynamic.length, controls: [], reports });
+        const frame: Frame = { executable: unit.executable, id, code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
+          dynamic: this.dynamic.length, controls: [], reports };
+        this.frames.push(frame);
         this.depth = Math.max(this.frames.length, this.depth);
+        if (unit.pending) {
+          this.activate(unit, id);
+          frame.executable = unit.executable;
+        }
         return undefined;
       }
     } finally { release?.(); }
@@ -632,9 +644,39 @@ export class Machine {
     this.exitSerial = BigInt(exits);
   }
 
+  // The published frame owns the pool, arguments and captures during
+  // callbacks. Reentrant calls to a deciding pool stay in the VM.
+  private activate(unit: Unit, id: number) {
+    const pending = unit.pending!;
+    unit.pending = undefined;
+    try {
+      const { select, backend } = pending;
+      if (select && !select({ ...unit.core.lambdas[id].body.span, id, calls: ++pending.calls })) {
+        unit.pending = pending;
+        return;
+      }
+      // Install the already checked inputs. Retaining a source graph would
+      // keep the reader and expansion state reachable through a cold pool.
+      const graph = fromCore(unit.core).set('core', unit.core).set('bytecode', unit.program);
+      this.link(unit, graph, backend);
+    } catch (cause) {
+      unit.pending = pending;
+      throw cause;
+    }
+  }
+
+  private link<N extends FormStages>(unit: Unit, graph: FormGraph<N>, backend: Backend) {
+    const executable = backend.compile(graph, this.world, this.original);
+    if (!executable) return;
+    unit.executable = executable;
+    this.native.linked++;
+    this.native.bytes += executable.bytes;
+    this.native.liveBytes += executable.bytes;
+  }
+
   /** @internal The caller must root the pool through installation. The image path
    * reconnects an existing pool without running its top-level function. */
-  installPool<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Backend, enter = false) {
+  installPool<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Deployment, enter = false) {
     const program = graph.get('bytecode'), { heap } = this.world;
     if (heap.kind(pool) !== 'vector' || heap.length(pool) !== program.literals.length)
       throw Error('invalid program pool');
@@ -643,16 +685,16 @@ export class Machine {
     this.programs.set(pool, unit);
     // On a fresh load, publish the entry frame before linking. During
     // restoration the image owns the roots and supplies the existing closures.
+    const delayed = backend instanceof EntryPlan;
+    if (delayed) unit.pending = backend.pending();
     if (enter) this.invoke(heap.allocate('closure', [0n, pool]), []);
-    unit.executable = backend?.compile(graph, this.world, this.original);
-    if (unit.executable) {
-      this.native.linked++;
-      this.native.bytes += unit.executable.bytes;
-      this.native.liveBytes += unit.executable.bytes;
+    if (backend && !delayed) {
+      this.link(unit, graph, backend);
+      if (enter) this.frames[this.frames.length - 1].executable = unit.executable;
     }
   }
 
-  run<N extends FormStages>(graph: FormGraph<N>, backend?: Backend): Word[] {
+  run<N extends FormStages>(graph: FormGraph<N>, backend?: Deployment): Word[] {
     const program = graph.get('bytecode');
     const { heap } = this.world;
     return this.drive(() => {
@@ -690,7 +732,7 @@ export class Machine {
       if (direct !== undefined) return direct;
       for (;;) {
         const frame = this.frames[this.frames.length - 1];
-        const { executable } = frame.unit;
+        const { executable } = frame;
         const entry = frame.pc;
         let op = frame.code.instructions[entry];
         try {

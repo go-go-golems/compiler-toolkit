@@ -89,3 +89,57 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-u
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/50-census.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/window-census --suites cl/window-census; npm run -s gate -- unlink 50-census.local.ts
 if test -L .gate.d/50-census.local.ts; then CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/window-restore --suites cl/window-restore; else npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/gate/50-census.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/window-restore --suites cl/window-restore; npm run -s gate -- unlink 50-census.local.ts; fi
 ```
+
+## Step 2 — Select a pool at program entry and preserve the current frame
+
+Committed the baseline as `63b8498` and the 5,947-word pre-implementation guide as `b6a9837`. The guide was available on reMarkable before editing the machine. Its recommendation follows from the difference between two simultaneous copies and completely unused code.
+
+Keeping the policy in the Lisp runtime is a deliberate boundary. The monitoring hook is reusable toolkit infrastructure. First-entry activation needs the particular language's ownership and resumption rules.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Documented the target interface, lifecycle, alternatives, evidence, callback order, workload controls, verification and file map. Identified `fromCore(...).set('bytecode',...)` as the existing graph operation used for relocated files. Related the design to the key owners and checked the ticket.
+
+### Why
+
+Rebuilding from the two stable installed program fields allows a delayed link without retaining expansion state, stage closures or loader temporaries.
+
+### What worked
+
+docmgr doctor reported all checks passed. The upload and independent directory listing show `CTK-CL-RET6 Native compilation by program entry` in the December 16 folder.
+
+### What didn't work
+
+The first `git diff --cached --check -- ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/{index.md,tasks.md,changelog.md,README.md,gate,log,sources,scripts}` reported `log/01-implementation-diary.md:35: trailing whitespace.` I trimmed trailing spaces from the reproduced prompt line and reran the scoped check before committing.
+
+### What I learned
+
+Only `Machine.drive` reads `frame.unit`. It can keep a borrowed executable, which makes nested activation local to future calls with no polling in the hot loop.
+
+### What was tricky to build
+
+A top-level installer already publishes its frame before linking. Preserve that order for both modes. A restored program has no new entry frame.
+
+### What warrants a second pair of eyes
+
+Verify the entry count is per offered program entry, not per service request. Inspect both the existing eager control and the schedule that rejects the initializer.
+
+### What should be done in the future
+
+Implement selection and its caller-facing documentation, then check both execution paths in isolation before launching the complete matrix.
+
+### Code review instructions
+
+Read the two experimental tables, the entry contract and the nested-call timeline before reviewing machine.ts.
+
+### Technical details
+
+```sh
+docmgr task check --ticket CTK-CL-RET6 --id v43i && docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/design-doc/01-choosing-a-native-compilation-unit-and-measuring-repeated-compiler-work.md --file-note "apps/common-lisp/src/world/machine.ts:Entry publication, program ownership and release" --file-note "apps/common-lisp/src/world/backend.ts:Portable language backend and executable contract" --file-note "apps/common-lisp/src/world/image.ts:Recovered pools and independent verification" --file-note "packages/toolkit/src/stages.ts:Fixed Core and bytecode inputs" --file-note "packages/run/src/native/window-image.ts:Private verified native mappings" && docmgr doctor --ticket CTK-CL-RET6 --stale-after 30
+remarquee upload bundle /tmp/ctk-cl-ret6-units/ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/design-doc/01-choosing-a-native-compilation-unit-and-measuring-repeated-compiler-work.md --name "CTK-CL-RET6 Native compilation by program entry" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp |grep RET6
+```

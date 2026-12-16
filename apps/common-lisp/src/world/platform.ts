@@ -115,10 +115,10 @@ export class Platform extends Documented<Settings> {
   }
 
   /** Install trusted synchronous host code in this machine's function namespace. */
-  install(symbol: Word, arity: Arity, procedure: HostFunction): this {
+  install(symbol: Word, arity: Arity, procedure: HostFunction, abi?: string): this {
     const w = this.world, fn = w.symbol(symbol);
     if (!w.symbol(fn.accessor ?? symbol).home) throw Error('host function needs an interned name');
-    this.machine.install(symbol, checked(fn.name, arity, args => this.calls.invoke(args, procedure)), arity);
+    this.machine.install(symbol, checked(fn.name, arity, args => this.calls.invoke(args, procedure)), arity, abi);
     return this;
   }
 

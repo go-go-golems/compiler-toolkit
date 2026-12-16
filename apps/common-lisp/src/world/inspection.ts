@@ -28,7 +28,7 @@ export function installInspection(io: Streams, show: (word: Word) => string) {
         ? keep(m.call(w.cl('COMPILE'), [nil, designator])[0])
         : keep(m.call(w.cl('FDEFINITION'), [designator])[0]);
     const body = m.functionCode(fn);
-    const { name } = m.functionInfo(fn);
+    const name = m.functionInfo(fn).name ?? (kind === 'symbol' ? designator : undefined);
     const heading = name === undefined ? '<anonymous>' : show(name);
     if (!body) {
       line('Host function ' + heading);

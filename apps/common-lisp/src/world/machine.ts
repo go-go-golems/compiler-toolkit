@@ -141,7 +141,7 @@ export class Machine {
   }
 
   /** Bootstrap a procedure in the same machine as Lisp functions. */
-  install(name: string | Word, procedure: Primitive, platform?: Arity) {
+  install(name: string | Word, procedure: Primitive, platform?: Arity, abi?: string) {
     const { world } = this;
     const symbol = typeof name === 'bigint' ? name : name.startsWith('CTK:')
       ? world.package('CTK').intern(name.slice(4)) : world.cl(name);
@@ -151,7 +151,7 @@ export class Machine {
     const signature = typeof platform === 'number' ? [platform, platform] :
       platform && [platform[0], platform[1] ?? null];
     const value = this.procedure(procedure, key.home &&
-      JSON.stringify([key.home.name, key.name, accessor !== undefined, signature]));
+      JSON.stringify([key.home.name, key.name, accessor !== undefined, signature, ...(abi === undefined ? [] : [abi])]));
     world.symbol(symbol).function.set(value);
     // A platform override of a primitive must fail the backend's original
     // identity guard. Keep the trusted kernel identity for that comparison.

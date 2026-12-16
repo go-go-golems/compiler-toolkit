@@ -497,3 +497,59 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform; npm run -s gate -- unlink 66-platform.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 10 — Lower typed C declarations and verify the complete call path
+
+I advanced the worktree from `d5f47a68922d39056f983d3370e76b773a5ced63` to the coordinator’s `4df79399dc7e0c2c7da49b5fd9cb6d482ad6f4c6` with `git merge --ff-only 4df7939`. This included the image format, named host procedures, arity checks, module loading and the file provider. A C signature now has an image identity as well as a checked native prototype.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added the Node-only bindings(package) grammar. Its operation handles share Documented and Collection with the toolkit. The builder takes a snapshot, indexes ownership declarations in the abi stage, emits C11 prototype checks and Node-API entry points in the c stage and builds one addon in the module stage. Added a scalar and octet library that independently allocates counters, visits bytes, reenters Lisp and reports its own live resource count. Platform.install accepts an optional ABI identifier, leaving existing untyped image identities unchanged.
+
+### Why
+
+Automatic C integer conversions and an arity match are insufficient type checks. A signed and unsigned same-width declaration may call the same number of arguments with different value semantics. The compiler checks the exact prototype. The image reader matches the saved operation signature before linking any stored program.
+
+### What worked
+
+The [additional probe](../sources/35-types-results.txt) confirmed C11 _Generic checks, exact uint64 values, NUL detection, Node arrays and pending exception clearance. [Gate 6403e648905ddb63](../sources/37-verified.txt) passed both checks modes in [9.86 s and 8.04 s](../sources/37-verified-results.txt). The tests cover signed and unsigned 8/16/32/64-bit extrema, adjacent rejected integers, a displaced fill-pointer vector, changed Lisp storage during a visit, nested calls in the VM and native backend, and image refusal on a same-arity ABI change. [Gate 25b54a9ab4babe33](../sources/37-owned-exit.txt) also passed after adding the interrupted constructor. The initial [r8231 verdict](../sources/35-native-hosts-verdict.txt) confirmed both architectures passed all 24 runtime tests per mode. Its sole missing data item had already been corrected in r8245.
+
+### What didn't work
+
+The first [integrated test](../sources/37-ffi-results.txt) used word identity for freshly allocated bignums. The assertion failed with `actual: [ 98703n, 98719n, 10677n, 10681n ]` and `expected: [ 98927n, 98943n, 10677n, 10681n ]`. I changed the comparison to integer values and retained identity comparison for keyword symbols. The negative C probe deliberately mismatched an unsigned 64-bit return and a 32-bit declaration. The [compiler](../sources/37-drift-results.txt) reported `error: static assertion failed: "signature mismatch for wrong"`. An exploratory `rg -n 'collect|stress|CTK.*GC|native\(' apps/common-lisp/test/{native,session}.test.ts` used the wrong native test filename as recorded in Step 9. The saved Gate console output has trailing spaces removed for Git.
+
+### What I learned
+
+A constructor can produce a fresh native pointer after its callback requested a nonlocal exit. No Lisp caller will receive this handle. The HostCall adopts that result by immediately disposing it before propagating the pending exit. The C library’s live counter confirms no pointer survives.
+
+### What was tricky to build
+
+Each C trampoline opens its own Node handle scope. Byte and text inputs have C-owned copies before entering the reviewed operation. Borrowed C output strings become Node values in the callback and are then copied into rooted Lisp data. Opaque externals receive unique Node-API type tags, while the Lisp record stores only a type marker.
+
+### What warrants a second pair of eyes
+
+Compilation runs trusted C in process. No compiler option, pointer or arbitrary native symbol is available to Lisp. The supported ABI uses fixed widths, explicit lengths, borrowed UTF-8 messages, synchronous callbacks and a typed release operation. Actual program behavior is governed by the host’s reviewed code.
+
+### What should be done in the future
+
+Exercise the generated ABI with a pinned in-memory SQLite client, nested SQL, a real image round trip and error paths. Collect [r8278](../sources/37-ffi-hosts.txt) on both CPU architectures.
+
+### Code review instructions
+
+Read src/node-foreign.ts from plan to module, foreign/signature.ts and foreign/emit.ts, then foreign/bridge.h and foreign/module.ts. Compare the C declaration in test/foreign.test.ts with the declaration builder. Trace queue cleanup in world/host-call.ts.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-types; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi,cl/ffi-drift,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi,typecheck/apps/common-lisp; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/platform,cl/ffi,cl/ffi-drift; npm run -s gate -- unlink 67-foreign.local.ts; npm run -s gate -- unlink 66-platform.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8278
+```

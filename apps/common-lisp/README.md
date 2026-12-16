@@ -288,6 +288,65 @@ host-side collection, `platform.reap()` drains that queue. Session close
 releases every remaining handle. Active calls and live handles prevent
 image creation.
 
+### Compiling a C binding
+
+Use [node-foreign](src/node-foreign.ts) only for trusted, reviewed C code on
+Linux x86-64 or AArch64 with a C compiler and Node headers. The addon runs
+in the Node process. Host code supplies the declarations, C text and any
+extra compiler arguments. Lisp receives only named functions and opaque
+handles. The declaration builder runs immediately. Inspecting it or its
+stages never loads native code.
+
+```ts
+import { bindings, callback } from '@go-go-golems/ctk-common-lisp/node-foreign'
+
+const ops = bindings('EXAMPLE')
+  .source('static int64_t echo(int64_t n) { return n; }')
+  .bind('ECHO', 'echo', f => f.takes('i64').returns('i64'))
+
+ops.source(`
+  static uint64_t scan(const uint8_t *p, size_t n,
+                       int (*visit)(void *, uint8_t), void *ctx) {
+    for (size_t i = 0; i < n; i++) if (visit(ctx, p[i])) return i + 1;
+    return n;
+  }`)
+  .bind('SCAN', 'scan', f => f.takes('bytes', callback('u8')).returns('u64')
+    .doc(({ params }) => ({ summary: 'Stop ' + params.name + ' at the first true result.' })))
+
+const description = ops.functions().describe()
+const help = ops.functions().get('SCAN').help()
+const plan = ops.plan()
+const stages = plan.stages().describe()
+const generated = plan.get('c') // inspect prototype checks and C entry points
+const addon = plan.get('module') // compile and load once, then reuse
+addon.install(session)
+session.evaluate('(example:echo -17)')
+session.evaluate('(example:scan #(1 7 10) (lambda (x) (> x 5)))') // 2
+```
+
+A plan snapshots the declaration sequence. The `abi` stage indexes resources,
+`c` generates the C source and `module` loads a private addon. The C11 compiler
+checks the complete prototype, including callback argument order. Each
+`.takes(...)` appends inputs. Omitting `.returns(...)` means C `void` and
+zero Lisp values. `.errors()` adds a final `const char **`. Leave it null on
+success or store a message valid until the wrapper copies it.
+
+| Declaration | C representation | Lifetime and use |
+|---|---|---|
+| `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64` | Exact signed or unsigned fixed-width integer | Lisp integer input or result, range checked before narrowing |
+| `bytes` | `const uint8_t *, size_t` | A private copy of a vector of octets, respecting displacement and fill pointer |
+| `text` | `const char *` | NUL-free Lisp string copied into owned UTF-8 storage |
+| `handle('item', 'CLOSE-ITEM', 'destroy')` | `item *` | Return a fresh owned pointer, borrow it as an argument and release it through `void destroy(item *)` |
+| `callback(...fields)` | `int (*)(void *, ...fields), void *` | Synchronous only. Return zero to continue and nonzero to stop. Honor cancellation before the next callback. |
+
+Callback fields can be fixed-width integers, `text` or `strings`. The last
+uses `ctk_strings` from [bridge.h](src/foreign/bridge.h), a count and an array
+of nullable C strings. A callback receives fresh Lisp vectors and strings.
+NULL maps to NIL. All callback pointers, buffer addresses and contexts
+expire at return. A resource disposer is synchronous and must not reenter
+Lisp. The [binding tests](test/foreign.test.ts) include nested calls, image
+restoration and a C constructor interrupted by a Lisp exit.
+
 ### Time
 
 The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns
@@ -485,7 +544,10 @@ new session. For example, `restore(bytes, s => s.files(files).use(native(nativeW
 rebuilds the saved Core programs as native regions. Omit `use` for the VM.
 The callback runs once while the fresh kernel is idle, before reconnecting
 saved names. Install platform operations there with matching package, symbol, setter
-status and argument range. A fixed arity of `2` and `[2, 2]` agree. Evaluation
+status and argument range. A fixed arity of `2` and `[2, 2]` agree. A fourth
+argument to `platform.install` can specify a stable ABI identifier. Generated
+C bindings supply their full signature automatically, so restoring an image
+with a different scalar type fails even when the arity is unchanged. Evaluation
 and nested saves during setup are unavailable. The optional third argument
 sets the same `ArtifactLimits` as a compiled file.
 

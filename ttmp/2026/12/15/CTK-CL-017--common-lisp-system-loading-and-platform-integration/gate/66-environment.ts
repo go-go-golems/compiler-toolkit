@@ -9,6 +9,16 @@ const fixtures = 'ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-gene
 const shared = 'ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs';
 
 export default (g: GateConfig) => {
+  const probe = 'cl/environment-probe';
+  g.suite({
+    name: probe, what: 'Check a private editor hook, a virtual home and the missing macros before implementation',
+    cwd: '.', report: 'exit', arch: ['x64'], jobs: 1, minutes: 1, timeout: 10,
+    argv: ['bash', '-ec', 'HOME=/ ' + NODE.join(' ') + ' ' + ticket + '/scripts/39a-services.mjs'],
+    workspaces: ['apps/common-lisp', 'packages/toolkit', 'packages/mid', 'packages/run'],
+    inputs: { paths: [ticket + '/scripts/39a-services.mjs'], tools: ['node'], npm: true },
+    expect: { ok: at(1) }, tiers: ALL,
+  });
+  g.join('test', { suites: [probe], when: 'reached', strength: 'required', why: 'Check reference environmental services' });
   const name = 'cl/platform-ansi';
   const what = 'Pair reviewed ANSI environmental cases with SBCL and check every standard function binding';
   const command = NODE.join(' ') + ' ' + ticket + '/scripts/39-environment.mjs "$@"';

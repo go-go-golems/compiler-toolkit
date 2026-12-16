@@ -1,0 +1,3 @@
+.gate.d/66-environment.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts
+gate: 66-environment.local.ts: suite cl/platform-ansi: no fetch ctk-ansi-registry (g.fetch)
+removed .gate.d/66-environment.local.ts

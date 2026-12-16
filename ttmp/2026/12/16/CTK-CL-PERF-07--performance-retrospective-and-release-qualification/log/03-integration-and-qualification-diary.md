@@ -218,3 +218,83 @@ tmux new-session -d -s 'ctk-perf07-14-combined' -c '/home/manuel/code/wesen/go-g
 tmux new-session -d -s 'ctk-perf07-15-deploy' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf07-15-deploy e544e74 && cd /tmp/ctk-perf07-15-deploy && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh deploy ab414dc ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-deploy.log 2>&1'
 tmux new-session -d -s 'ctk-perf07-16-pressure' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e && git worktree add -q --detach /tmp/ctk-perf07-16-pressure e544e74 && cd /tmp/ctk-perf07-16-pressure && npm ci --offline --ignore-scripts --no-audit --no-fund && git rev-parse HEAD && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/gate/50-deployment.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/91-churn.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base ab414dc --no-supersede --also cl/format,cl/deployment,cl/perf-events,cl/qual-printing,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite,cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort --suites cl/format,cl/deployment,cl/perf-events,cl/qual-printing,cl/fault-recovery,cl/fault-load,cl/fault-native,cl/fault-sqlite,cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/16-pressure.log 2>&1'
 ```
+
+## Step 4: Compare fresh installations under the same workload and recover all six integrated timings
+
+Commit `784ad0e` records the two independent composition checks and the ASDF receiver. The VM startup samples taken hours apart had different costs. Measuring the difference between those jobs would mix compiler changes with scheduling, system load and artifact variation. Commit `bbaaf7c` builds three isolated source installations in one request and checks each answer with the same PERF-01 oracle.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Refactored `scripts/03-events.py` in PERF-01 to expose preparation, fresh-worker observation and verification of one worker. The existing reports from that ticket and the integrated run still regenerate byte for byte.
+- Generated the reverse source delta from `e544e74` to `ab414dc`. The generated input covers 22 paths. Retained only its generator and pinned digest in Git. The three releases are the original, original plus the current heap module, and integrated.
+- Used the existing application staging script, checked its manifest, installed with an empty offline cache, and observed fresh producer and consumer processes. The two consumers receive the same starting image for each order. Both architectures passed `r10993`. Submitted the six permutations as the isolated timing request `r11010`.
+- Reissued the independent matcher and combined application as checkpoint `r11012` with the corrected tool declaration. Saved all six original integrated timings, including the ASDF result recovered through the original request after the client disconnected.
+
+### Why
+
+A cold compile, a restored application and a sustained kernel charge different costs. The three-release comparison isolates the storage change from the rest of the integrated compiler. Using all permutations balances which version builds the shared application image and which version is observed first, middle or last.
+
+### What worked
+
+The six original summaries passed their own workload checks. Replaying them with `cmp` against the published tables produced six matches. At `e544e74` the recursive tree took 24.22 µs with the stack, 5,332.93 µs with ordinary native calls and 2.48 µs with SBCL. All four warm product rotations reached the first answer earlier than preparation from scratch in both workloads. ASDF application selection recorded one first link and two links at the end. Eager restore used 1,052 before entry.
+
+### What didn't work
+
+The first integrated source and application measurements did not support causal attribution by subtraction across revisions. The script-only solution stages the releases side by side. There was no application failure in `r10993`. A local evidence listing with `tail -3 clperf07-revisions.log 23-composition.log clperf07-products.log` returned `tail: option used in invalid context -- 3`. Using `tail -n 3` worked.
+
+### What I learned
+
+The application-specific policy reaches its answer in 2.1084 s at a process peak of 306.37 MiB. Eager native needs 58.117 s and 1,431.1 MiB. The VM still leads at 1.9875 s and 298.88 MiB. These describe a receiving policy on one image. They are not improvements over every earlier compiler build.
+
+### What was tricky to build
+
+An image contains paths and the results of its producer. Each permutation uses the first producer as the common origin, so one consumer never warms another consumer’s private state. Manifest digests establish what was staged. Workload outputs establish its behavior. The script never requires equal generated code between releases.
+
+### What warrants a second pair of eyes
+
+Inspect whether the heap-only release is representative of the compact layout changes. It takes `world/heap.ts` alone and does not enable a native scanner. Read the per-phase pairs before attributing a whole-process difference to collection.
+
+### What should be done in the future
+
+Finish the release comparison, map the per-case dispositions to the historical records, and distinguish clocked workload time from the longer Gate request including queue delay. Maintain the original timing and memory records alongside the decision.
+
+### Code review instructions
+
+Start with `scripts/22-prepare.py` and `scripts/22-revisions.py`. Compare `verify_row` with the previous controls using `git show 784ad0e:ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/03-events.py`. Check `sources/22-compare.log` and each `clperf07-*.state.txt` for the timed process scope.
+
+### Technical details
+
+The delta SHA-256 is `25c18d24767488ddf5860952bc6a228b201c042e18f116b2e74590db2f9129b3`. The launch commands below record local paths for diagnosis. Use fresh labels when repeating a timing. The original run used the Gate snapshot to carry the generated file. The saved source tables omit only trailing blanks in CPU-state text.
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-prepare.py
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/80-revisions.ts
+tmux new-session -d -s 'ctk-clperf07-22-compare' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base e544e74 --no-supersede --also cl/event-revisions --suites cl/event-revisions ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/22-compare.log 2>&1'
+tmux new-session -d -s 'clperf07-revisions' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources" tools/bench/uu.sh clperf07-revisions ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-revisions.log 2>&1'
+tmux new-session -d -s 'ctk-clperf07-23-composition' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base e544e74 --no-supersede --also run/match-windows,cl/combined-receivers --suites run/match-windows,cl/combined-receivers ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/23-composition.log 2>&1'
+```
+
+Replay each audited table from the repository root.
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/05-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-system.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-system.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-helpers.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-helpers.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/03-events.py audit ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-events.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-events.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units/scripts/05-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-groups.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-groups.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-04--native-lisp-activation-records-and-runtime-services/scripts/08-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-calls.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-calls.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-06--persistent-native-code-and-fast-lisp-application-startup/scripts/03-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.jsonl | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.tsv
+```

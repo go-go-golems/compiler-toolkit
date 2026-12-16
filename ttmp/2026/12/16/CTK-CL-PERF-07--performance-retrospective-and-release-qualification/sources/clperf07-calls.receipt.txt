@@ -1,0 +1,5 @@
+PASS after 5.2 min  timing timing/clperf07-calls on 22c6da2f963e6eba (r10991)
+  1 items run
+  (judged by the expectations it was submitted with, config 2e0c98dfd5c4; this checkout is tree b325c8f664701f27)
+  from HEAD e544e74 on a detached HEAD, worktree /tmp/ctk-clperf07-calls
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is 6be1c63176d2

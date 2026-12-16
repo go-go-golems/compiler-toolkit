@@ -1,0 +1,9 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+uu (x64): up, executor connected; may use 16 of 16 cores, 12.94 charged; load 18.93 18.61 18.51 of 32 CPUs, sampled 3 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 36.8 of 62.7 GiB free; 16 cores beside a timed run
+  j8288 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 8616 s, for ctk-cl-017-asdf
+  j8360 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 6685 s, for ctk-cl-017-asdf
+  j8591 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 3755 s, for ctk-cl-017-asdf
+  j8549 test/apps/js @x64, 222 items, 11 cores, 4–16 workers, 11 now (batches of 1) (charged 9.33), 1445 s, for ctk-cl-017-qualify
+bling (arm64): up, executor connected; may use 10 of 10 cores, 8.74 charged; load 2.8 2.39 2.33 of 20 CPUs, sampled 6 s ago; CPU wait 3 % on the gate's CPUs (host PSI 1 %); 60.6 of 121.7 GiB free
+  j8361 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 6800 s, for ctk-cl-017-asdf
+  j8399 test/apps/js @arm64, 144 items, 4 cores, 4–16 workers, 4 now (batches of 1) (charged 6.57), 18 s, for ctk-cl-ret5-qualify

@@ -908,3 +908,125 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8506 cl/flexi-files-unicode_demo-ucs4_be@x64 --tail 96 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_be.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/13-files-unicode_demo-ucs4_be.txt|cut -c1-180
 npm run -s gate -- plan test --base 54feebc --suites cl/flexi-coverage && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-coverage
 ```
+
+## Step 16 — Audit separate candidate directories without changing earlier records
+
+The first 3,672-answer result in `39b3169` used the historical logs of this ticket. The release candidate is running all eleven groups again. Commit `631d124` lets both measurements use the same checker while preserving the original observations.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I reviewed the [coverage checker](../scripts/13-coverage.mjs) and its ticket suite. I added the two-directory contract to [the design](../design-doc/02-specialized-octet-vectors-for-bivalent-gray-stream-i-o.md) before changing the command. It now receives the system tree and evidence directory explicitly. The [historical suite](../gate/62-gray.ts) gives the checker the existing ticket directory and obtains its input glob from the same variable.
+
+### Why
+
+A second run under a different Gate tree should retain its own eleven progress logs. Pointing both measurements at the first directory could revalidate stale observations. Replacing those logs would remove the record of the earlier inputs.
+
+### What worked
+
+[Gate passed](../sources/14-audit.txt). The [checker output](../sources/14-audit-log.txt) includes both supplied directories and the same `{"jobs":11,"sources":51,"pairs":459,"answers":3672}` summary as the earlier audit. Its argument uses a relative repository path under the Gate job's working directory.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The script depends on the pinned source files and on the selected service logs. Neither must be adjacent to the script. Its existing Node path and filesystem APIs already support both relative and absolute paths.
+
+### What was tricky to build
+
+The directory and Gate fingerprint must agree about their input set. Passing the new directory only in `argv` would leave Gate validating a different set of files.
+
+### What warrants a second pair of eyes
+
+Inspect the `13-files-*.txt` pattern, the terminal summary filter and the per-source overlap check. The pilot run has a different command label and must stay out of the eleven reports.
+
+### What should be done in the future
+
+Run the same checker on the separate candidate reports after their jobs finish. Retain the actual per-job Gate verdicts because the upstream summary alone does not identify the build.
+
+### Code review instructions
+
+The CLI contract is `node 13-coverage.mjs <pinned-system-tree> <candidate-sources>`. The local run below selected the historical observations. The release ticket owns the independent candidate run.
+
+### Technical details
+
+```sh
+npm run -s gate -- plan test --base 54feebc --suites cl/flexi-coverage && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-coverage
+```
+
+## Step 17 — Record the final cross-host verdict for caller-owned file streams
+
+The remaining AArch64 Gray suite in remote gate request `r8524` reached a passing verdict. The original tree `f08966ec771921fc` now has all ten required items, including both halves of the file exchange. This closes the borrowed stream checks. It is separate from the historical Flexi matrix verification and from the coordinator's repeat against a release candidate.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Kept the original request submitted with `--no-supersede`. Retrieved queue explanations and host summaries while continuing independent release qualification. Recorded the [final verdict](../sources/14-hosts.txt), whose ticket configuration links were removed by the client.
+
+### Why
+
+A completed x86-64 result cannot substitute for a queued AArch64 service check. A duplicate request would add pressure without improving the evidence.
+
+### What worked
+
+The final receipt gives 10 of 10 on `f08966ec771921fc`. Both hosts passed 66 Gray checks and 44 portable file checks with checks off and on, the Flexi comparison, and file reception. The x86-64 host also passed typechecking and the SBCL comparison.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+[The first explanation](../sources/14-host-queue.txt) recorded a delay of another job. At 203 minutes [the final explanation](../sources/14-queue-203.txt) reported 3.41 charged cores on bling for a single worker with the existing jobs past their estimates. The client reported a running final job at 209:13 and completion at 209:47. This elapsed time includes the shared queue and says nothing reliable about execution speed.
+
+### What was tricky to build
+
+The initial data came from a request still in progress. I kept its original verdict log until the client printed the final result, rather than treating the early successful rows as evidence for all targets.
+
+### What warrants a second pair of eyes
+
+For end-to-end release evidence, verify that the candidate review uses the candidate source directory with the `631d124` coverage script. Its input identity matters independently of this request.
+
+### What should be done in the future
+
+The coordinator owns the release decision, candidate replay and vault publication. File, stream and transfer work in this worktree is complete.
+
+### Code review instructions
+
+Read the end of [the Gate log](../sources/14-hosts.txt), then use the commands below for exact provenance. The preceding step identifies the later Flexi audit-only commit.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts && npm run -s gate -- plan test --base 54feebc --suites cl/file-receive,cl/portable-files,cl/flexi,cl/gray,cl/file-sbcl,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/file-receive,cl/portable-files,cl/flexi,cl/gray,cl/file-sbcl,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-gray.local.ts; npm run -s gate -- unlink 63-file-transfer.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-host-queue.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-host-queue.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-host-state.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-host-state.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-hosts-later.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-hosts-later.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-hosts.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-hosts.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-recheck.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-recheck.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-final.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-final.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-loaded.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-loaded.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-later.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-later.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-82.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-82.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-93.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-93.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-dispatch.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-dispatch.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-104.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-104.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-112.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-112.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-113.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-113.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-120.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-120.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-129.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-129.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-130.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-130.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-149.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-149.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-155.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-155.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate hosts >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-171.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-171.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-198.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-198.txt|cut -c1-180
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8524 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-203.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/14-queue-203.txt|cut -c1-180
+```

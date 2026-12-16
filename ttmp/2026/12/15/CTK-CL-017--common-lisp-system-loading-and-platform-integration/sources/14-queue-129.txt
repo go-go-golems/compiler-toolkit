@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+uu (x64): up, executor connected; may use 16 of 16 cores, 15.56 charged; load 19.12 19.23 17.72 of 32 CPUs, sampled 3 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 44.1 of 62.7 GiB free; 16 cores beside a timed run
+  j8288 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 10797 s, for ctk-cl-017-asdf
+  j8360 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 8866 s, for ctk-cl-017-asdf
+  j8591 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 5935 s, for ctk-cl-017-asdf
+  j8842 cl/sbcl-rt-ordered @x64, 1 items, 1 cores, 918 s, for ctk-cl-018-sbcl
+  j8843 cl/sbcl-rt-stock @x64, 1 items, 1 cores, 918 s, for ctk-cl-018-sbcl
+  j8847 cl/rt-native @x64, 1 items, 1 cores, 914 s, for ctk-cl-018-qualify
+  j8845 cl/rt-vm @x64, 1 items, 1 cores, 914 s, for ctk-cl-018-qualify
+  j9018 cl/asdf-native-events @x64, 1 items, 1 cores (charged 0.67, as measured), 433 s, for ctk-cl-018-qualify
+  j9012 cl/asdf-native-alexandria @x64, 1 items, 1 cores (charged 0.67, as measured), 426 s, for ctk-cl-018-qualify
+  j8994 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 119 s, for ctk-cl-018-qualify
+  j8996 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 92 s, for ctk-cl-018-qualify
+  j9014 cl/asdf-native-cl-ppcre @x64, 1 items, 1 cores, 91 s, for ctk-cl-018-qualify
+  j9027 cl/ffi-release @x64, 1 items, 1 cores, 80 s, for ctk-cl-018-qualify
+  j9016 cl/asdf-events @x64, 1 items, 1 cores, 66 s, for ctk-cl-018-qualify
+  j9038 cl/ansi-construction @x64, 1 items, 1 cores, 31 s, for ctk-cl-018-qualify
+bling (arm64): up, executor connected; may use 10 of 10 cores, 8.84 charged; load 9.77 7.71 5.63 of 20 CPUs, sampled 6 s ago; CPU wait 10 % on the gate's CPUs (host PSI 8 %); 61.7 of 121.7 GiB free
+  j8848 cl/rt-native @arm64, 1 items, 1 cores, 590 s, for ctk-cl-018-qualify
+  j8846 cl/rt-vm @arm64, 1 items, 1 cores, 590 s, for ctk-cl-018-qualify
+  j8851 test/apps/common-lisp @arm64, 172 items, 2 cores, 2–16 workers, 2 now (batches of 1) (charged 2.95), 222 s, for ctk-cl-018-candidate
+  j9007 cl/asdf-sample @arm64, 1 items, 1 cores (charged 1.25, as measured), 61 s, for ctk-cl-018-qualify
+  j9017 cl/asdf-events @arm64, 1 items, 1 cores (charged 1.26, as measured), 46 s, for ctk-cl-018-qualify
+  j9047 cl/install-systems @arm64, 1 items, 1 cores (charged 1.38, as measured), 0 s, for ctk-cl-018-qualify

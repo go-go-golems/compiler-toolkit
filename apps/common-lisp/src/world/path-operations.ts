@@ -207,6 +207,5 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
     if (!hosts.has(host(x))) fault('no translation source for logical pathname host', 'ERROR');
     return [nil];
   });
-  machine.define('USER-HOMEDIR-PATHNAME', [0, 1], () => [nil]);
   return { of, defaults, physical, hosts };
 }

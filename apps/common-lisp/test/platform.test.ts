@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { memFS } from '@go-go-golems/ctk-run/wasi';
-import { Heap, memoryFiles, printer, Repl, Session, World } from '../src/index.ts';
+import { Heap, memoryFiles, printer, Repl, restore, Session, World } from '../src/index.ts';
 import { Machine } from '../src/world/machine.ts';
 import { Streams } from '../src/world/streams.ts';
 import { Platform } from '../src/world/platform.ts';
@@ -292,4 +292,64 @@ test('opaque resources are scoped by the releasing host, including collection an
     h.verify();
   } finally { s.close(); }
   assert.deepEqual(released, [1n,2n,3n]);
+});
+
+test('home is a purely virtual pathname and ED delegates only to the granted in-memory editor', () => {
+  const s = new Session(stress());
+  let bytes: Uint8Array;
+  try {
+    const show = printer(s.world), host = s.platform();
+    const run = (source: string) => s.evaluate(source).map(x => show.print(x));
+    assert.deepEqual(run('(namestring (user-homedir-pathname))'), ['"/"']);
+    assert.deepEqual(run('(handler-case (ed) (error () :no-editor))'), [':NO-EDITOR']);
+    assert.equal(host.describe().editor, false);
+    assert.throws(() => host.home('local'), /absolute home directory/);
+    assert.throws(() => host.home('/../'), /leaves the file system root/);
+    assert.throws(() => host.home('/*/'), /concrete directory/);
+    const buffers = new Map<string, string>();
+    let current = 'scratch', calls = 0;
+    host.home('/account/./work/../src').editor(target => {
+      calls++;
+      assert.equal(host.describe().activeCalls, 1);
+      assert.throws(() => host.assertIdle(), /host call is active/);
+      s.world.heap.collect();
+      if (target !== s.world.nil) current = show.print(target);
+      buffers.set(current, (buffers.get(current) ?? '') + '.');
+    });
+    const description = host.describe();
+    assert.equal(description.home, '/account/src/');
+    assert.equal(description.editor, true);
+    assert.deepEqual(run(`(let ((p (user-homedir-pathname :unspecific)))
+       (values (namestring p) (pathname-name p) (pathname-type p) (pathname-version p)
+               (user-homedir-pathname "elsewhere")
+               (user-homedir-pathname '("other" "system"))))`),
+      ['"/account/src/"', 'NIL', 'NIL', 'NIL', 'NIL', 'NIL']);
+    assert.deepEqual(run(`(handler-case (open (merge-pathnames "file" (user-homedir-pathname)))
+       (file-error () :denied))`), [':DENIED']);
+    assert.deepEqual(run('(handler-case (ed "no" nil) (program-error () :arity))'), [':ARITY']);
+    assert.deepEqual(run('(handler-case (ed 17) (type-error () :type))'), [':TYPE']);
+    assert.equal(calls, 0);
+    assert.deepEqual(run(`(values (ed) (ed "sample.lisp") (ed nil) (ed #p"nested.lisp")
+                            (ed 'report-value) (ed '(setf report-value)))`),
+      ['NIL', 'NIL', 'NIL', 'NIL', 'NIL', 'NIL']);
+    assert.deepEqual([...buffers], [['scratch','.'],['"sample.lisp"','..'],['#P"nested.lisp"','.'],
+      ['REPORT-VALUE','.'],['(SETF REPORT-VALUE)','.']]);
+    host.assertIdle();
+    bytes = s.image().save();
+    host.editor().home();
+    assert.deepEqual(run('(handler-case (ed) (error () :no-editor))'), [':NO-EDITOR']);
+    assert.equal(host.describe().home, '/');
+  } finally { s.close(); }
+  const fresh = restore(bytes);
+  try {
+    assert.equal(fresh.platform().describe().home, '/');
+    assert.equal(fresh.platform().describe().editor, false);
+  } finally { fresh.close(); }
+  let used = false;
+  const granted = restore(bytes, world => world.platform().home('/resumed/').editor(() => { used = true; }));
+  try {
+    granted.evaluate('(ed)');
+    assert(used);
+    assert.equal(granted.platform().describe().home, '/resumed/');
+  } finally { granted.close(); }
 });

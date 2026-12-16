@@ -256,6 +256,33 @@ resolves paths once and calls LOAD on each in order using the current session.
 Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
 PROVIDE when ready. Install a filesystem provider for actual loads.
 
+### Lisp home directory and resident editor
+
+The local home directory begins at the virtual filesystem root `/`. Calling
+`home` changes the pathname returned by USER-HOMEDIR-PATHNAME. It grants no
+file access. Reads and writes use the session's existing file provider.
+The local directory is also used for `:UNSPECIFIC`. Unknown hosts return NIL.
+
+```ts
+const s = new Session()
+const display = printer(s.world)
+const buffers: string[] = []
+const host = s.platform().home('/user/sources/')
+  .editor(target => buffers.push(display.print(target)))
+const { home, editor } = host.describe()
+s.evaluate('(ed "account.lisp")')
+s.evaluate("(ed '(setf account-id))")
+host.editor() // revoke the grant
+s.close()
+```
+
+ED passes a borrowed Lisp word to the installed synchronous editor. NIL selects
+the current buffer. A string or pathname selects a file. A symbol or SETF
+name selects a function definition. The host decides how to open that source.
+A missing editor signals an error. The evaluator never starts an external
+program. Image restore can grant a fresh editor and directory through its
+setup callback.
+
 ### Synchronous host calls
 
 A host function can accept a second parameter, the active `HostCall`. A call

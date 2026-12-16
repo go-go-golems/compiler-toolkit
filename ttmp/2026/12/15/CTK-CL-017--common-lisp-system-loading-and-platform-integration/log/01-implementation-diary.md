@@ -649,3 +649,61 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 7a2a98a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/89-replay.ts && suites=$(awk '$1 == "required" && $2 ~ /^cl\// { print $2 }' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-historical2.txt | sort -u | paste -sd, -) && test -n "$suites" && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites "$suites" --also cl/flow-probe; npm run -s gate -- unlink 89-replay.local.ts
 ```
+
+## Step 11 — Complete the direct test-operation matrix and publish the system study
+
+At `835cf24` I integrated `c37bf7d` from the system port. The x64 native worker completed both check modes. The upstream application has an observation for each combination of backend, ISA and checks. The historical eager build plus full suite still has only the older failed run at this revision. I included that precise history in the combined review.
+
+The [vault report](https://github.com/go-go-golems/go-go-parc/blob/main/Projects/2026/12/16/PROJECT%20REPORT%20-%20CTK-CL-017%20-%20Compiling%2C%20loading%20and%20restoring%20Common%20Lisp%20systems.md) is at `dd24b0b34db54f07470373f4d1a85588f9a07912`. The remote main reference was identical after the push.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Checked the compressed native verdict, both ASDF events, compiler and load histories and the native invocation deltas in the [count sheet](../sources/25-test-op-counts.txt).
+- Marked the pre-implementation observations as a baseline. Replaced the original implementation checklist with a review of artifacts, evidence, limits and reproduction.
+- Uploaded and confirmed the final guide together with the ASDF implementation chapter. Wrote an independent project report with the invalidation counterexample, ownership, memory and timing studies.
+
+### Why
+
+Installing the same sources and then running the full test has a higher live-set requirement than directly executing TEST-OP. One successful run should not silently replace the other.
+
+### What worked
+
+r8359 finished after 312:20. Each x64 mode reported 43 compilations and 43 loads. Both completed the Perl, character and simple groups and the two ASDF test events. Reached code had already passed r8535, and r9302 supplied the fresh historical evidence. The upload is `CTK-CL-017 Loading systems, ASDF, images and native applications - completed study`.
+
+### What didn't work
+
+A report lookup with `rg -n -E 'callback|\\*|pass' apps/common-lisp/src/foreign/sqlite.lisp` reported `rg: error parsing flag -E: grep config error: unknown encoding: callback|\*|pass`. I read the file directly. `rg -n 'r[0-9]{4}' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-foreign.txt` reported `No such file or directory (os error 2)`. The actual archived files are `39i-method.md`, `39i-results.md`, `cl17-foreign.jsonl` and its state file. The published report cites them.
+
+### What I learned
+
+A complete operation has a higher evidentiary value than matching a progress count. The upstream run must also finish the optimized predicate group and return from both ASDF operations.
+
+### What was tricky to build
+
+A replay of the same control can expose hidden memory costs. It needs to run at the same ordinary host limit without asking for a host collection in between.
+
+### What warrants a second pair of eyes
+
+Verify that only the integrated CL-023 measurement is used for the post-fix eager history. Check the distinction between bytecode and native invocation counts and actual input cases.
+
+### What should be done in the future
+
+Follow the CL-018 release matrix separately from the combined compiler and runtime in CL-023.
+
+### Code review instructions
+
+Start with the assessment at the end of the design document and section 7 of the ASDF chapter. The two compressed native logs can be re-read by the count script in scripts/25-test-op-evidence.sh.
+
+### Technical details
+
+```sh
+git merge --no-ff c37bf7d -m 'cl: integrate all eight completed upstream system operations including native x64'
+remarquee upload bundle /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/01-loading-versioned-compiled-files-and-complete-lisp-systems.md /tmp/ctk-cl-017-system/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md --name "CTK-CL-017 Loading systems, ASDF, images and native applications - completed study" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 017
+test ! -e '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-017 - Compiling, loading and restoring Common Lisp systems.md' && test -z "$(git -C ../go-go-parc log --oneline origin/main..HEAD)" && mkdir -p '../go-go-parc/Projects/2026/12/16' && mv ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/article.md '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-017 - Compiling, loading and restoring Common Lisp systems.md' && git -C ../go-go-parc add -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-017 - Compiling, loading and restoring Common Lisp systems.md' && git -C ../go-go-parc diff --cached --check -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-017 - Compiling, loading and restoring Common Lisp systems.md' && git -C ../go-go-parc commit -m 'Document how Common Lisp compiles, installs and resumes real systems' -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-017 - Compiling, loading and restoring Common Lisp systems.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc rev-parse HEAD && git -C ../go-go-parc ls-remote origin refs/heads/main
+docmgr task check --ticket CTK-CL-017 --id 78oo && docmgr doc relate --ticket CTK-CL-017 --file-note "apps/common-lisp/src/world/unit-wire.ts:Compiled file graph and work limits" --file-note "apps/common-lisp/src/world/image.ts:Install an exported world and reattach its services" --file-note "apps/common-lisp/src/system-facts.ts:Observe transitive inputs and installed products" --file-note "apps/common-lisp/src/systems.ts:Load ASDF and perform system actions" --file-note "apps/common-lisp/src/node-foreign.ts:Receive a synchronous foreign module" --file-note "packages/run/src/native/window-image.ts:Detach the executable from compiler temporaries" --file-note "ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt:Original load plus test history and completed direct operation" && docmgr ticket close --ticket CTK-CL-017 --changelog-entry "All eight direct CL-PPCRE operations passed, including native x64 in r8359. Fresh checkpoint r8535 and inherited r9302 passed. Documented the original eager memory failure and scheduled that history separately in CL-023. Verified the final guide and ASDF chapter on reMarkable and the vault report at dd24b0b." && docmgr doctor --ticket CTK-CL-017 --stale-after 30
+```

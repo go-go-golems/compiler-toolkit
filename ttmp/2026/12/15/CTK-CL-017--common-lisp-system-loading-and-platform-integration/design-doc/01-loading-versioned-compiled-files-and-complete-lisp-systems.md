@@ -30,6 +30,8 @@ WhenToUse: Read before changing the file format, system loader, foreign call bou
 
 # Loading versioned compiled files and complete Lisp systems
 
+Read this guide in two passes. The first sections reconstruct the problem at the start of the ticket and the design choices made from those observations. For the implemented boundary, begin with [the final evidence](#implementation-and-evidence), then use the [ASDF chapter](../reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md) and the ownership tables to follow the relevant files.
+
 ## Why loading a system is different from loading a file
 
 A source file can define a macro that a second file uses when it is compiled. The first file must therefore do more than appear earlier on disk. The compiling Lisp session must already have loaded the macro definition before it processes the second file. A different session running the finished application needs the resulting definitions in the prescribed order. This chapter describes how to retain those relationships across processes, including after an edit.
@@ -61,7 +63,7 @@ The first two calls to `sample:next` in a freshly loaded system should return 41
 
 **Supported domain.** Build and load trusted, pinned Lisp systems on the qualified Linux x86-64 and AArch64 hosts, using the virtual machine (VM) and any native backend accepted by CL-016 and RET5. Support file compilation and loading through the Common Lisp APIs, a versioned artifact containing the compiler’s resolved language representation (Core), dependency-aware incremental builds, quiescent images for a matching runtime, and declared synchronous foreign calls with callbacks on the calling thread. A quiescent image has no outstanding calls, cleanup records or active external operations. Make every source root, output location, external library and startup policy explicit. Structural checks are necessary even for trusted build outputs because caches can be incomplete or corrupt. Executing arbitrary artifacts or system definitions from untrusted sources is outside the execution domain.
 
-## What we can already demonstrate
+## Baseline before CL-017
 
 The implementation checkout starts at `7a2a98a`. Its compiler contains the functional changes of the native review. The earlier checkpoints continue independently. You can reproduce the following results with the probes in `6343645`, which modified only this ticket. The observation in each row matters more than the command's exit status.
 
@@ -658,10 +660,34 @@ For SQLite the [recorded rotation](../sources/39i-results.md) covers 228 packets
 
 ## Implementation and evidence
 
-- First build the Core wire visitor and data validator in the application beside `world/unit.ts`. Use the existing file tests plus cyclic graphs, deferred package creation, changed symbol homes, negative zero and large integers. Force collection after every reconstruction step. Exercise malformed lengths and references at the byte boundary before running any user actions.
-- Implement real pathname and stream entry points, then boot pinned UIOP and ASDF and record actions from clean, warm and edited builds. Require the integration run to include a restored application and a callback. Exercise each independently before combining it with the loader. Compare the VM and available native backend with the same fixtures.
-- Read the Gate user guide and feature playbook. Place workload sources under `scripts/`, per-host observations under `sources/` and local suites under `gate/`. Start with `npm run -s gate -- plan test --base <branch-base>` and request the planned test event. Link only the required numbered scripts and unlink them after use. Register pinned archives with `g.fetch`. Verify all reached suites at a two-host checkpoint.
-- Extend the timing workload configuration before using `tools/bench/uu.sh LABEL …` on uu. Separate a fresh process with no artifacts, a fresh process with artifacts, a repeated operation in the same session, an edited provider and a restored image. Record startup, compile and load durations, artifact and image bytes, rebuilt actions, peak resident memory and correctness outputs. Use identical inputs and report the variability across runs. A faster warm path must still observe edits and required initialization.
+The completed work covers a controlled deployment of trusted Lisp systems with the pinned ASDF and libraries above. CL-017's compiled Core revision is `ctk-cl-core/2`. The later [release candidate](../../CTK-CL-018--common-lisp-release-qualification/index.md) has its own runtime revision and installation study. Always reproduce a recorded transfer with its indicated source revision. The receiving runtime checks the declared format and identities before attaching its own host and compiler services.
+
+### Reproduce the file and system boundary
+
+1. Follow [the implementation diary](../log/01-implementation-diary.md) and the [portable unit diary](../log/03-portable-units-and-nested-file-loading-diary.md). Locate the exposed `CompiledFile` in `src/world/unit.ts`. Review the wire and image decoders independently. Reload the same source and compare its initialization effects to an image restoration.
+2. Read [the ASDF chapter](../reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md). Use `gate/64-asdf.ts` for its execution examples. `cl/asdf-sample` and `cl/asdf-resume` check the file plan around an edit and across restoration. `cl/asdf-edges` distinguishes transitive compile-time effects from references found during direct macro expansion.
+3. Use [the upstream driver](../scripts/23-libraries.mjs) and identify `TEST-OP`, its delegated test component and its final success report. Verify file-case counts against the separate SBCL evidence. The [action comparison](../sources/25-test-op-counts.txt) includes the failed historical executions as well as completed direct operations.
+4. Review [the host lifetime diary](../log/05-environment-and-synchronous-native-calls-diary.md). Follow an actual callback through a Lisp transfer, return to C and forced cleanup. The successful database query, the negative lifetime control and the fresh image restoration check different aspects of the contract.
+
+### What completed
+
+| Request | Observations | Interpretation |
+| --- | --- | --- |
+| [r8590](../sources/28-vm-integrated.txt.gz) | VM, x64 and arm64, both checking modes | Direct upstream CL-PPCRE test operation completes after 43 compiles and 43 loads per run |
+| [r8359](../sources/28-native-fixed.txt.gz) | Native, x64 and arm64, both modes, both jobs fresh, 312 minutes and 20 seconds until the verdict | Same complete operation including real Gray streams, both file groups and optimized character tests |
+| [r8365](../sources/cl17-reload.txt) | The original native application loads three times on both machines at the ordinary host limit | First load and feature-driven second build each compile 43 files. Third load compiles none. Each resulting scanner runs |
+| [r8535](../sources/cl17-checkpoint.txt) | 2,719 items run, no previous proofs | Common Lisp ran 767 tests per mode per machine and the shared Run package ran 25 per mode |
+| [r9302](../sources/cl17-historical3.txt) | 155 inherited comparisons, all run from scratch | Replaces the earlier r8755 result, which included 23 proofs associated with different declared test inputs |
+
+Count unique input cases independently of checks and deployment. A full CL-PPCRE file pass checks 1,624 Perl forms after the five upstream skips, plus 80 simple forms. The separate character sweep covers 33,361,920 predicate comparisons per completed operation. The complete eight direct executions show repeatability across the selected profiles. The matrix multiplies execution count, leaving the number of different source cases unchanged.
+
+A direct native run on x64 recorded increases of 1,128,655,594 and 1,131,008,376 in the invocation counter. The corresponding arm64 observations are 1,128,187,339 and 1,131,792,505. Each interval covers building, exercising the imported library and the driver's probes. An invocation is an entry to generated work, which can be a fragment of one Lisp call. The totals establish that these are native runs. Small differences between the totals are not a language discrepancy.
+
+### Original eager history and the qualification boundary
+
+The old native memory failure happened when an explicit load of the whole test system preceded a full test operation. The two successful studies isolate each factor. This ticket establishes both the direct full operation and repeated eager loads with a scanner at the original process limit. The historical eager load followed by the entire operation in a single native process remains a separate check. The [combined qualification](../../../16/CTK-CL-023--qualify-the-combined-common-lisp-compiler-and-runtime/index.md) repeats that history explicitly. Keep its result associated with the actual compiler tested there.
+
+A deployment that needs the shortest time to the first answer should begin with the VM on this sample. Changing policies is a host decision. The eager setup cost, volume of installed code and number of transfers justify a direct trial of delayed installation and larger computational regions. The subsequent activation and loop tickets make those decisions independently observable.
 
 ## Later
 

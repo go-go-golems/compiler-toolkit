@@ -5,4 +5,4 @@
 - [x] Implement serialization, relocation, load-time computation and stale dependency handling <!-- t:2ijj -->
 - [x] Build concrete ASDF workloads and measure cold versus repeated loading <!-- t:rsls -->
 - [x] Exercise foreign calls, callback root ownership and state restoration <!-- t:pa6d -->
-- [ ] Review trust boundaries and publish the integration results <!-- t:78oo -->
+- [x] Review trust boundaries and publish the integration results <!-- t:78oo -->

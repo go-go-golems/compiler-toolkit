@@ -4,11 +4,18 @@ import assert from 'node:assert/strict';
 import { serve } from '../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-worker.mjs';
 
 const [variant, trial] = process.argv.slice(2);
-assert(['js','js-names','c','c-names'].includes(variant));
 const check = trial === 'check';
+const distinct = words => [...new Set(words)];
+const stored = new Map([
+  ['js-list', words => words],
+  ['js-names', distinct], ['c-names',distinct],
+  ['js-packed', words => BigInt64Array.from(distinct(words))],
+]);
+assert(variant === 'js' || variant === 'c' || stored.has(variant));
 
 function project(session) {
-  if (!variant.endsWith('-names')) return;
+  const encode = stored.get(variant);
+  if (!encode) return;
   const heap = session.world.heap;
   let pools = 0, fields = 0, retained = 0;
   for (const owner of session.machine.programs.keys()) {
@@ -17,14 +24,14 @@ function project(session) {
     assert.equal(side.retire,undefined);
     const read = side.edges;
     const original = [...read()];
-    const names = [...new Set(original)];
+    const names = encode(original);
     ++pools;
     fields += original.length;
     retained += names.length;
     // These are identities, never liveness decisions. Discovery still
     // checks the current metadata table whenever a word is visited.
     side.edges = check ? () => {
-      assert.deepEqual([...new Set(read())], names);
+      assert.deepEqual(distinct(read()), distinct(names));
       return names;
     } : () => names;
   }

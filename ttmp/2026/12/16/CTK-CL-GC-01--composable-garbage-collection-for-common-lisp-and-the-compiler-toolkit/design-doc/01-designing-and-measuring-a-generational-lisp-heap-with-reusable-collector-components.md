@@ -379,3 +379,135 @@ The first three numeric columns compare medians of worker statistics. The last t
 All sixteen pairs reduced total compaction time, p99 and maximum response latency. Twelve reduced the charged total through 1,000 replies. In the second portable group, the total ranged from an 878 ms improvement to a 231 ms regression within pairs. The second native group included an 895 ms regression. Peak RSS changed in both directions. No result here establishes a consistent process memory or total throughput improvement.
 
 The [driver](../scripts/05-drive.py) prepares lists only for already installed programs. This is important. Preparing them for every transient form during compilation could move work to startup and retain additional host storage. The simplest exact production experiment is to make this an explicit choice for a stable code pool. Retain the original enumeration for mutable providers. Reclaim the prepared data with the pool. Measure the cost through build and installation before deciding when to enable it.
+
+## 6. The proposed collector API
+
+The next examples describe a design, not exports available in the current npm packages. The runnable API in section 4 already exercises fragments, contextual help, callback timing and reuse of a dependency graph. A collector responsible for memory reclamation has stricter requirements.
+
+### 6.1 A small grammar
+
+```text
+plan       := one whole cycle, optionally one young cycle
+cycle      := identity + domain + scanner + optional policy + documentation
+domain     := whole arena | suffix since the last successful collection
+scanner    := trusted algorithm for a particular domain and word representation
+policy     := a synchronous decision on an eligible allocation event
+fragment   := a function adding declarations to a plan or cycle
+binding    := an immutable built plan applied to a new heap
+```
+
+A domain defines what can move, which inputs establish reachability and what work follows tracing. A scanner enumerates the appropriate closure. A policy chooses among legal domains. A heap owns the arena, registrations, write tracking, reservation and the act of committing a collection. The author can vary a scanner without gaining the ability to remove weak processing or reorder a storage check.
+
+A minimal caller should be able to construct an ordinary full collector.
+
+```ts
+const full = (p: Plan) =>
+  p.cycle('full', gc.whole, c => c.scan(portable.full))
+
+const standard = gc.plan('standard')
+  .use(full)
+  .doc({ summary: 'Exact full tracing with stable handles.' })
+
+const allocation = standard.build()
+const world = new World(allocation.open())
+const session = new Session(world)
+```
+
+For an experiment the author adds one fragment and substitutes a scanner at the appropriate handle. `gc.whole` and `gc.suffix` are library components, not strings a user must interpret. The strings in `get` are local identities chosen by this caller.
+
+```ts
+const nursery = (p: Plan) =>
+  p.cycle('recent', gc.suffix, c => c
+    .scan(portable.young)
+    .when(pressure => pressure.reason === 'capacity')
+    .doc(({ params }) => ({
+      summary: 'Trace new objects with ' + params.scanner,
+      detail: 'All survivors become mature after the slide.'
+    })))
+
+const mixed = gc.plan('service').use(full, nursery)
+const fallback = mixed.cycles().get('full')
+if (fallback.range === 'whole') fallback.scan(node.full)
+
+const compiled = mixed.build()
+const a = compiled.open()
+const b = compiled.open()
+```
+
+The two heaps share a recipe. They do not share marks, providers, dirty sets, slot boundaries, counters or pressure history. The Node scanner is an optional host component. A portable host can assemble the same domain with a portable scanner. Keep compiled native helpers and their toolchain imports outside the portable module.
+
+### 6.2 Inspection and the type boundary
+
+```ts
+mixed.cycles().describe()
+mixed.cycles().filter(c => c.range === 'suffix').map(c => c.help())
+mixed.cycles().get('recent').help({ stage: 'service' })
+a.describe()
+```
+
+Reading a plan should answer which mechanisms it offers. Reading a heap should answer what actually ran, including counts by domain and reasons for full fallback. No inspection allocates a Lisp object, enumerates a provider, obtains a native executable, advances a policy or performs a collection. Help resolves only its documentation callback. A debugger can use these same handles for explanations and completion.
+
+The following TypeScript sketch shows the intended public surface. The library constructs scanner and domain handles. Their implementation is private to the heap package. Use the existing generic `Documented` and `Collection` types. Descriptions are plain, detached results. They are appropriate for a UI or report, not an instruction language.
+
+```ts
+type Range = 'whole' | 'suffix'
+type Summary = { name: string, range: Range, scanner: string }
+type Pressure = Readonly<{
+  reason: 'capacity' | 'reservation'
+  requestedWords: number
+  oldWords: number
+  youngWords: number
+  capacityWords: number
+}>
+interface Domain<R extends Range> { readonly range: R }
+interface Scanner<R extends Range> extends Documented {
+  readonly range: R
+  readonly name: string
+}
+interface Cycle<R extends Range> extends Documented<Summary> {
+  readonly name: string
+  readonly range: R
+  scan(engine: Scanner<R>): this
+  when(this: Cycle<'suffix'>, decide: (p: Pressure) => boolean): this
+  describe(): Summary
+}
+type AnyCycle = Cycle<'whole'> | Cycle<'suffix'>
+interface Plan extends Documented {
+  use(...parts: Array<(p: Plan) => void>): this
+  cycle<R extends Range>(
+    name: string, area: Domain<R>, define: (c: Cycle<R>) => void
+  ): this
+  cycles(): Collection<string, AnyCycle>
+  build(): { open(settings?: HeapOptions): Heap }
+}
+```
+
+This sketch omits the private brand carried by library-owned components. A matching string from a JSON file is insufficient authority to supply a scanner. The full cycle is unconditional. Install only trusted, synchronous definitions. The supported first design has one representation, one mandatory full cycle and at most one young cycle. Use separate plans for alternative scanners. A runtime policy can decline a permissible young cycle. It cannot authorize a cycle the heap considers unsafe.
+
+| Point in time | Runs | May retain |
+|---|---|---|
+| `use`, `cycle` | Fragment or declaration callback, once per invocation | Configuration handles and documentation |
+| `build` | Check domain and scanner compatibility, compile the decision and dependencies | Immutable recipe and trusted code |
+| `open` | Allocate per-heap state and bind the recipe | Only this instance's mutable state |
+| `set`, `copyStorage`, owner update | Perform the checked store and record its destination | Dirty holders until the next commit |
+| Eligible pressure | Evaluate `when` on a bounded read-only summary | No arena view or borrowed index |
+| Safepoint | Execute the selected trace, then the heap's ordered commit | Counters and the resulting heap |
+| `describe` and `help` | Produce data, evaluating documentation only for `help` | Detached answers |
+
+```text
+Plan declaration ──build──> immutable recipe ──open──> heap-local binding
+     |                           |                            |
+     +-- descriptions            +-- legal components         +-- mutator
+                                                              |
+                         full <── veto / policy <── pressure ──+
+                           |             |
+                           |             +-- eligible suffix
+                           v                         v
+                     full marking              young marking
+                           |                         |
+                           +--- heap publication ----+
+```
+
+**Why this shape?** A switch in `make` is the simplest way to select one of two algorithms. It is sufficient for an early private experiment. It loses the ability to bind a common full strategy to multiple experiments, inspect registrations without running code, or reject a full scanner used on a suffix before opening a session. Conversely, a free-form list of phases would permit meaningless sequences such as sliding before weak resolution. Use a small decision record for dispatch and direct heap operations for effects. Use `tk.graph` where evaluations actually share computed inputs, as the trace study does. No dependency scheduler belongs on the path of every store.
+
+A proposal belongs in `apps/common-lisp` first. Reusing `tk.fragment` as a general runtime plugin mechanism would confuse an IR builder extension with the authority to reclaim memory. An ordinary function over a plan already supplies the useful part of that abstraction. The helper that currently chooses a JavaScript or C scan becomes a scanner binding during implementation. There should be one full publication path and no driver that emulates a previous heap.

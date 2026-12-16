@@ -6,14 +6,19 @@ import { data, scripts as system } from '../../../15/CTK-CL-017--common-lisp-sys
 const scripts = 'ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/';
 const service = 'ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/';
 const events = 'ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/';
-export default (g: GateConfig) => {
+export default (g: GateConfig) => profiles(g, false);
+
+export function profiles(g: GateConfig, storage: boolean) {
   // Recheck the two original callers of the worker in this same tree.
   services(g);
-  const name = 'cl/gc-names', what = 'Check installed pool edge projection with both scanners';
+  const name = storage ? 'cl/gc-storage' : 'cl/gc-names';
+  const what = storage ? 'Separate materializing names, removing duplicates and packing identities'
+    : 'Check installed pool edge projection with both scanners';
   const workspaces = ['apps/common-lisp', 'packages/run', 'packages/toolkit', 'packages/mid', 'packages/backend'];
-  const source = '{thirdParty}/' + data, driver = scripts+'05-drive.py';
+  const source = '{thirdParty}/' + data, driver = scripts+(storage?'09-storage.py':'05-drive.py');
   const inputs = {
-    paths:[driver, scripts+'05-pools.mjs', service+'50-drive.py', service+'52-worker.mjs',
+    paths:[scripts+'05-drive.py', ...(storage?[driver]:[]), scripts+'05-pools.mjs',
+      service+'50-drive.py', service+'52-worker.mjs',
       service+'52-drive.py',service+'52-time.sh',events+'03-*',system+'01-systems.json',
       'apps/common-lisp/examples/event-report/*','tools/uu/timed.sh','tools/uu/calib.c'],
     tools:NATIVE_TOOLS, npm:true,
@@ -33,4 +38,4 @@ export default (g: GateConfig) => {
     argv:['bash', service+'52-time.sh', '{label}', '{commit}', source, driver],
     results:{dir:'ctk-uu/results',files:['{label}.jsonl','{label}.state.txt'],to:'ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources'},
   }));
-};
+}

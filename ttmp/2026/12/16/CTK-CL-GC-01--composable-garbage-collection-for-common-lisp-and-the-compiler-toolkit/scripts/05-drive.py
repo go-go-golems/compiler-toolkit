@@ -9,18 +9,22 @@ heap = runpy.run_path(str(perf/'52-drive.py'))
 arms = dict(zip(heap['baseline']['engines'], ('js','js-names','c','c-names')))
 
 
-def verify(rows):
-    heap['verify'](rows, arms)
-    snapshots, cycles = set(), set()
+def verify(rows, variants=arms):
+    heap['verify'](rows, variants)
+    snapshots, cycles, lengths = set(), set(), set()
     for row in rows[1:]:
         first = row['blocks'][0]['before']
         prep = first['preparation']
         assert first['heap'] == prep['before']
         assert 'preparation' not in row['blocks'][1]['before']
-        if row['variant'].endswith('-names'):
+        if row['variant'] not in ('js','c'):
             evidence = prep['evidence']
             assert evidence['fields'] >= evidence['retained'] > 0 and evidence['pools'] > 0
-            snapshots.add(tuple(evidence[k] for k in ('pools','fields','retained')))
+            snapshots.add((evidence['pools'],evidence['fields']))
+            if row['variant'] == 'js-list':
+                assert evidence['fields'] == evidence['retained']
+            else:
+                lengths.add(evidence['retained'])
         else:
             assert 'evidence' not in prep
         if row['trial'] == 'measure':
@@ -28,7 +32,7 @@ def verify(rows):
         report, = [b for b in row['blocks'] if b['command']=='REPORT']
         cycles.add(tuple((c['index'], c['after']['usedWords'], c['after']['objects'])
                          for c in report['after']['intervals']))
-    assert len(snapshots) == 1
+    assert len(snapshots) == len(lengths) == 1
     assert len(cycles) == 1
 
 

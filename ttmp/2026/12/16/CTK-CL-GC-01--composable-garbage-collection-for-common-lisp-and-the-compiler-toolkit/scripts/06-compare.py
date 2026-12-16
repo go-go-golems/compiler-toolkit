@@ -11,9 +11,9 @@ service = runpy.run_path(str(driver['perf']/'53-summary.py'))
 summary = service['summary']
 
 
-def workers(path):
+def workers(path, variants=driver['arms']):
     rows = [json.loads(line) for line in path.read_text().splitlines()]
-    driver['verify'](rows)
+    driver['verify'](rows, variants)
     assert rows[1]['trial'] == 'measure'
     for row in rows[1:]:
         report, = [b for b in row['blocks'] if b['command'] == 'REPORT']
@@ -24,10 +24,10 @@ def workers(path):
                    **prep.get('evidence', dict.fromkeys(('pools','fields','retained'),0)))
 
 
-def pairs(work):
-    for base in ('js','c'):
+def pairs(work, comparisons=(('js','js-names'),('c','c-names'))):
+    for base, candidate in comparisons:
         left = {r['rotation']:r for r in work if r['variant'] == base}
-        right = {r['rotation']:r for r in work if r['variant'] == base+'-names'}
+        right = {r['rotation']:r for r in work if r['variant'] == candidate}
         assert set(left) == set(right)
         for metric in ['compact_total_ms','compact_median_ms','compact_max_ms','first_compact_ms',
                        'median_us','p99_us','max_us','req_s','intervention_ms','service_ms',

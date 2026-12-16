@@ -10,27 +10,29 @@ function same(a: readonly number[], b: readonly number[]) {
 
 /** A callback or condition handler can use an enclosing destination. The
  * first protect intercepts a transfer to anything farther out. Its cleanup
- * runs in the pending region, so a replacement transfer (or resume) can only
- * see outer records. A local GO or RETURN-FROM has a known lexical key. */
-function transfers(program: Bytecode, owner: number, schedule: Schedule, pc: number) {
-  const code = program.functions[owner].instructions, op = code[pc];
+ * runs in the pending region and cannot re-enter the same protect. */
+function transfers(code: readonly Instruction[], schedule: Schedule, pc: number) {
+  const op = code[pc], region = schedule.get(pc)!.region;
   switch (op.op) {
     case 'scope': case 'leave': case 'catch': case 'block': case 'tagbody':
     case 'protect': case 'cleanup': case 'done': return [];
   }
-  const local = (op.op === 'go' || op.op === 'return') && program.bindings[op.id].owner === owner;
-  const targets = new Set<number>();
-  for (let r = schedule.get(pc)!.region; r; r = r.outer) {
-    if (r.op === 'pending' || r.op === 'scope') continue;
-    const entry = schedule.get(r.start)!;
-    if (local && r.op !== 'protect') {
+  // A local key is exact only up to the first pending cleanup. Machine.target
+  // can already have abandoned older keys. Trying one signals CONTROL-ERROR
+  // before unwinding, so a handler may choose any visible destination.
+  if (op.op === 'go' || op.op === 'return') {
+    let cleanup: number | undefined;
+    for (let r = region; r && r.op !== 'pending'; r = r.outer) {
+      if (r.op === 'protect') cleanup ??= r.pc;
       const decl = code[r.start];
-      if (decl.op === 'block' && op.op === 'return' && decl.id === op.id) targets.add(decl.pc);
-      else if (decl.op === 'tagbody' && op.op === 'go' && decl.id === op.id) targets.add(decl.targets[op.index]);
-      else continue;
-      break;
+      if (decl.op === 'block' && op.op === 'return' && decl.id === op.id) return [cleanup ?? decl.pc];
+      if (decl.op === 'tagbody' && op.op === 'go' && decl.id === op.id) return [cleanup ?? decl.targets[op.index]];
     }
-    for (const to of entry.targets) targets.add(to);
+  }
+  const targets = new Set<number>();
+  for (let r = region; r; r = r.outer) {
+    if (r.op === 'pending' || r.op === 'scope') continue;
+    for (const to of schedule.get(r.start)!.targets) targets.add(to);
     if (r.op === 'protect') break;
   }
   return [...targets];
@@ -99,7 +101,7 @@ function analyze(program: Bytecode, id: number, schedule: Schedule): NativeFunct
       join(to, op.op === 'tagbody' ? next : active);
       resumes.add(to);
     }
-    const nonlocal = kind === 'direct' ? [] : transfers(program, id, schedule, pc);
+    const nonlocal = kind === 'direct' ? [] : transfers(fn.instructions, schedule, pc);
     edges += state.normal.length + nonlocal.length;
     points.set(pc, { pc, depth: state.depth, normal: state.normal, nonlocal, active, effect: kind, ...access });
   }

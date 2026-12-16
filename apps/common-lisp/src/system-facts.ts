@@ -18,7 +18,7 @@ export function bytes(fs: FileSystem, path: string) {
 
 export type Action = {
   operation: string; component: string; input?: string; output?: string;
-  dependencies: string[]; features: string[]; previous?: string; origin?: string;
+  dependencies: string[]; features: string[]; previous?: string; origin?: string; port?: string;
 };
 export type Evidence = {
   key?: string; previous?: string; cause?: string;
@@ -27,7 +27,7 @@ export type Evidence = {
 type Status = Evidence & { current: boolean };
 type Pending = {
   action: Action; status: Status; observed: Set<string>;
-  compileOnly: boolean; compiled: boolean; temporary?: string;
+  compileOnly: boolean; object?: string; temporary?: string;
 };
 
 function field(text: string, key: string): string | undefined {
@@ -48,6 +48,7 @@ export class SystemFacts {
   readonly origin = randomUUID();
   private readonly persistent: boolean;
   private readonly stack: Pending[] = [];
+  private readonly objects = new Map<string, string>();
 
   constructor(storage: FileSystem, root: string, policy: string, persistent: boolean) {
     this.storage = storage;
@@ -66,7 +67,20 @@ export class SystemFacts {
       }
     };
     this.files = {
-      open(path, request) { if (request.input) observe(path, 'read'); return storage.open(path, request); },
+      open: (path, request) => {
+        if (request.input) observe(path, 'read');
+        const file = storage.open(path, request);
+        if (!file || !request.input || request.output) return file;
+        // Validate the actual open inode. A parallel publisher may have
+        // replaced a pathname since planning. Its new object is never
+        // assumed to be the object this plan accepted.
+        const name = '/' + path.join('/');
+        const hash = this.stack[this.stack.length - 1]?.status.inputs?.find(([p]) => p === name)?.[1];
+        if (hash) try {
+          if (digest(readBytes(file)) !== hash) throw Error('system input changed before use ' + name);
+        } catch (e) { file.close(false); throw e; }
+        return file;
+      },
       stat(path) { observe(path, 'stat'); return storage.stat(path); },
       entries(path) { observe(path, 'entries'); return storage.entries(path); },
       mkdir: path => storage.mkdir(path), remove: path => storage.remove(path),
@@ -81,15 +95,15 @@ export class SystemFacts {
     const data = bytes(this.storage, path);
     return data ? digest(data) : null;
   }
-  private manifest(output: string, state: Evidence, world?: string) {
-    return JSON.stringify({ key: state.key, policy: this.policy, inputs: state.inputs,
-      object: [output, this.hash(output)], world });
+  private manifest(action: Action, state: Evidence, sha: string, world?: string) {
+    return JSON.stringify({ key: state.key, policy: this.policy, port: action.port,
+      features: action.features, inputs: state.inputs, object: [action.output, sha], world });
   }
   check(action: Action): Status {
     const { operation, component, input, output, features, dependencies } = action;
     if (!input || operation === 'test-op') return { current: true };
     const inputs = dependencies.map(p => [p, this.hash(p)] as const);
-    const key = digest(JSON.stringify([this.policy, operation, component, features, inputs, output]));
+    const key = digest(JSON.stringify([this.policy, action.port, operation, component, features, inputs, output]));
     if (operation !== 'compile-op') {
       const previous = action.previous;
       const current = !previous || previous === key;
@@ -99,17 +113,23 @@ export class SystemFacts {
     const record = bytes(this.storage, output + '.inputs');
     if (!record) return { key, inputs, current: false, cause: 'no record' };
     const text = new TextDecoder().decode(record), previous = field(text, 'key');
-    const local = field(text, 'world');
+    const local = field(text, 'world'), object = this.hash(output);
     const cause = inputs.some(([, sha]) => !sha) ? 'missing input'
       : previous !== key ? 'inputs changed'
       : local && local !== (action.origin ?? this.origin) ? 'compile-only effects'
       : !local && !this.persistent ? 'world-local policy'
-      : text !== this.manifest(output, { key, inputs }, local) ? 'object or record changed'
+      : !object || text !== this.manifest(action, { key, inputs }, object, local) ? 'object or record changed'
       : undefined;
+    if (!cause && object) this.objects.set(output, object);
     return { key, inputs, previous, current: !cause, cause };
   }
   begin(action: Action) {
-    this.stack.push({ action, status: this.check(action), observed: new Set(), compileOnly: false, compiled: false });
+    const status = this.check(action);
+    for (const [path, sha] of status.inputs ?? []) {
+      const planned = this.objects.get(path);
+      if (planned && planned !== sha) throw Error('planned system object changed ' + path);
+    }
+    this.stack.push({ action, status, observed: new Set(), compileOnly: false });
   }
   compiled(input: string, compileOnly: boolean, output?: string) {
     for (const entry of this.stack) {
@@ -119,24 +139,34 @@ export class SystemFacts {
         // and rename it to ASDF's translated output after the call.
         entry.temporary = output;
         if (output) entry.observed.delete(output);
-        entry.compiled = true;
+        const target = output ?? entry.action.output;
+        if (target) entry.object = this.hash(target) ?? undefined;
         entry.compileOnly ||= compileOnly;
       } else entry.observed.add(input);
     }
   }
   end(ok: boolean) {
-    const { action, status, observed, compileOnly, compiled } = this.stack.pop()!;
+    const { action, status, observed, compileOnly, object } = this.stack.pop()!;
     const { operation, input, output } = action;
     const { key, previous, inputs } = status;
     let cause = status.cause;
     if (ok && key && input && operation === 'compile-op' && output && this.managed(output)) {
       const path = output + '.inputs';
-      if (observed.size || !compiled) {
+      // Derive the record from the compiler's output, even when ASDF
+      // has renamed it. Never attest a competing writer's bytes.
+      if (object) {
+        if (this.hash(output) !== object) throw Error('system output changed during compilation ' + output);
+        for (const [path, sha] of inputs ?? []) {
+          if (this.hash(path) !== sha) throw Error('system input changed during compilation ' + path);
+        }
+        this.objects.set(output, object);
+      }
+      if (observed.size || !object) {
         cause = observed.size ? 'undeclared reads ' + [...observed].join(', ') : 'unobserved compilation';
         if (this.storage.stat(coordinates(parse(path)))) this.storage.remove(coordinates(parse(path)));
       } else {
         const scope = compileOnly || !this.persistent ? action.origin ?? this.origin : undefined;
-        publish(this.storage, coordinates(parse(path)), new TextEncoder().encode(this.manifest(output, status, scope)));
+        publish(this.storage, coordinates(parse(path)), new TextEncoder().encode(this.manifest(action, status, object, scope)));
         if (compileOnly) cause = 'compile-only effects';
       }
     }

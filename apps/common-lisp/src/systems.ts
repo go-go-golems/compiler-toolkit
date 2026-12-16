@@ -158,8 +158,8 @@ export class Systems extends Documented<Configuration> {
       const [registry, origin, port] = unpack(world, context).map(text);
       if (registry !== signature) throw Error('ASDF registry or implementation differs from the saved image');
       const operation = text(op), component = text(name), input = optional(inFile), output = optional(outFile);
-      const action = { operation, component, input, output, origin, previous: optional(installed),
-        dependencies: unpack(world, dependencies).map(text), features: [port, ...unpack(world, features).map(text)] };
+      const action = { operation, component, input, output, origin, port, previous: optional(installed),
+        dependencies: unpack(world, dependencies).map(text), features: unpack(world, features).map(text) };
       if (check === world.nil) {
         facts.begin(action);
         return [world.nil];
@@ -217,6 +217,7 @@ const methods = `
                          (cond (compilep (ctk::%system-inputs op c))
                                (input (list (namestring input))))
                          (list* (uiop:implementation-identifier)
+                                (if *read-eval* "READ-EVAL" "READ-ONLY")
                                 (symbol-name (readtable-case *readtable*))
                                 (symbol-name *read-default-float-format*)
                                 (write-to-string *read-base* :base 10)

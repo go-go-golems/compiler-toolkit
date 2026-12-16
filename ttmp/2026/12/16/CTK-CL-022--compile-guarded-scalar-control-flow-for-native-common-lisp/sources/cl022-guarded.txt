@@ -1,0 +1,24 @@
+.gate.d/53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl022-guarded for ctk-cl-022-measure on tree 28ffecd77ef72c26 (HEAD 8599848 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 28ffecd77ef72c26 in 7.8 s
+submitted r9877: timing timing/cl022-guarded: 1 items, expected about 15 min (measured times)
+[1:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[2:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[3:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[4:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[5:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[6:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[7:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[8:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[9:00] r9877: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+PASS  timing timing/cl022-guarded (r9877) on tree 28ffecd77ef72c26 after 9:18: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 2a6907da2789; this checkout is tree 4ced6376e26da2cb)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9878: at its start 10 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9701 test/apps/common-lisp; j9843 test/apps/common-lisp; j9876 test/apps/workbench), load 17.98 18.29 15.88
+timed job j9878: at its end 4 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9882 bench/timed), load 7.66 10.87 13.40
+results: /tmp/ctk-cl-022-measure/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-guarded.jsonl, cl022-guarded.state.txt
+removed .gate.d/53-paired.local.ts

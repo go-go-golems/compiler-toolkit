@@ -1,0 +1,6 @@
+#gate node_modules ready
+#gate cl/loop-edges-sbcl: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/05-edges.mjs --sbcl
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0bb6a5-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T10:17:41.179Z
+#gate enforced: 540 of the tree's 9759 files (its declared inputs), traced
+MATRIX {"cases":8670,"values":17,"operators":10,"sha256":"e736b23c14b96fa2ce815b1aa5c65c8d0014a899173c83d2926150d55f9e14ec"}
+SBCL 8670

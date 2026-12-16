@@ -256,3 +256,124 @@ bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reu
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a8b1d1a --no-supersede --also cl/region-paired --suites cl/region-paired; npm run -s gate -- unlink 53-paired.local.ts
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base a8b1d1a --no-supersede --also cl/regions,cl/native-paired,cl/region-paired,cl/scalar-probe,cl/scalar-lowered --suites cl/regions,cl/native-paired,cl/region-paired,cl/scalar-probe,cl/scalar-lowered; npm run -s gate -- unlink 53-paired.local.ts; npm run -s gate -- unlink 64-paired.local.ts; npm run -s gate -- unlink 52-regions.local.ts; npm run -s gate -- unlink 50-scalar.local.ts
 ```
+
+## Step 5 — Compare deployed programs and inspect every signed overflow decision in a finite domain
+
+The workload implementation is `8599848`. The [workload replay](../sources/cl022-cross2.txt) and the independent branch checkpoint passed. I collected two full timing rotations on uu and then exercised the machine arithmetic near both signed limits on each hardware worker and the portable WebAssembly link.
+
+The timing result depends on a specific proof. A loop that calls a helper, performs a visible store or needs exact promotion cannot sustain the observed gain of the eligible nested loop.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Kept all 928 rows, machine conditions and a reduction for each of r9877 and r9883. Used [an independent checksum and phase checker](../scripts/04-summary.py) to replay the two rotations.
+- Reviewed the program through the compiler and execution phases, measuring first-use and steady costs separately. Calculated ordered payback ranges including the additional eager load.
+- Added the signed campaign to the design and uploaded that revision. Implemented 8,670 exact integer and branch cases, ran the existing VM, standard native, baseline WebAssembly and ordinary native deployments, and compared SBCL on the same source.
+
+### Why
+
+The first rotation had between 2.5% and 9.1% activity on the other CPUs in the cache group. The repeat was quieter. The timing data leaves most signed edge cases untested. An explicit check against exact host arithmetic can also tell whether the optimized path was taken when a partial result requires promotion.
+
+### What worked
+
+r9700 ran all 370 checkpoint items, including 823 application tests in each mode on both machines. r9706 passed all 155 historical items. r9848 passed six workload items. In r9883 the inline norm at length 256 took 5.024 µs compared with 2,842.84 µs on the ordinary path. The helper version remained around 4 milliseconds. Local tree 485f0bc44e2c3f8e passed both checks. r10172 executed three fresh jobs. Every combination of hardware, checks and optimized link saw 6,315 private completions and 2,355 misses. Both returned values agreed with SBCL and the mathematical model.
+
+### What didn't work
+
+I attempted to select the second reduction output through global string replacement in the command. That changed the ticket slug as well. The command `python3 ttmp/2026/12/16/CTK-CL-022--compile-repeat-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-repeat.jsonl >ttmp/2026/12/16/CTK-CL-022--compile-repeat-scalar-control-flow-for-native-common-lisp/sources/04-repeat.tsv` failed during redirection with `zsh:1: no such file or directory: ttmp/2026/12/16/CTK-CL-022--compile-repeat-scalar-control-flow-for-native-common-lisp/sources/04-repeat.tsv`. I restored the ticket slug and changed only the filename, then diffed both archived outputs against regenerated results.
+
+### What I learned
+
+Changing the inline norm from 1 to 256 inputs changed steady combined time from 3.24 to 5.02 µs. The one-element SBCL case took about 16 ns. A per-call floor remains visible even when the full loop completes inside one request.
+
+### What was tricky to build
+
+Doubling a tagged operand before signed multiplication is already implicit in its representation. The critical boundary is the high 64-bit half relative to the sign of the lower half. The signed campaign checks both asymmetrical limits and uses exact partial values, including a product whose last operand is zero.
+
+### What warrants a second pair of eyes
+
+Check the order of the 52 worker records, whether the setup difference is paired within orders, and that the counts of misses are derived from each executed partial operation. The held helper is essential to the interpretation.
+
+### What should be done in the future
+
+Publish the implementation review. Preserve the helper and visible-store cases for future work on calls and effects.
+
+### Code review instructions
+
+Read sections 6–8 of the guide. Run the stored auditors on both sets of measurements. The hardware counts and the three-job verdict are linked from the boundary results.
+
+### Technical details
+
+```sh
+git worktree add -b ctk-cl/022-measure /tmp/ctk-cl-022-measure 8599848 && cd /tmp/ctk-cl-022-measure && npm ci --offline --no-fund --no-audit
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/52-regions.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base a8b1d1a --no-supersede --also cl/regions,cl/native-paired,cl/region-paired,cl/scalar-probe,cl/scalar-lowered --suites cl/regions,cl/native-paired,cl/region-paired,cl/scalar-probe,cl/scalar-lowered; npm run -s gate -- unlink 53-paired.local.ts; npm run -s gate -- unlink 64-paired.local.ts; npm run -s gate -- unlink 52-regions.local.ts; npm run -s gate -- unlink 50-scalar.local.ts
+npm run -s gate -- plan checkpoint --base a8b1d1a >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-plan.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base a8b1d1a --no-supersede
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh a8b1d1a
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && PATH="/tmp/ctk-cl-022-measure/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-022-measure/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources tools/bench/uu.sh cl022-guarded; npm run -s gate -- unlink 53-paired.local.ts
+python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-guarded.tsv && head -n1 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-guarded.tsv && grep '^repay' ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-guarded.tsv|grep ordinary |cut -c1-168
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts && PATH="/tmp/ctk-cl-022-measure/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-022-measure/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources tools/bench/uu.sh cl022-repeat; npm run -s gate -- unlink 53-paired.local.ts
+cp /tmp/ctk-cl-022-measure/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-repeat.* ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/ && sed -i -E 's/[[:blank:]]+$//' ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-{repeat,guarded}.state.txt && python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-repeat.jsonl >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-repeat.tsv && head -n1 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-repeat.tsv && grep '^repay' ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-repeat.tsv|grep ordinary |cut -c1-168
+set -o pipefail;for k in guarded repeat;do python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-$k.jsonl | diff -u ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-$k.tsv - || break;done
+remarquee upload bundle /tmp/ctk-cl-022-regions/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/design-doc/01-compiling-complete-arithmetic-loops-with-guarded-native-regions.md --name "CTK-CL-022 Guarded loop implementation and independent signed arithmetic campaign" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/54-edges.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a8b1d1a --no-supersede --also cl/loop-edges,cl/loop-edges-sbcl --suites cl/loop-edges,cl/loop-edges-sbcl; npm run -s gate -- unlink 54-edges.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/54-edges.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base a8b1d1a --no-supersede --also cl/loop-edges,cl/loop-edges-sbcl --suites cl/loop-edges,cl/loop-edges-sbcl; npm run -s gate -- unlink 54-edges.local.ts
+set -o pipefail;for profile in x64 arm64 sbcl;do case "$profile" in sbcl) job=cl/loop-edges-sbcl@x64;; *) job=cl/loop-edges@$profile;;esac;ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10172 "$job" --tail 18 |sed -E 's/[[:blank:]]+$//' >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-"$profile".txt || exit 1;done
+python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/05-audit.py >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-audit.txt && cat ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-audit.txt
+```
+
+## Step 6 — Publish the measured scope of the optimization
+
+Commit `c438aa2` preserves the two measurements and the signed edge campaign. I published the [project chapter](https://github.com/go-go-golems/go-go-parc/blob/main/Projects/2026/12/16/PROJECT%20REPORT%20-%20CTK-CL-022%20-%20Compiling%20Common%20Lisp%20loops%20as%20guarded%20native%20control%20flow.md) and checked the remote branch at `2bcb116faaa4a48fbed4070b3a29e553e0d015c7`. The updated implementation, edge coverage and timing PDF appears in the Common Lisp collection on reMarkable.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I gave the reader a complete call example, traced packet shapes through the graph, derived the signed arithmetic checks and compared two spellings of the same computation in the same file. I reduced the independent edge logs again with the instructions in the article.
+
+### Why
+
+Reporting both compile and execution work explains why choosing this pass for a short application is a separate question from recognizing an eligible loop.
+
+### What worked
+
+The two offline reductions reproduce the archived evidence. The paired crossing counts for the inline norm at width 256 against ordinary execution run from 29 to 85. Against the VM they run from 277 to 309.
+
+### What didn't work
+
+The inspection `head -40 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-*.mjs` produced `zsh:1: no matches found: ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-*.mjs`. The rotation is Python. It uses the earlier CL-016 worker.
+
+### What I learned
+
+The alternative which only specializes arithmetic in a helper performs 256 successful computations for the helper and still needs 2,054 native entries into generated code. This is a worthwhile next experiment.
+
+### What was tricky to build
+
+The median for the paired combined-to-SBCL time ratio is 1.022 on the nested sum and 1,475 for the helper variant. Explaining both requires identifying the protocol for every call, including host-side integer extraction.
+
+### What warrants a second pair of eyes
+
+Check the live definition and primitive dependencies before trying to include a call in this optimization. A direct source substitution would break redefinition and tracing.
+
+### What should be done in the future
+
+Recheck the results in CTK-CL-023 alongside current storage, compiler, printer and entry behavior.
+
+### Code review instructions
+
+Start with `test/native-loop.test.ts`, then read the selection and publication points in `native-loop.ts` with the paired records in `sources/04-repeat.tsv`.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-022-regions/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/design-doc/01-compiling-complete-arithmetic-loops-with-guarded-native-regions.md --name "CTK-CL-022 Guarded native loops - implementation, signed boundary checks and timing results" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp
+python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/05-audit.py | diff -u ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-audit.txt -
+test ! -e '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && test -z "$(git -C ../go-go-parc log --oneline origin/main..HEAD)" && mkdir -p '../go-go-parc/Projects/2026/12/16' && mv ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/article.md '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc add -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc diff --cached --check -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc commit -m 'Explain guarded Common Lisp loops, arithmetic proofs, execution costs and the remaining helper call problem' -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc rev-parse HEAD && git -C ../go-go-parc ls-remote origin refs/heads/main
+docmgr task check --ticket CTK-CL-022 --id 6qji && docmgr doc relate --ticket CTK-CL-022 --file-note "apps/common-lisp/src/world/native-loop.ts:Static proof and Mid emission for fixed shape control flow" --file-note "apps/common-lisp/src/world/native-arithmetic.ts:Checked arithmetic for speculative value computation" --file-note "apps/common-lisp/src/world/native.ts:Selection and observer timing" --file-note "apps/common-lisp/test/native-loop.test.ts:Execution guards, replay, packets and restored session tests" && docmgr ticket close --ticket CTK-CL-022 --changelog-entry "Implementation 462e514, measurement 8599848 and independent verification c438aa2. Verified r9700, r9706, r9848 and r10172 and measured r9877 and r9883. Guide and vault report 2bcb116 delivered. The helper call remains a measured limitation." && docmgr doctor --ticket CTK-CL-022 --stale-after 30
+```

@@ -25,6 +25,14 @@ RelatedFiles:
       Note: Translation of lexical locations into SSA
     - Path: repo://packages/toolkit/src/std/ssa.ts
       Note: Sealed SSA construction
+    - Path: repo://ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py
+      Note: Reduce paired order, build and guard observations
+    - Path: repo://ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/05-edges.mjs
+      Note: Independent signed operator and path oracle
+    - Path: repo://ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/04-repeat.tsv
+      Note: Quiet rotation with ranges and repayment
+    - Path: repo://ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-audit.txt
+      Note: Both hardware and portable guard counts
 ExternalSources: []
 Summary: Measure native service transfers and compile private arithmetic loops through Mid SSA.
 LastUpdated: 2026-12-16T03:25:28.736379788-05:00
@@ -425,6 +433,16 @@ Now replace the update by `(incf (car cell))` or pass the accumulator to a trace
 
 Use an exact independent formula or an SBCL packet for reference when the result is defined by the portable language. The application VM provides an additional comparison for representation-specific inputs, including the chosen fixnum boundary. If a case uses implementation-dependent widths, compare its mathematical integer result. A VM/native agreement is useful but cannot independently validate a shared macro expansion.
 
+### Boundary campaign after the first two complete timing rotations
+
+The timing applications give strong evidence for their own inputs. They use positive counts and narrow products. An incorrect signed comparison or high word in a product can pass all of them. Exercise the following additional finite domain in the ordinary VM, native without the loop optimization, native with it, and the existing WebAssembly test link. Use the same Lisp definitions as input to SBCL. The reference is an independent host calculation with exact integers. A correct arithmetic result after fallback alone is insufficient to show that the guard worked, so observe the hit and miss outcomes as well.
+
+Use the endpoints of the CTK immediate range `[−2^62, 2^62−1]` with their immediate neighbors on either side. The positive and negative square-root boundaries `±2^31` and their neighbors distinguish a signed product that just fits from one that needs the high half. Include 0, the additive identity, both signs of 1, the unit multipliers, and both signs of 2, the smallest nontrivial factors. This gives seventeen distinct inputs. Use every ordered pair because subtraction and directional comparisons are asymmetric.
+
+Run zero, one and two iterations. These are the paths that skip the body, execute once and revisit an induction value. A result packet carries the computed value and an independent witness to the path selected by the comparison. Include repeated additions, subtractions and products, cancellation in a variadic operation, a product that becomes zero after its first partial result, adjacent comparisons, unary operations and a conditional update. Derive expected private eligibility from every actual arithmetic input and partial result. A number returned unchanged when a loop takes no iterations requires no arithmetic type guard. Distinguish numerical promotion from a cold branch that is never visited.
+
+Do not give the host's width to SBCL as a type declaration. The comparison concerns exact mathematical values and control history, independent of SBCL's representation. Use the independent WebAssembly link from `apps/common-lisp/test/native-web.ts` so the same Mid arithmetic, including high multiplication and narrowing, is lowered a second way. Keep the campaign under the ticket's `scripts` and `gate` directories, recording the operation counts, hit and miss distributions and the exact workload digest.
+
 ### Measurement design
 
 The earlier [numeric workload](../../../15/CTK-CL-016--general-common-lisp-native-compilation/scripts/40-program.lisp) calls `AFFINE-NORM` in its inner loop. That call is a deliberate negative control for whole-function eligibility. Include an arithmetically equivalent form with the expression in the loop body. Otherwise a report on a rewritten benchmark could imply an improvement in the application that was never measured.
@@ -459,6 +477,74 @@ npm run -s gate -- link "$t/gate/51-ssa.ts"
 npm run -s gate -- test --here --base 1d36da4 \
   --also cl/scalar-ssa --suites cl/scalar-ssa
 npm run -s gate -- unlink 51-ssa.local.ts
+```
+
+## 8. What the deployed program did
+
+### Verification
+
+The [new tests](../../../../../../apps/common-lisp/test/native-loop.test.ts) include late integer failure with activation inspection, incorrect proof rejection, package identity, redefinition of a primitive before and after an unexecuted branch, collection on publication, WebAssembly linking, delayed compilation and restoration. They run as part of the application. The [checkpoint](../sources/cl022-checkpoint.txt) on tree `1a31d7934838ee44` executed all 370 items. Common Lisp ran 823 tests in each mode on each machine. The [historical comparison](../sources/cl022-historical.txt) passed all 155 items, with 135 run and 20 prior proofs. The [workload check](../sources/cl022-cross2.txt) ran six items from scratch. The two hosts ran the new eleven tests under each checks mode and x64 completed the CL-016 and CL-022 programs together with the independent SBCL comparisons.
+
+### Independent boundary results
+
+[The signed campaign](../scripts/05-edges.mjs) ran ten definitions over the 17 × 17 ordered operands and three trip counts described earlier. The result of a call is a pair. Its first field is the final value. Its second field encodes the comparison outcomes along the path. The driver derives both fields and each expected guard outcome independently. [The SBCL run](../sources/05-sbcl.txt) executed all 8,670 calls from the same generated definitions. The [Gate verdict](../sources/cl022-edges-remote.txt) records three fresh jobs.
+
+[The x64](../sources/05-x64.txt) and [arm64](../sources/05-arm64.txt) observations include both checks modes, VM execution, ordinary native calls, the new native path using standard Mid and the WebAssembly path using baseline Mid. Each optimized deployment recorded 6,315 successful attempts and 2,355 misses. Each implementation agreed with the full set of exact mathematical and control-path answers.
+
+A useful pair of controls is cancellation and multiplication by zero. In the cancellation program `(+ x y (- y))` the exact result is the original `x`. Computing either the negation or a partial sum may exceed the immediate range. In `(* x y 0)` the final value is zero even when the first product overflows. The respective programs declined private execution in 232 and 320 of their 867 calls. An assertion on the final value alone would have missed an optimizer that ignored the intermediate widths. [The auditor](../scripts/05-audit.py) rechecks the program digest, answer counts and guard distributions in the [comparison](../sources/05-audit.txt).
+
+### The two measurements
+
+Use [the workload](../scripts/03-workload.lisp), [the rotation](../scripts/03-paired.py) and [the independent reader](../scripts/04-summary.py). Each measurement has 928 records from 52 processes. Six rotating orders contain two builds and six execution workers each. A final set of four processes measures instrumented stages separately. They identify compiler revision `8599848+` and source SHA-256 `d7913057f5955fc19fe5f3cfcab08e20b8d3e4208e0c68427d8c5764333c48e3`. Node was 24.18.0 and SBCL was 2.1.11.debian.
+
+- [First rotation r9877](../sources/cl022-guarded.txt), [machine state](../sources/cl022-guarded.state.txt), [records](../sources/cl022-guarded.jsonl), [summary](../sources/04-guarded.tsv). The other CPUs in the timing CPU's cache group were 2.5% to 9.1% active. The 256-element inline program took 6.109 µs in the optimized configuration, compared with 3,435.353 µs for ordinary native execution.
+- [Repeat r9883](../sources/cl022-repeat.txt), [machine state](../sources/cl022-repeat.state.txt), [records](../sources/cl022-repeat.jsonl), [summary](../sources/04-repeat.tsv). Neighbor activity was 0.1% to 1.0%. The timing service reported 372 seconds of work on CPU 15. The tables below use this run. The first run remains available to illustrate the magnitude of host variation.
+
+The test protocol starts the compiler as a separate process and writes a real file. It checks the file in another process. The first application request always calls the inline function for a single element. Each order alternates the remaining inputs forward and backward. A request for a larger input can therefore follow an earlier invocation of the same function. Treat that request as first for the input. In particular, it is not a new cold process. The batch calibration aims to reduce the contribution of the larger of a millisecond timer quantum and the median protocol round trip to less than one percent. After calibration the driver asks the worker to collect and measures a fresh batch of the selected length. Its elapsed time includes one command and reply. Each CTK iteration uses `Machine.call` and extracts the integer answer in the host. SBCL performs its loop in Lisp.
+
+### Compilation, loading and first use
+
+CTK wrote 24,576 bytes in 26.80 ms of elapsed build time, with 25.03 ms of measured CPU. SBCL wrote 5,546 bytes in 6.62 ms of elapsed time with 6.51 ms of CPU. The CTK file is the serialized program and literals. CTK generates native instructions at installation or first use. Reading the build column alone therefore omits most of the cost of targeting native code.
+
+| Median observation | VM | Ordinary | Combined | Entry | Baseline Mid | SBCL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Program startup, ms | 792.35 | 797.05 | 787.54 | 783.46 | 793.27 | 11.88 |
+| Load, ms | 13.52 | 768.17 | 983.94 | 13.66 | 1,047.66 | 0.26 |
+| Load CPU, ms | 11.78 | 596.86 | 807.74 | 11.94 | 876.04 | 0.23 |
+| Load plus first inline request, ms | 14.92 | 769.19 | 984.36 | 282.80 | 1,048.14 | 0.29 |
+| Peak RSS over worker, MiB | 148.92 | 195.56 | 267.70 | 236.76 | 270.19 | 43.68 |
+| Linked bytes at load | 0 | 127,984 | 132,080 | 0 | 132,080 | Different format |
+
+The entry policy linked eight programs and 118,400 bytes over the subsequent first requests. The two eager native policies linked nine programs at load. These byte counts include the target allocation convention. They do not measure the number of instructions retired.
+
+The instrumented native build gave 114.75 ms of self time to `allocate+emit` in the ordinary configuration and 214.10 ms in the combined configuration. The `mid` stage itself rose from 25.63 ms to 49.97 ms. Allocation and emission grew more expensive as expected from the additional control flow. The independent assembly times moved in the opposite direction. There is just one instrumented run per policy, so these figures suggest places to investigate. They do not supply a stable cost model for each pass.
+
+### Program behavior and cost
+
+These are median steady elapsed microseconds per invocation. The [table of ranges](../sources/04-repeat.tsv) includes first requests, batch sizes, CPU, Lisp allocation, collections, instruction and word counts and paired ratios. Decimal places distinguish the measured values without implying equivalent precision across the workers.
+
+| Workload | VM | Ordinary | Combined | Entry | Baseline Mid | SBCL |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Inline norm, 1 | 19.55 | 21.69 | 3.242 | 2.859 | 2.853 | 0.0158 |
+| Inline norm, 16 | 206.85 | 185.70 | 3.324 | 3.357 | 3.456 | 0.145 |
+| Inline norm, 256 | 3,204.53 | 2,842.84 | 5.024 | 5.461 | 5.568 | 2.106 |
+| Norm through helper, 256 | 3,670.70 | 3,834.10 | 3,959.44 | 3,613.85 | 3,717.52 | 2.648 |
+| Triangular, 256 | 1,546.65 | 1,666.92 | 3.723 | 3.529 | 3.940 | 1.296 |
+| Nested sum, 256 | 218,058 | 331,622 | 117.111 | 116.946 | 125.785 | 114.462 |
+| Raster, 256 | 4,111.28 | 4,719.05 | 5.603 | 5.179 | 5.848 | 2.778 |
+| Late promotion, 256 | 1,382.26 | 1,884.25 | 1,871.80 | 1,866.33 | 1,814.64 | 1.286 |
+| Visible store, 256 | 2,821.49 | 4,470.15 | 4,526.79 | 4,838.26 | 4,744.14 | 1.170 |
+
+The ordinary inline norm at 256 took 1,798 native invocations. The new path takes one. The nested case fell from 197,894 to one. The raster case fell from 2,922 to one. The helper case continues to take 2,054 invocations despite completing 256 specialized arithmetic kernels. The arithmetic in the callee was already cheap relative to invoking it and returning through the caller. A general claim about Lisp performance would be unjustified. The visible store remains ineligible. The late promotion attempts the new path, records one miss, then performs the original 1,287 native invocations.
+
+Subtracting the per-order load times gives a median additional cost of 209.11 ms for this module. This differs from subtracting the column medians. Charging the whole increment to a single repeatedly called function, the paired crossing counts for the inline norm at 256 ranged from 29 to 85 calls, with a median of 69.5. At length 1 they ranged from 4,070 to 12,841. All six orders repaid the extra load on one nested sum. For the helper only two orders showed a positive steady saving. For promotion and stores it was three orders each. These controls supply no stable basis to expect an eventual gain. This load-only calculation excludes isolated first-use costs, process startup and artifact construction. The latter two have the same protocol for the two eager CTK variants.
+
+Use the following offline reduction to verify the medians. It samples no clocks.
+
+```sh
+t=ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp
+python3 "$t/scripts/04-summary.py" "$t/sources/cl022-repeat.jsonl" |
+  diff -u "$t/sources/04-repeat.tsv" -
 ```
 
 ## Later

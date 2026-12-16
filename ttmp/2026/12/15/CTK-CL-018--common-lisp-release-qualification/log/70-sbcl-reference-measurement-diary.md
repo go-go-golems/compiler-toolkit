@@ -161,3 +161,56 @@ rg '^#define LANDLOCK_ACCESS_FS_(REFER|TRUNCATE)' /usr/include/linux/landlock.h
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-pilot
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8839 cl/sbcl-rt-pilot@x64 --tail 120
 ```
+
+## Step 3 — Separate the full observer from the stock driver
+
+After the successful pilot in `6c62f6c` I submitted two separate Gate jobs as r8841, tree `be85429aeaba6bf2`. Each job receives its own verified extraction and a fresh SBCL process. The request was running at this checkpoint.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Implemented `71-rt.lisp`. It records attached notes, flags and dispositions while matching the original ordered symbols against the CL-006 manifest, then calls RT in either ordered or stock mode.
+- Implemented `71-measure.mjs` and `71-run.mjs`. The envelope stores all unabridged failure reports and the stock transcript in their respective measurements. The compressed frame follows the CL-017 image transport pattern.
+- Added `71-ledger.py` to verify SHA-256, original order, dispositions, actual returns and per-name differences independently of the producer.
+
+### Why
+
+RT:DO-TESTS combines results into a summary. RT::DO-ENTRY takes a separate report stream while preserving the original comparison. Observing both paths makes a discrepancy in harness behavior detectable.
+
+### What worked
+
+The supplied archive helper, C write restriction and two startup profiles passed the invocation boundary. Both jobs entered the active set. I verified Python's gzip and strict base64 decoding with a two-byte round trip and found the existing CL-017 verification script using the same calls.
+
+### What didn't work
+
+No failures in this step.
+
+### What I learned
+
+Gate reads only the end of a completed job via `hostd.ts`. The previous one-line-per-result design would discard the first chapters. The producer checks that the compressed envelope fits the byte bound. The consumer independently verifies all bytes and all expected names.
+
+### What was tricky to build
+
+The observer checks the original enabled set against RT a second time after execution. In fresh replay mode the remaining pending entries include every unselected name. Only a successful selected name can disappear.
+
+### What warrants a second pair of eyes
+
+The standalone Python ledger parser has not yet consumed the two remote results. Review status membership separately from failure text. The two streams can differ in whitespace even when they describe identical Lisp outcomes.
+
+### What should be done in the future
+
+Retrieve both measurements, report the remaining differences and test a real cross-chapter dependency by admitting only the original filesystem prerequisite in a fresh experiment.
+
+### Code review instructions
+
+Compare the `stock` and `ordered` conditions in `71-rt.lisp` to rt.lsp lines 234–299 and 342–413. Check the transport limit in Gate's `hostd.ts`.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --suites cl/sbcl-rt-ordered,cl/sbcl-rt-stock
+python3 -c "import base64,gzip; print(gzip.decompress(base64.b64decode(base64.b64encode(gzip.compress(b'RT')),validate=True)))"
+```

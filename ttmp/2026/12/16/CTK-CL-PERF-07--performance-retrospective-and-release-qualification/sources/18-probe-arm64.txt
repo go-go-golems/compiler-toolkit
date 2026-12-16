@@ -1,0 +1,7 @@
+r11103 cl/scope-probe @arm64 (job j11105 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11105/log, its last 5 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/scope-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/18-scope.mjs probe
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11105/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T19:31:49.825Z
+    | #gate enforced: 567 of the tree's 11091 files (its declared inputs), traced
+    | POSITIVE {"units":1,"functions":2,"top":1,"unnamed":0,"named":1,"specialized":0,"capturedOrVariable":0,"remaining":1,"plans":1,"decisions":1}

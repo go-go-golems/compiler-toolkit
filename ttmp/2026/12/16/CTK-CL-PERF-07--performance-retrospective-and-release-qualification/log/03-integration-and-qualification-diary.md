@@ -461,3 +461,81 @@ python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl --ranges | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-ranges.tsv
 python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl --events | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/52-events.tsv
 ```
+
+## Step 7: Reconcile the complete ANSI registry and audit actual stack use
+
+I committed the controlled call and release comparisons at `96e431e`. The charged preparation study from `0481cf6` was integrated at `bedfb12`. The GC ticket then reused the same worker with an explicit post-primer function (`b45cc69`). The additional studies do not change the production source frozen at `e544e74`.
+
+Both full registry requests completed. The combined comparison preserves every prior result, including failures. Its optional native stack counters are entirely zero. I separated the statement “enabling this option preserved outcomes” from the additional execution evidence a release needs.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Captured the four ordinary and two stack-enabled evaluations with `05-capture.sh`. They ran on the same Gate tree, `22c6da2f963e6eba`.
+- Recreated the exception table and per-chapter statistics. Joined both candidates to the two previous baselines and each other using `02-compare.py`.
+- Ran a positive control on a known recursive definition with a passive read of the completed `verified` stage. Submitted the first three contiguous chapters as `r11108` to count candidate functions, planned functions and actual execution.
+- Extended the receipt reader to replay all twelve scheduled PERF-07 studies. The shared `receipt` function can also validate a separate experiment with a different label and table name. Recorded input IDs for the original worker and later service reuse.
+
+### Why
+
+The compiler selects native specializations by proof and call shape. A successful evaluator running with a nonzero stack budget is insufficient evidence for a nested native call. A separate site census identifies how often the planner finds a target without disabling the path with a region observer.
+
+### What worked
+
+Ordinary `r10818` completed in 150 minutes 18 seconds. Optional `r10823` completed in 151 minutes 41 seconds. Each profile accounted for all 21,830 names. Of these, 21,818 passed, ten failed and two were omitted. The joins found zero changes to dispositions or failure diagnostics. All 21,828 samples per stack-enabled worker were recorded. `r11103` produced one top-level unit, one named function and one selected stack plan with an actual nested call on both architectures.
+
+All twelve timing records now replay under `13-audit.py`. The six tables of worker summaries, ranges and intervals from 52 and 53 remained reproducible after the callback extraction.
+
+### What didn't work
+
+`python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/02-compare.py r10818 r10823` reported `02-compare.py: error: unrecognized arguments: r10823`. The second input requires `--stack`. I corrected the command without running the registry again. An exploratory lookup under the performance sources returned `zsh:1: no matches found: ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clgc*.txt`. The GC records are in CTK-CL-GC-01.
+
+The optional profile recorded zero nested calls, zero segments and no publications on either architecture. These evaluations alone provide no positive evidence for those paths.
+
+### What I learned
+
+The full registry contains 658,050 native entries per native profile and extensive generated execution. Comparing ordinary and optional invocations on each host changes only `GET-UNIVERSAL-TIME.3`. Invocation counts are diagnostics. The ordered results and known failure texts remain the criterion.
+
+### What was tricky to build
+
+The setup loads RT before choosing the native backend. Only subsequent compilation sees that selection. An ordinary observer would disable stack specialization. Reading a completed stage and verifying that its computation count did not change avoids that confounder.
+
+### What warrants a second pair of eyes
+
+Read the per-name coverage with the tested budget in `01-stack.mjs`. Contrast it with the focused stack calls, capacity cases, restored event application and checked composition runs. Check that the new census claims only the chapters it processes.
+
+### What should be done in the future
+
+Finish the scope census, the queued JavaScript checkpoint job on bling and the six real CL-PPCRE application workers. Report any unexplained differences by name.
+
+### Code review instructions
+
+Inspect `sources/17-comparison.txt`, `sources/r10818/15-exceptions.tsv` and `sources/r10823/stack.tsv`. Follow `scripts/18-scope.mjs` from its positive control through `Native.compile`. Check `sources/13-timings.tsv` against the checked-in input IDs.
+
+### Technical details
+
+The following command recovered both profiles. Its first comparison invocation used the positional form described above. The second command uses the actual CLI.
+
+```sh
+set -e; bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/05-capture.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r10818
+bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/05-capture.sh ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate r10823 stack
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/02-compare.py r10818 --stack r10823 > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/17-comparison.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/87-stack-scope.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base b45cc69 --no-supersede --also cl/scope-probe --suites cl/scope-probe
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base b45cc69 --no-supersede --also cl/stack-scope --suites cl/stack-scope
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/13-audit.py | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/13-timings.tsv
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/15-manifest.py | cmp - ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/15-inputs.tsv
+```

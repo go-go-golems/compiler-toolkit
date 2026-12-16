@@ -23,15 +23,34 @@ auditors = {
     'revisions': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-revisions.py audit',
     'revisions-repeat': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/22-revisions.py audit',
     'boundary': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/25-summary.py',
+    'service': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/51-summary.py',
+    'service-heap': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py',
+    'service-prime': 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/53-summary.py',
 }
+service = {'service':'50','service-heap':'52','service-prime':'53'}
 
 
 def audit(study):
     program, *args = auditors[study].split()
     label = 'clperf07-' + study
     records = source / (label + '.jsonl')
+    if study in service:
+        prefix = service[study] + '-'
+        launch = source / (prefix + 'time.txt')
+        table = source / (prefix + 'workers.tsv')
+        for kind in (['ranges'] if study == 'service' else ['ranges','events']):
+            derived = check_output([sys.executable,'-B',day / program,records,'--'+kind])
+            assert derived == (source / (prefix + kind + '.tsv')).read_bytes(), (label,kind)
+    else:
+        launch, table = records.with_suffix('.log'), records.with_suffix('.tsv')
+    return receipt(records, launch, program, args, table)
+
+
+def receipt(records, launch, program, args, table):
+    """Check one scheduled measurement against its original independent reader."""
+    label = records.stem
     result = check_output([sys.executable, '-B', day / program, *args, records])
-    assert result == records.with_suffix('.tsv').read_bytes(), label
+    assert result == table.read_bytes(), label
     content = records.read_bytes()
     rows = [json.loads(line) for line in content.splitlines()]
     commit, = {r.get('commit', r.get('revision')) for r in rows if r.get('label')}
@@ -41,7 +60,7 @@ def audit(study):
         r'^PASS .* timing timing/' + re.escape(label) + r' on ([a-f0-9]+) \((r\d+)\)', status, re.M)
     config, = re.findall(r'submitted with, config ([a-f0-9]+)', status)
     server, = re.findall(r'gate code ([a-f0-9]+) ', status)
-    log = records.with_suffix('.log').read_text()
+    log = launch.read_text()
     assert 'submitted ' + request + ': timing timing/' + label + ':' in log
     head = commit.rstrip('+')
     pending = commit.endswith('+')

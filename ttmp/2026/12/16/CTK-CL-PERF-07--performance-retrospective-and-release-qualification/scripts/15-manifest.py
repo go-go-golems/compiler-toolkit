@@ -79,6 +79,8 @@ additions('5e21335','local function visibility',('30-','31-'))
 additions('6c435cd','residency controls',('40-','41-','79-'))
 additions('a02cbd7','application service',('50-','82-'))
 additions('de9cb0b','scanner and initial capacity',('52-','83-'))
+additions('4cd6823','preparation before service',('52-','53-','83-','85-'))
+additions('b45cc69','service worker reused by GC-01',('52-','83-'))
 
 if __name__ == '__main__':
     print('owner','use','commit','path','object','git_oid',sep='\t')

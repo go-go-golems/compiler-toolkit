@@ -530,3 +530,12 @@ The [x64 replay](../sources/88-coeff-release-log.txt) made 1,105 native invocati
 | `3.4565324e-28` | `14357874 × 2^-115` | `0.3456532e-27` | `3456533` |
 
 For both inputs the positive scale multiplier in the coefficient check is `10^(7 - (-27)) = 10^34`. After multiplying each exact rational by this integer, the remainder is less than half of the denominator. The nearby fractions instead give remainders larger than half their denominators. The original seeded statuses remain in the release evidence. The controlled checks are cross-implementation evidence about the two values emitted by that profile.
+
+## Final cross-host scope
+
+The [restored-printer request](../sources/87-restored-hosts.txt), r8814, passed 62 tests per checking mode on both x86-64 and AArch64 with x86-64 typechecking. The [carry-corrected request](../sources/87-precision-hosts.txt), r8818, passed 63 per mode on both, typechecking and the x86-64 differential field experiment as submitted. The extended eleven-input comparison above followed separately. A [scheduler observation](../sources/87-precision-next.txt) records a 3.08-core charge on bling for a queued single-worker suite. The wait in the client logs is queueing evidence, unsuitable for reporting Lisp execution speed.
+
+## Later
+
+- The combined release run must check the effect of upstream chapters preceding these two. An isolated chapter replay cannot reproduce prior mutations.
+- The release matrix must distinguish an observed result from complete review of a language requirement. A chapter count alone cannot establish conformance.

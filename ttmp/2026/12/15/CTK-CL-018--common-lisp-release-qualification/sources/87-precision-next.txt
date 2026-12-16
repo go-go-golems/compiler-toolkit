@@ -1,0 +1,4 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 86-print-effects.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/86-print-effects.ts, 90-events.ts (2 .local: this worktree's own)
+r8818:
+  cl/qual-printing @arm64, 1 items: queued 14.0 min, rank 0: waiting for 3.08 cores on bling (charged 3.08, given 1, as measured); the jobs holding them have run past their estimates
+  expected to end in under a minute (measured times), if nothing more urgent arrives

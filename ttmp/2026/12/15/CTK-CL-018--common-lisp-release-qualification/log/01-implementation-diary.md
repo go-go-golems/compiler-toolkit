@@ -701,3 +701,60 @@ cd /tmp/ctk-cl-018-qualify
 bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh upstream
 bash ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/12-candidate.sh deploy
 ```
+
+## Step 12 — Link standard roles and eight interaction requirements to observed values
+
+After the deployment harness in `43f2844` I merged the paired printer evidence at `646b571` and the sustained-session and fault work at `0c8d09c`. The production diff from `d088918` remained empty. The chapter register now covers all 26 HyperSpec chapters and all 24 disjoint upstream cohorts.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Fleshed out the designed interaction cases, wrote `13-obligations.mjs` and its Gate script, collected host responses, audited both configurations and compared all initial CL package cells from r8856. Wrote `reference/91-the-language-coverage-map-and-implementation-choices.md`. The offline script checks every local link in that reference and rejoins the cohort counts to the old manifest.
+
+### Why
+
+An archive stamp cannot establish a complete language specification. The separate register distinguishes package roles, observations of original cases and requirements whose effects span multiple operations, such as redefinition during an effective method.
+
+### What worked
+
+r8849 passed all 391 items, including 797 Lisp tests per mode on both hosts. r8856 accepted 155 historical cases (135 executed and 20 prior proofs). r9059 verified eight local requirements under two backends, two checking configurations and two architectures. The role audit contained 1,156 rows for 978 names. It retained 928 bound cells, 223 catalogue entries and five global differences. I checked the normative context of all five. Docmgr doctor passed.
+
+### What didn't work
+
+A lookup for the earlier replay at `head -30 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/48-replay.sh` reported `No such file or directory`. The historical script belongs to RET5. A diagnostic shell glob for `apps/common-lisp/test/environment*.ts` returned `zsh:1: no matches found: apps/common-lisp/test/environment*.ts`. The actual host tests are in platform.test.ts. The audit uses the verified file names.
+
+### What I learned
+
+CALL-METHOD, LOOP-FINISH and two pretty-printing macros are local constructs. The reference setter for CONCATENATED-STREAM-STREAMS is additional to the required reader. Copying these global definitions would not be a useful response to the raw comparison.
+
+### What was tricky to build
+
+A Lisp slot reader after class replacement can return an apparently valid but unrelated field. The fixture changes both the order and the initial contents of the other field. The closure case separately proves retention and release using the underlying handle.
+
+### What warrants a second pair of eyes
+
+A chapter map cannot supply clause-complete evidence. The individual extension and safety cases require their own dispositions. Audit any changes to the role classification and actual enabled names independently.
+
+### What should be done in the future
+
+Rejoin completed profiles with the independently observed SBCL dispositions. Preserve the timeout and the five-way local reference difference. Review the remaining installation, application and ownership observations.
+
+### Code review instructions
+
+Read the matrix, then `scripts/13-obligations.mjs`, `sources/13-x64.txt` and `scripts/14-audit.py`. The CLI may abbreviate a response without `--tail`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/62-obligations.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/obligations --suites cl/obligations; npm run -s gate -- unlink 62-obligations.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/62-obligations.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1cc4a2c --no-supersede --also cl/obligations --suites cl/obligations; npm run -s gate -- unlink 62-obligations.local.ts
+for arch in x64 arm64; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9059 cl/obligations@$arch --tail 70 > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/13-$arch.txt && grep '^    | OBLIGATIONS' ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/13-$arch.txt|cut -c1-70; done
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8856 cl/library-roles@x64 --tail 5000 > ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/14-roles-gate.txt && sed -n 's/^    | //p' ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/14-roles-gate.txt |grep -E '^(ABSENT|ROLES|REFERENCE)'
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/14-audit.py
+git diff --stat d088918..HEAD -- apps packages tools
+docmgr task check --ticket CTK-CL-018 --id 8my0
+docmgr doctor --ticket CTK-CL-018 --stale-after 30
+```

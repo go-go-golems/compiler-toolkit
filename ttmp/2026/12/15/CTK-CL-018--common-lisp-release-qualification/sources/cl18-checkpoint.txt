@@ -1,0 +1,38 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk-cl/018-candidate for ctk-cl-018-candidate on tree 3455ae9b606534fe (HEAD d088918 + changes): 6 demands, 6 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 3455ae9b606534fe in 2.3 s
+uu: copied tree 3455ae9b606534fe in 8.2 s
+submitted r8849: checkpoint ctk-cl/018-candidate: 391 items, expected about 15 min (measured times)
+  listed 3 of 3 suites' items on uu in 0.4 s
+[1:00] r8849: 3 of 391 items have an outcome; 2 jobs running, 2 queued, 4 provisional item reports in running jobs; about 15 min more (measured times)
+[2:04] r8849: 3 of 391 items have an outcome; 2 jobs running, 2 queued, 8 provisional item reports in running jobs; about 15 min more (measured times)
+[3:00] r8849: 3 of 391 items have an outcome; 2 jobs running, 2 queued, 18 provisional item reports in running jobs; about 15 min more (measured times)
+[4:01] r8849: 3 of 391 items have an outcome; 2 jobs running, 2 queued, 24 provisional item reports in running jobs; about 20 min more (measured times)
+[5:02] r8849: 3 of 391 items have an outcome; 2 jobs running, 2 queued, 33 provisional item reports in running jobs; about 20 min more (measured times)
+[6:04] r8849: 19 of 391 items have an outcome; 1 job running, 2 queued, 38 provisional item reports in running jobs; about 20 min more (measured times)
+[7:01] r8849: 19 of 391 items have an outcome; 1 job running, 2 queued, 48 provisional item reports in running jobs; about 20 min more (measured times)
+[8:06] r8849: 19 of 391 items have an outcome; 1 job running, 2 queued, 59 provisional item reports in running jobs; about 20 min more (measured times)
+[9:05] r8849: 19 of 391 items have an outcome; 1 job running, 2 queued, 76 provisional item reports in running jobs; about 6 min more (measured times)
+[10:00] r8849: 19 of 391 items have an outcome; 1 job running, 2 queued, 110 provisional item reports in running jobs; about 5 min more (measured times)
+[11:00] r8849: 191 of 391 items have an outcome; 2 jobs running, 0 queued, 19 provisional item reports in running jobs; about 4 min more (measured times)
+[12:00] r8849: 219 of 391 items have an outcome; 1 job running, 0 queued, 28 provisional item reports in running jobs; about 3 min more (measured times)
+[13:01] r8849: 219 of 391 items have an outcome; 1 job running, 0 queued, 38 provisional item reports in running jobs; about 2 min more (measured times)
+[14:02] r8849: 219 of 391 items have an outcome; 1 job running, 0 queued, 50 provisional item reports in running jobs; about 1 min more (measured times)
+[15:01] r8849: 219 of 391 items have an outcome; 1 job running, 0 queued, 72 provisional item reports in running jobs; under a minute more (measured times)
+[16:03] r8849: 219 of 391 items have an outcome; 1 job running, 0 queued, 108 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  checkpoint ctk-cl/018-candidate (r8849) on tree 3455ae9b606534fe after 16:32: 391 items, 391 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree d936d77ab72f70de)
+pass  test/apps/common-lisp @x64           uu        checks-off 797, checks-on 797
+pass  test/apps/common-lisp @arm64         bling     checks-off 797, checks-on 797
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  test/tools/gate @x64                 uu        checks-off 286 (5 skipped)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1

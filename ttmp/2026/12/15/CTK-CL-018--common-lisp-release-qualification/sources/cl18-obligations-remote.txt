@@ -1,0 +1,26 @@
+.gate.d/62-obligations.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/62-obligations.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 52-observe.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts, 60-inputs.ts, 61-application.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/61-application.ts, 62-obligations.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/62-obligations.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk-cl/018-qualify for ctk-cl-018-qualify on tree c3102d52c541ae22 (HEAD 43f2844 + changes): 2 demands, 2 items before listing
+  required    cl/obligations                      x64
+  required    cl/obligations                      arm64
+  --also cl/obligations: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree c3102d52c541ae22 in 2.0 s
+uu: copied tree c3102d52c541ae22 in 8.8 s
+submitted r9059: test ctk-cl/018-qualify: 2 items, expected about 30 min (configured times: no run of these suites measured yet)
+  ctk-cl-018-qualify has 3 other active tests (r8844 ctk-cl/018-qualify, r8993 ctk-cl/018-qualify, r8998 ctk-cl/018-qualify: 57 items to go): each runs to its own end
+[1:00] r9059: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 30 min more (configured times: no run of these suites measured yet)
+[2:01] r9059: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[3:01] r9059: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[4:02] r9059: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[5:03] r9059: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[6:01] r9059: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[7:03] r9059: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-qualify (r9059) on tree c3102d52c541ae22 after 7:54: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/obligations: part of test's plan
+  (judged by the expectations it was submitted with, config 875def5dd576; this checkout is tree 9728da5f1f919829)
+pass  cl/obligations @x64                  uu        ok 1
+pass  cl/obligations @arm64                bling     ok 1
+removed .gate.d/62-obligations.local.ts

@@ -500,6 +500,23 @@ The first companion to `SETF-AREF.4` above uses one side effect, the increment o
 
 The primary release table should relate the archived chapter to a normative topic, a code owner, the set of recorded identities, implementation-defined choices and an explicit coverage limitation. Include the requirements cross-cutting chapter boundaries, such as dynamic context, restart selection and load-time identity. A complete table of symbol names cannot establish these obligations. Link the [implementation documentation rule](https://www.lispworks.com/documentation/HyperSpec/Body/01_eab.htm) and [conformance requirements](https://www.lispworks.com/documentation/HyperSpec/Body/01_ea.htm) to the release decision. Keep unsupported or incompletely reviewed material visible, including historical tests that were not run again.
 
+### Cross-check a requirement at a subsystem boundary
+
+The second unit of evidence is an authored, named observation. Use the private memory filesystem and a fresh Session per engine. Set the backend before evaluating the first definition. Keep the application tests independent of the archived RT names. For each observation capture its ordered values, any side effect needed to distinguish incorrect behavior, the engine, the host and the native invocation delta. Repeat under both toolkit checking settings and on both hosts. The machine also exposes lifetime observations that would be meaningless on a different implementation.
+
+| Local observation | Observable requirement | Source of the requirement |
+|---|---|---|
+| `place-once` | Count an index increment and preserve the value stored by `INCF`. | [Subforms of places](https://www.lispworks.com/documentation/HyperSpec/Body/05_aaa.htm), [INCF](https://www.lispworks.com/documentation/HyperSpec/Body/m_incf_.htm) |
+| `index-policy` | Inspect the datum of a wrong-type and a past-the-end index through a handler. | CTK safety policy in `world/bounds.ts`. The successful [AREF](https://www.lispworks.com/documentation/HyperSpec/Body/f_aref.htm) case is separate. |
+| `held-closure` | Invoke a captured mutable binding after collection. Then remove its owner and observe reclamation. | [FUNCTION](https://www.lispworks.com/documentation/HyperSpec/Body/s_fn.htm) and the CTK heap contract. |
+| `values-after-cleanup` | Transfer more than one value through a cleanup. Check both the current dynamic binding in the cleanup and its removal after exit. | [UNWIND-PROTECT](https://www.lispworks.com/documentation/HyperSpec/Body/s_unwind.htm) |
+| `live-redefinition` | Change the class layout during an effective method, then use its existing object in the next method. Inspect both preserved state and a new field. | [Class redefinition](https://www.lispworks.com/documentation/HyperSpec/Body/04_cc.htm), [CALL-NEXT-METHOD](https://www.lispworks.com/documentation/HyperSpec/Body/f_call_n.htm) |
+| `load-extent` | Observe changed package and readtable bindings inside a loaded file. Check binding identity after the load. | [LOAD](https://www.lispworks.com/documentation/HyperSpec/Body/f_load.htm) |
+| `init-once` | Call one function twice in a loaded file. Confirm that its object is shared and that initialization occurred exactly once. | [LOAD-TIME-VALUE](https://www.lispworks.com/documentation/HyperSpec/Body/s_ld_tim.htm) |
+| `live-restart` | Invoke an applicable restart while both handlers and cleanups are still active. Inspect the resulting packet. | CTK recovery integration and the [condition system](https://www.lispworks.com/documentation/HyperSpec/Body/09_.htm) |
+
+The simplest alternative is to search for familiar test names in the registry. The printed return value alone cannot establish that a dropped closure died, that a subform ran once, or that the right dynamic binding was visible. These cases are witnesses for the individual requirements above. They are neither a substitute for the larger register nor a claim about every form in the relevant chapter.
+
 ## An endurance experiment with known owners
 
 The native loader bug illustrates why a pressure run needs several measurements. During the CL-017 rebuild a session compiled 43 Lisp sources, recompiled all 43 after a feature change, then loaded again without recompilation. After explicit collection both hosts still owned 1,709 programs, while the executable sizes differed. More memory could be retained by JavaScript objects than by the actual code mappings. A simple upper bound on RSS alone cannot diagnose which reference kept a previous compilation alive.

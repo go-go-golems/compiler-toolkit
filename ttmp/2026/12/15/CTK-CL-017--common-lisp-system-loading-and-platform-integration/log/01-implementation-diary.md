@@ -214,3 +214,57 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,cl/portable-files,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts; npm run -s gate -- unlink 62-files.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
 ```
+
+## Step 4 — Restore direct and historical class storage and callable method owners
+
+A class name can be rebound while an old instance still points at a previous layout. Copying only the newest table would either index the wrong vector or lose the old slots before UPDATE-INSTANCE-FOR-REDEFINED-CLASS runs. Commit `cbdef61` records the live descriptor graph, including pending shared initialization.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Merged the array verifier at `97357ee`, host and calendar work at `c79a085`, portable units at `113e924` and nested file entry points at `5160767`.
+- Traced nominal identities, structure storage, conditions, layout chains and shared cells. Kept weak removal indices weak by filtering dead method handles.
+- Replaced host closures over slot names with Machine.binders. A single named registration per accessor kind sees one traced slot symbol in the closure. JS kernel methods retain stable keys. Generic ownership is linked only after all method records exist. Added focused CLOS coverage to the ticket suite.
+
+### Why
+
+Reinstalling a Lisp class from its source would run its initializers. Recreating its current methods would discard previous methods held independently by Lisp.
+
+### What worked
+
+The new direct/effective field test moved all words and then changed a shared cell. The old layout saw the update, while an unrelated slot with exactly the same initial value stayed unchanged. Local Gate tree `001797275870f324` passed typechecking, 7 image tests per mode and 54 class, condition and generic tests per mode. The aggregate rerun is separate.
+
+### What didn't work
+
+`git merge --no-ff 3efc474 -m 'Integrate portable compiled files and optional wire field handling'` reported `CONFLICT (content): Merge conflict in apps/common-lisp/src/index.ts`. Combined the new runtime export of CompiledFile with the platform type exports. The initial broad run below reported `test/generics.test.ts(20,80): error TS2353: Object literal may only specify known properties, and 'captures' does not exist in type 'SystemMethod'.` The stale test also raised `Error: unknown heap handle` under forced collection. Moved its traced capture to the actual binder and retained every ownership assertion. See `sources/41-captures.txt`. A log lookup using `while read path; do echo $path; tail -2 $path/log|cut -c1-160;done` in zsh reported `zsh:1: command not found: tail` and `zsh:1: command not found: cut`. Using `dir` as the loop variable fixed it. A duplicate Gate label reused the earlier object probe filename. Moved the new evidence to `sources/cl17-object-model.txt` and recovered the earlier file from HEAD.
+
+### What I learned
+
+A shared slot has independent identity from its contents. The CLOS codec numbers host cells within the owning table, independently of the Lisp arena. Immutable layouts can share a mutable cell.
+
+### What was tricky to build
+
+The object's attached collector callback closes over the kernel method record in the destination. Restoring that record in place preserves the traced edges. Other saved methods receive a fresh callback.
+
+### What warrants a second pair of eyes
+
+Review the fixed order of the version and class tables and the separate treatment of detached methods. Compare the argument list passed to a named binder with the extra invocation argument used by a Lisp DEFMETHOD.
+
+### What should be done in the future
+
+Exercise both the reader state and full object protocols through a complete session round trip. Finish the overlapping full application test and record the aggregate outcome.
+
+### Code review instructions
+
+Read class-wire.ts before class-layouts.ts, then generic-wire.ts and generics.ts. Compare test/generics.test.ts with the earlier method lifetime assertions.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp,test/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp; npm run -s gate -- unlink 69-image.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/69-image.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 7a2a98a --no-supersede --suites cl/image,typecheck/apps/common-lisp,cl/image-objects; npm run -s gate -- unlink 69-image.local.ts
+```

@@ -1,5 +1,7 @@
 import { definition, fields } from '../src/world/class-forms.ts';
 import { classFields } from '../src/world/class-wire.ts';
+import { Streams } from '../src/world/streams.ts';
+import { Readtable } from '../src/world/readtable.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap, Session, World } from '../src/index.ts';
@@ -162,4 +164,47 @@ test('direct and inherited class slots retain one shared cell across field reloc
   assert.equal(copy.slots.get(18n)!.shared!.value, 16n);
   assert.equal(cell.value, 4n);
   assert.throws(() => classFields().definition.read(current, move), /unknown shared slot/);
+});
+
+test('stream state drops completed constituents and resumes a terminal chunk without a host read', () => {
+  const w = new World(), m = new Machine(w), io = new Streams(w, m), h = w.heap;
+  const a = io.inputString(h.string('A')), b = io.inputString(h.string('Bλ'));
+  const input = io.group('concatenated', [a,b]);
+  const output = io.outputString(), pair = io.pair('echo',input,output);
+  const keep = w.retain(pair);
+  const terminal = m.value(w.cl('*STANDARD-INPUT*'));
+  io.readInput = () => '🎶xy';
+  assert.equal(io.take(terminal), '🎶');
+  assert.equal(io.take(pair), 'A');
+  assert.equal(io.take(pair), 'B');
+  h.collect();
+  assert.equal(h.alive(a), false);
+
+  const fresh = new World(), vm = new Machine(fresh), streams = new Streams(fresh, vm);
+  const bindings = { code:m.hostCode(), methods:new Map() }, enc = encoder(w, bindings);
+  const data = io.save(enc.ref), echoId = enc.ref(pair), outId = enc.ref(output), inId = enc.ref(terminal);
+  const arena = enc.finish();
+  streams.readInput = () => { throw Error('unexpected call to provider'); };
+  decodeArena(fresh, { code:vm.hostCode(), methods:new Map() }, arena, read => {
+    streams.restore(data, read);
+    assert.equal(streams.take(read(echoId,false)), 'λ');
+    assert.equal(streams.drain(read(outId,false)), 'ABλ');
+    assert.equal(streams.take(read(inId,false)), 'x');
+    assert.equal(streams.take(read(inId,false)), 'y');
+  });
+  assert.equal(io.drain(output), 'AB');
+  keep.release();
+  io.dispose(); streams.dispose(); m.close(); vm.close();
+});
+
+test('readtable entries relocate syntax and Lisp handlers, opaque reader callbacks are rejected', () => {
+  const old = new Readtable().case('invert').macro('!', 10n, false).setDispatch('#', 'Q', 12n);
+  const data = old.save(Number);
+  const table = new Readtable();
+  table.restore(data, i => BigInt(i + 2));
+  assert.equal(table.caseMode, 'invert');
+  assert.equal(table.entry('!')?.read, 12n);
+  assert.equal(table.submacro('q'), 14n);
+  assert.equal(table.entry('!')?.terminating, false);
+  assert.throws(() => old.dispatch('y', () => undefined).save(Number), /unregistered reader callback/);
 });

@@ -3,7 +3,7 @@ import { ALL, at, NATIVE_TOOLS, NODE } from '#gate/lib.ts';
 
 export default (g: GateConfig) => {
   for (const [name, what, files, count] of [
-    ['cl/image', 'Saved program roots, restored identity and quiescent sessions', 'test/image.test.ts', 7],
+    ['cl/image', 'Saved program roots, restored identity and quiescent sessions', 'test/image.test.ts', 9],
     ['cl/image-objects', 'Method ownership, slot and class lifetimes through collection',
       'test/generics.test.ts test/classes.test.ts test/condition-classes.test.ts', 54],
   ] as const) {

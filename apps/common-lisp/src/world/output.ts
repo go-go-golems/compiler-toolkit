@@ -22,8 +22,8 @@ export class Output {
   private readonly machine: Machine;
   private readonly printer: Printer;
   private readonly streams: Streams;
-  private readonly pretty: Pretty;
-  private readonly formatter: Formatter;
+  readonly pretty: Pretty;
+  readonly formatter: Formatter;
   private readonly report: (value: Word, stream: Word) => boolean;
   private readonly methods: MethodTable;
   private readonly defaults: Word[];

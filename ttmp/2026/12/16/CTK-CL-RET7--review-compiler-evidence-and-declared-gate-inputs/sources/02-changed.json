@@ -1,0 +1,193 @@
+[
+ {
+  "view": {
+   "id": "r9519",
+   "requester": "ctk-cl-ret7-evidence",
+   "task": "ctk-cl/ret7-evidence",
+   "event": "test",
+   "tree": "1d00dbac4ac476b0",
+   "config": "645b7f6f871930d7",
+   "serverCode": "b24aba9e4bbc5ff926f50fe2ae62a582415a4433ddc9e946e355b4157820a44f",
+   "source": {
+    "head": "e9d46aa",
+    "dirty": true,
+    "branch": "ctk-cl/ret7-evidence",
+    "worktree": "/tmp/ctk-cl-ret7-evidence"
+   },
+   "selection": {
+    "suites": [
+     "cl/proof-edit"
+    ],
+    "also": [
+     "cl/proof-edit"
+    ]
+   },
+   "submission": {
+    "event": "test",
+    "size": 1
+   },
+   "state": "done",
+   "verdict": "pass",
+   "submittedAt": 1797411918878,
+   "firstStartAt": 1797411918882,
+   "finishedAt": 1797411937879,
+   "items": {
+    "total": 2,
+    "cached": 0,
+    "shared": 0,
+    "run": 2,
+    "pending": 0,
+    "deferred": 0
+   },
+   "savedMs": 0,
+   "failures": []
+  },
+  "verdicts": [
+   {
+    "suite": "cl/proof-edit",
+    "arch": "x64",
+    "hosts": [
+     "uu"
+    ],
+    "ok": true,
+    "records": [
+     {
+      "key": "cl/proof-edit/ok",
+      "runnerKey": "ok",
+      "suite": "cl/proof-edit",
+      "host": "uu",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 304,
+      "log": "uu:~/ctk-uu/gated/jobs/0cfb9f-j9520/log"
+     }
+    ],
+    "verdicts": [
+     {
+      "suite": "cl/proof-edit",
+      "host": "uu",
+      "key": "cl/proof-edit",
+      "ok": true,
+      "message": "cl/proof-edit on uu: exit 0, 1 record(s)"
+     },
+     {
+      "suite": "cl/proof-edit",
+      "host": "uu",
+      "key": "cl/proof-edit/ok",
+      "ok": true,
+      "message": "cl/proof-edit/ok on uu: 1 passed"
+     }
+    ],
+    "missing": 0,
+    "deferred": 0,
+    "jobs": [
+     {
+      "id": "j9520",
+      "host": "uu",
+      "dir": "gated/jobs/0cfb9f-j9520",
+      "exit": 0,
+      "signal": null,
+      "timedOut": false,
+      "ms": 304,
+      "enforced": {
+       "files": 3,
+       "traced": true
+      },
+      "usage": {
+       "cpuMs": 600,
+       "peakRssKb": 0,
+       "peakProcs": 1,
+       "samples": [
+        [
+         1797411937683,
+         600,
+         0,
+         1
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "suite": "cl/proof-edit",
+    "arch": "arm64",
+    "hosts": [
+     "bling"
+    ],
+    "ok": true,
+    "records": [
+     {
+      "key": "cl/proof-edit/ok",
+      "runnerKey": "ok",
+      "suite": "cl/proof-edit",
+      "host": "bling",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "exit": 0,
+      "ms": 106,
+      "log": "bling:~/ctk-arm64/gated/jobs/0cfb9f-j9521/log"
+     }
+    ],
+    "verdicts": [
+     {
+      "suite": "cl/proof-edit",
+      "host": "bling",
+      "key": "cl/proof-edit",
+      "ok": true,
+      "message": "cl/proof-edit on bling: exit 0, 1 record(s)"
+     },
+     {
+      "suite": "cl/proof-edit",
+      "host": "bling",
+      "key": "cl/proof-edit/ok",
+      "ok": true,
+      "message": "cl/proof-edit/ok on bling: 1 passed"
+     }
+    ],
+    "missing": 0,
+    "deferred": 0,
+    "jobs": [
+     {
+      "id": "j9521",
+      "host": "bling",
+      "dir": "gated/jobs/0cfb9f-j9521",
+      "exit": 0,
+      "signal": null,
+      "timedOut": false,
+      "ms": 106,
+      "enforced": {
+       "files": 3,
+       "traced": true
+      }
+     }
+    ]
+   }
+  ],
+  "ledger": [
+   {
+    "family": "cl/proof-edit",
+    "variant": "",
+    "arch": "x64",
+    "item": "cl/proof-edit",
+    "strength": "required",
+    "outcome": "pass",
+    "via": "run",
+    "job": "j9520"
+   },
+   {
+    "family": "cl/proof-edit",
+    "variant": "",
+    "arch": "arm64",
+    "item": "cl/proof-edit",
+    "strength": "required",
+    "outcome": "pass",
+    "via": "run",
+    "job": "j9521"
+   }
+  ]
+ }
+]

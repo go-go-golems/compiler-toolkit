@@ -145,3 +145,113 @@ docmgr task check --ticket CTK-CL-RET7 --id 5y7u && docmgr doc relate --doc ttmp
 remarquee upload bundle /tmp/ctk-cl-ret7-evidence/ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/design-doc/01-preserving-the-identity-of-executable-ticket-inputs-in-gate.md --name "CTK-CL-RET7 Preserving the identity of compiler test inputs" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep RET7
 ```
+
+## Step 3 — Carry explicit membership through selection, input hashing and status
+
+After the design and its pre-implementation upload in `cedf545`, I changed Gate at the submitting client. The implementation, contract, local regression checks and measured before/after fixture are together in `e9d46aa`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Removed the inert-prefix exclusion from `treeIndex`. Resolve an ordered path reader once per family search. Use it for manifest assembly, copy and path matching.
+- Preserve otherwise inert changes for explicit matches without promoting a note to a workspace edit. Consult installed declarations before accepting neighbouring results in `status --head`. Include explicit paths in the existing broad exception for unenforced jobs.
+- Moved job input identity to `ctk-inputs/6`. Added real Git and toy CLI cases and updated the Gate manual, configuration reference and README.
+
+### Why
+
+A key cannot include what the Git index has already discarded. An explicit inclusion can also be removed or deleted. A key computed by the older code may omit the file in both states, so it cannot be trusted after the repair.
+
+### What worked
+
+The [controlled six-row edit matrix](../sources/02-fixed.txt) had zero disagreements after three before. Typechecking and the Gate unit plan passed on `eb4d47661b6bca30`. The checkpoint in a fresh worktree passed all 30 items on uu, request `r9514`, tree `8b2d0389d3e733a9`. Both runs reported 287 tests passed and five skipped. See the [focused log](../sources/02-relevant.txt).
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The worktree comparison needs an independent decision. It does not call the job fingerprinter. Changing the version would never have fixed that status display.
+
+### What was tricky to build
+
+The input reader must still accept ordinary non-inert files for unenforced jobs. The excluded paths under inert directories retain ordered declaration semantics.
+
+### What warrants a second pair of eyes
+
+Inspect deletions and the distinction between an edit that matches a single path rule and an edit that should select everything downstream of a workspace. Check the status approximation against a loaded ticket definition.
+
+### What should be done in the future
+
+Exercise two actual Gate workers without altering the service or flushing old results.
+
+### Code review instructions
+
+Compare `tools/gate/inputs.ts` with `cache.ts`, then read `select.ts`, `src/cli.ts` and the new tests. Open `00-probe.txt` next to `02-fixed.txt`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/50-proof.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/proof-identity,typecheck/tools/gate --suites cl/proof-identity,typecheck/tools/gate; npm run -s gate -- unlink 50-proof.local.ts
+npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites typecheck/tools/gate,test/tools/gate
+git worktree add -b ctk-cl/ret7-checkpoint /tmp/ctk-cl-ret7-checkpoint e9d46aa && cd /tmp/ctk-cl-ret7-checkpoint && npm ci --offline --no-fund --no-audit
+npm run -s gate -- plan checkpoint --base 8df03f6 && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 8df03f6 --no-supersede
+```
+
+## Step 4 — Verify two actual executions and one legitimate reuse on each host
+
+I repeated the experiment against the running service. The configuration and client stayed fixed while two same-size versions of the driver and an unrelated note changed the three submitted trees.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Recorded `r9511`, `r9519` and `r9522` in their original JSON, and collected the last output from each architecture.
+- Joined request ledger, runner identity and the observed token with `03-edits.py`. Recomputed the earlier study from saved tree projections after the change.
+- Verified the independent 155-item CL-017 rerun, `r9302`, and the CL-021 replacement study and 372-item checkpoint, `r9476`. The 20 reused CL-018 items had no differing ticket input.
+
+### Why
+
+Fresh execution after every change could conceal an overbroad invalidation. A note-only control distinguishes correct sharing from always rerunning a family.
+
+### What worked
+
+The x64 worker moved from `j9512` to `j9520` and the ARM worker from `j9513` to `j9521`. Both printed `other` after the change. Both new job IDs were reused after editing a note. The retrospective still detects 23 mismatches in `r8755` and three in `r9286`.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+An unchanged server can accept corrected job identifiers from an updated client. An older submitter can still create incomplete identifiers in its own key space.
+
+### What was tricky to build
+
+The note-only request also contains the previous two reports. Neither their contents nor the note is declared as a reader input.
+
+### What warrants a second pair of eyes
+
+Confirm the job directory as well as the token. A verdict only says a driver exited successfully.
+
+### What should be done in the future
+
+Publish the results and give compiler reviewers a procedure to audit other receipts when they have the underlying trees.
+
+### Code review instructions
+
+Reproduce from the repository root using `02-edit.sh`, then run `03-edits.py`. Compare the saved six-line join with the three request ledgers. This is a real remote experiment. The archived join itself needs no host.
+
+### Technical details
+
+```sh
+bash ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/scripts/02-edit.sh
+python3 ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/scripts/03-edits.py >ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/sources/03-edits.txt && cat ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/sources/03-edits.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/gate/51-lineage.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --also cl/proof-lineage --suites cl/proof-lineage; npm run -s gate -- unlink 51-lineage.local.ts
+docmgr task check --ticket CTK-CL-RET7 --id 1lg1,hfv8 && docmgr doctor --ticket CTK-CL-RET7 --stale-after 30
+```

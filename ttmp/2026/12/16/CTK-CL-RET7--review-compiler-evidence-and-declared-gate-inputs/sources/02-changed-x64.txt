@@ -1,0 +1,7 @@
+r9519 cl/proof-edit @x64 (job j9520 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j9520/log, its last 5 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/proof-edit: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-RET7--review-compiler-evidence-and-declared-gate-inputs/scripts/02-driver.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j9520/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27; whole; 2026-12-16T09:05:37.591Z
+    | #gate enforced: 3 of the tree's 9677 files (its declared inputs), traced
+    | OBSERVED other

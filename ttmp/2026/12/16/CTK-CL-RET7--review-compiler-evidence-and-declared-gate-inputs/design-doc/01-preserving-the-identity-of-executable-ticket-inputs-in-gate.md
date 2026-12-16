@@ -307,6 +307,30 @@ For the original evidence projection the request JSON was obtained from the exis
 
 The test set follows from the independent branches of the input decision. It is not a statistical sample of all possible path names. Test speed is diagnostic. The acceptance criteria are input selection, observed results and accurate accounting of evidence.
 
+## 6. Verified result and deployment advice
+
+Commit `e9d46aa` implements the design. Both the local and remote checks included the Gate type check. The remote [checkpoint](../sources/clret7-checkpoint.txt) passed all 30 items on uu. Its Node runner reported 287 passing tests and five skips. The host cannot run a second tracer inside this enforced job, and the temporary checkout does not supply every Git history fixture. The next experiment exercised the actual enforced copy on both target architectures.
+
+In the [controlled repository](../sources/02-fixed.txt), every row now has the same three vectors. Changing the included script or data file changes only the first family. Editing the second ticket's control selects only that control. Neither the excluded file nor the note affects either family. The README remains an ordinary non-ticket input. Previously three of these six rows disagreed. The production tests include deletions, broad inputs and the separate status decision.
+
+### Verify actual execution independently of a green check
+
+The [two-host study](../scripts/02-edit.sh) used one suite, one configuration (`645b7f6f871930d7`), three Git snapshots and the same two hosts throughout. The driver printed a literal. It used one valid value in the initial request and a different equal-length value after the edit. This makes a stale cache entry directly visible even if every job exits successfully.
+
+| Change | Request and tree | x64 | ARM64 | Printed value |
+| --- | --- | --- | --- | --- |
+| Original driver | r9511, bdab3c811714929a | Ran j9512 | Ran j9513 | first |
+| Driver changed | r9519, 1d00dbac4ac476b0 | Ran j9520 | Ran j9521 | other |
+| Unrelated note and reports | r9522, 90c9da91219c7826 | Reused j9520 | Reused j9521 | other |
+
+The [audit script](../scripts/03-edits.py) joins each architecture's ledger entry with the job directory and literal in the execution log. Compare its [six rows](../sources/03-edits.txt) with the [initial](../sources/02-first.json), [changed](../sources/02-changed.json) and [unchanged-input](../sources/02-repeat.json) requests. Re-run the audit with `python3 scripts/03-edits.py` from the ticket. It needs only the saved evidence. To repeat the experiment on new requests, use a separate worktree and run `bash "$t/scripts/02-edit.sh"` from the repository root with `t` as in section 5. The script writes its own driver and observations. A repeat with the same configuration may already have proof of both exact inputs. Inspect job identities and values before interpreting fresh-run expectations in the historical audit.
+
+### Use the corrected client for release evidence
+
+A rerun of the [lineage reconstruction](../sources/03-lineage.txt) after the repair reached the same historical conclusions. Retiring a key does not change an older ledger. Use CL-017 request `r9302` for the replay. All 155 items executed. Use the CL-021 diagnostic comparison rerun and checkpoint `r9476` which passed 372 items. For CL-018, no changed declared ticket input was found among the 20 prior jobs in `r8856`. This is limited to the examined snapshots and configuration.
+
+The submitting client constructs the fingerprint, so the two-host study required no service restart. Bring the client change into each worktree used for future submissions. Old clients continue to use their previous algorithm. Expect an initial miss for unchanged work under the new version. A repository administrator need not empty all existing results. Compare old proofs with their actual inputs when they matter to a release.
+
 ### Later
 
 - **Transitive imports of configuration helpers.** The client hashes linked configuration text and the resolved family definition. General dependency tracking for imported build-time modules needs a separate loader design.

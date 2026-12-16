@@ -417,3 +417,56 @@ bash ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object
 docmgr doctor --ticket CTK-CL-RET4 --stale-after 30
 remarquee upload bundle ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/design-doc/01-reviewing-object-layouts-and-library-boundaries-across-compiler-clients.md --name "CTK-CL-RET4 Runtime representation and dispatch review with results" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 ```
+
+## Step 8 — Publish the runtime review and advance the parent roadmap
+
+The final guide and qualification logs are in `05a018a`. The project report is on the remote go-go-parc main branch, commit `c11cd680ee9abb1c864da363ae726f42b9416049`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I wrote the 5,244-word technical article `Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET4 - Object Identity and Slot Assignment Across Lisp Callbacks.md`. I checked the local evidence paths and all four note links, committed only this article, pushed main and compared its remote commit with the local one. I updated the ticket and the roadmap to point to the experiments.
+
+### Why
+
+The reentrant write gives the reader an observable starting case. The lifetime calculation, method dependencies and cross-collector exercise can then be reconstructed from the code and the raw measurements. The next design can cite the article without repeating the original choices.
+
+### What worked
+
+All four vault references resolved to exactly one note. The nine code blocks were balanced. The remote head matched `c11cd68`. The unrelated untracked vault files were outside the commit.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+A single assignment can cross two independently invalidating operations, computing a value and checking a constraint. Both matter to native code motion. Registering a live handle protects the value during a call, while reacquiring its current destination protects the write.
+
+### What was tricky to build
+
+I separated the arithmetic for the first condition from the incremental 256-object batch, and labeled the factor convention for each timing table. Those distinctions change the interpretation of both reported costs.
+
+### What warrants a second pair of eyes
+
+The report describes the SBCL discrepancy as an empirical observation. The new behavior is covered by a CTK invariant. Neither the report nor the guide adds a new distinct name to the CL-015 ledger for a repeat execution.
+
+### What should be done in the future
+
+CL-016 will compare the representations of resumable execution with the VM before starting general native lowering.
+
+### Code review instructions
+
+Inspect `git show 05a018a` and the code at `0a88cf6`. In go-go-parc use `git show c11cd68`.
+
+### Technical details
+
+```sh
+test ! -e '../go-go-parc/Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET4 - Object Identity and Slot Assignment Across Lisp Callbacks.md' && test -z "$(git -C ../go-go-parc log --oneline origin/main..HEAD)" && mkdir -p '../go-go-parc/Projects/2026/12/15' && mv ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/article.md '../go-go-parc/Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET4 - Object Identity and Slot Assignment Across Lisp Callbacks.md' && git -C ../go-go-parc add -- 'Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET4 - Object Identity and Slot Assignment Across Lisp Callbacks.md' && git -C ../go-go-parc diff --cached --check -- 'Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET4 - Object Identity and Slot Assignment Across Lisp Callbacks.md' && git -C ../go-go-parc commit -m 'Explain Lisp slot identity, method selection under revision and cross-collector observations' -- 'Projects/2026/12/15/PROJECT REPORT - CTK-CL-RET4 - Object Identity and Slot Assignment Across Lisp Callbacks.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc rev-parse HEAD && git -C ../go-go-parc ls-remote origin refs/heads/main
+docmgr task check --ticket CTK-CL-RET4 --id wl3c
+docmgr ticket close --ticket CTK-CL-RET4 --operation-id ctk-cl-ret4-final --changelog-entry 'Verify graphs, slot identity and selection guards on both hosts and publish the review in go-go-parc c11cd68'
+docmgr doctor --ticket CTK-CL-RET4 --stale-after 30
+```

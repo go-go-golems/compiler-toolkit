@@ -1,0 +1,7 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 63-transcode.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-transcode.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+plan timing on tree bb3448019b78 against origin/main: a timed run through tools/uu/timed.sh on the reserved CPUs
+  changed: apps/common-lisp, apps/js, apps/scheme, packages/mid, packages/run, packages/toolkit; documents of apps/common-lisp, apps/scheme, packages/mid, packages/run, packages/toolkit; outside the workspaces README.md, apps/README.md
+  package-lock.json: apps/common-lisp
+  request 1: timing worktree: 1 demands, 1 items, about 0 core-minutes; expected about 2 min on idle hosts (configured times)
+    why: timing is a timed run (the timing family, g.timing)
+    required    bench/timed                             x64        1 item    2.0 min on 0  467fe9fff52daf20?

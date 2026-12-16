@@ -536,3 +536,58 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-arrays,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-arrays,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-arrays,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-arrays,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
 ```
+
+## Step 10 — Check specialized storage through every existing array consumer
+
+A new array specialization changed which vectors are SIMPLE-VECTORs. I ran the pre-existing array, heap, type, sequence and structure tests together and kept the measured failure in the ticket. The integration landed as `060355c` and the focused follow-up is `fc335e2`.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Added a heap test for direct mutation, filling and copying, plus an image test for a typed DEFSTRUCT and descriptor corruption cases for both file and image bytes.
+- Used the shared image format constant for current data. The previous image format remains explicit in the negative test.
+- Preserved general SIMPLE-VECTOR coverage with a type containing a negative integer. Checked separately that `(integer 1 4)` initializes within its declared range and can subsequently hold 9 in upgraded octet storage.
+
+### Why
+
+The smallest positive integer ranges now fit specialized octets. They no longer satisfy the simple-vector contract. Tests for the general case need an element type outside that representation.
+
+### What worked
+
+Gate `13-rechecked.txt` passed typechecking, 6 focused cases per checks mode and 80 regression cases per mode. `13-fixed-receive.txt` records an ARM64 artifact loaded on x64 in both execution engines. Gate r8303 passed the seven earlier Gray items on x64 and ARM64, including TGS and Flexi in both checks modes, before the octet change.
+
+### What didn't work
+
+The initial regression reported `Error: <string>:140: expected a simple vector` in `13-array-fail.txt`. The new heap test also emitted `Error: unknown heap handle` in `13-direct-fail.txt` because it allocated a second vector without rooting the first. Both failures were reproduced through `13-regress.txt`. An unrelated summary command used `grep -EN` and printed `grep: invalid option -- 'N'`. I used `rg -IN` for the summary.
+
+### What I learned
+
+A heap scope is necessary even for small test data. Verify mode may collect at any allocation, including constructing a deliberately invalid second argument.
+
+### What was tricky to build
+
+The image restoration test uses the implementation’s public accessor, a generated structure copy and the expected-type slot of a signaled condition. Tests covering only the bytes would have missed the type and method metadata.
+
+### What warrants a second pair of eyes
+
+Check the general-array fast return in Types.arrayElement. A known universal type can select T immediately and avoid allocating a compound specifier for a type it cannot fit.
+
+### What should be done in the future
+
+Check the two regenerated compiled-file producers against both target hosts and run the complete upstream sequence group.
+
+### Code review instructions
+
+Start at `apps/common-lisp/test/octet-arrays.test.ts`, then inspect `test/arrays.test.ts` and the `13-*.txt` diagnostics.
+
+### Technical details
+
+```sh
+npm run -s gate -- plan test --base 54feebc --suites cl/gray,cl/tgs,cl/flexi,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/gray,cl/tgs,cl/flexi,typecheck/apps/common-lisp
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-arrays,cl/octet-regression,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-arrays,cl/octet-regression,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
+npm run -s gate -- plan test --base 54feebc --suites cl/octet-arrays,cl/file-receive,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-arrays,cl/file-receive,typecheck/apps/common-lisp
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-regression,cl/octet-arrays,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-regression,cl/octet-arrays,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
+```

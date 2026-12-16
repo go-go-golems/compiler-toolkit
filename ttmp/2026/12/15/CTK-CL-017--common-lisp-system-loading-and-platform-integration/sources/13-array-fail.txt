@@ -1,0 +1,124 @@
+#gate node_modules ready
+#gate cl/octet-regression: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/array-integration.test.ts test/arrays.test.ts test/arrays-storage.test.ts test/heap.test.ts test/types.test.ts test/sequences.test.ts test/structures.test.ts test/object-types.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/array-integration.test.ts test/arrays.test.ts test/arrays-storage.test.ts test/heap.test.ts test/types.test.ts test/sequences.test.ts test/structures.test.ts test/object-types.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T04:46:38.985Z
+#gate enforced: 513 of the tree's 9008 files (its declared inputs), traced
+✔ ranked literals infer missing dimensions and preserve shared contents through reader, printer and file (22175.155287ms)
+✔ the reader bounds label-driven expansion before allocating rectangular storage (55.228133ms)
+✔ a zero-size array cannot expand a small descriptor past the Lisp string limit (11.564905ms)
+✔ element upgrading, wildcard rank and physical dimensions agree across predicates and constructors (9794.323709ms)
+✔ logical text reaches mutation, integer parsing, name lookup, formatting and condition reports (10497.295473ms)
+✔ logical equality and visible printing disregard inactive references but preserve content cycles (8245.160181ms)
+✔ bound callback captures survive collections without adding permanent host procedures (7032.716823ms)
+✔ the bit array operations cover all Boolean inputs and write full logical shapes (24182.728745ms)
+✔ the empty element type permits empty strings without introducing a readable NIL element (7718.584055ms)
+✔ direct storage checks the heap budget before filling and protects its pending repeated reference (14.940803ms)
+✔ simple vector storage stays direct while other shapes use traced descriptors (134.897495ms)
+✔ rank and total-size limits are independent even after a zero axis (136.342793ms)
+✔ inactive positions, chained displacements and owner cycles are traced exactly (37.431374ms)
+✔ views reject mismatched specialization and use physical capacity for displacement (147.887351ms)
+✔ row copies use matching direct leaf kinds and stay inside both payloads after relocation (1.246833ms)
+✔ coordinate retention agrees with the tuple model across seeded adjustments under stress (3131.292365ms)
+ℹ {"seed":330,"transitions":170,"writes":518,"reads":482}
+✔ chained displacement follows replacement storage, detachment and retargeting under collection (85.938151ms)
+✔ rank, axis, element, dimension and subscript contracts are checked separately (170.14814ms)
+✔ push-extend grows from zero, honors a requested extension and detaches displaced storage (202.232879ms)
+✔ compiled array constructors and SETF expressions preserve value identity and evaluate subscripts once (11432.099691ms)
+✖ specialized views distinguish active length from capacity and initialization from subsequent writes (460.839986ms)
+✔ detaching a ranked view uses both displacement offsets and keeps each row intersection (60.783473ms)
+✔ bulk retention preserves self references and releases dropped inactive elements (72.636695ms)
+✔ moving an overlapping range preserves identity, sharing and a cycle (85.753132ms)
+✔ temporary roots unwind on exceptions, while registered owners publish current values (0.979284ms)
+✔ weak reachability is decided only after all strong paths are traversed (0.544524ms)
+✔ growth under a word budget protects pending arguments and charges empty objects (0.505033ms)
+✔ string and bit-vector stores enforce their element types and scalar indices (17.560954ms)
+✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (1.231303ms)
+✔ a raw limb identical to a live handle neither marks it nor becomes a tagged field (15.565318ms)
+✔ ratios normalize and retain both bignums through collection and complex construction (13.141969ms)
+✔ complex promotion rounds exact components directly to the common float precision (45.481152ms)
+✔ all directed graphs on three vertices retain exactly the reachable vertices (2535.075514ms)
+✔ a deep list spanning the unsigned 16-bit domain is traced iteratively (3042.32767ms)
+✔ replacing a byte table with a list under three different collection schedules (553.205098ms)
+ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+✔ verification detects a stale external root and stress exposes an unprotected argument (1.336205ms)
+✔ a VM can prune external code only when the last closure releases its shared vector (0.856955ms)
+✔ a dense live set leaves allocation room after pressure with an explicit ceiling (0.631069ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (504.588161ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (158.304591ms)
+✔ class objects, type algebra, condition ancestry and nominal structures agree (15246.643312ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (799.810382ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (667.586895ms)
+✔ bounds refer to active length while ARRAY-DIMENSION and AREF retain physical extent (1926.26287ms)
+✔ overlapping displaced REPLACE and SUBSEQ writers snapshot only the selected range (7784.495698ms)
+✔ construction preserves specialization, shape and fixed lengths across result operators (287.59827ms)
+✔ mapping and quantification use shortest length, primary values and early exits (185.688807ms)
+✔ REDUCE preserves association, projection order, fresh accumulators and NIL seeds (6906.794794ms)
+✔ all item and predicate variants agree on directional filtering and preserve nonselected positions (289.482309ms)
+✔ SEARCH, MISMATCH and duplicate comparisons root projected keys across a second allocation (8906.248743ms)
+✔ destructive operators retain specialization and update only the selected active range (131.439642ms)
+✔ MERGE and bottom-up stable sorting retain ties and handle uneven tails, empty runs and active vectors (7616.175873ms)
+✔ sequence callbacks run inside the caller dynamic extent and unwind through nested Machine.call (7062.517204ms)
+✔ adjustment in a callback keeps displaced vector accesses on the current backing store (6713.197676ms)
+✔ a compiled unit relocates keyword arguments, callbacks, projections and SETF writers into a fresh world (4669.917656ms)
+✔ MERGE tries the first sequence key first and retains both fresh keys across a second predicate call (3835.773966ms)
+✔ a transfer during a callback publishes no new active length and leaves the machine usable (4685.901512ms)
+✔ nested callbacks preserve pairwise projections across further Lisp execution and collection (9196.127779ms)
+✔ ordinary readers, writers, type ancestry and shallow copies preserve the actual layout (2453.15ms)
+✔ keyword defaults capture definition scope and call-time specials under collection (10850.028247ms)
+✔ BOA defaults use the lexical definition, and bare AUX suppresses the slot initializer (223.380365ms)
+✔ typed representations retain inherited prefixes, markers and specialized storage (432.90171ms)
+✔ declaration options control prefixes, writers, copiers and constructors (245.662601ms)
+✔ reader invokes the standard constructor once, preserving labels and suppression (12257.571042ms)
+✔ EQUALP and hash lookup traverse matching nominal layouts with cycles and sharing (201.300539ms)
+✔ printer methods inherit, reset and reenter with the same stream graph (280.142669ms)
+✔ compile exposes type and private constructor, fresh load links public functions and cyclic literals (7207.070562ms)
+✔ relocation checks identity, parent layout and slot types before running a consumer (408.085646ms)
+✔ defining package controls generated names and independent worlds share no literal words (269.203233ms)
+✔ structure type specifiers and class lookup share a nominal identity (8446.147856ms)
+✔ a repeated label retains list syntax for generated bindings and shared operand tails (65.954251ms)
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (7535.880085ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (6432.407273ms)
+✔ SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints (1035.915432ms)
+✔ exact real bounds honor representable float neighbors and canonical rational complexes (77.256704ms)
+✔ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (4915.347946ms)
+✔ MAKE-CONDITION tests predicate constraints on the initialized record (3322.169294ms)
+✔ DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments (5559.115251ms)
+✔ STRING is a union when discriminating and creates CHARACTER storage when constructing (2405.583712ms)
+✔ TYPE-OF returns a recognizable type for every visible representation including rank and capacity (2430.869327ms)
+ℹ tests 80
+ℹ suites 0
+ℹ pass 79
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141894.877023
+
+✖ failing tests:
+
+test at test/arrays.test.ts:201:1
+✖ specialized views distinguish active length from capacity and initialization from subsequent writes (460.839986ms)
+  Error: <string>:140: expected a simple vector
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/machine.ts:709:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/machine.ts:632:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: expected a simple vector
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/conditions.ts:145:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/conditions.ts:196:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/conditions.ts:192:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/conditions.ts:84:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/machine.ts:701:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/machine.ts:632:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j4/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }

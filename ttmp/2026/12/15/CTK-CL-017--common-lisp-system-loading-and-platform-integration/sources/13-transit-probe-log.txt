@@ -1,0 +1,8 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/flexi-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-transcodes.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc probe
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c956a7-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:55:04.947Z
+#gate enforced: 521 of the tree's 9022 files (its declared inputs), traced
+{"mode":"probe","node":"v24.18.0","arch":"x64"}
+{"family":"kafka","from":"kafka_utf8_lf.txt","to":"kafka_latin1_cr.txt","copy":"copy-stream","input":":input","output":":output","represented":36}
+{"family":"kafka","from":"kafka_utf8_lf.txt","to":"kafka_latin1_cr.txt","copy":"copy-stream*","input":":io","output":":output","represented":36}

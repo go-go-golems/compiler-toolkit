@@ -24,13 +24,16 @@ function session(nativeCode, body) {
 
 const source = `(defun tick () (let ((box (load-time-value (list 40)))) (incf (car box))))
   (values (tick) (tick) -12345678901234567890123456789 7/9
-          (eq '#1=(x . #1#) (cdr '#1#)) (tagbody start (go end) end))`;
-const expected = ['41','42','-12345678901234567890123456789','7/9','T','NIL'];
+          (eq '#1=(x . #1#) (cdr '#1#)) (tagbody start (go end) end)
+          (let ((bytes '#.(make-array 3 :element-type '(unsigned-byte 8) :initial-contents '(0 128 255))))
+            (list (array-element-type bytes) (coerce bytes 'list))))`;
+const expected = ['41','42','-12345678901234567890123456789','7/9','T','NIL','((UNSIGNED-BYTE 8) (0 128 255))'];
 
 function emit() {
   // Minimal round trip of the log transport before exporting actual bytes.
   assert.deepEqual(Buffer.from(Buffer.from([0,255]).toString('base64'),'base64'), Buffer.from([0,255]));
   session(false, (s, run) => {
+    s.readEval();
     writeFileSync(cwd+'/ticks.lisp', source);
     run('(compile-file "/ticks.lisp")');
     const bytes = readFileSync(cwd+'/ticks.ctkfasl');
@@ -43,7 +46,7 @@ function emit() {
 }
 function receive() {
   const sender = process.arch === 'arm64' ? 'x64' : 'arm64';
-  const header = readFileSync(name('../sources/16-'+sender+'.txt'),'utf8');
+  const header = readFileSync(name('../sources/16-v2-'+sender+'.txt'),'utf8');
   const record = header.match(/FASL (x64|arm64) ([A-Za-z0-9+/=]+)/);
   assert(record && record[1] === sender);
   const bytes = Buffer.from(record[2],'base64');

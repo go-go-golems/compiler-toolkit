@@ -10,10 +10,10 @@ Intent: long-term
 Owners: []
 RelatedFiles: []
 ExternalSources: []
-Summary: ""
+Summary: Measure native service transfers and compile private arithmetic loops through Mid SSA.
 LastUpdated: 2026-12-16T03:25:29.472440826-05:00
-WhatFor: ""
-WhenToUse: ""
+WhatFor: Guard exact arithmetic and retain a correct ordinary fallback for general Common Lisp.
+WhenToUse: Review the proof of entry specialization or compare native compiler costs.
 ---
 
 # Implementation diary
@@ -87,4 +87,58 @@ npm ci --offline
 docmgr ticket create --ticket CTK-CL-022 --title "Compile guarded scalar control flow for native Common Lisp" --topics frontend,testing && docmgr doc add --ticket CTK-CL-022 --doc-type design-doc --title "Compiling complete arithmetic loops with guarded native regions" && docmgr doc add --ticket CTK-CL-022 --doc-type log --title "Implementation diary"
 docmgr task add --ticket CTK-CL-022 --text 'Inspect real loop expansions, service requests, native instruction maps and source checksums' && docmgr task add --ticket CTK-CL-022 --text 'Specify the supported control flow, guard placement, proof checks, measurements and handoff to the runtime' && docmgr task add --ticket CTK-CL-022 --text 'Implement guarded control flow using toolkit and Mid primitives with an inspectable selection policy' && docmgr task add --ticket CTK-CL-022 --text 'Exercise positive cases, invalid proofs, late guard failure and ordinary effects on both targets' && docmgr task add --ticket CTK-CL-022 --text 'Measure against the VM, current native and SBCL with isolated uu timing and publish the report'
 npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/50-scalar.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1d36da4 --no-supersede --also cl/scalar-probe --suites cl/scalar-probe; npm run -s gate -- unlink 50-scalar.local.ts
+```
+
+## Step 2 — Exercise nested SSA and choose a private execution domain
+
+The expansion census landed as `4a243f8`. I used a small generated function to check whether the existing Mid SSA builder can be confined to one region of a non-SSA dispatcher. A failed guard exits to an ordinary label and a successful exit supplies one value to the outer commit label. That is the construction the Lisp task requires.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Read MidControl, SsaBuilder and VariableSsa. Verified the internal edge registration and outer fallback with `01-ssa.mjs`. Repeated the experiment at the scale of a complete character-code scan. Documented the input domain, chooser timing, structural proof, two exits, rollback reasoning and test strategy. Linked the implementation sources, checked docmgr and uploaded the guide to reMarkable before touching the compiler.
+
+### Why
+
+A private SSA calculation is easier to abandon safely than a partially published activation. Existing stack shape facts establish packet depth but not packet width. Both properties must be known for a private local return.
+
+### What worked
+
+Tree `fd43a60874085aa6` returned 45 for ten terms and −1 after a deliberately late guard, with 0 on the empty input. Tree `0ac66eabd1b81345` verified the same construction over 1,114,112 terms and returned 620,622,217,216. A forced guard failure after 1,114,111 successful additions took the ordinary exit. The cloud list verified the uploaded guide.
+
+### What didn't work
+
+Exploration using `rg -n 'class VariableSsa|^  (read|write|seal|resolve)\\(' packages/toolkit/src/*ssa*.ts` and `rg 'function install|invoke\\(|export ' packages/run/src/*window*` encountered zsh's `no matches found` for the flat directory globs. Recursive search found `std/ssa.ts` and `native/window.ts`. The Gate experiments themselves both passed.
+
+### What I learned
+
+A private SSA builder can adopt the fallback block. An ordinary control object can emit the final publication jump. Neither requires changes to the toolkit.
+
+### What was tricky to build
+
+The synchronous leaf must not retain control indefinitely when an input has a backward jump but no progress. Use a finite count of backward transfers and take the ordinary path at exhaustion. The scale probe justifies the initial bound. The budget applies per attempt.
+
+### What warrants a second pair of eyes
+
+Keep every successful transfer inside the private graph until completion. The ordinary entry may not observe any tentative lexical or packet write.
+
+### What should be done in the future
+
+Implement analysis at the site stage, validate the summary at the lowering boundary and test actual guarded arithmetic in emitted code.
+
+### Code review instructions
+
+Read `scripts/01-ssa.mjs`, `sources/01-scale.txt` and sections 3 through 7 of the implementation guide.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/51-ssa.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1d36da4 --no-supersede --also cl/scalar-ssa --suites cl/scalar-ssa; npm run -s gate -- unlink 51-ssa.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/51-ssa.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1d36da4 --no-supersede --also cl/scalar-ssa --suites cl/scalar-ssa; npm run -s gate -- unlink 51-ssa.local.ts
+docmgr task check --ticket CTK-CL-022 --id pecs && docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/design-doc/01-compiling-complete-arithmetic-loops-with-guarded-native-regions.md --file-note "apps/common-lisp/src/world/bytecode.ts:Checked packet and scope control" --file-note "apps/common-lisp/src/world/native-flow.ts:Direct and nonlocal edges" --file-note "apps/common-lisp/src/world/native-sites.ts:Policy invocation and validation" --file-note "apps/common-lisp/src/world/native-mid.ts:Guarded word arithmetic and resumable dispatch" --file-note "apps/common-lisp/src/world/native-transfer.ts:Frame projection" --file-note "packages/mid/src/control.ts:Open labels and branch edges" --file-note "packages/mid/src/ssa.ts:Translation of lexical locations into SSA" --file-note "packages/toolkit/src/std/ssa.ts:Sealed SSA construction" && docmgr doctor --ticket CTK-CL-022
+remarquee upload bundle /tmp/ctk-cl-022-regions/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/design-doc/01-compiling-complete-arithmetic-loops-with-guarded-native-regions.md --name "CTK-CL-022 Compiling arithmetic loops as guarded native regions" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp | grep 022
 ```

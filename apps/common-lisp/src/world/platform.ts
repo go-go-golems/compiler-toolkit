@@ -2,6 +2,7 @@ import { Documented } from '@go-go-golems/compiler-toolkit';
 import { clocks, delay, machineType, softwareType } from '../host.ts';
 import { type Clock, installCalendar } from './calendar.ts';
 import { fault } from './faults.ts';
+import { HostCalls, type HostFunction } from './host-call.ts';
 import type { Word } from './heap.ts';
 import { checked, type Arity } from './primitives.ts';
 import { unpack } from './list.ts';
@@ -18,10 +19,11 @@ const defaults = {
 export type HostField = keyof typeof defaults;
 export type ModulePaths = (name: string) => string | readonly string[] | undefined;
 type Identity = Record<HostField, string | undefined>;
-type Settings = { identity: Identity; moduleLookup: boolean; dribble: boolean };
+type Settings = { identity: Identity; moduleLookup: boolean; dribble: boolean } & ReturnType<HostCalls['describe']>;
 
 /** Per-session capabilities. Only execution reads provider callbacks. */
 export class Platform extends Documented<Settings> {
+  declare private readonly calls: HostCalls;
   declare private readonly streams: Streams;
   declare private readonly world: World;
   private transcript?: { file: Word; release: () => void };
@@ -34,6 +36,7 @@ export class Platform extends Documented<Settings> {
   constructor(io: Streams) {
     super();
     const { world: w, machine: m } = io;
+    this.calls = new HostCalls(w, m);
     this.streams = io;
     this.world = w;
     this.machine = m;
@@ -98,17 +101,24 @@ export class Platform extends Documented<Settings> {
     finally { release(); }
   }
 
+  /** Run disposers deferred by heap collection. */
+  reap() { this.calls.reap(); }
+
   assertIdle() {
+    this.calls.assertIdle();
     if (this.transcript) throw Error('DRIBBLE transcript is open');
   }
 
-  close() { this.stopTranscript(); }
+  close() {
+    try { this.calls.close(); }
+    finally { this.stopTranscript(); }
+  }
 
   /** Install trusted synchronous host code in this machine's function namespace. */
-  install(symbol: Word, arity: Arity, procedure: (args: Word[]) => Word[]): this {
+  install(symbol: Word, arity: Arity, procedure: HostFunction): this {
     const w = this.world, fn = w.symbol(symbol);
     if (!w.symbol(fn.accessor ?? symbol).home) throw Error('host function needs an interned name');
-    this.machine.install(symbol, checked(fn.name, arity, procedure));
+    this.machine.install(symbol, checked(fn.name, arity, args => this.calls.invoke(args, procedure)));
     return this;
   }
 
@@ -118,5 +128,7 @@ export class Platform extends Documented<Settings> {
   identify(field: HostField, value?: string): this { this.identity[field] = value; return this; }
   modules(locate?: ModulePaths): this { this.locate = locate; return this; }
   protected settings() { return this.describe(); }
-  describe(): Settings { return { identity: { ...this.identity }, moduleLookup: !!this.locate, dribble: !!this.transcript }; }
+  describe(): Settings {
+    return { identity: { ...this.identity }, moduleLookup: !!this.locate, dribble: !!this.transcript, ...this.calls.describe() };
+  }
 }

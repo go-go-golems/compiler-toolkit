@@ -28,6 +28,13 @@ class Crossing {
   constructor(transfer: Transfer) { this.transfer = transfer; }
 }
 
+/** Explicit roots needed between a host callback catching a transfer and
+ * the enclosing primitive handing it back to the ordinary unwinder. */
+export function transferRoots(cause: unknown): Word[] {
+  if (cause instanceof Crossing && 'packet' in cause.transfer) return cause.transfer.packet;
+  return cause instanceof LispFault ? Object.values(cause.fields) : [];
+}
+
 type Control = {
   depth: number;
   locals: number;

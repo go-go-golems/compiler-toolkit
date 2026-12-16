@@ -1,4 +1,5 @@
 // Does a Mid leaf need the shared guest runtime? Can Node release its code after one call?
+import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -30,6 +31,8 @@ try {
   cc('-Wl,-z,defs', '-Wl,-z,noexecstack', '-nostdlib', resolve(dir, 'kernel.s'), '-o', image);
   cc('-I', include, '-I', NATIVE_SRC, '-DIMAGE="' + image + '"',
     fileURLToPath(new URL('./10-image.c', import.meta.url)), '-ldl', '-o', addon);
-  createRequire(import.meta.url)(addon)();
+  const probe = createRequire(import.meta.url)(addon);
+  probe(new BigInt64Array(1));
+  assert.throws(() => probe(new BigInt64Array(new SharedArrayBuffer(8))), /shared view/);
   console.log('window image loaded, called and unmapped on', process.arch);
 } finally { rmSync(dir, { recursive: true, force: true }); }

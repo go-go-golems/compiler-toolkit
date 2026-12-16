@@ -10,6 +10,13 @@
 #include <stdint.h>
 
 #define CTKW_ABI_VERSION 4
+#define CTKW_PAGE 65536ull
+
+/* Byte offsets in the context header, shared with packages/backend/src/abi.ts. */
+#define CTX_MEMBASE 0
+#define CTX_MEMSIZE 8
+#define CTX_MEMORY 16
+#define CTX_INSTANCE 24
 
 enum { CTKW_FUNC = 0, CTKW_TABLE = 1, CTKW_MEMORY = 2, CTKW_GLOBAL = 3, CTKW_TAG = 4 };
 enum {

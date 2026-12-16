@@ -89,3 +89,65 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-c
 npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites cl/window-image-probe
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0c908f6 --no-supersede --suites cl/window-image-probe
 ```
+
+## Step 2 — Link and call a verified scratch prefix
+
+The first full Run path compiles a private copy, proves that each load and store fits a per-function word count, and calls the resulting code in Node. The Lisp compiler supplies only Mid and a width vector. The caller keeps its own array and can reuse it as soon as the operation returns.
+
+### Prompt Context
+
+**User prompt (verbatim)** See Step 1.
+
+**Assistant interpretation** Keep the pointer lifetime and ELF ownership in Run. Leave all decisions about the meaning of the words to the frontend.
+
+**Inferred user intent** The same primitive should serve an arithmetic driver and the new compiler.
+
+**Commit (code)** `7947d58` — isolate the lifetime experiment. The following entry records the implementation commit.
+
+### What I did
+
+- Extended the probe to check `napi_wrap`, type tags and non-shared backing buffers. A private tagged holder round-tripped, and `napi_is_arraybuffer` distinguished ordinary and shared buffers. Local Gate on `27a2203b4512c0cc` passed.
+- Kept the existing path to `compileMid`. Extracted `assembleSo` from `compileToSo` so the ordinary host and the restricted loader share assembly and system compiler invocation. The restricted link resolves every symbol in the leaf image.
+- Applied the operation and module checks before lowering, then on the private Mid left by native preparation. Kept backend verification enabled. Disabled vectorization to keep the memory proof scalar. Reused Mid's integer opcode lists and trapping set, including the separate high-multiply and overflow sets.
+- Moved C context offsets and the memory page size to `runtime.h`. Built the loader once per Node environment using `ccTo`. Every image gets a private directory and a distinct basename. The image is opened locally and its file is removed while the loader still owns its mapping.
+- Tested two exports in reverse definition order. The dispatcher branches on the high bits, switches on the low bits and writes the signed high or low product through a nonzero base and offset.
+
+### Why
+
+A synchronous call can use a typed array directly if the entry cannot trap, call out or reach outside the proved range. The public operation never accepts an arbitrary library path. A trusted frontend still owns progress and stack use. No separate protocol, guest instantiation or additional runtime dependency is needed.
+
+### What worked
+
+The first Run check on `b68290cde657833a` passed locally. The same suites in `r7677` passed all 19 items on `30f73c464b5d88b2` including 13 Run tests per checks mode on each host, type checking and the updated probe. Both targets handled all switch cases, out-of-range selectors, a negative input, the high product and the short-view rejection.
+
+### What didn't work
+
+No failed implementation request in this step.
+
+### What I learned
+
+The x64 jump table expression emitted as an absolute address enters the relocation-aware read-only segment. In `packages/backend/src/x64/module.ts`, the emitter's `rodata` field refers to the `relro` list. Neither local job emitted a relocation warning.
+
+### What was tricky to build
+
+Function indices determine both the native entries and the required lengths. The order of the exported names cannot establish either. A count vector copied once into the handle also prevents subsequent mutations by the caller from weakening the bound. The byte offset of the view is already included in the pointer returned by Node-API.
+
+### What warrants a second pair of eyes
+
+Check the interval in `window.c` between writing the base and clearing the header. It must remain free of callbacks, allocations and runtime imports. Check that changing a Mid plan cannot sneak a dynamic operation into the final code.
+
+### What should be done in the future
+
+Exercise malformed plans, detached and shared views, repeated releases and simultaneous images. Plant a fault in the new checks to verify that the negative cases fail for the expected reason.
+
+### Code review instructions
+
+Begin with `packages/run/test/window.test.ts`, then read `window.ts`, `window-image.ts`, `window.c` and the shared ABI definitions in `runtime.h`.
+
+### Technical details
+
+```sh
+npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites cl/window-image-probe
+npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe
+```

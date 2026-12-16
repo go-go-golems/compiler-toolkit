@@ -160,3 +160,70 @@ test('DRIBBLE follows terminal activity, skips lookahead and replay, and commits
   assert.equal(text('one.log'), '水AB(+ 2\n 3)\n5\n');
   assert.equal(s.platform().describe().dribble, false);
 });
+
+test('APROPOS searches accessible identities and writes binding information to dynamic standard output', () => {
+  const s = new Session(stress());
+  try {
+    const show = printer(s.world);
+    const run = (source: string) => s.evaluate(source).map(x => show.print(x));
+    run('(defun probe-target () 42) (defvar probe-target :value)');
+    const result = run(`(let* ((src (make-package "SEARCH-SRC" :use nil))
+                              (alt (make-package "SEARCH-ALT" :use nil))
+                              (x (intern "Probe-Target" src)))
+                         (export x src) (use-package src alt)
+                         (values (length (apropos-list "prObE-tArGet"))
+                                 (count x (apropos-list "probe-target"))
+                                 (eq x (car (apropos-list :probe-target alt)))
+                                 (equal (apropos-list "probe-target" :cl-user) '(probe-target))))`);
+    // CL-USER, SEARCH-SRC and the keyword that the reader interned above.
+    assert.deepEqual(result, ['3', '1', 'T', 'T']);
+    assert.deepEqual(run('(with-output-to-string (*standard-output*) (apropos "target" :cl-user))')
+      .map(x => x.includes('PROBE-TARGET [function] [variable]')), [true]);
+    assert.deepEqual(run('(apropos "probe-target" :cl-user)'), []);
+    assert.deepEqual(run('(handler-case (apropos-list "abc" :unknown-package) (package-error () :missing))'), [':MISSING']);
+    s.world.heap.verify();
+  } finally { s.close(); }
+});
+
+test('ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations', () => {
+  const s = new Session(stress());
+  try {
+    const text = (source: string) => s.world.heap.text(s.evaluate('(with-output-to-string (*standard-output*) ' + source + ')')[0]);
+    const minimal = text('(room nil)'), normal = text('(room)'), verbose = text('(room t)');
+    assert.match(minimal, /Heap: \d+ \/ \d+ words/);
+    assert.doesNotMatch(minimal, /GC:/);
+    assert.match(normal, /GC: \d+ collections/);
+    assert.doesNotMatch(normal, /Code:/);
+    assert.match(verbose, /Code: \d+ programs/);
+    s.evaluate('(defun show-code (x) (+ 7 x))', 'origin.lisp');
+    const code = text("(disassemble 'show-code)");
+    assert.match(code, /Verified bytecode SHOW-CODE/);
+    assert.match(code, /literal index=\d+ 7/);
+    assert.match(code, /origin.lisp:\d+-\d+/);
+    assert.match(code, /call count=2/);
+    assert.match(text("(disassemble '(lambda (y) (if y 1 2)))"), /branch pc=\d+/);
+    assert.match(text("(disassemble (let ((x 8)) (lambda () x)))"), /captures \[\d+=X\]/);
+    assert.match(text("(disassemble '(setf car))"), /Host function .*CAR/);
+    assert.match(text("(disassemble #'list)"), /Host function LIST/);
+    s.world.heap.verify();
+  } finally { s.close(); }
+});
+
+test('INSPECT navigates and updates a live object through the query stream and regular SETF functions', () => {
+  const s = new Session(stress());
+  try {
+    const [result, screen] = s.evaluate(`
+      (defclass inspect-item () ((data :initform (vector (list 8 9)))))
+      (let ((obj (make-instance 'inspect-item)) (out (make-string-output-stream)))
+        (with-input-from-string (in "? (:slot data) 0 :cdr (:set :car 42) :car :up :up :up (:set 0 (:ok)) :quit")
+          (let ((*query-io* (make-two-way-stream in out))) (inspect obj)))
+        (values (slot-value obj 'data) (get-output-stream-string out)))`);
+    assert.equal(printer(s.world).print(result), '#((:OK))');
+    const log = s.world.heap.text(screen);
+    assert.match(log, /Inspect fields with/);
+    assert.match(log, /inspect> /);
+    assert.match(log, /42  \[/);
+    s.evaluate('(let ((x (list 1))) (setf (cdr x) x) (inspect x))'); // EOF, cyclic object
+    s.world.heap.verify();
+  } finally { s.close(); }
+});

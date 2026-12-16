@@ -159,17 +159,20 @@ export class Machine {
     return (value: Word) => heap.allocate('closure', [code, value]);
   }
 
-  private functionCode(fn: Word) {
+  /** Borrow a verified function and its shared literal pool while fn is rooted. */
+  functionCode(fn: Word) {
     const { heap } = this.world;
     if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
     const id = Number(heap.integerValue(heap.get(fn, 0)));
-    if (id >= 0) return this.programs.get(heap.get(fn, 1))?.program.functions[id];
+    if (id < 0) return;
+    const { program } = this.programs.get(heap.get(fn, 1))!;
+    return { code: program.functions[id], program };
   }
 
   /** Retain descriptive information, without keeping a second copy of the
    * source form or the lexical environment. Captures reside in the closure. */
   functionInfo(fn: Word) {
-    const code = this.functionCode(fn);
+    const code = this.functionCode(fn)?.code;
     if (code) return { name: code.name, closes: code.captures.length !== 0 };
     for (const [name, original] of this.installed) if (original === fn) return { name, closes: false };
     return { name: undefined, closes: true };
@@ -181,7 +184,7 @@ export class Machine {
   documentation(fn: Word, value?: string | null) {
     if (value !== undefined) this.docs.set(fn, value);
     if (this.docs.has(fn)) return this.docs.get(fn);
-    if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.doc;
+    if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.code.doc;
   }
 
   private release(key: Word, { executable }: Unit) {

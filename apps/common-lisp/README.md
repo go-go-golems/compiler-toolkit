@@ -282,6 +282,25 @@ session.platform()
 session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
 ```
 
+### Interactive inspection
+
+- `(apropos-list "read" :cl-user)` searches accessible symbols by the same
+  case rules as CTK strings. Omitting the package or passing NIL searches all
+  packages, preserving distinct namesakes and deduplicating inherited identities.
+  APROPOS writes matches and binding kinds to dynamic standard output.
+- `(room nil)` displays occupied and available heap capacity. ROOM adds
+  collection statistics. `(room t)` includes package and code counts.
+- `(disassemble 'f)` prints verified instruction offsets, operands, literals
+  and source spans. It accepts a function, symbol, SETF name or lambda expression.
+  A lambda expression is compiled anonymously. A host function is identified
+  by its registered name when available. The listing shows the common bytecode
+  representation, including for code that has a native executable.
+- `(inspect object)` runs a command loop on `*query-io*`. Enter `:car`,
+  `:cdr`, `:value`, `:function`, a row-major array index or `(:slot name)` to
+  descend. Enter `:up` to return to the parent. `(:set field datum)` uses
+  the ordinary SETF function. Enter `?` for help or `:quit` to leave. The
+  command reader disables `*read-eval*` and values are literal data.
+
 ### Terminal recording
 
 `(dribble "session.log")` opens a transcript through the session's filesystem

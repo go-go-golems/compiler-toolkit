@@ -289,3 +289,54 @@ Read the DRIBBLE test with world/streams.ts, world/repl.ts and world/platform.ts
 ```sh
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 6 — Complete inspection and package search through live object protocols
+
+Commit `cb79800a551f13bb3e84cb67105446151c9469dd` handled DRIBBLE. This step completes the remaining five environment operations, making 23 substantive bindings in the platform branch. File loading and compilation have their own owner.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added APROPOS-LIST and APROPOS to package operations using the existing spelling, package resolution, inherited symbols, case rules and binding cells. Added ROOM, DISASSEMBLE and INSPECT beside DESCRIBE. The command loop navigates and edits CLOS slots, conses, arrays and symbol bindings through established Lisp functions. Machine.functionCode borrows the verified program and function while the closure is live.
+
+### Why
+
+The existing Lisp object system already owns slot access, SETF and acceptable value types. A private editor would diverge from those rules. Sharing the bytecode pool gives disassembly literal values and instruction spans from the actual loaded code.
+
+### What worked
+
+[Gate 242b75cbe28a466b](../sources/34-verified.txt) passed type checking and [eight tests in both checks modes](../sources/34-verified-results.txt), including a CLOS instance containing a vector of lists. The query stream navigated to the second cons, changed its car to 42, read it back, navigated up the path and replaced the vector element. Durations were 7.13 s and 7.23 s. Submitted remote r8215 for both CPU architectures and the SBCL comparison.
+
+### What didn't work
+
+The first focused Gate command failed in the APROPOS fixture. [The assertion](../sources/34-inspection-results.txt) reported `actual: [ '3', 'T', 'T' ], expected: [ '2', 'T', 'T' ]`. The reader had already interned :PROBE-TARGET in KEYWORD. I counted all three matching identities and explicitly checked that the inherited identity occurs once. Normalized trailing spaces in the saved assertion. `rg -n 'define\(.READ.|READ-EVAL|function read' apps/common-lisp/src/world/reading.ts |head -18` reported `rg: apps/common-lisp/src/world/reading.ts: IO error for operation on apps/common-lisp/src/world/reading.ts: No such file or directory (os error 2)`. The file is read.ts.
+
+### What I learned
+
+[APROPOS](https://www.lispworks.com/documentation/HyperSpec/Body/f_apropo.htm) returns zero values. [DISASSEMBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_disass.htm) compiles a lambda expression without installing a definition. [ROOM](https://www.lispworks.com/documentation/HyperSpec/Body/f_room.htm) has three detail levels. [INSPECT](https://www.lispworks.com/documentation/HyperSpec/Body/f_inspec.htm) permits an implementation-specific interactive protocol.
+
+### What was tricky to build
+
+A command can allocate, transfer control, mutate the object under inspection or reach an earlier object via a cycle. A traced path keeps ancestors live. Each command is rooted only while processed and the path is released on every exit.
+
+### What warrants a second pair of eyes
+
+DISASSEMBLE reports the common verified code even when an executable is attached to it. Host functions display their identity. The query reader binds *READ-EVAL* to NIL and reads replacement data literally.
+
+### What should be done in the future
+
+Probe the Node-API and SQLite behavior before relying on those features for foreign calls.
+
+### Code review instructions
+
+Read world/inspection.ts together with world/output.ts and the three focused tests. Compare scope handling in world/packages.ts with the adjacent package iterators.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/platform,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```

@@ -1,17 +1,25 @@
 ---
 Title: Compile guarded scalar control flow for native Common Lisp
 Ticket: CTK-CL-022
-Status: active
+Status: complete
 Topics:
     - frontend
     - testing
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/native-arithmetic.ts
+      Note: Checked arithmetic for speculative value computation
+    - Path: repo://apps/common-lisp/src/world/native-loop.ts
+      Note: Static proof and Mid emission for fixed shape control flow
+    - Path: repo://apps/common-lisp/src/world/native.ts
+      Note: Selection and observer timing
+    - Path: repo://apps/common-lisp/test/native-loop.test.ts
+      Note: Execution guards, replay, packets and restored session tests
 ExternalSources: []
 Summary: Measure native service transfers and compile private arithmetic loops through Mid SSA.
-LastUpdated: 2026-12-16T03:25:28.008687761-05:00
+LastUpdated: 2026-12-16T05:35:46.730211676-05:00
 WhatFor: Guard exact arithmetic and retain a correct ordinary fallback for general Common Lisp.
 WhenToUse: Review the proof of entry specialization or compare native compiler costs.
 ---

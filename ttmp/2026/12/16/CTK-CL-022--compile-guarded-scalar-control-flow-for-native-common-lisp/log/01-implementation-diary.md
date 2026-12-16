@@ -323,3 +323,57 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-contr
 set -o pipefail;for profile in x64 arm64 sbcl;do case "$profile" in sbcl) job=cl/loop-edges-sbcl@x64;; *) job=cl/loop-edges@$profile;;esac;ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10172 "$job" --tail 18 |sed -E 's/[[:blank:]]+$//' >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-"$profile".txt || exit 1;done
 python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/05-audit.py >ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-audit.txt && cat ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-audit.txt
 ```
+
+## Step 6 — Publish the measured scope of the optimization
+
+Commit `c438aa2` preserves the two measurements and the signed edge campaign. I published the [project chapter](https://github.com/go-go-golems/go-go-parc/blob/main/Projects/2026/12/16/PROJECT%20REPORT%20-%20CTK-CL-022%20-%20Compiling%20Common%20Lisp%20loops%20as%20guarded%20native%20control%20flow.md) and checked the remote branch at `2bcb116faaa4a48fbed4070b3a29e553e0d015c7`. The updated implementation, edge coverage and timing PDF appears in the Common Lisp collection on reMarkable.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I gave the reader a complete call example, traced packet shapes through the graph, derived the signed arithmetic checks and compared two spellings of the same computation in the same file. I reduced the independent edge logs again with the instructions in the article.
+
+### Why
+
+Reporting both compile and execution work explains why choosing this pass for a short application is a separate question from recognizing an eligible loop.
+
+### What worked
+
+The two offline reductions reproduce the archived evidence. The paired crossing counts for the inline norm at width 256 against ordinary execution run from 29 to 85. Against the VM they run from 277 to 309.
+
+### What didn't work
+
+The inspection `head -40 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-*.mjs` produced `zsh:1: no matches found: ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-*.mjs`. The rotation is Python. It uses the earlier CL-016 worker.
+
+### What I learned
+
+The alternative which only specializes arithmetic in a helper performs 256 successful computations for the helper and still needs 2,054 native entries into generated code. This is a worthwhile next experiment.
+
+### What was tricky to build
+
+The median for the paired combined-to-SBCL time ratio is 1.022 on the nested sum and 1,475 for the helper variant. Explaining both requires identifying the protocol for every call, including host-side integer extraction.
+
+### What warrants a second pair of eyes
+
+Check the live definition and primitive dependencies before trying to include a call in this optimization. A direct source substitution would break redefinition and tracing.
+
+### What should be done in the future
+
+Recheck the results in CTK-CL-023 alongside current storage, compiler, printer and entry behavior.
+
+### Code review instructions
+
+Start with `test/native-loop.test.ts`, then read the selection and publication points in `native-loop.ts` with the paired records in `sources/04-repeat.tsv`.
+
+### Technical details
+
+```sh
+remarquee upload bundle /tmp/ctk-cl-022-regions/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/design-doc/01-compiling-complete-arithmetic-loops-with-guarded-native-regions.md --name "CTK-CL-022 Guarded native loops - implementation, signed boundary checks and timing results" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp
+python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/05-audit.py | diff -u ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/05-audit.txt -
+test ! -e '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && test -z "$(git -C ../go-go-parc log --oneline origin/main..HEAD)" && mkdir -p '../go-go-parc/Projects/2026/12/16' && mv ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/article.md '../go-go-parc/Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc add -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc diff --cached --check -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc commit -m 'Explain guarded Common Lisp loops, arithmetic proofs, execution costs and the remaining helper call problem' -- 'Projects/2026/12/16/PROJECT REPORT - CTK-CL-022 - Compiling Common Lisp loops as guarded native control flow.md' && git -C ../go-go-parc push origin main && git -C ../go-go-parc rev-parse HEAD && git -C ../go-go-parc ls-remote origin refs/heads/main
+docmgr task check --ticket CTK-CL-022 --id 6qji && docmgr doc relate --ticket CTK-CL-022 --file-note "apps/common-lisp/src/world/native-loop.ts:Static proof and Mid emission for fixed shape control flow" --file-note "apps/common-lisp/src/world/native-arithmetic.ts:Checked arithmetic for speculative value computation" --file-note "apps/common-lisp/src/world/native.ts:Selection and observer timing" --file-note "apps/common-lisp/test/native-loop.test.ts:Execution guards, replay, packets and restored session tests" && docmgr ticket close --ticket CTK-CL-022 --changelog-entry "Implementation 462e514, measurement 8599848 and independent verification c438aa2. Verified r9700, r9706, r9848 and r10172 and measured r9877 and r9883. Guide and vault report 2bcb116 delivered. The helper call remains a measured limitation." && docmgr doctor --ticket CTK-CL-022 --stale-after 30
+```

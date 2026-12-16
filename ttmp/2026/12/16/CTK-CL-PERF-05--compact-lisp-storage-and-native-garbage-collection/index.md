@@ -1,7 +1,7 @@
 ---
 Title: Compact Lisp storage and native garbage collection
 Ticket: CTK-CL-PERF-05
-Status: active
+Status: complete
 Topics:
     - backend
     - frontend
@@ -19,7 +19,7 @@ RelatedFiles:
       Note: Project roadmap
 ExternalSources: []
 Summary: Control live storage and resident cost with compact metadata, bounded allocation and an exact collector.
-LastUpdated: 2026-12-16T10:25:08.178808813-05:00
+LastUpdated: 2026-12-16T12:44:25.644883969-05:00
 WhatFor: Compact Lisp storage and native garbage collection
 WhenToUse: Use with the frame maps from PERF-04 or to start the independent retention census.
 ---
@@ -49,3 +49,9 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-05--compact-lisp-sto
 ## Reader copy
 
 `CTK-CL-PERF-05 Heap layout and collection.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
+
+## Project report
+
+[Stable identities and compact storage in the Common Lisp heap](reference/02-stable-identities-and-compact-storage-in-the-common-lisp-heap.md) is available in full in go-go-parc at `f9d0d23` under `Projects/2026/12/16/PROJECT REPORT - CTK-CL-PERF-05 - Stable identities and compact storage in the Common Lisp heap.md`.
+
+Compact storage reduced host metadata and the cost of large repeated peaks. The scanner remains opt-in. The generated constructor is a measured experiment, outside ordinary Lisp lowering.

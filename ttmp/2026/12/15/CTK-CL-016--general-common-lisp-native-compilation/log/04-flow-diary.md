@@ -160,3 +160,87 @@ Start at `walkBytecode` in `bytecode.ts`. Compare `transfers`, `storage` and `an
 ### Technical details
 
 The solver bound is the number of verified PCs plus the number of edges times the number of binding identities in the program. After the initial visit each additional enqueue requires a newly observed binding at one successor. The lattice only grows. This avoids capping a legitimate large program at the solver's default visit count. Before publishing roots in active-slot order the analysis checks that every live identity has active storage.
+
+## Step 3 — Verify malformed maps and remove the nonlocal edges experimentally
+
+The full flow matrix passed. I then removed transfer edges from the solver's input while leaving successor reports intact. Three tests failed, including the one where the only remaining reference to a cons is in the cleanup. Restoring the edges gave a passing remote result on both hosts.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Validate lexical identities, activation layout and all transfer paths where the language-specific analysis matters.
+
+**Inferred user intent** Corrupting a map should disprove the verifier's acceptance independently of any generated machine code.
+
+**Commit** `1faed85` — Exercise native slot lifetime, transfer targets and corrupted flow maps.
+
+### What I did
+
+- Added shadowing with mixed special groups, PROGV and MULTIPLE-VALUE-BIND, direct versus indirect assignment, recursive LABELS and transitive capture. Control cases include GO, local and captured exits, nested cleanup, replacement of a pending transfer, a discard target and conditional initialization.
+- Changed active, live, normal, nonlocal, depth, effect, PC, resume, membership and identity facts independently and checked rejection. A separate test alters an operand to read an out-of-scope binding and another damages an unreachable literal.
+- Compared the full solver to one deliberate fault in the graph view. Restored `return [...point.normal, ...point.nonlocal]` and confirmed with `git diff --exit-code apps/common-lisp/src/world/native-flow.ts`.
+
+### Why
+
+Comparing a candidate with a freshly derived map detects a corrupted candidate. It cannot by itself demonstrate that the derivation includes a critical edge. Source-level assertions on known lexical demand give independent expectations.
+
+### What worked
+
+The same local command as Step 2 passed [12 tests in each checks mode](../sources/22-flow-matrix.txt) on x64 tree `912f8a3b7575ffa6`. After the deliberate fault and restoration I ran:
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base a267fee --no-supersede --suites cl/native-application,typecheck/apps/common-lisp
+```
+
+[Gate r7683](../sources/24-flow-remote.txt) passed all three items on `2536b5831aec1e91`. The Common Lisp typecheck ran on uu. Both uu and bling passed 12 tests per mode, consisting of the ABI test and the 11 flow cases. The reported job `j7685` on uu recorded 76.706 ms and 61.860 ms as the sums of the individual flow-case times with checks off and on. Whole native suite time including the other test and process startup was 1087.856 ms and 1019.706 ms respectively. These are Gate load observations. Compiler benchmarks require reserved CPUs. Gate reported server revision `b24aba9e4bbc` versus local tools revision `f00d4eacdefd`.
+
+### What didn't work
+
+With the intentional replacement `return [...point.normal]`, [the reduced test request](../sources/23-flow-fault.txt) failed on x64 tree `2d0bba4a529c712e`.
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a267fee --no-supersede --suites cl/native-application
+```
+
+The checks-off process had nine passes and three failures. The command stops before checks-on after the first failure. These excerpts are from local job `3ba06e-j2`.
+
+```text
+test at apps/common-lisp/test/native-flow.test.ts:57:1
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    actual: [],
+    expected: [ 0 ],
+
+test at apps/common-lisp/test/native-flow.test.ts:145:1
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    actual: [ 2 ],
+    expected: [ 0, 1, 2 ],
+
+test at apps/common-lisp/test/native-flow.test.ts:220:1
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+    expected: /live map/,
+```
+
+### What I learned
+
+The damaged solver still used the tagbody key at GO. It lost the value read on the next iteration and the block key needed for eventual exit. The checker also accepted a map missing the only cleanup use because it shared that damaged derivation.
+
+### What was tricky to build
+
+An active slot can be visible under a shadowing binding. The two IDs share their printed symbol and must retain their restoration order. Recursive cell binding preserves its original position. A per-name set or an extra append would both change the active list.
+
+### What warrants a second pair of eyes
+
+`verifyNativeFlow` deliberately uses the same derivation as the producer. Keep semantic checks that compare actual executions and known lexical sets independent of that derivation. Transfers to a captured destination in another frame must be represented at the suspended caller.
+
+### What should be done in the future
+
+Cross-check every observed machine operation with its static facts in both tiers. The coordinator integrated the work at `41024a4` including driver commit `9cf039d`. The coordinator handles the integrated checkpoint.
+
+### Code review instructions
+
+See [the mutation matrix](../../../../../../apps/common-lisp/test/native-flow.test.ts) and the three Gate results linked above. The `58-native.ts` suite grew after this work. Use the `1faed85` version to reproduce these exact cases.
+
+### Technical details
+
+To obtain the per-case test times I used `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7683 cl/native-application@x64 --tail 65`. Neither timing a full application on the laptop nor invoking a direct test runner was necessary.

@@ -270,3 +270,22 @@ test('a stale read after scope exit and a bad unreachable immediate fail at thei
   literal.index = unreachable.program.literals.length;
   assert.throws(() => nativeFlow(unreachable.program), /invalid literal/);
 });
+
+test('an abandoned key in cleanup can signal before unwinding and a handler can select a different target', () => {
+  for (const [body, transfer] of [
+    ['(block inner (unwind-protect (return-from outer 1) (return-from inner 2)))', 'return'],
+    ['(tagbody (unwind-protect (return-from outer 1) (go next)) next)', 'go'],
+  ] as const) {
+    const flow = compile(`(let ((saved (cons 1 2)))
+      (catch :recover (block outer ${body}) (setq saved nil))
+      saved)`);
+    const { find, at } = inspect(flow);
+    const saved = find('bind').op.ids[0], recovery = find('catch').op.pc;
+    const replacement = find(transfer, find('return').pc + 1);
+    assert(replacement.nonlocal.includes(recovery));
+    // Ordinary completion overwrites SAVED. Only recovery needs the old cons.
+    assert(!find('set').live.includes(saved));
+    assert(replacement.live.includes(saved));
+    assert(at(recovery).live.includes(saved));
+  }
+});

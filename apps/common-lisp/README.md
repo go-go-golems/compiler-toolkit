@@ -223,6 +223,34 @@ try {
 
 The [guide](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md) covers the component interfaces. The [evidence](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) accounts for 1,184 I/O programs and measures five ways of supplying the same input.
 
+## Selecting host services
+
+Each session has its own platform. The default implementation reports CTK 0.1.0.
+Unknown site, host instance and release information return NIL. A host can supply
+these details explicitly. No environment variables or local configuration files
+are consulted.
+
+```ts
+const session = new Session()
+session.evaluate('(lisp-implementation-type)')
+
+const host = session.platform()
+  .identify('SHORT-SITE-NAME', 'build')
+  .modules(name => name === 'DEMO' ? ['package.lisp', 'demo.lisp'] : undefined)
+  .doc(({ params }) => ({ summary: params.moduleLookup ? 'Module lookup enabled' : 'Explicit paths only' }))
+
+const description = host.describe()
+const summary = host.help().summary
+session.close()
+```
+
+Inspection returns detached facts and leaves the resolver untouched.
+`(provide :demo)` adds `"DEMO"` to the dynamic `*modules*` list once. `(require :demo)`
+consults the list with case-sensitive string equality. For an absent name it
+resolves paths once and calls LOAD on each in order using the current session.
+Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
+PROVIDE when ready. Install a filesystem provider for actual loads.
+
 ## Recovering before unwind
 
 A condition carries data. A handler runs while the signaling function's dynamic

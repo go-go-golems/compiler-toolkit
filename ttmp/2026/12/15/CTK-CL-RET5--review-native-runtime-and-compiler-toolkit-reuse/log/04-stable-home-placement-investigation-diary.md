@@ -8,12 +8,24 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/native-frame.ts
+      Note: Activation offsets
+    - Path: repo://apps/common-lisp/test/native-homes.test.ts
+      Note: Binding overlap and capture tests
+    - Path: repo://packages/mid/src/opt/gcroots.ts
+      Note: Collector root plans
+    - Path: repo://packages/mid/src/opt/slots.ts
+      Note: First-fit slot assignment
+    - Path: repo://packages/mid/test/gcroots-precise.test.ts
+      Note: Moving collector path tests
+    - Path: repo://packages/mid/test/slots.test.ts
+      Note: All conflict graphs on five vertices
 ExternalSources: []
 Summary: Measure the storage constraints of Scheme roots and Lisp activations before extracting a common operation.
 LastUpdated: 2026-12-15T21:54:03.030610767-05:00
-WhatFor: "Choose storage for simultaneously active values in two compilers."
-WhenToUse: "Reviewing spill layout or GC root placement."
+WhatFor: Choose storage for simultaneously active values in two compilers.
+WhenToUse: Reviewing spill layout or GC root placement.
 ---
 
 # Stable home placement investigation diary
@@ -141,4 +153,94 @@ Both local comparisons ran after linking `gate/70-homes.ts`. Logs and outputs ar
 
 ```sh
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/stable-homes
+```
+
+## Step 3 — Share the rule and challenge the collision checks
+
+The pre-change comparison was committed as `c1a1058`. I replaced Mid's private neighbor scan with a reusable strict first-fit operation. Both callers supply groups of equal-size values. Lisp retains a fixed area for argument and function pairs. I kept the older algorithm only as a ticket benchmark control.
+
+### Prompt Context
+
+See Step 1 for the full request.
+
+### What I did
+
+- Documented and exported `assignSlots` from `@go-go-golems/ctk-mid`. It accepts any iterable of readonly arrays. Its result is one fresh map, consumable directly by each client.
+- Replaced the original list of call pairs with the private `liveAcross` map. Each existing entry becomes the sorted filtered root set for that call. The pass computes its reservation from the largest assigned slot, including holes forced by other sites.
+- In `frameLayout` used the verifier's entry group for captures and all active arrays for the other lexical identities. Shared array objects are deduplicated. Each assignment occupies the tagged lane and its adjacent state lane. The pair range begins after the reserved header, arguments and direct functions. Variable packets start after all lexical pairs.
+- Added all 1,024 labeled graphs on five vertices, two same-shaped object keys, a verified three-scope graph and a three-arm moving-GC program. The moving collector tests each arm and a buffer one root word too small. The Lisp test forces collection at every service, throws multiple values through cleanup and mutates a captured cell.
+- Kept the working directory's docmgr diary title and moved its generated sequence from 03 to 04 because another worktree had independently used 03. Related the six implementation and test files with `docmgr doc relate --doc`.
+
+### Why
+
+Each site stores the first free slot above its occupied prefix, plus sparse occupied slots after that hole. A proposed identity must skip the largest prefix at any of its sites. Above that prefix, it must check all its sites for occupancy. This visits the incidences directly in dense-prefix cases. The earlier algorithm enumerated every pair in every group. For growing prefixes the number of incidences is quadratic in nesting depth, but the number of pairs grows cubically.
+
+### What worked
+
+Timing `r7962`, tree `f312895600319f42`, compared methods in rotated order on the same tables. CPU 15's other L3 siblings were 0.1–0.5% active over 36 seconds. The clock was 3,795 MHz before and 3,792 after. The dense cursor trial took a median of 6,372.49 µs per 1,656 Scheme functions and 315.57 µs per 197 Lisp functions. The corresponding paired median ratios to the original were 0.425 and 0.449. The latter took 1.558 times the cost of giving every lexical its own location. This is placement-only time, excluding source compilation and execution.
+
+Local Gate tree `f81260c5862dfa18` passed both typechecks, all 29 then-current tests in each checks mode and the corpus census in 34 seconds. The output of the cleanup test was `44`, `11`, `59`. The live debugger slot remained unique. The negative layout mutation was caught at Mid construction. The linked arrays matched the expected smaller footprints from Step 2. See `sources/33-output.txt`.
+
+### What didn't work
+
+The original `32-homes-trial` control added a call-pair conversion to invoke the private `homeWords` helper. The final timing script removes this bias. While waiting for the first run, `ls -lh ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/32-homes-trial*` returned `zsh:1: no matches found: ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/32-homes-trial*`. The Gate explanation gave `waiting for uu to quiet: 11 cores of other work running, at most 8 beside a timed run`.
+
+The command below linked the suite, but the planning stage needed a writable Git object directory. The same plan succeeded outside the sandbox.
+
+```text
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/71-home-tests.ts && npm run -s gate -- plan test --base eb52f45 --suites cl/home-tests,cl/stable-homes,typecheck/packages/mid,typecheck/apps/common-lisp
+gate: Command failed: git -C /tmp/ctk-cl-ret5-homes add -A
+error: unable to create temporary file: Read-only file system
+error: apps/common-lisp/src/world/native-frame.ts: failed to insert into database
+error: unable to index file 'apps/common-lisp/src/world/native-frame.ts'
+fatal: updating files failed
+```
+
+After adding the thirtieth test I deliberately removed `while (sites.some(s => s.taken[slot])) slot++;` from the dense trial. Local Gate tree `6a09783b511a4b2d` detected the change. The command was
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/home-tests
+```
+
+```text
+cl/home-tests/checks-off on laptop: 26 passed, expected at least 30; 4 failed
+cl/home-tests/checks-on on laptop: no record with key "checks-on" (expected at least 30 passed); the records have keys: checks-off
+```
+
+The failed assertions included `16 !== 24` for the collector, `2 !== 3` in the transformed bytecode and an occupied slot in the graph enumeration. Restored the test condition. `rg 'inconsistent|expected|actual' ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/34-diagnostics.txt` matched no lines because the saved diagnostics say `Expected`. See `sources/34-diagnostics.txt`.
+
+### What I learned
+
+A fixed order gives a deterministic first-fit coloring. Relative to the original Scheme solver it leaves reserved bytes unchanged. Lisp gives up cheap one-location-per-identity placement in exchange for smaller local scratch arrays. Retained bandwidth and scratch footprint must be measured independently.
+
+### What was tricky to build
+
+A boolean array for each program point can grow to the largest assigned index even if only one high slot occurs there. I switched to a prefix plus an optional sparse set of exceptions for the final variant. Advancing through the prefix consumes exceptions as soon as their preceding holes close.
+
+### What warrants a second pair of eyes
+
+The same physical mask identifies the same live identity until a service because every normal non-service successor extends the existing active prefix. LEAVE and transfers through the host separate distinct occupants. Check any new operation that can shorten the active list. Include lexical identities a debugger can see, including ones never read again.
+
+### What should be done in the future
+
+Recheck the sparse variant on x64 and arm64 and repeat the paired timing on the reserved CPU. Report run-state activity and the cost of every alternative.
+
+### Code review instructions
+
+Start at `packages/mid/src/opt/slots.ts`. For each x, all smaller slots conflict at some site and the chosen slot conflicts at none. Read `native-homes.test.ts` and `gcroots-precise.test.ts` for the triangle case where maximum simultaneous pressure is two, yet valid stable placement needs three. Reproduce the initial timing from `c1a1058` and use the sparse scripts at this commit for the final measurement.
+
+### Technical details
+
+These commands ran in separate tmux sessions. `sources/32-trial-summary.txt` uses `scripts/32-summary.py` on the raw JSON lines. The copied timing state has trailing whitespace stripped.
+
+```sh
+PATH="/tmp/ctk-cl-ret5-homes/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-homes/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh 32-homes-trial
+```
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base eb52f45 --no-supersede --suites cl/home-tests,cl/stable-homes,typecheck/packages/mid,typecheck/apps/common-lisp
+```
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites cl/home-tests,cl/stable-homes,typecheck/packages/mid,typecheck/apps/common-lisp
 ```

@@ -1,0 +1,8 @@
+49:  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+51:  2 !== 3
+70:  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+72:  16 !== 24
+91:  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+93:  2 !== 3
+110:  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+112:    assert.ok(Number.isSafeInteger(k) && k >= 0 && !taken.has(k))

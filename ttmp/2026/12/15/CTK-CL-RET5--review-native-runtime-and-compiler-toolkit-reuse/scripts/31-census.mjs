@@ -6,7 +6,7 @@ import { collect } from './30-observe.mjs';
 
 const { compiler, decode } = await import('@go-go-golems/ctk-scheme');
 const { tk } = await import('@go-go-golems/compiler-toolkit');
-const { trialHomes, ROOT_SLOT_BYTES } = await import('@go-go-golems/ctk-mid');
+const { assignSlots, ROOT_SLOT_BYTES } = await import('@go-go-golems/ctk-mid');
 const { bytecodeCompiler, native, printer, reader, World } = await import('@go-go-golems/ctk-common-lisp');
 const { nativeWindow } = await import('@go-go-golems/ctk-run/window');
 const { instantiateWeb } = await import('@go-go-golems/ctk-run/web');
@@ -24,7 +24,7 @@ function counters() {
 }
 function analyze(total, raw, current, scale = 1) {
   const groups = [...new Set(raw)];
-  const ordinal = new Map(), home = trialHomes(groups);
+  const ordinal = new Map(), home = assignSlots(groups);
   let stable = true;
   for (const group of groups) {
     const seen = new Set();
@@ -41,6 +41,7 @@ function analyze(total, raw, current, scale = 1) {
   const full = scale * ordinal.size;
   const greedy = scale * (max([...home.values()]) + Number(home.size !== 0));
   const installed = scale * new Set(current.values()).size;
+  assert.equal(installed, greedy);
   total.functions++;
   total.groups += raw.length;
   total.distinctGroups += groups.length;
@@ -70,8 +71,7 @@ function scheme() {
       assert(batches.length > 0);
       for (const { groups, assignment } of batches) {
         inputs.scheme.push(groups);
-        const { greedy, installed } = analyze(totals[route], groups, assignment, ROOT_SLOT_BYTES);
-        assert.equal(installed, greedy);
+        analyze(totals[route], groups, assignment, ROOT_SLOT_BYTES);
       }
       report({ file, route, functions: batches.length, checksum: answers[i] });
     }
@@ -83,10 +83,9 @@ function lisp() {
   const session = new KernelSession(), out = printer(session.world);
   const tally = new Map();
   function region(group) {
-    const key = group;
-    if (!tally.has(key)) tally.set(key, { ...counters(), units: 0, reserved: 0, projected: 0,
+    if (!tally.has(group)) tally.set(group, { ...counters(), units: 0, reserved: 0, projected: 0,
       actual: 0, requests: 0, invocations: 0, inputs: 0, outputs: 0, maxFrame: 0, maxCandidate: 0 });
-    const total = tally.get(key);
+    const total = tally.get(group);
     let widths;
     function after(e) {
       if (e.kind !== 'stage' || e.name !== 'sites') return;
@@ -156,6 +155,7 @@ function lisp() {
     report({ file, checksum: checks });
     for (const [scope, total] of tally) {
       assert(total.requests && total.invocations);
+      assert.equal(total.actual, total.projected);
       report({ scope, ...total });
     }
   } finally { session.close(); }

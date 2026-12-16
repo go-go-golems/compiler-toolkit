@@ -1,29 +1,22 @@
-// The trial is a ticket-only alternative to homeWords. Compare using the
+// Reproduce the original placement cost against the shipped helper on the
 // actual objects kept by both compilers. No timings on the Gate test path.
 import assert from 'node:assert/strict';
 import { inputs } from './31-census.mjs';
-const { trialHomes } = await import('@go-go-golems/ctk-mid');
+const { assignSlots } = await import('@go-go-golems/ctk-mid');
 
-function firstFree(groups) {
-  const kept = new Map();
-  for (const group of groups) {
-    const site = { next: 0, taken: [] };
-    for (const x of group) {
-      const sites = kept.get(x);
-      if (sites) sites.push(site);
-      else kept.set(x, [site]);
-    }
-  }
+// Ticket-only control from Mid's unexported homeWords at eb52f45, taking
+// the same iterable of groups as the candidate. No conversion to call pairs.
+function original(groups) {
+  const callsOf = new Map();
+  for (const group of groups) for (const x of group)
+    (callsOf.get(x) ?? (callsOf.set(x, []), callsOf.get(x))).push(group);
   const home = new Map();
-  for (const [x, sites] of kept) {
-    let slot = 0;
-    for (const site of sites) slot = Math.max(slot, site.next);
-    while (sites.some(s => s.taken[slot])) slot++;
-    home.set(x, slot);
-    for (const site of sites) {
-      site.taken[slot] = true;
-      while (site.taken[site.next]) site.next++;
-    }
+  for (const [x, keeps] of callsOf) {
+    const taken = new Set();
+    for (const keep of keeps) for (const y of keep) if (home.has(y)) taken.add(home.get(y));
+    let w = 0;
+    while (taken.has(w)) w++;
+    home.set(x, w);
   }
   return home;
 }
@@ -57,7 +50,7 @@ const cases = {
 for (const [name, tables] of Object.entries(cases)) {
   const scheme = name === 'scheme';
   const compact = fn => scheme ? fn : groups => fn(new Set(groups));
-  const strategies = { distinct, original: compact(groups => trialHomes([...groups])), cursor: compact(firstFree) };
+  const strategies = { distinct, original: compact(original), cursor: compact(assignSlots) };
   if (!scheme) strategies.ordinal = ordinal;
   let checksum = 0;
   for (const groups of tables) {

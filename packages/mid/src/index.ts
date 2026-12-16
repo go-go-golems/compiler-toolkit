@@ -60,6 +60,7 @@ export * from './opt/promote.ts';
 export * from './opt/idiom.ts';
 export * from './opt/dead.ts';
 export * from './opt/gcroots.ts';
+export * from './opt/slots.ts';
 export * from './instrument/profile.ts';
 export * from './spec/specialize.ts';
 export * from './spec/check.ts';

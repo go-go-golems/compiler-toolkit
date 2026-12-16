@@ -50,8 +50,8 @@
 //   which values    those live after a collecting call that the front end marked as roots (`isRoot`, by default the
 //                   side table GC_ROOT), closed under block parameters (a parameter one of whose incoming arguments is
 //                   a root is one) and `select`; never constants. Every word the collector reads is a root or zero.
-//   where           the root stack, a region of linear memory between globals `sp` and `limit`: a function whose
-//                   largest call keeps n values reserves n 8-byte words of it in its entry (base = sp; sp = base + 8n,
+//   where           the root stack, a region of linear memory between globals `sp` and `limit`. A function with n
+//                   assigned slots reserves n 8-byte words in its entry (base = sp; sp = base + 8n,
 //                   calling `overflow` and trapping past `limit`), zeroes them there, and gives them back before every
 //                   way out (ret, a tail call, exn.propagate). Each root has a home word, the same at every call that
 //                   keeps it (a greedy colouring: roots kept by one call get different words). Before a collecting
@@ -92,6 +92,7 @@ import { COLD } from '../ir.ts';
 import type { MidIR, ModuleMeta } from '../ir.ts';
 import { SsaBuilder } from '../ssa.ts';
 import { removeDeadParams } from './util.ts';
+import { assignSlots } from './slots.ts';
 import type { AnyBlock, AnyFn, V } from './util.ts';
 
 /** the values a front end marks as holding a tagged value (a GC root), for the precise mode */
@@ -351,23 +352,21 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
     const calls = new Set((fn.values() as V[]).filter(v => CALLS.has(v.kind) && mayCollect(v)));
     if (!calls.size) continue;
     const roots = rootsOf(fn, isRoot);
-    const across = liveAcross(fn, calls);
+    const plans = liveAcross(fn, calls);
     const derived = tk.checks() ? derivedFrom(fn, roots) : null;
-    const plans: [V, V[]][] = [];
-    let words = 0;
-    for (const [c, live] of across) {
+    for (const [c, live] of plans) {
       if (derived)
         for (const x of live)
           if (derived.has(x))
             throw new Error(`keepGcRoots: in ${fn.name}, ${x.ref} (${x.kind}) is an address computed from a root and is live across the collecting call ${c.ref}: after a collection moves the object it points into the old copy`);
       const keep = live.filter(x => roots.has(x)).sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
-      plans.push([c, keep]);
-      words = Math.max(words, keep.length);
+      plans.set(c, keep);
     }
-    if (!words) continue;
-    // each root's home word, the same at every call that keeps it (D2)
-    const home = homeWords(plans);
-    words = Math.max(...home.values()) + 1;
+    // Stable homes let a reload followed by a save use the same word (D2).
+    const home = assignSlots(plans.values());
+    if (!home.size) continue;
+    let words = 0;
+    for (const slot of home.values()) words = Math.max(words, slot + 1);
     const base = reserve(fn, words, rs, overflowFn);
     stats.zeros += words;
     // the definitions of each saved value: the value itself, then a reload after each call that keeps it
@@ -415,25 +414,6 @@ function keepPreciseRoots(ir: ModuleOf<MidIR>, opts: GcRootsOptions): GcRootsSta
     stats.maxBytes = Math.max(stats.maxBytes, ROOT_SLOT_BYTES * words);
   }
   return stats;
-}
-
-/**
- * D2: each root's home word, the same at every call that keeps it, so that a root saved, reloaded and saved again is
- * stored into the word that holds it already. Roots kept by one call take different words: a greedy colouring of the
- * roots, in the order of their first call, by the calls they are kept across.
- */
-function homeWords(plans: [V, V[]][]): Map<V, number> {
-  const callsOf = new Map<V, V[][]>();
-  for (const [, keep] of plans) for (const x of keep) (callsOf.get(x) ?? (callsOf.set(x, []), callsOf.get(x)!)).push(keep);
-  const home = new Map<V, number>();
-  for (const [x, keeps] of callsOf) {
-    const taken = new Set<number>();
-    for (const keep of keeps) for (const y of keep) if (home.has(y)) taken.add(home.get(y)!);
-    let w = 0;
-    while (taken.has(w)) w++;
-    home.set(x, w);
-  }
-  return home;
 }
 
 /** the value a save stores: its operand, or the pointer its ptr.toint converts */

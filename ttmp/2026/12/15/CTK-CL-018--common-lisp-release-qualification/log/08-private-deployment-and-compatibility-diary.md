@@ -9,8 +9,16 @@ DocType: log
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/docs/install.md
+      Note: Install, validate and roll back from source
+    - Path: repo://apps/common-lisp/scripts/stage.ts
+      Note: Create the private production-only source workspace
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md
       Note: Design and phase-specific release evidence
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-imports.mjs
+      Note: Real runtime, native, image, and C calls in an external ES module
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs
+      Note: Independent clean workspace materialization and controls
 ExternalSources: []
 Summary: Source packaging, installation isolation, application upgrade and compatibility rehearsals.
 LastUpdated: 2026-12-16T00:49:53.313742062-05:00
@@ -91,4 +99,61 @@ mv ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/03-private-
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md --file-note 'package-lock.json:Exact production workspace targets and resolved versions' --file-note 'apps/common-lisp/package.json:Private runtime exports and REPL launcher' --file-note 'apps/common-lisp/scripts/embed-library.ts:Derive the embedded library from checked Lisp modules' --file-note 'apps/common-lisp/src/systems.ts:ASDF boot, dependencies, action observations and resume' --file-note 'apps/common-lisp/src/world/artifact.ts:Version and integrity boundaries for files and images' --file-note 'packages/run/src/native/build.ts:Node addon, native host compiler and headers'
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md:Design and phase-specific release evidence'
 git ls-files apps/common-lisp/src packages/{run,backend,mid,rv32,toolkit}/src |sed -E 's/.*\.([^.]+)$/\1/'|sort|uniq -c
+```
+
+## Step 2 — Install two independent source distributions from the production graph
+
+The [deployment design](../reference/08-building-and-qualifying-an-offline-common-lisp-source-installation.md) was committed in `461014d` before this implementation. Gate's minimal offline installation probe established that npm workspace links let Node load TypeScript from outside the development checkout.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--define-the-private-installation-and-its-release-evidence).
+
+### What I did
+
+Added `apps/common-lisp/scripts/stage.ts`, the `stage` package command and an operator guide in `docs/install.md`. The producer reads local link targets from the lockfile, checks name, version and dependencies, preserves runtime exports, excludes developer metadata and creates a private root with a production-only lock. It verifies `embedLibrary()` before writing. Source files, adjacent C headers, the SQL Lisp helper, the original library, REPL example, instructions and license contribute to the `SHA256SUMS` manifest. Included the scripts in the app's TypeScript check. The worker tests list all six expected workspaces independently, build two clean source snapshots, then use new consumers, private temporary locations and empty caches.
+
+### Why
+
+Leaving npm responsible for link and version resolution avoids a second dependency manager. A normal checkout test can succeed by resolving a package from an ancestor directory. These consumers are physically outside the source tree. The harness uses each installed entry point's canonical location and a missing-link control to detect accidental resolution elsewhere.
+
+### What worked
+
+Offline setup populated this development worktree from its existing cache. Local Gate `cl/install-probe`, `typecheck/apps/common-lisp`, `cl/install-clean` and `cl/install-node22` passed. In each real qualification run the direct Node and npm-script producers emitted the same 338 files. Their manifest digest was `f6f291a22c5fee21bc4575b3d68222acfe1c30ac9d1c6e06d87b5f1692eba9ac`. Node 24.18.0 with npm 11.16.0 and the already installed Node 22.23.5 with npm 10.9.9 each ran the REPL, the documented JS snippet, all eleven entry imports, VM values, a native named function, image restore and a generated C operation beyond JavaScript's safe integer range. No release payload or npm cache was added to Git.
+
+### What didn't work
+
+The minimal direct-copy experiment reported `throw new ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING(filename);` for a TypeScript file physically under `node_modules`. With the production coverage, the missing RV32 link produced `Error: expected a locked workspace for @go-go-golems/rv32`. A changed `lib/trees.lisp` produced `Error: stale apps/common-lisp/src/world/library-sources.ts, run npm run embed-library -w apps/common-lisp`. Removing a live toolkit link gave `Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@go-go-golems/compiler-toolkit'` with its releasing path in `81-clean-results.txt`. A clean offline reinstall fixed the import. The initial npm wrappers printed an update notice, so I disabled the update notifier. An incidental `rg -l ... | xargs -r ls -t | head -1` used to locate the last typecheck job reported `ls: write error: Broken pipe` after head stopped reading. The Gate typecheck itself passed.
+
+### What I learned
+
+The projected npm lock is sufficient with an empty consumer cache. No TypeScript compiler, registry download or developer dependency is required to run the application. The physical Node workspace link changes how the TypeScript loader treats source files.
+
+### What was tricky to build
+
+The CLI producer and a workspace script use different current directories. The producer locates sources relative to its own module. The two clean roots have deliberately different names, including a space. Source identity uses sorted relative filenames and raw bytes, independent of current directory or native target.
+
+### What warrants a second pair of eyes
+
+Inspect the six-entry expected package map, the production lock projection, the regenerated library comparison and the explicit negative tests. Check `81-node22-results.txt` for the actual runtime and npm version. This establishes two tested releases on local Linux x64 and does not establish every Node version matching the declared range.
+
+### What should be done in the future
+
+Complete the independent host checks in Gate r8760. Exercise both transfer directions for compiled files and images, explicit version refusal and recovery. Then exercise ASDF with a provider and dependent client.
+
+### Code review instructions
+
+Begin with the install guide, then follow `stage.ts` through `81-roots.mjs`, `81-imports.mjs` and `gate/81-install.ts`. The raw output records producer recipes, the projected lock and library digests, consumer paths, named native invocation delta and recovery.
+
+### Technical details
+
+```sh
+npm ci --offline --ignore-scripts --no-audit --no-fund && npm run -s gate -- plan test --base 075da21
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-probe; npm run -s gate -- unlink 81-install.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites typecheck/apps/common-lisp; npm run -s gate -- unlink 81-install.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-clean; npm run -s gate -- unlink 81-install.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/install-node22; npm run -s gate -- unlink 81-install.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 075da21 --no-supersede --suites cl/install-probe,cl/install-clean,typecheck/apps/common-lisp; npm run -s gate -- unlink 81-install.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8760
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/08-private-deployment-and-compatibility-diary.md --file-note 'apps/common-lisp/scripts/stage.ts:Create the private production-only source workspace' --file-note 'apps/common-lisp/docs/install.md:Install, validate and roll back from source' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs:Independent clean workspace materialization and controls' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-imports.mjs:Real runtime, native, image, and C calls in an external ES module'
 ```

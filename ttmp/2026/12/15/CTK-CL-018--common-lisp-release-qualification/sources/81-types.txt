@@ -1,0 +1,13 @@
+.gate.d/81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-install for ctk-cl-018-install on tree 7bb2edc433509b94 (HEAD 461014d + changes): 1 demands, 1 items before listing
+  required    typecheck/apps/common-lisp          x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/018-install: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-install (r1) on tree 7bb2edc433509b94 after 0:04: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 53194e143a4c; this checkout is tree 8026b76c2e6975aa)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+removed .gate.d/81-install.local.ts

@@ -175,7 +175,7 @@ export function restoreImage(rt: Runtime, [arena, body]: unknown[]) {
     const units = programs(machine, saved, read, objects);
     machine.recover(saved.docs, saved.exits);
     h.verify();
-    for (const [pool, graph] of units) machine.installPool(pool, graph, backend);
+    machine.installPools(units, backend);
     return { entry: saved.entry, library: saved.library };
   });
   h.collect();

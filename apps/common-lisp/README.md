@@ -1137,15 +1137,23 @@ try {
 - `specialize` receives a `Specialization` once per candidate at build time. A `'call'`
   describes the original operator at a single PC. A `'kernel'` has an interval
   proof. A `'loop'` describes a complete [private loop](src/world/native-loop.ts)
-  by its function index, number of reachable `points`, guarded `calls` and
-  `backEdges`. The decisions are independent. For example,
+  by its function index, number of reachable `points`, guarded `calls`,
+  distinct Lisp `helpers` and `backEdges`. The decisions are independent. For example,
   `native(nativeWindow).specialize(c => c.kind !== 'loop')` retains ordinary
   call specialization while disabling the whole-loop optimization.
   Inspect `g.get('sites').functions[i].loop` to see a selected summary.
 - A selected loop carries direct lexical values and fixed-width result packets
   in Mid until completion. It can implement local `GO` and `RETURN-FROM`,
   including nested loops. It declines heap writes, escaping locals, cleanup
-  and calls outside the checked [primitive set](src/world/native-arithmetic.ts).
+  and calls without a proof. Calls can use the checked [primitive set](src/world/native-arithmetic.ts)
+  or the [integer kernel](src/world/kernel.ts) of an already installed fixed-arity
+  Lisp definition. The latter checks its actual closure, original operators,
+  pending activation, observers and input interval. An eager forward call
+  with no definition stays ordinary. New bindings apply even to old callers.
+  Use `native(nativeWindow).specialize(c => c.kind !== 'loop' || !c.helpers)`
+  to keep local loops while excluding loops that require helper proofs.
+  Pass the current backend's `linkage` as the third argument to `extend`
+  to inspect these candidates. A standalone graph has no live definitions.
   A successful invocation publishes the final locals and result once at `done`.
   Failed callee, tracing, numeric or iteration guards continue with the original
   arguments at PC zero. The speculation budget covers one full character range
@@ -1156,8 +1164,17 @@ try {
   `invoke(index, frame)` and `close()`. It may borrow only the indicated prefix of the
   signed 64-bit array during that call. The [test linker](test/native-web.ts) runs
   the same Mid on WebAssembly for independent comparisons.
-- A trusted [Backend](src/world/backend.ts) returns an executable for the unit or
-  leaves it on the VM. `resume(id, activation)` publishes the changed slots and
+- A trusted [Backend](src/world/backend.ts) implements `compile(graph, world, linkage)`.
+  The third argument is a `Linkage` replacing the earlier primitive-only callback.
+  `linkage.resolve(name)` borrows the currently installed Lisp definition (closure
+  identity, lambda index and verified Core) for analysis. It performs no activation.
+  `linkage.matches(name, current)` checks the original primitive and tracing state.
+  Supply an expected closure as the third argument to check that target instead.
+  A pending entry plan, tracing or an executable with observable effects rules out
+  substitution. A backend can set `substitutable: true` only if replacing a call
+  by its proved result preserves all effects. A native request observer prevents
+  this. Image restoration registers all pools before any eager linker runs.
+  The backend returns an executable for the unit or leaves it on the VM. `resume(id, activation)` publishes the changed slots and
   packet prefix, then reports the operation to perform. `observe` runs after publication
   and before that service. Exceptions use the current cleanup stack.
 - `session.describe().instructions` counts VM instructions. `native` counts entries,

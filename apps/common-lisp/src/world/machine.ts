@@ -1,4 +1,4 @@
-import { EntryPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages } from './backend.ts';
+import { EntryPlan, type Backend, type Deployment, type Executable, type FormGraph, type FormStages, type Linkage } from './backend.ts';
 import { fromCore, type Bytecode, type Code, type Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
 import type { Context, CoreProgram } from './core.ts';
@@ -198,13 +198,20 @@ export class Machine {
   /** @internal The returned map is a weak index. A code module keeps its own Lisp roots. */
   hostCode(): ReadonlyMap<string, HostCode> { return this.registrations; }
 
-  /** Borrow a verified function and its shared literal pool while fn is rooted. */
-  functionCode(fn: Word) {
+  private definition(fn: Word) {
     const { heap } = this.world;
     if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
     const id = Number(heap.integerValue(heap.get(fn, 0)));
     if (id < 0) return;
-    const { program } = this.programs.get(heap.get(fn, 1))!;
+    const unit = this.programs.get(heap.get(fn, 1));
+    if (unit) return { id, unit };
+  }
+
+  /** Borrow a verified function and its shared literal pool while fn is rooted. */
+  functionCode(fn: Word) {
+    const definition = this.definition(fn);
+    if (!definition) return;
+    const { id, unit: { program } } = definition;
     return { code: program.functions[id], program };
   }
 
@@ -634,8 +641,24 @@ export class Machine {
     }
   }
 
-  private original = (symbol: Word, current: Word) =>
-    this.installed.get(symbol) === current && !this.observeCall?.(current);
+  private readonly linkage: Linkage = {
+    resolve: name => {
+      // A primitive's lane always means the installed primitive, even if
+      // someone has replaced that name with a Lisp definition.
+      if (this.installed.has(name)) return;
+      const target = this.world.symbol(name).function.reference;
+      if (target === undefined || this.world.heap.kind(target) !== 'closure') return;
+      const def = this.definition(target);
+      if (def) return { target, id: def.id, core: def.unit.core };
+    },
+    matches: (name, current, expected) => {
+      if (expected === undefined) return this.installed.get(name) === current && !this.observeCall?.(current);
+      // Compare first. An old target is just a number and may already be dead.
+      if (current !== expected || this.observeCall?.(current)) return false;
+      const unit = this.definition(current)?.unit;
+      return !!unit && !unit.pending && (!unit.executable || !!unit.executable.substitutable);
+    },
+  };
 
   /** @internal A snapshot copies the live program roots and function documentation.
    * The descriptor references the graph's existing Core, never a source reader or a linker. */
@@ -674,7 +697,7 @@ export class Machine {
   }
 
   private link<N extends FormStages>(unit: Unit, graph: FormGraph<N>, backend: Backend) {
-    const executable = backend.compile(graph, this.world, this.original);
+    const executable = backend.compile(graph, this.world, this.linkage);
     if (!executable) return;
     unit.executable = executable;
     this.native.linked++;
@@ -682,24 +705,23 @@ export class Machine {
     this.native.liveBytes += executable.bytes;
   }
 
-  /** @internal The caller must root the pool through installation. The image path
-   * reconnects an existing pool without running its top-level function. */
-  installPool<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Deployment, enter = false) {
+  private register<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Deployment) {
     const program = graph.get('bytecode'), { heap } = this.world;
     if (heap.kind(pool) !== 'vector' || heap.length(pool) !== program.literals.length)
       throw Error('invalid program pool');
     const unit: Unit = { program, core: graph.get('core') };
     heap.attach(pool, () => names(program));
     this.programs.set(pool, unit);
-    // On a fresh load, publish the entry frame before linking. During
-    // restoration the image owns the roots and supplies the existing closures.
-    const delayed = backend instanceof EntryPlan;
-    if (delayed) unit.pending = backend.pending();
-    if (enter) this.invoke(heap.allocate('closure', [0n, pool]), []);
-    if (backend && !delayed) {
-      this.link(unit, graph, backend);
-      if (enter) this.frames[this.frames.length - 1].executable = unit.executable;
-    }
+    if (backend instanceof EntryPlan) unit.pending = backend.pending();
+    return unit;
+  }
+
+  /** @internal A verified image already owns all roots and closures. Make
+   * forward references visible before linking, without running initializers. */
+  installPools<N extends FormStages>(pools: ReadonlyMap<Word, FormGraph<N>>, backend?: Deployment) {
+    for (const [pool, graph] of pools) this.register(pool, graph, backend);
+    if (backend && !(backend instanceof EntryPlan))
+      for (const [pool, graph] of pools) this.link(this.programs.get(pool)!, graph, backend);
   }
 
   run<N extends FormStages>(graph: FormGraph<N>, backend?: Deployment): Word[] {
@@ -707,7 +729,13 @@ export class Machine {
     const { heap } = this.world;
     return this.drive(() => {
       const pool = heap.allocate('vector', program.literals);
-      this.installPool(pool, graph, backend, true);
+      const unit = this.register(pool, graph, backend);
+      // Publish the initializer frame before any user-provided linker runs.
+      this.invoke(heap.allocate('closure', [0n, pool]), []);
+      if (backend && !(backend instanceof EntryPlan)) {
+        this.link(unit, graph, backend);
+        this.frames[this.frames.length - 1].executable = unit.executable;
+      }
       return undefined;
     });
   }

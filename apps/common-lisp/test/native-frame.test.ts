@@ -40,7 +40,7 @@ function fixture() {
     args: [...layout.args], locals: [[1, layout.locals.get(1)!]], functions: [...layout.functions],
     packets: [[0, layout.packets[0].offset + 1], [1, layout.packets[1].offset + 1]],
   };
-  const words = pack(world, () => false, layout, inputs, frame, data);
+  const words = pack(world, { resolve: () => undefined, matches: () => false }, layout, inputs, frame, data);
   return { world, name, fn, layout, data, original, frame, words };
 }
 
@@ -68,7 +68,7 @@ test('layout separates suppliedness, opaque packet tails, lexical writes and raw
   // primary for a potential projection but still contains no values.
   const empty: bigint[] = [];
   const done = { ...frame, pc: 6, stack: [empty] };
-  pack(world, () => false, layout, {
+  pack(world, { resolve: () => undefined, matches: () => false }, layout, {
     args: [], locals: [], functions: [], packets: [[0, layout.packets[0].offset + 1]],
   }, done, data);
   assert.equal(data[layout.packets[0].offset + 1], world.nil);

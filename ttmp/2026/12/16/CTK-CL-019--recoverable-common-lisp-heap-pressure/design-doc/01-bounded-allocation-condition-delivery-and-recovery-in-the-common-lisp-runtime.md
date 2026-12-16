@@ -129,6 +129,10 @@ RelatedFiles:
       Note: Four fresh unbounded worker fingerprints for the extra-source experiment
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-owners-raw.txt
       Note: Registration counts in both checks modes on both hardware workers
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/64-inert-local.txt
+      Note: Measured +10.87 and +11.07 percent direct-call changes in the inert experiment
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/64-verify.txt
+      Note: Independent checks for two constrained and six timing datasets
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl
       Note: Quiet-host replay with identical userspace digests
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl
@@ -137,6 +141,8 @@ RelatedFiles:
       Note: Cache group activity during r9879
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.jsonl
       Note: Long direct-call workload on the original implementation
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-inert-624a799.jsonl
+      Note: Same two unlimited graphs with and without one inert reference
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl
       Note: Paired ordinary allocation timing on uu
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.jsonl
@@ -158,6 +164,7 @@ Read the first sections to understand the original allocation path and derive th
 - [Constrained execution](#constrained-execution-on-the-implemented-runtime) follows actual recovery with all ordinary space occupied and deliberate failures at the hard ceiling.
 - [The isolated direct call](#measured-cost-of-an-isolated-call) separates the cost of a fresh outer execution from list and arithmetic kernels.
 - [The lifetime experiment](#experiment-with-reservation-lifetime) describes the later, session-owned reservation and its activation boundaries.
+- [The registration experiment](#separating-a-root-source-from-reservation-entry) isolates the additional collector owner from the active reservation. The [shutdown probe](#the-exact-end-of-the-temporary-owners-lifetime) determines when that owner may be released.
 - [Reproducing the comparisons](#reproduce-the-comparisons) identifies the exact code and offers a local Gate command over the archived records. [The checkpoint](#integrated-production-checkpoint) gives the separate branch verdict.
 
 ## The question this ticket answers
@@ -972,6 +979,36 @@ If the measured evidence supports consolidation, preserve the same lifetime for 
 The [shutdown probe](../scripts/12-dispose.mjs) first obtains a delivered condition as an ordinary return value. A second call replaces that result with an owned host resource. No persistent Lisp path references the condition. During shutdown its disposer checks that a new submission is refused, collects, checks that the old condition is still alive but unreachable from the image roots, and throws a known diagnostic. The probe verifies the same diagnostic reaches the host, the disposer executes exactly once and collecting again after close reclaims the condition. This exercises a release path that would be silently changed by simply appending the condition to today's result reader.
 
 [The first local run](../sources/62-close-local.txt) and [r9892](../sources/62-close-verdict.txt) passed. The [hardware rows](../sources/62-close-raw.txt) cover a fresh and restored world on each architecture in each checks mode. All eight visits to the disposer preserved the runtime condition until its proper release. A recording of how many words were live is included for inspection. Each check is about the actual object and its owners rather than the total live size of unrelated state.
+
+### Measuring the extra source on its own
+
+[Timed request r9895](../sources/63-inert.txt) took 251 seconds on CPU 15 of uu. The [recorded state](../sources/cl19-inert-624a799.state.txt) shows 0.1–0.3% activity on other CPUs in that group and frequencies of 3,794 and 3,791 MHz at the endpoints. All 128 [observations](../sources/cl19-inert-624a799.jsonl) matched the source inventories and worker fingerprints. The [independent reader](../sources/64-inert-local.txt) checked all 96 timed batches, each with 1,048,576 calls, 3,145,728 charged words and 245 collections. [All eight archive checks passed](../sources/64-verify.txt).
+
+| Source revision, no ceiling active | Ordinary μs | With retained NIL μs | Four paired differences | Paired median |
+|---|---:|---:|---|---:|
+| `8df03f6`, B/A | 1.8581 | 2.0699 | +10.66%, +11.07%, +10.13%, +12.89% | +10.87% |
+| `01ccbcf`, D/C | 1.8727 | 2.0936 | +11.64%, +8.21%, +10.50%, +12.21% | +11.07% |
+
+The revision effects at constant registration counts were +1.50% for C/A and +1.38% for D/B. Those are a separate comparison. Each of the eight primary pairs slowed down with only an extra `NIL` owner. The earlier code at `8df03f6` has no prepared condition, no reservation logic and no `STORAGE-CONDITION` path in `Heap.make`. Yet it exhibited almost the same effect. The additional registration is sufficient to explain most of the observed penalty on this workload. The evidence does not identify an internal mechanism in V8, or establish the same effect on longer computations.
+
+This positive control justifies testing the design above. Use the standard session root reader for the prepared condition and its current packet while preserving each value's lifetime. Keep the existing public API, marker, 44-word budget, collection decisions and transfers. Restore the original budget comparison before measuring this candidate.
+
+### Reproduce the owner and shutdown probes
+
+Run this on the exact source revision to examine. The unclocked instrumentation lives entirely under `scripts/`. In particular, it does not override the heap implementation of the timer. The [checked local invocation](../sources/64-owners-before.txt) below uses the current architecture with checks off and on. For both workers use the same request without `--here`.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/77-owners.ts"
+  trap 'npm run -s gate -- unlink 77-owners.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-owners,cl/storage-dispose
+)
+```
+
+The registration probe reports the idle count and the increment while an operation is active. Sum those two numbers for the peak. Its failed primitive path must return to the idle number. To see the effect of one additional independent owner before consolidation, use a tree at `a75b075`. In that tree `01ccbcf` supplies the production source and the ticket contains both tests.
 
 ## Reproduce the comparisons
 

@@ -479,3 +479,60 @@ npm run -s gate -- plan test --base 54feebc --suites cl/gray,typecheck/apps/comm
 npm run -s gate -- plan test --base 54feebc --suites cl/gray,cl/tgs,cl/flexi,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/gray,cl/tgs,cl/flexi,typecheck/apps/common-lisp
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8303 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/19-hosts-plan.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/19-hosts-plan.txt|cut -c1-180
 ```
+
+## Step 9 — Design and implement the unsigned octet specialization
+
+`e80c28c` preserves the original larger upstream failure. `8ecc5ff` records the design and the failing isolated probe before code changes. `d647bf2` adds typed octet leaves and revises the wire formats.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Read the two transfer predicates in the pinned Flexi input and output sources. Captured their failure without ASDF. Added a docmgr design addendum and related the implementation files. Chose a typed, untraced octet storage leaf, the existing descriptor grammar, one list of checked byte values in each artifact and a compound Lisp type specifier. Exposed the file runtime revision so system sources can invalidate cached programs when the compiler changes.
+
+### Why
+
+A general T vector often contains only integers. Its contents cannot tell a library whether it should use the octet path. A typed leaf enforces the same range for all aliases and represents each octet as an even tagged word.
+
+### What worked
+
+The after probe reported `(UNSIGNED-BYTE 8)` with both binary predicates true and `:OUTSIDE` for 256. The corrected run in `13-rooted.txt` typechecked and passed four direct tests with checks off and on, including mutation, image restore, GC stress, invalid data and old revisions. `docmgr doc relate --help` showed repeatable file notes and the actual call added five links to the design document.
+
+### What didn't work
+
+Before the change the probe raised `AssertionError [ERR_ASSERTION]` with actual `[ 'T', '(SIMPLE-ARRAY T (3))', 'NIL', 'NIL', 'T', 'T', '256' ]`. The first full stress test caught `Error: <string>:139: unknown heap handle` in Types.typeOf. Both failures and complete job logs are in `13-before*.txt` and `13-typed*.txt`.
+
+### What I learned
+
+The list constructor builds the tail first. Type-of must retain the newly allocated compound type specifier as well as the dimensions until the enclosing list is built. The revised stress run passed.
+
+### What was tricky to build
+
+A registered DEFTYPE can define OCTET inside a user package. The internal element tag cannot be interpreted as an interned CL symbol. Use the explicit list `(unsigned-byte 8)` at every public type boundary.
+
+### What warrants a second pair of eyes
+
+The coordinator is moving internal consumer scripts to the CTK-IMAGE/2 marker. Earlier compiled-file fixtures carry ctk-cl-core/1. Regenerate cross-host fixtures to verify their replacement.
+
+### What should be done in the future
+
+Continue the full sequence corpus and recheck transfer after the new revisions. Keep old producer logs as historical evidence.
+
+### Code review instructions
+
+Read design-doc/02 with test/octet-arrays.test.ts. Trace type upgrading through arrays.ts and types.ts, typed writes through heap.ts and the two decoders through wire.ts.
+
+### Technical details
+
+```sh
+docmgr doc add --ticket CTK-CL-017 --doc-type design-doc --title 'Specialized octet vectors for bivalent Gray stream I/O'
+docmgr doc relate --help | head -45
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/design-doc/02-specialized-octet-vectors-for-bivalent-gray-stream-i-o.md --file-note 'apps/common-lisp/src/world/arrays.ts:Descriptor grammar and public array element selection' --file-note 'apps/common-lisp/src/world/heap.ts:Typed leaf storage and field validation' --file-note 'apps/common-lisp/src/world/types.ts:Type inclusion and public compound specifiers' --file-note 'apps/common-lisp/src/world/unit-wire.ts:Compiled-file literal records' --file-note 'apps/common-lisp/src/world/image-arena.ts:Whole-world storage encoding'
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-probe; npm run -s gate -- unlink 62-octet.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-probe,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi-corpus && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-corpus; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-arrays,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-arrays,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts && npm run -s gate -- plan test --base 54feebc --suites cl/octet-arrays,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/octet-arrays,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-octet.local.ts
+```

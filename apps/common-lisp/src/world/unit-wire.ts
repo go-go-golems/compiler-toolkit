@@ -9,7 +9,7 @@ import type { Literal, Unit } from './unit.ts';
 import { index, octets, vector } from './wire.ts';
 
 export const fileFormat = 'CTK-FASL/1';
-const runtime = 'ctk-cl-core/2';
+export const fileRuntime = 'ctk-cl-core/2';
 
 function check(ok: unknown, why: string): asserts ok {
   if (!ok) throw Error('invalid compiled file ' + why);
@@ -88,7 +88,7 @@ function encodeLiteral(l: Literal) {
 }
 
 export function encodeUnit(file: string, units: Unit[], literals: Literal[]) {
-  return frame(fileFormat, [runtime, [], file, literals.length, units.length,
+  return frame(fileFormat, [fileRuntime, [], file, literals.length, units.length,
     literals.map(encodeLiteral),
     units.map(u => [u.destination ?? null, encodeCore(u.program.core, Number)])]);
 }
@@ -214,7 +214,7 @@ function validate(literals: Literal[]) {
 
 export function decodeUnit(bytes: Uint8Array, limits: ArtifactLimits = {}) {
   const [revision, features, source, count, n, records, templates] = vector(unframe(fileFormat, bytes, limits), 7);
-  check(revision === runtime, 'runtime revision');
+  check(revision === fileRuntime, 'runtime revision');
   check(!vector(features).length, 'required feature');
   const file = text(source);
   const rows = vector(records, index(count));

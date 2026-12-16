@@ -8,7 +8,31 @@ Topics:
 DocType: design-doc
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/node-heap.ts
+      Note: Uniform native scanner and host frontier
+    - Path: repo://apps/common-lisp/src/world/heap-scan.c
+      Note: Native strong edge traversal
+    - Path: repo://apps/common-lisp/src/world/heap.ts
+      Note: Root registrations, arena mutation, mark, slide and reservation logic
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Verified bytecode pool ownership and recurring name enumeration
+    - Path: repo://packages/mid/src/trace.ts
+      Note: Emitted moving reference updates for Scheme and Elixir
+    - Path: repo://packages/toolkit/src/stages.ts
+      Note: Demand graph for the runnable discovery plans
+    - Path: repo://ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/01-study.mjs
+      Note: Fluent discovery study over completed traces
+    - Path: repo://ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/03-service.mjs
+      Note: Checked restoration, request stream and edit
+    - Path: repo://ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/05-pools.mjs
+      Note: Controlled intervention on code pool metadata
+    - Path: repo://ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/07-index.mjs
+      Note: Reverse suffix deletion replay
+    - Path: repo://ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/08-receipts.py
+      Note: Reproduce timing tables and index checks
+    - Path: repo://ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/11-api.ts
+      Note: Type-checked proposed callers
 ExternalSources: []
 Summary: A collector plan language, an executable observation experiment and a design for a bounded nursery.
 LastUpdated: 2026-12-16T13:51:43.304108263-05:00
@@ -17,6 +41,10 @@ WhenToUse: Read before modifying the heap, root providers, scanner or collector 
 ---
 
 # Designing and measuring a generational Lisp heap with reusable collector components
+
+**Recommendation.** Improve the full collector's access to stable bytecode references first. In two independently built images, preparing those references reduced the measured pause and p99 in every paired comparison. Next, prototype a nursery that can decline unsafe work. Only about two words in a thousand survived the measured steady intervals. The number of host references a nursery must account for is much larger than that figure suggests.
+
+Sections 2–5 describe the actual runtime and executed experiments. Section 6 gives a proposed, type-checked interface. Sections 7–9 explain the algorithm, its proof obligations and the implementation order. Section 10 lists the files and reproduction commands. There is no young collector enabled in the application.
 
 ## 1. The question and the supported domain
 
@@ -380,9 +408,24 @@ All sixteen pairs reduced total compaction time, p99 and maximum response latenc
 
 The [driver](../scripts/05-drive.py) prepares lists only for already installed programs. This is important. Preparing them for every transient form during compilation could move work to startup and retain additional host storage. The simplest exact production experiment is to make this an explicit choice for a stable code pool. Retain the original enumeration for mutable providers. Reclaim the prepared data with the pool. Measure the cost through build and installation before deciding when to enable it.
 
+### 5.4 Which part of preparation matters?
+
+The previous comparison changed both how the program was enumerated and how many names it returned. A third image in `r11122` separated these effects on the portable scanner. The new control materializes an ordinary array including duplicates. The last variant stores the distinct names in a `BigInt64Array`.
+
+| Representation | Stored words | Preparation, ms | Compact total, ms | p99, ms | Maximum, ms |
+|---|---:|---:|---:|---:|---:|
+| Existing generator | No added table | 0.16 | 380.52 | 38.61 | 68.58 |
+| Array with duplicates | 56,246 | 16.37 | 232.50 | 26.79 | 51.98 |
+| Ordered distinct array | 25,712 | 19.88 | 212.91 | 25.36 | 49.82 |
+| Packed distinct words | 25,712 | 22.74 | 213.31 | 25.81 | 52.48 |
+
+Preparing the ordinary array saved a paired median 148.02 ms in `compact` across 1,000 responses. Removing duplicates saved another 20.25 ms, with all four pairs improving for that interval. The p99 benefit of removing duplicates alone reversed in two pairs. Packing the distinct words changed total compaction by +0.02 ms at the paired median, with two changes in each direction. These [matched results](../sources/10-pairs.tsv) support ordinary arrays. A stored word count is not a measurement of the memory cost of a JavaScript array.
+
+For a stable service the preferred candidate is the ordered distinct array. It avoids repeated bytecode traversal, stores fewer references and needs no packed buffer protocol. A plain array with duplicates is the simpler control. A one-shot compiler may be better served by the original generator because it pays no preparation cost. The trial changes no default.
+
 ## 6. The proposed collector API
 
-The next examples describe a design, not exports available in the current npm packages. The runnable API in section 4 already exercises fragments, contextual help, callback timing and reuse of a dependency graph. A collector responsible for memory reclamation has stricter requirements.
+The next examples describe a design, not exports available in the current npm packages. They are also in [11-api.ts](../scripts/11-api.ts). Gate `r11124` type-checked the callers, including expected type errors for a mismatched scanner, conditional full fallback and asynchronous decision. That verifies the proposed type relationships only. The runnable API in section 4 already exercises fragments, contextual help, callback timing and reuse of a dependency graph. A collector responsible for memory reclamation has stricter requirements.
 
 ### 6.1 A small grammar
 
@@ -494,6 +537,10 @@ This sketch omits the private brand carried by library-owned components. A match
 | Safepoint | Execute the selected trace, then the heap's ordered commit | Counters and the resulting heap |
 | `describe` and `help` | Produce data, evaluating documentation only for `help` | Detached answers |
 
+The type of `Pressure` describes the two sources of a request. In the first implementation the runtime routes reservation pressure directly to full collection. Only capacity pressure can reach the example predicate. Its purpose is to opt in whenever permitted. A deployment can refine it with a synchronous policy of its own. For example, a service can decline a young collection during an edit using a signal owned by that service. It must supply a separate bound policy for each independent signal. Do not close over a mutable counter and inadvertently share it between `a` and `b`.
+
+At `build` check the declarations before constructing any heap. A plan without a whole cycle reports “a collector needs one whole cycle”. A suffix declared twice reports “only one suffix cycle is supported”. A scanner bound to the wrong domain reports “scanner and cycle cover different ranges”. This check matters for JavaScript callers without type checking. Keep dispatch internal to the heap. A callback gets no reference through which to mutate the mark queue.
+
 ```text
 Plan declaration ──build──> immutable recipe ──open──> heap-local binding
      |                           |                            |
@@ -511,3 +558,323 @@ Plan declaration ──build──> immutable recipe ──open──> heap-loca
 **Why this shape?** A switch in `make` is the simplest way to select one of two algorithms. It is sufficient for an early private experiment. It loses the ability to bind a common full strategy to multiple experiments, inspect registrations without running code, or reject a full scanner used on a suffix before opening a session. Conversely, a free-form list of phases would permit meaningless sequences such as sliding before weak resolution. Use a small decision record for dispatch and direct heap operations for effects. Use `tk.graph` where evaluations actually share computed inputs, as the trace study does. No dependency scheduler belongs on the path of every store.
 
 A proposal belongs in `apps/common-lisp` first. Reusing `tk.fragment` as a general runtime plugin mechanism would confuse an IR builder extension with the authority to reclaim memory. An ordinary function over a plan already supplies the useful part of that abstraction. The helper that currently chooses a JavaScript or C scan becomes a scanner binding during implementation. There should be one full publication path and no driver that emulates a previous heap.
+
+## 7. Implementing a safe young collection
+
+### 7.1 Select the smallest useful change of layout
+
+Give each heap two additional boundaries, `oldCount` and `oldWords`. Immediately after a completed full collection, every survivor is old. All later allocations are young. A successful young collection slides the surviving young objects down to `oldWords` and promotes them all. Previously old objects remain in place. There is no second address format and no change to Lisp equality.
+
+```text
+After a full collection
+[ old A ][ old B ] |                                 capacity
+                   ^ oldWords
+
+Before a young collection
+[ old A ][ old B ] | [ dead C ][ live D ][ dead E ]
+                   ^ oldWords
+
+After a young collection
+[ old A ][ old B ][ old D ] |                        capacity
+                            ^ new oldWords
+```
+
+A separate semispace nursery is a natural alternative. It gives the evacuator a disjoint destination, but it also consumes reserved space and requires each handle lookup to identify its arena. The current order-preserving slide already supplies a contiguous suffix. Promote at its first survival to avoid maintaining ages, multiple survivor spaces and new cross-generation edges after a successful cycle. The measured rate of old death during reload is the cost to watch. A survivor space is worth another experiment if short-lived promoted objects repeatedly cause full collections.
+
+### 7.2 The invariant a barrier must maintain
+
+Write `O` for the mature prefix and `Y` for the newly allocated suffix. A minor collection retains every element of `O`. This includes objects no longer reachable from roots. Therefore it must preserve every outgoing strong reference from **all retained old records**, even when the source would fail a full mark. Otherwise a later verifier, callback or diagnostic can encounter a dangling handle.
+
+The remembered set is the set of old holders that may have acquired a young reference. A write barrier is the code that updates that set when a mutation occurs. Use a set of slot indices for the first implementation. Old slots do not move within an interval. Each successful cycle promotes all survivors and starts a new interval with no young objects, so the set can start empty. New storage for a whole object is useful because `Heap.set` already resolves the destination. A card table, which records fixed-size regions of memory, is a better experiment if a few huge vectors make rescanning disproportionately expensive. No such size threshold is established here.
+
+| Mutation or event | Required action | Reason |
+|---|---|---|
+| `Heap.set` on a strong field | After validation and the store, record an old destination in the same operation. | The path covers ordinary destructive updates. A conservative dirty holder avoids another lookup on each store. |
+| `Heap.copyStorage` | Record the old destination of any nonempty general-vector copy, including overlapping ranges. | The method writes through `copyWithin`, bypassing `set`. |
+| `make` and `filled` | Protect constructor inputs and publish a young record. | The source object is new. It cannot be an old holder. |
+| `construct` | Retain the current no-collection window and publish all records as young. | An earlier record in the same batch is already young. |
+| Symbol, table, class or stream modification | Update a heap-owned host-edge record, or block young collection while the provider is opaque. | Host state can change without an arena store. |
+| Array growth, hash resize | Preserve ordinals, generation boundary and remembered entries. | Resizing copies storage and rebuilds the index in slot order. |
+| Full collection | Reset the generation boundary, dirty sets and any per-cycle scratch only after successful publication. | Every live ordinal can change. |
+
+```text
+store(owner, i, word)
+    resolve owner and validate i and word using the current layout
+    assign the word
+    if a nursery is enabled and owner belongs to O and i is strong
+        dirty.add(owner.slot)
+
+copy(from, source, to, target, length)
+    validate kinds and ranges and perform the existing overlapping copy
+    if nursery enabled, length positive, to is an old general vector
+        dirty.add(to.slot)
+```
+
+Both hooks must run in the same synchronous operation as the effect. A hook in a Lisp primitive such as RPLACA is insufficient. The same slot can change through a debugger, the image reader or an embedding call. The full-only plan should allocate no dirty set.
+
+### 7.3 Make the host's obligations explicit
+
+The hardest edge is one an ordinary arena traversal cannot see. The first implementation should distinguish three cases at registration. These are internal capabilities of the owning subsystem. A workload configuration cannot assert that an arbitrary callback is safe.
+
+1. **Stable identities.** A verified, immutable code pool can supply its precomputed list of names. A newly attached record contributes its current references immediately. Once all of those objects have been promoted, an unchanged old list cannot contain a newly allocated handle. A symbol can acquire new associated state, so the symbol registration itself is tracked independently.
+2. **Published mutable identities.** A trusted component maintains a list of currently valid words as part of each update. A change to an old or immediate owner records that owner in the heap's host remembered set. A change to the references of a young owner updates the same owned list. The list is read only if that young owner is reached. These lists must describe the same references as full tracing. Do not maintain one root specification per scanner.
+3. **Opaque or promptly retired state.** Keep the existing provider and full-trace behavior. A live registration whose outgoing references can change invisibly, or whose retirement has observable effects that cannot wait for a full collection, prevents a young cycle. Count such registrations at attach, detach and retirement. The pressure check then takes constant time.
+
+The second category needs explicit infrastructure. Add a heap-owned registration handle at the implementation layer. Its `replace(words)` operation publishes a fresh vector of references and records its owner in one mutation. `release()` removes both the registration and any dirty entry. Use it first for an owner whose complete mutation paths have been audited. A read-only closure over a mutable JavaScript map does not qualify. Where an existing provider is the authority, migrate all writes for that owner in a single change or leave it opaque.
+
+For the initial pilot classify all external `attach` registrations as opaque. Never call an arbitrary provider merely because its owner happens to be mature. Empty-edge internal cleanup entries may be deferred only after their owners have proved that postponement until a full collection is unobservable. File closure in `Streams.register` requires particular care. Make attached owners on young arena objects enumerable for retirement if their owner dies. Never read their edges as a root just because they are registered.
+
+An immediate owner has no physical generation. Treat tracked immediate owners as retained until a full collection, consider their current published edges at registration and every update, and do full-trace retirement for them. Audit `LispSymbol.trace`, `acquire`, `release` and all `Cell` changes together. A reference from an immutable program name list to a symbol that was uninterned later must still preserve the symbol's current value. Re-evaluate symbol ownership on the full path. Never cache the result of `metadata.has(name)`.
+
+Keep a **blocker count by registering subsystem** in the diagnostics. If the real service still always selects a full trace, identify the owners that prevent eligibility. Migrate only the next demonstrably useful category. This design can initially yield zero eligible young collections. The observation table in section 5 uses an oracle and gives no minimum number of legal cycles.
+
+### 7.4 Determine when a suffix scan is sound
+
+The public `collect()` remains exact. An image query always runs an independent mark on persistent roots. Verification, stress, pressure involving reserved words, an externally visible weak container, an opaque provider or a request requiring more space than an empty suffix offers all use the full procedure. Start with a count of allocated weak containers and conservatively block even when one might be unreachable. The full mark can remove it. This simple rule preserves weak clearing and avoids a second algorithm for deciding whether an old referent is actually dead.
+
+For an eligible pressure event, first let the trusted policy decline. Snapshot the ordinary roots and the pending arguments exactly once before provisional marking. No external provider runs twice if an attempted young scan proves insufficient. Reuse that snapshot, in order, if a full trace is required. Do not retain those words as extra roots after the operation.
+
+An active reservation by itself need not prevent the fast path. Check the same trigger as `Heap.make`, using the reservation phase and the size including the identity word. A request reaching the protected zone forces the full path even if the arena is also exhausted. Take the full path during delivery or rearming of a storage condition as well. For an ordinary armed reservation below the trigger, a sufficient early rejection is `oldWords + requestedWords > min(capacityWords, allowedWords)`. Even a completely dead young region could not fit the request under that bound. The existing allocator alone applies the refusal, rearming and growth rules.
+
+```text
+respondToPressure(request)
+    if exact operation, unsafe host state, weak objects or budget pressure
+        perform ordinary full trace and commit
+    else if no suffix plan, no possible fit or policy declines
+        perform ordinary full trace and commit
+    else
+        seed = snapshot registered roots and pending inputs once
+        candidate = markYoung(seed)
+        if candidate leaves too little free space
+            discard scratch and use full mark from seed
+        else
+            commitSuffix(candidate)
+    let the allocator apply its existing capacity and reservation checks
+```
+
+The simplest definition of too little space uses the current allocator's existing decision. Fall back if the prospective end exceeds the arena or allowance, or if the retained set would cause the current growth rule to expand the arena. A large dead prefix must not cause a premature growth decision. If the only reason for fallback is this conservative growth check, report it separately. Keep externally requested full pressure and provisional work distinct in the statistics. Never consume the condition-delivery allowance via a speculative cycle.
+
+```text
+markYoung(seed)
+    allocate scratch for the suffix only
+    discover(w)
+        if w is a valid handle in Y and its relative slot is unmarked
+            mark its relative slot and enqueue its absolute slot
+
+    discover all seed words
+    for each dirty old arena holder
+        discover the words in its current strong suffix
+    for each remembered mature or immediate host owner
+        discover its current published words
+    while the queue contains work
+        take a marked young slot
+        discover its tracked host references, if any
+        discover its strong fields using the shared layout
+    return marks and the exact retained size of the young subset
+```
+
+**Why is a young object safe to release?** Consider a strong path to any live young object. If it stays entirely in the young graph from a direct root, the queue discovers it by closure. Otherwise take the last edge entering the suffix from a mature or immediate source. That source either acquired the young reference after the last completed slide, or was registered after it. The applicable barrier or host publication records that source. The remaining path stays in the young graph. By induction its end is marked. A cycle requires no special treatment because discovery enqueues a slot at most once.
+
+This proof permits extra retention through dead old holders. A full traversal remains the only way to reclaim their storage, establish exact image reachability and perform externally observable cleanup. In verification runs compare the full live set with the young result by inclusion. Require equality for the fully observable result after a forced full collection on equivalent inputs. Equality of the two intermediate sets would reject legitimate conservative retention.
+
+Concretely, compare `(full live slots ∩ young slots) ⊆ candidate slots` before either slide, using disjoint scratch marks, the same root snapshot and stable published reference lists. For a diagnostic run commit only the full result. The candidate must never read the full mark. To check the post-slide behavior, run identical input in separate fresh workers and force a full collection at the same program boundary. Compare Lisp results, observable cleanup and object relationships, not incidental addresses.
+
+### 7.5 Slide the suffix without rebuilding the old index
+
+A work-saving mark is insufficient if `compact` clears every bucket and reinserts all old objects. The present implementation has a useful invariant. New records are appended. `rebuild` inserts handles in slot order. Lookups probe linearly from the hash position to the first free slot. No existing entry moves during a normal insertion.
+
+Suppose the final insertion is removed. There can be no earlier key whose search depends on probing through its bucket, because that bucket was free when every earlier key was inserted. Clearing this final bucket restores the preceding table. Repeating this argument removes an arbitrary suffix in reverse order. It is essential to remove *all* recent keys before sliding survivors. Removing only dead keys in forward order can hide a live key behind a newly created hole.
+
+```text
+two keys whose home is the last bucket
+index           0     1     2     3
+after A then B [ B ] [   ] [   ] [ A ]
+remove A first [ B ] [   ] [   ] [   ]  lookup B stops at 3
+remove B first [   ] [   ] [   ] [ A ]  lookup A still succeeds
+```
+
+```text
+commitSuffix(marks)
+    invalidate the last-handle hint
+    for i from count-1 down to oldCount
+        clear bucket for header i using original offsets
+    write = oldWords
+    keep = oldCount
+    for i from oldCount through count-1
+        if i survived
+            slide record i to write with overlap-safe copying
+            set starts[keep] and types[keep]
+            insert the existing identity with its new ordinal
+            advance write and keep
+    finalize the sentinel, counts and retired young metadata
+    update used length, moved and reclaimed words without new allocations
+    make all survivors mature and reset remembered sets
+```
+
+Reuse the internal index insertion logic. Calling the current `publish` unmodified would increase the mutator allocation count for every survivor. Preserve the current full procedure's accounting. A metadata array resize may still rebuild the whole table. Defer optional shrinkage to a full cycle so that the ordinary young path can skip the prefix.
+
+[07-index.mjs](../scripts/07-index.mjs) tests the real `Heap.bucket` method. The wraparound control showed the false negative from forward deletion. The second experiment copied the arena, starts and buckets before each full slide, retained the entire old prefix in the copy, selected young survivors using the observed mark and validated every original key after suffix removal and reinsertion. `r11114` checked 844,641 outcomes on uu and 844,793 on bling over 18 cycles per host. The [receipt summary](../sources/08-receipts.txt) reports the counts. These are lookup checks across cycles, not counts of distinct objects.
+
+This proves feasibility for the sampled indexes. The test copies the whole structure and checks all keys. It supplies no performance number for an in-place implementation. The proof depends on the current probing discipline. An index that reorders entries on insertion or interleaves arbitrary deletions needs its own deletion rule. The simplest fallback is a full rebuild. A separate young index would make discarding young keys easy but add a second lookup domain to normal reads.
+
+## 8. Which components belong in the toolkit?
+
+The [second edition of The Garbage Collection Handbook](https://gchandbook.org/editions.html) dates to 2023. The relevant engineering questions here are how to choose the region to collect, how to describe outgoing references, how the compiler exposes roots and who may move memory. [MMTk's plan interface](https://docs.mmtk.io/api/mmtk/plan/trait.Plan.html) provides a useful precedent for separating constraints, collection work and release. Its [generational introduction](https://docs.mmtk.io/tutorial/mygc/gencopy.html) motivates testing the survival distribution. The [V8 team's description of generational scavenging](https://v8.dev/blog/trash-talk) explains why incoming references from the old generation are additional roots. It describes a particular implementation of V8. It does not establish which V8 algorithm ran inside a particular Node process in our measurements.
+
+### 8.1 Three existing clients
+
+| Runtime | Identity and movement | Actual integration points |
+|---|---|---|
+| Common Lisp | Stable 64-bit handles. Payload records slide. | [Heap](../../../../../../apps/common-lisp/src/world/heap.ts), [Node scanner](../../../../../../apps/common-lisp/src/node-heap.ts), [saved images](../../../../../../apps/common-lisp/src/world/image.ts) |
+| Scheme and Elixir | A moving collection updates tagged references in roots and fields. Scheme uses i64, Elixir i32. | [Scheme](../../../../../../apps/scheme/src/heap.ts), [Elixir](../../../../../../apps/elixir/src/mid/heap.ts), [Mid range emission](../../../../../../packages/mid/src/trace.ts) |
+| JavaScript | The generated runtime copies objects and tracks tagged writes into image storage. | [RTQ binding](../../../../../../apps/js/src/rtq/gc.ts), [collector, barrier and verifier](../../../../../../apps/js/runtime/gc.rtq) |
+
+In Scheme and Elixir `emitTraceRange` emits a loop over a fixed memory range. The caller supplies the emitted forwarding operation. Root slots have the shared `ROOT_SLOT_BYTES` stride. Payload fields advance by the tagged word width. The API already captures a useful common operation across two representations. A forwarder that returns an updated pointer is unnecessary for Common Lisp's stable handles.
+
+For a Mid backend inspect [opt/gcroots.ts](../../../../../../packages/mid/src/opt/gcroots.ts). In precise mode `GC_ROOT` identifies values that carry roots. `keepCollectorsCalled` protects the relevant call boundaries from inlining. `keepGcRoots` arranges publication and use of relocated values. An interior address derived from a movable root cannot remain usable across a collecting call. This is a compiler liveness constraint. The Common Lisp activation protocol instead publishes typed words for a machine that owns suspended frames. Neither mechanism subsumes the other.
+
+### 8.2 What to share and when
+
+- **Reuse now.** Use `Documented`, `Collection` and the existing stage graph for experiment descriptions. Use the current Mid tracing helpers when emitting a copying collector. Reuse the service worker's clock and oracle.
+- **Keep local.** Put the Lisp layout, symbol ownership, retirement, image, reservation and stable-index rules in Common Lisp. Upgrading a Scheme semispace does not need a Common Lisp symbol table.
+- **Candidate for extraction.** A trace experiment can use detached object identities, explicit roots, strong references and edge classes independent of physical representation. Exercise it once against the Common Lisp holder set and once against the JavaScript dirty-card verifier. The JavaScript producer must correlate identities before and after forwarding. Extract the analysis only when those two producers can answer the same question without either client imitating the other's layout.
+- **Do not erase differences.** A moving direct-reference collector must rewrite every live reference. A handle collector updates its index. A single callback that sometimes rewrites and sometimes ignores a word would hide this difference at precisely the boundary that requires proof.
+
+### 8.3 Alternatives and decision criteria
+
+| Candidate | Simplest useful alternative | Why or when to proceed |
+|---|---|---|
+| Prepared program references | Run the original generator at every full mark. | Keep the generator for ephemeral units. Experiment with stable units where repeated traces repay preparation. |
+| Young suffix slide | Keep the current collector and change the initial capacity. | Capacity already changes collection frequency. The suffix aims to reduce individual pause work without requiring another arena. |
+| Young semispace | Slide the suffix in place. | Compare when copying only survivors could avoid visiting enough dead records to repay space and index complexity. |
+| Nonmoving mark and sweep | Keep dense sliding. | Stable handles already make movement local. Sweep would require allocation from holes, a fragmentation measure and a new index invariant. |
+| Incremental marking | Shorten synchronous work first. | Incremental steps require a mutation invariant while marking is incomplete and a budget for each step. Measure remaining pause targets first. |
+| Concurrent or parallel collection | Continue using one synchronous owner and the callback-free native scan. | Cross-thread ownership, handshakes, memory ordering and safe host callbacks demand runtime infrastructure the present synchronous binding lacks. |
+
+This order tests increasingly invasive explanations. It does not rank all collectors for all applications. Select the simplest experiment that can answer the next question under the actual representation.
+
+## 9. Implementation and review sequence
+
+### 9.1 First change the cost of a full mark
+
+1. In [machine.ts](../../../../../../apps/common-lisp/src/world/machine.ts) isolate the enumerator for the names of one installed, verified program. Use the program's existing ownership boundary. The cache holds words and belongs to the same pool. It cannot own the pool or become a global root.
+2. Establish which installation paths provide immutable bytecode. Preserve the original source of truth for mutable or short-lived units. If a supported operation replaces a program, associate new storage with the new program before publication. Never reuse a table solely because a file path or function name matches.
+3. Use the full scanner unchanged. Exercise uninterning, release of the final closure, restore, repeated edits and native image teardown. Compare total setup, CPU, RSS and pauses against direct enumeration on cold builds and running services.
+4. If preparation wins only after repeated scans, bind it to deployments that actually reach that use count. The observed service is a single workload. Avoid a fixed global promotion or preparation threshold based on these medians.
+
+### 9.2 Extract mechanisms and add the young path
+
+| Order | Proposed source change | Evidence before proceeding |
+|---|---|---|
+| A | In `apps/common-lisp/src/world/heap.ts` separate root enumeration, strong traversal and publication without introducing a second full collector. Bind the existing native scan in `src/node-heap.ts`. | Same portable and native full-mark behavior, including failed provider and retry tests. |
+| B | Introduce the small plan and bound pressure decision in a new `world/collector.ts`. Keep host modules out of portable imports. Export only adopted handles through `apps/common-lisp/src/index.ts`. | Type-check the section 6 callers and the impossible compositions. Count callback evaluations and create independent worlds from one plan. |
+| C | Add boundary tracking and the two store hooks. Give internal metadata registrations explicit ownership and eligibility. | Run the existing full collector while recording shadow misses, untracked stores and blocker counts. Every omitted strong edge must be explained and repaired. |
+| D | Introduce the suffix trace with an isolated mark buffer. Derive reachability from published references, never from a full mark. | In a diagnostic binding, compare the same immutable input against the production full trace, testing inclusion and retained edges. Include dead old holders. |
+| E | Refactor slot insertion, implement reverse suffix removal and promote survivors. Keep the existing full path for exact requests. | Exercise wraparound, repeated slides, capacity changes, quota pressure, pending arguments and forced full collection. Verify membership and complete semantics. |
+| F | Measure an opt-in plan with fallback diagnostics. | Report eligible, attempted, committed and full cycles separately. A plan with zero committed young cycles is a negative result. |
+
+Do not build a native suffix scanner until the portable path establishes a benefit and its remaining cost is in traversal. At that point use a separate capability for relative slot marks and a bounded frontier. Do not pass a suffix-sized marks array to the existing whole-arena C ABI.
+
+### 9.3 Correctness exercises for the intern
+
+Start with the [heap tests](../../../../../../apps/common-lisp/test/heap.test.ts). They already enumerate directed graphs on three vertices, exercise long lists, constructor inputs, hard limits, recovery and interruptions. Extend existing cases by selecting an old subset, publishing it with a full collection, creating the remaining young vertices and installing the final edges through the public mutation paths. Three vertices suffice to express an old-to-young edge followed by a back edge or a second young child. They do not replace the long-list and realistic service checks.
+
+- **Remembered sources.** Retain an old object with a single young child through scalar writes and separately through `copyStorage`. Overwrite, clear, copy overlapping ranges and mutate several slots of the same destination. Include a dead old holder whose child must remain valid until a full cycle.
+- **Host ownership.** Use the seven-child example from section 5. Add a symbol that is interned, then uninterned while referenced from installed code. A provider with a visible retirement action must force the full path unless its exact semantics have been implemented.
+- **Weakness and interruption.** Construct a weak container at the budget boundary. Verify that the input survives construction but a subsequent full collection can clear it. Exercise a provider that aborts a trace, then retry successfully without stale marks, lost dirty state or early retirement.
+- **Compiler and runtime interaction.** Run [native stack tests](../../../../../../apps/common-lisp/test/native-stack.test.ts) and [native heap tests](../../../../../../apps/common-lisp/test/native-heap.test.ts) with frame publication, generated cell and pair construction, debugger access and deoptimization. Assert the relevant path counters as well as answers.
+- **Image and resource behavior.** In [image.test.ts](../../../../../../apps/common-lisp/test/image.test.ts), save a world with temporary and persistent owners, restore it and check shared and circular identities. Exercise [storage-pressure.test.ts](../../../../../../apps/common-lisp/test/storage-pressure.test.ts) and [stream-file.test.ts](../../../../../../apps/common-lisp/test/stream-file.test.ts) with handlers, rearming and deferred host cleanup.
+- **Qualification.** Use the existing register-by-name ANSI comparison and CL-PPCRE, Alexandria and event application jobs from PERF-07. Record every baseline failure and omission separately. Check both architectures. Compare values and observable effects, never generated machine bytes.
+
+### 9.4 Measurement contract
+
+Record each application phase independently. Include cold compilation, restoration, first verified reply, steady state, edit and warm reuse. Record elapsed and process CPU time, allocation words and count, free and used arena capacity, scans by domain, root and provider counts, dirty holders, fields visited, promotion, retained old words, index operations, and moved and reclaimed words. Measure time in complete collection, p50, p95, p99 and maximum response time, process peak RSS and host allocation counters. Record which response contained a collection. The latency of an entire marked response is an upper bound on time spent inside its collector.
+
+Use fresh workers, fixed inputs, balanced order and at least the existing comparator in every study. Pin one image within a comparison and repeat on another image to assess layout sensitivity. The service's 1,000 replies leave ten ranks above empirical p99. They cannot resolve rarer tails reliably. Publish individual differences and reversals. Additional repetitions should be driven by uncertainty in the decision. Correctness is gated. Timing is a report and a basis for policy selection.
+
+The incremental benefit of a nursery must be measured against the best supported full-only configuration on the same workload, including the cost of writing the remembered set when no collection occurs. If the full collector with prepared immutable references meets the latency target at lower complexity, stop there.
+
+## 10. Where to read, run and verify the work
+
+### 10.1 File and API map
+
+All paths in the first table are relative to the repository root. Follow the named functions when line numbers move.
+
+| File | Start here | Question it answers |
+|---|---|---|
+| [apps/common-lisp/src/world/heap.ts](../../../../../../apps/common-lisp/src/world/heap.ts) | `make`, `set`, `copyStorage`, `attach`, `compact`, `bucket` | When can a handle move, survive or become unreachable? |
+| [apps/common-lisp/src/world/machine.ts](../../../../../../apps/common-lisp/src/world/machine.ts) | `names` and the code-pool registrations | Which identifiers does installed bytecode keep live? |
+| [apps/common-lisp/src/node-heap.ts](../../../../../../apps/common-lisp/src/node-heap.ts) | Native heap binding | Which arrays cross the boundary and who finishes a mark? |
+| [packages/toolkit/src/stages.ts](../../../../../../packages/toolkit/src/stages.ts) | `StageGraph`, returned by `tk.graph` | When does a new trace invalidate a shared input? |
+| [collection.ts](../../../../../../packages/toolkit/src/collection.ts) and [docs.ts](../../../../../../packages/toolkit/src/docs.ts) | `Collection` and `Documented` | How do callers inspect named components or request contextual help? |
+| [packages/mid/src/trace.ts](../../../../../../packages/mid/src/trace.ts) | `emitTraceRange` | Which assumptions differ in a runtime with a different reference representation? |
+| [packages/toolkit/docs/api-design.md](../../../../../../packages/toolkit/docs/api-design.md) | The public API review | What must be visible at authoring, execution and inspection time? |
+
+The ticket's scripts are deliberately outside the application. The observer accesses implementation fields in the source build to perform a controlled study. It is unsuitable as a runtime extension point. This table follows the dependencies of the evidence.
+
+| Ticket files | Job |
+|---|---|
+| [00-probe](../scripts/00-probe.mjs), [01-study](../scripts/01-study.mjs) | Probe the installed toolkit and compile the source declarations into a dependency graph. |
+| [02-controls](../scripts/02-controls.mjs), [02-observe](../scripts/02-observe.mjs) | Produce a graph with known omissions and capture the normal mark. |
+| [03-service](../scripts/03-service.mjs), [03-study](../scripts/03-study.py), [04-audit](../scripts/04-audit.py) | Restore, run and edit the application. Read both hosts' logs and calculate phase totals. |
+| [05-pools](../scripts/05-pools.mjs), [05-drive](../scripts/05-drive.py), [06-compare](../scripts/06-compare.py) | Vary only the enumeration of installed names. Pair runs by scanner and rotation. |
+| [07-index](../scripts/07-index.mjs), [08-receipts](../scripts/08-receipts.py) | Exercise collisions and check every replayed lookup. Reconstruct the timing tables from the original records. |
+| [09-storage](../scripts/09-storage.py), [10-storage](../scripts/10-storage.py) | Rotate four representations with the same portable scanner and separate the effects on preparation, pause and latency. |
+| [11-api](../scripts/11-api.ts), [11-tsconfig](../scripts/11-tsconfig.json) | Type-check the proposed declarations and callers against the current packages without emitting runtime code. |
+
+### 10.2 Start with the archived data
+
+From the repository root, use the committed artifacts first. The commands below only read existing data. `cmp` compares tables from the same input, not generated code from two compilers.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit
+python3 -B "$ticket/scripts/04-audit.py" |
+  cmp - "$ticket/sources/03-study.tsv"
+python3 -B "$ticket/scripts/04-audit.py" 07-replay |
+  cmp - "$ticket/sources/07-replay.tsv"
+python3 -B "$ticket/scripts/08-receipts.py" |
+  cmp - "$ticket/sources/08-receipts.txt"
+```
+
+Read [03-study.tsv](../sources/03-study.tsv) by phase. Divide surviving words by newly allocated words **within** the required phase. The first collection spans restoration and service. The final flush and edit have their own lifetimes. Do not silently add either to the steady sample. Read [10-workers.tsv](../sources/10-workers.tsv) to recover the individual workers behind the representation table. A worker's maximum is the largest observed response. A median of worker maxima is not a worst-case bound.
+
+### 10.3 Reproduce on Gate
+
+Use a workspace with its dependencies installed, the pinned data fetched by Gate, and no competing ticket overrides for the same workload. Read the [Gate user guide](../../../../../../tools/gate/docs/user-guide.md) and the [uu protocol](../../../../../../tools/uu/README.md) before submitting. The base below is the pre-study revision used in this branch. For a new implementation replace it with the revision your branch started from. Set `ticket` as above.
+
+```sh
+npm run -s gate -- link "$ticket/gate/84-age.ts"
+npm run -s gate -- link "$ticket/gate/89-api.ts"
+checks=cl/gc-probe,cl/gc-age,cl/gc-contract
+npm run -s gate -- test --base dbf24a3 --no-supersede \
+  --also "$checks" --suites "$checks"
+npm run -s gate -- unlink 89-api.local.ts
+npm run -s gate -- unlink 84-age.local.ts
+```
+
+The probe checks the observable heap hooks and the plan's callback timing. The age suite checks the service on x64 and arm64. The type contract runs on x64. The two timing studies use alternative definitions of the same `bench/timed` workload. Link exactly one of them at a time. Choose a fresh label for every timing. These commands illustrate one campaign of each kind.
+
+```sh
+npm run -s gate -- link "$ticket/gate/86-pools.ts"
+checks=cl/gc-names,cl/service-heap,cl/service-prime
+npm run -s gate -- test --base dbf24a3 --no-supersede \
+  --also "$checks" --suites "$checks"
+OUT="$PWD/$ticket/sources" tools/bench/uu.sh gc-pools-new-image
+npm run -s gate -- unlink 86-pools.local.ts
+
+npm run -s gate -- link "$ticket/gate/88-storage.ts"
+npm run -s gate -- test --base dbf24a3 --no-supersede \
+  --also cl/gc-storage --suites cl/gc-storage
+OUT="$PWD/$ticket/sources" tools/bench/uu.sh gc-storage-new-image
+npm run -s gate -- unlink 88-storage.local.ts
+```
+
+The [diary](../log/01-design-and-measurement-diary.md) records the actual route, labels, probes, corrections and per-request commands. For a new image run the appropriate reader over its new JSONL file, then repeat with `--pairs`. Keep the raw records with their own timing receipt. A changed count is a reason to inspect the source, image, phase and plan identities before attributing the difference to the collector.
+
+### Later
+
+- Implement the native suffix frontier only if the portable collector spends material time tracing young fields.
+- Investigate a separate survivor generation if repeated promotion causes frequent expensive full cycles.
+- Add weak processing on the young path only with an explicit liveness rule for old referents and prompt cleanup.
+- Consider incremental or concurrent marking after measuring the remaining pauses and designing synchronization with generated code.
+- Extract a shared production library when a second runtime can use the same capability and ownership rules.

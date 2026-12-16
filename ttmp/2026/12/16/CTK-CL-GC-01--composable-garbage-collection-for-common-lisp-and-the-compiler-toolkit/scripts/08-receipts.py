@@ -9,13 +9,14 @@ scripts = Path(__file__).resolve().parent
 src = scripts.parent / 'sources'
 perf = scripts.parents[1] / 'CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts'
 receipt = runpy.run_path(str(perf/'13-audit.py'))['receipt']
-program = scripts.parent.name + '/scripts/06-compare.py'
 records = runpy.run_path(str(scripts/'04-audit.py'))['records']
 inputs = set()
-for suffix, prefix in [('pools','06-'),('repeat','06-repeat-')]:
+for suffix, prefix, reader in [('pools','06-','06-compare.py'),('repeat','06-repeat-','06-compare.py'),
+                               ('storage','10-','10-storage.py')]:
+    program = scripts.parent.name + '/scripts/' + reader
     raw = src/f'clgc01-{suffix}.jsonl'
     proof = receipt(raw,raw.with_suffix('.log'),program,[],src/(prefix+'workers.tsv'))
-    pair = subprocess.check_output([sys.executable,'-B',scripts/'06-compare.py',raw,'--pairs'])
+    pair = subprocess.check_output([sys.executable,'-B',scripts/reader,raw,'--pairs'])
     assert pair == (src/(prefix+'pairs.tsv')).read_bytes()
     build, *workers = [json.loads(line) for line in raw.read_text().splitlines()]
     inputs.add(build['source'])

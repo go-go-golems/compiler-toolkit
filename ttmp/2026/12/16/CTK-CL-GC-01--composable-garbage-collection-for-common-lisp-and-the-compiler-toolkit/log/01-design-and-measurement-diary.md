@@ -321,3 +321,76 @@ python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-commo
 python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/04-audit.py 07-replay > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/07-replay.tsv
 python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/08-receipts.py > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/08-receipts.txt
 ```
+
+## Step 5: Separate traversal from representation and check the public examples
+
+The repeated comparisons and index study are in `8da9b52`. They left one important ambiguity. Avoiding a generator and reducing the number of references changed together. I added the two intermediate controls in `9200097`, ran them against another checked image, and made the proposed callers executable as a type contract. I then completed the guide and sent it to reMarkable.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Design a small collector grammar and measure its assumptions against real Common Lisp heaps. Keep the experiment in the ticket and deliver a technical guide on reMarkable.
+
+**Inferred user intent**
+
+Determine how to compare and reuse sound collectors with explicit boundaries between plan construction, execution and inspection.
+
+### What I did
+
+- Reused the PERF-07 service worker, pinned image producer, receipt reader and controlled rotation. Added an ordinary list with duplicates and a packed distinct representation in the same driver.
+- Checked the language of plans against the public compiler packages. The source declaration is a contract test. It does not export anything from the application.
+- Recomputed every table from archived records, related the design and ticket to twelve files with docmgr and reviewed every link in the guide.
+
+### Why
+
+The cheapest useful change to a full collector may be preparing the representation of a single class of host references. A packed table is attractive only if its cost can be distinguished from eliminating repeated instruction traversal. A typed caller makes scanner mismatches and callback timing concrete.
+
+### What worked
+
+Gate `r11119` passed on both architectures. Timing `r11122` on uu produced 16 workers and one build record. Ordinary lists saved a paired median 148.02 ms per 1,000 reports in compaction. Removing duplicates saved another 20.25 ms. The ordinary array and packed distinct forms had mixed signs with a paired change of +0.02 ms for packing. `r11124` accepted the proposed callers and consumed all three expected type errors. `docmgr doctor` passed. The upload printed `OK: uploaded CTK-CL-GC-01 Composable garbage collection.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp`.
+
+### What didn't work
+
+The first `apply_patch` attempt to add the third campaign to the receipt reader reported `apply_patch verification failed: Failed to find expected lines in /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/08-receipts.py`. I had omitted the existing line `records = runpy.run_path(str(scripts/'04-audit.py'))['records']` in my context. I corrected the patch against the file and replayed all three campaigns. Packing yielded no consistent saving. Removing duplicates alone did not consistently improve p99.
+
+### What I learned
+
+Preparing a list accounted for most of the observed benefit. The corresponding hypothesis for a short-lived compiler still needs a build-through-first-response measurement. The proposed scanner type can reject a mismatched domain without exposing slot indexes or requiring a second set of collection classes.
+
+### What was tricky to build
+
+The projection worker must continue to check the answer and final live counts. The separate age study also checks the independently predicted edited result. Timing alone cannot expose the loss of a program's uninterned names. Tests with mutable programs remain necessary before deployment.
+
+### What warrants a second pair of eyes
+
+Review the lifetime of the program behind each verified pool, the reservation trigger in `Heap.make`, the requirement to snapshot roots once and the ownership of captured policy state. The proposed public contract has no runtime implementation. The private experiment relies on source fields, and a full-trace oracle is not a legal online barrier.
+
+### What should be done in the future
+
+Try an owned list on an explicitly stable installation path before a nursery. If the young path becomes useful, record eligibility vetoes by host subsystem and use the existing full collector to check inclusion.
+
+### Code review instructions
+
+Open `scripts/09-storage.py` and `10-storage.py` together. Check every rotation in `sources/10-workers.tsv` and the first column of `10-pairs.tsv`. Read `scripts/11-api.ts` last. The only runtime builder in this ticket is the observation plan in `01-study.mjs`.
+
+### Technical details
+
+```sh
+npm run -s gate -- unlink 86-pools.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/88-storage.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/gc-storage --suites cl/gc-storage
+tmux new-session -d -s 'clgc01-storage' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( PATH="$PWD/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT="$PWD/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources" tools/bench/uu.sh clgc01-storage ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-storage.log 2>&1'
+set -e; python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/10-storage.py ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-storage.jsonl > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/10-workers.tsv; python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/10-storage.py ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/clgc01-storage.jsonl --pairs > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/10-pairs.tsv
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/89-api.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/gc-contract --suites cl/gc-contract
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/08-receipts.py > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/08-receipts.txt
+docmgr doctor --ticket CTK-CL-GC-01 --stale-after 30
+remarquee upload bundle ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/design-doc/01-designing-and-measuring-a-generational-lisp-heap-with-reusable-collector-components.md --name "CTK-CL-GC-01 Composable garbage collection" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+```
+
+The reMarkable receipt is [12-reader.txt](../sources/12-reader.txt). The archive reader requires the sibling PERF-07 ticket.

@@ -84,10 +84,15 @@ static napi_value invoke(napi_env env, napi_callback_info info) {
 // Descriptor fields come from trusted compiler output. An array entry exists
 // exactly for an exported function. Check every entry before exposing the handle.
 static bool valid(const ctkw_module *m, const uint32_t *words, size_t count) {
-  if (!m || m->abi_version != CTKW_ABI_VERSION || !m->ctx || m->ctx_size < CTX_MEMORY ||
+  if (!m || m->abi_version != CTKW_ABI_VERSION || !m->ctx || m->ctx_size < CTX_MEMSIZE + sizeof(uint64_t) ||
       m->nfuncs != count || !m->array || !m->functype || !m->types || m->nimports || m->start != -1 ||
       m->ntables || m->nglobals || m->ntags || m->ndatas || m->nelems || m->nmems != 1 ||
-      m->mem_min > (UINT64_C(1) << 32) / CTKW_PAGE) return false;
+      m->mem_min > (UINT64_C(1) << 32) / CTKW_PAGE || m->nexports < count || !m->exports) return false;
+  for (size_t i = 0; i < m->nexports; i++) {
+    const ctkw_export_desc *e = &m->exports[i];
+    if (e->kind == CTKW_MEMORY && !e->index) continue;
+    if (e->kind != CTKW_FUNC || e->index >= count) return false;
+  }
   for (size_t i = 0; i < count; i++) {
     uint64_t type = m->functype[i];
     if (type >= m->ntypes || m->types[type].nparams || m->types[type].nresults ||

@@ -12,6 +12,9 @@ const groups = {
   sequences:'sequences',
   types:'hash-tables,packages,structures,types-and-classes,strings,characters',
   io:'pathnames,files,streams,printer,reader,system-construction,environment',
+  streams:'pathnames,files,streams',
+  printer:'printer',
+  reader:'reader,system-construction,environment',
   misc:'misc',
 };
 export default (g:GateConfig)=>{

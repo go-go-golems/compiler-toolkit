@@ -246,6 +246,34 @@ new image     ─── read frame ──────── reconstruct words an
 
 The parent check in `NominalTypes.restoreTypes` uses the newly bootstrapped graph, so adding a built-in edge does not require maintaining another list. Compare each ordered parent list by relocated symbol identity before replacing the map. Accept additional user-defined entries. Comparing the entire graph to a fresh one would reject legitimate user conditions and structures. Checking the frame alone would miss an incompatible graph in an envelope with the current revision. This check covers nominal edges. It cannot establish that a program stored in an image is trustworthy. The receiving host still needs a trusted producer and an explicit set of platform capabilities.
 
+### Read graph identity and suppressed input
+
+An unsigned decimal prefix has two distinct uses in the [sharpsign syntax](https://www.lispworks.com/documentation/HyperSpec/Body/02_dh.htm). A vector length can control allocation, whereas a [label](https://www.lispworks.com/documentation/HyperSpec/Body/02_dho.htm) names an object within the outermost read. The previous code converted both to JavaScript Number. Rejecting every large prefix prevented two adjacent graph identifiers from becoming indistinguishable, but also rejected valid identifiers that required no proportional allocation.
+
+In `src/world/reader.ts` keep the parsed `bigint` through label lookup. The table grows with the number of labels. It never allocates space proportional to the highest number. An unresolved back reference receives a temporary cell. After the outer form is complete, `finishLabels` replaces these cells while tracking visited words to terminate on cycles. Preserve the existing checks on sizes, padding and nesting. The new test uses 2^53 and 2^53 + 1 because these are adjacent distinct integers with the same binary64 encoding. Decimal leading zeros still denote one label. The analysis applies to the reader's standard operations. The TypeScript readtable callback still takes a host number and the Lisp dispatch function takes an exact integer.
+
+`*READ-SUPPRESS*` affects how much input is consumed. CTK follows the observed SBCL treatment of an undefined dispatch prefix while skipping input. Resume the normal token reader so it consumes any following escaped text. A prefix alone, such as `#g`, does not manufacture a result at end of file. Retain errors on the structural cases including `#<`, `#)` and sharpsign followed by a space. The [suppression rules](https://www.lispworks.com/documentation/HyperSpec/Body/v_rd_sup.htm) distinguish those cases from suppressed interpretation. Outside suppression the same unknown dispatch remains an error. See `sources/09-sbcl.txt` and `test/reader-stream.test.ts`.
+
+The first dedicated reader group recorded 957 matches in 959 calls. `sources/09-reader.tsv` has all 959 after the changes, including 674 reader cases, 75 system construction cases and 210 environment cases. The separate `misc` run matched 740 cases. `03-ledger.py --partial --save NAME` emits only files marked `incomplete` with the count and digest of the ordered prefix. A missing result cannot enter the full result matrix as an omission or a pass.
+
+### Allocate a sequence from a type constraint
+
+The archived `MAP.48` requests `(or (vector t 10) (vector t 5))` on five input elements. `MAP.ERROR.11` asks for six elements using the same two lengths in the opposite order. `SUBTYPEP` already understands both unions. The result constructor looked only at a single array specifier, so one call signaled on a feasible size and the other reported the type specifier itself as a non-sequence even though it was a list.
+
+For these operations support the existing list, cons, null and rank-one array types and their aliases, plus unions and intersections for which the normalized type determines a list or a simple vector representation at the requested length. Use the array storage types already present in the world. The [MAP requirements](https://www.lispworks.com/documentation/HyperSpec/Body/f_map.htm), [MAKE-SEQUENCE](https://www.lispworks.com/documentation/HyperSpec/Body/f_mk_seq.htm), [CONCATENATE](https://www.lispworks.com/documentation/HyperSpec/Body/f_concat.htm) and [COERCE](https://www.lispworks.com/documentation/HyperSpec/Body/f_coerce.htm) require a recognizable list or vector subtype and a determinable array element type. A wildcard element defaults to T. A string normally uses CHARACTER storage. Report a type error when no supported representation can satisfy the request.
+
+```text
+resolve requested type once inside the heap's root scope
+if the type is a list subtype
+    build one list, then check element restrictions against that same type
+if it is a vector subtype
+    select a compatible storage at the exact requested length
+    allocate one vector and fill it in evaluation order
+otherwise report an unsupported sequence result type
+```
+
+Trying each branch by running the mapping function is unsound. The function can change a global, signal or collect. A separate parser for compound type syntax would duplicate the compiler's type algebra. Use the existing normalized type, containment and subtype proof in `src/world/types.ts` and `src/world/type-proof.ts`. Keep its borrowed words rooted during callbacks. Keep the choice of how to build a result in `src/world/sequences.ts`. Preserve the direct array path for concrete requests. Check both orders of the alternatives, fixed dimensions, upgraded element types, GC during a call, and application counts. Leave general constraint solving for arbitrary Lisp predicates to later work. Calling a predicate to infer an array representation from speculative data would introduce extra effects.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

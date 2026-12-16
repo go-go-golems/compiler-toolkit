@@ -148,6 +148,18 @@ test('suppression invokes custom functions in the suppressed context without int
   assert.equal(w.current.find('FORBIDDEN'), undefined);
 });
 
+test('suppression consumes undefined dispatch tokens and preserves structural reader errors', t => {
+  const { world, check } = fixture(t);
+  check('(let ((*read-suppress* t)) (read-from-string "#garbage"))', 'NIL', '8');
+  check('(let ((*read-suppress* t)) (read-from-string "#g" nil :eof))', ':EOF', '2');
+  check('(values (read-from-string "(#+absent #9gmissing:word #+absent #wfoo| with space| 17)"))', '(17)');
+  assert.equal(world.current.find('GARBAGE'), undefined);
+  for (const token of ['#<', '#)', '# '])
+    check(`(handler-case (let ((*read-suppress* t)) (read-from-string "${token}"))
+              (reader-error () :invalid))`, ':INVALID');
+  check('(handler-case (read-from-string "#garbage") (reader-error () :invalid))', ':INVALID');
+});
+
 test('READ on a terminal waits for required characters only and preserves a subsequent form', t => {
   const { session, check } = fixture(t);
   const chunks = ['(', 'α', ' 2', ')'];

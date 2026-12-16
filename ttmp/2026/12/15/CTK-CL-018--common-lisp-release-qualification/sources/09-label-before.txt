@@ -1,0 +1,100 @@
+#gate node_modules ready
+#gate cl/qual-reader: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/array-integration.test.ts test/reader.test.ts test/reader-cursor.test.ts test/reader-stream.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/array-integration.test.ts test/reader.test.ts test/reader-cursor.test.ts test/reader-stream.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T06:34:57.976Z
+#gate enforced: 533 of the tree's 9275 files (its declared inputs), traced
+✔ ranked literals infer missing dimensions and preserve shared contents through reader, printer and file (5818.090582ms)
+✔ the largest supported rank round-trips a nonempty literal at the reader boundary (180.468951ms)
+✔ the reader bounds label-driven expansion before allocating rectangular storage (36.19034ms)
+✔ a zero-size array cannot expand a small descriptor past the Lisp string limit (21.94193ms)
+✔ element upgrading, wildcard rank and physical dimensions agree across predicates and constructors (4058.652695ms)
+✔ logical text reaches mutation, integer parsing, name lookup, formatting and condition reports (3935.22659ms)
+✔ logical equality and visible printing disregard inactive references but preserve content cycles (2299.667959ms)
+✔ bound callback captures survive collections without adding permanent host procedures (3114.205731ms)
+✔ the bit array operations cover all Boolean inputs and write full logical shapes (9628.008707ms)
+✔ the empty element type permits empty strings without introducing a readable NIL element (3245.483752ms)
+✔ a complete list does not consult the next stream chunk and positions count UTF-16 units (56.484703ms)
+✔ copied classes include escapes, string delimiters, whitespace and independent dispatch definitions (12.112727ms)
+✔ suppression skips semantic failures, disabled eval, skipped graphs and repeated arrays (8.970115ms)
+✔ each standard character can acquire escape, whitespace and quote syntax without sharing edits (96.705741ms)
+✔ the host and Lisp must both permit read-time evaluation, even during recursive reads (822.236164ms)
+✔ a recursive reader shares pending labels while a different stream gets its own definitions (2613.902633ms)
+✔ both direct and dispatch closures survive a copied readtable and are reclaimed on replacement (2752.480153ms)
+✔ a macro returning no values skips a token, a nonlocal exit leaves the stream usable (53.918386ms)
+✔ character and token boundaries agree with readtable macros, bounded Unicode strings and EOF (76.208954ms)
+✔ readers preserve signed zero, radix, logical strings and the caller’s feature and float bindings (58.945565ms)
+✔ source spans include characters consumed directly by the Lisp callback (1769.336109ms)
+✔ saved ordinary and dispatch readers are independently callable, including after replacement (2702.006694ms)
+✔ suppression invokes custom functions in the suppressed context without interning skipped data (19.633625ms)
+✖ suppression consumes undefined dispatch tokens and preserves structural reader errors (44.972748ms)
+✔ READ on a terminal waits for required characters only and preserves a subsequent form (113.537966ms)
+✔ nested independent READ shadows labels, recursive READ-DELIMITED-LIST shares them (73.129005ms)
+✔ changing the syntax table during a read changes the next token without altering existing graph labels (53.225553ms)
+✔ READ-FROM-STRING respects leftmost keyword values and strict malformed input checks (109.847412ms)
+✔ explicit host readtable selection roots copied Lisp entries until the reader is closed (2637.867776ms)
+✔ successive reads resolve in the current package and retain separate UTF-16 occurrences (42.74592ms)
+✔ package separators survive escaping and external references check visibility (16.413037ms)
+✔ readtable callbacks are synchronous and copied syntax can be inspected without reading (10.518238ms)
+✔ feature selection consumes skipped forms without resolving symbols or leaking labels (14.254541ms)
+✔ quotation records synthetic head ranges and nested comma depth (7.104637ms)
+✔ radix, ratios, decimal points, exponent markers and complex components survive stress collection (59.526661ms)
+✔ circular pairs, vector padding, repeated strings and fresh symbols keep graph topology (21.874388ms)
+✖ graph labels are exact identities even when adjacent integers round to the same Number (7.591547ms)
+✔ labels end with the form, and malformed input cannot reserve unbounded vectors or stack (30.449918ms)
+✔ standard syntax preserves escaped names, package status, case, strings and Unicode characters (25.25877ms)
+✔ repeated identities in dotted tails and complex components survive readable output (5.973226ms)
+✔ a form can change syntax, skip typed literals or share a pending label across recursive callbacks (12.834803ms)
+✔ macro recursion reaches the documented boundary and implicit padding is cumulative (22.151594ms)
+✔ the graph scan needs labels only for repeated identities (34.662437ms)
+ℹ {"shape":"proper list","allPairs":4,"labels":0,"characters":9,"text":"(A B C D)"}
+ℹ {"shape":"shared tail","allPairs":5,"labels":1,"characters":20,"text":"((A . #1=(B C)) #1#)"}
+ℹ {"shape":"self loop","allPairs":1,"labels":1,"characters":12,"text":"#1=(A . #1#)"}
+ℹ tests 43
+ℹ suites 0
+ℹ pass 41
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36169.869047
+
+✖ failing tests:
+
+test at test/reader-stream.test.ts:151:1
+✖ suppression consumes undefined dispatch tokens and preserves structural reader errors (44.972748ms)
+  Error: reader-call.lisp:27: <stream>:2: unknown dispatch #g
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: <stream>:2: unknown dispatch #g
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }
+
+test at test/reader.test.ts:152:1
+✖ graph labels are exact identities even when adjacent integers round to the same Number (7.591547ms)
+  Error: <string>:19: dispatch prefix exceeds safe integer range
+      at Reader.invalid (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:138:37)
+      at Reader.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:291:12)
+      at Reader.dispatch (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:492:17)
+      at Reader.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:308:31)
+      at Reader.object (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:342:27)
+      at Reader.sequence (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:393:26)
+      at Reader.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:299:31)
+      at Reader.object (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:342:27)
+      at Reader.recursive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:258:27)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j3/enforce/apps/common-lisp/src/world/reader.ts:210:34

@@ -1,0 +1,26 @@
+.gate.d/54-edges.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/54-edges.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-edges.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/54-edges.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/022-regions for ctk-cl-022-regions on tree fa30e1e0516d6763 (HEAD 8599848 + changes): 3 demands, 3 items before listing
+  required    cl/loop-edges                       x64
+  required    cl/loop-edges                       arm64
+  required    cl/loop-edges-sbcl                  x64
+  --also cl/loop-edges: test takes it already
+  --also cl/loop-edges-sbcl: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree fa30e1e0516d6763 in 2.4 s
+uu: copied tree fa30e1e0516d6763 in 10.3 s
+submitted r10172: test ctk-cl/022-regions: 3 items, expected about 7 min (configured times: no run of these suites measured yet)
+[1:02] r10172: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[2:00] r10172: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[3:04] r10172: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[4:00] r10172: 1 of 3 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[5:01] r10172: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/022-regions (r10172) on tree fa30e1e0516d6763 after 5:21: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/loop-edges,cl/loop-edges-sbcl: part of test's plan
+  (judged by the expectations it was submitted with, config e631e219b409; this checkout is tree be0801d79b939a1a)
+pass  cl/loop-edges @x64                   uu        ok 1
+pass  cl/loop-edges @arm64                 bling     ok 1
+pass  cl/loop-edges-sbcl @x64              uu        ok 1
+removed .gate.d/54-edges.local.ts

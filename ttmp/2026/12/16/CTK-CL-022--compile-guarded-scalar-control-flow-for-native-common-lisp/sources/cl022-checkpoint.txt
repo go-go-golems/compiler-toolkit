@@ -1,0 +1,31 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk-cl/022-qualify for ctk-cl-022-qualify on tree 1a31d7934838ee44 (HEAD f7a7ac1 + changes): 5 demands, 5 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 1a31d7934838ee44 in 1.9 s
+uu: copied tree 1a31d7934838ee44 in 7.2 s
+submitted r9700: checkpoint ctk-cl/022-qualify: 370 items, expected about 9 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.3 s
+[1:03] r9700: 2 of 370 items have an outcome; 3 jobs running, 0 queued, 18 provisional item reports in running jobs; about 8 min more (measured times)
+[2:06] r9700: 2 of 370 items have an outcome; 3 jobs running, 0 queued, 31 provisional item reports in running jobs; about 7 min more (measured times)
+[3:05] r9700: 2 of 370 items have an outcome; 3 jobs running, 0 queued, 51 provisional item reports in running jobs; about 6 min more (measured times)
+[4:02] r9700: 2 of 370 items have an outcome; 3 jobs running, 0 queued, 99 provisional item reports in running jobs; about 5 min more (measured times)
+[5:05] r9700: 178 of 370 items have an outcome; 2 jobs running, 0 queued, 27 provisional item reports in running jobs; about 4 min more (measured times; some of its jobs have run past their estimates)
+[6:05] r9700: 178 of 370 items have an outcome; 2 jobs running, 0 queued, 40 provisional item reports in running jobs; about 3 min more (measured times; some of its jobs have run past their estimates)
+[7:01] r9700: 194 of 370 items have an outcome; 1 job running, 0 queued, 41 provisional item reports in running jobs; about 2 min more (measured times)
+[8:01] r9700: 194 of 370 items have an outcome; 1 job running, 0 queued, 56 provisional item reports in running jobs; under a minute more (measured times)
+[9:01] r9700: 194 of 370 items have an outcome; 1 job running, 0 queued, 84 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[10:01] r9700: 194 of 370 items have an outcome; 1 job running, 0 queued, 163 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  checkpoint ctk-cl/022-qualify (r9700) on tree 1a31d7934838ee44 after 10:06: 370 items, 370 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 9798d76dcdece379)
+pass  test/apps/common-lisp @x64           uu        checks-off 823, checks-on 823
+pass  test/apps/common-lisp @arm64         bling     checks-off 823, checks-on 823
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1

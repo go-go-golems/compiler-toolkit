@@ -1,0 +1,8 @@
+r10172 cl/loop-edges-sbcl @x64 (job j10175 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10175/log, its last 6 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/loop-edges-sbcl: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/05-edges.mjs --sbcl
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10175/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T10:23:38.079Z
+    | #gate enforced: 540 of the tree's 9764 files (its declared inputs), traced
+    | MATRIX {"cases":8670,"values":17,"operators":10,"sha256":"e736b23c14b96fa2ce815b1aa5c65c8d0014a899173c83d2926150d55f9e14ec"}
+    | SBCL 8670

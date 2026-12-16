@@ -1,0 +1,18 @@
+.gate.d/54-edges.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/54-edges.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 54-edges.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/54-edges.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/022-regions for ctk-cl-022-regions on tree 485f0bc44e2c3f8e (HEAD 8599848 + changes): 2 demands, 2 items before listing
+  required    cl/loop-edges                       x64
+  required    cl/loop-edges-sbcl                  x64
+  --also cl/loop-edges: test takes it already
+  --also cl/loop-edges-sbcl: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/loop-edges)
+submitted r1: test ctk-cl/022-regions: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/022-regions (r1) on tree 485f0bc44e2c3f8e after 0:07: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/loop-edges,cl/loop-edges-sbcl: part of test's plan
+  (judged by the expectations it was submitted with, config e631e219b409; this checkout is tree 470aa20e13c81d98)
+pass  cl/loop-edges @x64                   laptop    ok 1
+pass  cl/loop-edges-sbcl @x64              laptop    ok 1
+removed .gate.d/54-edges.local.ts

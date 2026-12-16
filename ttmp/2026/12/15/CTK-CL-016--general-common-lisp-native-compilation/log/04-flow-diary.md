@@ -8,12 +8,20 @@ Topics:
 DocType: log
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/bytecode.ts
+      Note: Shared verifier and region identities
+    - Path: repo://apps/common-lisp/src/world/native-flow.ts
+      Note: Active slots, transfers, liveness and map validation
+    - Path: repo://apps/common-lisp/test/native-flow.test.ts
+      Note: Native flow and mutation cases
+    - Path: repo://ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/20-flow-probe.mjs
+      Note: Backward dataflow coverage probe
 ExternalSources: []
 Summary: Control regions, active slots, liveness and resume verification for CTK-CL-016
 LastUpdated: 2026-12-15T21:09:39.517548277-05:00
-WhatFor: "Review static execution facts before lowering Lisp to Mid."
-WhenToUse: "Use alongside the control representation section of the design guide."
+WhatFor: Review static execution facts before lowering Lisp to Mid.
+WhenToUse: Use alongside the control representation section of the design guide.
 ---
 
 # Flow diary
@@ -96,3 +104,59 @@ Read the [probe](../scripts/20-flow-probe.mjs) and the logged assertions above. 
 ### Technical details
 
 The minimal caller is `nativeFlow(program)`. A compiler can compose `graph.node('flow', ['bytecode'], nativeFlow)`, then inspect `graph.stages().describe()` without solving anything. The builder owns dependency evaluation. The function producing flow maps has no mutable runtime state.
+
+## Step 2 — Share the verifier and compute native roots
+
+I implemented the internal analysis over the verified instruction schedule. The first tests exercised optional defaults, guarded calls and a nonlocal exit that reaches a lexical value only through cleanup. The initial local Gate passed. I sent the implementation commit to the coordinator and Mid author for integration while expanding coverage.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Preserve VM compilation cost and compile enough verified state for a native entry and every resumption.
+
+**Inferred user intent** Keep semantics that are specific to Lisp close to the existing driver and apply the toolkit's solver directly.
+
+**Commits** `330d0b4` — Probe backward liveness across Lisp loops and separate resume entries. `a431403` — Derive native Lisp resume entries and lexical liveness from verified packet flow.
+
+### What I did
+
+- Kept the public `verifyBytecode(program)` signature. It calls the shared `walkBytecode`. An internal visitor receives packet depths, opener identities and normal and implicit target edges. With no visitor the VM verifier allocates none of these additional program-point maps or successor arrays.
+- Added `nativeFlow` and `verifyNativeFlow` to `src/world/native-flow.ts`. They read the existing `effect` classification and use the same per-function analysis. The check derives requirements from the schedule independently of the supplied candidate maps.
+- Inspected the changed files, staged the three application paths explicitly and ran `git diff --cached --check`. Sent `a431403` to the integration and Mid worktrees.
+
+### Why
+
+The schedule already models normal and exceptional stack depths. A second implementation of optional arguments, protected packets and branch joins would need to evolve in lockstep. Keeping declarations separate from transfers preserves the distinction between a valid destination and a runtime edge. An ordinary bind can overwrite a previously dead value before any call transfers to such a destination.
+
+### What worked
+
+`npm run -s gate -- plan test --base a267fee --suites cl/native-application,typecheck/apps/common-lisp` listed one typecheck and both architecture variants of the native suite. In tmux, `CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base a267fee --no-supersede --suites cl/native-application,typecheck/apps/common-lisp` passed both local x64 items on `937f593284e0f58a`, with 3 tests per mode. See [the narrowed result](../sources/21-flow-initial.txt).
+
+### What didn't work
+
+No compiler or test failures on this initial tree. While looking up follow-up examples, `rg -n 'declare \(special|special.*mv|multiple-value-bind|tagbody|unwind-protect' apps/common-lisp/test/{bytecode,lexical,control,reader,world,machine,bindings}*.test.ts` gave `zsh:1: no matches found: apps/common-lisp/test/lexical*.test.ts`. `rg -n -i 'declare \(special' apps/common-lisp/test` located examples by source syntax.
+
+### What I learned
+
+The verifier's execution order is not ascending PC order. Every newly visited point has a predecessor in the traversal or is the entry. This permits immediate propagation of slot sequences, including restoring the opener's exact sequence at a leave. The resulting maps are emitted in PC order.
+
+### What was tricky to build
+
+Normal transfer to a branch target shares the input packet depth after consuming a test. An optional argument instead pushes an available packet only on the supplied edge. To keep the Mid authoring convention uniform, a two-way normal list always begins with the fallthrough and ends at the explicit target. Every service and guard is followed by a possible resume. The immediate nonlocal edge out of a protected call reaches its innermost cleanup. Any pending transfer that continues reaches an enclosing destination from the cleanup's resume.
+
+### What warrants a second pair of eyes
+
+Verify that every nonlocal edge corresponds to a reachable declaration and a compatible active-slot prefix. The compiler conservatively includes enclosing destinations at operations that can enter a handler, including an unbound lookup. A direct assignment kills a lexical value. A store through a captured cell uses the handle.
+
+### What should be done in the future
+
+Exercise shadowing, mixed special groups, recursive reservations, packet joins and control across multiple closures. Mutate individual facts while leaving the schedule unchanged and show the verifier catches each omission.
+
+### Code review instructions
+
+Start at `walkBytecode` in `bytecode.ts`. Compare `transfers`, `storage` and `analyze` with `Machine.unwind`, `Machine.bind` and `Machine.restore`. Read the two cases in `test/native-flow.test.ts` at `a431403`.
+
+### Technical details
+
+The solver bound is the number of verified PCs plus the number of edges times the number of binding identities in the program. After the initial visit each additional enqueue requires a newly observed binding at one successor. The lattice only grows. This avoids capping a legitimate large program at the solver's default visit count. Before publishing roots in active-slot order the analysis checks that every live identity has active storage.

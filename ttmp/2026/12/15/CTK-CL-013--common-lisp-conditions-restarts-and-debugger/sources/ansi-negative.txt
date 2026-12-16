@@ -1,0 +1,16 @@
+151d51-j2 (reference)
+Unhandled SIMPLE-ERROR in thread #<SB-THREAD:THREAD "main thread" RUNNING
+1: (SB-DEBUG::RUN-HOOK SB-EXT:*INVOKE-DEBUGGER-HOOK* #<SIMPLE-ERROR {100555AC93}>)
+6: (CTK-OBSERVE #S(REGRESSION-TEST::ENTRY :PEND T :NAME INVOKE-DEBUGGER.1 :PROPS NIL :FORM (BLOCK DONE (LET (FN (CND #)) (SETQ FN (FUNCTIO
+82d348-j2 (reference2)
+  SBCL mismatch ELT.14
+5: (SB-KERNEL:ASSERT-ERROR (EQUAL RESULT (REGRESSION-TEST::VALS ENTRY)) 2 RESULT (NIL NIL) (REGRESSION-TEST::VALS ENTRY) (T) NIL "SBCL mismatch ~a" ELT.14)
+7e13bf-j2 (replay)
+RESULT	WARN.14	conditions	TYPE-ERROR	signals-error-specialized	disagreement	["NIL","NIL"]
+RESULT	CONDITION-17-REPORT.1	conditions	-	define-condition-17,report	setup	define-condition-17:0: unbound function CONDITION-17-REPORT
+AssertionError [ERR_ASSERTION]: Missing fixture 26c
+5680cb-j2 (replay2)
+CONTROLS 6
+RESULT	WARN.14	conditions	TYPE-ERROR	signals-error-specialized	disagreement	["NIL","NIL"]
+RESULT	CONDITION-17-REPORT.1	conditions	-	report,define-condition-17	match	-
+SUMMARY {"reviewed":866,"matched":865,"groups":{"signals/PROGRAM-ERROR":{"match":461},"signals/UNDEFINED-FUNCTION":{"match":3},"signals/TYPE-ERROR":{"match":144},"conditions/-":{"match":234},"conditions/PROGRAM-ERROR":{"match":16},"conditions/TYPE-ERROR":{"match":5,"disagreement":1},"conditions/CONTROL-ERROR":{"match":2}}}

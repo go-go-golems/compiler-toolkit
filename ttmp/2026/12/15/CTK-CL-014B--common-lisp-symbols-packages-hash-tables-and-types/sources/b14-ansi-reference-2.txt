@@ -1,0 +1,22 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/62-ansi-identity.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/62-ansi-identity.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-ansi-identity.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/62-ansi-identity.ts, 66-types.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/66-types.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 2e12dc9510e2b34b (HEAD d01684d + changes): 1 demands, 1 items before listing
+  required    cl/ansi-identity                    x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+  cl/ansi-identity: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+FAIL  test ctk/common-lisp-world (r1) on tree 2e12dc9510e2b34b after 0:06: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/ansi-identity: part of test's plan
+  (judged by the expectations it was submitted with, config 55087a70ed74; this checkout is tree c767a1c0d318be0d)
+FAIL  cl/ansi-identity @x64                laptop    ok 0 (1 failed)
+      cl/ansi-identity on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/2a306a-j2/log
+      cl/ansi-identity/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/ansi-identity @x64  cl/ansi-identity  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/ansi-identity@x64
+removed .gate.d/62-ansi-identity.local.ts
+removed .gate.d/74-inventory.local.ts

@@ -1,0 +1,90 @@
+#gate node_modules ready
+#gate cl/portable-files: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts test/unit.test.ts test/load-time.test.ts test/object-load.test.ts test/phases.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts test/unit.test.ts test/load-time.test.ts test/object-load.test.ts test/phases.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b92a41-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T03:55:35.716Z
+#gate enforced: 475 of the tree's 8788 files (its declared inputs), traced
+✔ array verification walks displacement once and rejects corrupt layout fields (22.802058ms)
+✔ portable artifacts preserve UTF-8 and escaped delimiters, including in a larger byte window (5.818528ms)
+✔ artifact version, size and checksum precede decoding (0.351417ms)
+✔ Core reference relocation covers keywords, globals and lexical SET targets independently (43.102402ms)
+✔ Core rejects unknown records, invalid slots and a stale closure before lowering (18.799459ms)
+✔ COMPILE-FILE-PATHNAME merges components, accepts compiler options and needs no filesystem (1971.136549ms)
+✔ COMPILE-FILE-PATHNAME accepts both open and closed file streams (963.714425ms)
+✔ file initializers are ordered before their consumers, once per site and per load (2497.845679ms)
+✔ initializer scope excludes containing lexical bindings and can retain a closure (912.414477ms)
+✔ nested dependencies run once in each requested phase without snapshotting live results (2064.335793ms)
+✔ immediate evaluation only retains the primary value and ignores lexical symbol macros (979.866608ms)
+✔ linking requires an initializer result packet and retains the target across collections (779.742854ms)
+✔ a file reconstructs aliases, cyclic receivers and classes once in each load (4641.594457ms)
+✔ a creator sees initialized objects through data and can use a nested load-time value (1383.246055ms)
+✔ a custom structure method takes priority over the compact layout and can share ordinary structures (930.604228ms)
+✔ direct and data-mediated cycles of creation forms are identified at compilation (25.24425ms)
+✔ a file installs expanders without re-expanding its source or capturing the original session (4266.051755ms)
+✔ file, immediate, nested and non-top-level actions cover every EVAL-WHEN row (79.780516ms)
+✔ compile-only bodies use evaluation semantics and top-level groups preserve lexical bindings (1793.719152ms)
+✔ definition effects, special proclamations, lexical masking and compiler macro declines happen once (1410.312496ms)
+✔ compound function names and generated SETF functions relocate through the accessor identity (1626.267895ms)
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (36.390864ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (12.050342ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (16.570237ms)
+✖ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (36.103304ms)
+✔ interrupted loads release pending shells, completed graphs and callback roots (5.689047ms)
+✔ the file boundary rejects stale analysis and machine-local objects (4.153065ms)
+✔ a list with one cons per unsigned 16-bit value loads without recursive descent or slot truncation (1016.69043ms)
+✔ linking diagnoses inherited or imported collisions until the target establishes the source shadow (5.096302ms)
+✔ array literal shells preserve displacement identity and inactive cycles across unit visits and separate loads (6.786845ms)
+✔ the linked code and Core use one literal graph and fresh mutable templates per load (2.957528ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 30
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14416.426912
+
+✖ failing tests:
+
+test at test/unit.test.ts:163:1
+✖ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (36.103304ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+
+    {
+      bindings: [],
+      lambdas: [
+        {
+          body: {
+  ...
+          captures: [],
+  +       doc: undefined,
+  +       name: undefined,
+          params: {
+            allowOtherKeys: false,
+            aux: [],
+  +         keys: undefined,
+            optional: [],
+            required: [],
+  +         rest: undefined
+          }
+        }
+      ]
+    }
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/b92a41-j3/enforce/apps/common-lisp/test/unit.test.ts:177:12
+      at CompiledFile.instantiate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/b92a41-j3/enforce/apps/common-lisp/src/world/unit.ts:335:24)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/b92a41-j3/enforce/apps/common-lisp/test/unit.test.ts:176:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { bindings: [], lambdas: [ [Object] ] },
+    expected: { bindings: [], lambdas: [ [Object] ] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

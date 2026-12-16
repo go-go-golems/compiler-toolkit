@@ -1,0 +1,113 @@
+#gate node_modules ready
+#gate cl/entry: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/entry.test.ts test/native-machine.test.ts test/image.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/entry.test.ts test/native-machine.test.ts test/image.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b840c1-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T08:11:54.755Z
+#gate enforced: 536 of the tree's 9666 files (its declared inputs), traced
+✔ entry plans are passive, bind their predicate per pool and share the two verified inputs (192.179753ms)
+✔ WebAssembly activates in recursion without changing any suspended caller (1035.99378ms)
+✔ WebAssembly delivers a transfer through an interpreted caller after activation (44.975485ms)
+✔ WebAssembly restores without invoking the backend or replaying the initializer (189.766206ms)
+✔ native window activates in recursion without changing any suspended caller (952.696563ms)
+✔ native window delivers a transfer through an interpreted caller after activation (56.957406ms)
+✔ native window restores without invoking the backend or replaying the initializer (123.445679ms)
+✔ a compiled file relocates an independent decision into each world (36.063625ms)
+✔ a live closure owns its code independently of replacement and unselected units (75.908934ms)
+✔ a host callback re-entering its own selector uses the VM without another compilation (494.612016ms)
+✔ a throwing selector cannot silently run a call twice or strand a live frame (16.877785ms)
+✔ a host callback re-entering its own linker uses the VM without another compilation (502.095813ms)
+✔ a throwing linker cannot silently run a call twice or strand a live frame (19.025032ms)
+✔ default first entry compiles fresh initializers and first calls after restore (106.804507ms)
+✔ selecting a unit compiles all its closures, with the backend settings at the accepted entry (21.607025ms)
+✔ publishing a pool for restored closures performs no top-level calls (146.899364ms)
+✔ host bindings follow names across different registration orders (15.801945ms)
+✔ rehash restores identity lookup and retains the original table and nodes (138.909404ms)
+✔ fresh ids preserve a package graph, shared cycles, raw limbs and negative zero (44.213241ms)
+✔ arena validation rejects malformed references, limbs, host bindings and tags (29.151607ms)
+✔ a saved host closure is resolved against the new registration, never its old number (6.614926ms)
+✔ direct and inherited class slots retain one shared cell across field relocation (0.590281ms)
+✔ stream state drops completed constituents and resumes a terminal chunk without a host read (7.598499ms)
+✔ readtable entries relocate syntax and Lisp handlers, opaque reader callbacks are rejected (0.654398ms)
+✔ session image resumes the next call, never replays initialization, retains old bindings and macros (110.62477ms)
+✔ saved worlds require the current kernel bindings and built-in type relationships (74.677914ms)
+✔ obsolete layouts migrate lazily and preserve shared cells, future classes and condition readers (145.32274ms)
+✔ method identities survive removal, ordered reattachment, dispatch and redefinition (56.477402ms)
+✔ world liveness excludes externally retained weak targets while preserving strong aliases (53.402774ms)
+✔ restored hash keys, cycles, displaced arrays and captured variables preserve shared storage (57.713401ms)
+✔ reader functions, formatters, printers and logical translations are reattached (61.257703ms)
+✔ saving enforces an idle session, reader, file and metadata boundary (26.474302ms)
+✔ named host requirements include equivalent argument ranges and reject different ones (82.034112ms)
+✔ restoring modules loaded with REQUIRE preserves them without a new file capability (74.896279ms)
+✔ optional stream modules preserve bootstrap identity whether required before or after restore (202.601683ms)
+✔ direct calls observe redefinition and protect packets without reading any source (55.367703ms)
+✔ reframing does not bypass digest, entry, program and closure checks (238.308315ms)
+✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (737.266417ms)
+✔ two captured functions, recursive reentry and opaque packets retain identities through collection (1155.735939ms)
+✔ the evaluated callable survives a change to its cell while the last argument runs (65.505867ms)
+✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (866.528335ms)
+✔ old bytecode callers see relocated native closures and old function objects still run (83.585518ms)
+✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (974.563856ms)
+✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (16.419125ms)
+✔ a native type predicate that reorders a class cannot redirect an assignment to the old neighbor (914.635779ms)
+✔ the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart (840.969691ms)
+ℹ tests 46
+ℹ suites 0
+ℹ pass 46
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7082.616476
+✔ entry plans are passive, bind their predicate per pool and share the two verified inputs (148.769925ms)
+✔ WebAssembly activates in recursion without changing any suspended caller (1016.525887ms)
+✔ WebAssembly delivers a transfer through an interpreted caller after activation (52.869008ms)
+✔ WebAssembly restores without invoking the backend or replaying the initializer (183.285089ms)
+✔ native window activates in recursion without changing any suspended caller (989.894422ms)
+✔ native window delivers a transfer through an interpreted caller after activation (68.664734ms)
+✔ native window restores without invoking the backend or replaying the initializer (124.741888ms)
+✔ a compiled file relocates an independent decision into each world (45.709484ms)
+✔ a live closure owns its code independently of replacement and unselected units (100.886385ms)
+✔ a host callback re-entering its own selector uses the VM without another compilation (489.95336ms)
+✔ a throwing selector cannot silently run a call twice or strand a live frame (21.149726ms)
+✔ a host callback re-entering its own linker uses the VM without another compilation (515.269787ms)
+✔ a throwing linker cannot silently run a call twice or strand a live frame (32.766847ms)
+✔ default first entry compiles fresh initializers and first calls after restore (137.879764ms)
+✔ selecting a unit compiles all its closures, with the backend settings at the accepted entry (26.806543ms)
+✔ publishing a pool for restored closures performs no top-level calls (99.308957ms)
+✔ host bindings follow names across different registration orders (13.692372ms)
+✔ rehash restores identity lookup and retains the original table and nodes (130.222584ms)
+✔ fresh ids preserve a package graph, shared cycles, raw limbs and negative zero (35.077959ms)
+✔ arena validation rejects malformed references, limbs, host bindings and tags (21.030554ms)
+✔ a saved host closure is resolved against the new registration, never its old number (6.400503ms)
+✔ direct and inherited class slots retain one shared cell across field relocation (1.189417ms)
+✔ stream state drops completed constituents and resumes a terminal chunk without a host read (9.518098ms)
+✔ readtable entries relocate syntax and Lisp handlers, opaque reader callbacks are rejected (2.823014ms)
+✔ session image resumes the next call, never replays initialization, retains old bindings and macros (103.937425ms)
+✔ saved worlds require the current kernel bindings and built-in type relationships (72.556858ms)
+✔ obsolete layouts migrate lazily and preserve shared cells, future classes and condition readers (151.146175ms)
+✔ method identities survive removal, ordered reattachment, dispatch and redefinition (55.514926ms)
+✔ world liveness excludes externally retained weak targets while preserving strong aliases (45.795827ms)
+✔ restored hash keys, cycles, displaced arrays and captured variables preserve shared storage (61.05459ms)
+✔ reader functions, formatters, printers and logical translations are reattached (61.481988ms)
+✔ saving enforces an idle session, reader, file and metadata boundary (17.673515ms)
+✔ named host requirements include equivalent argument ranges and reject different ones (126.160218ms)
+✔ restoring modules loaded with REQUIRE preserves them without a new file capability (74.155192ms)
+✔ optional stream modules preserve bootstrap identity whether required before or after restore (182.193092ms)
+✔ direct calls observe redefinition and protect packets without reading any source (55.03713ms)
+✔ reframing does not bypass digest, entry, program and closure checks (252.357573ms)
+✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (858.951992ms)
+✔ two captured functions, recursive reentry and opaque packets retain identities through collection (1169.135563ms)
+✔ the evaluated callable survives a change to its cell while the last argument runs (76.356306ms)
+✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (902.97019ms)
+✔ old bytecode callers see relocated native closures and old function objects still run (110.80581ms)
+✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (996.788702ms)
+✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (14.749678ms)
+✔ a native type predicate that reorders a class cannot redirect an assignment to the old neighbor (1006.588558ms)
+✔ the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart (921.365681ms)
+ℹ tests 46
+ℹ suites 0
+ℹ pass 46
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6809.939486

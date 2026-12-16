@@ -1,0 +1,10 @@
+#gate node_modules ready
+#gate cl/repl: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/scripts/01-repl.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d5739a-j5/enforce on CPUs 0,1,2,3; whole; 2026-12-15T05:10:25.241Z
+#gate enforced: 305 of the tree's 7276 files (its declared inputs), traced
+MAKE-COUNTER
+*OLD*
+11
+MAKE-COUNTER
+16
+5

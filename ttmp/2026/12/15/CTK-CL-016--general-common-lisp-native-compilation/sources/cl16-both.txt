@@ -1,0 +1,23 @@
+.gate.d/56-probes.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/56-probes.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 56-probes.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/56-probes.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/016-preflight for ctk-cl-016-preflight on tree 68111af49d85ff80 (HEAD 0a88cf6 + changes): 5 demands, 5 items before listing
+  required    cl/window-probe                     x64
+  required    cl/window-probe                     arm64
+  required    cl/counter-vm                       x64
+  required    cl/counter-vm                       arm64
+  required    cl/counter-sbcl                     x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 68111af49d85ff80 in 1.8 s
+uu: copied tree 68111af49d85ff80 in 10.0 s
+submitted r7661: test ctk-cl/016-preflight: 5 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/016-preflight (r7661) on tree 68111af49d85ff80 after 0:50: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites cl/window-probe,cl/counter-vm,cl/counter-sbcl: part of test's plan
+  (judged by the expectations it was submitted with, config 4a06397cd955; this checkout is tree 089242eaa88041fe)
+pass  cl/window-probe @x64                 uu        ok 1
+pass  cl/window-probe @arm64               bling     ok 1
+pass  cl/counter-vm @x64                   uu        ok 1
+pass  cl/counter-vm @arm64                 bling     ok 1
+pass  cl/counter-sbcl @x64                 uu        ok 1
+removed .gate.d/56-probes.local.ts

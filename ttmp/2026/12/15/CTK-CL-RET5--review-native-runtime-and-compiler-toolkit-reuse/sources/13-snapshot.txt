@@ -1,0 +1,15 @@
+.gate.d/67-scheme-snapshot.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/67-scheme-snapshot.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 66-scheme.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/66-scheme.ts, 67-scheme-snapshot.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/67-scheme-snapshot.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret5-scheme for ctk-cl-ret5-scheme on tree 09ba0a9b409e337c (HEAD 57509ed + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/scheme               x64
+  required    cl/scheme-snapshot                  x64
+  --suites leaves out test/apps/scheme, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/scheme-snapshot)
+submitted r1: test ctk-cl/ret5-scheme: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret5-scheme (r1) on tree 09ba0a9b409e337c after 0:04: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/scheme-snapshot,typecheck/apps/scheme: part of test's plan
+  (judged by the expectations it was submitted with, config 62f9616025ef; this checkout is tree 953bc99435fb556e)
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+pass  cl/scheme-snapshot @x64              laptop    checks-off 2, checks-on 2

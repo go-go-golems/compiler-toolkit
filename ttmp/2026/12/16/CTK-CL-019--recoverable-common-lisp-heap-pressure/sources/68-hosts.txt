@@ -1,0 +1,24 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+uu (x64): up, executor connected; may use 16 of 16 cores, 15.98 charged; load 18.62 15.2 12.08 of 32 CPUs, sampled 3 s ago; CPU wait 1 % on the gate's CPUs (host PSI 0 %); 41.6 of 62.7 GiB free; 16 cores beside a timed run
+  j8847 cl/rt-native @x64, 1 items, 1 cores, 10616 s, for ctk-cl-018-qualify
+  j8996 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 9793 s, for ctk-cl-018-qualify
+  j9931 cl/rt-native @x64, 1 items, 1 cores, 498 s, for ctk-cl-023-profiles
+  j9929 cl/rt-vm @x64, 1 items, 1 cores (charged 0.63, as measured), 498 s, for ctk-cl-023-profiles
+  j9940 cl/asdf-native-ppcre-preload @x64, 1 items, 1 cores, 490 s, for ctk-cl-023-upstream
+  j9936 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores (charged 0.66, as measured), 490 s, for ctk-cl-023-upstream
+  j9938 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 435 s, for ctk-cl-023-upstream
+  j9968 cl/asdf-native-events @x64, 1 items, 1 cores, 418 s, for ctk-cl-023-deploy
+  j10149 cl/diagnostic-schema-native @x64, 1 items, 1 cores, 261 s, for ctk-cl-023-integrated
+  j9962 cl/asdf-native-alexandria @x64, 1 items, 1 cores, 118 s, for ctk-cl-023-deploy
+  j10055 cl/ansi-standard @x64, 1 items, 1 cores, 113 s, for ctk-cl-023-inherited
+  j10142 cl/diagnostic-focused @x64, 1 items, 1 cores (charged 2.83, as measured), 39 s, for ctk-cl-023-integrated
+  j10094 cl/ret4-heap-controls @x64, 1 items, 1 cores (charged 0.64, as measured), 39 s, for ctk-cl-023-inherited
+  j10141 cl/region-paired @x64, 1 items, 1 cores, 0 s, for ctk-cl-023-integrated
+bling (arm64): up, executor connected; may use 10 of 10 cores, 9.92 charged; load 7.1 6.67 4.57 of 20 CPUs, sampled 7 s ago; CPU wait 4 % on the gate's CPUs (host PSI 2 %); 57.3 of 121.7 GiB free
+  j8997 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 4880 s, for ctk-cl-018-qualify
+  j9932 cl/rt-native @arm64, 1 items, 1 cores (charged 1.14, as measured), 498 s, for ctk-cl-023-profiles
+  j9930 cl/rt-vm @arm64, 1 items, 1 cores (charged 1.2, as measured), 498 s, for ctk-cl-023-profiles
+  j9941 cl/asdf-native-ppcre-preload @arm64, 1 items, 1 cores, 490 s, for ctk-cl-023-upstream
+  j9937 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores (charged 1.24, as measured), 490 s, for ctk-cl-023-upstream
+  j9939 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 392 s, for ctk-cl-023-upstream
+  j9990 cl/install-clean @arm64, 1 items, 1 cores, 0 s, for ctk-cl-023-deploy

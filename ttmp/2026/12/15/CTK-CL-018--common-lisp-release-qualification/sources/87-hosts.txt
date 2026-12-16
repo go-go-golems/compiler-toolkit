@@ -1,0 +1,40 @@
+.gate.d/85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts
+.gate.d/87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 90-events.ts (2 .local: this worktree's own)
+plan test on tree d96168d3b504 against 1821c24: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 4 demands, 4 items, about 3 core-minutes; expected about 1 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  09abec0d05783cff?
+    why: Stream direction, Gray, printing, logical layout and FORMAT (g.join in 85-streams.local.ts)
+    required    cl/qual-printing                        x64        1 item    1.0 min on 1  3507628e36227786?
+    required    cl/qual-printing                        arm64      1 item    1.0 min on 1  dd7d63d28c6895a3?
+    why: Observe small argument generation and float rendering in SBCL and CTK (g.join in 87-fields.local.ts)
+    required    cl/print-fields                         x64        1 item    1.0 min on 1  4d810e27c3ffe7fa?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk-cl/018-streams for ctk-cl-018-streams on tree b7e3c4236d3419e6 (HEAD 26117b1 + changes): 4 demands, 4 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/qual-printing                    x64
+  required    cl/qual-printing                    arm64
+  required    cl/print-fields                     x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree b7e3c4236d3419e6 in 2.1 s
+uu: copied tree b7e3c4236d3419e6 in 9.3 s
+submitted r8775: test ctk-cl/018-streams: 4 items, expected about 6 min (measured, and configured for 3 of 4 demands not measured yet)
+[1:00] r8775: 1 of 4 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 2 of 3 demands not measured yet)
+[2:02] r8775: 1 of 4 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 2 of 3 demands not measured yet)
+[3:03] r8775: 1 of 4 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 3 demands not measured yet)
+[4:00] r8775: 1 of 4 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 3 demands not measured yet)
+[5:01] r8775: 1 of 4 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured, and configured for 2 of 3 demands not measured yet)
+PASS  test ctk-cl/018-streams (r8775) on tree b7e3c4236d3419e6 after 5:53: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/qual-printing,cl/print-fields,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config b578afde646d; this checkout is tree f4b67ff58e6f16bf)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/qual-printing @x64                uu        checks-off 61, checks-on 61
+pass  cl/qual-printing @arm64              bling     checks-off 61, checks-on 61
+pass  cl/print-fields @x64                 uu        ok 1
+removed .gate.d/85-streams.local.ts
+removed .gate.d/87-fields.local.ts

@@ -1,0 +1,72 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8806 cl/install-upgrade @x64 (job j8807 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8807/log, its last 33 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/install-upgrade: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-compatibility.mjs /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8807/work 3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-x64.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-arm64.txt
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8807/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T06:39:12.687Z
+    | #gate enforced: 581 of the tree's 9350 files (its declared inputs), traced
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | v24.18.0 x64 core 2 image 3 source 5a06f453574abe4920ddb0cc8e363740bda79edb717ca58b64c77b210a4be4dc
+    | input 83-before.txt
+    | pair 1 2939/d864300e9f4eac12ce29ec08e2740a518c277f6cdb76545e206088d31f7ed2bf 317853/3e53d06577615de93916484a15084f892e5f57caa486b3a5ea10277b501de108
+    | rejected invalid compiled file runtime revision
+    | rejected expected artifact format CTK-IMAGE/3
+    | input 83-after.txt
+    | pair 2 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318706/d870ff312315595d5779d3a2c0de63ba4988b93b9aef803ac1154d524cb9c0ba
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | rejected expected artifact format CTK-IMAGE/3
+    | rebuilt from source, advanced to 15, native entries 8
+    | pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318888/c6d0e371aea4cb2f8db3315741794ab64fd42ca8b5c06e80fccd6bf5a1116e29
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | resumed STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | accepted matching image 22 and 23, initialized once
+    | input 83-current-x64.txt
+    | pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318896/5cf914c779689cd9a56aace4fec0cc9aeafc4addb62ad806be46911188670ee2
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | resumed STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | accepted matching image 22 and 23, initialized once
+    | input 83-current-arm64.txt
+    | pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318896/3db7142d452f72cfdb1a5cc878f1d982f07dd5dc6c3af3878ec8cc9a1d05c01e
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | resumed STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | accepted matching image 22 and 23, initialized once
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 81-install.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts, 82-artifacts.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/82-artifacts.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 84-systems.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/84-systems.ts, 90-events.ts (4 .local: this worktree's own)
+r8806 cl/install-upgrade @arm64 (job j8808 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8808/log, its last 33 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/install-upgrade: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-compatibility.mjs /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8808/work 3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-before.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-after.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-x64.txt ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-current-arm64.txt
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8808/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T06:39:12.215Z
+    | #gate enforced: 581 of the tree's 9350 files (its declared inputs), traced
+    | built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+    | v26.8.1 arm64 core 2 image 3 source 5a06f453574abe4920ddb0cc8e363740bda79edb717ca58b64c77b210a4be4dc
+    | input 83-before.txt
+    | pair 1 2939/d864300e9f4eac12ce29ec08e2740a518c277f6cdb76545e206088d31f7ed2bf 317853/3e53d06577615de93916484a15084f892e5f57caa486b3a5ea10277b501de108
+    | rejected invalid compiled file runtime revision
+    | rejected expected artifact format CTK-IMAGE/3
+    | input 83-after.txt
+    | pair 2 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318706/d870ff312315595d5779d3a2c0de63ba4988b93b9aef803ac1154d524cb9c0ba
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | rejected expected artifact format CTK-IMAGE/3
+    | rebuilt from source, advanced to 15, native entries 8
+    | pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318896/9de3e61f39e01637bef33a2ab0aaa3fcdd9f7a3809300df0f5db9f7ada3fb213
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | resumed STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | accepted matching image 22 and 23, initialized once
+    | input 83-current-x64.txt
+    | pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318896/5cf914c779689cd9a56aace4fec0cc9aeafc4addb62ad806be46911188670ee2
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | resumed STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | accepted matching image 22 and 23, initialized once
+    | input 83-current-arm64.txt
+    | pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318896/3db7142d452f72cfdb1a5cc878f1d982f07dd5dc6c3af3878ec8cc9a1d05c01e
+    | accepted compiled file 17, native entries 8
+    | fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | resumed STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+    | accepted matching image 22 and 23, initialized once

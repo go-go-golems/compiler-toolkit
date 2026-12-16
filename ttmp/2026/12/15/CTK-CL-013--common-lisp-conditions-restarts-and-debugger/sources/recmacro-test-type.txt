@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 7e6c699578f2d490 (HEAD 50709d3 + changes): 1 demands, 1 items before listing
+  required    typecheck/apps/common-lisp          x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test ctk/common-lisp-world (r1) on tree 7e6c699578f2d490 after 0:00: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 41dd59196ec84c1b)
+FAIL  typecheck/apps/common-lisp @x64      laptop    ok 0 (1 failed)
+      typecheck/apps/common-lisp on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/9248c5-j2/log
+      typecheck/apps/common-lisp/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     typecheck/apps/common-lisp @x64  typecheck/apps/common-lisp  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 typecheck/apps/common-lisp@x64

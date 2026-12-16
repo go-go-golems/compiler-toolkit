@@ -1,0 +1,219 @@
+#gate node_modules ready
+#gate cl/readability: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/readability.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/readability.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T08:41:53.937Z
+#gate enforced: 536 of the tree's 9663 files (its declared inputs), traced
+✔ vm preserves literal Space exactly at the flat layout width and after a split (493.062021ms)
+✔ vm every standard character and non-ASCII samples survive UTF-8 stream readback (112.442241ms)
+✔ vm nested writers preserve literal blanks while conditional breaks remove padding (52.403566ms)
+✖ vm reader, printer and both FORMAT clients share the one-character case rule (55.450438ms)
+✖ vm neutral character names and dispatch functions do not alias ASCII letters (46.786195ms)
+✖ vm package and symbol spellings survive the extended readtable token (112.126472ms)
+✔ native preserves literal Space exactly at the flat layout width and after a split (1609.998852ms)
+✔ native every standard character and non-ASCII samples survive UTF-8 stream readback (787.123631ms)
+✔ native nested writers preserve literal blanks while conditional breaks remove padding (924.737754ms)
+✖ native reader, printer and both FORMAT clients share the one-character case rule (416.117034ms)
+✖ native neutral character names and dispatch functions do not alias ASCII letters (300.569019ms)
+✖ native package and symbol spellings survive the extended readtable token (514.790687ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 6
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7103.768135
+
+✖ failing tests:
+
+test at test/readability.test.ts:89:3
+✖ vm reader, printer and both FORMAT clients share the one-character case rule (55.450438ms)
+  AssertionError [ERR_ASSERTION]: (let ((letters "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                        (others "ßéİµſς水😀"))
+        (let ((text (concatenate 'string letters others)))
+          (and (not (eq (read-from-string "ß") (read-from-string "SS")))
+               (loop for c across text
+                     always (string= (string (char-upcase c)) (symbol-name (read-from-string (string c)))))
+               (string= (format nil "~:@(~A~)" text) (string-upcase text))
+               (string= (format nil (formatter "~(~A~)") text) (string-downcase text))
+               (string= (format nil (formatter "~:(~A~)") "élève 3a-BB") (string-capitalize "élève 3a-BB"))
+               (string= (format nil "~@(ßéword MORE~)") "ßéWord more")
+               (string= (write-to-string (make-symbol "Aİß") :escape nil :case :downcase) "aİß")
+               (equal (map 'list #'char-downcase others) (coerce others 'list)))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:91:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:112:3
+✖ vm neutral character names and dispatch functions do not alias ASCII letters (46.786195ms)
+  AssertionError [ERR_ASSERTION]: (let* ((*readtable* (copy-readtable nil))
+                         (structure (get-dispatch-macro-character #\# #\s))
+                         (custom (lambda (stream sub arg) (declare (ignore stream arg)) sub)))
+        (set-dispatch-macro-character #\# #\ſ custom)
+        (and (eq structure (get-dispatch-macro-character #\# #\S))
+             (eq custom (get-dispatch-macro-character #\# #\ſ))
+             (eql #\ſ (read-from-string "#ſ"))
+             (null (name-char "ſpace"))
+             (eql #\Space (name-char "sPaCe"))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:114:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:129:3
+✖ vm package and symbol spellings survive the extended readtable token (112.126472ms)
+  Error: readability.lisp:899: <stream>:26: unknown package case-port
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: <stream>:26: unknown package case-port
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }
+
+test at test/readability.test.ts:89:3
+✖ native reader, printer and both FORMAT clients share the one-character case rule (416.117034ms)
+  AssertionError [ERR_ASSERTION]: (let ((letters "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                        (others "ßéİµſς水😀"))
+        (let ((text (concatenate 'string letters others)))
+          (and (not (eq (read-from-string "ß") (read-from-string "SS")))
+               (loop for c across text
+                     always (string= (string (char-upcase c)) (symbol-name (read-from-string (string c)))))
+               (string= (format nil "~:@(~A~)" text) (string-upcase text))
+               (string= (format nil (formatter "~(~A~)") text) (string-downcase text))
+               (string= (format nil (formatter "~:(~A~)") "élève 3a-BB") (string-capitalize "élève 3a-BB"))
+               (string= (format nil "~@(ßéword MORE~)") "ßéWord more")
+               (string= (write-to-string (make-symbol "Aİß") :escape nil :case :downcase) "aİß")
+               (equal (map 'list #'char-downcase others) (coerce others 'list)))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:91:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:112:3
+✖ native neutral character names and dispatch functions do not alias ASCII letters (300.569019ms)
+  AssertionError [ERR_ASSERTION]: (let* ((*readtable* (copy-readtable nil))
+                         (structure (get-dispatch-macro-character #\# #\s))
+                         (custom (lambda (stream sub arg) (declare (ignore stream arg)) sub)))
+        (set-dispatch-macro-character #\# #\ſ custom)
+        (and (eq structure (get-dispatch-macro-character #\# #\S))
+             (eq custom (get-dispatch-macro-character #\# #\ſ))
+             (eql #\ſ (read-from-string "#ſ"))
+             (null (name-char "ſpace"))
+             (eql #\Space (name-char "sPaCe"))))
+  + actual - expected
+
+    [
+  +   1n
+  -   5n
+    ]
+
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:27:12
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/test/readability.test.ts:114:5)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 1n ],
+    expected: [ 5n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at test/readability.test.ts:129:3
+✖ native package and symbol spellings survive the extended readtable token (514.790687ms)
+  Error: readability.lisp:899: <stream>:26: unknown package case-port
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:735:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: <stream>:26: unknown package case-port
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:155:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:206:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:202:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/conditions.ts:94:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:727:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/machine.ts:658:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }

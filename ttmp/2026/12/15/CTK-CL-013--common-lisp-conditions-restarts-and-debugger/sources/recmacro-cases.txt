@@ -1,0 +1,44 @@
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/recovery-macros.test.ts
+✔ ordinary completion preserves zero and multiple values including :NO-ERROR outside the handlers (36.260124ms)
+✔ handler establishment is simultaneous, recursive signaling hides the running group and declines continue (17.307325ms)
+✔ selected clauses execute only after cleanup and restoration, even through a caller in another unit (133.896405ms)
+✔ RESTART-BIND evaluates options in order and a returning action resumes its caller (17.603053ms)
+✔ explicit associations compose by condition identity and restore the prior view (7.872513ms)
+✔ implicit association follows lexical macro expansion and applies only to the direct signal (23.426345ms)
+✔ CHECK-TYPE retries the same generalized place and carries the original datum and expected type (198.889481ms)
+✔ ASSERT retries explicitly, delays argument evaluation and preserves programmatic CONTINUE (10.239134ms)
+✔ interactive correction prompts only on request and updates selected places in source order (7.547253ms)
+✔ nested restart selection filters a restart associated only with the first condition (9.154652ms)
+✔ restart reports are deferred, evaluated through the current stream and can call a lexical function (17.879089ms)
+✔ malformed recovery expansions signal a program error through a live macro invocation (12.750382ms)
+✔ compiled and relocated recovery forms preserve lexical expansion and restart identity (93.203271ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1130.387988
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/recovery-macros.test.ts
+✔ ordinary completion preserves zero and multiple values including :NO-ERROR outside the handlers (55.869457ms)
+✔ handler establishment is simultaneous, recursive signaling hides the running group and declines continue (11.383335ms)
+✔ selected clauses execute only after cleanup and restoration, even through a caller in another unit (151.569763ms)
+✔ RESTART-BIND evaluates options in order and a returning action resumes its caller (16.100271ms)
+✔ explicit associations compose by condition identity and restore the prior view (8.040523ms)
+✔ implicit association follows lexical macro expansion and applies only to the direct signal (16.123956ms)
+✔ CHECK-TYPE retries the same generalized place and carries the original datum and expected type (220.519415ms)
+✔ ASSERT retries explicitly, delays argument evaluation and preserves programmatic CONTINUE (9.524722ms)
+✔ interactive correction prompts only on request and updates selected places in source order (11.94474ms)
+✔ nested restart selection filters a restart associated only with the first condition (8.982577ms)
+✔ restart reports are deferred, evaluated through the current stream and can call a lexical function (7.794859ms)
+✔ malformed recovery expansions signal a program error through a live macro invocation (13.526244ms)
+✔ compiled and relocated recovery forms preserve lexical expansion and restart identity (114.134907ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1208.536336

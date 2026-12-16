@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+uu (x64): up, executor connected; may use 16 of 16 cores, 13.92 charged; load 19.71 18.81 16.61 of 32 CPUs, sampled 6 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 41.6 of 62.7 GiB free; 16 cores beside a timed run
+  j8360 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 11340 s, for ctk-cl-017-asdf
+  j8591 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 8409 s, for ctk-cl-017-asdf
+  j8847 cl/rt-native @x64, 1 items, 1 cores, 3388 s, for ctk-cl-018-qualify
+  j8845 cl/rt-vm @x64, 1 items, 1 cores, 3388 s, for ctk-cl-018-qualify
+  j8994 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 2593 s, for ctk-cl-018-qualify
+  j8996 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 2566 s, for ctk-cl-018-qualify
+  j9117 cl/flexi-files-unicode_demo-ucs4_be @x64, 1 items, 1 cores, 1272 s, for ctk-cl-018-candidate
+  j9116 cl/flexi-files-unicode_demo-ucs4_le @x64, 1 items, 1 cores, 1245 s, for ctk-cl-018-candidate
+  j9113 cl/flexi-files-unicode_demo-utf8 @x64, 1 items, 1 cores (charged 0.68, as measured), 536 s, for ctk-cl-018-candidate
+  j9115 cl/flexi-files-unicode_demo-ucs2_be @x64, 1 items, 1 cores (charged 0.68, as measured), 536 s, for ctk-cl-018-candidate
+  j9114 cl/flexi-files-unicode_demo-ucs2_le @x64, 1 items, 1 cores (charged 0.69, as measured), 536 s, for ctk-cl-018-candidate
+  j9107 cl/flexi-files-kafka @x64, 1 items, 1 cores (charged 0.69, as measured), 536 s, for ctk-cl-018-candidate
+  j9105 cl/flexi @x64, 1 items, 1 cores (charged 0.79, as measured), 85 s, for ctk-cl-018-candidate
+  j9088 cl/churn-vm-cohort @x64, 1 items, 1 cores (charged 1.17, as measured), 14 s, for ctk-cl-018-qualify
+bling (arm64): up, executor connected; may use 10 of 10 cores, 9.81 charged; load 9.18 9.13 8.59 of 20 CPUs, sampled 10 s ago; CPU wait 9 % on the gate's CPUs (host PSI 6 %); 56.5 of 121.7 GiB free
+  j8848 cl/rt-native @arm64, 1 items, 1 cores, 3064 s, for ctk-cl-018-qualify
+  j8550 test/apps/js @arm64, 222 items, 4 cores, 4–16 workers, 4 now (batches of 1) (charged 6.57), 2329 s, for ctk-cl-017-qualify
+  j8995 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores (charged 1.24, as measured), 2329 s, for ctk-cl-018-qualify
+  j9015 cl/asdf-native-cl-ppcre @arm64, 1 items, 1 cores, 153 s, for ctk-cl-018-qualify

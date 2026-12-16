@@ -1,0 +1,24 @@
+diff --git a/apps/common-lisp/src/world/classes.ts b/apps/common-lisp/src/world/classes.ts
+index 9fb245a..cfd5745 100644
+--- a/apps/common-lisp/src/world/classes.ts
++++ b/apps/common-lisp/src/world/classes.ts
+@@ -219,12 +219,15 @@ export class Classes {
+         const value = suppliedValue(slot, supplied);
+         if (value !== undefined) this.access('SETF', obj, slot.name, value);
+       }
+-      for (const key of layout.slots.keys()) {
+-        if (selected && !selected.has(key)) continue;
+-        const slot = this.require(obj).slots.get(key);
++      // The layout stays current between calls into Lisp.
++      let current = this.require(obj);
++      for (const original of layout.slots.values()) {
++        if (selected && !selected.has(original.name)) continue;
++        const slot = current === layout ? original : current.slots.get(original.name);
+         if (slot?.init === undefined || layouts.read(obj, slot) !== undefined) continue;
+         const value = keep(machine.call(slot.init, [])[0] ?? w.nil);
+-        this.access('SETF', obj, key, value);
++        this.access('SETF', obj, original.name, value);
++        current = this.require(obj);
+       }
+       return obj;
+     });

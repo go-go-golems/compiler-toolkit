@@ -1,0 +1,474 @@
+#gate node_modules ready
+#gate cl/ansi-construction: bash -ec "$@" && TK_CHECKS=1 "$@" construction node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/50-construction.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/40-reference.lisp
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ff8e5f-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:03:51.698Z
+#gate enforced: 539 of the tree's 9106 files (its declared inputs), traced
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
+WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
+
+; file: /home/manuel/.cache/ctk-gate/gated/local-jobs/ff8e5f-j2/tmp/ctk-cl-ansi-xBHc3L/sandbox/compile-file-test-file-2a.lsp
+; in: EVAL-WHEN (:COMPILE-TOPLEVEL)
+;     (EVAL-WHEN (:COMPILE-TOPLEVEL)
+;       (UNLESS (FIND-CLASS 'CL-TEST::COMPILE-FILE-TEST-CONDITION.2A NIL)
+;         (DEFINE-CONDITION CL-TEST::COMPILE-FILE-TEST-CONDITION.2A
+;             (WARNING)
+;             NIL))
+;       (WARN (MAKE-CONDITION 'CL-TEST::COMPILE-FILE-TEST-CONDITION.2A)))
+;
+; caught WARNING:
+;   Condition CL-TEST::COMPILE-FILE-TEST-CONDITION.2A was signalled.
+;
+; compilation unit finished
+;   caught 1 WARNING condition
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+REFERENCE COMPILE-FILE.2 reference-error T NIL SIMPLE-ERROR SBCL mismatch COMPILE-FILE.2 observed (T,(T,(T,(T,(NIL,(T,(T,(T,NIL)))))))) NIL
+chapter 87 reference 84
+PREPARED rt-package.lsp
+PREPARED rt.lsp
+PREPARED cl-test-package.lsp
+PREPARED auxiliary/ansi-aux-macros.lsp
+PREPARED universe.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED cl-symbol-names.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
+PREPARED system-construction/compile-file.lsp
+PREPARED system-construction/load-file.lsp
+PREPARED system-construction/with-compilation-unit.lsp
+PREPARED system-construction/features.lsp
+PREPARED system-construction/modules.lsp
+BEGIN vm
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.3	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.4	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.5	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.7	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.8	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.9	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.10	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.11	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.12	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.13	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.14	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.15	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","FOO"]	["T","FOO"]
+RESULT	COMPILE-FILE.16	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.17	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.18	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.19	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.20	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE-PATHNAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE-TRUENAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE.ERROR.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	COMPILE-FILE.ERROR.2	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.4	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.5	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.6	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.7	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.8	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.9	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.10	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.11	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.12	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.13	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.14	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.15	system-construction	checked	system-construction/load-file.lsp	match	-	["T","LOAD-TEST-PACKAGE::GOOD"]	["T","LOAD-TEST-PACKAGE::GOOD"]
+RESULT	LOAD.15A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]
+RESULT	LOAD.16	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.16A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(GOOD,NIL))","!FOO"]	["(T,(GOOD,NIL))","!FOO"]
+RESULT	LOAD.17	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T","T"]	["T","T","T"]
+RESULT	LOAD.18	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	LOAD.19	system-construction	checked	system-construction/load-file.lsp	match	-	["T",":FOO"]	["T",":FOO"]
+RESULT	LOAD-PATHNAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-TRUENAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-PRINT.1	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.ERROR.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.1	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["NIL"]	["NIL"]
+RESULT	WITH-COMPILATION-UNIT.2	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.3	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[]	[]
+RESULT	WITH-COMPILATION-UNIT.4	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["1","2","3","4","5"]	["1","2","3","4","5"]
+RESULT	WITH-COMPILATION-UNIT.5	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[":FOO"]	[":FOO"]
+RESULT	WITH-COMPILATION-UNIT.6	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["10","17"]	["10","17"]
+RESULT	WITH-COMPILATION-UNIT.7	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["2","1"]	["2","1"]
+RESULT	FEATURES.1	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.2	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.3	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.4	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.1	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.2	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.3	system-construction	checked	system-construction/modules.lsp	match	-	["1"]	["1"]
+RESULT	MODULES.4	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.5	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.6	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.7	system-construction	checked	system-construction/modules.lsp	match	-	[":GOOD"]	[":GOOD"]
+RESULT	MODULES.8	system-construction	checked	system-construction/modules.lsp	match	-	["(:GOOD,(:ALSO-GOOD,NIL))"]	["(:GOOD,(:ALSO-GOOD,NIL))"]
+RESULT	MODULES.9	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
+END vm 0
+PREPARED rt-package.lsp
+PREPARED rt.lsp
+PREPARED cl-test-package.lsp
+PREPARED auxiliary/ansi-aux-macros.lsp
+PREPARED universe.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED cl-symbol-names.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
+PREPARED system-construction/compile-file.lsp
+PREPARED system-construction/load-file.lsp
+PREPARED system-construction/with-compilation-unit.lsp
+PREPARED system-construction/features.lsp
+PREPARED system-construction/modules.lsp
+BEGIN native
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.3	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.4	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.5	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.7	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.8	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.9	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.10	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.11	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.12	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.13	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.14	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.15	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","FOO"]	["T","FOO"]
+RESULT	COMPILE-FILE.16	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.17	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.18	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.19	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.20	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE-PATHNAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE-TRUENAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE.ERROR.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	COMPILE-FILE.ERROR.2	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.4	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.5	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.6	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.7	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.8	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.9	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.10	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.11	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.12	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.13	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.14	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.15	system-construction	checked	system-construction/load-file.lsp	match	-	["T","LOAD-TEST-PACKAGE::GOOD"]	["T","LOAD-TEST-PACKAGE::GOOD"]
+RESULT	LOAD.15A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]
+RESULT	LOAD.16	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.16A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(GOOD,NIL))","!FOO"]	["(T,(GOOD,NIL))","!FOO"]
+RESULT	LOAD.17	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T","T"]	["T","T","T"]
+RESULT	LOAD.18	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	LOAD.19	system-construction	checked	system-construction/load-file.lsp	match	-	["T",":FOO"]	["T",":FOO"]
+RESULT	LOAD-PATHNAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-TRUENAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-PRINT.1	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.ERROR.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.1	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["NIL"]	["NIL"]
+RESULT	WITH-COMPILATION-UNIT.2	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.3	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[]	[]
+RESULT	WITH-COMPILATION-UNIT.4	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["1","2","3","4","5"]	["1","2","3","4","5"]
+RESULT	WITH-COMPILATION-UNIT.5	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[":FOO"]	[":FOO"]
+RESULT	WITH-COMPILATION-UNIT.6	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["10","17"]	["10","17"]
+RESULT	WITH-COMPILATION-UNIT.7	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["2","1"]	["2","1"]
+RESULT	FEATURES.1	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.2	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.3	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.4	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.1	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.2	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.3	system-construction	checked	system-construction/modules.lsp	match	-	["1"]	["1"]
+RESULT	MODULES.4	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.5	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.6	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.7	system-construction	checked	system-construction/modules.lsp	match	-	[":GOOD"]	[":GOOD"]
+RESULT	MODULES.8	system-construction	checked	system-construction/modules.lsp	match	-	["(:GOOD,(:ALSO-GOOD,NIL))"]	["(:GOOD,(:ALSO-GOOD,NIL))"]
+RESULT	MODULES.9	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
+END native 3272
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
+WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
+
+; file: /home/manuel/.cache/ctk-gate/gated/local-jobs/ff8e5f-j2/tmp/ctk-cl-ansi-UOmPrE/sandbox/compile-file-test-file-2a.lsp
+; in: EVAL-WHEN (:COMPILE-TOPLEVEL)
+;     (EVAL-WHEN (:COMPILE-TOPLEVEL)
+;       (UNLESS (FIND-CLASS 'CL-TEST::COMPILE-FILE-TEST-CONDITION.2A NIL)
+;         (DEFINE-CONDITION CL-TEST::COMPILE-FILE-TEST-CONDITION.2A
+;             (WARNING)
+;             NIL))
+;       (WARN (MAKE-CONDITION 'CL-TEST::COMPILE-FILE-TEST-CONDITION.2A)))
+;
+; caught WARNING:
+;   Condition CL-TEST::COMPILE-FILE-TEST-CONDITION.2A was signalled.
+;
+; compilation unit finished
+;   caught 1 WARNING condition
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+REFERENCE COMPILE-FILE.2 reference-error T NIL SIMPLE-ERROR SBCL mismatch COMPILE-FILE.2 observed (T,(T,(T,(T,(NIL,(T,(T,(T,NIL)))))))) NIL
+chapter 87 reference 84
+PREPARED rt-package.lsp
+PREPARED rt.lsp
+PREPARED cl-test-package.lsp
+PREPARED auxiliary/ansi-aux-macros.lsp
+PREPARED universe.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED cl-symbol-names.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
+PREPARED system-construction/compile-file.lsp
+PREPARED system-construction/load-file.lsp
+PREPARED system-construction/with-compilation-unit.lsp
+PREPARED system-construction/features.lsp
+PREPARED system-construction/modules.lsp
+BEGIN vm
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.3	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.4	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.5	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.7	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.8	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.9	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.10	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.11	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.12	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.13	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.14	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.15	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","FOO"]	["T","FOO"]
+RESULT	COMPILE-FILE.16	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.17	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.18	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.19	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.20	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE-PATHNAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE-TRUENAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE.ERROR.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	COMPILE-FILE.ERROR.2	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.4	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.5	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.6	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.7	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.8	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.9	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.10	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.11	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.12	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.13	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.14	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.15	system-construction	checked	system-construction/load-file.lsp	match	-	["T","LOAD-TEST-PACKAGE::GOOD"]	["T","LOAD-TEST-PACKAGE::GOOD"]
+RESULT	LOAD.15A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]
+RESULT	LOAD.16	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.16A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(GOOD,NIL))","!FOO"]	["(T,(GOOD,NIL))","!FOO"]
+RESULT	LOAD.17	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T","T"]	["T","T","T"]
+RESULT	LOAD.18	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	LOAD.19	system-construction	checked	system-construction/load-file.lsp	match	-	["T",":FOO"]	["T",":FOO"]
+RESULT	LOAD-PATHNAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-TRUENAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-PRINT.1	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.ERROR.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.1	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["NIL"]	["NIL"]
+RESULT	WITH-COMPILATION-UNIT.2	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.3	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[]	[]
+RESULT	WITH-COMPILATION-UNIT.4	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["1","2","3","4","5"]	["1","2","3","4","5"]
+RESULT	WITH-COMPILATION-UNIT.5	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[":FOO"]	[":FOO"]
+RESULT	WITH-COMPILATION-UNIT.6	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["10","17"]	["10","17"]
+RESULT	WITH-COMPILATION-UNIT.7	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["2","1"]	["2","1"]
+RESULT	FEATURES.1	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.2	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.3	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.4	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.1	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.2	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.3	system-construction	checked	system-construction/modules.lsp	match	-	["1"]	["1"]
+RESULT	MODULES.4	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.5	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.6	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.7	system-construction	checked	system-construction/modules.lsp	match	-	[":GOOD"]	[":GOOD"]
+RESULT	MODULES.8	system-construction	checked	system-construction/modules.lsp	match	-	["(:GOOD,(:ALSO-GOOD,NIL))"]	["(:GOOD,(:ALSO-GOOD,NIL))"]
+RESULT	MODULES.9	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
+END vm 0
+PREPARED rt-package.lsp
+PREPARED rt.lsp
+PREPARED cl-test-package.lsp
+PREPARED auxiliary/ansi-aux-macros.lsp
+PREPARED universe.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED cl-symbol-names.lsp
+PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
+PREPARED system-construction/compile-file.lsp
+PREPARED system-construction/load-file.lsp
+PREPARED system-construction/with-compilation-unit.lsp
+PREPARED system-construction/features.lsp
+PREPARED system-construction/modules.lsp
+BEGIN native
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.3	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.4	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.5	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.6A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.7	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.8	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.9	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.10	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.11	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.12	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.13	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.14	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.15	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","FOO"]	["T","FOO"]
+RESULT	COMPILE-FILE.16	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	COMPILE-FILE.17	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.18	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.19	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE.20	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	COMPILE-FILE-PATHNAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE-TRUENAME.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	COMPILE-FILE.ERROR.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	COMPILE-FILE.ERROR.2	system-construction	checked	system-construction/compile-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.4	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.5	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.6	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.7	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.8	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.9	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.10	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.11	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.12	system-construction	checked	system-construction/load-file.lsp	match	-	["T","NIL"]	["T","NIL"]
+RESULT	LOAD.13	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.14	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.15	system-construction	checked	system-construction/load-file.lsp	match	-	["T","LOAD-TEST-PACKAGE::GOOD"]	["T","LOAD-TEST-PACKAGE::GOOD"]
+RESULT	LOAD.15A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]	["(T,(LOAD-TEST-PACKAGE::GOOD,NIL))","GOOD"]
+RESULT	LOAD.16	system-construction	checked	system-construction/load-file.lsp	match	-	["T","GOOD"]	["T","GOOD"]
+RESULT	LOAD.16A	system-construction	checked	system-construction/load-file.lsp	match	-	["(T,(GOOD,NIL))","!FOO"]	["(T,(GOOD,NIL))","!FOO"]
+RESULT	LOAD.17	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T","T"]	["T","T","T"]
+RESULT	LOAD.18	system-construction	checked	system-construction/load-file.lsp	match	-	["T","T"]	["T","T"]
+RESULT	LOAD.19	system-construction	checked	system-construction/load-file.lsp	match	-	["T",":FOO"]	["T",":FOO"]
+RESULT	LOAD-PATHNAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-TRUENAME.1	system-construction	omitted-by-doit	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD-PRINT.1	system-construction	checked	system-construction/load-file.lsp	match	-	["NIL"]	["NIL"]
+RESULT	LOAD.ERROR.1	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.2	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	LOAD.ERROR.3	system-construction	checked	system-construction/load-file.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.1	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["NIL"]	["NIL"]
+RESULT	WITH-COMPILATION-UNIT.2	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["T"]	["T"]
+RESULT	WITH-COMPILATION-UNIT.3	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[]	[]
+RESULT	WITH-COMPILATION-UNIT.4	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["1","2","3","4","5"]	["1","2","3","4","5"]
+RESULT	WITH-COMPILATION-UNIT.5	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	[":FOO"]	[":FOO"]
+RESULT	WITH-COMPILATION-UNIT.6	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["10","17"]	["10","17"]
+RESULT	WITH-COMPILATION-UNIT.7	system-construction	checked	system-construction/with-compilation-unit.lsp	match	-	["2","1"]	["2","1"]
+RESULT	FEATURES.1	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.2	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.3	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	FEATURES.4	system-construction	checked	system-construction/features.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.1	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.2	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.3	system-construction	checked	system-construction/modules.lsp	match	-	["1"]	["1"]
+RESULT	MODULES.4	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.5	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.6	system-construction	checked	system-construction/modules.lsp	match	-	[]	[]
+RESULT	MODULES.7	system-construction	checked	system-construction/modules.lsp	match	-	[":GOOD"]	[":GOOD"]
+RESULT	MODULES.8	system-construction	checked	system-construction/modules.lsp	match	-	["(:GOOD,(:ALSO-GOOD,NIL))"]	["(:GOOD,(:ALSO-GOOD,NIL))"]
+RESULT	MODULES.9	system-construction	checked	system-construction/modules.lsp	match	-	["T"]	["T"]
+RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
+END native 3272

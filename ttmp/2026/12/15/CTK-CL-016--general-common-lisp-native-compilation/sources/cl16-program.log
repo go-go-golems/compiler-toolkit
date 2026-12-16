@@ -1,0 +1,21 @@
+r7702 cl/native-policies @x64 (job j7703 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j7703/log, its last 19 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/native-policies: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/40-qualify.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j7703/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T02:25:49.971Z
+    | #gate enforced: 479 of the tree's 8647 files (its declared inputs), traced
+    | compiled { file: '40-program.lisp', units: 22, literals: 174, initializers: 0 } [
+    |   'syntax',
+    |   'resolved',
+    |   'core',
+    |   'bytecode',
+    |   'clauses',
+    |   'plan',
+    |   'expansion'
+    | ]
+    | {"label":"vm","cases":40,"malformed":3,"stages":["core"],"linked":0,"released":0,"bytes":0,"liveBytes":0,"entries":0,"regions":0,"steps":0,"fast":0,"misses":0,"kernelHits":0,"kernelMisses":0,"wordsIn":0,"wordsOut":0,"requests":{}}
+    | {"label":"general","cases":40,"malformed":3,"stages":["core","flow","kernel","sites","mid","allocate+emit"],"linked":22,"released":4,"bytes":320320,"liveBytes":265600,"entries":2375,"regions":26108,"steps":34032,"fast":0,"misses":0,"kernelHits":0,"kernelMisses":0,"wordsIn":241827,"wordsOut":20458,"requests":{"call":7636,"set":426,"done":2365,"closure":789,"defun":15,"specialDef":2,"block":2603,"scope":1976,"tagbody":453,"go":655,"leave":5005,"bind":65,"global":186,"read":3743,"protect":44,"cleanup":32,"resume":44,"mvBind":44,"reserve":25}}
+    | {"label":"calls","cases":40,"malformed":3,"stages":["core","flow","kernel","sites","mid","allocate+emit"],"linked":22,"released":4,"bytes":324416,"liveBytes":269696,"entries":2375,"regions":23523,"steps":36617,"fast":2585,"misses":110,"kernelHits":0,"kernelMisses":0,"wordsIn":212862,"wordsOut":16410,"requests":{"call":5051,"set":426,"done":2365,"closure":789,"defun":15,"specialDef":2,"block":2603,"scope":1976,"tagbody":453,"go":655,"leave":5005,"bind":65,"global":186,"read":3743,"protect":44,"cleanup":32,"resume":44,"mvBind":44,"reserve":25}}
+    | {"label":"combined","cases":40,"malformed":3,"stages":["core","flow","kernel","sites","mid","allocate+emit"],"linked":22,"released":4,"bytes":324416,"liveBytes":269696,"entries":2375,"regions":23479,"steps":36265,"fast":2519,"misses":110,"kernelHits":22,"kernelMisses":22,"wordsIn":212554,"wordsOut":16410,"requests":{"call":5051,"set":426,"done":2365,"closure":789,"defun":15,"specialDef":2,"block":2581,"scope":1976,"tagbody":453,"go":655,"leave":4983,"bind":65,"global":186,"read":3743,"protect":44,"cleanup":32,"resume":44,"mvBind":44,"reserve":25}}
+    | {"label":"baseline","cases":40,"malformed":3,"stages":["core","flow","kernel","sites","mid","allocate+emit"],"linked":22,"released":4,"bytes":324416,"liveBytes":269696,"entries":2375,"regions":23479,"steps":36265,"fast":2519,"misses":110,"kernelHits":22,"kernelMisses":22,"wordsIn":212554,"wordsOut":16410,"requests":{"call":5051,"set":426,"done":2365,"closure":789,"defun":15,"specialDef":2,"block":2581,"scope":1976,"tagbody":453,"go":655,"leave":4983,"bind":65,"global":186,"read":3743,"protect":44,"cleanup":32,"resume":44,"mvBind":44,"reserve":25}}
+    | {"label":"web","cases":40,"malformed":3,"stages":["core","flow","kernel","sites","mid","prepare","reducible","split-edges"],"linked":22,"released":4,"bytes":42376,"liveBytes":41555,"entries":2375,"regions":23479,"steps":36265,"fast":2519,"misses":110,"kernelHits":22,"kernelMisses":22,"wordsIn":212554,"wordsOut":16410,"requests":{"call":5051,"set":426,"done":2365,"closure":789,"defun":15,"specialDef":2,"block":2581,"scope":1976,"tagbody":453,"go":655,"leave":4983,"bind":65,"global":186,"read":3743,"protect":44,"cleanup":32,"resume":44,"mvBind":44,"reserve":25}}

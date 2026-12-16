@@ -1,0 +1,8 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+ACTIVE  test ctk-cl/017-files on fe40fd3bf7009400 (r8506)
+  0 items run, 5 still owed
+  narrowed to --suites cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be: part of test's plan
+  (npm run gate -- wait r8506: returns with the verdict; progress every minute)
+  5 jobs running, 0 queued, 0 provisional item reports in running jobs
+  from HEAD 4de48b3 (+changes) on ctk-cl/017-files, worktree /tmp/ctk-cl-017-files
+  gate code b24aba9e4bbc (the server's); this checkout's tools/gate is f00d4eacdefd

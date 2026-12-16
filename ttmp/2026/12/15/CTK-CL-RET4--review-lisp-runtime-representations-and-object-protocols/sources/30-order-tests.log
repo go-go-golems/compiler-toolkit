@@ -1,0 +1,59 @@
+#gate node_modules ready
+#gate cl/object-cache: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/09-cache.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/dfa37e-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:14:21.892Z
+#gate enforced: 451 of the tree's 8490 files (its declared inputs), traced
+✔ selection hits compare class and matched EQL specializers but use the current values (5224.968148ms)
+✔ an unmatched argument is never a cache root, even with identity specializers (793.498952ms)
+✔ method replacement, removal, changes to class precedence and recursive calls invalidate selection (1621.174324ms)
+✔ compiled effective methods survive collection while valid and use new combination definitions (1380.781179ms)
+✔ a long effective method is shared by class, never by actual argument value or supplied optionals (1566.574015ms)
+✔ a second selection reuses alternating classes and EQL matches but a third key evicts (1184.071408ms)
+✔ two effective plans own their literals only until eviction, invalidation or retirement (1473.676644ms)
+✔ an effective generator can evict its own selection without replacing either nested plan (1448.652527ms)
+✔ new sessions start with the experimentally selected two-entry policy (10.175148ms)
+✔ dispatch controls have passive contextual help and keep selection private (677.727582ms)
+✔ plan lifetime follows the actual receiver hierarchy across slot and ancestor edits (1659.638753ms)
+✔ an earlier empty selection becomes applicable when an unmentioned ancestor acquires a base (2403.806891ms)
+✔ an escaped invocation owns its old method and argument through reentry and collection (1369.947184ms)
+✔ a weak symbol reference does not keep a cycle through a definition alive (1.802157ms)
+✔ the last present package entry controls an imported definition, including after home removal (1.863104ms)
+✔ an accessor and its SETF identity own one another only while reachable (2.339169ms)
+✔ reader lifetime spans delayed compilation of generated binding names (2.847786ms)
+✔ a saved closure owns the names that its instructions read and write (579.357762ms)
+✔ membership changes publish existing definitions without advancing their versions (1.44773ms)
+✔ advancing the reader retires the previous private input and its generated names (2.573575ms)
+✔ forward declarations, differing packages and shadowed allocations use the effective layout (17.846332ms)
+✔ class initialization and dynamic slot defaults have distinct lifetimes (1078.731515ms)
+✔ missing, unbound and bound NIL remain distinct through direct and generated methods (24.732023ms)
+✔ initialization checks declared method keys, preserves duplicates and calls all phases once (26.640924ms)
+✔ class replacement migrates descendants on access with historical values and fresh slots (28.545253ms)
+✔ detachment and class change preserve identities, state and unboundness (19.661305ms)
+✔ compiled declarations expose class identities without running shared initializers twice (24.682733ms)
+✔ successive revisions preserve each transition, shared storage and retired closures only as needed (21.226715ms)
+✔ an accessor replaced by a user method survives removal of its generating declaration (25.701046ms)
+✔ a forward class initializes an inherited class slot once when its parent is available (11.094082ms)
+✔ malformed definitions are reported through ordinary Lisp conditions (16.549579ms)
+✔ pending inconsistent precedence is reported without poisoning later declarations (18.211649ms)
+✔ all initialization, function and method keyword names are symbols, even in open calls (19.535668ms)
+✔ forward-only history handles discarded values, NIL and reentrant access under stress collection (1626.838188ms)
+✔ replaced methods are weakly indexed and obsolete class identities become collectible (16.600285ms)
+✔ CHANGE-CLASS brings an obsolete object current before computing the previous state (22.917468ms)
+✔ a newly shadowed shared slot starts from the inherited value and becomes independent (11.989436ms)
+✔ allocation preserves storage-specific unbound slots behind the common slot protocol (15.892497ms)
+✔ a primitive failure carries its operands into a live Lisp handler before cleanup (1931.841117ms)
+✔ the runtime distinguishes cell, type, control and argument failures (1458.397905ms)
+✔ a declining warning handler permits output, MUFFLE-WARNING exits through cleanup (947.648432ms)
+✔ CERROR offers a lazy report and returns only through its own CONTINUE (957.933626ms)
+✔ reports write streamed text and invoke lexical closures, object output respects escaping (854.914457ms)
+✔ the debugger hook executes with its previous value disabled and can recover without a client (709.533465ms)
+✔ a live debugger separates passive inspection, report callbacks and lexical transfer (768.965151ms)
+✔ BREAK disables the hook, and break-on-signals pauses before normal handler search (585.219679ms)
+✔ returning interactive actions retain packets, leaving the stop runs protected cleanups exactly once (619.220454ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33327.628352

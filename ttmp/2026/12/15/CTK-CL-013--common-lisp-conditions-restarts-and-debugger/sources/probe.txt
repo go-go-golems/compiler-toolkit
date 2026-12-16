@@ -1,0 +1,7 @@
+RECOVERY (12 13) ((:HANDLE :SIGNALING 3) (:CLEANUP :SIGNALING) (:RESUME :OUTSIDE 12))
+MISSING :RECOVERED
+Synchronous UTF-8 line input preserved two consecutive lines
+UNAVAILABLE (handler-case (error "message") (error () 42)) <string>:1: unbound function HANDLER-CASE
+UNAVAILABLE (find-restart (quote continue)) <string>:1: unbound function FIND-RESTART
+UNAVAILABLE (make-condition (quote simple-error)) <string>:1: unbound function MAKE-CONDITION
+UNAVAILABLE (signal (quote simple-condition)) <string>:1: unbound function SIGNAL

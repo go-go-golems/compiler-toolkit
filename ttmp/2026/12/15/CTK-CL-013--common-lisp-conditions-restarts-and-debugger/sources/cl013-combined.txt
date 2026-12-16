@@ -1,0 +1,33 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/79-vm-oracle.local.ts -> ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts
+.gate.d/86-conditions.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts
+.gate.d/87-ansi-recovery.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 79-vm-oracle.local.ts -> ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts, 86-conditions.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts, 87-ansi-recovery.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts, 90-events.ts (4 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree 72c6a10668de8e7a (HEAD 607ef04 + changes): 4 demands, 4 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/common-lisp)
+submitted r1: checkpoint ctk/common-lisp-world: 70 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.2 s
+  r1 still active. test/apps/workbench@x64 failed by submitted rules. test/apps/workbench on ?: not run: no item has an outcome; expected test/apps/workbench/checks-off, test/apps/workbench/checks-on; log
+  npm run gate -- log r1 test/apps/workbench@x64
+FAIL  checkpoint ctk/common-lisp-world (r1) on tree 72c6a10668de8e7a after 0:29: 70 items, 70 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 70d8b58420c3; this checkout is tree 01f0d356a434285e)
+pass  test/apps/common-lisp @x64           laptop    checks-off 311, checks-on 311
+FAIL  test/apps/workbench @x64                       0 of 16 items
+      test/apps/workbench on ?: not run: no item has an outcome; expected test/apps/workbench/checks-off, test/apps/workbench/checks-on; log
+      test/apps/workbench @x64 on ?: 16 of 16 items not run
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  typecheck/apps/workbench @x64        laptop    ok 1
+ledger: 70 required items: 54 passed, 0 known failures (suites that allow them), 16 error; 0 recommended or diagnostic
+  error    test/apps/workbench @x64  16 items (checks-off/test/build.test.ts, checks-off/test/examples.test.ts, checks-off/test/js.test.ts, …)  (no x64 host has data:wasi-libc-wasi-sdk-34, data:sqlite-3.54.1, data:doom-e257a09-freedoom-0.13.0)
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/workbench@x64
+removed .gate.d/87-ansi-recovery.local.ts
+removed .gate.d/86-conditions.local.ts
+removed .gate.d/79-vm-oracle.local.ts
+removed .gate.d/74-inventory.local.ts

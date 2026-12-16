@@ -1,0 +1,5 @@
+workload,count,collections,before_median_ms,after_median_ms,delta_percent,before_range_ms,after_range_ms
+bootstrap,978,None,5515.78,2308.98,-58.1,5482.34-5569.21,2265.18-2351.99
+direct,978,48,58.55,47.11,-19.5,48.36-61.53,32.00-60.27
+restart,978,325,809.05,690.82,-14.6,790.80-864.14,627.68-747.03
+collect,978,978,496.43,172.09,-65.3,465.87-509.92,164.91-202.52

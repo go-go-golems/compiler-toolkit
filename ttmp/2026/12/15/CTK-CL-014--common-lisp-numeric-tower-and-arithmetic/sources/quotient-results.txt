@@ -1,0 +1,8 @@
+Paired quotient results, reconstruction, bounds, parity, sign and precision agree 960 {
+  'R/integer': 160,
+  'S/integer': 160,
+  'D/integer': 160,
+  'R/F': 160,
+  'S/F': 160,
+  'D/F': 160
+}

@@ -1,0 +1,36 @@
+32-homes-trial.jsonl {'arch': 'x64', 'node': 'v24.18.0', 'placementAndTrafficUnits': 'bytes'}
+Microseconds per complete set of layouts, median [min, max]
+scheme functions 1656 keys 8095
+    distinct    1289.42 [1285.29, 1395.14]
+    original   15873.61 [14849.20, 16030.56]
+      cursor    6372.49 [6312.21, 7652.95]
+  cursor / original median 0.425, smaller in 3/3
+  cursor / distinct median 4.942, smaller in 0/3
+lisp functions 197 keys 594
+    distinct     203.58 [199.69, 205.57]
+    original     766.54 [689.92, 846.76]
+      cursor     315.57 [306.72, 382.37]
+     ordinal     135.51 [130.57, 141.87]
+  cursor / original median 0.449, smaller in 4/4
+  cursor / distinct median 1.558, smaller in 0/4
+prefix-14 functions 1 keys 14
+    distinct       1.15 [1.14, 1.23]
+    original      39.97 [33.80, 49.50]
+      cursor      11.09 [9.42, 13.03]
+     ordinal       1.91 [1.74, 2.05]
+  cursor / original median 0.278, smaller in 4/4
+  cursor / distinct median 9.647, smaller in 0/4
+prefix-56 functions 1 keys 56
+    distinct      14.87 [14.54, 15.28]
+    original    1592.31 [1369.54, 1968.78]
+      cursor     117.80 [99.27, 134.34]
+     ordinal      28.46 [26.27, 29.79]
+  cursor / original median 0.076, smaller in 4/4
+  cursor / distinct median 7.922, smaller in 0/4
+prefix-224 functions 1 keys 224
+    distinct     203.00 [200.17, 203.99]
+    original   88831.07 [81962.91, 104204.21]
+      cursor    2287.22 [1978.58, 2516.39]
+     ordinal     374.40 [346.56, 426.84]
+  cursor / original median 0.025, smaller in 4/4
+  cursor / distinct median 11.234, smaller in 0/4

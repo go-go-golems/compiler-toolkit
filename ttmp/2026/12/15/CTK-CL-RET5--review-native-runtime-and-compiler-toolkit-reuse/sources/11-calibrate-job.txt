@@ -1,0 +1,10 @@
+#gate node_modules ready
+#gate cl/scheme-roots: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/11-scheme-publication.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/a1b8dc-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T02:59:15.811Z
+#gate enforced: 375 of the tree's 8653 files (its declared inputs), traced
+{"route":"direct","control":"stale","origin":"stale.scm:3:7","good":"168","stale":"-1"}
+{"name":"first","route":"direct","value":42,"collections":1,"moved":1,"peak":8,"emitted":{"zero":1,"save":1,"reload":1},"executed":{"zero":1,"save":1,"reload":1},"edges":{"self":0,"known":0,"indirect":0,"recurse":0}}
+{"name":"first","route":"direct","sites":[{"kind":"save","function":"main","offset":0,"source":"first.scm:2:53","callee":"proc0","fn":"main","block":"alloc.ok3.r5.i25","times":1},{"kind":"reload","function":"main","offset":0,"source":"first.scm:2:53","callee":"proc0","value":"first.scm:2:37","fn":"main","block":"proc0.available1.i29","times":1}]}
+{"route":"checked","control":"stale","origin":"stale.scm:3:7","good":"168","stale":"-1"}
+{"name":"first","route":"checked","value":42,"collections":1,"moved":1,"peak":8,"emitted":{"zero":1,"save":1,"reload":1},"executed":{"zero":1,"save":1,"reload":1},"edges":{"self":0,"known":0,"indirect":0,"recurse":0}}
+{"name":"first","route":"checked","sites":[{"kind":"save","function":"main","offset":0,"source":"first.scm:2:53","callee":"proc0","fn":"main","block":"alloc.ok3.r5.i25","times":1},{"kind":"reload","function":"main","offset":0,"source":"first.scm:2:53","callee":"proc0","value":"first.scm:2:37","fn":"main","block":"proc0.available1.i29","times":1}]}

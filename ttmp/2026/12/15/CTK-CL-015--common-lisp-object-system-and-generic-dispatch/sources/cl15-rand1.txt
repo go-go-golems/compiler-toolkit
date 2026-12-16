@@ -1,0 +1,18 @@
+.gate.d/40-class.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-class.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/40-class.ts, 40-suites-gb.ts, 42-methods.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/42-methods.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 674c23f464a0d5a7 (HEAD cd93f40 + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/class-probe                      x64
+  required    cl/redirect                         x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/redirect)
+submitted r1: test ctk/common-lisp-world: 3 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree 674c23f464a0d5a7 after 0:03: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/class-probe,cl/redirect,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 28ca00badde3; this checkout is tree 63af8e45ecdf785b)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/class-probe @x64                  laptop    ok 1
+pass  cl/redirect @x64                     laptop    ok 1
+removed .gate.d/40-class.local.ts

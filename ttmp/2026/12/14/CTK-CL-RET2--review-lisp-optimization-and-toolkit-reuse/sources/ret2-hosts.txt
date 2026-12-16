@@ -1,0 +1,108 @@
+.gate.d/80-repl.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/80-repl.ts
+.gate.d/81-minima.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/81-minima.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 80-repl.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/80-repl.ts, 81-minima.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/81-minima.ts, 90-events.ts (2 .local: this worktree's own)
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree ba1577662e2f5c39 (HEAD 7d00043 + changes): 93 demands, 93 items before listing
+  required    test/packages/toolkit               x64
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    test/packages/mid                   x64
+  required    test/packages/backend               x64
+  required    test/apps/c                         x64
+  required    test/apps/hm                        x64
+  required    test/apps/hm                        arm64
+  required    test/apps/datalog                   x64
+  required    test/apps/datalog                   arm64
+  required    test/apps/match                     x64
+  required    test/apps/match                     arm64
+  required    test/apps/automata                  x64
+  required    test/apps/automata                  arm64
+  required    test/apps/query                     x64
+  required    test/apps/minikanren                x64
+  required    test/apps/minikanren                arm64
+  required    test/apps/egraph                    x64
+  required    test/apps/egraph                    arm64
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/scheme                    x64
+  required    test/apps/scheme                    arm64
+  required    test/apps/jvm                       x64
+  required    test/packages/jvm                   x64
+  required    test/apps/scx                       x64
+  required    test/apps/elixir                    x64
+  required    test/apps/elixir                    arm64
+  required    test/apps/evm                       x64
+  required    test/apps/evm                       arm64
+  required    test/apps/halide                    x64
+  required    test/apps/halide                    arm64
+  required    test/apps/tensor                    x64
+  required    test/apps/typed                     x64
+  required    test/apps/gb                        x64
+  required    test/apps/wasm                      x64
+  required    test/apps/wasm                      arm64
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    test/apps/qjs                       x64
+  required    test/packages/workbench             x64
+  required    test/apps/workbench                 x64
+  required    test/tools/bench                    x64
+  required    test/tools/bench-js                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/toolkit          x64
+  required    typecheck/packages/run              x64
+  required    typecheck/packages/mid              x64
+  required    typecheck/packages/backend          x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/hm                   x64
+  required    typecheck/apps/datalog              x64
+  required    typecheck/apps/match                x64
+  required    typecheck/apps/automata             x64
+  required    typecheck/apps/query                x64
+  required    typecheck/apps/minikanren           x64
+  required    typecheck/apps/egraph               x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/scheme               x64
+  required    typecheck/apps/jvm                  x64
+  required    typecheck/packages/jvm              x64
+  required    typecheck/apps/scx                  x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/evm                  x64
+  required    typecheck/apps/halide               x64
+  required    typecheck/apps/tensor               x64
+  required    typecheck/apps/typed                x64
+  required    typecheck/apps/gb                   x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/qjs                  x64
+  required    typecheck/packages/workbench        x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    spec/native                         x64
+  required    spec/native                         arm64
+  required    bench                               x64
+  required    bench                               arm64
+  required    bench-js                            x64
+  required    bench-js                            arm64
+  required    realworld/doom/native               x64
+  required    realworld/lua/native                x64
+  required    realworld/sqlite/native             x64
+  required    realworld/zstd/native               x64
+  required    stress/js-gc                        x64
+  required    stress/js-gc                        arm64
+  required    bench-js-programs                   x64
+  required    bench-js-programs                   arm64
+  required    jvm/jtreg                           x64
+  required    jvm/openjdk                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree ba1577662e2f5c39 in 23.1 s
+bling: copied tree ba1577662e2f5c39 in 76.2 s
+submitted r6848: checkpoint ctk/common-lisp-world: 2582 items, expected about 1 h (measured times)
+  listed 41 of 41 suites' items on uu in 7.5 s
+  compiler-toolkit has 1 other active checkpoint (r6844 ctk/common-lisp-world: 444 items to go): each runs to its own end
+r6848
+npm run gate -- wait r6848   (explain ID: why one waits)
+removed .gate.d/80-repl.local.ts
+removed .gate.d/81-minima.local.ts

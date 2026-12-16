@@ -1,0 +1,54 @@
+#gate node_modules ready
+#gate cl/format: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/30-format.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/2394f5-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T19:16:20.272Z
+#gate enforced: 400 of the tree's 7993 files (its declared inputs), traced
+{"form":"(format nil \"~8,'0D ~:@D ~:B ~@X ~16,5,'-,',,2:R\" 12 1000000 127 255 255)","reference":"00000012 +1,000,000 1,111,111 +FF ---FF"}
+{"form":"(format nil \"~R|~:R|~@R|~:@R\" 201203 -1040 1994 49)","reference":"two hundred one thousand two hundred three|negative one thousand fortieth|MCMXCIV|XXXXVIIII"}
+{"form":"(format nil \"~{~A~^, ~}\" '(a b c))","reference":"A, B, C"}
+{"form":"(format nil \"~:{~{~A~^:~}~:^ / ~}\" '(((1 2)) ((3 4))))","reference":"1:2 / 3:4"}
+{"form":"(format nil \"~2@{~A~}~A ~:*~A ~0@*~A\" 1 2 3)","reference":"123 3 1"}
+{"form":"(format nil \"~:@{~A~^ and ~A~:^; ~}\" '(a b) '(c) '(d e))","reference":"A and B; CD and E"}
+{"form":"(format nil \"~{~}\" \"~A~^!\" '(1 2 3))","reference":"1!2!3"}
+{"form":"(format nil \"~? ~@?/~A\" \"~A~^ignored\" '(a) \"~A\" 'b 'c)","reference":"A B/C"}
+{"form":"(format nil \"~[no~;one~:;many~]/~:[no~;yes~] ~@[~A~]\" 5 t 17)","reference":"many/yes 17"}
+{"form":"(format nil \"~:(a-b ~A~) ~@(thIS is IT~) ~:@(åø~)\" \"hELLO\")","reference":"A-B Hello This is it ÅØ"}
+{"form":"(format nil \"~A ~A~:P, ~A berr~:@P. ~:A ~:S\" 2 'test 1 nil nil)","reference":"2 TESTs, 1 berry. () ()"}
+{"form":"(format nil \"~,'.,v,#,4:@/tag/\" #\\! 'item 'unused)","reference":"[ITEMTT/NIL #\\. #\\! 2 4]"}
+{"form":"(format nil \"~v,v,v,vA ~5@A ~'🌍/cl-user::tag/\" 8 3 1 #\\. \"ab\" :c :d)","reference":"ab.......     C [DNILNIL/#\\EARTH_GLOBE_EUROPE-AFRICA]"}
+{"form":"(format nil \"~:C ~@C ~C\" #\\Space #\\X #\\λ)","reference":"Space #\\X λ"}
+{"form":"(format nil \"a~2&b~3%~2|~~\")","reference":"a\n\nb\n\n\n\f\f~"}
+{"form":"(format nil \"a~7Tb~2,4@Tc\")","reference":"a      b    c"}
+{"form":"(format nil \"~10<~A~;~A~> ~10:<~A~> ~10@<~A~>\" 42 3 4 5)","reference":"42       3          4 5         "}
+{"form":"(format nil \"~10,2,1,'.:@<a~;b~>\")","reference":"..a...b..."}
+{"form":"(format nil \"~10<~A~;~A~;~^~A~>\" 17 19)","reference":"17      19"}
+{"form":"(format nil \"~10,3F ~8,2@F ~6,2,0,'*F\" 1.25d0 -13.5 12345.0)","reference":"     1.250   -13.50 ******"}
+{"form":"(format nil \"~10,3,2E ~,3,2,2E ~,2,2,0E\" 123.5 23.5 123.0)","reference":" 1.235e+02 23.50e+00 0.12e+03"}
+{"form":"(format nil \"~10,4G|~10,4G|~10,4G\" 23.25 123456.0 0.12)","reference":" 23.25    | 1.2346e+5|0.1200    "}
+{"form":"(format nil \"~2,4,10,'0:@$ ~@F\" 73.5 0.0)","reference":"+000073.50 +0.0"}
+{"form":"(format nil \"~F|~F|~F|~F|~F\" 1 1/8 -0d0 0.1 1.2345d0)","reference":"1.0|0.125|-0.0|0.1|1.2345"}
+{"form":"(let ((*print-pretty* t) (*print-right-margin* 8)) (format nil \"~:<~@{~A~^ ~_~}~:>\" '(aa bb cc)))","reference":"(AA\n BB\n CC)"}
+{"form":"(let ((*print-pretty* t) (*print-right-margin* 8)) (format nil \"~:<~@{~A~^ ~:_~}~:>\" '(aa bb cc)))","reference":"(AA BB\n CC)"}
+{"form":"(let ((*print-pretty* t) (*print-right-margin* 8)) (format nil \"~<|~@;~A ~:@_~A~;!~:>\" '(a b)))","reference":"|A\n|B!"}
+{"form":"(with-output-to-string (s) (format s \"~S\" (funcall (formatter \"~A ~A \") s 'first 'second 'third)))","reference":"FIRST SECOND (THIRD)"}
+{"form":"(write-to-string '#(1 2 3) :length 2 :base 2 :radix t)","reference":"#(#b1 #b10 ...)"}
+{"form":"(write-to-string '((a (b)) c) :level 2 :case :downcase)","reference":"((a #) c)"}
+{"form":"(write-to-string '(abc 2 9 1/2) :base 16 :radix t)","reference":"(|ABC| #x2 #x9 #x1/2)"}
+{"form":"(write-to-string '(1/2 12 -3) :base 10 :radix t)","reference":"(#10r1/2 12. -3.)"}
+CHARACTER-NAME {"case":12,"reference":"ab.......     C [DNILNIL/#\\EARTH_GLOBE_EUROPE-AFRICA]","actual":"ab.......     C [DNILNIL/#\\🌍]"}
+✔ nested FORMAT controls preserve the right argument cursor and escape destination (741.296682ms)
+✔ FORMATTER survives a fresh load and nested callback effects execute once on the selected stream (186.650019ms)
+✔ WRITE obeys temporary overrides, printer bounds, graph labels and readable restrictions (260.450536ms)
+✔ logical blocks lay out buffered actions once, observing the margin and dynamic print limits (235.282017ms)
+✔ pprint dispatch copies keep captured closures live and honor priority and deletion (190.297317ms)
+✔ decimal scale, width, round-to-even, exponent carry and signed zero preserve the real domain (0.510844ms)
+✔ decimal output round-trips across binary powers, including subnormals and endpoints (0.992668ms)
+✔ FORMAT graph preserves omitted and computed parameters, Unicode and clause positions (0.380487ms)
+✔ FORMAT separates logical affixes from justification and diagnoses unmatched delimiters (0.376336ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1641.642458

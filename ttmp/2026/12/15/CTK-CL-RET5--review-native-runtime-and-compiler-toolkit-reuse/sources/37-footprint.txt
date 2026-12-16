@@ -1,0 +1,21 @@
+31-baseline-output.txt x64 v24.18.0
+  Lisp functions, sites, distinct arrays, functions eligible for reuse and linked units 197 4124 679 16 87
+    lexical bytes, unique control 9504, installed 9504, saved 0 (0.00%)
+    array bytes, unique control 24256, installed 24256, saved 0 (0.00%)
+    requests, invocations, tagged bytes in, out and combined 2564 2564 173096 14864 187960
+  Scheme direct bytes, unique control 32384, installed 23960, saved 8424 (26.01%)
+  Scheme checked bytes, unique control 32376, installed 23960, saved 8416 (25.99%)
+35-x64.txt x64 v24.18.0
+  Lisp functions, sites, distinct arrays, functions eligible for reuse and linked units 197 4124 679 16 87
+    lexical bytes, unique control 9504, installed 8624, saved 880 (9.26%)
+    array bytes, unique control 24256, installed 23376, saved 880 (3.63%)
+    requests, invocations, tagged bytes in, out and combined 2564 2564 173096 14864 187960
+  Scheme direct bytes, unique control 32384, installed 23960, saved 8424 (26.01%)
+  Scheme checked bytes, unique control 32376, installed 23960, saved 8416 (25.99%)
+35-arm64.txt arm64 v26.8.1
+  Lisp functions, sites, distinct arrays, functions eligible for reuse and linked units 197 4124 679 16 87
+    lexical bytes, unique control 9504, installed 8624, saved 880 (9.26%)
+    array bytes, unique control 24256, installed 23376, saved 880 (3.63%)
+    requests, invocations, tagged bytes in, out and combined 2564 2564 173096 14864 187960
+  Scheme direct bytes, unique control 32384, installed 23960, saved 8424 (26.01%)
+  Scheme checked bytes, unique control 32376, installed 23960, saved 8416 (25.99%)

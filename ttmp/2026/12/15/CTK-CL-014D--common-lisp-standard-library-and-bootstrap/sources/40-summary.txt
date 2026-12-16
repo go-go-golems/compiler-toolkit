@@ -1,0 +1,14 @@
+CHAPTER iteration 841 original 836 previously matched 0
+CHAPTER cons 1882 original 1638 previously matched 300
+CHAPTER strings 509 original 501 previously matched 222
+CHAPTER structures 1394 original 115 previously matched 0
+CHAPTER data-and-control-flow 1423 original 1408 previously matched 406
+CHAPTER eval-and-compile 326 original 326 previously matched 60
+CHAPTER streams 803 original 546 previously matched 479
+CHAPTER pathnames 214 original 214 previously matched 136
+CHAPTER files 87 original 87 previously matched 77
+CHAPTER reader 674 original 165 previously matched 146
+CHAPTER printer 2398 original 801 previously matched 338
+REFERENCE 6165 prior 2164
+SUMMARY {"reviewed":6227,"compared":6165,"upstreamOnly":62,"allMatched":6219,"failed":0,"groups":{"eval-and-compile":{"match":300},"data-and-control-flow":{"match":1362},"iteration":{"match":832,"archive-difference":4},"cons":{"match":1585},"structures":{"match":113},"strings":{"match":495},"pathnames":{"match":193},"files":{"match":80},"streams":{"match":517},"printer":{"match":581,"archive-assertion":1,"archive-difference":3},"reader":{"match":161}},"previous":8812,"distinct":12813,"additions":4001}
+total	8812	2164	4001	1186	13999	7830	21829

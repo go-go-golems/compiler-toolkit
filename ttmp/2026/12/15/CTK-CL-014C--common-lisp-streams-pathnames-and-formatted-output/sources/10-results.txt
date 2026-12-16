@@ -1,0 +1,44 @@
+{"reference":["(12 5)","(12 4)","((A) 4)","(XY 5)","(:NONE 4)","(A #\\  B #\\c)","((A B) C)","(482 10 3/10)","(3 |2| 1.5)","(NIL 12)","(A 3)","(A 3)","((#\\x 23) 4)","(15 4)","(2 3)","(T)","(T)","(T)","(:BLOCKED)","(4 13)","((QUOTE FOO) 4)","(255 4)"]}
+{"actual":["(12 5)","(12 4)","((A) 4)","(XY 5)","(:NONE 4)","(A #\\Space B #\\c)","((A B) C)","(482 10 3/10)","(3 |2| 1.5f0)","(NIL 12)","(A 3)","(A 3)","((#\\x 23) 4)","(15 4)","(2 3)","(T)","(T)","(T)","(:BLOCKED)","(4 13)","((QUOTE FOO) 4)","(255 4)"]}
+✔ successive reads resolve in the current package and retain separate UTF-16 occurrences
+✔ package separators survive escaping and external references check visibility
+✔ readtable callbacks are synchronous and copied syntax can be inspected without reading
+✔ feature selection consumes skipped forms without resolving symbols or leaking labels
+✔ quotation records synthetic head ranges and nested comma depth
+✔ radix, ratios, decimal points, exponent markers and complex components survive stress collection
+✔ circular pairs, vector padding, repeated strings and fresh symbols keep graph topology
+✔ labels end with the form, and malformed input cannot reserve unbounded vectors or stack
+✔ standard syntax preserves escaped names, package status, case, strings and Unicode characters
+✔ repeated identities in dotted tails and complex components survive readable output
+✔ a form can change syntax, skip typed literals or share a pending label across recursive callbacks
+✔ macro recursion reaches the documented boundary and implicit padding is cumulative
+✔ the graph scan needs labels only for repeated identities
+ℹ {"shape":"proper list","allPairs":4,"labels":0,"characters":9,"text":"(A B C D)"}
+ℹ {"shape":"shared tail","allPairs":5,"labels":1,"characters":20,"text":"((A . #1=(B C)) #1#)"}
+ℹ {"shape":"self loop","allPairs":1,"labels":1,"characters":12,"text":"#1=(A . #1#)"}
+✔ a complete list does not consult the next stream chunk and positions count UTF-16 units
+✔ copied classes include escapes, string delimiters, whitespace and independent dispatch definitions
+✔ suppression skips semantic failures, disabled eval, skipped graphs and repeated arrays
+✔ each standard character can acquire escape, whitespace and quote syntax without sharing edits
+✔ all original packets agree after normalizing space and single-float spelling
+✔ the host and Lisp must both permit read-time evaluation, even during recursive reads
+✔ a recursive reader shares pending labels while a different stream gets its own definitions
+✔ both direct and dispatch closures survive a copied readtable and are reclaimed on replacement
+✔ a macro returning no values skips a token, a nonlocal exit leaves the stream usable
+✔ character and token boundaries agree with readtable macros, bounded Unicode strings and EOF
+✔ readers preserve signed zero, radix, logical strings and the caller’s feature and float bindings
+✔ source spans include characters consumed directly by the Lisp callback
+✔ saved ordinary and dispatch readers are independently callable, including after replacement
+✔ suppression invokes custom functions in the suppressed context without interning skipped data
+✔ READ on a terminal waits for required characters only and preserves a subsequent form
+✔ nested independent READ shadows labels, recursive READ-DELIMITED-LIST shares them
+✔ changing the syntax table during a read changes the next token without altering existing graph labels
+✔ READ-FROM-STRING respects leftmost keyword values and strict malformed input checks
+✔ explicit host readtable selection roots copied Lisp entries until the reader is closed
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

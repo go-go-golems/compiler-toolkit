@@ -1,0 +1,50 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-octet.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+plan test on tree 6385ddd99011 against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run
+  package-lock.json: apps/common-lisp
+  request 1: test worktree: 3 demands, 3 items, about 27 core-minutes; expected about 15 min on idle hosts (configured times)
+    why: Check implementation hooks and upstream Gray stream behavior (g.join in 62-gray.local.ts)
+    required    cl/flexi-files-kafka                    x64        1 item   16.0 min on 1  996eee658bd6f2a2?
+    required    cl/flexi-files-tilton                   x64        1 item    6.0 min on 1  5f8c97c88ba8b118?
+    required    cl/flexi-files-hebrew                   x64        1 item    5.0 min on 1  8567679eb4c007fb?
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-octet.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk-cl/017-files for ctk-cl-017-files on tree 57ddbad90b5343ab (HEAD 906443f + changes): 3 demands, 3 items before listing
+  required    cl/flexi-files-kafka                x64
+  required    cl/flexi-files-tilton               x64
+  required    cl/flexi-files-hebrew               x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 57ddbad90b5343ab in 9.2 s
+submitted r8436: test ctk-cl/017-files: 3 items, expected about 20 min (configured times: no run of these suites measured yet)
+  ctk-cl-017-files has 1 other active test (r8422 ctk-cl/017-files: 4 items to go): each runs to its own end
+[1:00] r8436: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[2:00] r8436: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[3:04] r8436: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[4:00] r8436: 0 of 3 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[5:00] r8436: 0 of 3 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[6:04] r8436: 0 of 3 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[7:04] r8436: 0 of 3 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[8:00] r8436: 0 of 3 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[9:00] r8436: 0 of 3 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[10:00] r8436: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[11:00] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[12:02] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[13:00] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[14:00] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[15:05] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[16:04] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[17:03] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[18:04] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[19:06] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+[20:01] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[21:01] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[22:04] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[23:04] r8436: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/017-files (r8436) on tree 57ddbad90b5343ab after 23:44: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-hebrew: part of test's plan
+  (judged by the expectations it was submitted with, config 61b4fcec6dd7; this checkout is tree c53e16b370e86192)
+pass  cl/flexi-files-kafka @x64            uu        ok 1
+pass  cl/flexi-files-tilton @x64           uu        ok 1
+pass  cl/flexi-files-hebrew @x64           uu        ok 1

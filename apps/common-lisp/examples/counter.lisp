@@ -1,0 +1,7 @@
+(defun make-counter (n)
+  (lambda (&optional (step 1)) (incf n step)))
+(defparameter *old* (make-counter 10))
+(funcall *old*)
+(defun make-counter (n)
+  (lambda (&optional (step 1)) (decf n step)))
+(values (funcall *old* 5) (funcall (make-counter 10) 5))

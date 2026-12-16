@@ -1,0 +1,7 @@
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906
+REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA [ 'DISASSEMBLE.ERROR.3' ]
+DIGEST-RAW ad522199c293f9ad5cc8e88e34aac6b01bda7ab920ce7b4d64e8161a504db8eb DIGEST-COMMON 1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3
+PROFILE native x64 v24.18.0 streams,printer 3201
+CHAPTER {"chapter":"streams","number":803,"passed":799,"entered":803,"instructions":884515,"calls":256474,"invocations":273184,"objects":895335,"words":3324043,"allocations":190026}
+CHAPTER {"chapter":"printer","number":2398,"passed":2392,"entered":2388,"instructions":808693544,"calls":126461554,"invocations":31349155,"objects":895347,"words":3324279,"allocations":41882272}
+END 3191 3201 cf10c768411afaa9db17a4f7cf57bddc62265bdc2dbd98fdbe9061928a89c83a

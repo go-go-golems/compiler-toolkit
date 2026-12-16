@@ -1,0 +1,10 @@
+15-native-x64.tsv CTK identities 21830 SBCL identities 21829
+registry-state SBCL CTK names
+ctk-only unregistered pass 1
+disabled unrun pass 4
+omitted-by-doit unrun omitted 2
+pending fail fail 10
+pending fail pass 135
+pending pass pass 21677
+pending timeout pass 1
+Eligible and observed by both 21822

@@ -1,0 +1,58 @@
+#gate node_modules ready
+#gate cl/loop: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/10-loop.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3ca33d-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:17:16.593Z
+#gate enforced: 421 of the tree's 8164 files (its declared inputs), traced
+{"form":"(do ((a 1 b) (b 2 a) (n 1 (1- n))) ((zerop n) (values a b)))","expected":"(2 1)"}
+{"form":"(do* ((a 1 b) (b 2 a) (n 1 (1- n))) ((zerop n) (values a b)))","expected":"(2 2)"}
+{"form":"(do ((x 7) (y 7 nil) (c 0 (1+ c))) ((plusp c) (values x y)))","expected":"(7 NIL)"}
+{"form":"(loop (return (values 1 2 3)))","expected":"(1 2 3)"}
+{"form":"(loop for i from 6 downto 2 by 2 collect i)","expected":"((6 4 2))"}
+{"form":"(loop for i downfrom 6 above 2 by 2 collect i)","expected":"((6 4))"}
+{"form":"(loop for i below 5 by 2 collect i)","expected":"((0 2 4))"}
+{"form":"(loop for i by 2 below 5 from 1 collect i)","expected":"((1 3))"}
+{"form":"(loop for i from 1 to 3 and x = 0 then y and y = 1 then (+ x y) collect (list i x y))","expected":"(((1 0 1) (2 1 1) (3 1 2)))"}
+{"form":"(loop for a in (list 1 2 3) for b = (+ a 1) collect b)","expected":"((2 3 4))"}
+{"form":"(loop for x on (cons 1 (cons 2 3)) collect (car x))","expected":"((1 2))"}
+{"form":"(loop for (a nil . c) in (list (list 1 2 3 4) (list 5)) collect (list a c))","expected":"(((1 (3 4)) (5 NIL)))"}
+{"form":"(loop for x across (make-array 7 :initial-contents (list 1 2 3 4 5 6 7) :fill-pointer 3) sum x)","expected":"(6)"}
+{"form":"(loop for x in (list 3 4 5) for i from 0 when (oddp x) collect (cons i x) into hits sum x into total finally (return (values hits total)))","expected":"(((0 . 3) (2 . 5)) 12)"}
+{"form":"(loop with i fixnum with f float with j of-type double-float return (list i (typep f (quote float)) (typep j (quote double-float))))","expected":"((0 T T))"}
+{"form":"(loop for i below 3 count (oddp i) sum i)","expected":"(4)"}
+{"form":"(loop for i below 3 collect i append (list i) nconc (list i))","expected":"((0 0 0 1 1 1 2 2 2))"}
+{"form":"(loop for i in (list -3 -5 -4) maximize i into a minimize i into b finally (return (values a b)))","expected":"(-3 -5)"}
+{"form":"(loop for i below 3 if (and (plusp i) (+ i 5)) collect it else collect :no)","expected":"((:NO 6 7))"}
+{"form":"(loop for i below 4 if (oddp i) if (= i 1) collect :one else collect :more end else collect :even)","expected":"((:EVEN :ONE :EVEN :MORE))"}
+{"form":"(loop named x for i from 0 when (= i 2) return (values i :stop) finally (return-from x :bad))","expected":"(2 :STOP)"}
+{"form":"(loop for i below 2 thereis (and (plusp i) :found) finally (return :absent))","expected":"(:FOUND)"}
+{"form":"(loop for i below 3 always (evenp i) finally (return :bad))","expected":"(NIL)"}
+{"form":"(loop repeat 0 never t)","expected":"(T)"}
+{"form":"(loop for i from 2 until (> i 4) collect i)","expected":"((2 3 4))"}
+{"form":"(loop for i from 0 do (when (= i 2) (loop-finish)) collect i finally (return (values i :done)))","expected":"(2 :DONE)"}
+{"form":"(let ((n 0)) (loop repeat (incf n 2) do (incf n) finally (return n)))","expected":"(4)"}
+{"form":"(let ((n 0)) (loop for i below 0 for x = (incf n) collect x finally (return n)))","expected":"(0)"}
+{"form":"(let ((n 0)) (loop for x = (incf n) for i below 2 collect x into r finally (return (values n r))))","expected":"(3 (1 2))"}
+{"form":"(let ((events nil)) (loop for x = (push :assign events) for i from (progn (push :start events) 0) below (progn (push :stop events) 1) initially (push :initial events) do (push :body events) finally (return (reverse events))))","expected":"((:START :STOP :INITIAL :ASSIGN :BODY :ASSIGN))"}
+{"form":"(let ((n 0)) (loop with a = (incf n) and b = (incf n) for x from a to b collect x))","expected":"((1 2))"}
+{"form":"(loop with (a b) of-type (fixnum float) return (list a (floatp b)))","expected":"((0 T))"}
+{"form":"(loop repeat 0 sum 3 into r of-type double-float finally (return (floatp r)))","expected":"(T)"}
+{"form":"(loop repeat 1 do (loop-finish) finally (return (values)))","expected":"NIL"}
+{"form":"(loop for i below 2 finally (return i))","expected":"(2)"}
+SBCL comparison 35 of 35
+WORK {"method":"do","expansionCells":61,"code":79,"capacity":4096,"rows":[{"n":0,"sum":"0","length":0,"words":5,"instructions":29,"calls":4,"cells":0,"allocations":2,"collections":0},{"n":1,"sum":"0","length":0,"words":5,"instructions":68,"calls":8,"cells":0,"allocations":2,"collections":0},{"n":2,"sum":"1","length":1,"words":8,"instructions":121,"calls":13,"cells":0,"allocations":3,"collections":0},{"n":3,"sum":"3","length":1,"words":8,"instructions":160,"calls":17,"cells":0,"allocations":3,"collections":0},{"n":2732,"sum":"3730546","length":1366,"words":4103,"instructions":125701,"calls":12298,"cells":0,"allocations":1368,"collections":2}]}
+WORK {"method":"loop","expansionCells":110,"code":88,"capacity":4096,"rows":[{"n":0,"sum":"0","length":0,"words":5,"instructions":33,"calls":3,"cells":0,"allocations":2,"collections":0},{"n":1,"sum":"0","length":0,"words":5,"instructions":67,"calls":7,"cells":0,"allocations":2,"collections":0},{"n":2,"sum":"1","length":1,"words":8,"instructions":115,"calls":12,"cells":0,"allocations":3,"collections":0},{"n":3,"sum":"3","length":1,"words":8,"instructions":149,"calls":16,"cells":0,"allocations":3,"collections":0},{"n":2732,"sum":"3730546","length":1366,"words":4103,"instructions":116140,"calls":13662,"cells":0,"allocations":1368,"collections":2}]}
+✔ DO and DO* retain old or new bindings, tag scopes and all exit values (175.187093ms)
+✔ LOOP order covers all initializers, stepped groups and body-position tests (25.590025ms)
+✔ lexical LOOP-FINISH targets, IT, early exits and finalization preserve full packets (27.695986ms)
+✔ typed destructuring and compatible accumulators preserve contribution ownership (17.088455ms)
+✔ package and hash drivers consume real iterator packets through a fresh link and collection (425.309299ms)
+✔ LOOP syntax preserves package-independent clause boundaries and nested selection (98.490359ms)
+✔ LOOP diagnoses cross-clause conflicts and the failing operand (13.014437ms)
+✔ a second LOOP graph consumer can inspect schedules before elaboration (2.115499ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 856.757706

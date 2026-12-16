@@ -1,0 +1,38 @@
+#gate node_modules ready
+#gate cl/platform: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:13:20.967Z
+#gate enforced: 492 of the tree's 8812 files (its declared inputs), traced
+✔ host facts are explicit per session and passive inspection cannot resolve a module (708.88343ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (533.957216ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (81.724168ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (747.912523ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (664.610466ms)
+✔ APROPOS searches accessible identities and writes binding information to dynamic standard output (696.207515ms)
+✔ ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations (888.686812ms)
+✔ INSPECT navigates and updates a live object through the query stream and regular SETF functions (696.777018ms)
+✖ a host callback retains a pending multiple-value exit until the suspended call resumes (524.438006ms)
+✔ opaque resources are scoped by the releasing host, including collection and teardown (695.108828ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 9
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6697.965683
+
+✖ failing tests:
+
+test at apps/common-lisp/test/platform.test.ts:231:1
+✖ a host callback retains a pending multiple-value exit until the suspended call resumes (524.438006ms)
+  Error: unknown heap handle
+      at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/src/world/heap.ts:100:23)
+      at Heap.kind (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/src/world/heap.ts:109:40)
+      at Printer.labels (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/src/world/printer.ts:197:25)
+      at Printer.emit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/src/world/printer.ts:245:84)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/src/world/printer.ts:238:40
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at Printer.print (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/src/world/printer.ts:238:21)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/test/platform.test.ts:246:64
+      at Array.map (<anonymous>)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0506b1-j2/enforce/apps/common-lisp/test/platform.test.ts:246:50)

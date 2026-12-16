@@ -1,0 +1,48 @@
+#gate node_modules ready
+#gate cl/complex: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/scripts/20-complex.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9bfd17-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T16:33:22.382Z
+#gate enforced: 335 of the tree's 7576 files (its declared inputs), traced
+exp 2.718281828459045
+log 0
+log2 0
+sqrt 1
+hypot 1.4142135623730951
+sin 0.8414709848078965
+cos 0.5403023058681398
+tan 1.5574077246549023
+asin 1.5707963267948966
+acos 0
+atan 0.7853981633974483
+atan2 0.7853981633974483
+sinh 1.1752011936438014
+cosh 1.5430806348152437
+tanh 0.7615941559557649
+asinh 0.881373587019543
+acosh 0
+atanh Infinity
+expm1 1.718281828459045
+log1p 0.6931471805599453
+pow 1
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 4.9999999999999995e+200
+- 5e+200
+
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/9bfd17-j2/enforce/ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/scripts/20-probe.mjs:9:8
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 4.9999999999999995e+200,
+  expected: 5e+200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

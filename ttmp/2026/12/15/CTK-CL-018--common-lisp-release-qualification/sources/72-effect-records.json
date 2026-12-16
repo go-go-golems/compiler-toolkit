@@ -1,0 +1,58 @@
+[
+  {
+    "trial": 1,
+    "scratchFile": false,
+    "results": {
+      "INPUT-STREAM-P.4": "fail",
+      "OUTPUT-STREAM-P.4": "fail",
+      "OPEN-STREAM-P.3": "fail",
+      "OPEN-STREAM-P.5": "fail"
+    },
+    "failures": {
+      "INPUT-STREAM-P.4": "Test INPUT-STREAM-P.4 failed\nForm: (WITH-OPEN-FILE\n          (S \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)\n        (INPUT-STREAM-P S))\nExpected value:\n          NIL\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {1003717603}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-wA3PAW/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n",
+      "OUTPUT-STREAM-P.4": "Test OUTPUT-STREAM-P.4 failed\nForm: (WITH-OPEN-FILE\n          (S \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)\n        (NOTNOT-MV (OUTPUT-STREAM-P S)))\nExpected value:\n          T\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {1003757583}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-wA3PAW/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n",
+      "OPEN-STREAM-P.3": "Test OPEN-STREAM-P.3 failed\nForm: (WITH-OPEN-FILE\n          (S \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)\n        (NOTNOT-MV (OPEN-STREAM-P S)))\nExpected value:\n          T\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {10037961A3}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-wA3PAW/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n",
+      "OPEN-STREAM-P.5": "Test OPEN-STREAM-P.5 failed\nForm: (LET ((S\n             (OPEN \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)))\n        (CLOSE S)\n        (OPEN-STREAM-P S))\nExpected value:\n          NIL\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {10037AEEB3}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-wA3PAW/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n"
+    }
+  },
+  {
+    "trial": 2,
+    "scratchFile": true,
+    "results": {
+      "ENSURE-DIRECTORIES-EXIST.8": "pass",
+      "INPUT-STREAM-P.4": "pass",
+      "OUTPUT-STREAM-P.4": "pass",
+      "OPEN-STREAM-P.3": "pass",
+      "OPEN-STREAM-P.5": "pass"
+    },
+    "failures": {}
+  },
+  {
+    "trial": 3,
+    "scratchFile": true,
+    "results": {
+      "ENSURE-DIRECTORIES-EXIST.8": "pass",
+      "INPUT-STREAM-P.4": "pass",
+      "OUTPUT-STREAM-P.4": "pass",
+      "OPEN-STREAM-P.3": "pass",
+      "OPEN-STREAM-P.5": "pass"
+    },
+    "failures": {}
+  },
+  {
+    "trial": 4,
+    "scratchFile": false,
+    "results": {
+      "INPUT-STREAM-P.4": "fail",
+      "OUTPUT-STREAM-P.4": "fail",
+      "OPEN-STREAM-P.3": "fail",
+      "OPEN-STREAM-P.5": "fail"
+    },
+    "failures": {
+      "INPUT-STREAM-P.4": "Test INPUT-STREAM-P.4 failed\nForm: (WITH-OPEN-FILE\n          (S \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)\n        (INPUT-STREAM-P S))\nExpected value:\n          NIL\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {100371B603}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-jCZqRd/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n",
+      "OUTPUT-STREAM-P.4": "Test OUTPUT-STREAM-P.4 failed\nForm: (WITH-OPEN-FILE\n          (S \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)\n        (NOTNOT-MV (OUTPUT-STREAM-P S)))\nExpected value:\n          T\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {100375B583}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-jCZqRd/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n",
+      "OPEN-STREAM-P.3": "Test OPEN-STREAM-P.3 failed\nForm: (WITH-OPEN-FILE\n          (S \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)\n        (NOTNOT-MV (OPEN-STREAM-P S)))\nExpected value:\n          T\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {100379A2C3}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-jCZqRd/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n",
+      "OPEN-STREAM-P.5": "Test OPEN-STREAM-P.5 failed\nForm: (LET ((S\n             (OPEN \"scratch/foo.txt\" :DIRECTION :OUTPUT :IF-EXISTS :SUPERSEDE)))\n        (CLOSE S)\n        (OPEN-STREAM-P S))\nExpected value:\n          NIL\nActual value:\n          #<SB-INT:SIMPLE-FILE-ERROR \"~@<The path ~2I~_~S ~I~_does not exist.~:>\" {10037B3283}> [The path\n                                                                                                   #P\"/home/manuel/ctk-uu/gated/jobs/0cfb9f-j9049/tmp/ctk-rt-jCZqRd/sandbox/scratch/foo.txt\"\n                                                                                                 does not exist.]\n"
+    }
+  }
+]

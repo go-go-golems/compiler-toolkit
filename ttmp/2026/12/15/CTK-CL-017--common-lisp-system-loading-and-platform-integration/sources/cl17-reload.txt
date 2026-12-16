@@ -1,0 +1,44 @@
+.gate.d/72-retention.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-image-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts, 71-system-bench.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts, 72-retention.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk-cl/017-system for ctk-cl-017-system on tree 26145cffee6614ff (HEAD 16b9b75 + changes): 6 demands, 6 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    cl/gc-reload                        x64
+  required    cl/gc-reload                        arm64
+  required    cl/gc-window                        x64
+  required    cl/gc-window                        arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 26145cffee6614ff in 2.4 s
+uu: copied tree 26145cffee6614ff in 11.4 s
+submitted r8365: test ctk-cl/017-system: 24 items, expected about 20 min (measured, and configured for 4 of 6 demands not measured yet)
+  listed 1 of 1 suites' items on uu in 7.0 s
+  ctk-cl-017-system has 1 other active test (r8327 ctk-cl/017-system: 2 items to go): each runs to its own end
+[1:03] r8365: 0 of 24 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 6 demands not measured yet)
+[2:00] r8365: 0 of 24 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 6 demands not measured yet)
+[3:00] r8365: 0 of 24 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 6 demands not measured yet)
+[4:00] r8365: 0 of 24 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 4 of 6 demands not measured yet)
+[5:00] r8365: 0 of 24 items have an outcome; 1 job running, 5 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 4 of 6 demands not measured yet)
+[6:04] r8365: 1 of 24 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 3 of 5 demands not measured yet)
+[7:05] r8365: 1 of 24 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 3 of 5 demands not measured yet)
+[8:00] r8365: 1 of 24 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 3 of 5 demands not measured yet)
+[9:02] r8365: 2 of 24 items have an outcome; 2 jobs running, 2 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 4 demands not measured yet)
+[10:02] r8365: 12 of 24 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 3 demands not measured yet)
+[11:00] r8365: 12 of 24 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured, and configured for 2 of 3 demands not measured yet)
+[12:00] r8365: 12 of 24 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 3 demands not measured yet)
+[13:05] r8365: 12 of 24 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 3 demands not measured yet)
+[14:01] r8365: 12 of 24 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 2 of 3 demands not measured yet)
+[15:05] r8365: 22 of 24 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[16:05] r8365: 23 of 24 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[17:00] r8365: 23 of 24 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-system (r8365) on tree 26145cffee6614ff after 17:06: 24 items, 24 run, 0 shared, 0 already proven
+  narrowed to --suites cl/gc-reload,cl/gc-window,test/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config 7105fcd2a551; this checkout is tree e916febca2b7bd69)
+pass  test/packages/run @x64               uu        checks-on 25, checks-off 25
+pass  test/packages/run @arm64             bling     checks-off 25, checks-on 25
+pass  cl/gc-reload @x64                    uu        ok 1
+pass  cl/gc-reload @arm64                  bling     ok 1
+pass  cl/gc-window @x64                    uu        ok 1
+pass  cl/gc-window @arm64                  bling     ok 1
+removed .gate.d/72-retention.local.ts

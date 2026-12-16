@@ -1,0 +1,5 @@
+SOURCE e82d72c5bb261fc2fea8e189f5b31cf2aa3969b12608a9218a1b5c1e95b6b9ed
+UNIT {"file":"helpers.lisp","units":4,"literals":25}
+UNIT {"file":"client.lisp","units":2,"literals":6}
+LINK {"stress":false,"allocations":22,"objects":7,"words":17,"collections":1,"program":"6/4"}
+LINK {"stress":true,"allocations":22,"objects":7,"words":17,"collections":23,"program":"6/4"}

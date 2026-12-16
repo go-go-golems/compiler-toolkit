@@ -1,0 +1,82 @@
+#gate node_modules ready
+#gate cl/qualification-classes: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/object-types.test.ts test/classes.test.ts test/generics.test.ts test/gray.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/object-types.test.ts test/classes.test.ts test/generics.test.ts test/gray.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:29:49.253Z
+#gate enforced: 533 of the tree's 9163 files (its declared inputs), traced
+✖ forward declarations, differing packages and shadowed allocations use the effective layout (267.288142ms)
+✖ class initialization and dynamic slot defaults have distinct lifetimes (1635.583318ms)
+✖ missing, unbound and bound NIL remain distinct through direct and generated methods (18.030523ms)
+✖ initialization checks declared method keys, preserves duplicates and calls all phases once (20.815139ms)
+✖ class replacement migrates descendants on access with historical values and fresh slots (11.739423ms)
+✖ detachment and class change preserve identities, state and unboundness (29.840856ms)
+✖ compiled declarations expose class identities without running shared initializers twice (12.382743ms)
+✖ successive revisions preserve each transition, shared storage and retired closures only as needed (34.189811ms)
+✖ an accessor replaced by a user method survives removal of its generating declaration (31.936183ms)
+✖ a forward class initializes an inherited class slot once when its parent is available (21.064422ms)
+✖ malformed definitions are reported through ordinary Lisp conditions (41.567115ms)
+✖ pending inconsistent precedence is reported without poisoning later declarations (10.288614ms)
+✖ all initialization, function and method keyword names are symbols, even in open calls (8.748974ms)
+✖ forward-only history handles discarded values, NIL and reentrant access under stress collection (502.611695ms)
+✖ replaced methods are weakly indexed and obsolete class identities become collectible (11.288387ms)
+✖ CHANGE-CLASS brings an obsolete object current before computing the previous state (11.712903ms)
+✖ a newly shadowed shared slot starts from the inherited value and becomes independent (12.207031ms)
+✖ allocation preserves storage-specific unbound slots behind the common slot protocol (7.877565ms)
+✖ a Lisp slot predicate can reorder the receiving instance before the store (407.143523ms)
+✖ a reentrant initializer preserves the target and the remaining initforms by name (442.065706ms)
+✖ after a callback the current slot determines allocation and validation (451.327979ms)
+✖ class change during a writer forwards a removed name to SLOT-MISSING once (317.760457ms)
+✔ system methods are ordinary callable generic objects with traced captures and replaceable ownership (972.622604ms)
+✖ EQL and multiple class specializers obey argument precedence with first-class methods (693.247179ms)
+✖ method order, replacement arguments, repeated next and complete packets (15.882753ms)
+✖ generic keyword union is validated before dispatch and does not rewrite the rest list (22.577897ms)
+✖ lexical next methods retain old ordered methods and arguments after redefinition and collection (488.30555ms)
+✖ inline methods, canonical writer names and load-time lexical captures (13.672169ms)
+✖ every entry follows the selected method list, even when its own binding is replaced (677.758243ms)
+✖ recursive generic calls redirect through the same explicit stack as DEFUN (10.831057ms)
+✖ built-in operators preserve ordering, evaluation control and around behavior (21.050462ms)
+✖ long method combination projects actual arguments into lexical generated code (14.693284ms)
+✖ short and long definitions relocate into a fresh receiving world (23.5314ms)
+✖ before and after methods use VM frames and keep each primary packet (8.380886ms)
+✖ a saved continuation keeps a detached generic alive only while referenced (729.243383ms)
+✖ qualifier agreement is EQUAL and omitted next lists signal CONTROL-ERROR (8.15895ms)
+✖ nested MAKE-METHOD uses the replacement arguments at the inner CALL-METHOD (291.644769ms)
+✖ method groups describe ambiguous roles and reject unassigned qualifiers (5.270008ms)
+✖ REQUIRE installs Gray classes and generic stream properties once in the calling world (194.840576ms)
+✖ Gray streams use the calling dynamic environment and distinguish waiting from EOF (47.057109ms)
+✖ reader, nested LOAD, echo and concatenation preserve an extensible input cursor (67.207924ms)
+✖ ordinary Lisp slots preserve partial input and specializations across an image (65.64937ms)
+✖ binary LISTEN never reads an item and bulk transfers honor element boundaries (26.996543ms)
+✖ output composition keeps active Gray calls rooted through collection and restores captured output (33.60182ms)
+✖ LISTEN follows EOF past empty constituents but preserves a would-block cursor (31.442199ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (87.952903ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (47.294872ms)
+✖ class objects, type algebra, condition ancestry and nominal structures agree (608.458091ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (267.961762ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (232.121206ms)
+✖ metaclasses distinguish callable and method records from extensible stream instances (19.279711ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 5
+ℹ fail 46
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7576.758444
+
+✖ failing tests:
+
+test at test/classes.test.ts:15:1
+✖ forward declarations, differing packages and shadowed allocations use the effective layout (267.288142ms)
+  Error: unknown class METHOD-COMBINATION
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at Types.requireClass (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/src/world/nominal-types.ts:196:30)
+      at bind (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/src/world/documentation.ts:24:23)
+      at installDocumentation (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/src/world/documentation.ts:64:3)
+      at new KernelSession (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/src/world/session.ts:76:5)
+      at new Session (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/src/world/session.ts:380:5)
+      at fixture (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/test/classes.test.ts:7:19)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/01a225-j3/enforce/apps/common-lisp/test/classes.test.ts:16:26)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25) {
+    type: 'ERROR',
+    fields: {}

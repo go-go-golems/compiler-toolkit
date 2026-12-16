@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-octet.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+uu (x64): up, executor connected; may use 16 of 16 cores, 14.39 charged; load 22.94 22.7 22.21 of 32 CPUs, sampled 4 s ago; CPU wait 2 % on the gate's CPUs (host PSI 1 %); 34.0 of 62.7 GiB free; 16 cores beside a timed run
+  j7817 test262/js @x64, 20508 items, 4 cores, 4–12 workers, 4 now (charged 4.47), 4795 s, for compiler-toolkit
+  j7993 test/apps/js @x64, 214 items, 4 cores, 4–16 workers, 4 now (batches of 1), 4766 s, for compiler-toolkit
+  j8237 test/apps/js @x64, 222 items, 4 cores, 4–16 workers, 4 now (batches of 1) (charged 3.27), 2388 s, for ctk-cl-ret5-qualify
+  j8288 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 927 s, for ctk-cl-017-asdf
+  j8290 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores, 927 s, for ctk-cl-017-asdf
+  j8338 cl/asdf-edges @x64, 1 items, 1 cores (charged 0.65, as measured), 193 s, for ctk-cl-017-asdf
+bling (arm64): up, executor connected; may use 10 of 10 cores, 9.57 charged; load 9.89 8.85 8.35 of 20 CPUs, sampled 6 s ago; CPU wait 6 % on the gate's CPUs (host PSI 9 %); 59.0 of 121.7 GiB free
+  j8014 test/apps/js @arm64, 222 items, 4 cores, 4–16 workers, 4 now (batches of 1) (charged 6.57), 1878 s, for ctk-cl-ret5-qualify
+  j8289 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores, 1159 s, for ctk-cl-017-asdf
+  j8345 cl/asdf-native-events @arm64, 1 items, 1 cores, 372 s, for ctk-cl-017-asdf
+  j8356 cl/asdf-ppcre-files @arm64, 1 items, 1 cores, 8 s, for ctk-cl-017-asdf

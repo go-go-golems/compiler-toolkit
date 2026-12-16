@@ -56,12 +56,30 @@ export function linkArgs(asm: string, so: string, libDir: string): string[] {
 // Compile and link the caller's private IR. The backend owns this copy.
 export function compileToSo(input: Pick<MidProgram, 'module' | 'ir'>, so: string, libDir: string, opts: CompileOptions = {}): Compiled {
   const c = compileMid(input.module, input.ir, { target: hostTarget(), ...opts });
-  const asm = so.replace(/\.so$/, '') + '.s';
-  writeFileSync(asm, c.asm);
-  const t0 = performance.now();
-  execFileSync(CC, linkArgs(asm, so, libDir), { stdio: ['ignore', 'inherit', 'inherit'] });
-  c.times.cc = performance.now() - t0;
+  c.times.cc = assembleSo(c.asm, so, libDir);
   return c;
+}
+
+/** With no runtime, a leaf must resolve every symbol within its own image. */
+export function assembleSo(source: string, so: string, libDir?: string): number {
+  const asm = so.replace(/\.so$/, '') + '.s';
+  writeFileSync(asm, source);
+  const args = libDir === undefined
+    ? ['-shared', '-o', so, asm, '-nostdlib', '-Wl,-z,defs', '-Wl,-z,noexecstack']
+    : linkArgs(asm, so, libDir);
+  const t0 = performance.now();
+  execFileSync(CC, args, { stdio: ['ignore', 'inherit', 'inherit'] });
+  return performance.now() - t0;
+}
+
+/** Build a trusted Node-API module in the caller's private directory. The
+ * caller supplies C sources and link options and owns loading and cleanup. */
+export function buildNodeAddon(out: string, args: readonly string[]): string {
+  const include = [join(dirname(process.execPath), '../include/node'), '/usr/include/node', '/usr/local/include/node']
+    .find(path => existsSync(join(path, 'node_api.h')));
+  if (!include) throw new Error('Node addon requires Node headers (node_api.h)');
+  ccTo(out, o => ['-O2', '-Wall', '-fPIC', '-shared', '-o', o, '-I', include, ...args]);
+  return out;
 }
 
 /** run `cc` for many links, `jobs` at a time; resolves to the error text of each (null when it linked) */

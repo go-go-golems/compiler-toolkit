@@ -1,0 +1,174 @@
+commit {'a50bb72+'} source 061596773cea0a1bb3c23c05c8c100ee80a49b11fb2cdc340b817de684511f31 rows 600
+versions {'2.1.11.debian', '24.18.0'}
+checksum numeric 11184896
+checksum counter 98944
+checksum visitor 36736
+checksum parser 12416
+checksum wide 32640
+checksum escaped 16384
+checksum bytes 32640
+checksum defaults 114816
+cold phases, wall ms median [min..max], sizes in bytes
+vm compile + write 48.35 [48.16..49.16] artifact [237468]
+sbcl compile + write 21.23 [20.98..22.54] artifact [20055]
+vm startup/load/first 712.74 [711.09..723.76] 10.56 [10.48..10.98] 1.43 [1.42..1.47] RSS KiB 198422.00 [195760.00..200820.00] images [0]
+general startup/load/first 714.65 [710.66..718.38] 1034.82 [1017.99..1066.31] 22.28 [16.72..31.31] RSS KiB 281840.00 [280748.00..282212.00] images [320320]
+calls startup/load/first 715.46 [713.89..721.24] 1334.14 [1322.86..1431.23] 1.19 [1.14..1.21] RSS KiB 292370.00 [288688.00..296624.00] images [320320]
+combined startup/load/first 714.22 [712.31..719.13] 1361.66 [1341.09..1392.79] 1.11 [1.10..1.14] RSS KiB 289936.00 [287588.00..289964.00] images [320320]
+baseline startup/load/first 714.87 [713.88..718.62] 1282.57 [1274.25..1456.45] 1.11 [1.10..1.12] RSS KiB 288406.00 [286872.00..289384.00] images [320320]
+sbcl startup/load/first 10.33 [10.20..10.91] 0.74 [0.73..0.75] 0.02 [0.02..0.03] RSS KiB 82890.00 [82780.00..83000.00] images [0]
+steady wall us per batch
+name vm general calls combined baseline sbcl
+numeric 4285.00 [4132.53..4488.88] 13216.49 [13089.65..13641.91] 7288.04 [6742.06..8108.39] 5906.73 [5734.90..5958.57] 5861.98 [5792.54..5886.18] 2.64 [2.64..3.05]
+counter 6283.69 [5990.91..6504.89] 23180.41 [23039.02..23647.54] 18079.81 [17707.43..18510.85] 18161.44 [17382.27..18494.79] 18088.18 [17636.70..18292.56] 4.16 [4.15..4.70]
+visitor 77764.40 [65903.78..83750.30] 171033.10 [160376.51..182190.43] 143898.52 [138320.22..150164.67] 144259.51 [139041.17..148881.71] 142655.74 [137164.08..147701.54] 19.05 [18.65..20.76]
+parser 157717.93 [155018.42..159725.49] 478199.37 [472630.74..491654.39] 416496.71 [412779.62..418306.00] 416412.70 [413276.06..433810.28] 414448.35 [411852.79..417000.75] 132.10 [128.51..136.84]
+wide 8274.85 [7786.66..9012.27] 19864.00 [19352.11..20213.74] 15918.63 [15309.76..17199.72] 16110.33 [15459.61..16838.48] 15967.06 [15385.99..16754.79] 248.77 [247.75..253.02]
+escaped 1930.17 [1863.20..1951.86] 6486.92 [5980.22..7034.91] 3933.15 [3888.63..3996.58] 3928.34 [3882.24..3992.69] 3909.14 [3868.07..3992.25] 1.47 [1.47..1.47]
+bytes 5152.91 [5088.83..5752.35] 21450.97 [21247.48..21805.30] 16165.67 [15970.76..16576.80] 16415.23 [15957.72..18925.95] 16256.77 [16009.65..16668.26] 0.85 [0.75..0.90]
+defaults 5492.05 [5318.58..5582.06] 16349.70 [15595.52..17211.23] 11240.72 [10706.64..11634.06] 11520.71 [10703.55..11986.56] 11191.74 [10722.40..11507.50] 3.30 [3.17..3.63]
+median steady CPU us, logical allocated bytes, GC count, instructions and host calls per batch vm
+numeric 4275.8438 0.0 0.0 16672.0 2050.0
+counter 6262.4375 48.0 0.0 24624.0 2820.0
+visitor 77364.0 391168.0 10.0 109350.0 14595.0
+parser 157464.0 198656.0 5.0 443296.0 62594.0
+wide 8255.7812 32808.0 0.8125 18725.0 2563.0
+escaped 1926.4844 0.0 0.0 8982.0 898.0
+bytes 5138.5781 2056.0 0.0312 22078.0 2308.0
+defaults 5483.7656 0.0 0.0 21024.0 2178.0
+median steady CPU us, logical allocated bytes, GC count, instructions and host calls per batch general
+numeric 13183.5625 0.0 0.0 0.0 2050.0
+counter 23110.6875 48.0 0.0 0.0 2820.0
+visitor 170520.5 391168.0 10.0 0.0 14595.0
+parser 477876.0 198656.0 5.0 0.0 62594.0
+wide 19781.9375 32808.0 0.75 0.0 2563.0
+escaped 6471.7812 0.0 0.0 0.0 898.0
+bytes 21384.125 2056.0 0.0 0.0 2308.0
+defaults 16317.125 0.0 0.0 0.0 2178.0
+median steady CPU us, logical allocated bytes, GC count, instructions and host calls per batch calls
+numeric 7269.1562 0.0 0.0 0.0 257.0
+counter 17992.75 48.0 0.0 0.0 1282.0
+visitor 143649.5 391168.0 10.0 0.0 11265.0
+parser 416241.5 198656.0 5.0 0.0 45057.0
+wide 15888.1875 32808.0 0.75 0.0 1538.0
+escaped 3921.7812 0.0 0.0 0.0 257.0
+bytes 16129.125 2056.0 0.0 0.0 1026.0
+defaults 11221.75 0.0 0.0 0.0 513.0
+median steady CPU us, logical allocated bytes, GC count, instructions and host calls per batch combined
+numeric 5896.9375 0.0 0.0 0.0 257.0
+counter 18076.0 48.0 0.0 0.0 1282.0
+visitor 144003.0 391168.0 10.0 0.0 11265.0
+parser 416146.0 198656.0 5.0 0.0 45057.0
+wide 16080.375 32808.0 0.75 0.0 1538.0
+escaped 3920.5312 0.0 0.0 0.0 257.0
+bytes 16333.25 2056.0 0.0 0.0 1026.0
+defaults 11496.4375 0.0 0.0 0.0 513.0
+median steady CPU us, logical allocated bytes, GC count, instructions and host calls per batch baseline
+numeric 5853.9219 0.0 0.0 0.0 257.0
+counter 18008.3125 48.0 0.0 0.0 1282.0
+visitor 142415.5 391168.0 10.0 0.0 11265.0
+parser 414163.5 198656.0 5.0 0.0 45057.0
+wide 15934.875 32808.0 0.75 0.0 1538.0
+escaped 3901.5312 0.0 0.0 0.0 257.0
+bytes 16185.625 2056.0 0.0 0.0 1026.0
+defaults 11173.4062 0.0 0.0 0.0 513.0
+median steady CPU us, logical allocated bytes, GC count, instructions and host calls per batch sbcl
+numeric 2.6433 0.0 0.0 0.0
+counter 4.1609 47.9541 0.0 0.0
+visitor 19.0363 12288.0 0.0001 0.0
+parser 132.0303 69618.125 0.001 0.0
+wide 248.6084 217262.875 0.0039 0.0
+escaped 1.4656 0.0 0.0 0.0
+bytes 0.8463 271.996 0.0 0.0
+defaults 3.297 0.0 0.0 0.0
+native general entries regions steps fast misses kernelHits kernelMisses wordsIn wordsOut
+numeric 257.0 5135.0 11537.0 0.0 0.0 0.0 0.0 65181.0 7689.0
+counter 514.0 10520.0 14104.0 0.0 0.0 0.0 0.0 110811.0 8975.0
+visitor 5377.0 50962.0 58388.0 0.0 0.0 0.0 0.0 409017.0 46091.0
+parser 19329.0 199183.0 244113.0 0.0 0.0 0.0 0.0 1754028.0 134793.0
+wide 257.0 5648.0 13077.0 0.0 0.0 0.0 0.0 79280.0 9229.0
+escaped 1.0 2825.0 6157.0 0.0 0.0 0.0 0.0 27073.0 3463.0
+bytes 1.0 6682.0 15396.0 0.0 0.0 0.0 0.0 126331.0 8724.0
+defaults 257.0 6031.0 14993.0 0.0 0.0 0.0 0.0 86301.0 8969.0
+native calls entries regions steps fast misses kernelHits kernelMisses wordsIn wordsOut
+numeric 257.0 3342.0 13330.0 1793.0 0.0 0.0 0.0 42127.0 2822.0
+counter 514.0 8982.0 15642.0 1538.0 0.0 0.0 0.0 89793.0 5644.0
+visitor 5377.0 47632.0 61718.0 3330.0 0.0 0.0 0.0 372129.0 42249.0
+parser 19329.0 181646.0 261650.0 17537.0 0.0 0.0 0.0 1583645.0 114182.0
+wide 257.0 4623.0 14102.0 1025.0 0.0 0.0 0.0 62625.0 6922.0
+escaped 1.0 2184.0 6798.0 641.0 0.0 0.0 0.0 20535.0 1540.0
+bytes 1.0 5400.0 16678.0 1282.0 0.0 0.0 0.0 102487.0 5390.0
+defaults 257.0 4366.0 16658.0 1665.0 0.0 0.0 0.0 62095.0 4230.0
+native combined entries regions steps fast misses kernelHits kernelMisses wordsIn wordsOut
+numeric 257.0 2830.0 9234.0 1025.0 0.0 256.0 0.0 38543.0 2822.0
+counter 514.0 8982.0 15642.0 1538.0 0.0 0.0 0.0 89793.0 5644.0
+visitor 5377.0 47632.0 61718.0 3330.0 0.0 0.0 0.0 372129.0 42249.0
+parser 19329.0 181646.0 261650.0 17537.0 0.0 0.0 0.0 1583645.0 114182.0
+wide 257.0 4623.0 14102.0 1025.0 0.0 0.0 256.0 62625.0 6922.0
+escaped 1.0 2184.0 6798.0 641.0 0.0 0.0 0.0 20535.0 1540.0
+bytes 1.0 5400.0 16678.0 1282.0 0.0 0.0 0.0 102487.0 5390.0
+defaults 257.0 4366.0 16658.0 1665.0 0.0 0.0 0.0 62095.0 4230.0
+native baseline entries regions steps fast misses kernelHits kernelMisses wordsIn wordsOut
+numeric 257.0 2830.0 9234.0 1025.0 0.0 256.0 0.0 38543.0 2822.0
+counter 514.0 8982.0 15642.0 1538.0 0.0 0.0 0.0 89793.0 5644.0
+visitor 5377.0 47632.0 61718.0 3330.0 0.0 0.0 0.0 372129.0 42249.0
+parser 19329.0 181646.0 261650.0 17537.0 0.0 0.0 0.0 1583645.0 114182.0
+wide 257.0 4623.0 14102.0 1025.0 0.0 0.0 256.0 62625.0 6922.0
+escaped 1.0 2184.0 6798.0 641.0 0.0 0.0 0.0 20535.0 1540.0
+bytes 1.0 5400.0 16678.0 1282.0 0.0 0.0 0.0 102487.0 5390.0
+defaults 257.0 4366.0 16658.0 1665.0 0.0 0.0 0.0 62095.0 4230.0
+paired ratios, numerator / denominator, median of per-case paired ratios then geometric mean across cases
+general / vm 3.0940 3.6824 2.2673 3.0332 2.3761 3.4020 4.1432 2.9893 train 2.9752 held 3.1632 all 3.0678 faster 0 / 48
+calls / general 0.5551 0.7790 0.8217 0.8741 0.8024 0.6157 0.7553 0.6861 train 0.7465 held 0.7113 all 0.7287 faster 48 / 48
+combined / calls 0.8150 1.0014 0.9958 1.0026 1.0066 0.9979 1.0082 0.9971 train 0.9501 held 1.0024 all 0.9759 faster 27 / 48
+combined / vm 1.3668 2.8941 1.8537 2.6379 1.9421 2.0483 3.1331 2.1301 train 2.0971 held 2.2699 all 2.1818 faster 0 / 48
+baseline / combined 0.9908 0.9945 0.9917 0.9935 0.9953 0.9957 0.9846 0.9980 train 0.9926 held 0.9934 all 0.9930 faster 37 / 48
+baseline / vm 1.3639 2.8733 1.8400 2.6153 1.9284 2.0474 3.1267 2.0325 train 2.0839 held 2.2381 all 2.1596 faster 0 / 48
+vm / sbcl 1616.0768 1512.1408 3949.3983 1207.6690 33.0077 1316.7804 6307.9208 1653.0291 train 1847.7077 held 820.4913 all 1231.2709 faster 0 / 48
+combined / sbcl 2233.8702 4317.8785 7367.4197 3176.5990 64.3280 2679.9788 20249.8825 3342.8701 train 3876.1586 held 1848.2828 all 2676.6093 faster 0 / 48
+separate instrumented profiles in ms, totals include nested steps
+vm build 49.52
+stage/cl.read 23 10.835 10.835
+stage/cl.expand-head 26 3.145 3.145
+stage/syntax 28 0.019 0.019
+stage/resolved 25 13.3 11.98
+stage/core 25 0.83 0.83
+stage/cl.verify-bytecode 25 4.944 4.944
+stage/bytecode 25 13.38 8.436
+stage/clauses 3 0.261 0.261
+stage/plan 3 0.094 0.094
+stage/expansion 3 0.296 0.296
+baseline load 1289.18
+stage/core 22 0.024 0.024
+stage/flow 22 12.479 12.479
+stage/kernel 22 1.648 1.648
+stage/sites 22 1.585 1.585
+stage/cl.verify-sites 22 23.847 23.847
+stage/mid 22 129.438 63.075
+changed pass/4:branches 20 / 106
+changed lowering/select-x64 22 / 22
+changed pass/dce 53 / 53
+stage/allocate+emit 22 407.658 407.658
+stage/window.target 22 706.746 13.937
+stage/window.assemble 22 250.195 250.195
+stage/window.loader 1 76.04 76.04
+stage/window.open 22 2.287 2.287
+combined load 1373.97
+stage/core 22 0.024 0.024
+stage/flow 22 12.333 12.333
+stage/kernel 22 1.189 1.189
+stage/sites 22 1.552 1.552
+stage/cl.verify-sites 22 13.163 13.163
+changed pass/cleanup/simplify 53 / 53
+changed module/module/inline 22 / 22
+changed pass/function/initial-gvn 38 / 53
+changed pass/function/final-simplify 3 / 53
+stage/mid 22 382.127 64.026
+changed pass/4:branches 20 / 106
+changed lowering/select-x64 22 / 22
+changed pass/dce 53 / 53
+stage/allocate+emit 22 223.187 223.187
+stage/window.target 22 485.032 14.944
+stage/window.assemble 22 281.214 281.214
+stage/window.loader 1 76.914 76.914
+stage/window.open 22 2.312 2.312

@@ -1,0 +1,5 @@
+(incf *prefix*)
+(incf *body*)
+(setq *inner* (list (namestring *load-pathname*) (namestring *load-truename*)))
+(setq *readtable* (copy-readtable))
+(setq *package* (find-package :common-lisp))

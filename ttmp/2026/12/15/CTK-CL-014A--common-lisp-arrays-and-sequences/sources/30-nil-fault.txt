@@ -1,0 +1,9 @@
+Unhandled SB-EXT:TIMEOUT in thread #<SB-THREAD:THREAD "main thread" RUNNING
+                                      {10013C01E3}>:
+  Timeout occurred after 5 seconds.
+
+Backtrace for: #<SB-THREAD:THREAD "main thread" RUNNING {10013C01E3}>
+0: (SB-KERNEL:VECTOR-SUBSEQ* #<unavailable argument> #<unavailable argument> #<unavailable argument>) [external]
+1: (SB-INT:SIMPLE-EVAL-IN-LEXENV (COPY-SEQ (MAKE-ARRAY (QUOTE (0)) :ELEMENT-TYPE NIL)) #<NULL-LEXENV>)
+2: (EVAL (COPY-SEQ (MAKE-ARRAY (QUOTE (0)) :ELEMENT-TYPE NIL)))
+3: (CTK-OBSERVE #S(REGRESSION-TEST::ENTRY :PEND T :NAME COPY-SEQ.19 :PROPS (:NOTES (:NIL-VECTORS-ARE-STRINGS)) :FORM (COPY-SEQ (MAKE-ARRAY (QUOTE (0)) :ELEMENT-TYPE NIL)) :VALS ("")))

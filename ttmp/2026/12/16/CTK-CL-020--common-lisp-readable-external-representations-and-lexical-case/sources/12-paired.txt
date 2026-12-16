@@ -1,0 +1,26 @@
+.gate.d/75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 18e3a83176c0 against 8df03f6: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 3 demands, 3 items, about 2 core-minutes; expected about 1 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  c67276deb3af938c?
+    why: Compare CTK and SBCL disk reads, lexical case, FORMAT and physical pathname case (g.join in 75-readability.local.ts)
+    required    cl/readability                          x64        1 item    1.0 min on 1  990b9304b2d51aab?
+    required    cl/readability                          arm64      1 item    1.0 min on 1  5ae6dcd5288bbc77?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/020-readability for ctk-cl-020-readability on tree 070d08338100d6bb (HEAD eea7aa7 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/readability                      x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/readability)
+submitted r1: test ctk-cl/020-readability: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/020-readability (r1) on tree 070d08338100d6bb after 0:21: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/readability,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 4fe868d53aa1; this checkout is tree 60d66523965afd25)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/readability @x64                  laptop    checks-off 18, checks-on 18
+removed .gate.d/75-readability.local.ts

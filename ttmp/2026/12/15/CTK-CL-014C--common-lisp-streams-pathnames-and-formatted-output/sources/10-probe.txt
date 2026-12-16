@@ -1,0 +1,3 @@
+.gate.d/59-reader.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/59-reader.ts
+gate: 59-reader.local.ts: suite cl/reader: reader/toolkit is not a workspace (packages/backend, packages/jvm, packages/mid, packages/run, packages/rv32, packages/toolkit, packages/workbench, apps/automata, apps/c, apps/common-lisp, apps/datalog, apps/egraph, apps/elixir, apps/evm, apps/gb, apps/halide, apps/hm, apps/js, apps/jvm, apps/match, apps/minikanren, apps/qjs, apps/query, apps/scheme, apps/scx, apps/tensor, apps/typed, apps/wasm, apps/workbench, tools/bench, tools/bench-js, tools/gate)
+removed .gate.d/59-reader.local.ts

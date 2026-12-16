@@ -1,0 +1,75 @@
+r7739 test/apps/js @x64 (job j7993 on uu): 60 items did not pass
+  60 items (checks-on/test/rtq-builtins.test.ts, checks-off/test/string-equality.test.ts, checks-off/test/session.test.ts, …): timeout: timed out after 80.0 min on uu, attempt 2
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j7993/log, its last 35 lines:
+    |
+    | ⚠ test/rtq-builtins.test.ts (test/rtq-builtins.test.ts:1:1)
+    | #gate batch 154: 0 of 1 items reported, killed by SIGTERM, 14.2 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/session.test.ts
+    | 35400640:4997120
+    | -3964656:-5394432
+    | 3715344:749568
+    | 3498592:499712
+    | 20000 26666.666666666268 3184640 5000 -1 1
+    | 17500 35000 2762752 NaN -Infinity NaN
+    | 35400640:4997120
+    | -3964656:-5394432
+    | 3715344:749568
+    | 3498592:499712
+    | 20000 26666.666666666268 3184640 5000 -1 1
+    | 17500 35000 2762752 NaN -Infinity NaN
+    | 35400640:4997120
+    | -3964656:-5394432
+    | 3715344:749568
+    | 3498592:499712
+    | 20000 26666.666666666268 3184640 5000 -1 1
+    | 17500 35000 2762752 NaN -Infinity NaN
+    | 35400640:4997120
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/session.test.ts (test/session.test.ts:1:1)
+    | #gate batch 156: 0 of 1 items reported, killed by SIGTERM, 13.9 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/string-equality.test.ts
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/string-equality.test.ts (test/string-equality.test.ts:1:1)
+    | #gate batch 155: 0 of 1 items reported, killed by SIGTERM, 14.1 s
+    | #gate batches: 158 runner processes, at most 4 at once
+r7739 test/apps/js @x64 (job j7753 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j7753/log, its last 35 lines:
+    | 293082 19 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 4 undefined false 0:1:2:3 undefined
+    | 66 xy yx xyz xydot xz yxw
+    | -1 5 105 undefined true
+    | a a b undefined o own o p o 2,4 2,4 5,4 undefined,4 7,4 7,4 1 2 none 3 3
+    | 0 1 2   1 1 proto 3 undefined undefined  0,2,4,6,8 34 3900 NaN 13
+    | 5 0 2 4 6 8
+    | 3325 1425 1775 1420
+    | 0 0
+    | b7450 a6600
+    | bad 13 11
+    | 3180 2374
+    | 3300 37.5 19
+    | 100 2
+    | 40
+    | 2034000 4501500 44850 250999 320400 x400 2450 20300 40000 2034000 4501500 44850 250999 320400 x400 2450 20300 40000 2034000 4501500 44850 250999 320400 x400 2450 20300 40000
+    | 72.5 x10 21 x3
+    | too big: 1020 3 0 1
+    | 1020 45
+    | 115 65 155
+    | 17686520
+    | -1 42 42
+    | 8725
+    | 35400640:4997120
+    | -3964656:-5394432
+    | 3715344:749568
+    | 3498592:499712
+    | 20000 26666.666666666268 3184640 5000 -1 1
+    | 17500 35000 2762752 NaN -Infinity NaN
+    | -2146355984 1499203586
+    |
+    | Interrupted while running:
+    |
+    | ⚠ test/guarded-wrong.test.ts (test/guarded-wrong.test.ts:1:1)
+    | #gate batch 1: 0 of 1 items reported, killed by SIGTERM, 2405.2 s
+    | #gate batches: 12 runner processes, at most 4 at once

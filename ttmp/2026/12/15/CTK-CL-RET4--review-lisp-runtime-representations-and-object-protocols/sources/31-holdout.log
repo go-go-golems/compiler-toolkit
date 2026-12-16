@@ -1,0 +1,45 @@
+#gate node_modules ready
+#gate cl/dispatch-reentry: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/scripts/31-holdout.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/aaeaa5-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:17:02.428Z
+#gate enforced: 451 of the tree's 8500 files (its declared inputs), traced
+SBCL ((:LEFT :OTHER) (:ENTER :BEFORE :LEFT :AFTER :LEAVE) 1 1)
+((:EXACT :RAW) (:ENTER :BEFORE :RAW :AFTER :LEAVE) 2 2)
+((:LEFT :OTHER) (:ENTER :BEFORE :LEFT :AFTER :LEAVE) 3 3)
+((:EXACT :RAW) (:ENTER :BEFORE :RAW :AFTER :LEAVE) 4 4)
+((:UPDATED :OTHER) (:ENTER :BEFORE :UPDATED :AFTER :LEAVE) 5 5)
+(((:RIGHT :NESTED) (:UPDATED :OUTER)) (:ENTER :BEFORE :CALLBACK :ENTER :BEFORE :RIGHT :AFTER :LEAVE :UPDATED :AFTER :LEAVE) 7 7)
+((:RIGHT :OTHER) (:ENTER :BEFORE :RIGHT :AFTER :LEAVE) 8 8)
+(((:RIGHT :NESTED) (:RIGHT :OUTER)) (:ENTER :BEFORE :CALLBACK :ENTER :BEFORE :RIGHT :AFTER :LEAVE :RIGHT :AFTER :LEAVE) 10 10)
+((:EXACT :RAW) (:ENTER :BEFORE :RAW :AFTER :LEAVE) 11 11)
+((:RIGHT :OTHER) (:ENTER :BEFORE :RIGHT :AFTER :LEAVE) 12 12)
+
+direct {
+  mode: 'direct',
+  hits: 0,
+  misses: 38,
+  selected: 101,
+  comparisons: 136,
+  replacements: 0,
+  invalidations: 0,
+  retained: 0
+}
+last {
+  mode: 'last',
+  hits: 4,
+  misses: 34,
+  selected: 101,
+  comparisons: 128,
+  replacements: 24,
+  invalidations: 1,
+  retained: 9
+}
+two {
+  mode: 'two',
+  hits: 8,
+  misses: 30,
+  selected: 101,
+  comparisons: 108,
+  replacements: 10,
+  invalidations: 2,
+  retained: 14
+}

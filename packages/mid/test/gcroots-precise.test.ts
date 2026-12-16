@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue } from '@go-go-golems/compiler-toolkit';
-import { GC_ROOT, Mid, MidControl, emitTraceRange, mid, keepCollectorsCalled, keepGcRoots, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
+import { GC_ROOT, Mid, MidControl, ROOT_SLOT_BYTES, emitTraceRange, mid, keepCollectorsCalled, keepGcRoots, typedParams, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidGlobal, MidRuntime, MidType, ModuleMeta } from '@go-go-golems/ctk-mid';
 
 type V = AnyValue;
@@ -246,6 +246,36 @@ test('precise: the SSA repair at a merge of a path with the call and one without
   assert.equal(run(mod, 'f', [0]).r, 14n);
   const join = (mod.fn('f') as any).block('join');
   assert.equal(join.params.length, 1, 'the join takes the value or its reload as a block parameter');
+});
+
+test('precise: three pairwise conflicts require three stable homes even though each call keeps two roots', () => {
+  const mod = module({
+    name: 'f', params: ['i32'], results: ['i64'],
+    body(b, k) {
+      const cells = [1n, 2n, 4n].map(n => root(call(b, [], 'alloc', b['i64.const'](n))));
+      const pairs = [[0, 1], [1, 2], [0, 2]];
+      const arms = pairs.map(([i, j]) => b.block('pair' + i + j));
+      b.switch(k, [[0, arms[0].to()], [1, arms[1].to()]], arms[2].to());
+      pairs.forEach(([i, j], arm) => {
+        b.at(arms[arm]);
+        call(b, [], 'collect');
+        b.ret(b['i64.add'](load(b, cells[i]), load(b, cells[j])));
+      });
+    },
+  });
+  const stats = precise(mod);
+  verified(mod);
+  assert.equal(stats.maxBytes, 3 * ROOT_SLOT_BYTES);
+  const room = ROOT_STACK + stats.maxBytes;
+  for (const [arm, sum] of [3n, 6n, 5n].entries()) {
+    const { r, ctx } = run(mod, 'f', [arm], room);
+    assert.equal(r, sum);
+    assert.equal(ctx.globals[G.sp].value, ROOT_STACK);
+    assert.equal(ctx.globals[G.stale].value, 0);
+  }
+  const ctx = runtime(mod, room - ROOT_SLOT_BYTES);
+  assert.throws(() => mod.run('f', [0], ctx), /unreachable/);
+  assert.equal(ctx.globals[G.overflows].value, 1);
 });
 
 // ---------------------------------------------------------------- two calls, a block parameter, a select

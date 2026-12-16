@@ -1,0 +1,19 @@
+#gate node_modules ready
+sha256 ok: sqlite-amalgamation-3540100.zip
+sha256 ok: sqlite-src-3540100.zip
+extracted already: /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1
+#gate cl/alien-probe: bash -ec here="$(pwd)/$2" && cd "$1" && bash "$here/39g-build.sh" -O0 "$3" && sbcl --noinform --no-userinit --no-sysinit --disable-debugger --script "$here/39g-probe.lisp" "$here/39g-alien.lisp" cl/alien-probe /home/manuel/.cache/ctk-gate/gated/local-jobs/84bc82-j2/work ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/ /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1/0/sqlite-amalgamation-3540100
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/84bc82-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:14:03.416Z
+#gate enforced: 537 of the tree's 9046 files (its declared inputs), traced
+While evaluating the form starting at line 6, column 0
+  of #P"/home/manuel/.cache/ctk-gate/gated/local-jobs/84bc82-j2/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39g-alien.lisp":
+Unhandled SIMPLE-ERROR in thread #<SB-THREAD:THREAD "main thread" RUNNING
+                                    {1001348003}>:
+  can't use :OUT or :IN-OUT on pointer-like type:
+  UTF8
+
+Backtrace for: #<SB-THREAD:THREAD "main thread" RUNNING {1001348003}>
+0: (SB-DEBUG::DEBUGGER-DISABLED-HOOK #<SIMPLE-ERROR "can't use :OUT or :IN-OUT on pointer-like type:
+  ~S" {10013A6CE3}> #<unused argument> :QUIT T)
+1: (SB-DEBUG::RUN-HOOK *INVOKE-DEBUGGER-HOOK* #<SIMPLE-ERROR "can't use :OUT or :IN-OUT on pointer-like type:
+  ~S" {10013A6CE3}>)

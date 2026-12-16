@@ -1,0 +1,10 @@
+#gate node_modules ready
+#gate cl/image-feed: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/14-image-feed.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3476a4-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:25:51.805Z
+#gate enforced: 532 of the tree's 9127 files (its declared inputs), traced
+image bytes 428462
+{"mode":"vm","arch":"x64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}
+{"mode":"native","arch":"x64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}
+image bytes 428471
+{"mode":"vm","arch":"x64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}
+{"mode":"native","arch":"x64","result":["(UNSIGNED-BYTE 8)","1","NIL","T","(NIL NIL 42)","T",":DONE"]}

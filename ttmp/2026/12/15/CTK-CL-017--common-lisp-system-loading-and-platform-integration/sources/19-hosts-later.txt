@@ -1,0 +1,7 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+r8303:
+  typecheck/apps/common-lisp @x64, 1 items: queued 9.3 min, rank 0: waiting for memory on uu: 3.1 GiB predicted, 49.9 GiB of 50.2 GiB planned
+  cl/gray @x64, 1 items: queued 9.3 min, rank 0: waiting for memory on uu: 3.1 GiB predicted, 49.9 GiB of 50.2 GiB planned
+  cl/tgs @x64, 1 items: queued 9.3 min, rank 0: waiting for memory on uu: 3.1 GiB predicted, 49.9 GiB of 50.2 GiB planned
+  cl/flexi @x64, 1 items: queued 9.3 min, rank 0: waiting for memory on uu: 3.1 GiB predicted, 49.9 GiB of 50.2 GiB planned
+  expected to end in about 5 min (measured, and configured for 3 of 4 demands not measured yet), if nothing more urgent arrives

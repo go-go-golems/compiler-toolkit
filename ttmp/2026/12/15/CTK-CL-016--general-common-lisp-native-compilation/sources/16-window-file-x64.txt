@@ -1,0 +1,34 @@
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/window.test.ts
+    | ✔ native windows use defined indices, offset views and dense guarded dispatch (212.963463ms)
+    | ✔ the same image can be opened, called and released beyond the spec host slot limit (566.248641ms)
+    | ✔ independently compiled modules own separate mappings and release them immediately (69.364505ms)
+    | ✔ the addon validates indices and actual backing storage at every call (36.34186ms)
+    | ✔ a window requires complete function metadata, no guest state and a representable word count (2.399589ms)
+    | ✔ unsupported effects, traps, sparse switches and dynamic or out-of-range addresses fail before loading (3.866953ms)
+    | ✔ a custom Mid plan cannot widen a previously valid store past its declared prefix (2.631569ms)
+    | ℹ tests 7
+    | ℹ suites 0
+    | ℹ pass 7
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1543.483395
+    | #gate batch 8: 1 of 1 items reported, exit 0, 1.7 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/window.test.ts
+    | ✔ native windows use defined indices, offset views and dense guarded dispatch (224.954282ms)
+    | ✔ the same image can be opened, called and released beyond the spec host slot limit (566.494489ms)
+    | ✔ independently compiled modules own separate mappings and release them immediately (65.678642ms)
+    | ✔ the addon validates indices and actual backing storage at every call (29.641209ms)
+    | ✔ a window requires complete function metadata, no guest state and a representable word count (2.09262ms)
+    | ✔ unsupported effects, traps, sparse switches and dynamic or out-of-range addresses fail before loading (3.040267ms)
+    | ✔ a custom Mid plan cannot widen a previously valid store past its declared prefix (1.853832ms)
+    | ℹ tests 7
+    | ℹ suites 0
+    | ℹ pass 7
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1553.117412
+    | #gate batch 7: 1 of 1 items reported, exit 0, 1.7 s

@@ -1,0 +1,709 @@
+.gate.d/86-native-evidence.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/86-native-evidence.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-native-evidence.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/86-native-evidence.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree b04283e184a3 against e888dc4: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run; outside the workspaces .gated-prepare.lock, README.md, apps/README.md, …
+  request 1: test worktree: 160 demands, 160 items, about 414 core-minutes; expected about 30 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/packages/run                       x64        1 item       18 s on 2  5f460dda3e3f79a0?
+    required    test/packages/run                       arm64      1 item       18 s on 2  60c46f2b1280b570?
+    required    test/apps/common-lisp                   x64        1 item       18 s on 2  377d31623bafd55c?
+    required    test/apps/common-lisp                   arm64      1 item       18 s on 2  6560bba2e9c7d27a?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/packages/run                  x64        1 item       12 s on 1  d7c285a7ba29ca1d?
+    required    typecheck/apps/c                        x64        1 item       12 s on 1  f56f0178ae83a6cb?
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  b65f7768aa33cd5a?
+    required    typecheck/apps/scheme                   x64        1 item       12 s on 1  9b918cc5309f3b60?
+    required    typecheck/apps/elixir                   x64        1 item       12 s on 1  71ebbca38fd2326a?
+    required    typecheck/apps/halide                   x64        1 item       12 s on 1  49344d08c130e7da?
+    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  7c5b90aab9b615be?
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  2bc060fe569dcc81?
+    required    typecheck/apps/qjs                      x64        1 item       12 s on 1  1d7b5823b7bdb5bf?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  4c161484af6061f1?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  3fbbd3c99345fbda?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  bb19b23b1ca7bac3?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item    5.5 min on 1  5e3458570482b4de?
+    required    ladder/js                               arm64      1 item    5.5 min on 1  65de4bf684e93db4?
+    why: for a compiler change: the spec suites natively and the benchmarks' checksums
+    required    spec/native                             x64        1 item       36 s on 2  7d8ecbda286ad980?
+    required    spec/native                             arm64      1 item       36 s on 2  1fc34136aac730cf?
+    required    bench                                   x64        1 item    1.6 min on 2  2e57b7d8f5c07d7d?
+    required    bench                                   arm64      1 item    1.6 min on 2  2ce70379f433910e?
+    why: the corpus through apps/js's own front end (CTK-JS-019) (g.join in 46-js-front-end.ts)
+    required    front/js                                x64        1 item    4.0 min on 2  925c8a6cb8a58900?
+    required    front/js                                arm64      1 item    4.0 min on 2  1585e5bea0bbce6d?
+    why: test262's baseline through apps/js's own front end (CTK-JS-019) (g.join in 46-js-front-end.ts)
+    required    test262/js                              x64        1 item   30.0 min on 4  758dd16a60980069?
+    required    test262/js                              arm64      1 item   30.0 min on 4  2ae9110e04b391ac?
+    why: Check coverage against the full registry (g.join in 86-native-evidence.local.ts)
+    required    cl/inventory                            x64        1 item    1.0 min on 1  3c0aed2e9e7d236f?
+    why: Reviewed bytecode execution against ANSI observations (g.join in 86-native-evidence.local.ts)
+    required    cl/vm-oracle                            x64        1 item    1.0 min on 1  a6cbd760069f06e2?
+    why: Check observable handler and restart order (g.join in 86-native-evidence.local.ts)
+    required    cl/recovery                             x64        1 item    1.0 min on 1  684f9e56dcc32229?
+    why: Validate recovery against reviewed original forms (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-recovery                        x64        1 item    1.0 min on 1  4082206219b4a2e4?
+    why: Verify macro effects separately for each phase and destination world (g.join in 86-native-evidence.local.ts)
+    required    cl/expansion                            x64        1 item    1.0 min on 1  1abbe15b46503883?
+    why: Inspect CL-012 pattern examples (g.join in 86-native-evidence.local.ts)
+    required    cl/pattern-oracle                       x64        1 item    1.0 min on 1  2afc1d8278a7b83a
+    why: Inspect CL-012 place examples (g.join in 86-native-evidence.local.ts)
+    required    cl/places-oracle                        x64        1 item    1.0 min on 1  a15d9e0da4e2097d
+    why: Keep compilation lifetimes bounded (g.join in 86-native-evidence.local.ts)
+    required    cl/owners                               x64        1 item    1.0 min on 1  10f0bf4fde41e46d?
+    why: Verify cross-client inspection and single evaluation (g.join in 86-native-evidence.local.ts)
+    required    cl/stages                               x64        1 item    1.0 min on 1  a8b3294590c6a591?
+    required    cl/stages                               arm64      1 item    1.0 min on 1  f843ffea7b5f44ff?
+    why: Inspect arithmetic and reading at the language boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/numeric-boundary                     x64        1 item    1.0 min on 1  2ab12a647a8335e1?
+    required    cl/quotients                            x64        1 item    1.0 min on 1  07e8b133f4b3a15a?
+    why: Validate numeric semantics against reviewed original forms (g.join in 86-native-evidence.local.ts)
+    required    cl/numbers                              x64        1 item    1.0 min on 1  ee068b1ee2697658?
+    why: Probe real arithmetic and paired results (g.join in 86-native-evidence.local.ts)
+    required    cl/real                                 x64        1 item    1.0 min on 1  4cf7de25e3101fba?
+    why: Measure complex branch and precision behavior (g.join in 86-native-evidence.local.ts)
+    required    cl/complex                              x64        1 item    1.0 min on 1  371d284a0eda0f43?
+    why: Exercise the CTK-CL-014A semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/array-reference                      x64        1 item    1.0 min on 1  3d3ae7aa1e06c2d4?
+    required    cl/array-integration                    x64        1 item    1.0 min on 1  4bff98acff9ad127?
+    required    cl/array-integration                    arm64      1 item    1.0 min on 1  9a8ac36b06d281d4?
+    why: Qualify array storage and adjustment (g.join in 86-native-evidence.local.ts)
+    required    cl/array-storage                        x64        1 item    1.0 min on 1  07c4398b4c217bf5?
+    why: Validate sequence assertions and interactions with Lisp calls (g.join in 86-native-evidence.local.ts)
+    required    cl/sequences                            x64        1 item    1.0 min on 1  2076d17e61b902a1?
+    why: Validate array and sequence semantics against reviewed original forms (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-sequences                       x64        1 item    1.0 min on 1  315869e1dfa5f4ae?
+    why: Validate symbol, package, type and hash-table semantics against reviewed original forms (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-identity                        x64        1 item    1.0 min on 1  203b61f2426cfa32?
+    why: Rebuild the reviewed manifest (g.join in 86-native-evidence.local.ts)
+    required    cl/identity-catalog                     x64        1 item    1.0 min on 1  45b4eefb34f11aa5?
+    why: Exercise the CTK-CL-014B semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/identity                             x64        1 item    1.0 min on 1  7bcdb30ccfad5625?
+    why: Qualify package and symbol semantics (g.join in 86-native-evidence.local.ts)
+    required    cl/packages                             x64        1 item    1.0 min on 1  87ec8bfae7fadbde?
+    why: Exercise CTK-CL-014B hash tables against SBCL (g.join in 86-native-evidence.local.ts)
+    required    cl/hash-tables                          x64        1 item    1.0 min on 1  6f1cd8b6031b624b?
+    why: Validate type algebra, alias expansion and callback lifetimes (g.join in 86-native-evidence.local.ts)
+    required    cl/types                                x64        1 item    1.0 min on 1  86c04f4c5d01cb8d?
+    why: Exercise the CTK-CL-014B semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/identity-integration                 x64        1 item    1.0 min on 1  f5ec146ce659e0db?
+    required    cl/identity-integration                 arm64      1 item    1.0 min on 1  1b583be8cb19081c?
+    why: Validate stream, pathname, file, reader and printer semantics against reviewed original forms (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-io                              x64        1 item    1.0 min on 1  ef60c3dc6225ad19?
+    why: Rebuild the reviewed manifest (g.join in 86-native-evidence.local.ts)
+    required    cl/io-catalog                           x64        1 item    1.0 min on 1  ea997eb09786d80d?
+    why: Exercise the CTK-CL-014C semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/file-cursor                          x64        1 item    1.0 min on 1  e8a844e65be3fcff?
+    required    cl/file-cursor                          arm64      1 item    1.0 min on 1  f5343cc8282c3d30?
+    required    cl/streams                              x64        1 item    1.0 min on 1  464c17d50284edab?
+    required    cl/streams                              arm64      1 item    1.0 min on 1  daae5a7e5f4032cf?
+    required    cl/stream-corpus                        x64        1 item    1.0 min on 1  b92c3da14bf1a51a?
+    required    cl/stream-corpus                        arm64      1 item    1.0 min on 1  9fbc5652c696cff4?
+    why: Qualify structured formatting and capture output independent of file operations (g.join in 86-native-evidence.local.ts)
+    required    cl/format                               x64        1 item    1.0 min on 1  74dcf9f129892678?
+    why: Exercise the CTK-CL-014C semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/files                                x64        1 item    1.0 min on 1  bc56beaeea2a9a7b?
+    why: Qualify streaming READ and readtable semantics (g.join in 86-native-evidence.local.ts)
+    required    cl/reader                               x64        1 item    1.0 min on 1  06250b0ea486a06e?
+    why: Exercise the CTK-CL-014C semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/stream-reference                     x64        1 item    1.0 min on 1  c152e1e366da4e63?
+    why: Exercise the CTK-CL-014D semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/library-roles                        x64        1 item    1.0 min on 1  5ce5125e4a134344?
+    required    cl/module-probe                         x64        1 item    1.0 min on 1  932baae3ee715f6e?
+    required    cl/load-time                            x64        1 item    1.0 min on 1  8afaa671945f4e96?
+    required    cl/library                              x64        1 item    1.0 min on 1  62066a9073431aa1?
+    required    cl/library                              arm64      1 item    1.0 min on 1  99e362ed432263c9?
+    required    cl/startup                              x64        1 item    1.0 min on 1  842eb8359fb3c29a?
+    required    cl/startup                              arm64      1 item    1.0 min on 1  86bb549ef69e2895?
+    required    cl/compiler-calls                       x64        1 item    1.0 min on 1  59b0c1bf7f73d866?
+    required    cl/compiler-calls                       arm64      1 item    1.0 min on 1  737398f63119ab10?
+    why: Check LOOP plans and their full result packets (g.join in 86-native-evidence.local.ts)
+    required    cl/loop                                 x64        1 item    1.0 min on 1  a2046850beff26d8?
+    why: Verify structures and BOA constructors (g.join in 86-native-evidence.local.ts)
+    required    cl/struct                               x64        1 item    1.0 min on 1  359892b7068e0ac8?
+    why: Verify paired generated structure cases (g.join in 86-native-evidence.local.ts)
+    required    cl/struct-generated                     x64        1 item    1.0 min on 1  075974326c5911ed?
+    why: Check ordinary library semantics (g.join in 86-native-evidence.local.ts)
+    required    cl/list-library-probe                   x64        1 item    1.0 min on 1  fbff203b1bd79832?
+    required    cl/list-library                         x64        1 item    1.0 min on 1  661b95052ef8b64a?
+    why: Rebuild the reviewed manifest (g.join in 86-native-evidence.local.ts)
+    required    cl/standard-catalog                     x64        1 item    1.0 min on 1  6f53aea7e859934e?
+    why: Validate standard library semantics against reviewed original forms (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-standard                        x64        1 item    1.0 min on 1  133db5debe452e74?
+    required    cl/ansi-iteration                       x64        1 item    1.0 min on 1  db1cc9f4e8d7164d?
+    required    cl/ansi-cons                            x64        1 item    1.0 min on 1  8123fa7dddf89476?
+    required    cl/ansi-more                            x64        1 item    1.0 min on 1  e7bb4d6f9c2125e9?
+    required    cl/ansi-control                         x64        1 item    1.0 min on 1  847b529a9b3846d3?
+    required    cl/ansi-io-loop                         x64        1 item    1.0 min on 1  4b794cf8b7ec0582?
+    why: Exercise the CTK-CL-015 semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/class-probe                          x64        1 item    1.0 min on 1  3a6bf2e02632e343?
+    required    cl/object-types                         x64        1 item    1.0 min on 1  7d9ec2348f5b9bba?
+    required    cl/object-types                         arm64      1 item    1.0 min on 1  16922031aa0adf93?
+    required    cl/redirect                             x64        1 item    1.0 min on 1  679f33bda6627a6a?
+    required    cl/redirect                             arm64      1 item    1.0 min on 1  92f868e7ec4775b5?
+    required    cl/object-random                        x64        1 item    1.0 min on 1  524696055440ed37?
+    required    cl/object-random                        arm64      1 item    1.0 min on 1  3377c50dc463ffd2?
+    required    cl/object-protocol                      x64        1 item    1.0 min on 1  a25415458e7c4c63?
+    required    cl/object-protocol                      arm64      1 item    1.0 min on 1  2b1b7a8502716c0b?
+    required    cl/object-load                          x64        1 item    1.0 min on 1  dba40a3c68424e09?
+    required    cl/object-load                          arm64      1 item    1.0 min on 1  abc067aa5f3071f9?
+    required    cl/object-cache                         x64        1 item    1.0 min on 1  96b426fbba3c89ee?
+    required    cl/object-cache                         arm64      1 item    1.0 min on 1  685285ee55d7f3c9?
+    required    cl/object-workloads                     x64        1 item    1.0 min on 1  e49814d876eea073?
+    required    cl/object-workloads                     arm64      1 item    1.0 min on 1  8adf38ec2c8c5b4e?
+    why: Verify generic output in a live session (g.join in 86-native-evidence.local.ts)
+    required    cl/object-print                         x64        1 item    1.0 min on 1  e0050849071bf8b6?
+    why: Verify CTK-CL-015 standard instance semantics (g.join in 86-native-evidence.local.ts)
+    required    cl/classes-reference                    x64        1 item    1.0 min on 1  379f5d255794df35?
+    required    cl/classes                              x64        1 item    1.0 min on 1  1fdbbd250e907533?
+    required    cl/class-transitions                    x64        1 item    1.0 min on 1  542172e5d0d1df32?
+    why: Require the reviewed supplemental identities, SBCL and VM to agree (g.join in 86-native-evidence.local.ts)
+    required    cl/method-long                          x64        1 item    1.0 min on 1  bed18175d28ec6c9?
+    why: Exercise multiple dispatch and preserve lexical next method contexts (g.join in 86-native-evidence.local.ts)
+    required    cl/methods                              x64        1 item    1.0 min on 1  b378342ec32142a0?
+    why: Register object cases and inspect syntax without executing test bodies (g.join in 86-native-evidence.local.ts)
+    required    cl/object-catalog                       x64        1 item    1.0 min on 1  22eeb80be83b9606?
+    why: Prove each source and run the complete object chapter against SBCL (g.join in 86-native-evidence.local.ts)
+    required    cl/object-reference                     x64        1 item    1.0 min on 1  bb5dc93631e37467?
+    why: Probe the upstream RT registration code, ANSI helpers and full universe in a VM session (g.join in 86-native-evidence.local.ts)
+    required    cl/object-fixtures                      x64        1 item    1.0 min on 1  1bde4e2287406212?
+    why: Compare all 805 ANSI object registrations in one RT database against SBCL (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-objects                         x64        1 item    1.0 min on 1  f5a33eb04106673d?
+    why: Run all original and generated structure registrations with the complete RT universe (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-structure-universe              x64        1 item    1.0 min on 1  3c6d3ac80e421cff?
+    why: Check generated class precedence and earlier clients of classes and generic functions (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-class-clients                   x64        1 item    1.0 min on 1  e2b50f305a96c226?
+    why: Run all ANSI documentation clients with the complete standard symbol lists (g.join in 86-native-evidence.local.ts)
+    required    cl/ansi-documentation                   x64        1 item    1.0 min on 1  407d4233ada0c997?
+    why: Exercise the CTK-CL-015 semantic boundary (g.join in 86-native-evidence.local.ts)
+    required    cl/sbcl-counters                        x64        1 item    1.0 min on 1  aa5a9ea9c2bfdf59?
+    required    cl/sbcl-programs                        x64        1 item    1.0 min on 1  bc2bf60328212ae4?
+    why: Check exact arithmetic and guard decisions (g.join in 86-native-evidence.local.ts)
+    required    cl/grid                                 x64        1 item    1.0 min on 1  885d4c5551050334?
+    why: Check RET4 graph observations with both collectors and existing application controls (g.join in 86-native-evidence.local.ts)
+    required    cl/ret4-graphs                          x64        1 item    1.0 min on 1  0d04c1c5968057f1?
+    required    cl/ret4-graphs                          arm64      1 item    1.0 min on 1  8b4f2de5f985e50c?
+    required    cl/ret4-heap-controls                   x64        1 item    1.0 min on 1  de936de207aebf05?
+    required    cl/ret4-heap-controls                   arm64      1 item    1.0 min on 1  cac84ef647c76f96?
+    why: Exercise effective slots, live condition revisions and measurement checksums (g.join in 86-native-evidence.local.ts)
+    required    cl/ret4-slots                           x64        1 item    1.0 min on 1  343a3b2588512584?
+    required    cl/ret4-slots                           arm64      1 item    1.0 min on 1  d0d4e4f9087a1ff3?
+    why: Check dispatch and layout after related and unrelated edits (g.join in 86-native-evidence.local.ts)
+    required    cl/edit-selections                      x64        1 item    1.0 min on 1  9e8cdaa98f3655ca?
+    required    cl/edit-selections                      arm64      1 item    1.0 min on 1  863f638bce2192df?
+    why: Compare recursive method order and state across worlds with SBCL (g.join in 86-native-evidence.local.ts)
+    required    cl/dispatch-reentry                     x64        1 item    1.0 min on 1  92faa2f427b9c1fe?
+    why: Preserve the target of in-progress writes when a Lisp callback permutes slot order (g.join in 86-native-evidence.local.ts)
+    required    cl/reentrant-slots                      x64        1 item    1.0 min on 1  2f9d92617627b0cd?
+    required    cl/ret4-classes                         x64        1 item    1.0 min on 1  b9f18fff3c53a7ff?
+    required    cl/ret4-classes                         arm64      1 item    1.0 min on 1  32b71126df15bf11?
+    why: Check CL-016 design assumptions about buffers, callbacks and effect order (g.join in 86-native-evidence.local.ts)
+    required    cl/window-probe                         x64        1 item    1.0 min on 1  48fb349854cc2986?
+    required    cl/window-probe                         arm64      1 item    1.0 min on 1  13f0c54287b16a45?
+    required    cl/counter-vm                           x64        1 item    1.0 min on 1  d60cc3d0a83e377f?
+    required    cl/counter-vm                           arm64      1 item    1.0 min on 1  39c51528600dc31b?
+    required    cl/counter-sbcl                         x64        1 item    1.0 min on 1  268b82e7a55a975b?
+    why: Compare scalar and bulk calls to real Mid exports (g.join in 86-native-evidence.local.ts)
+    required    cl/transport-probe                      x64        1 item    1.0 min on 1  351150c58a93f6ae?
+    required    cl/transport-probe                      arm64      1 item    1.0 min on 1  013f08beb8d1ccc1?
+    why: Check the native application boundary and mixed Lisp execution (g.join in 86-native-evidence.local.ts)
+    required    cl/native-application                   x64        1 item    1.0 min on 1  b6e4143c4608d7b9?
+    required    cl/native-application                   arm64      1 item    1.0 min on 1  cdf3d8fc742d6404?
+    why: Check CL-016 loader and memory ownership (g.join in 86-native-evidence.local.ts)
+    required    cl/window-image-probe                   x64        1 item    1.0 min on 1  963550080cb1eb67?
+    required    cl/window-image-probe                   arm64      1 item    1.0 min on 1  78cbde3b32f69fd0?
+    required    cl/window-views                         x64        1 item    1.0 min on 1  dd3f997b1674a1ce?
+    required    cl/window-views                         arm64      1 item    1.0 min on 1  897d9b0a0dce951c?
+    required    cl/window-descriptor                    x64        1 item    1.0 min on 1  0b190437bf96f4c3?
+    required    cl/window-descriptor                    arm64      1 item    1.0 min on 1  72cc0872c36a7fa7?
+    why: Check backward propagation through a loop and a separate resume entry (g.join in 86-native-evidence.local.ts)
+    required    cl/flow-probe                           x64        1 item    1.0 min on 1  89db9d365276eb18?
+    required    cl/flow-probe                           arm64      1 item    1.0 min on 1  b2033f75c104476f?
+    why: Compare actual packet depth, lexical order and transfers to the static flow (g.join in 86-native-evidence.local.ts)
+    required    cl/flow-observe                         x64        1 item    1.0 min on 1  78bbdc2ad2d76afa?
+    required    cl/flow-observe                         arm64      1 item    1.0 min on 1  3b7807c133b51f32?
+    why: Compare native entry table and branch-chain size on WebAssembly (g.join in 86-native-evidence.local.ts)
+    required    cl/mid-dispatch                         x64        1 item    1.0 min on 1  e326e42fed2f6830?
+    required    cl/mid-dispatch                         arm64      1 item    1.0 min on 1  e96c06f075c88d3c?
+    why: Count Mid memory operations and emitted instructions across representative native Lisp regions (g.join in 86-native-evidence.local.ts)
+    required    cl/mid-packets                          x64        1 item    1.0 min on 1  f35f8fee2c3c1664?
+    required    cl/mid-packets                          arm64      1 item    1.0 min on 1  cf2d4e0d43ad0113?
+    why: Compare VM, Wasm and four native policies including forced collection (g.join in 86-native-evidence.local.ts)
+    required    cl/native-policies                      x64        1 item    1.0 min on 1  d69a4fc95e081175?
+    required    cl/native-policies                      arm64      1 item    1.0 min on 1  6ae2eb80b592062a?
+    why: Check all workload checksums in SBCL (g.join in 86-native-evidence.local.ts)
+    required    cl/native-sbcl                          x64        1 item    1.0 min on 1  541c308370302b0e?
+    why: Check the same private build, load and 256-element workload protocol on CTK and SBCL (g.join in 86-native-evidence.local.ts)
+    required    cl/native-paired                        x64        1 item    1.0 min on 1  98de2a8714b8d77d?
+    why: asked for with --also
+    required    test/apps/scheme                        x64        1 item       18 s on 2  e54ff2d32988bae9?
+    required    test/apps/scheme                        arm64      1 item       18 s on 2  96a45775a8703c7b?
+  --also typecheck/apps/scheme: test takes it already
+  --also cl/flow-probe: test takes it already
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 86-native-evidence.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/86-native-evidence.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/common-lisp-world for compiler-toolkit on tree d71162bf0c94fcf8 (HEAD 555935a + changes): 160 demands, 160 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/packages/run              x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/scheme               x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/halide               x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/qjs                  x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    spec/native                         x64
+  required    spec/native                         arm64
+  required    bench                               x64
+  required    bench                               arm64
+  required    front/js                            x64
+  required    front/js                            arm64
+  required    test262/js                          x64
+  required    test262/js                          arm64
+  required    cl/inventory                        x64
+  required    cl/vm-oracle                        x64
+  required    cl/recovery                         x64
+  required    cl/ansi-recovery                    x64
+  required    cl/expansion                        x64
+  required    cl/pattern-oracle                   x64
+  required    cl/places-oracle                    x64
+  required    cl/owners                           x64
+  required    cl/stages                           x64
+  required    cl/stages                           arm64
+  required    cl/numeric-boundary                 x64
+  required    cl/quotients                        x64
+  required    cl/numbers                          x64
+  required    cl/real                             x64
+  required    cl/complex                          x64
+  required    cl/array-reference                  x64
+  required    cl/array-integration                x64
+  required    cl/array-integration                arm64
+  required    cl/array-storage                    x64
+  required    cl/sequences                        x64
+  required    cl/ansi-sequences                   x64
+  required    cl/ansi-identity                    x64
+  required    cl/identity-catalog                 x64
+  required    cl/identity                         x64
+  required    cl/packages                         x64
+  required    cl/hash-tables                      x64
+  required    cl/types                            x64
+  required    cl/identity-integration             x64
+  required    cl/identity-integration             arm64
+  required    cl/ansi-io                          x64
+  required    cl/io-catalog                       x64
+  required    cl/file-cursor                      x64
+  required    cl/file-cursor                      arm64
+  required    cl/streams                          x64
+  required    cl/streams                          arm64
+  required    cl/stream-corpus                    x64
+  required    cl/stream-corpus                    arm64
+  required    cl/format                           x64
+  required    cl/files                            x64
+  required    cl/reader                           x64
+  required    cl/stream-reference                 x64
+  required    cl/library-roles                    x64
+  required    cl/module-probe                     x64
+  required    cl/load-time                        x64
+  required    cl/library                          x64
+  required    cl/library                          arm64
+  required    cl/startup                          x64
+  required    cl/startup                          arm64
+  required    cl/compiler-calls                   x64
+  required    cl/compiler-calls                   arm64
+  required    cl/loop                             x64
+  required    cl/struct                           x64
+  required    cl/struct-generated                 x64
+  required    cl/list-library-probe               x64
+  required    cl/list-library                     x64
+  required    cl/standard-catalog                 x64
+  required    cl/ansi-standard                    x64
+  required    cl/ansi-iteration                   x64
+  required    cl/ansi-cons                        x64
+  required    cl/ansi-more                        x64
+  required    cl/ansi-control                     x64
+  required    cl/ansi-io-loop                     x64
+  required    cl/class-probe                      x64
+  required    cl/object-types                     x64
+  required    cl/object-types                     arm64
+  required    cl/redirect                         x64
+  required    cl/redirect                         arm64
+  required    cl/object-random                    x64
+  required    cl/object-random                    arm64
+  required    cl/object-protocol                  x64
+  required    cl/object-protocol                  arm64
+  required    cl/object-load                      x64
+  required    cl/object-load                      arm64
+  required    cl/object-cache                     x64
+  required    cl/object-cache                     arm64
+  required    cl/object-workloads                 x64
+  required    cl/object-workloads                 arm64
+  required    cl/object-print                     x64
+  required    cl/classes-reference                x64
+  required    cl/classes                          x64
+  required    cl/class-transitions                x64
+  required    cl/method-long                      x64
+  required    cl/methods                          x64
+  required    cl/object-catalog                   x64
+  required    cl/object-reference                 x64
+  required    cl/object-fixtures                  x64
+  required    cl/ansi-objects                     x64
+  required    cl/ansi-structure-universe          x64
+  required    cl/ansi-class-clients               x64
+  required    cl/ansi-documentation               x64
+  required    cl/sbcl-counters                    x64
+  required    cl/sbcl-programs                    x64
+  required    cl/grid                             x64
+  required    cl/ret4-graphs                      x64
+  required    cl/ret4-graphs                      arm64
+  required    cl/ret4-heap-controls               x64
+  required    cl/ret4-heap-controls               arm64
+  required    cl/ret4-slots                       x64
+  required    cl/ret4-slots                       arm64
+  required    cl/edit-selections                  x64
+  required    cl/edit-selections                  arm64
+  required    cl/dispatch-reentry                 x64
+  required    cl/reentrant-slots                  x64
+  required    cl/ret4-classes                     x64
+  required    cl/ret4-classes                     arm64
+  required    cl/window-probe                     x64
+  required    cl/window-probe                     arm64
+  required    cl/counter-vm                       x64
+  required    cl/counter-vm                       arm64
+  required    cl/counter-sbcl                     x64
+  required    cl/transport-probe                  x64
+  required    cl/transport-probe                  arm64
+  required    cl/native-application               x64
+  required    cl/native-application               arm64
+  required    cl/window-image-probe               x64
+  required    cl/window-image-probe               arm64
+  required    cl/window-views                     x64
+  required    cl/window-views                     arm64
+  required    cl/window-descriptor                x64
+  required    cl/window-descriptor                arm64
+  required    cl/flow-probe                       x64
+  required    cl/flow-probe                       arm64
+  required    cl/flow-observe                     x64
+  required    cl/flow-observe                     arm64
+  required    cl/mid-dispatch                     x64
+  required    cl/mid-dispatch                     arm64
+  required    cl/mid-packets                      x64
+  required    cl/mid-packets                      arm64
+  required    cl/native-policies                  x64
+  required    cl/native-policies                  arm64
+  required    cl/native-sbcl                      x64
+  required    cl/native-paired                    x64
+  required    test/apps/scheme                    x64
+  required    test/apps/scheme                    arm64
+  --also typecheck/apps/scheme: test takes it already
+  --also cl/flow-probe: test takes it already
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree d71162bf0c94fcf8 in 2.4 s
+uu: copied tree d71162bf0c94fcf8 in 11.2 s
+submitted r7792: test ctk/common-lisp-world: 42612 items, expected about 6 h 30 min (measured, and configured for 4 of 160 demands not measured yet)
+  listed 8 of 8 suites' items on uu in 11.6 s
+  cl/inventory, cl/vm-oracle, cl/ansi-recovery, cl/numbers, cl/ansi-sequences, cl/ansi-identity, cl/identity-catalog, cl/ansi-io, cl/io-catalog, cl/struct-generated, cl/standard-catalog, cl/ansi-standard, cl/ansi-iteration, cl/ansi-cons, cl/ansi-more, cl/ansi-control, cl/ansi-io-loop, cl/method-long, cl/object-catalog, cl/object-reference, cl/object-fixtures, cl/ansi-objects, cl/ansi-structure-universe, cl/ansi-class-clients, cl/ansi-documentation: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:10] r7792: 0 of 42612 items have an outcome; 4 jobs running, 156 queued, 53 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 4 of 160 demands not measured yet)
+[2:01] r7792: 0 of 42612 items have an outcome; 4 jobs running, 156 queued, 139 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 4 of 160 demands not measured yet)
+[3:02] r7792: 171 of 42612 items have an outcome; 4 jobs running, 153 queued, 38 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 2 of 157 demands not measured yet)
+[4:01] r7792: 173 of 42612 items have an outcome; 4 jobs running, 151 queued, 42 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 2 of 155 demands not measured yet)
+[5:02] r7792: 175 of 42612 items have an outcome; 4 jobs running, 149 queued, 53 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 2 of 153 demands not measured yet)
+[6:02] r7792: 219 of 42612 items have an outcome; 4 jobs running, 146 queued, 81 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 2 of 150 demands not measured yet; some of its jobs have run past their estimates)
+[7:12] r7792: 222 of 42612 items have an outcome; 4 jobs running, 143 queued, 89 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 2 of 146 demands not measured yet; some of its jobs have run past their estimates)
+[8:06] r7792: 229 of 42612 items have an outcome; 4 jobs running, 136 queued, 98 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 2 of 140 demands not measured yet; some of its jobs have run past their estimates)
+[9:02] r7792: 234 of 42612 items have an outcome; 4 jobs running, 131 queued, 106 provisional item reports in running jobs; about 6 h 30 min more (measured, and configured for 2 of 135 demands not measured yet; some of its jobs have run past their estimates)
+[10:12] r7792: 242 of 42612 items have an outcome; 4 jobs running, 123 queued, 117 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 126 demands not measured yet; some of its jobs have run past their estimates)
+[11:09] r7792: 243 of 42612 items have an outcome; 3 jobs running, 123 queued, 137 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 126 demands not measured yet; some of its jobs have run past their estimates)
+[12:07] r7792: 359 of 42612 items have an outcome; 3 jobs running, 122 queued, 131 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 125 demands not measured yet; some of its jobs have run past their estimates)
+[13:04] r7792: 506 of 42612 items have an outcome; 4 jobs running, 119 queued, 0 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 123 demands not measured yet)
+[14:06] r7792: 509 of 42612 items have an outcome; 2 jobs running, 118 queued, 78 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 120 demands not measured yet)
+[15:03] r7792: 510 of 42612 items have an outcome; 2 jobs running, 117 queued, 156 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 119 demands not measured yet)
+[16:10] r7792: 680 of 42612 items have an outcome; 3 jobs running, 114 queued, 26 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 117 demands not measured yet)
+[17:07] r7792: 681 of 42612 items have an outcome; 4 jobs running, 112 queued, 88 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 116 demands not measured yet; some of its jobs have run past their estimates)
+[18:01] r7792: 683 of 42612 items have an outcome; 3 jobs running, 111 queued, 191 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 114 demands not measured yet; some of its jobs have run past their estimates)
+[19:06] r7792: 1150 of 42612 items have an outcome; 1 job running, 109 queued, 0 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 110 demands not measured yet)
+[20:01] r7792: 1150 of 42612 items have an outcome; 1 job running, 109 queued, 0 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 110 demands not measured yet)
+[21:07] r7792: 1151 of 42612 items have an outcome; 0 jobs running, 109 queued, 0 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 109 demands not measured yet)
+[22:06] r7792: 1151 of 42612 items have an outcome; 2 jobs running, 107 queued, 0 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 109 demands not measured yet)
+[23:01] r7792: 1152 of 42612 items have an outcome; 3 jobs running, 105 queued, 0 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 108 demands not measured yet)
+[24:06] r7792: 1153 of 42612 items have an outcome; 3 jobs running, 104 queued, 7 provisional item reports in running jobs; about 6 h 15 min more (measured, and configured for 2 of 107 demands not measured yet)
+[25:02] r7792: 1157 of 42612 items have an outcome; 4 jobs running, 99 queued, 14 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[26:06] r7792: 1160 of 42612 items have an outcome; 4 jobs running, 96 queued, 21 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[27:06] r7792: 1164 of 42612 items have an outcome; 5 jobs running, 91 queued, 82 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[28:01] r7792: 1186 of 42612 items have an outcome; 5 jobs running, 84 queued, 94 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[29:02] r7792: 1192 of 42612 items have an outcome; 5 jobs running, 78 queued, 103 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[30:02] r7792: 1199 of 42612 items have an outcome; 4 jobs running, 72 queued, 122 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[31:06] r7792: 1200 of 42612 items have an outcome; 3 jobs running, 72 queued, 144 provisional item reports in running jobs; about 6 h 15 min more (measured times; some of its jobs have run past their estimates)
+[32:06] r7792: 1200 of 42612 items have an outcome; 3 jobs running, 72 queued, 179 provisional item reports in running jobs; about 6 h 15 min more (measured times; some of its jobs have run past their estimates)
+[33:01] r7792: 1346 of 42612 items have an outcome; 2 jobs running, 72 queued, 94 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[34:05] r7792: 1346 of 42612 items have an outcome; 2 jobs running, 72 queued, 94 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[35:04] r7792: 1347 of 42612 items have an outcome; 4 jobs running, 69 queued, 94 provisional item reports in running jobs; about 6 h 15 min more (measured times)
+[36:05] r7792: 1351 of 42612 items have an outcome; 6 jobs running, 63 queued, 94 provisional item reports in running jobs; about 6 h more (measured times)
+[37:09] r7792: 1358 of 42612 items have an outcome; 7 jobs running, 55 queued, 94 provisional item reports in running jobs; about 6 h more (measured times; some of its jobs have run past their estimates)
+[38:05] r7792: 1458 of 42612 items have an outcome; 8 jobs running, 2 queued, 58 provisional item reports in running jobs; about 6 h more (measured times)
+[39:03] r7792: 1464 of 42612 items have an outcome; 2 jobs running, 2 queued, 58 provisional item reports in running jobs; about 6 h more (measured times)
+[40:04] r7792: 1580 of 42612 items have an outcome; 1 job running, 2 queued, 1 provisional item report in running jobs; about 6 h more (measured times)
+[41:05] r7792: 1580 of 42612 items have an outcome; 1 job running, 2 queued, 1 provisional item report in running jobs; about 6 h more (measured times)
+[42:06] r7792: 1580 of 42612 items have an outcome; 1 job running, 2 queued, 2 provisional item reports in running jobs; about 6 h more (measured times)
+[43:07] r7792: 1580 of 42612 items have an outcome; 1 job running, 2 queued, 3 provisional item reports in running jobs; about 6 h more (measured times)
+[44:04] r7792: 1580 of 42612 items have an outcome; 1 job running, 2 queued, 4 provisional item reports in running jobs; about 6 h more (measured times)
+[45:08] r7792: 1580 of 42612 items have an outcome; 1 job running, 2 queued, 6 provisional item reports in running jobs; about 6 h more (measured times)
+[46:07] r7792: 1580 of 42612 items have an outcome; 1 job running, 2 queued, 9 provisional item reports in running jobs; about 6 h more (measured times)
+[47:05] r7792: 1596 of 42612 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 6 h more (measured times)
+[48:04] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 6 h more (measured times)
+[49:05] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 3012 provisional item reports in running jobs; about 6 h more (measured times)
+[50:03] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 9357 provisional item reports in running jobs; about 6 h more (measured times)
+[51:08] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 13543 provisional item reports in running jobs; about 6 h more (measured times)
+[52:06] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 18320 provisional item reports in running jobs; about 6 h more (measured times)
+[53:05] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19044 provisional item reports in running jobs; about 6 h more (measured times)
+[54:09] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19050 provisional item reports in running jobs; about 6 h more (measured times)
+[55:09] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19050 provisional item reports in running jobs; about 6 h more (measured times)
+[56:09] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19069 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[57:07] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19069 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[58:08] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19069 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[59:06] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19149 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[60:07] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19149 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[61:08] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19149 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[62:08] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19149 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[63:09] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19189 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[64:04] r7792: 1596 of 42612 items have an outcome; 1 job running, 1 queued, 19190 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[65:08] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 20039 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[66:07] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 29417 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[67:04] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 37497 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[68:08] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38343 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[69:10] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38374 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[70:09] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38498 provisional item reports in running jobs; about 5 h 45 min more (measured times)
+[71:11] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38538 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[72:10] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38675 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[73:13] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38698 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[74:08] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38778 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[75:06] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38778 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[76:09] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38938 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[77:07] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 38938 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[78:10] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39180 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[79:10] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39283 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[80:06] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39369 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[81:05] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39413 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[82:08] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39419 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[83:04] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39560 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[84:04] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39611 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[85:04] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39654 provisional item reports in running jobs; about 5 h 30 min more (measured times)
+[86:06] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39822 provisional item reports in running jobs; about 5 h 15 min more (measured times)
+[87:04] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39873 provisional item reports in running jobs; about 5 h 15 min more (measured times)
+[88:06] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 39887 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[89:09] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40015 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[90:08] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40113 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[91:07] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40161 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[92:06] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40206 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[93:07] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40305 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[94:05] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40315 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[95:08] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40338 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[96:11] r7792: 1596 of 42612 items have an outcome; 2 jobs running, 0 queued, 40363 provisional item reports in running jobs; about 5 h 15 min more (measured times; some of its jobs have run past their estimates)
+[97:07] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19918 provisional item reports in running jobs; about 5 h 15 min more (measured times)
+[98:06] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19980 provisional item reports in running jobs; about 5 h 15 min more (measured times)
+[99:06] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19982 provisional item reports in running jobs; about 5 h 15 min more (measured times)
+[100:06] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19982 provisional item reports in running jobs; about 5 h 15 min more (measured times)
+[101:06] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19982 provisional item reports in running jobs; about 5 h more (measured times)
+[102:10] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19982 provisional item reports in running jobs; about 5 h more (measured times)
+[103:12] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19982 provisional item reports in running jobs; about 5 h more (measured times)
+[104:13] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19982 provisional item reports in running jobs; about 5 h more (measured times)
+[105:11] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 19982 provisional item reports in running jobs; about 5 h more (measured times)
+[106:08] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20062 provisional item reports in running jobs; about 5 h more (measured times)
+[107:08] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20102 provisional item reports in running jobs; about 5 h more (measured times)
+[108:11] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20142 provisional item reports in running jobs; about 5 h more (measured times)
+[109:06] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20142 provisional item reports in running jobs; about 5 h more (measured times)
+[110:11] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20142 provisional item reports in running jobs; about 5 h more (measured times)
+[111:12] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20142 provisional item reports in running jobs; about 5 h more (measured times)
+[112:11] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20142 provisional item reports in running jobs; about 5 h more (measured times)
+[113:09] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20182 provisional item reports in running jobs; about 5 h more (measured times)
+[114:14] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20182 provisional item reports in running jobs; about 5 h more (measured times)
+[115:09] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20267 provisional item reports in running jobs; about 5 h more (measured times)
+[116:15] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20279 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[117:06] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20287 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[118:14] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20302 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[119:07] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20302 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[120:11] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20302 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[121:14] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20302 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[122:07] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20302 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[123:08] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20342 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[124:13] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20342 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[125:07] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20422 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[126:12] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20441 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[127:13] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20443 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[128:09] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20446 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[129:07] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20450 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[130:10] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20458 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[131:10] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20468 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[132:09] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20480 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+[133:10] r7792: 22104 of 42612 items have an outcome; 1 job running, 0 queued, 20490 provisional item reports in running jobs; about 4 h 45 min more (measured times)
+PASS  test ctk/common-lisp-world (r7792) on tree d71162bf0c94fcf8 after 134:01: 42612 items, 42612 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 71d0c73e4758; this checkout is tree bb835d8397719a6f)
+pass  test/packages/run @x64               uu        checks-off 20, checks-on 20
+pass  test/packages/run @arm64             bling     checks-off 20, checks-on 20
+pass  test/apps/common-lisp @x64           uu        checks-off 679, checks-on 679
+pass  test/apps/common-lisp @arm64         bling     checks-off 679, checks-on 679
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  front/js @x64                        uu        ign 58, native 58
+pass  front/js @arm64                      bling     ign 58, native 58
+pass  test262/js @x64                      uu        ign 16289 (1940 known failures), native 1273 (1006 known failures)
+pass  test262/js @arm64                    bling     ign 16289 (1940 known failures), native 1273 (1006 known failures)
+pass  cl/inventory @x64                    uu        ok 1
+pass  cl/vm-oracle @x64                    uu        ok 1
+pass  cl/recovery @x64                     uu        ok 1
+pass  cl/ansi-recovery @x64                uu        ok 1
+pass  cl/expansion @x64                    uu        ok 1
+pass  cl/pattern-oracle @x64               uu        ok 1
+pass  cl/places-oracle @x64                uu        ok 1
+pass  cl/owners @x64                       uu        ok 1
+pass  cl/stages @x64                       uu        ok 1
+pass  cl/stages @arm64                     bling     ok 1
+pass  cl/numeric-boundary @x64             uu        ok 1
+pass  cl/quotients @x64                    uu        ok 1
+pass  cl/numbers @x64                      uu        ok 1
+pass  cl/real @x64                         uu        ok 1
+pass  cl/complex @x64                      uu        ok 1
+pass  cl/array-reference @x64              uu        ok 1
+pass  cl/array-integration @x64            uu        ok 1
+pass  cl/array-integration @arm64          bling     ok 1
+pass  cl/array-storage @x64                uu        ok 1
+pass  cl/sequences @x64                    uu        ok 1
+pass  cl/ansi-sequences @x64               uu        ok 1
+pass  cl/ansi-identity @x64                uu        ok 1
+pass  cl/identity-catalog @x64             uu        ok 1
+pass  cl/identity @x64                     uu        ok 1
+pass  cl/packages @x64                     uu        ok 1
+pass  cl/hash-tables @x64                  uu        ok 1
+pass  cl/types @x64                        uu        ok 1
+pass  cl/identity-integration @x64         uu        ok 1
+pass  cl/identity-integration @arm64       bling     ok 1
+pass  cl/ansi-io @x64                      uu        ok 1
+pass  cl/io-catalog @x64                   uu        ok 1
+pass  cl/file-cursor @x64                  uu        ok 1
+pass  cl/file-cursor @arm64                bling     ok 1
+pass  cl/streams @x64                      uu        ok 1
+pass  cl/streams @arm64                    bling     ok 1
+pass  cl/stream-corpus @x64                uu        ok 1
+pass  cl/stream-corpus @arm64              bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/files @x64                        uu        ok 1
+pass  cl/reader @x64                       uu        ok 1
+pass  cl/stream-reference @x64             uu        ok 1
+pass  cl/library-roles @x64                uu        ok 1
+pass  cl/module-probe @x64                 uu        ok 1
+pass  cl/load-time @x64                    uu        ok 1
+pass  cl/library @x64                      uu        ok 1
+pass  cl/library @arm64                    bling     ok 1
+pass  cl/startup @x64                      uu        ok 1
+pass  cl/startup @arm64                    bling     ok 1
+pass  cl/compiler-calls @x64               uu        ok 1
+pass  cl/compiler-calls @arm64             bling     ok 1
+pass  cl/loop @x64                         uu        ok 1
+pass  cl/struct @x64                       uu        ok 1
+pass  cl/struct-generated @x64             uu        ok 1
+pass  cl/list-library-probe @x64           uu        ok 1
+pass  cl/list-library @x64                 uu        ok 1
+pass  cl/standard-catalog @x64             uu        ok 1
+pass  cl/ansi-standard @x64                uu        ok 1
+pass  cl/ansi-iteration @x64               uu        ok 1
+pass  cl/ansi-cons @x64                    uu        ok 1
+pass  cl/ansi-more @x64                    uu        ok 1
+pass  cl/ansi-control @x64                 uu        ok 1
+pass  cl/ansi-io-loop @x64                 uu        ok 1
+pass  cl/class-probe @x64                  uu        ok 1
+pass  cl/object-types @x64                 uu        ok 1
+pass  cl/object-types @arm64               bling     ok 1
+pass  cl/redirect @x64                     uu        ok 1
+pass  cl/redirect @arm64                   bling     ok 1
+pass  cl/object-random @x64                uu        ok 1
+pass  cl/object-random @arm64              bling     ok 1
+pass  cl/object-protocol @x64              uu        ok 1
+pass  cl/object-protocol @arm64            bling     ok 1
+pass  cl/object-load @x64                  uu        ok 1
+pass  cl/object-load @arm64                bling     ok 1
+pass  cl/object-cache @x64                 uu        ok 1
+pass  cl/object-cache @arm64               bling     ok 1
+pass  cl/object-workloads @x64             uu        ok 1
+pass  cl/object-workloads @arm64           bling     ok 1
+pass  cl/object-print @x64                 uu        ok 1
+pass  cl/classes-reference @x64            uu        ok 1
+pass  cl/classes @x64                      uu        ok 1
+pass  cl/class-transitions @x64            uu        ok 1
+pass  cl/method-long @x64                  uu        ok 1
+pass  cl/methods @x64                      uu        ok 1
+pass  cl/object-catalog @x64               uu        ok 1
+pass  cl/object-reference @x64             uu        ok 1
+pass  cl/object-fixtures @x64              uu        ok 1
+pass  cl/ansi-objects @x64                 uu        ok 1
+pass  cl/ansi-structure-universe @x64      uu        ok 1
+pass  cl/ansi-class-clients @x64           uu        ok 1
+pass  cl/ansi-documentation @x64           uu        ok 1
+pass  cl/sbcl-counters @x64                uu        ok 1
+pass  cl/sbcl-programs @x64                uu        ok 1
+pass  cl/grid @x64                         uu        ok 1
+pass  cl/ret4-graphs @x64                  uu        ok 1
+pass  cl/ret4-graphs @arm64                bling     ok 1
+pass  cl/ret4-heap-controls @x64           uu        checks-off 22, checks-on 22
+pass  cl/ret4-heap-controls @arm64         bling     checks-off 22, checks-on 22
+pass  cl/ret4-slots @x64                   uu        ok 1
+pass  cl/ret4-slots @arm64                 bling     ok 1
+pass  cl/edit-selections @x64              uu        ok 1
+pass  cl/edit-selections @arm64            bling     ok 1
+pass  cl/dispatch-reentry @x64             uu        ok 1
+pass  cl/reentrant-slots @x64              uu        ok 1
+pass  cl/ret4-classes @x64                 uu        ok 1
+pass  cl/ret4-classes @arm64               bling     ok 1
+pass  cl/window-probe @x64                 uu        ok 1
+pass  cl/window-probe @arm64               bling     ok 1
+pass  cl/counter-vm @x64                   uu        ok 1
+pass  cl/counter-vm @arm64                 bling     ok 1
+pass  cl/counter-sbcl @x64                 uu        ok 1
+pass  cl/transport-probe @x64              uu        ok 1
+pass  cl/transport-probe @arm64            bling     ok 1
+pass  cl/native-application @x64           uu        checks-off 43, checks-on 43
+pass  cl/native-application @arm64         bling     checks-off 43, checks-on 43
+pass  cl/window-image-probe @x64           uu        ok 1
+pass  cl/window-image-probe @arm64         bling     ok 1
+pass  cl/window-views @x64                 uu        ok 1
+pass  cl/window-views @arm64               bling     ok 1
+pass  cl/window-descriptor @x64            uu        ok 1
+pass  cl/window-descriptor @arm64          bling     ok 1
+pass  cl/flow-probe @x64                   uu        ok 1
+pass  cl/flow-probe @arm64                 bling     ok 1
+pass  cl/flow-observe @x64                 uu        ok 1
+pass  cl/flow-observe @arm64               bling     ok 1
+pass  cl/mid-dispatch @x64                 uu        ok 1
+pass  cl/mid-dispatch @arm64               bling     ok 1
+pass  cl/mid-packets @x64                  uu        ok 1
+pass  cl/mid-packets @arm64                bling     ok 1
+pass  cl/native-policies @x64              uu        ok 1
+pass  cl/native-policies @arm64            bling     ok 1
+pass  cl/native-sbcl @x64                  uu        ok 1
+pass  cl/native-paired @x64                uu        ok 1
+pass  test/apps/scheme @x64                uu        checks-on 103, checks-off 103
+pass  test/apps/scheme @arm64              bling     checks-on 103, checks-off 103
+removed .gate.d/86-native-evidence.local.ts

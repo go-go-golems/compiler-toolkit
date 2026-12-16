@@ -1,0 +1,24 @@
+#gate node_modules ready
+cl-asdf 1365913a58a9325a7ea24c481173926692d4765a7cc186ebd5f40fd1bc135936 45
+cl-alexandria 757434015723804fb27e0d4aa739fa93553209d947e3aba5637018129f636be8 11
+cl-ppcre b036c22088312baf54768a4945b213d51bea7fba18da6041a9ff3037f05b0851 25
+flexi-streams 21be7e964914b461290980854d87644ff98960008ad82dc4d178f4ee001b7e81 28
+trivial-gray-streams 908b61eb804db1deb732a1b27d8cb145d34a701989406918012d7ed65152e546 9
+cl-rt aaaa6c1d2104f4796b028652d2d629b329a75e8e82e6b10bd8b651999261a425 6
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/system-pins: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/01-probe.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f0f1b3-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:29:11.754Z
+#gate enforced: 471 of the tree's 8764 files (its declared inputs), traced
+cl-asdf [ 'asdf.asd' ]
+cl-alexandria [ 'LICENCE', 'alexandria.asd' ]
+cl-ppcre [ 'LICENSE', 'cl-ppcre-unicode.asd', 'cl-ppcre.asd' ]
+flexi-streams [ 'flexi-streams-test.asd', 'flexi-streams.asd' ]
+trivial-gray-streams [
+  'COPYING',
+  'trivial-gray-streams-test.asd',
+  'trivial-gray-streams.asd'
+]
+cl-rt [ 'rt.asd' ]
+evaluated cl-asdf/uiop/package.lisp
+evaluated cl-alexandria/alexandria-1/package.lisp
+evaluated cl-ppcre/packages.lisp

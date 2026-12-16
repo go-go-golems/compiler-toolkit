@@ -1,0 +1,34 @@
+.gate.d/70-pressure.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts
+.gate.d/72-focused.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts
+.gate.d/76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-pressure.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts, 72-focused.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/72-focused.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (3 .local: this worktree's own)
+test ctk-cl/019-storage for ctk-cl-019-storage on tree b7af274b31b5bb2c (HEAD 01ccbcf + changes): 20 demands, 20 items before listing
+  required    cl/storage-probe                    x64
+  required    cl/storage-probe                    arm64
+  required    cl/storage-demand                   x64
+  required    cl/storage-demand                   arm64
+  required    cl/storage-full                     x64
+  required    cl/storage-full                     arm64
+  required    cl/storage-exits                    x64
+  required    cl/storage-exits                    arm64
+  required    cl/storage-literal                  x64
+  required    cl/storage-literal                  arm64
+  required    cl/storage-historical               x64
+  required    cl/storage-historical               arm64
+  required    cl/storage-heap                     x64
+  required    cl/storage-heap                     arm64
+  required    cl/storage-session                  x64
+  required    cl/storage-session                  arm64
+  required    cl/storage-check-a-host             x64
+  required    cl/storage-check-b-host             x64
+  required    cl/storage-check-c-host             x64
+  required    cl/storage-check-d-host             x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree b7af274b31b5bb2c in 1.8 s
+uu: copied tree b7af274b31b5bb2c in 7.1 s
+submitted r9855: test ctk-cl/019-storage: 20 items, expected about 1 min (measured, and configured for 4 of 20 demands not measured yet)
+r9855
+npm run gate -- wait r9855   (explain ID: why one waits)
+removed .gate.d/70-pressure.local.ts, .gate.d/72-focused.local.ts, .gate.d/76-host.local.ts

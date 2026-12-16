@@ -1,0 +1,26 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+sha256 ok: sqlite-amalgamation-3540100.zip
+sha256 ok: sqlite-src-3540100.zip
+extracted already: /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1
+#gate cl/restored-query: bash -ec "$@" && TK_CHECKS=1 "$@" query node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/48-query.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1/0/sqlite-amalgamation-3540100
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c7109a-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:51:35.638Z
+#gate enforced: 538 of the tree's 9048 files (its declared inputs), traced
+report {"generation":1,"got":["1","((\"x\" 7 41) (\"y\" 11 42))"],"invocations":0}
+ASDF bootstrap unavailable, saved bytes 4531813
+report {"generation":2,"got":["2","((\"x\" 7 43) (\"y\" 11 44))"],"invocations":0}
+report {"generation":3,"got":["3","((\"x\" 7 45) (\"y\" 11 46))"],"invocations":0}
+integration x64 vm []
+report {"generation":2,"got":["2","((\"x\" 7 43) (\"y\" 11 44))"],"invocations":50}
+report {"generation":3,"got":["3","((\"x\" 7 45) (\"y\" 11 46))"],"invocations":100}
+report {"generation":4,"got":["4","((\"x\" 7 42) (\"y\" 11 44))"],"invocations":172}
+integration x64 selected ["ops","reader","report"]
+report {"generation":1,"got":["1","((\"x\" 7 41) (\"y\" 11 42))"],"invocations":0}
+ASDF bootstrap unavailable, saved bytes 4531837
+report {"generation":2,"got":["2","((\"x\" 7 43) (\"y\" 11 44))"],"invocations":0}
+report {"generation":3,"got":["3","((\"x\" 7 45) (\"y\" 11 46))"],"invocations":0}
+integration x64 vm []
+report {"generation":2,"got":["2","((\"x\" 7 43) (\"y\" 11 44))"],"invocations":50}
+report {"generation":3,"got":["3","((\"x\" 7 45) (\"y\" 11 46))"],"invocations":100}
+report {"generation":4,"got":["4","((\"x\" 7 42) (\"y\" 11 44))"],"invocations":172}
+integration x64 selected ["ops","reader","report"]

@@ -1,6 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
+import { upperText } from './world/characters.ts';
 import { allocate } from './cons.ts';
 import { Atoms, PAGE } from './atoms.ts';
 import { resolve } from './resolve.ts';
@@ -129,7 +130,7 @@ export function compiler(text: string, { file = '<input>', entry = 'main' }: Com
     .node('source', () => text)
     .node('file', () => file)
     .node('entry', () => entry)
-    .node('resolved', ['source', 'file', 'entry'], (s, f, name) => resolve(s, f, name.toUpperCase()))
+    .node('resolved', ['source', 'file', 'entry'], (s, f, name) => resolve(s, f, upperText(name)))
     .node('layout', ['resolved'], planLayout)
     .node('raw', ['resolved', 'layout'], emit)
     .node('mid', ['resolved', 'raw'], observe);
@@ -162,3 +163,40 @@ function observe({ atoms }: Resolved, { program, decode }: Compilation) {
     },
   };
 }
+
+export { World, LispPackage, LispSymbol, Cell } from './world/world.ts';
+export { Heap } from './world/heap.ts';
+export type { Word, HeapOptions, HeapStats } from './world/heap.ts';
+export type { WordKind, FloatFormat } from './world/heap.ts';
+export { Reader, reader } from './world/reader.ts';
+export type { Occurrence } from './world/reader.ts';
+export { Printer, printer } from './world/printer.ts';
+export { Readtable } from './world/readtable.ts';
+export type { CaseMode, ReadMacro } from './world/readtable.ts';
+export { compileForm, compiler as formCompiler } from './world/resolve.ts';
+export { verifyCore } from './world/analyze.ts';
+export type { CoreProgram, Binding, Context, Expr, Init, Lambda, Optional, Params } from './world/core.ts';
+export { bytecodeCompiler, compileBytecode, verifyBytecode } from './world/bytecode.ts';
+export type { Bytecode, Code, Instruction } from './world/bytecode.ts';
+export type { Debugger, DebugFrame, DebugRestart, DebugStop } from './world/debugger.ts';
+export type { Prompt } from './world/conditions.ts';
+export type { Sink, Source as InputSource, ByteFile } from './world/streams.ts';
+export { memoryFiles, type FileRequest, type FileSystem } from './world/files.ts';
+export { formatCompiler, type FormatPlan } from './world/format-plan.ts';
+export type { DispatchControl } from './world/generic-cache.ts';
+export type { Image } from './world/image.ts';
+export { Session, restore, type CompileEvent } from './world/session.ts';
+export type { ExpansionEvent } from './world/expand.ts';
+export type { Clock } from './world/calendar.ts';
+export type { HostCall, HostFunction } from './world/host-call.ts';
+export type { Arity } from './world/primitives.ts';
+export type { HostField, ModulePaths, Platform } from './world/platform.ts';
+export { CompiledFile } from './world/unit.ts';
+export type { ArtifactLimits } from './world/artifact.ts';
+export { Repl } from './world/repl.ts';
+export { EntryPlan, onEntry } from './world/backend.ts';
+export type { Activation, Backend, Deployment, EntrySelector, Executable, FormGraph, FormStages, Original, ProgramEntry, RegionEvent, Request } from './world/backend.ts';
+export { Native, native } from './world/native.ts';
+export type { NativeLink } from './world/native.ts';
+export type { FrameLayout, FunctionSites, LoopSummary, NativeFlow, NativeFunction, NativePoint, NativeSites, Specialization, Specialize } from './world/native-abi.ts';
+export type { Kernel } from './world/kernel.ts';

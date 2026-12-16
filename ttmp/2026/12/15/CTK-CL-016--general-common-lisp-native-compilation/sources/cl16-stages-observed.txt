@@ -1,0 +1,26 @@
+.gate.d/63-workloads.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/63-workloads.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 63-workloads.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/63-workloads.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/common-lisp-world for compiler-toolkit on tree 215b24dcf4309310 (HEAD b666679 + changes): 6 demands, 6 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    typecheck/packages/run              x64
+  required    typecheck/apps/common-lisp          x64
+  required    cl/native-policies                  x64
+  required    cl/native-policies                  arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 215b24dcf4309310 in 2.5 s
+uu: copied tree 215b24dcf4309310 in 6.4 s
+submitted r7722: test ctk/common-lisp-world: 20 items, expected under a minute (measured times)
+  listed 1 of 1 suites' items on uu in 0.3 s
+PASS  test ctk/common-lisp-world (r7722) on tree 215b24dcf4309310 after 0:12: 20 items, 20 run, 0 shared, 0 already proven
+  narrowed to --suites cl/native-policies,typecheck/apps/common-lisp,typecheck/packages/run,test/packages/run: part of test's plan
+  (judged by the expectations it was submitted with, config dc602dc5ebf2; this checkout is tree 37e44cbf95482ad7)
+pass  test/packages/run @x64               uu        checks-off 20, checks-on 20
+pass  test/packages/run @arm64             bling     checks-off 20, checks-on 20
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/native-policies @x64              uu        ok 1
+pass  cl/native-policies @arm64            bling     ok 1
+removed .gate.d/63-workloads.local.ts

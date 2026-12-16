@@ -1,0 +1,20 @@
+#gate node_modules ready
+#gate cl/rt-boundaries: sbcl --noinform --no-sysinit --no-userinit --disable-debugger --script ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/05-membership.lisp
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/3598a1-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:34:57.783Z
+#gate enforced: 3 of the tree's 9275 files (its declared inputs), traced
+IMPLEMENTATION SBCL 2.2.9.debian
+LOOP (6 5 -1 0)
+REJECTED (OR PROGRAM-ERROR TYPE-ERROR) SIMPLE-TYPE-ERROR
+REJECTED (AND SIMPLE-ERROR TYPE-ERROR) SIMPLE-TYPE-ERROR
+REJECTED (AND TYPE-ERROR SIMPLE-CONDITION) SIMPLE-TYPE-ERROR
+REJECTED (AND SIMPLE-CONDITION TYPE-ERROR) SIMPLE-TYPE-ERROR
+RANK-LIMIT 129
+RANK 128
+SUPPRESS "#garbage" NIL 8
+SUPPRESS "#g" END-OF-FILE
+SUPPRESS "#3gabsent:thing" NIL 15
+SUPPRESS "#gthing| and more|" NIL 18
+SUPPRESS "#<" SB-INT:SIMPLE-READER-ERROR
+SUPPRESS "#)" SB-INT:SIMPLE-READER-ERROR
+SUPPRESS "# " SB-INT:SIMPLE-READER-ERROR
+LABELS T T NIL

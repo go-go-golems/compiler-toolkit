@@ -1,0 +1,12 @@
+CHAPTER symbols 1145 original 1145 previously matched 40
+CHAPTER packages 500 original 338 previously matched 4
+CHAPTER hash-tables 158 original 158 previously matched 0
+CHAPTER types-and-classes 626 original 552 previously matched 7
+UNAVAILABLE	MAKE-SYMBOL.11	reference-error TYPE-ERROR The value #<(SIMPLE-ARRAY NIL (0)) {1005145C4F}> is not of type STRING when binding STRING
+UNAVAILABLE	SXHASH.8	reference-error SIMPLE-ERROR SBCL mismatch SXHASH.8
+UNAVAILABLE	INTERN.3	reference-error SIMPLE-TYPE-ERROR Value of (MAKE-ARRAY 0 :ELEMENT-TYPE NIL) in (INTERN (MAKE-ARRAY 0 :ELEMENT-TYPE NIL) CL-USER-PACKAGE) is #<(SIMPLE-ARRAY NIL (0)) {10051CE63F}>, not a STRING.
+UNAVAILABLE	SUBTYPEP.MEMBER.17	reference-error SIMPLE-ERROR SBCL mismatch SUBTYPEP.MEMBER.17
+UNAVAILABLE	SUBTYPEP.MEMBER.18	reference-error SIMPLE-ERROR SBCL mismatch SUBTYPEP.MEMBER.18
+UNAVAILABLE	SUBTYPEP.EQL.1	reference-error SIMPLE-ERROR SBCL mismatch SUBTYPEP.EQL.1
+UNAVAILABLE	SUBTYPEP.EQL.2	reference-error SIMPLE-ERROR SBCL mismatch SUBTYPEP.EQL.2
+REFERENCE 1963 prior 51

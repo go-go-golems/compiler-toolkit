@@ -1,0 +1,21 @@
+#gate node_modules ready
+#gate cl/ansi-control: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/40-ansi-standard.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output ansi-control
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/50ed6c-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:23:13.090Z
+#gate enforced: 441 of the tree's 8191 files (its declared inputs), traced
+UNAVAILABLE	SHIFTF.7	reference-error (A,NIL) 3 1 SIMPLE-ERROR SBCL mismatch SHIFTF.7
+RESULT	SHIFTF.7	data-and-control-flow	upstream-only	-	disagreement	-	["(A,NIL)","3","1"]	["(A,(B,NIL))","3","1"]
+RESULT	FBOUNDP.ERROR.2	data-and-control-flow	new	evaluation,printable-p,signals-type-error	execution	<eval>:0: expected a function name	["T"]	null
+RESULT	FBOUNDP.ERROR.3	data-and-control-flow	new	evaluation,printable-p,signals-type-error	execution	<eval>:0: expected a function name	["T"]	null
+RESULT	FBOUNDP.ERROR.4	data-and-control-flow	new	evaluation,printable-p,signals-type-error	disagreement	-	["T"]	["(:DATUM-MISMATCH,((SETF,(FOO,BAR)),(BAR,NIL)))"]
+RESULT	FBOUNDP.ERROR.5	data-and-control-flow	new	evaluation,printable-p,signals-type-error	execution	<eval>:0: expected a function name	["T"]	null
+RESULT	FBOUNDP.ERROR.8	data-and-control-flow	new	evaluation,printable-p,signals-error	execution	data-and-control-flow/fboundp.lsp#FBOUNDP.ERROR.8:2: <eval>:0: expected a function name	["T"]	null
+RESULT	FBOUNDP.ERROR.9	data-and-control-flow	new	evaluation,printable-p,signals-type-error	disagreement	-	["T"]	["(:DATUM-MISMATCH,((SETF,FOO),(FOO,NIL)))"]
+RESULT	FDEFINITION.ERROR.6	data-and-control-flow	new	evaluation,printable-p,signals-error	execution	data-and-control-flow/fdefinition.lsp#FDEFINITION.ERROR.6:2: <eval>:0: expected a function name	["T"]	null
+RESULT	FDEFINITION.2	data-and-control-flow	new	-	missing-binding	data-and-control-flow/fdefinition.lsp#FDEFINITION.2:13: unbound function COND	[":GOOD"]	null
+RESULT	FDEFINITION.3	data-and-control-flow	new	-	missing-binding	data-and-control-flow/fdefinition.lsp#FDEFINITION.3:13: unbound function SETQ	[":GOOD"]	null
+RESULT	FDEFINITION.ORDER.1	data-and-control-flow	new	-	missing-binding	data-and-control-flow/fdefinition.lsp#FDEFINITION.ORDER.1:19: unbound function SETQ	["1"]	null
+RESULT	FMAKUNBOUND.ERROR.3	data-and-control-flow	new	evaluation,printable-p,signals-type-error	execution	<eval>:0: expected a function name	["T"]	null
+RESULT	FMAKUNBOUND.ERROR.6	data-and-control-flow	new	evaluation,printable-p,signals-error	execution	data-and-control-flow/fmakunbound.lsp#FMAKUNBOUND.ERROR.6:2: <eval>:0: expected a function name	["T"]	null
+RESULT	MULTIPLE-VALUE-SETQ.13	data-and-control-flow	new	-	disagreement	-	[":GOOD"]	["NIL"]
+RESULT	MULTIPLE-VALUE-SETQ.15	data-and-control-flow	new	-	disagreement	-	["A"]	["NIL"]
+RESULT	TYPECASE.18	data-and-control-flow	new	-	execution	default type clause must be last	["(:GOOD,(:GOOD,(:GOOD,(:GOOD,NIL))))"]	null

@@ -1,0 +1,255 @@
+.gate.d/51-graphs.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/51-graphs.ts
+.gate.d/52-slots.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/52-slots.ts
+.gate.d/53-selections.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts
+.gate.d/54-dispatch-holdout.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/54-dispatch-holdout.ts
+.gate.d/55-reentrant-slots.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts
+.gate.d/85-prior.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-graphs.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/51-graphs.ts, 52-slots.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/52-slots.ts, 53-selections.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts, 54-dispatch-holdout.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/54-dispatch-holdout.ts, 55-reentrant-slots.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/55-reentrant-slots.ts, 60-inputs.ts, 73-jvm.ts, 85-prior.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts, 90-events.ts (6 .local: this worktree's own)
+test ctk/common-lisp-world for compiler-toolkit on tree 6292500fc2c2ad29 (HEAD 0a88cf6 + changes): 111 demands, 111 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  required    cl/ret4-graphs                      x64
+  required    cl/ret4-graphs                      arm64
+  required    cl/ret4-heap-controls               x64
+  required    cl/ret4-heap-controls               arm64
+  required    cl/ret4-slots                       x64
+  required    cl/ret4-slots                       arm64
+  required    cl/edit-selections                  x64
+  required    cl/edit-selections                  arm64
+  required    cl/dispatch-reentry                 x64
+  required    cl/reentrant-slots                  x64
+  required    cl/ret4-classes                     x64
+  required    cl/ret4-classes                     arm64
+  required    cl/inventory                        x64
+  required    cl/vm-oracle                        x64
+  required    cl/recovery                         x64
+  required    cl/ansi-recovery                    x64
+  required    cl/expansion                        x64
+  required    cl/pattern-oracle                   x64
+  required    cl/places-oracle                    x64
+  required    cl/owners                           x64
+  required    cl/stages                           x64
+  required    cl/stages                           arm64
+  required    cl/numeric-boundary                 x64
+  required    cl/quotients                        x64
+  required    cl/numbers                          x64
+  required    cl/real                             x64
+  required    cl/complex                          x64
+  required    cl/array-reference                  x64
+  required    cl/array-integration                x64
+  required    cl/array-integration                arm64
+  required    cl/array-storage                    x64
+  required    cl/sequences                        x64
+  required    cl/ansi-sequences                   x64
+  required    cl/ansi-identity                    x64
+  required    cl/identity-catalog                 x64
+  required    cl/identity                         x64
+  required    cl/packages                         x64
+  required    cl/hash-tables                      x64
+  required    cl/types                            x64
+  required    cl/identity-integration             x64
+  required    cl/identity-integration             arm64
+  required    cl/ansi-io                          x64
+  required    cl/io-catalog                       x64
+  required    cl/file-cursor                      x64
+  required    cl/file-cursor                      arm64
+  required    cl/streams                          x64
+  required    cl/streams                          arm64
+  required    cl/stream-corpus                    x64
+  required    cl/stream-corpus                    arm64
+  required    cl/format                           x64
+  required    cl/files                            x64
+  required    cl/reader                           x64
+  required    cl/stream-reference                 x64
+  required    cl/library-roles                    x64
+  required    cl/module-probe                     x64
+  required    cl/load-time                        x64
+  required    cl/library                          x64
+  required    cl/library                          arm64
+  required    cl/startup                          x64
+  required    cl/startup                          arm64
+  required    cl/compiler-calls                   x64
+  required    cl/compiler-calls                   arm64
+  required    cl/loop                             x64
+  required    cl/struct                           x64
+  required    cl/struct-generated                 x64
+  required    cl/list-library-probe               x64
+  required    cl/list-library                     x64
+  required    cl/standard-catalog                 x64
+  required    cl/ansi-standard                    x64
+  required    cl/ansi-iteration                   x64
+  required    cl/ansi-cons                        x64
+  required    cl/ansi-more                        x64
+  required    cl/ansi-control                     x64
+  required    cl/ansi-io-loop                     x64
+  required    cl/class-probe                      x64
+  required    cl/object-types                     x64
+  required    cl/object-types                     arm64
+  required    cl/redirect                         x64
+  required    cl/redirect                         arm64
+  required    cl/object-random                    x64
+  required    cl/object-random                    arm64
+  required    cl/object-protocol                  x64
+  required    cl/object-protocol                  arm64
+  required    cl/object-load                      x64
+  required    cl/object-load                      arm64
+  required    cl/object-cache                     x64
+  required    cl/object-cache                     arm64
+  required    cl/object-workloads                 x64
+  required    cl/object-workloads                 arm64
+  required    cl/object-print                     x64
+  required    cl/classes-reference                x64
+  required    cl/classes                          x64
+  required    cl/class-transitions                x64
+  required    cl/method-long                      x64
+  required    cl/methods                          x64
+  required    cl/object-catalog                   x64
+  required    cl/object-reference                 x64
+  required    cl/object-fixtures                  x64
+  required    cl/ansi-objects                     x64
+  required    cl/ansi-structure-universe          x64
+  required    cl/ansi-class-clients               x64
+  required    cl/ansi-documentation               x64
+  required    cl/sbcl-counters                    x64
+  required    cl/sbcl-programs                    x64
+  required    test/apps/scheme                    x64
+  required    test/apps/scheme                    arm64
+  required    typecheck/apps/scheme               x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 6292500fc2c2ad29 in 2.2 s
+uu: copied tree 6292500fc2c2ad29 in 8.5 s
+submitted r7549: test ctk/common-lisp-world: 407 items, expected about 15 min (measured, and configured for 6 of 111 demands not measured yet)
+  listed 2 of 2 suites' items on uu in 8.8 s
+  cl/inventory, cl/vm-oracle, cl/ansi-recovery, cl/numbers, cl/ansi-sequences, cl/ansi-identity, cl/identity-catalog, cl/ansi-io, cl/io-catalog, cl/struct-generated, cl/standard-catalog, cl/ansi-standard, cl/ansi-iteration, cl/ansi-cons, cl/ansi-more, cl/ansi-control, cl/ansi-io-loop, cl/method-long, cl/object-catalog, cl/object-reference, cl/object-fixtures, cl/ansi-objects, cl/ansi-structure-universe, cl/ansi-class-clients, cl/ansi-documentation: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:06] r7549: 1 of 407 items have an outcome; 14 jobs running, 96 queued, 8 provisional item reports in running jobs; about 10 min more (measured, and configured for 5 of 110 demands not measured yet)
+[2:01] r7549: 8 of 407 items have an outcome; 15 jobs running, 88 queued, 23 provisional item reports in running jobs; about 10 min more (measured, and configured for 3 of 103 demands not measured yet; some of its jobs have run past their estimates)
+[3:09] r7549: 12 of 407 items have an outcome; 17 jobs running, 82 queued, 47 provisional item reports in running jobs; about 10 min more (measured, and configured for 1 of 97 demands not measured yet; some of its jobs have run past their estimates)
+[4:00] r7549: 24 of 407 items have an outcome; 17 jobs running, 70 queued, 74 provisional item reports in running jobs; about 9 min more (measured times; some of its jobs have run past their estimates)
+[5:06] r7549: 173 of 407 items have an outcome; 15 jobs running, 56 queued, 19 provisional item reports in running jobs; about 8 min more (measured times; some of its jobs have run past their estimates)
+[6:03] r7549: 220 of 407 items have an outcome; 10 jobs running, 29 queued, 21 provisional item reports in running jobs; about 7 min more (measured times; some of its jobs have run past their estimates)
+[7:08] r7549: 256 of 407 items have an outcome; 3 jobs running, 0 queued, 32 provisional item reports in running jobs; about 6 min more (measured times; some of its jobs have run past their estimates)
+[8:01] r7549: 256 of 407 items have an outcome; 3 jobs running, 0 queued, 68 provisional item reports in running jobs; about 5 min more (measured times; some of its jobs have run past their estimates)
+[9:02] r7549: 391 of 407 items have an outcome; 1 job running, 0 queued, 14 provisional item reports in running jobs; about 4 min more (measured times)
+[10:00] r7549: 391 of 407 items have an outcome; 1 job running, 0 queued, 15 provisional item reports in running jobs; about 3 min more (measured times)
+PASS  test ctk/common-lisp-world (r7549) on tree 6292500fc2c2ad29 after 10:49: 407 items, 407 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config cabc61e8d4a5; this checkout is tree 14c13b0f7b2257ea)
+pass  test/apps/common-lisp @x64           uu        checks-on 644, checks-off 644
+pass  test/apps/common-lisp @arm64         bling     checks-off 644, checks-on 644
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  cl/ret4-graphs @x64                  uu        ok 1
+pass  cl/ret4-graphs @arm64                bling     ok 1
+pass  cl/ret4-heap-controls @x64           uu        checks-off 22, checks-on 22
+pass  cl/ret4-heap-controls @arm64         bling     checks-off 22, checks-on 22
+pass  cl/ret4-slots @x64                   uu        ok 1
+pass  cl/ret4-slots @arm64                 bling     ok 1
+pass  cl/edit-selections @x64              uu        ok 1
+pass  cl/edit-selections @arm64            bling     ok 1
+pass  cl/dispatch-reentry @x64             uu        ok 1
+pass  cl/reentrant-slots @x64              uu        ok 1
+pass  cl/ret4-classes @x64                 uu        ok 1
+pass  cl/ret4-classes @arm64               bling     ok 1
+pass  cl/inventory @x64                    uu        ok 1
+pass  cl/vm-oracle @x64                    uu        ok 1
+pass  cl/recovery @x64                     uu        ok 1
+pass  cl/ansi-recovery @x64                uu        ok 1
+pass  cl/expansion @x64                    uu        ok 1
+pass  cl/pattern-oracle @x64               uu        ok 1
+pass  cl/places-oracle @x64                uu        ok 1
+pass  cl/owners @x64                       uu        ok 1
+pass  cl/stages @x64                       uu        ok 1
+pass  cl/stages @arm64                     bling     ok 1
+pass  cl/numeric-boundary @x64             uu        ok 1
+pass  cl/quotients @x64                    uu        ok 1
+pass  cl/numbers @x64                      uu        ok 1
+pass  cl/real @x64                         uu        ok 1
+pass  cl/complex @x64                      uu        ok 1
+pass  cl/array-reference @x64              uu        ok 1
+pass  cl/array-integration @x64            uu        ok 1
+pass  cl/array-integration @arm64          bling     ok 1
+pass  cl/array-storage @x64                uu        ok 1
+pass  cl/sequences @x64                    uu        ok 1
+pass  cl/ansi-sequences @x64               uu        ok 1
+pass  cl/ansi-identity @x64                uu        ok 1
+pass  cl/identity-catalog @x64             uu        ok 1
+pass  cl/identity @x64                     uu        ok 1
+pass  cl/packages @x64                     uu        ok 1
+pass  cl/hash-tables @x64                  uu        ok 1
+pass  cl/types @x64                        uu        ok 1
+pass  cl/identity-integration @x64         uu        ok 1
+pass  cl/identity-integration @arm64       bling     ok 1
+pass  cl/ansi-io @x64                      uu        ok 1
+pass  cl/io-catalog @x64                   uu        ok 1
+pass  cl/file-cursor @x64                  uu        ok 1
+pass  cl/file-cursor @arm64                bling     ok 1
+pass  cl/streams @x64                      uu        ok 1
+pass  cl/streams @arm64                    bling     ok 1
+pass  cl/stream-corpus @x64                uu        ok 1
+pass  cl/stream-corpus @arm64              bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/files @x64                        uu        ok 1
+pass  cl/reader @x64                       uu        ok 1
+pass  cl/stream-reference @x64             uu        ok 1
+pass  cl/library-roles @x64                uu        ok 1
+pass  cl/module-probe @x64                 uu        ok 1
+pass  cl/load-time @x64                    uu        ok 1
+pass  cl/library @x64                      uu        ok 1
+pass  cl/library @arm64                    bling     ok 1
+pass  cl/startup @x64                      uu        ok 1
+pass  cl/startup @arm64                    bling     ok 1
+pass  cl/compiler-calls @x64               uu        ok 1
+pass  cl/compiler-calls @arm64             bling     ok 1
+pass  cl/loop @x64                         uu        ok 1
+pass  cl/struct @x64                       uu        ok 1
+pass  cl/struct-generated @x64             uu        ok 1
+pass  cl/list-library-probe @x64           uu        ok 1
+pass  cl/list-library @x64                 uu        ok 1
+pass  cl/standard-catalog @x64             uu        ok 1
+pass  cl/ansi-standard @x64                uu        ok 1
+pass  cl/ansi-iteration @x64               uu        ok 1
+pass  cl/ansi-cons @x64                    uu        ok 1
+pass  cl/ansi-more @x64                    uu        ok 1
+pass  cl/ansi-control @x64                 uu        ok 1
+pass  cl/ansi-io-loop @x64                 uu        ok 1
+pass  cl/class-probe @x64                  uu        ok 1
+pass  cl/object-types @x64                 uu        ok 1
+pass  cl/object-types @arm64               bling     ok 1
+pass  cl/redirect @x64                     uu        ok 1
+pass  cl/redirect @arm64                   bling     ok 1
+pass  cl/object-random @x64                uu        ok 1
+pass  cl/object-random @arm64              bling     ok 1
+pass  cl/object-protocol @x64              uu        ok 1
+pass  cl/object-protocol @arm64            bling     ok 1
+pass  cl/object-load @x64                  uu        ok 1
+pass  cl/object-load @arm64                bling     ok 1
+pass  cl/object-cache @x64                 uu        ok 1
+pass  cl/object-cache @arm64               bling     ok 1
+pass  cl/object-workloads @x64             uu        ok 1
+pass  cl/object-workloads @arm64           bling     ok 1
+pass  cl/object-print @x64                 uu        ok 1
+pass  cl/classes-reference @x64            uu        ok 1
+pass  cl/classes @x64                      uu        ok 1
+pass  cl/class-transitions @x64            uu        ok 1
+pass  cl/method-long @x64                  uu        ok 1
+pass  cl/methods @x64                      uu        ok 1
+pass  cl/object-catalog @x64               uu        ok 1
+pass  cl/object-reference @x64             uu        ok 1
+pass  cl/object-fixtures @x64              uu        ok 1
+pass  cl/ansi-objects @x64                 uu        ok 1
+pass  cl/ansi-structure-universe @x64      uu        ok 1
+pass  cl/ansi-class-clients @x64           uu        ok 1
+pass  cl/ansi-documentation @x64           uu        ok 1
+pass  cl/sbcl-counters @x64                uu        ok 1
+pass  cl/sbcl-programs @x64                uu        ok 1
+pass  test/apps/scheme @x64                uu        checks-on 103, checks-off 103
+pass  test/apps/scheme @arm64              bling     checks-on 103, checks-off 103
+pass  typecheck/apps/scheme @x64           uu        ok 1
+removed .gate.d/51-graphs.local.ts
+removed .gate.d/52-slots.local.ts
+removed .gate.d/53-selections.local.ts
+removed .gate.d/54-dispatch-holdout.local.ts
+removed .gate.d/55-reentrant-slots.local.ts
+removed .gate.d/85-prior.local.ts

@@ -1,0 +1,183 @@
+import { list, nconc, spine, unpack } from './list.ts';
+import { fault, typeFault } from './faults.ts';
+import { NIL } from '../atoms.ts';
+import { selector } from '../lists.ts';
+import { integerValue } from './bounds.ts';
+import { equal, eql } from './equality.ts';
+import { installListSets } from './list-sets.ts';
+import { installIntegers } from './integers.ts';
+import { installArithmetic } from './arithmetic.ts';
+import { spelling } from './package-macros.ts';
+import { installArrays } from './arrays.ts';
+import { installSequences, installSequenceCalls } from './sequences.ts';
+import { installTables } from './hash-tables.ts';
+import { installPackages } from './packages.ts';
+import { installPlaces } from './place-primitives.ts';
+import { installCalls } from './callbacks.ts';
+import type { Machine } from './machine.ts';
+import { installStrings } from './strings.ts';
+import { standardNames } from './names.ts';
+import type { Word } from './heap.ts';
+import type { World } from './world.ts';
+
+type Primitive = (args: Word[]) => Word[];
+export type Arity = number | [min: number, max?: number];
+export function checked(name: string, arity: Arity, body: Primitive): Primitive {
+  const [min, max = Infinity] = typeof arity === 'number' ? [arity, arity] : arity;
+  return args => {
+    if (args.length < min || args.length > max) fault('wrong argument count for ' + name);
+    return body(args);
+  };
+}
+
+export type Registration = {
+  text(x: Word): string;
+  define(name: string, arity: Arity, body: Primitive): void;
+  one(name: string, arity: Arity, body: (args: Word[]) => Word): void;
+  test(name: string, arity: Arity, body: (args: Word[]) => boolean): void;
+};
+/** Both boot primitives and services installed on a live machine use
+ * the same calling convention and predicate result conversion. */
+export function registration(world: World, define: Registration['define']): Registration {
+  function one(name: string, arity: Arity, body: (args: Word[]) => Word) {
+    define(name, arity, args => [body(args)]);
+  }
+  function test(name: string, arity: Arity, body: (args: Word[]) => boolean) {
+    one(name, arity, args => body(args) ? world.t : NIL);
+  }
+  return { define, one, test, text: x => spelling(world, x) };
+}
+
+/** Synchronous bootstrap procedures. The caller roots all arguments until the result packet is published. */
+export function primitives(world: World, machine?: Machine): Map<string, Primitive> {
+  const h = world.heap;
+  const procedures = new Map<string, Primitive>();
+  function pair(w: Word, type = 'CONS'): Word {
+    if (h.kind(w) !== 'pair') typeFault(world, w, type, 'expected a cons');
+    return w;
+  }
+  function define(name: string, arity: Arity, body: Primitive) {
+    if (procedures.has(name)) throw Error('duplicate primitive ' + name);
+    procedures.set(name, checked(name, arity, body));
+  }
+  const api = registration(world, define), { one, test } = api;
+  one('IDENTITY', 1, ([x]) => x);
+  define('VALUES', [0], args => args.slice());
+  define('VALUES-LIST', 1, ([x]) => unpack(world, x));
+  test('EQ', 2, ([a, b]) => a === b);
+  test('EQL', 2, ([a, b]) => eql(h, a, b));
+  for (const op of ['EQUAL', 'EQUALP'] as const)
+    test(op, 2, ([a, b]) => equal(world, op, a, b));
+  test('NOT', 1, ([x]) => x === NIL);
+  test('NULL', 1, ([x]) => x === NIL);
+  test('ATOM', 1, ([x]) => h.kind(x) !== 'pair');
+  test('CONSP', 1, ([x]) => h.kind(x) === 'pair');
+  test('LISTP', 1, ([x]) => x === NIL || h.kind(x) === 'pair');
+  test('ENDP', 1, ([x]) => {
+    if (x !== NIL) pair(x, 'LIST');
+    return x === NIL;
+  });
+  test('SYMBOLP', 1, ([x]) => h.kind(x) === 'symbol');
+  test('KEYWORDP', 1, ([x]) => h.kind(x) === 'symbol' && world.symbol(x).home === world.package('KEYWORD'));
+  test('FUNCTIONP', 1, ([x]) => h.kind(x) === 'closure');
+
+  for (const name of standardNames) {
+    const path = selector(name);
+    if (path === undefined) continue;
+    one(name, 1, ([x]) => {
+      for (const step of path) if (x !== NIL) x = h.get(pair(x, 'LIST'), step === 'A' ? 0 : 1);
+      return x;
+    });
+  }
+  one('CONS', 2, ([a, d]) => h.cons(a, d));
+  one('RPLACA', 2, ([x, value]) => { h.set(pair(x), 0, value); return x; });
+  one('RPLACD', 2, ([x, value]) => { h.set(pair(x), 1, value); return x; });
+  one('LIST', [0], args => list(h, args));
+  one('LIST*', [1], args => list(h, args.slice(0, -1), args[args.length - 1]));
+  one('APPEND', [0], args => {
+    let tail = args.length ? args[args.length - 1] : NIL;
+    for (let i = args.length - 2; i >= 0; i--) tail = list(h, unpack(world, args[i]), tail);
+    return tail;
+  });
+  one('COPY-TREE', 1, ([x]) => {
+    if (h.kind(x) !== 'pair') return x;
+    // Duplicate every occurrence of a cons. The root keeps the growing
+    // tree alive, including a subtree whose children are still pending.
+    return h.scope(keep => {
+      const root = keep(h.cons(NIL, NIL));
+      const pending = [[x, root]];
+      while (pending.length) {
+        const [source, target] = pending.pop()!;
+        for (const i of [0, 1]) {
+          const part = h.get(source, i);
+          if (h.kind(part) === 'pair') {
+            const child = h.cons(NIL, NIL);
+            h.set(target, i, child);
+            pending.push([part, child]);
+          } else h.set(target, i, part);
+        }
+      }
+      return root;
+    });
+  });
+  one('NCONC', [0], args => nconc(h, args));
+  one('COPY-LIST', 1, ([x]) => {
+    const { cells, tail, circular } = spine(h, x);
+    if (circular || (!cells.length && tail !== NIL)) throw Error('expected a finite list');
+    return list(h, cells.map(c => h.get(c, 0)), tail);
+  });
+  one('LIST-LENGTH', 1, ([x]) => {
+    const { cells, tail, circular } = spine(h, x);
+    if (circular) return NIL;
+    if (tail !== NIL) typeFault(world, tail, 'LIST', 'expected a proper list');
+    return h.integer(BigInt(cells.length));
+  });
+  function nonnegative(w: Word): bigint {
+    const n = integerValue(world, w);
+    if (n < 0n) typeFault(world, w, 'UNSIGNED-BYTE', 'expected a nonnegative index');
+    return n;
+  }
+
+  function nthTail(index: Word, value: Word) {
+    let n = nonnegative(index);
+    const seen = new Map<Word, bigint>();
+    while (n && value !== NIL) {
+      // A circular input may be indexed by a bignum. Skip full periods on the first repeat.
+      const prior = seen.get(value);
+      if (prior !== undefined) {
+        n %= prior - n;
+        if (!n) break;
+      }
+      seen.set(value, n);
+      value = h.get(pair(value), 1);
+      n--;
+    }
+    return value;
+  }
+  one('NTHCDR', 2, ([n, xs]) => nthTail(n, xs));
+  one('NTH', 2, ([n, xs]) => {
+    const cell = nthTail(n, xs);
+    return cell === NIL ? NIL : h.get(pair(cell), 0);
+  });
+  one('ACONS', 3, ([key, value, alist]) => h.cons(h.cons(key, value), alist));
+
+  one('VECTOR', [0], args => h.allocate('vector', args));
+
+  installArrays(world, api);
+  installSequences(world, api);
+  installListSets(world, machine, api);
+  installStrings(world, api);
+  installIntegers(world, api);
+  installArithmetic(world, api);
+  one('UPGRADED-COMPLEX-PART-TYPE', [1, 2], ([type, env]) => world.types.complexPart(type, env));
+  installPackages(world, machine, api);
+  if (machine) {
+    world.readtables.install(machine, api);
+    installCalls(world, machine, api);
+    installTables(world, machine, api);
+    installSequenceCalls(world, machine, api);
+    installPlaces(world, machine, api);
+  }
+
+  return procedures;
+}

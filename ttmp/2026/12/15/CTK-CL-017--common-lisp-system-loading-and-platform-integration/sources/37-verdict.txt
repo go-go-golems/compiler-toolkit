@@ -1,0 +1,14 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:01] r8278: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 3 demands not measured yet)
+[2:05] r8278: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 2 of 3 demands not measured yet)
+[3:06] r8278: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 2 of 3 demands not measured yet)
+[4:05] r8278: 2 of 5 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 3 demands not measured yet)
+[5:00] r8278: 2 of 5 items have an outcome; 1 job running, 2 queued, 0 provisional item reports in running jobs; about 1 min more (measured, and configured for 2 of 3 demands not measured yet)
+PASS  test ctk-cl/017-platform (r8278) on tree 1ecb415c4639e2e4 after 6:17: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites cl/platform,cl/ffi,cl/ffi-drift: part of test's plan
+  (judged by the expectations it was submitted with, config 0080c0fbeeb3; this checkout is tree 27756857eda219ef)
+pass  cl/platform @x64                     uu        ok 1
+pass  cl/platform @arm64                   bling     ok 1
+pass  cl/ffi-drift @x64                    uu        ok 1
+pass  cl/ffi @x64                          uu        ok 1
+pass  cl/ffi @arm64                        bling     ok 1

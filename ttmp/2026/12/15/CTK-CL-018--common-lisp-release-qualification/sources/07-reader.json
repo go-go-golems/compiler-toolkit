@@ -1,0 +1,4 @@
+{
+  "READ-SUPPRESS.17": "Test READ-SUPPRESS.17 failed\nForm: (WITH-STANDARD-IO-SYNTAX (LET ((*PACKAGE* (FIND-PACKAGE :CL-TEST))) (LET ((*READ-SUPPRESS* T)) (READ-FROM-STRING \"#garbage\"))))\nExpected values:\n          NIL\n          8\nActual value:\n          #<READER-ERROR> [READER-ERROR]\n",
+  "SYNTAX.SHARP-CIRCLE.3": "Test SYNTAX.SHARP-CIRCLE.3 failed\nForm: (WITH-STANDARD-IO-SYNTAX (LET ((*PACKAGE* (FIND-PACKAGE :CL-TEST))) (LET ((X (READ-FROM-STRING \"(#123456789123456789=(17) #123456789123456789#)\"))) (ASSERT (EQ (CAR X) (CADR X))) X)))\nExpected value:\n          ((17) (17))\nActual value:\n          #<READER-ERROR> [READER-ERROR]\n"
+}

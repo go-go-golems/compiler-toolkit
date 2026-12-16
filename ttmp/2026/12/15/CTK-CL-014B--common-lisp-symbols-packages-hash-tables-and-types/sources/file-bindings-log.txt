@@ -1,0 +1,58 @@
+#gate node_modules ready
+#gate cl/identity-integration: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/02-integration.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f874c3-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:13:07.290Z
+#gate enforced: 360 of the tree's 7785 files (its declared inputs), traced
+✔ host and Lisp readtable selection agree, including destructive copy and explicit reader selection (308.887307ms)
+✔ file binding retains a replaced table during reading and restores the caller in either world (228.016702ms)
+✔ a failed compile or load releases file bindings and unreachable syntax tables (110.832724ms)
+✔ successive reads resolve in the current package and retain separate UTF-16 occurrences (1.135267ms)
+✔ package separators survive escaping and external references check visibility (1.300665ms)
+✔ readtable callbacks are synchronous and copied syntax can be inspected without reading (3.372089ms)
+✔ feature selection consumes skipped forms without resolving symbols or leaking labels (1.257747ms)
+✔ quotation records synthetic head ranges and nested comma depth (1.063622ms)
+✔ radix, ratios, decimal points, exponent markers and complex components survive stress collection (4.057244ms)
+✔ circular pairs, vector padding, repeated strings and fresh symbols keep graph topology (1.92205ms)
+✔ labels end with the form, and malformed input cannot reserve unbounded vectors or stack (1.975281ms)
+✔ standard syntax preserves escaped names, package status, case, strings and Unicode characters (1.449484ms)
+✔ repeated identities in dotted tails and complex components survive readable output (1.380595ms)
+✔ a form can change syntax, skip typed literals or share a pending label across recursive callbacks (1.138533ms)
+✔ macro recursion reaches the documented boundary and implicit padding is cumulative (2.462223ms)
+✔ the graph scan needs labels only for repeated identities (1.106189ms)
+ℹ {"shape":"proper list","allPairs":4,"labels":0,"characters":9,"text":"(A B C D)"}
+ℹ {"shape":"shared tail","allPairs":5,"labels":1,"characters":20,"text":"((A . #1=(B C)) #1#)"}
+ℹ {"shape":"self loop","allPairs":1,"labels":1,"characters":12,"text":"#1=(A . #1#)"}
+✔ bootstrap names resolve as CL externals, with no VM dispatch collisions (1.395432ms)
+ℹ bootstrap functions 293: * + - / /= 1+ 1- < <= = > >= ABS ACONS ACOS ACOSH ADJUST-ARRAY ADJUSTABLE-ARRAY-P ALPHA-CHAR-P ALPHANUMERICP APPEND AREF ARRAY-DIMENSION ARRAY-DIMENSIONS ARRAY-DISPLACEMENT ARRAY-ELEMENT-TYPE ARRAY-HAS-FILL-POINTER-P ARRAY-IN-BOUNDS-P ARRAY-RANK ARRAY-ROW-MAJOR-INDEX ARRAY-TOTAL-SIZE ARRAYP ASH ASIN ASINH ASSOC ATAN ATANH ATOM BIT BIT-AND BIT-ANDC1 BIT-ANDC2 BIT-EQV BIT-IOR BIT-NAND BIT-NOR BIT-NOT BIT-ORC1 BIT-ORC2 BIT-VECTOR-P BIT-XOR BOOLE BOTH-CASE-P BYTE BYTE-POSITION BYTE-SIZE CAAAAR CAAADR CAAAR CAADAR CAADDR CAADR CAAR CADAAR CADADR CADAR CADDAR CADDDR CADDR CADR CAR CDAAAR CDAADR CDAAR CDADAR CDADDR CDADR CDAR CDDAAR CDDADR CDDAR CDDDAR CDDDDR CDDDR CDDR CDR CEILING CHAR CHAR-CODE CHAR-DOWNCASE CHAR-EQUAL CHAR-GREATERP CHAR-INT CHAR-LESSP CHAR-NAME CHAR-NOT-EQUAL CHAR-NOT-GREATERP CHAR-NOT-LESSP CHAR-UPCASE CHAR/= CHAR< CHAR<= CHAR= CHAR> CHAR>= CHARACTER CHARACTERP CIS CODE-CHAR COERCE COMPLEX COMPLEXP CONCATENATE CONJUGATE CONS CONSP COPY-LIST COPY-SEQ COPY-TREE COS COSH DECODE-FLOAT DENOMINATOR DEPOSIT-FIELD DIGIT-CHAR DIGIT-CHAR-P DPB EIGHTH ELT ENDP EQ EQL EQUAL EQUALP EVENP EXP EXPT FCEILING FFLOOR FIFTH FILL FILL-POINTER FIND-SYMBOL FIRST FLOAT FLOAT-DIGITS FLOAT-PRECISION FLOAT-RADIX FLOAT-SIGN FLOATP FLOOR FOURTH FROUND FTRUNCATE FUNCTIONP GCD GRAPHIC-CHAR-P IDENTITY IMAGPART INTEGER-DECODE-FLOAT INTEGER-LENGTH INTEGERP INTERN ISQRT KEYWORDP LCM LDB LDB-TEST LENGTH LIST LIST* LIST-LENGTH LISTP LOG LOGAND LOGANDC1 LOGANDC2 LOGBITP LOGCOUNT LOGEQV LOGIOR LOGNAND LOGNOR LOGNOT LOGORC1 LOGORC2 LOGTEST LOGXOR LOWER-CASE-P MAKE-ARRAY MAKE-LIST MAKE-SEQUENCE MAKE-STRING MAKE-SYMBOL MASK-FIELD MAX MEMBER MIN MINUSP MOD NAME-CHAR NCONC NINTH NOT NREVERSE NSTRING-CAPITALIZE NSTRING-DOWNCASE NSTRING-UPCASE NTH NTHCDR NULL NUMBERP NUMERATOR ODDP PARSE-INTEGER PHASE PLUSP RATIONAL RATIONALIZE RATIONALP REALP REALPART REM REPLACE REST REVERSE ROUND ROW-MAJOR-AREF RPLACA RPLACD SBIT SCALE-FLOAT SCHAR SECOND SETF:AREF SETF:BIT SETF:CHAR SETF:ELT SETF:FILL-POINTER SETF:ROW-MAJOR-AREF SETF:SBIT SETF:SCHAR SETF:SUBSEQ SETF:SVREF SEVENTH SIGNUM SIMPLE-BIT-VECTOR-P SIMPLE-STRING-P SIMPLE-VECTOR-P SIN SINH SIXTH SQRT STANDARD-CHAR-P STRING STRING-CAPITALIZE STRING-DOWNCASE STRING-EQUAL STRING-GREATERP STRING-LESSP STRING-NOT-EQUAL STRING-NOT-GREATERP STRING-NOT-LESSP STRING-UPCASE STRING/= STRING< STRING<= STRING= STRING> STRING>= STRINGP SUBSEQ SVREF SYMBOL-NAME SYMBOLP TAN TANH TENTH THIRD TREE-EQUAL TRUNCATE UPGRADED-ARRAY-ELEMENT-TYPE UPGRADED-COMPLEX-PART-TYPE UPPER-CASE-P VALUES VALUES-LIST VECTOR VECTOR-POP VECTOR-PUSH VECTOR-PUSH-EXTEND VECTORP ZEROP
+✔ exact operations retain large integers and ratios through variadic arithmetic and comparisons (4.923913ms)
+✔ quotient and remainder agree with SBCL for signs, half ties and rationals (1.787477ms)
+✔ integer operations preserve unbounded signed bit patterns (1.203957ms)
+✔ EQL distinguishes numeric type, precision and signed zero while comparing large numeric values (1.500963ms)
+✔ selectors, packet/list conversion and APPEND preserve tail identity (1.780578ms)
+✔ cyclic pair graphs compare iteratively, with proper-list operations detecting cycles (1.129791ms)
+✔ list indexing handles bignum indices, dotted tails and periodic spines (1.271154ms)
+✔ default EQL association and membership retain the original cell identities (1.274661ms)
+✔ sequence operations retain the input kind and enforce bounds without rounding indices (4.993883ms)
+✔ symbol lookup exposes status as a second value and preserves exact spelling (1.055322ms)
+✔ all composed selectors agree with a binary tree read from root to leaf (1.451853ms)
+✔ all four integer division conventions satisfy signed quotient and remainder constraints (1.914049ms)
+✔ ENDP accepts NIL and conses, and detects a dotted tail when reached (0.667849ms)
+✔ EQUAL, TREE-EQUAL and EQUALP traverse pairs but differ on their leaves (0.80633ms)
+✔ EQUALP compares dimensions and elements across array kinds and handles cyclic arrays (0.780181ms)
+✔ EQUALP compares represented numeric values exactly across types and formats (2.800883ms)
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (2.370816ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (1.389917ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (2.551788ms)
+✔ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (10.834131ms)
+✔ interrupted loads release pending shells, completed graphs and callback roots (1.758449ms)
+✔ the file boundary rejects stale analysis and machine-local objects (0.630736ms)
+✔ a list with one cons per unsigned 16-bit value loads without recursive descent or slot truncation (380.228699ms)
+✔ linking diagnoses inherited or imported collisions until the target establishes the source shadow (1.683033ms)
+✔ array literal shells preserve displacement identity and inactive cycles across unit visits and separate loads (2.324088ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1116.263886

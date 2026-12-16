@@ -1,0 +1,54 @@
+#gate node_modules ready
+#gate cl/object-cache: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/09-cache.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/36c772-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T22:31:44.115Z
+#gate enforced: 451 of the tree's 8453 files (its declared inputs), traced
+✔ selection hits compare class and matched EQL specializers but use the current values (4804.489621ms)
+✔ an unmatched argument is never a cache root, even with identity specializers (932.091669ms)
+✔ method replacement, removal, changes to class precedence and recursive calls invalidate selection (1573.875374ms)
+✔ compiled effective methods survive collection while valid and use new combination definitions (1335.222929ms)
+✔ a long effective method is shared by class, never by actual argument value or supplied optionals (1705.792008ms)
+✔ a second selection reuses alternating classes and EQL matches but a third key evicts (1108.089718ms)
+✔ two effective plans own their literals only until eviction, invalidation or retirement (1874.104911ms)
+✔ an effective generator can evict its own selection without replacing either nested plan (1708.87487ms)
+✔ a weak symbol reference does not keep a cycle through a definition alive (3.247877ms)
+✔ the last present package entry controls an imported definition, including after home removal (2.781821ms)
+✔ an accessor and its SETF identity own one another only while reachable (2.741984ms)
+✔ reader lifetime spans delayed compilation of generated binding names (3.74ms)
+✔ a saved closure owns the names that its instructions read and write (674.191644ms)
+✔ membership changes publish existing definitions without advancing their versions (1.568145ms)
+✔ advancing the reader retires the previous private input and its generated names (2.622445ms)
+✔ forward declarations, differing packages and shadowed allocations use the effective layout (22.101485ms)
+✔ class initialization and dynamic slot defaults have distinct lifetimes (1315.151831ms)
+✔ missing, unbound and bound NIL remain distinct through direct and generated methods (19.395208ms)
+✔ initialization checks declared method keys, preserves duplicates and calls all phases once (24.596967ms)
+✔ class replacement migrates descendants on access with historical values and fresh slots (24.881202ms)
+✔ detachment and class change preserve identities, state and unboundness (17.121187ms)
+✔ compiled declarations expose class identities without running shared initializers twice (22.169608ms)
+✔ successive revisions preserve each transition, shared storage and retired closures only as needed (18.568805ms)
+✔ an accessor replaced by a user method survives removal of its generating declaration (14.770733ms)
+✔ a forward class initializes an inherited class slot once when its parent is available (10.88967ms)
+✔ malformed definitions are reported through ordinary Lisp conditions (25.948172ms)
+✔ pending inconsistent precedence is reported without poisoning later declarations (12.55588ms)
+✔ all initialization, function and method keyword names are symbols, even in open calls (17.171248ms)
+✔ forward-only history handles discarded values, NIL and reentrant access under stress collection (1501.294248ms)
+✔ replaced methods are weakly indexed and obsolete class identities become collectible (14.481209ms)
+✔ CHANGE-CLASS brings an obsolete object current before computing the previous state (26.133848ms)
+✔ a newly shadowed shared slot starts from the inherited value and becomes independent (12.679928ms)
+✔ allocation preserves storage-specific unbound slots behind the common slot protocol (16.773272ms)
+✔ a primitive failure carries its operands into a live Lisp handler before cleanup (1522.37729ms)
+✔ the runtime distinguishes cell, type, control and argument failures (1370.881974ms)
+✔ a declining warning handler permits output, MUFFLE-WARNING exits through cleanup (1123.628401ms)
+✔ CERROR offers a lazy report and returns only through its own CONTINUE (1387.601288ms)
+✔ reports write streamed text and invoke lexical closures, object output respects escaping (903.731542ms)
+✔ the debugger hook executes with its previous value disabled and can recover without a client (745.838345ms)
+✔ a live debugger separates passive inspection, report callbacks and lexical transfer (889.764979ms)
+✔ BREAK disables the hook, and break-on-signals pauses before normal handler search (754.017125ms)
+✔ returning interactive actions retain packets, leaving the stop runs protected cleanups exactly once (924.15971ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28547.353806

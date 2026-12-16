@@ -1,0 +1,661 @@
+id	group	helpers	outcome	detail	expected	actual
+=.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+/=.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+<.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+<=.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+>.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+>=.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+=.9	ordinary	notnot,=t	execution	=t:130: expected an exact rational	["T"]	null
+=.10	ordinary	notnot,=t	match	-	["T"]	["T"]
+=.11	ordinary	notnot,=t	execution	=t:130: expected an exact rational	["T"]	null
+=.12	ordinary	notnot,=t	execution	=t:130: expected an exact rational	["T"]	null
+=.ORDER.1	cl011	-	match	-	["NIL","2","1","2"]	["NIL","2","1","2"]
+=.ORDER.2	cl011	-	match	-	["NIL","3","1","2","3"]	["NIL","3","1","2","3"]
+=.ORDER.3	ordinary	-	match	-	["NIL","6","1","2","3","4","5","6"]	["NIL","6","1","2","3","4","5","6"]
+/=.9	ordinary	-	execution	numbers/number-comparison.lsp#/=.9:2: expected an exact rational	["NIL"]	null
+/=.10	cl011	-	match	-	["NIL"]	["NIL"]
+/=.11	ordinary	-	execution	numbers/number-comparison.lsp#/=.11:2: expected an exact rational	["NIL"]	null
+/=.12	ordinary	-	execution	numbers/number-comparison.lsp#/=.12:2: expected an exact rational	["NIL"]	null
+/=.ORDER.1	cl011	notnot	match	-	["T","2","1","2"]	["T","2","1","2"]
+/=.ORDER.2	cl011	notnot	match	-	["T","3","1","2","3"]	["T","3","1","2","3"]
+/=.ORDER.3	ordinary	notnot	match	-	["T","6","1","2","3","4","5","6"]	["T","6","1","2","3","4","5","6"]
+<.1	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+<.2	ordinary	notnot-mv-fn,notnot-mv	match	-	["NIL"]	["NIL"]
+<.3	ordinary	notnot-mv-fn,notnot-mv	match	-	["NIL"]	["NIL"]
+<.ORDER.1	cl011	notnot	match	-	["T","2","1","2"]	["T","2","1","2"]
+<.ORDER.2	cl011	notnot	match	-	["T","3","1","2","3"]	["T","3","1","2","3"]
+<.ORDER.3	ordinary	notnot	match	-	["T","6","1","2","3","4","5","6"]	["T","6","1","2","3","4","5","6"]
+<=.1	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+<=.2	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+<=.3	ordinary	notnot-mv-fn,notnot-mv	match	-	["NIL"]	["NIL"]
+<=.ORDER.1	cl011	notnot	match	-	["T","2","1","2"]	["T","2","1","2"]
+<=.ORDER.2	cl011	notnot	match	-	["T","3","1","2","3"]	["T","3","1","2","3"]
+<=.ORDER.3	ordinary	notnot	match	-	["T","6","1","2","3","4","5","6"]	["T","6","1","2","3","4","5","6"]
+>.1	ordinary	notnot-mv-fn,notnot-mv	match	-	["NIL"]	["NIL"]
+>.2	ordinary	notnot-mv-fn,notnot-mv	match	-	["NIL"]	["NIL"]
+>.3	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+>.ORDER.1	cl011	notnot	match	-	["T","2","1","2"]	["T","2","1","2"]
+>.ORDER.2	cl011	notnot	match	-	["T","3","1","2","3"]	["T","3","1","2","3"]
+>.ORDER.3	ordinary	notnot	match	-	["T","6","1","2","3","4","5","6"]	["T","6","1","2","3","4","5","6"]
+>=.1	ordinary	notnot-mv-fn,notnot-mv	match	-	["NIL"]	["NIL"]
+>=.2	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+>=.3	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+>=.ORDER.1	cl011	notnot	match	-	["T","2","1","2"]	["T","2","1","2"]
+>=.ORDER.2	cl011	notnot	match	-	["T","3","1","2","3"]	["T","3","1","2","3"]
+>=.ORDER.3	ordinary	notnot	match	-	["T","6","1","2","3","4","5","6"]	["T","6","1","2","3","4","5","6"]
+=.ENV.1	macro-expansion	notnot,expand-in-current-env	execution	numbers/number-comparison.lsp#=.ENV.1:387: expected an exact rational	["(T,(T,(T,(T,(T,(NIL,(NIL,(NIL,(T,(T,(T,NIL)))))))))))"]	null
+/=.ENV.1	macro-expansion	notnot,expand-in-current-env	execution	numbers/number-comparison.lsp#/=.ENV.1:392: expected an exact rational	["(T,(NIL,(NIL,(NIL,(NIL,(T,(T,(T,(T,(T,(T,NIL)))))))))))"]	null
+<.ENV.1	macro-expansion	notnot,expand-in-current-env	execution	numbers/number-comparison.lsp#<.ENV.1:388: expected an exact rational	["(T,(T,(T,(T,(NIL,(NIL,(NIL,(T,(T,(T,NIL))))))))))"]	null
+<=.ENV.1	macro-expansion	notnot,expand-in-current-env	execution	numbers/number-comparison.lsp#<=.ENV.1:392: expected an exact rational	["(T,(T,(T,(T,(NIL,(NIL,(NIL,(T,(T,(T,NIL))))))))))"]	null
+>.ENV.1	macro-expansion	notnot,expand-in-current-env	execution	numbers/number-comparison.lsp#>.ENV.1:389: expected an exact rational	["(T,(T,(T,(T,(NIL,(NIL,(NIL,(T,(T,(T,NIL))))))))))"]	null
+>=.ENV.1	macro-expansion	notnot,expand-in-current-env	execution	numbers/number-comparison.lsp#>=.ENV.1:393: expected an exact rational	["(T,(T,(T,(T,(NIL,(NIL,(NIL,(T,(T,(T,NIL))))))))))"]	null
+MAX.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MAX.6	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.6:11: expected an exact rational	["T"]	null
+MAX.7	ordinary	-	execution	numbers/max.lsp#MAX.7:2: expected an exact rational	["F24:1:1:0"]	null
+MAX.8	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.8:11: expected an exact rational	["T"]	null
+MAX.9	ordinary	-	execution	numbers/max.lsp#MAX.9:2: expected an exact rational	["F24:1:1:0"]	null
+MAX.10	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.10:11: expected an exact rational	["T"]	null
+MAX.11	ordinary	-	execution	numbers/max.lsp#MAX.11:2: expected an exact rational	["F53:1:1:0"]	null
+MAX.12	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.12:11: expected an exact rational	["T"]	null
+MAX.13	ordinary	-	execution	numbers/max.lsp#MAX.13:2: expected an exact rational	["F53:1:1:0"]	null
+MAX.15	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.15:11: expected an exact rational	["T"]	null
+MAX.16	ordinary	-	execution	numbers/max.lsp#MAX.16:2: expected an exact rational	["F24:1:1:0"]	null
+MAX.17	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.17:11: expected an exact rational	["T"]	null
+MAX.18	ordinary	-	execution	numbers/max.lsp#MAX.18:2: expected an exact rational	["F53:1:1:0"]	null
+MAX.19	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.19:11: expected an exact rational	["T"]	null
+MAX.20	ordinary	-	execution	numbers/max.lsp#MAX.20:2: expected an exact rational	["F53:1:1:0"]	null
+MAX.21	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.21:11: expected an exact rational	["T"]	null
+MAX.22	ordinary	-	execution	numbers/max.lsp#MAX.22:2: expected an exact rational	["F53:1:1:0"]	null
+MAX.23	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.23:11: expected an exact rational	["T"]	null
+MAX.24	ordinary	-	execution	numbers/max.lsp#MAX.24:2: expected an exact rational	["F53:1:1:0"]	null
+MAX.25	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.25:11: expected an exact rational	["T"]	null
+MAX.26	ordinary	-	execution	numbers/max.lsp#MAX.26:2: expected an exact rational	["F53:1:1:0"]	null
+MAX.28	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.28:11: expected an exact rational	["T"]	null
+MAX.29	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.29:11: expected an exact rational	["T"]	null
+MAX.30	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.30:11: expected an exact rational	["T"]	null
+MAX.31	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.31:11: expected an exact rational	["T"]	null
+MAX.32	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.32:11: expected an exact rational	["T"]	null
+MAX.33	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.33:11: expected an exact rational	["T"]	null
+MAX.34	ordinary	notnot,eqlt	execution	numbers/max.lsp#MAX.34:11: expected an exact rational	["T"]	null
+MAX.ORDER.1	cl011	-	match	-	["20","2","1","2"]	["20","2","1","2"]
+MAX.ORDER.2	cl011	-	match	-	["30","3","1","2","3"]	["30","3","1","2","3"]
+MAX.ORDER.3	ordinary	-	match	-	["30","6","1","2","3","4","5","6"]	["30","6","1","2","3","4","5","6"]
+MIN.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MIN.6	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.6:11: expected an exact rational	["T"]	null
+MIN.7	ordinary	-	execution	numbers/min.lsp#MIN.7:2: expected an exact rational	["F24:1:1:0"]	null
+MIN.8	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.8:11: expected an exact rational	["T"]	null
+MIN.9	ordinary	-	execution	numbers/min.lsp#MIN.9:2: expected an exact rational	["F24:1:1:0"]	null
+MIN.10	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.10:11: expected an exact rational	["T"]	null
+MIN.11	ordinary	-	execution	numbers/min.lsp#MIN.11:2: expected an exact rational	["F53:1:1:0"]	null
+MIN.12	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.12:11: expected an exact rational	["T"]	null
+MIN.13	ordinary	-	execution	numbers/min.lsp#MIN.13:2: expected an exact rational	["F53:1:1:0"]	null
+MIN.15	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.15:11: expected an exact rational	["T"]	null
+MIN.16	ordinary	-	execution	numbers/min.lsp#MIN.16:2: expected an exact rational	["F24:1:1:0"]	null
+MIN.17	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.17:11: expected an exact rational	["T"]	null
+MIN.18	ordinary	-	execution	numbers/min.lsp#MIN.18:2: expected an exact rational	["F53:1:1:0"]	null
+MIN.19	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.19:11: expected an exact rational	["T"]	null
+MIN.20	ordinary	-	execution	numbers/min.lsp#MIN.20:2: expected an exact rational	["F53:1:1:0"]	null
+MIN.21	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.21:11: expected an exact rational	["T"]	null
+MIN.22	ordinary	-	execution	numbers/min.lsp#MIN.22:2: expected an exact rational	["F53:1:1:0"]	null
+MIN.23	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.23:11: expected an exact rational	["T"]	null
+MIN.24	ordinary	-	execution	numbers/min.lsp#MIN.24:2: expected an exact rational	["F53:1:1:0"]	null
+MIN.25	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.25:11: expected an exact rational	["T"]	null
+MIN.26	ordinary	-	execution	numbers/min.lsp#MIN.26:2: expected an exact rational	["F53:1:1:0"]	null
+MIN.28	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.28:11: expected an exact rational	["T"]	null
+MIN.29	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.29:11: expected an exact rational	["T"]	null
+MIN.30	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.30:11: expected an exact rational	["T"]	null
+MIN.31	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.31:11: expected an exact rational	["T"]	null
+MIN.32	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.32:11: expected an exact rational	["T"]	null
+MIN.33	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.33:11: expected an exact rational	["T"]	null
+MIN.34	ordinary	notnot,eqlt	execution	numbers/min.lsp#MIN.34:11: expected an exact rational	["T"]	null
+MIN.ORDER.1	cl011	-	match	-	["10","2","1","2"]	["10","2","1","2"]
+MIN.ORDER.2	cl011	-	match	-	["10","3","1","2","3"]	["10","3","1","2","3"]
+MIN.ORDER.3	ordinary	-	match	-	["10","6","1","2","3","4","5","6"]	["10","6","1","2","3","4","5","6"]
+MINUSP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MINUSP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MINUSP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MINUSP.1	ordinary	-	match	-	["NIL"]	["NIL"]
+MINUSP.2	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+MINUSP.3	ordinary	-	match	-	["NIL"]	["NIL"]
+PLUSP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+PLUSP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+PLUSP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+PLUSP.1	ordinary	-	match	-	["NIL"]	["NIL"]
+PLUSP.2	ordinary	-	match	-	["NIL"]	["NIL"]
+PLUSP.3	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+ZEROP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ZEROP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ZEROP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ZEROP.2	ordinary	-	match	-	["NIL"]	["NIL"]
+ZEROP.3	ordinary	-	match	-	["NIL"]	["NIL"]
+ZEROP.4	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+ZEROP.5	ordinary	notnot-mv-fn,notnot-mv	execution	numbers/zerop.lsp#ZEROP.5:13: expected an exact rational	["T"]	null
+ZEROP.6	ordinary	notnot-mv-fn,notnot-mv	execution	numbers/zerop.lsp#ZEROP.6:13: expected an exact rational	["T"]	null
+ZEROP.7	ordinary	notnot-mv-fn,notnot-mv	execution	numbers/zerop.lsp#ZEROP.7:13: expected an exact rational	["T"]	null
+ZEROP.7A	ordinary	notnot-mv-fn,notnot-mv	execution	numbers/zerop.lsp#ZEROP.7A:13: expected an exact rational	["T"]	null
+FLOOR.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+FLOOR.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+FFLOOR.ERROR.1	arity	signals-error-specialized	execution	numbers/ffloor.lsp#FFLOOR.ERROR.1:2: <eval>:0: unbound function FFLOOR	["T"]	null
+FFLOOR.ERROR.2	arity	signals-error-specialized	execution	numbers/ffloor.lsp#FFLOOR.ERROR.2:2: <eval>:0: unbound function FFLOOR	["T"]	null
+CEILING.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+CEILING.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+FCEILING.ERROR.1	arity	signals-error-specialized	execution	numbers/fceiling.lsp#FCEILING.ERROR.1:2: <eval>:0: unbound function FCEILING	["T"]	null
+FCEILING.ERROR.2	arity	signals-error-specialized	execution	numbers/fceiling.lsp#FCEILING.ERROR.2:2: <eval>:0: unbound function FCEILING	["T"]	null
+TRUNCATE.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+TRUNCATE.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+FTRUNCATE.ERROR.1	arity	signals-error-specialized	execution	numbers/ftruncate.lsp#FTRUNCATE.ERROR.1:2: <eval>:0: unbound function FTRUNCATE	["T"]	null
+FTRUNCATE.ERROR.2	arity	signals-error-specialized	execution	numbers/ftruncate.lsp#FTRUNCATE.ERROR.2:2: <eval>:0: unbound function FTRUNCATE	["T"]	null
+ROUND.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ROUND.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ROUND.20	ordinary	-	match	-	["0","1/2"]	["0","1/2"]
+ROUND.21	ordinary	-	match	-	["2","-1/2"]	["2","-1/2"]
+FROUND.ERROR.1	arity	signals-error-specialized	execution	numbers/fround.lsp#FROUND.ERROR.1:2: <eval>:0: unbound function FROUND	["T"]	null
+FROUND.ERROR.2	arity	signals-error-specialized	execution	numbers/fround.lsp#FROUND.ERROR.2:2: <eval>:0: unbound function FROUND	["T"]	null
+SIN.6	ordinary	notnot,eqlt	execution	numbers/sin.lsp#SIN.6:12: unbound function SIN	["T"]	null
+SIN.7	ordinary	-	execution	numbers/sin.lsp#SIN.7:3: unbound function SIN	["F24:1:0:0"]	null
+SIN.8	ordinary	-	execution	numbers/sin.lsp#SIN.8:3: unbound function SIN	["F24:1:0:0"]	null
+SIN.9	ordinary	-	execution	numbers/sin.lsp#SIN.9:3: unbound function SIN	["F53:1:0:0"]	null
+SIN.10	ordinary	-	execution	numbers/sin.lsp#SIN.10:3: unbound function SIN	["F53:1:0:0"]	null
+SIN.12	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.12:12: unbound function SIN	["T"]	null
+SIN.13	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.13:12: unbound function SIN	["T"]	null
+SIN.14	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.14:12: unbound function SIN	["T"]	null
+SIN.15	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.15:12: unbound function SIN	["T"]	null
+SIN.16	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.16:12: unbound function SIN	["T"]	null
+SIN.17	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.17:12: unbound function SIN	["T"]	null
+SIN.18	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.18:12: unbound function SIN	["T"]	null
+SIN.19	angles	epsilon-specialized,approx=	execution	numbers/sin.lsp#SIN.19:12: unbound function SIN	["T"]	null
+SIN.ERROR.1	arity	signals-error-specialized	execution	numbers/sin.lsp#SIN.ERROR.1:2: <eval>:0: unbound function SIN	["T"]	null
+SIN.ERROR.2	arity	signals-error-specialized	execution	numbers/sin.lsp#SIN.ERROR.2:2: <eval>:0: unbound function SIN	["T"]	null
+COS.6	ordinary	notnot,eqlt	execution	numbers/cos.lsp#COS.6:12: unbound function COS	["T"]	null
+COS.7	ordinary	-	execution	numbers/cos.lsp#COS.7:3: unbound function COS	["F24:1:1:0"]	null
+COS.8	ordinary	-	execution	numbers/cos.lsp#COS.8:3: unbound function COS	["F24:1:1:0"]	null
+COS.9	ordinary	-	execution	numbers/cos.lsp#COS.9:3: unbound function COS	["F53:1:1:0"]	null
+COS.10	ordinary	-	execution	numbers/cos.lsp#COS.10:3: unbound function COS	["F53:1:1:0"]	null
+COS.12	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.12:12: unbound function COS	["T"]	null
+COS.13	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.13:12: unbound function COS	["T"]	null
+COS.14	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.14:12: unbound function COS	["T"]	null
+COS.15	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.15:12: unbound function COS	["T"]	null
+COS.16	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.16:12: unbound function COS	["T"]	null
+COS.17	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.17:12: unbound function COS	["T"]	null
+COS.18	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.18:12: unbound function COS	["T"]	null
+COS.19	angles	epsilon-specialized,approx=	execution	numbers/cos.lsp#COS.19:12: unbound function COS	["T"]	null
+COS.ERROR.1	arity	signals-error-specialized	execution	numbers/cos.lsp#COS.ERROR.1:2: <eval>:0: unbound function COS	["T"]	null
+COS.ERROR.2	arity	signals-error-specialized	execution	numbers/cos.lsp#COS.ERROR.2:2: <eval>:0: unbound function COS	["T"]	null
+TAN.6	ordinary	notnot,eqlt	execution	numbers/tan.lsp#TAN.6:12: unbound function TAN	["T"]	null
+TAN.7	ordinary	-	execution	numbers/tan.lsp#TAN.7:3: unbound function TAN	["F24:1:0:0"]	null
+TAN.8	ordinary	-	execution	numbers/tan.lsp#TAN.8:3: unbound function TAN	["F24:1:0:0"]	null
+TAN.9	ordinary	-	execution	numbers/tan.lsp#TAN.9:3: unbound function TAN	["F53:1:0:0"]	null
+TAN.10	ordinary	-	execution	numbers/tan.lsp#TAN.10:3: unbound function TAN	["F53:1:0:0"]	null
+TAN.12	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.12:12: unbound function TAN	["T"]	null
+TAN.13	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.13:12: unbound function TAN	["T"]	null
+TAN.14	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.14:12: unbound function TAN	["T"]	null
+TAN.15	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.15:12: unbound function TAN	["T"]	null
+TAN.16	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.16:12: unbound function TAN	["T"]	null
+TAN.17	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.17:12: unbound function TAN	["T"]	null
+TAN.18	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.18:12: unbound function TAN	["T"]	null
+TAN.19	angles	epsilon-specialized,approx=	execution	numbers/tan.lsp#TAN.19:12: unbound function TAN	["T"]	null
+TAN.ERROR.1	arity	signals-error-specialized	execution	numbers/tan.lsp#TAN.ERROR.1:2: <eval>:0: unbound function TAN	["T"]	null
+TAN.ERROR.2	arity	signals-error-specialized	execution	numbers/tan.lsp#TAN.ERROR.2:2: <eval>:0: unbound function TAN	["T"]	null
+ASIN.5	angles	epsilon-specialized,approx=	execution	numbers/asin.lsp#ASIN.5:12: unbound function ASIN	["T"]	null
+ASIN.9	macro-expansion	expand-in-current-env	execution	numbers/asin.lsp#ASIN.9:26: unbound function ASIN	["F24:1:0:0"]	null
+ASIN.ERROR.1	arity	signals-error-specialized	execution	numbers/asin.lsp#ASIN.ERROR.1:2: <eval>:0: unbound function ASIN	["T"]	null
+ASIN.ERROR.2	arity	signals-error-specialized	execution	numbers/asin.lsp#ASIN.ERROR.2:2: <eval>:0: unbound function ASIN	["T"]	null
+ACOS.5	angles	epsilon-specialized,approx=	execution	numbers/acos.lsp#ACOS.5:12: unbound function ACOS	["T"]	null
+ACOS.9	macro-expansion	expand-in-current-env	execution	numbers/acos.lsp#ACOS.9:39: unbound function ACOS	["T"]	null
+ACOS.ERROR.1	arity	signals-error-specialized	execution	numbers/acos.lsp#ACOS.ERROR.1:2: <eval>:0: unbound function ACOS	["T"]	null
+ACOS.ERROR.2	arity	signals-error-specialized	execution	numbers/acos.lsp#ACOS.ERROR.2:2: <eval>:0: unbound function ACOS	["T"]	null
+ATAN.1	ordinary	notnot,eqlt	execution	numbers/atan.lsp#ATAN.1:17: unbound function ATAN	["T"]	null
+ATAN.10	angles	epsilon-specialized,approx=	execution	numbers/atan.lsp#ATAN.10:12: unbound function ATAN	["T"]	null
+ATAN.12	angles	epsilon-specialized,approx=	execution	numbers/atan.lsp#ATAN.12:12: unbound function ATAN	["T"]	null
+ATAN.14	macro-expansion	expand-in-current-env	execution	numbers/atan.lsp#ATAN.14:26: unbound function ATAN	["F24:1:0:0"]	null
+ATAN.ERROR.1	arity	signals-error-specialized	execution	numbers/atan.lsp#ATAN.ERROR.1:2: <eval>:0: unbound function ATAN	["T"]	null
+ATAN.ERROR.2	arity	signals-error-specialized	execution	numbers/atan.lsp#ATAN.ERROR.2:2: <eval>:0: unbound function ATAN	["T"]	null
+SINH.1	ordinary	notnot,eqlt	execution	numbers/sinh.lsp#SINH.1:17: unbound function SINH	["T"]	null
+SINH.ERROR.1	arity	signals-error-specialized	execution	numbers/sinh.lsp#SINH.ERROR.1:2: <eval>:0: unbound function SINH	["T"]	null
+SINH.ERROR.2	arity	signals-error-specialized	execution	numbers/sinh.lsp#SINH.ERROR.2:2: <eval>:0: unbound function SINH	["T"]	null
+COSH.1	ordinary	notnot,eqlt	execution	numbers/cosh.lsp#COSH.1:17: unbound function COSH	["T"]	null
+COSH.ERROR.1	arity	signals-error-specialized	execution	numbers/cosh.lsp#COSH.ERROR.1:2: <eval>:0: unbound function COSH	["T"]	null
+COSH.ERROR.2	arity	signals-error-specialized	execution	numbers/cosh.lsp#COSH.ERROR.2:2: <eval>:0: unbound function COSH	["T"]	null
+TANH.1	ordinary	notnot,eqlt	execution	numbers/tanh.lsp#TANH.1:17: unbound function TANH	["T"]	null
+TANH.ERROR.1	arity	signals-error-specialized	execution	numbers/tanh.lsp#TANH.ERROR.1:2: <eval>:0: unbound function TANH	["T"]	null
+TANH.ERROR.2	arity	signals-error-specialized	execution	numbers/tanh.lsp#TANH.ERROR.2:2: <eval>:0: unbound function TANH	["T"]	null
+ASINH.1	ordinary	notnot,eqlt	execution	numbers/asinh.lsp#ASINH.1:17: unbound function ASINH	["T"]	null
+ASINH.7	macro-expansion	expand-in-current-env	execution	numbers/asinh.lsp#ASINH.7:26: unbound function ASINH	["F24:1:0:0"]	null
+ASINH.ERROR.1	arity	signals-error-specialized	execution	numbers/asinh.lsp#ASINH.ERROR.1:2: <eval>:0: unbound function ASINH	["T"]	null
+ASINH.ERROR.2	arity	signals-error-specialized	execution	numbers/asinh.lsp#ASINH.ERROR.2:2: <eval>:0: unbound function ASINH	["T"]	null
+ACOSH.1	ordinary	notnot,eqlt	execution	numbers/acosh.lsp#ACOSH.1:17: unbound function ACOSH	["T"]	null
+ACOSH.7	macro-expansion	expand-in-current-env	execution	numbers/acosh.lsp#ACOSH.7:46: unbound function ACOSH	["T"]	null
+ACOSH.ERROR.1	arity	signals-error-specialized	execution	numbers/acosh.lsp#ACOSH.ERROR.1:2: <eval>:0: unbound function ACOSH	["T"]	null
+ACOSH.ERROR.2	arity	signals-error-specialized	execution	numbers/acosh.lsp#ACOSH.ERROR.2:2: <eval>:0: unbound function ACOSH	["T"]	null
+ATANH.1	ordinary	notnot,eqlt	execution	numbers/atanh.lsp#ATANH.1:17: unbound function ATANH	["T"]	null
+ATANH.8	macro-expansion	expand-in-current-env	execution	numbers/atanh.lsp#ATANH.8:26: unbound function ATANH	["F24:1:0:0"]	null
+ATANH.ERROR.1	arity	signals-error-specialized	execution	numbers/atanh.lsp#ATANH.ERROR.1:2: <eval>:0: unbound function ATANH	["T"]	null
+ATANH.ERROR.2	arity	signals-error-specialized	execution	numbers/atanh.lsp#ATANH.ERROR.2:2: <eval>:0: unbound function ATANH	["T"]	null
+*.1	cl011	-	match	-	["1"]	["1"]
+*.28	macro-expansion	expand-in-current-env	match	-	["2","12","15"]	["2","12","15"]
+TIMES.ORDER.1	cl011	-	match	-	["6","2","1","2"]	["6","2","1","2"]
+TIMES.ORDER.2	cl011	-	match	-	["30","3","1","2","3"]	["30","3","1","2","3"]
+PLUS.1	cl011	-	match	-	["0"]	["0"]
+PLUS.28	macro-expansion	expand-in-current-env	match	-	["1","5","9","43/6"]	["1","5","9","43/6"]
+PLUS.ORDER.1	cl011	-	match	-	["19","2","1","2"]	["19","2","1","2"]
+PLUS.ORDER.2	cl011	-	match	-	["119","3","1","2","3"]	["119","3","1","2","3"]
+MINUS.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MINUS.9	macro-expansion	expand-in-current-env	match	-	["-1"]	["-1"]
+SUBTRACT.6	macro-expansion	expand-in-current-env	match	-	["1","12","1/3"]	["1","12","1/3"]
+/.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+/.ERROR.2	zero-divisor	zero-divisor	match	-	[]	[]
+/.ERROR.3	zero-divisor	zero-divisor	match	-	[]	[]
+/.ERROR.4	zero-divisor	zero-divisor	match	-	[]	[]
+/.ERROR.5	zero-divisor	zero-divisor	observation	cannot print record readably	[]	null
+/.ERROR.6	zero-divisor	zero-divisor	observation	cannot print record readably	[]	null
+/.ERROR.7	zero-divisor	zero-divisor	observation	cannot print record readably	[]	null
+/.ERROR.8	zero-divisor	zero-divisor	observation	cannot print record readably	[]	null
+/.1	cl011	-	match	-	["1"]	["1"]
+/.2	cl011	-	match	-	["-1"]	["-1"]
+/.13	macro-expansion	expand-in-current-env	match	-	["2","2/3","5/7"]	["2","2/3","5/7"]
+1+.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+1+.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+1+.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+1+.15	macro-expansion	expand-in-current-env	match	-	["2"]	["2"]
+1-.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+1-.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+1-.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+1-.15	macro-expansion	expand-in-current-env	match	-	["1"]	["1"]
+ABS.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ABS.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ABS.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ABS.14	ordinary	notnot,=t	execution	numbers/abs.lsp#ABS.14:16: expected an exact rational	["T"]	null
+ABS.15	ordinary	notnot,=t	execution	numbers/abs.lsp#ABS.15:16: expected an exact rational	["T"]	null
+ABS.16	ordinary	notnot,=t	execution	numbers/abs.lsp#ABS.16:16: expected an exact rational	["T"]	null
+ABS.17	ordinary	notnot,=t	execution	numbers/abs.lsp#ABS.17:16: expected an exact rational	["T"]	null
+ABS.18	ordinary	-	execution	numbers/abs.lsp#ABS.18:2: expected an exact rational	["F24:1:5:0"]	null
+ABS.19	ordinary	-	execution	numbers/abs.lsp#ABS.19:2: expected an exact rational	["F24:1:5:0"]	null
+ABS.20	ordinary	-	execution	numbers/abs.lsp#ABS.20:2: expected an exact rational	["F53:1:5:0"]	null
+ABS.21	ordinary	-	execution	numbers/abs.lsp#ABS.21:2: expected an exact rational	["F53:1:5:0"]	null
+ABS.22	macro-expansion	expand-in-current-env	match	-	["4"]	["4"]
+EXP.ERROR.1	arity	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.1:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.2	arity	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.2:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.3	arity	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.3:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.1	ordinary	notnot,eqlt	execution	numbers/exp.lsp#EXP.1:17: unbound function EXP	["T"]	null
+EXP.2	mapcar	-	execution	numbers/exp.lsp#EXP.2:12: unbound function EXP	["(F24:1:1:0,(F24:1:1:0,(F53:1:1:0,(F53:1:1:0,NIL))))"]	null
+EXP.3	mapcar	-	execution	numbers/exp.lsp#EXP.3:12: unbound function EXP	["(F24:1:1:0,(F24:1:1:0,(F53:1:1:0,(F53:1:1:0,NIL))))"]	null
+EXP.ERROR.4	floating-point-overflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.4:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.5	floating-point-overflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.5:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.6	floating-point-overflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.6:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.7	floating-point-overflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.7:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.8	floating-point-underflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.8:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.9	floating-point-underflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.9:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.10	floating-point-underflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.10:2: <eval>:0: unbound function EXP	["T"]	null
+EXP.ERROR.11	floating-point-underflow	signals-error-specialized	execution	numbers/exp.lsp#EXP.ERROR.11:2: <eval>:0: unbound function EXP	["T"]	null
+EXPT.ERROR.1	arity	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.1:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.2	arity	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.2:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.3	arity	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.3:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.4	floating-point-overflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.4:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.5	floating-point-overflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.5:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.6	floating-point-overflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.6:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.7	floating-point-overflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.7:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.8	floating-point-underflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.8:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.9	floating-point-underflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.9:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.10	floating-point-underflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.10:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.ERROR.11	floating-point-underflow	signals-error-specialized	execution	numbers/expt.lsp#EXPT.ERROR.11:2: <eval>:0: unbound function EXPT	["T"]	null
+EXPT.1	ordinary	-	execution	numbers/expt.lsp#EXPT.1:3: unbound function EXPT	["1"]	null
+EXPT.14	ordinary	-	execution	numbers/expt.lsp#EXPT.14:3: unbound function EXPT	["-4"]	null
+EXPT.15	ordinary	-	execution	numbers/expt.lsp#EXPT.15:3: unbound function EXPT	["#C(0,2)"]	null
+EXPT.16	ordinary	-	execution	numbers/expt.lsp#EXPT.16:3: unbound function EXPT	["#C(-1/24,23/108)"]	null
+EXPT.17	ordinary	-	execution	numbers/expt.lsp#EXPT.17:3: unbound function EXPT	["#C(0,-1/2)"]	null
+EXPT.22	ordinary	-	execution	numbers/expt.lsp#EXPT.22:3: unbound function EXPT	["F24:1:1:0"]	null
+EXPT.23	ordinary	-	execution	numbers/expt.lsp#EXPT.23:3: unbound function EXPT	["F53:1:1:0"]	null
+EXPT.24	ordinary	-	execution	numbers/expt.lsp#EXPT.24:3: unbound function EXPT	["F53:1:1:0"]	null
+EXPT.25	ordinary	-	execution	numbers/expt.lsp#EXPT.25:3: unbound function EXPT	["F53:1:1:0"]	null
+EXPT.26	ordinary	-	execution	numbers/expt.lsp#EXPT.26:3: unbound function EXPT	["F53:1:1:0"]	null
+EXPT.27	ordinary	-	execution	numbers/expt.lsp#EXPT.27:3: unbound function EXPT	["F53:1:1:0"]	null
+EXPT.28	ordinary	-	execution	numbers/expt.lsp#EXPT.28:7: unbound function REALPART	["NIL"]	null
+GCD.1	cl011	-	match	-	["0"]	["0"]
+GCD.ORDER.1	cl011	-	match	-	["5","2","1","2"]	["5","2","1","2"]
+GCD.ORDER.2	cl011	-	match	-	["10","2","1","2"]	["10","2","1","2"]
+GCD.ORDER.3	cl011	-	match	-	["0","1"]	["0","1"]
+INCF.1	cl011	-	match	-	["13","13"]	["13","13"]
+INCF.2	ordinary	-	execution	numbers/incf.lsp#INCF.2:36: expected an exact rational	["F24:1:1:2","F24:1:1:2"]	null
+INCF.3	ordinary	-	execution	numbers/incf.lsp#INCF.3:37: expected an exact rational	["F24:1:5:2","F24:1:5:2"]	null
+INCF.4	ordinary	-	execution	numbers/incf.lsp#INCF.4:38: expected an exact rational	["F53:1:407:1","F53:1:407:1"]	null
+INCF.5	ordinary	-	execution	numbers/incf.lsp#INCF.5:38: expected an exact rational	["F53:-1:1:4","F53:-1:1:4"]	null
+INCF.9	ordinary	-	execution	numbers/incf.lsp#INCF.9:11: unbound variable MOST-POSITIVE-FIXNUM	["4611686018427387904","4611686018427387904"]	null
+INCF.10	ordinary	-	execution	numbers/incf.lsp#INCF.10:15: unbound variable MOST-POSITIVE-FIXNUM	["4611686018427387905","4611686018427387905"]	null
+INCF.14	ordinary	-	execution	numbers/incf.lsp#INCF.14:27: expected an exact rational	["F24:1:1:0","F24:1:1:0"]	null
+INCF.15	ordinary	-	execution	numbers/incf.lsp#INCF.15:27: expected an exact rational	["F24:1:1:0","F24:1:1:0"]	null
+INCF.16	ordinary	-	execution	numbers/incf.lsp#INCF.16:27: expected an exact rational	["F53:1:1:1","F53:1:1:1"]	null
+INCF.17	ordinary	-	execution	numbers/incf.lsp#INCF.17:28: expected an exact rational	["F53:1:5:1","F53:1:5:1"]	null
+INCF.18	ordinary	-	execution	numbers/incf.lsp#INCF.18:27: expected an exact rational	["#C(F24:1:1:0,F24:1:0:0)","#C(F24:1:1:0,F24:1:0:0)"]	null
+INCF.19	ordinary	-	execution	numbers/incf.lsp#INCF.19:27: expected an exact rational	["#C(F24:1:1:0,F24:1:1:1)","#C(F24:1:1:0,F24:1:1:1)"]	null
+INCF.20	ordinary	-	execution	numbers/incf.lsp#INCF.20:27: expected an exact rational	["#C(F53:1:1:0,F53:1:1:1)","#C(F53:1:1:0,F53:1:1:1)"]	null
+INCF.21	ordinary	-	execution	numbers/incf.lsp#INCF.21:27: expected an exact rational	["#C(F53:1:1:0,F53:-1:1:1)","#C(F53:1:1:0,F53:-1:1:1)"]	null
+INCF.22	macro-expansion	expand-in-current-env	match	-	["3","3"]	["3","3"]
+INCF.23	macro-expansion	expand-in-current-env	match	-	["6","6"]	["6","6"]
+INCF.ORDER.2	ordinary	-	match	-	["18","3","1","2","3","#(18,2,3,4)"]	["18","3","1","2","3","#(18,2,3,4)"]
+INCF.ORDER.3	ordinary	-	match	-	["11","2","1","2","#(11,2,3,4)"]	["11","2","1","2","#(11,2,3,4)"]
+INCF.ORDER.4	cl011	-	match	-	["2","2"]	["2","2"]
+DECF.1	cl011	-	match	-	["11","11"]	["11","11"]
+DECF.2	ordinary	-	execution	numbers/decf.lsp#DECF.2:36: expected an exact rational	["F24:1:1:1","F24:1:1:1"]	null
+DECF.3	ordinary	-	execution	numbers/decf.lsp#DECF.3:37: expected an exact rational	["F24:1:9:1","F24:1:9:1"]	null
+DECF.4	ordinary	-	execution	numbers/decf.lsp#DECF.4:38: expected an exact rational	["F53:1:203:2","F53:1:203:2"]	null
+DECF.5	ordinary	-	execution	numbers/decf.lsp#DECF.5:38: expected an exact rational	["F53:-1:9:1","F53:-1:9:1"]	null
+DECF.9	ordinary	-	execution	numbers/decf.lsp#DECF.9:11: unbound variable MOST-NEGATIVE-FIXNUM	["-4611686018427387905","-4611686018427387905"]	null
+DECF.10	ordinary	-	execution	numbers/decf.lsp#DECF.10:15: unbound variable MOST-NEGATIVE-FIXNUM	["-4611686018427387906","-4611686018427387906"]	null
+DECF.14	ordinary	-	execution	numbers/decf.lsp#DECF.14:27: expected an exact rational	["F24:1:1:0","F24:1:1:0"]	null
+DECF.15	ordinary	-	execution	numbers/decf.lsp#DECF.15:27: expected an exact rational	["F24:1:1:0","F24:1:1:0"]	null
+DECF.16	ordinary	-	execution	numbers/decf.lsp#DECF.16:27: expected an exact rational	["F53:1:1:1","F53:1:1:1"]	null
+DECF.17	ordinary	-	execution	numbers/decf.lsp#DECF.17:28: expected an exact rational	["F53:1:5:1","F53:1:5:1"]	null
+DECF.18	ordinary	-	execution	numbers/decf.lsp#DECF.18:27: expected an exact rational	["#C(F24:1:1:0,F24:-1:5:1)","#C(F24:1:1:0,F24:-1:5:1)"]	null
+DECF.19	ordinary	-	execution	numbers/decf.lsp#DECF.19:27: expected an exact rational	["#C(F24:1:1:0,F24:-1:1:1)","#C(F24:1:1:0,F24:-1:1:1)"]	null
+DECF.20	ordinary	-	execution	numbers/decf.lsp#DECF.20:27: expected an exact rational	["#C(F53:1:1:0,F53:-1:1:1)","#C(F53:1:1:0,F53:-1:1:1)"]	null
+DECF.21	ordinary	-	execution	numbers/decf.lsp#DECF.21:27: expected an exact rational	["#C(F53:1:1:0,F53:1:1:1)","#C(F53:1:1:0,F53:1:1:1)"]	null
+DECF.22	macro-expansion	expand-in-current-env	match	-	["9","9"]	["9","9"]
+DECF.23	macro-expansion	expand-in-current-env	match	-	["2","2"]	["2","2"]
+DECF.ORDER.2	ordinary	-	match	-	["-16","3","1","2","3","#(-16,2,3,4)"]	["-16","3","1","2","3","#(-16,2,3,4)"]
+DECF.ORDER.3	ordinary	-	match	-	["9","2","1","2","#(9,2,3,4)"]	["9","2","1","2","#(9,2,3,4)"]
+DECF.ORDER.4	cl011	-	match	-	["0","0"]	["0","0"]
+LCM.1	cl011	-	match	-	["1"]	["1"]
+LCM.9	cl011	-	match	-	["0"]	["0"]
+LCM.10	cl011	-	match	-	["0"]	["0"]
+LCM.11	cl011	-	match	-	["0"]	["0"]
+LCM.12	cl011	-	match	-	["0"]	["0"]
+LCM.ORDER.1	cl011	-	match	-	["75","2","1","2"]	["75","2","1","2"]
+LCM.ORDER.2	cl011	-	match	-	["0","2","1","2"]	["0","2","1","2"]
+LCM.ORDER.3	cl011	-	match	-	["0","1"]	["0","1"]
+LOG.1	ordinary	notnot,eqlt	execution	numbers/log.lsp#LOG.1:17: unbound function LOG	["T"]	null
+LOG.2	mapcar	-	execution	numbers/log.lsp#LOG.2:12: unbound function LOG	["(F24:1:0:0,(F24:1:0:0,(F53:1:0:0,(F53:1:0:0,NIL))))"]	null
+LOG.ERROR.1	arity	signals-error-specialized	execution	numbers/log.lsp#LOG.ERROR.1:2: <eval>:0: unbound function LOG	["T"]	null
+LOG.ERROR.2	arity	signals-error-specialized	execution	numbers/log.lsp#LOG.ERROR.2:2: <eval>:0: unbound function LOG	["T"]	null
+SIGNUM.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+SIGNUM.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+SIGNUM.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+SIGNUM.1	cl011	-	match	-	["0"]	["0"]
+SIGNUM.2	cl011	-	match	-	["1"]	["1"]
+SIGNUM.3	cl011	-	match	-	["-1"]	["-1"]
+SIGNUM.8	ordinary	notnot,eqlt	execution	numbers/signum.lsp#SIGNUM.8:13: unbound function COMPLEX	["T"]	null
+SIGNUM.9	ordinary	notnot,eqlt	execution	numbers/signum.lsp#SIGNUM.9:13: unbound function COMPLEX	["T"]	null
+SIGNUM.10	ordinary	notnot,eqlt	execution	numbers/signum.lsp#SIGNUM.10:13: unbound function COMPLEX	["T"]	null
+SIGNUM.11	cl011	-	match	-	["1","1"]	["1","1"]
+SQRT.ERROR.1	arity	signals-error-specialized	execution	numbers/sqrt.lsp#SQRT.ERROR.1:2: <eval>:0: unbound function SQRT	["T"]	null
+SQRT.ERROR.2	arity	signals-error-specialized	execution	numbers/sqrt.lsp#SQRT.ERROR.2:2: <eval>:0: unbound function SQRT	["T"]	null
+SQRT.1	ordinary	notnot,=t	execution	numbers/sqrt.lsp#SQRT.1:12: unbound function SQRT	["T"]	null
+SQRT.2	ordinary	notnot,=t	execution	numbers/sqrt.lsp#SQRT.2:12: unbound function SQRT	["T"]	null
+SQRT.7	ordinary	notnot,eqlt	execution	numbers/sqrt.lsp#SQRT.7:17: unbound function SQRT	["T"]	null
+ISQRT.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+ISQRT.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]
+ISQRT.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+ISQRT.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+NUMBERP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+NUMBERP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+NUMBERP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+CIS.ERROR.1	arity	signals-error-specialized	execution	numbers/cis.lsp#CIS.ERROR.1:2: <eval>:0: unbound function CIS	["T"]	null
+CIS.ERROR.2	arity	signals-error-specialized	execution	numbers/cis.lsp#CIS.ERROR.2:2: <eval>:0: unbound function CIS	["T"]	null
+COMPLEX.ERROR.1	arity	signals-error-specialized	execution	numbers/complex.lsp#COMPLEX.ERROR.1:2: <eval>:0: unbound function COMPLEX	["T"]	null
+COMPLEX.ERROR.2	arity	signals-error-specialized	execution	numbers/complex.lsp#COMPLEX.ERROR.2:2: <eval>:0: unbound function COMPLEX	["T"]	null
+COMPLEXP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+COMPLEXP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+COMPLEXP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+CONJUGATE.ERROR.1	arity	signals-error-specialized	execution	numbers/conjugate.lsp#CONJUGATE.ERROR.1:2: <eval>:0: unbound function CONJUGATE	["T"]	null
+CONJUGATE.ERROR.2	arity	signals-error-specialized	execution	numbers/conjugate.lsp#CONJUGATE.ERROR.2:2: <eval>:0: unbound function CONJUGATE	["T"]	null
+CONJUGATE.3	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.3:9: unbound function CONJUGATE	["T"]	null
+CONJUGATE.4	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.4:9: unbound function CONJUGATE	["T"]	null
+CONJUGATE.5	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.5:9: unbound function CONJUGATE	["T"]	null
+CONJUGATE.6	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.6:9: unbound function CONJUGATE	["T"]	null
+CONJUGATE.7	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.7:9: unbound function CONJUGATE	["T"]	null
+CONJUGATE.8	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.8:9: unbound function CONJUGATE	["T"]	null
+CONJUGATE.9	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.9:9: unbound function CONJUGATE	["T"]	null
+CONJUGATE.10	ordinary	notnot,eqlt	execution	numbers/conjugate.lsp#CONJUGATE.10:9: unbound function CONJUGATE	["T"]	null
+PHASE.ERROR.1	arity	signals-error-specialized	execution	numbers/phase.lsp#PHASE.ERROR.1:2: <eval>:0: unbound function PHASE	["T"]	null
+PHASE.ERROR.2	arity	signals-error-specialized	execution	numbers/phase.lsp#PHASE.ERROR.2:2: <eval>:0: unbound function PHASE	["T"]	null
+PHASE.1	ordinary	notnot,eqlt	execution	numbers/phase.lsp#PHASE.1:9: unbound function PHASE	["T"]	null
+PHASE.2	ordinary	notnot,eqlt	execution	numbers/phase.lsp#PHASE.2:9: unbound function PHASE	["T"]	null
+PHASE.3	ordinary	notnot,eqlt	execution	numbers/phase.lsp#PHASE.3:9: unbound function PHASE	["T"]	null
+PHASE.4	ordinary	notnot,eqlt	execution	numbers/phase.lsp#PHASE.4:9: unbound function PHASE	["T"]	null
+PHASE.5	ordinary	notnot,eqlt	execution	numbers/phase.lsp#PHASE.5:9: unbound function PHASE	["T"]	null
+PHASE.6	ordinary	notnot,eqlt	execution	numbers/phase.lsp#PHASE.6:9: unbound function PHASE	["T"]	null
+PHASE.7	ordinary	notnot,eqlt	execution	numbers/phase.lsp#PHASE.7:9: unbound function PHASE	["T"]	null
+PHASE.8	angles	notnot,eqlt	execution	numbers/phase.lsp#PHASE.8:9: unbound function PHASE	["T"]	null
+PHASE.9	angles	notnot,eqlt	execution	numbers/phase.lsp#PHASE.9:9: unbound function PHASE	["T"]	null
+PHASE.10	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.10:13: unbound function PHASE	["T"]	null
+PHASE.11	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.11:12: unbound function PHASE	["T"]	null
+PHASE.12	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.12:12: unbound function PHASE	["T"]	null
+PHASE.13	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.13:12: unbound function PHASE	["T"]	null
+PHASE.14	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.14:13: unbound function PHASE	["T"]	null
+PHASE.15	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.15:12: unbound function PHASE	["T"]	null
+PHASE.16	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.16:12: unbound function PHASE	["T"]	null
+PHASE.17	angles	epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.17:12: unbound function PHASE	["T"]	null
+PHASE.18	angles	notnot,eqlt,epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.18:42: unbound function PHASE	["T"]	null
+PHASE.19	angles	notnot,eqlt,epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.19:42: unbound function PHASE	["T"]	null
+PHASE.20	angles	notnot,eqlt,epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.20:42: unbound function PHASE	["T"]	null
+PHASE.21	angles	notnot,eqlt,epsilon-specialized,approx=	execution	numbers/phase.lsp#PHASE.21:42: unbound function PHASE	["T"]	null
+REALPART.ERROR.1	arity	signals-error-specialized	execution	numbers/realpart.lsp#REALPART.ERROR.1:2: <eval>:0: unbound function REALPART	["T"]	null
+REALPART.ERROR.2	arity	signals-error-specialized	execution	numbers/realpart.lsp#REALPART.ERROR.2:2: <eval>:0: unbound function REALPART	["T"]	null
+IMAGPART.ERROR.1	arity	signals-error-specialized	execution	numbers/imagpart.lsp#IMAGPART.ERROR.1:2: <eval>:0: unbound function IMAGPART	["T"]	null
+IMAGPART.ERROR.2	arity	signals-error-specialized	execution	numbers/imagpart.lsp#IMAGPART.ERROR.2:2: <eval>:0: unbound function IMAGPART	["T"]	null
+REALP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+REALP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+REALP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+REALP.1	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+REALP.2	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+REALP.3	ordinary	-	match	-	["NIL"]	["NIL"]
+REALP.4	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+REALP.5	ordinary	-	match	-	["NIL"]	["NIL"]
+NUMERATOR.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+NUMERATOR.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DENOMINATOR.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DENOMINATOR.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+RATIONALP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+RATIONALP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+RATIONALP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ASH.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ASH.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ASH.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ASH.6	macro-expansion	expand-in-current-env	match	-	["6","8"]	["6","8"]
+ASH.ORDER.1	cl011	-	match	-	["4","2","1","2"]	["4","2","1","2"]
+INTEGER-LENGTH.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+INTEGER-LENGTH.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]
+INTEGER-LENGTH.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+INTEGERP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+INTEGERP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+INTEGERP.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.1	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.2	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.3	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.4	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.5A	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.6	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.7	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.8	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.9	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.10	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.11	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.12	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.13	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.14	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.ERROR.15	parse-error	signals-error-specialized	match	-	["T"]	["T"]
+PARSE-INTEGER.1	parse	-	match	-	["123","3"]	["123","3"]
+PARSE-INTEGER.2	parse	-	match	-	["123","4"]	["123","4"]
+PARSE-INTEGER.3	parse	-	match	-	["12345678901234567890","27"]	["12345678901234567890","27"]
+PARSE-INTEGER.9	parse	-	match	-	["0","2"]	["0","2"]
+PARSE-INTEGER.10	parse	-	match	-	["0","2"]	["0","2"]
+PARSE-INTEGER.11	parse	-	match	-	["0","3"]	["0","3"]
+PARSE-INTEGER.12	parse	-	match	-	["0","4"]	["0","4"]
+PARSE-INTEGER.13	parse	-	match	-	["10","5"]	["10","5"]
+PARSE-INTEGER.14	parse	-	match	-	["22","5"]	["22","5"]
+PARSE-INTEGER.15	parse	-	match	-	["34","4"]	["34","4"]
+PARSE-INTEGER.17	parse	-	match	-	["10","2"]	["10","2"]
+PARSE-INTEGER.18	parse	-	match	-	["10","2"]	["10","2"]
+PARSE-INTEGER.19	parse	-	match	-	["NIL","0"]	["NIL","0"]
+PARSE-INTEGER.20	parse	-	match	-	["NIL","0"]	["NIL","0"]
+PARSE-INTEGER.22	parse	-	match	-	["23","4"]	["23","4"]
+PARSE-INTEGER.23	parse	-	match	-	["23","4"]	["23","4"]
+PARSE-INTEGER.24	parse	-	match	-	["23","4"]	["23","4"]
+PARSE-INTEGER.25	parse	-	match	-	["23","4"]	["23","4"]
+PARSE-INTEGER.26	parse	-	match	-	["23","4"]	["23","4"]
+PARSE-INTEGER.27	parse	-	match	-	["23","4"]	["23","4"]
+PARSE-INTEGER.31	parse	-	match	-	["234","4"]	["234","4"]
+PARSE-INTEGER.32	parse	-	match	-	["234","4"]	["234","4"]
+PARSE-INTEGER.34	parse	-	match	-	["123","3"]	["123","3"]
+PARSE-INTEGER.35	parse	-	match	-	["123","3"]	["123","3"]
+PARSE-INTEGER.36	parse	-	match	-	["1234","4"]	["1234","4"]
+PARSE-INTEGER.ORDER.1	parse	-	match	-	["(17,(5,NIL))","5","1","2","3","4","5"]	["(17,(5,NIL))","5","1","2","3","4","5"]
+BOOLE.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+BOOLE.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]
+BOOLE.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+BOOLE.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+BOOLE.4	macro-expansion	expand-in-current-env	match	-	["72","72","72"]	["72","72","72"]
+BOOLE.ORDER.1	ordinary	-	match	-	["9","3","1","2","3"]	["9","3","1","2","3"]
+LOGAND.1	cl011	-	match	-	["-1"]	["-1"]
+LOGAND.2	cl011	-	match	-	["1231"]	["1231"]
+LOGAND.3	cl011	-	match	-	["-198"]	["-198"]
+LOGAND.ORDER.1	cl011	-	match	-	["18","2","1","2"]	["18","2","1","2"]
+LOGAND.ORDER.2	cl011	-	match	-	["16","3","1","2","3"]	["16","3","1","2","3"]
+LOGANDC1.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGANDC1.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGANDC1.ERROR.5	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGANDC1.1	ordinary	-	match	-	["0"]	["0"]
+LOGANDC1.2	ordinary	-	match	-	["-1"]	["-1"]
+LOGANDC1.3	ordinary	-	match	-	["123"]	["123"]
+LOGANDC1.ORDER.1	ordinary	-	match	-	["-1","2","1","2"]	["-1","2","1","2"]
+LOGANDC2.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGANDC2.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGANDC2.ERROR.5	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGANDC2.1	ordinary	-	match	-	["0"]	["0"]
+LOGANDC2.2	ordinary	-	match	-	["-1"]	["-1"]
+LOGANDC2.3	ordinary	-	execution	numbers/logandc2.lsp#LOGANDC2.3:16: unbound variable MOST-POSITIVE-FIXNUM	["4611686018427387904"]	null
+LOGANDC2.ORDER.1	ordinary	-	match	-	["-1","2","1","2"]	["-1","2","1","2"]
+LOGEQV.1	ordinary	-	match	-	["-1"]	["-1"]
+LOGEQV.2	ordinary	-	match	-	["1231"]	["1231"]
+LOGEQV.3	ordinary	-	match	-	["-198"]	["-198"]
+LOGEQV.ORDER.1	ordinary	-	match	-	["13","2","1","2"]	["13","2","1","2"]
+LOGEQV.ORDER.2	ordinary	-	match	-	["56","3","1","2","3"]	["56","3","1","2","3"]
+LOGIOR.1	cl011	-	match	-	["0"]	["0"]
+LOGIOR.2	cl011	-	match	-	["1231"]	["1231"]
+LOGIOR.3	cl011	-	match	-	["-198"]	["-198"]
+LOGIOR.ORDER.1	cl011	-	match	-	["30","2","1","2"]	["30","2","1","2"]
+LOGIOR.ORDER.2	cl011	-	match	-	["55","3","1","2","3"]	["55","3","1","2","3"]
+LOGNAND.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGNAND.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGNAND.ERROR.5	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGNAND.1	ordinary	-	match	-	["-1"]	["-1"]
+LOGNAND.2	ordinary	-	match	-	["-1"]	["-1"]
+LOGNAND.3	ordinary	-	match	-	["-124"]	["-124"]
+LOGNAND.ORDER.1	ordinary	-	match	-	["3","2","1","2"]	["3","2","1","2"]
+LOGNOR.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGNOR.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGNOR.ERROR.5	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGNOR.1	ordinary	-	match	-	["-1"]	["-1"]
+LOGNOR.2	ordinary	-	match	-	["0"]	["0"]
+LOGNOR.3	ordinary	-	match	-	["0"]	["0"]
+LOGNOR.ORDER.1	ordinary	-	match	-	["0","2","1","2"]	["0","2","1","2"]
+LOGORC1.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGORC1.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGORC1.ERROR.5	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGORC1.1	ordinary	-	match	-	["-1"]	["-1"]
+LOGORC1.2	ordinary	-	match	-	["-1"]	["-1"]
+LOGORC1.2A	ordinary	-	match	-	["0"]	["0"]
+LOGORC1.3	ordinary	-	match	-	["-124"]	["-124"]
+LOGORC1.ORDER.1	ordinary	-	match	-	["19","2","1","2"]	["19","2","1","2"]
+LOGORC2.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGORC2.ERROR.4	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGORC2.ERROR.5	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGORC2.1	ordinary	-	match	-	["-1"]	["-1"]
+LOGORC2.2	ordinary	-	match	-	["-1"]	["-1"]
+LOGORC2.2A	ordinary	-	match	-	["0"]	["0"]
+LOGORC2.3	ordinary	-	match	-	["-124"]	["-124"]
+LOGORC2.ORDER.1	ordinary	-	match	-	["27","2","1","2"]	["27","2","1","2"]
+LOGNOT.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+LOGNOT.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+LOGNOT.1	cl011	-	match	-	["-1"]	["-1"]
+LOGNOT.2	cl011	-	match	-	["0"]	["0"]
+LOGNOT.3	cl011	-	match	-	["-124"]	["-124"]
+LOGXOR.1	cl011	-	match	-	["0"]	["0"]
+LOGXOR.2	cl011	-	match	-	["1231"]	["1231"]
+LOGXOR.3	cl011	-	match	-	["-198"]	["-198"]
+LOGXOR.ORDER.1	cl011	-	match	-	["13","2","1","2"]	["13","2","1","2"]
+LOGXOR.ORDER.2	cl011	-	match	-	["56","3","1","2","3"]	["56","3","1","2","3"]
+LOGBITP.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGBITP.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGBITP.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGBITP.3	ordinary	-	execution	numbers/logbitp.lsp#LOGBITP.3:11: unbound variable MOST-POSITIVE-FIXNUM	["NIL"]	null
+LOGBITP.4	ordinary	notnot-mv-fn,notnot-mv	execution	numbers/logbitp.lsp#LOGBITP.4:22: unbound variable MOST-POSITIVE-FIXNUM	["T"]	null
+LOGBITP.5	ordinary	-	execution	numbers/logbitp.lsp#LOGBITP.5:15: unbound variable MOST-POSITIVE-FIXNUM	["NIL"]	null
+LOGBITP.6	ordinary	notnot-mv-fn,notnot-mv	execution	numbers/logbitp.lsp#LOGBITP.6:26: unbound variable MOST-POSITIVE-FIXNUM	["T"]	null
+LOGBITP.ORDER.1	ordinary	-	match	-	["NIL","2","1","2"]	["NIL","2","1","2"]
+LOGCOUNT.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGCOUNT.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGCOUNT.1	ordinary	-	match	-	["0"]	["0"]
+LOGCOUNT.2	ordinary	-	match	-	["1"]	["1"]
+LOGCOUNT.3	ordinary	-	match	-	["1"]	["1"]
+LOGCOUNT.4	ordinary	-	match	-	["2"]	["2"]
+LOGCOUNT.5	ordinary	-	match	-	["0"]	["0"]
+LOGTEST.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGTEST.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGTEST.ERROR.3	arity	signals-error-specialized	match	-	["T"]	["T"]
+LOGTEST.2	ordinary	-	match	-	["NIL"]	["NIL"]
+LOGTEST.3	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+BYTE.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+BYTE.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+BYTE.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+BYTE.1	ordinary	-	match	-	[":GOOD"]	[":GOOD"]
+BYTE.2	ordinary	-	match	-	[":GOOD"]	[":GOOD"]
+BYTE.4	macro-expansion	expand-in-current-env	match	-	["2","5"]	["2","5"]
+BYTE.5	macro-expansion	expand-in-current-env	match	-	["31","7"]	["31","7"]
+BYTE-SIZE.1	macro-expansion	expand-in-current-env	match	-	["3"]	["3"]
+BYTE-POSITION.1	macro-expansion	expand-in-current-env	match	-	["7"]	["7"]
+BYTE-POSITION.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+BYTE-POSITION.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+BYTE-SIZE.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+BYTE-SIZE.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DEPOSIT-FIELD.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DEPOSIT-FIELD.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DEPOSIT-FIELD.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DEPOSIT-FIELD.ERROR.4	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DPB.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DPB.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DPB.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+DPB.ERROR.4	cl013	signals-error-specialized	match	-	["T"]	["T"]
+LDB.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+LDB.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+LDB.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+LDB.ORDER.1	ordinary	-	match	-	["7","4","1","2","3","4"]	["7","4","1","2","3","4"]
+LDB.PLACE.1	ordinary	-	match	-	["-1","30"]	["-1","30"]
+LDB.PLACE.ORDER.1	ordinary	-	match	-	["0","#(49)","6","1","2","3","4","5","6"]	["0","#(49)","6","1","2","3","4","5","6"]
+MASK-FIELD.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MASK-FIELD.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MASK-FIELD.ERROR.3	cl013	signals-error-specialized	match	-	["T"]	["T"]
+MASK-FIELD.ORDER.1	ordinary	-	match	-	["14","4","1","2","3","4"]	["14","4","1","2","3","4"]
+MASK-FIELD.PLACE.1	ordinary	-	match	-	["-1","30"]	["-1","30"]
+MASK-FIELD.PLACE.ORDER.1	ordinary	-	match	-	["-15","#(49)","6","1","2","3","4","5","6"]	["-15","#(49)","6","1","2","3","4","5","6"]
+FLOAT.ERROR.1	arity	signals-error-specialized	execution	numbers/float.lsp#FLOAT.ERROR.1:2: <eval>:0: unbound function FLOAT	["T"]	null
+FLOAT.ERROR.2	arity	signals-error-specialized	execution	numbers/float.lsp#FLOAT.ERROR.2:2: <eval>:0: unbound function FLOAT	["T"]	null
+FLOAT.1	ordinary	notnot	execution	numbers/float.lsp#FLOAT.1:19: unbound function FLOAT	["T"]	null
+FLOAT.2	ordinary	-	execution	numbers/float.lsp#FLOAT.2:3: unbound function FLOAT	["F24:1:1:0"]	null
+FLOAT.3	ordinary	-	execution	numbers/float.lsp#FLOAT.3:3: unbound function FLOAT	["F24:-1:1:0"]	null
+FLOATP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+FLOATP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+FLOATP.1	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+FLOATP.2	ordinary	-	match	-	["NIL"]	["NIL"]
+RATIONAL.ERROR.1	arity	signals-error-specialized	execution	numbers/rational.lsp#RATIONAL.ERROR.1:2: <eval>:0: unbound function RATIONAL	["T"]	null
+RATIONAL.ERROR.2	arity	signals-error-specialized	execution	numbers/rational.lsp#RATIONAL.ERROR.2:2: <eval>:0: unbound function RATIONAL	["T"]	null
+RATIONAL.ERROR.3	arity	signals-error-specialized	execution	numbers/rational.lsp#RATIONAL.ERROR.3:2: <eval>:0: unbound function RATIONAL	["T"]	null
+RATIONALIZE.ERROR.1	arity	signals-error-specialized	execution	numbers/rationalize.lsp#RATIONALIZE.ERROR.1:2: <eval>:0: unbound function RATIONALIZE	["T"]	null
+RATIONALIZE.ERROR.2	arity	signals-error-specialized	execution	numbers/rationalize.lsp#RATIONALIZE.ERROR.2:2: <eval>:0: unbound function RATIONALIZE	["T"]	null
+RATIONALIZE.ERROR.3	arity	signals-error-specialized	execution	numbers/rationalize.lsp#RATIONALIZE.ERROR.3:2: <eval>:0: unbound function RATIONALIZE	["T"]	null
+EVENP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+EVENP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+EVENP.5	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+EVENP.6	ordinary	-	match	-	["NIL"]	["NIL"]
+EVENP.7	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+EVENP.8	ordinary	-	match	-	["NIL"]	["NIL"]
+ODDP.ERROR.1	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ODDP.ERROR.2	cl013	signals-error-specialized	match	-	["T"]	["T"]
+ODDP.5	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+ODDP.6	ordinary	-	match	-	["NIL"]	["NIL"]
+ODDP.7	ordinary	notnot-mv-fn,notnot-mv	match	-	["T"]	["T"]
+ODDP.8	ordinary	-	match	-	["NIL"]	["NIL"]
+ARITHMETIC-ERROR.3	macro-expansion	expand-in-current-env	match	-	["/","(0,(0,NIL))"]	["/","(0,(0,NIL))"]
+ARITHMETIC-ERROR-OPERATION.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+ARITHMETIC-ERROR-OPERATION.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]
+ARITHMETIC-ERROR-OPERANDS.ERROR.1	arity	signals-error-specialized	match	-	["T"]	["T"]
+ARITHMETIC-ERROR-OPERANDS.ERROR.2	arity	signals-error-specialized	match	-	["T"]	["T"]

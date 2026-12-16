@@ -1,0 +1,41 @@
+04-language.tsv CTK identities 5213 SBCL identities 21829
+registry-state SBCL CTK names
+disabled unrun unobserved 4
+omitted-by-doit unrun unobserved 2
+pending fail fail 5
+pending fail pass 10
+pending fail unobserved 130
+pending pass pass 5198
+pending pass unobserved 16479
+pending timeout unobserved 1
+Eligible and observed by both 5213
+06-types.tsv CTK identities 3446 SBCL identities 21829
+registry-state SBCL CTK names
+disabled unrun unobserved 4
+omitted-by-doit unrun unobserved 2
+pending fail pass 44
+pending fail unobserved 101
+pending pass pass 3402
+pending pass unobserved 18275
+pending timeout unobserved 1
+Eligible and observed by both 3446
+88-context-vm.tsv CTK identities 890 SBCL identities 21829
+registry-state SBCL CTK names
+disabled unrun pass 4
+omitted-by-doit unrun unobserved 2
+pending fail pass 5
+pending fail unobserved 140
+pending pass pass 881
+pending pass unobserved 20796
+pending timeout unobserved 1
+Eligible and observed by both 886
+88-context-native.tsv CTK identities 890 SBCL identities 21829
+registry-state SBCL CTK names
+disabled unrun pass 4
+omitted-by-doit unrun unobserved 2
+pending fail pass 5
+pending fail unobserved 140
+pending pass pass 881
+pending pass unobserved 20796
+pending timeout unobserved 1
+Eligible and observed by both 886

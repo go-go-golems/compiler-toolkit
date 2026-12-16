@@ -1,0 +1,5 @@
+PROBE visible 2 capacity 4 ranked (2 2)
+WIRE #A[](42) #A[2,2](1,2,3,4) #A[2,0,0]() #*0101 #(1,2) #S97.98
+SBCL	CONCATENATE.31	new	["#S97.98.99.100.101.102"]
+SBCL	CONCATENATE.32	new	["#N0"]
+REFERENCE 3644 prior 98

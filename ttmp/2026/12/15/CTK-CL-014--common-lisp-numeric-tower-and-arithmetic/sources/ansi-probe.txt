@@ -1,0 +1,15 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/80-numbers.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/80-numbers.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 80-numbers.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/80-numbers.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree e6fd723b397dd642 (HEAD c619523 + changes): 1 demands, 1 items before listing
+  required    cl/numbers                          x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+  cl/numbers: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test ctk/common-lisp-world (r1) on tree e6fd723b397dd642 after 0:05: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/numbers: part of test's plan
+  (judged by the expectations it was submitted with, config 940e6a2c63af; this checkout is tree 4d6f62f0354b3c0d)
+pass  cl/numbers @x64                      laptop    ok 1
+removed .gate.d/80-numbers.local.ts
+removed .gate.d/74-inventory.local.ts

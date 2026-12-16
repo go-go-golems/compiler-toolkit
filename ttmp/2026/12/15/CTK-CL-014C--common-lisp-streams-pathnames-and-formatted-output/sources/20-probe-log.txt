@@ -1,0 +1,16 @@
+#gate node_modules ready
+#gate cl/files: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/20-files.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/37bb61-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:56:06.516Z
+#gate enforced: 380 of the tree's 7922 files (its declared inputs), traced
+CTK-FILE-PROBE descriptor-relative publication and enumeration OK
+; in: FORMAT T
+;     (PARSE-NAMESTRING "X/ab/c.txtY" NIL NIL :START 1 :END 10)
+;
+; caught WARNING:
+;   Constant NIL conflicts with its asserted type (OR STRING PATHNAME SYNONYM-STREAM FILE-STREAM).
+;   See also:
+;     The SBCL Manual, Node "Handling of Types"
+;
+; compilation unit finished
+;   caught 1 WARNING condition
+Unhandled SIMPLE-TYPE-ERROR in thread #<SB-THREAD:THREAD "main thread" RUNNING {1001348003}>: Value of NIL in (PARSE-NAMESTRING "X/ab/c.txtY" NIL NIL :START 1 :END 10) is NIL, not a (OR STRING PATHNAME SYNONYM-STREAM FILE-STREAM).

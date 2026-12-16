@@ -1,0 +1,32 @@
+#gate node_modules ready
+#gate cl/install-clean: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-clean.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/f6bc9d-j2/work
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f6bc9d-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:00:38.798Z
+#gate enforced: 576 of the tree's 9208 files (its declared inputs), traced
+tools linux x64 v24.18.0 11.16.0 cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0 GNU ld (GNU Binutils for Ubuntu) 2.42
+production {"@go-go-golems/ctk-common-lisp":"0.1.0","@go-go-golems/compiler-toolkit":"0.3.0","@go-go-golems/ctk-mid":"0.1.0","@go-go-golems/ctk-run":"0.1.0","@go-go-golems/ctk-backend":"0.1.0","@go-go-golems/rv32":"0.1.0"}
+inputs root-lock c4779816d0b45a5dcbeccc1cb80ff6891adecf3eeaeb80e97ac4619a89662047 stage f0413486c1cdc8a7f0b24d17b765fabcf9ad83e6e4fb8fa4a9da99a70b1d82c1 embed e7652ecf54d8e4461bd0b826ffbb34af0b452e4408935371299f54d4e14edb72
+built node f6f291a22c5fee21bc4575b3d68222acfe1c30ac9d1c6e06d87b5f1692eba9ac 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+built npm f6f291a22c5fee21bc4575b3d68222acfe1c30ac9d1c6e06d87b5f1692eba9ac 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+npm notice
+npm notice New major version of npm available! 11.16.0 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+refusal Error: expected a locked workspace for @go-go-golems/rv32
+refusal Error: stale apps/common-lisp/src/world/library-sources.ts, run npm run embed-library -w apps/common-lisp
+refusal Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@go-go-golems/compiler-toolkit' imported from /home/manuel/.cache/ctk-gate/gated/local-jobs/f6bc9d-j2/work/second root/deeper/release/apps/common-lisp/src/index.ts
+npm notice
+npm notice New major version of npm available! 11.16.0 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+REPL ["MAKE-COUNTER","*OLD*","11","MAKE-COUNTER","16","5"]
+imports {"@go-go-golems/ctk-common-lisp":"apps/common-lisp/src/index.ts","@go-go-golems/ctk-common-lisp/node-files":"apps/common-lisp/src/node-files.ts","@go-go-golems/ctk-common-lisp/node-foreign":"apps/common-lisp/src/node-foreign.ts","@go-go-golems/ctk-common-lisp/node-sqlite":"apps/common-lisp/src/node-sqlite.ts","@go-go-golems/ctk-common-lisp/systems":"apps/common-lisp/src/systems.ts","@go-go-golems/ctk-run/window":"packages/run/src/native/window.ts","@go-go-golems/ctk-run":"packages/run/src/runtime.ts","@go-go-golems/ctk-mid":"packages/mid/src/index.ts","@go-go-golems/ctk-backend":"packages/backend/src/index.ts","@go-go-golems/compiler-toolkit":"packages/toolkit/src/index.ts","@go-go-golems/rv32":"packages/rv32/src/index.ts"}
+consumer v24.18.0 x64 Node-API 10 VM (17 NIL) NEXT 42 native entries 1 restored 42 C -72340172838076673
+reinstalled after removal

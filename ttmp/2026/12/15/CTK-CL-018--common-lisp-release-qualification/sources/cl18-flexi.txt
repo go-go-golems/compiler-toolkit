@@ -1,0 +1,96 @@
+.gate.d/62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/018-candidate for ctk-cl-018-candidate on tree 5678f0596180e469 (HEAD d088918 + changes): 15 demands, 15 items before listing
+  required    cl/tgs                              x64
+  required    cl/tgs                              arm64
+  required    cl/flexi                            x64
+  required    cl/flexi                            arm64
+  required    cl/flexi-files-kafka                x64
+  required    cl/flexi-files-tilton               x64
+  required    cl/flexi-files-mac_chars            x64
+  required    cl/flexi-files-hebrew               x64
+  required    cl/flexi-files-russian              x64
+  required    cl/flexi-files-xjt                  x64
+  required    cl/flexi-files-unicode_demo-utf8    x64
+  required    cl/flexi-files-unicode_demo-ucs2_le x64
+  required    cl/flexi-files-unicode_demo-ucs2_be x64
+  required    cl/flexi-files-unicode_demo-ucs4_le x64
+  required    cl/flexi-files-unicode_demo-ucs4_be x64
+  --also cl/tgs: test takes it already
+  --also cl/flexi: test takes it already
+  --also cl/flexi-files-kafka: test takes it already
+  --also cl/flexi-files-tilton: test takes it already
+  --also cl/flexi-files-mac_chars: test takes it already
+  --also cl/flexi-files-hebrew: test takes it already
+  --also cl/flexi-files-russian: test takes it already
+  --also cl/flexi-files-xjt: test takes it already
+  --also cl/flexi-files-unicode_demo-utf8: test takes it already
+  --also cl/flexi-files-unicode_demo-ucs2_le: test takes it already
+  --also cl/flexi-files-unicode_demo-ucs2_be: test takes it already
+  --also cl/flexi-files-unicode_demo-ucs4_le: test takes it already
+  --also cl/flexi-files-unicode_demo-ucs4_be: test takes it already
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 5678f0596180e469 in 2.0 s
+uu: copied tree 5678f0596180e469 in 7.8 s
+submitted r9102: test ctk-cl/018-candidate: 15 items, expected about 35 min (measured, and configured for 3 of 15 demands not measured yet)
+[1:03] r9102: 0 of 15 items have an outcome; 1 job running, 14 queued, 0 provisional item reports in running jobs; about 35 min more (measured, and configured for 3 of 15 demands not measured yet)
+[2:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 35 min more (measured, and configured for 3 of 15 demands not measured yet)
+[3:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[4:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[5:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[6:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[7:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[8:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[9:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[10:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[11:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[12:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[13:00] r9102: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 30 min more (measured, and configured for 3 of 15 demands not measured yet)
+[14:00] r9102: 0 of 15 items have an outcome; 7 jobs running, 8 queued, 0 provisional item reports in running jobs; about 25 min more (measured, and configured for 3 of 15 demands not measured yet)
+[15:05] r9102: 0 of 15 items have an outcome; 8 jobs running, 7 queued, 0 provisional item reports in running jobs; about 25 min more (measured, and configured for 3 of 15 demands not measured yet)
+[16:01] r9102: 0 of 15 items have an outcome; 8 jobs running, 7 queued, 0 provisional item reports in running jobs; about 25 min more (measured, and configured for 3 of 15 demands not measured yet)
+[17:05] r9102: 0 of 15 items have an outcome; 8 jobs running, 7 queued, 0 provisional item reports in running jobs; about 25 min more (measured, and configured for 3 of 15 demands not measured yet)
+[18:05] r9102: 0 of 15 items have an outcome; 9 jobs running, 6 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 3 of 15 demands not measured yet)
+[19:02] r9102: 0 of 15 items have an outcome; 10 jobs running, 5 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 3 of 15 demands not measured yet)
+[20:01] r9102: 1 of 15 items have an outcome; 10 jobs running, 4 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 2 of 14 demands not measured yet; some of its jobs have run past their estimates)
+[21:04] r9102: 2 of 15 items have an outcome; 11 jobs running, 2 queued, 0 provisional item reports in running jobs; about 20 min more (measured, and configured for 1 of 13 demands not measured yet; some of its jobs have run past their estimates)
+[22:05] r9102: 5 of 15 items have an outcome; 8 jobs running, 2 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[23:03] r9102: 7 of 15 items have an outcome; 6 jobs running, 2 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[24:01] r9102: 7 of 15 items have an outcome; 6 jobs running, 2 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[25:03] r9102: 7 of 15 items have an outcome; 8 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[26:01] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[27:01] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[28:04] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[29:02] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[30:01] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[31:02] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[32:05] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[33:01] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[34:03] r9102: 9 of 15 items have an outcome; 6 jobs running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times; some of its jobs have run past their estimates)
+[35:05] r9102: 10 of 15 items have an outcome; 5 jobs running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times; some of its jobs have run past their estimates)
+[36:05] r9102: 11 of 15 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times; some of its jobs have run past their estimates)
+[37:01] r9102: 11 of 15 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times; some of its jobs have run past their estimates)
+[38:04] r9102: 12 of 15 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[39:04] r9102: 12 of 15 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[40:03] r9102: 14 of 15 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+PASS  test ctk-cl/018-candidate (r9102) on tree 5678f0596180e469 after 40:09: 15 items, 15 run, 0 shared, 0 already proven
+  narrowed to --suites cl/tgs,cl/flexi,cl/flexi-files-kafka,cl/flexi-files-tilton,cl/flexi-files-mac_chars,cl/flexi-files-hebrew,cl/flexi-files-russian,cl/flexi-files-xjt,cl/flexi-files-unicode_demo-utf8,cl/flexi-files-unicode_demo-ucs2_le,cl/flexi-files-unicode_demo-ucs2_be,cl/flexi-files-unicode_demo-ucs4_le,cl/flexi-files-unicode_demo-ucs4_be: part of test's plan
+  (judged by the expectations it was submitted with, config a0d9b3239d06; this checkout is tree 536e24de0d4aa52b)
+pass  cl/tgs @x64                          uu        ok 1
+pass  cl/tgs @arm64                        bling     ok 1
+pass  cl/flexi @x64                        uu        ok 1
+pass  cl/flexi @arm64                      bling     ok 1
+pass  cl/flexi-files-kafka @x64            uu        ok 1
+pass  cl/flexi-files-tilton @x64           uu        ok 1
+pass  cl/flexi-files-mac_chars @x64        uu        ok 1
+pass  cl/flexi-files-hebrew @x64           uu        ok 1
+pass  cl/flexi-files-russian @x64          uu        ok 1
+pass  cl/flexi-files-xjt @x64              uu        ok 1
+pass  cl/flexi-files-unicode_demo-utf8 @x64 uu        ok 1
+pass  cl/flexi-files-unicode_demo-ucs2_le @x64 uu        ok 1
+pass  cl/flexi-files-unicode_demo-ucs2_be @x64 uu        ok 1
+pass  cl/flexi-files-unicode_demo-ucs4_le @x64 uu        ok 1
+pass  cl/flexi-files-unicode_demo-ucs4_be @x64 uu        ok 1
+removed .gate.d/62-gray.local.ts

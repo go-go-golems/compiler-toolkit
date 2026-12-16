@@ -1,0 +1,7 @@
+#gate node_modules ready
+#gate cl/visitor-resume: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/46-visitor.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b852bb-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:16:40.248Z
+#gate enforced: 483 of the tree's 8684 files (its declared inputs), traced
+{"policy":"vm","peak":0,"links":0,"closes":0,"observers":0,"calls":0,"answers":["((7 :VISITED) 2 2)","((17 :VISITED) 2 2)","(((:SAVED 4) :STOP) 2 2)","((23 :VISITED) 2 2)","((123 :VISITED) 3 3)","(NIL 2 2)","((123 :VISITED) 2 2)"],"live":[0,0,0,0,0],"afterDrop":0,"maximumDepth":12,"collections":1521,"fast":0,"misses":0}
+{"policy":"general","peak":9,"links":28,"closes":28,"observers":966,"calls":523,"answers":["((7 :VISITED) 2 2)","((17 :VISITED) 2 2)","(((:SAVED 4) :STOP) 2 2)","((23 :VISITED) 2 2)","((123 :VISITED) 3 3)","(NIL 2 2)","((123 :VISITED) 2 2)"],"live":[8,8,8,8,8],"afterDrop":7,"maximumDepth":12,"collections":2487,"fast":0,"misses":0}
+{"policy":"specialized","peak":9,"links":28,"closes":28,"observers":881,"calls":471,"answers":["((7 :VISITED) 2 2)","((17 :VISITED) 2 2)","(((:SAVED 4) :STOP) 2 2)","((23 :VISITED) 2 2)","((123 :VISITED) 3 3)","(NIL 2 2)","((123 :VISITED) 2 2)"],"live":[8,8,8,8,8],"afterDrop":7,"maximumDepth":12,"collections":2402,"fast":55,"misses":0}

@@ -1,0 +1,13 @@
+.gate.d/53-selections.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 53-selections.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/53-selections.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree c946d96f4279833b (HEAD 84ba92f + changes): 1 demands, 1 items before listing
+  required    cl/edit-selections                  x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/edit-selections)
+submitted r1: test ctk/common-lisp-world: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree c946d96f4279833b after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/edit-selections: part of test's plan
+  (judged by the expectations it was submitted with, config a32328229a8c; this checkout is tree 26341d83df0d4eb0)
+pass  cl/edit-selections @x64              laptop    ok 1
+removed .gate.d/53-selections.local.ts

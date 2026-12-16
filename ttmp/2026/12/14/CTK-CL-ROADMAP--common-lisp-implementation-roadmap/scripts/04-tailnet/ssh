@@ -1,0 +1,15 @@
+#!/bin/sh
+# Gate and rsync use both host and user@host. Retain each LAN host key.
+set -eu
+peer=
+for arg do
+  case "$arg" in
+    uu.local|manuel@uu.local) peer=uu; break ;;
+    bling.local|manuel@bling.local) peer=bling; break ;;
+  esac
+done
+if [ -z "$peer" ]; then exec /usr/bin/ssh "$@"; fi
+
+address=$(tailscale ip -4 "$peer")
+case "$address" in ''|*[!0-9.]*) echo "Expected one IPv4 address for $peer" >&2; exit 1 ;; esac
+exec /usr/bin/ssh -o StrictHostKeyChecking=yes -o HostKeyAlias="$peer.local" -o HostName="$address" "$@"

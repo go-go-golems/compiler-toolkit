@@ -1,0 +1,38 @@
+{
+  "cl-asdf": {
+    "url": "https://deb.debian.org/debian/pool/main/c/cl-asdf/cl-asdf_3.3.7.3.orig.tar.bz2",
+    "manifest": "c/cl-asdf/cl-asdf_3.3.7.3-2.dsc",
+    "bytes": 414591,
+    "sha256": "1365913a58a9325a7ea24c481173926692d4765a7cc186ebd5f40fd1bc135936"
+  },
+  "cl-alexandria": {
+    "url": "https://deb.debian.org/debian/pool/main/c/cl-alexandria/cl-alexandria_20240125.git8514d8e.orig.tar.xz",
+    "manifest": "c/cl-alexandria/cl-alexandria_20240125.git8514d8e-1.dsc",
+    "bytes": 49404,
+    "sha256": "757434015723804fb27e0d4aa739fa93553209d947e3aba5637018129f636be8"
+  },
+  "cl-ppcre": {
+    "url": "https://deb.debian.org/debian/pool/main/c/cl-ppcre/cl-ppcre_20250606.gita2ea581.orig.tar.xz",
+    "manifest": "c/cl-ppcre/cl-ppcre_20250606.gita2ea581-1.dsc",
+    "bytes": 115112,
+    "sha256": "b036c22088312baf54768a4945b213d51bea7fba18da6041a9ff3037f05b0851"
+  },
+  "flexi-streams": {
+    "url": "https://deb.debian.org/debian/pool/main/f/flexi-streams/flexi-streams_20240427.git4951d57.orig.tar.xz",
+    "manifest": "f/flexi-streams/flexi-streams_20240427.git4951d57-1.dsc",
+    "bytes": 167252,
+    "sha256": "21be7e964914b461290980854d87644ff98960008ad82dc4d178f4ee001b7e81"
+  },
+  "trivial-gray-streams": {
+    "url": "https://deb.debian.org/debian/pool/main/t/trivial-gray-streams/trivial-gray-streams_20240217.gita7ead68.orig.tar.xz",
+    "manifest": "t/trivial-gray-streams/trivial-gray-streams_20240217.gita7ead68-1.dsc",
+    "bytes": 7664,
+    "sha256": "908b61eb804db1deb732a1b27d8cb145d34a701989406918012d7ed65152e546"
+  },
+  "cl-rt": {
+    "url": "https://deb.debian.org/debian/pool/main/c/cl-rt/cl-rt_20090812.gita6a7503.orig.tar.xz",
+    "manifest": "c/cl-rt/cl-rt_20090812.gita6a7503-1.dsc",
+    "bytes": 10092,
+    "sha256": "aaaa6c1d2104f4796b028652d2d629b329a75e8e82e6b10bd8b651999261a425"
+  }
+}

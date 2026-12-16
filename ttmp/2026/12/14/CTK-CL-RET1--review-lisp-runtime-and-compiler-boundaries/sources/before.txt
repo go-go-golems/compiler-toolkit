@@ -1,0 +1,21 @@
+#gate node_modules ready
+#gate cl/storage: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/14/CTK-CL-RET1--review-lisp-runtime-and-compiler-boundaries/scripts/01-storage.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/904049-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T04:55:19.900Z
+#gate enforced: 299 of the tree's 7251 files (its declared inputs), traced
+policy workload answer cells allocations moves instructions calls depth remaining-pools
+ordinary direct ["5"] 1 16 0 16 3 2 0
+ordinary captured ["5"] 1 22 0 20 5 3 0
+ordinary escaped ["5"] 1 27 11 23 6 3 1
+ordinary recursive ["4"] 1 27 0 102 19 6 0
+ordinary mutual ["T","T"] 2 48 0 161 26 6 0
+ordinary mutation ["2"] 1 18 0 17 4 2 0
+ordinary pending ["(1)","2"] 0 24 3 17 3 1 0
+ordinary counter ["16","5"] 2 64 22 83 16 2 2
+stress direct ["5"] 1 16 0 16 3 2 0
+stress captured ["5"] 1 22 0 20 5 3 0
+stress escaped ["5"] 1 27 11 23 6 3 1
+stress recursive ["4"] 1 27 0 102 19 6 0
+stress mutual ["T","T"] 2 48 0 161 26 6 0
+stress mutation ["2"] 1 18 0 17 4 2 0
+stress pending ["(1)","2"] 0 24 3 17 3 1 0
+stress counter ["16","5"] 2 64 22 83 16 2 2

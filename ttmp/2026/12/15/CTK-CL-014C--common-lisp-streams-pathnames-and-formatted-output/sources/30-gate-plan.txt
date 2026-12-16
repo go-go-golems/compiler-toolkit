@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 9c16ec66501fd83f (HEAD 6a28aea + changes): 1 demands, 1 items before listing
+  required    cl/format                           x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree 9c16ec66501fd83f after 0:00: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/format: part of test's plan
+  (judged by the expectations it was submitted with, config 752bfadaf4a3; this checkout is tree 2c13aebb26c89d55)
+pass  cl/format @x64                       laptop    ok 1

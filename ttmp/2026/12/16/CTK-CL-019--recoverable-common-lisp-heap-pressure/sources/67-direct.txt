@@ -1,0 +1,22 @@
+.gate.d/76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl19-direct-3a2c81b for ctk-cl-019-storage on tree e86412668ea53240 (HEAD 3a2c81b + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree e86412668ea53240 in 9.2 s
+submitted r9933: timing timing/cl19-direct-3a2c81b: 1 items, expected about 7 min (measured times)
+[1:00] r9933: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[2:00] r9933: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[3:04] r9933: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[4:01] r9933: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[5:00] r9933: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[6:01] r9933: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[7:03] r9933: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/cl19-direct-3a2c81b (r9933) on tree e86412668ea53240 after 7:31: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 8276e4d6a231; this checkout is tree df98075701d52d7f)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9934: at its start 9 cores of other work (j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9898 test/apps/common-lisp; j9900 test/apps/workbench; j9931 cl/rt-native; j9929 cl/rt-vm), load 16.18 9.72 9.30
+timed job j9934: at its end 11 cores of other work (j8847 cl/rt-native; j8996 cl/asdf-native-ppcre-upstream; j9931 cl/rt-native; j9929 cl/rt-vm; j9940 cl/asdf-native-ppcre-preload; j9936 cl/asdf-ppcre-upstream; j9938 cl/asdf-native-ppcre-upstream; j9968 cl/asdf-native-events; j10149 cl/diagnostic-schema-native; j9962 cl/asdf-native-alexandria; j10055 cl/ansi-standard), load 16.56 14.37 11.69
+results: /tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3a2c81b.jsonl, cl19-direct-3a2c81b.state.txt
+removed .gate.d/76-host.local.ts

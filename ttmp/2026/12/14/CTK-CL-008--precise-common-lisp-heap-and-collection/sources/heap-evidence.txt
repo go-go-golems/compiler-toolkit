@@ -1,0 +1,53 @@
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/heap.test.ts
+✔ moving an overlapping range preserves identity, sharing and a cycle (9.719131ms)
+✔ temporary roots unwind on exceptions, while registered owners publish current values (0.675593ms)
+✔ weak reachability is decided only after all strong paths are traversed (0.362216ms)
+✔ growth under a word budget protects pending arguments and charges empty objects (1.410476ms)
+✔ string and bit-vector stores enforce their element types and scalar indices (0.489851ms)
+✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (0.452961ms)
+✔ a raw limb identical to a live handle neither marks it nor becomes a tagged field (0.351452ms)
+✔ ratios normalize and retain both bignums through collection and complex construction (0.773007ms)
+✔ complex promotion rounds exact components directly to the common float precision (3.378033ms)
+✔ all directed graphs on three vertices retain exactly the reachable vertices (148.486483ms)
+✔ a deep list spanning the unsigned 16-bit domain is traced iteratively (206.378352ms)
+✔ replacing a byte table with a list under three different collection schedules (34.931475ms)
+ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+✔ verification detects a stale external root and stress exposes an unprotected argument (0.314122ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 837.038271
+#gate batch 3: 1 of 1 items reported, exit 0, 1.0 s
+--
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/heap.test.ts
+✔ moving an overlapping range preserves identity, sharing and a cycle (9.09521ms)
+✔ temporary roots unwind on exceptions, while registered owners publish current values (2.278906ms)
+✔ weak reachability is decided only after all strong paths are traversed (0.61443ms)
+✔ growth under a word budget protects pending arguments and charges empty objects (0.457564ms)
+✔ string and bit-vector stores enforce their element types and scalar indices (0.600778ms)
+✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (0.606651ms)
+✔ a raw limb identical to a live handle neither marks it nor becomes a tagged field (0.410734ms)
+✔ ratios normalize and retain both bignums through collection and complex construction (0.694158ms)
+✔ complex promotion rounds exact components directly to the common float precision (4.310496ms)
+✔ all directed graphs on three vertices retain exactly the reachable vertices (198.384564ms)
+✔ a deep list spanning the unsigned 16-bit domain is traced iteratively (330.820264ms)
+✔ replacing a byte table with a list under three different collection schedules (75.410945ms)
+ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+✔ verification detects a stale external root and stress exposes an unprotected argument (0.504714ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1109.293691
+#gate batch 13: 1 of 1 items reported, exit 0, 1.3 s

@@ -1,0 +1,15 @@
+.gate.d/93-selections-timing.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/93-selections-timing.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 93-selections-timing.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/93-selections-timing.ts (1 .local: this worktree's own)
+timing timing/ret4-select-plain for compiler-toolkit on tree 59c49e3253c2fe27 (HEAD 678a82d + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 59c49e3253c2fe27 in 5.6 s
+submitted r7495: timing timing/ret4-select-plain: 1 items, expected under a minute (measured times)
+PASS  timing timing/ret4-select-plain (r7495) on tree 59c49e3253c2fe27 after 0:26: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 088540ed36e8; this checkout is tree 5a78b4863bb81431)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7496: at its start 0 cores of other work (none), load 0.26 0.26 0.26
+timed job j7496: at its end 0 cores of other work (none), load 0.48 0.31 0.27
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources/ret4-select-plain.jsonl, ret4-select-plain.state.txt
+removed .gate.d/93-selections-timing.local.ts

@@ -1,0 +1,23 @@
+.gate.d/76-exchange.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/76-exchange.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-tail-references.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts, 75-tail-programs.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts, 76-exchange.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/76-exchange.ts, 90-events.ts (3 .local: this worktree's own)
+timing timing/ret5-factorial for ctk-cl-ret5-review on tree d17be4d04d8df815 (HEAD ee579f0 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree d17be4d04d8df815 in 9.0 s
+submitted r7986: timing timing/ret5-factorial: 1 items, expected about 7 min (measured times)
+  ctk-cl-ret5-review has 1 other active timing (r7960 timing/ret5-project: 1 items to go): each runs to its own end
+[1:03] r7986: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[2:05] r7986: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[3:04] r7986: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[4:07] r7986: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[5:00] r7986: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[6:00] r7986: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[7:00] r7986: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  timing timing/ret5-factorial (r7986) on tree d17be4d04d8df815 after 7:59: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 1f1c4174c3d0; this checkout is tree ee29e4d42adee853)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7987: at its start 8 cores of other work (j7951 test/apps/scheme; j7964 stress/js-gc; j7751 test/apps/wasm; j7961 bench/timed), load 18.52 19.07 18.16
+timed job j7987: at its end 8 cores of other work (j7951 test/apps/scheme; j7964 stress/js-gc; j7961 bench/timed; j8111 cl/ansi-standard; j8113 cl/ansi-cons; j8076 cl/ansi-identity; j8128 cl/object-cache), load 12.73 16.10 17.16
+results: /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/ret5-factorial.jsonl, ret5-factorial.state.txt
+removed .gate.d/76-exchange.local.ts

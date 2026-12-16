@@ -1,0 +1,55 @@
+#gate node_modules ready
+#gate cl/native-application: bash -ec node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/common-lisp/test/native-*.test.ts apps/common-lisp/test/numeric.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/common-lisp/test/native-*.test.ts apps/common-lisp/test/numeric.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/bc7313-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T02:19:52.315Z
+#gate enforced: 476 of the tree's 8634 files (its declared inputs), traced
+✔ native operation boundaries preserve resolved function identity and storage (42.405583ms)
+✔ native flow distinguishes default and supplied packets and both guarded continuations (22.063937ms)
+✔ a lexical value used only by cleanup survives the transfer and the caller packet prefix (8.18813ms)
+✔ layout separates suppliedness, opaque packet tails, lexical writes and raw metadata (12.260393ms)
+✔ the native frame rejects a bad resume, direct exit, missing binding, invalid word or overfull packet (5.48713ms)
+✔ inline selection requires the standard symbol and a supported primitive arity (8.646331ms)
+✔ guarded calls and exact overflow in baseline (196.694054ms)
+✔ guarded calls and exact overflow in standard (162.965358ms)
+✔ site replacement cannot omit storage, change the exit graph or reinterpret a guard (27.585469ms)
+✔ WebAssembly specialization agrees with bytecode across guards, effects, and replacement (1385.840356ms)
+✔ native specialization agrees with bytecode across guards, effects, and replacement (2061.684361ms)
+✔ an old and a new module both guard a redefined dependency on every entry (50.97327ms)
+✔ pool collection and explicit session closure release exactly the resources they own (40.373301ms)
+✔ graph construction and description are passive, site selection is cached and the plan belongs to the graph (26.715116ms)
+✔ a failed native operation is never replayed and runs the established cleanup once (30.001933ms)
+✔ a native zero-value result survives a bytecode caller and projects to NIL in one context (22.739098ms)
+✔ switching backends affects future definitions, including callers of old code (82.234004ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9552.369687
+✔ native operation boundaries preserve resolved function identity and storage (25.74496ms)
+✔ native flow distinguishes default and supplied packets and both guarded continuations (26.016189ms)
+✔ a lexical value used only by cleanup survives the transfer and the caller packet prefix (8.226774ms)
+✔ layout separates suppliedness, opaque packet tails, lexical writes and raw metadata (8.702245ms)
+✔ the native frame rejects a bad resume, direct exit, missing binding, invalid word or overfull packet (3.5878ms)
+✔ inline selection requires the standard symbol and a supported primitive arity (9.674804ms)
+✔ guarded calls and exact overflow in baseline (245.230056ms)
+✔ guarded calls and exact overflow in standard (237.938805ms)
+✔ site replacement cannot omit storage, change the exit graph or reinterpret a guard (24.454119ms)
+✔ WebAssembly specialization agrees with bytecode across guards, effects, and replacement (1400.375129ms)
+✔ native specialization agrees with bytecode across guards, effects, and replacement (2432.909339ms)
+✔ an old and a new module both guard a redefined dependency on every entry (73.400689ms)
+✔ pool collection and explicit session closure release exactly the resources they own (50.17989ms)
+✔ graph construction and description are passive, site selection is cached and the plan belongs to the graph (52.041361ms)
+✔ a failed native operation is never replayed and runs the established cleanup once (40.275082ms)
+✔ a native zero-value result survives a bytecode caller and projects to NIL in one context (17.424765ms)
+✔ switching backends affects future definitions, including callers of old code (75.270125ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8935.890008

@@ -1,0 +1,5 @@
+CHAPTER symbols 1145 original 1145 previously matched 40
+CHAPTER packages 500 original 338 previously matched 4
+CHAPTER hash-tables 158 original 158 previously matched 0
+CHAPTER types-and-classes 626 original 552 previously matched 7
+INVENTORY 2429

@@ -1,0 +1,96 @@
+#gate node_modules ready
+#gate cl/print-fields: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f0ce7f-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:02:53.974Z
+#gate enforced: 535 of the tree's 9300 files (its declared inputs), traced
+SBCL
+FIELD "~2f" 1 "1."
+FIELD "~3@f" 1 "+1."
+FIELD "~2f" 1.1 "1."
+FIELD "~0f" 0.01 ".01"
+FIELD "~0,0f" 0.01 "."
+FIELD "~3f" 9.9999 "10."
+FIELD "~5e" 1.0 "1.e+0"
+FIELD "~6e" 1.0 "1.0e+0"
+FIELD "~7e" 1.0 " 1.0e+0"
+FIELD "~e" 1.0 "1.0e+0"
+FIELD "~1f" 1 "1."
+FIELD "~0f" 1 "1."
+FIELD "~2,0f" 1 "1."
+FIELD "~6e" 9.91 "9.9e+0"
+FIELD "~5e" 9.9999 "10.e+0"
+FIELD "~6e" 9.9999 "10.e+0"
+FIELD "~7e" 9.9999 "10.0e+0"
+FIELD "~7e" -9.9999 "-10.e+0"
+FIELD "~6,1e" 9.9999 "10.0e+0"
+FIELD "~6e" 9.9999e9 "10.e+9"
+FIELD "~7e" 9.9999e9 "10.0e+9"
+FIELD "~7e" 9.9999e-10 "10.e-10"
+FIELD "~6,1,1,1,'*e" 9.9999e9 "******"
+FIELD "~6,,1,1,'*e" 9.9999e9 "10.e+9"
+FIELD "~5,,,0e" 9.9999 "1.e+1"
+FIELD "~6,,,0e" 9.9999 "1.0e+1"
+FIELD "~6,1,,0e" 9.9999 "1.0e+1"
+FIELD "~6,,,-1e" 9.9999 "0.1e+2"
+FIELD "~7,,,-1e" 9.9999 " 0.1e+2"
+FIELD "~7,2,,-1e" 9.9999 "0.10e+2"
+FIELD "~7,,,2e" 9.9999 "100.e-1"
+FIELD "~7,2,,2e" 9.9999 "100.0e-1"
+SMALL SINGLE-FLOAT 1 0 "1.4012985e-45" T
+SMALL SINGLE-FLOAT 1 1/4 "1.4012985e-45" T
+SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+SMALL SINGLE-FLOAT 24 1/4 "1.50936e-38" T
+SMALL DOUBLE-FLOAT 1 0 "4.940656458412465d-324" T
+SMALL DOUBLE-FLOAT 1 1/4 "4.940656458412465d-324" T
+SMALL DOUBLE-FLOAT 53 0 "2.2250738585072627d-308" T
+SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307885d-308" T
+COEFFICIENT 15 -34 7871617654325096 -167 983952206790637 23384026197294446691258957323460528314494920687616 1 23765408559391586829522526956307418 T 0.420779637556376e-34
+COEFFICIENT 7 -31 11743817 -127 11743817 170141183460469231731687303715884105728 1 14487723728716767927608488782791 T 0.6902395e-31
+
+CTK
+FIELD "~2f" 1 "1."
+FIELD "~3@f" 1 "+1."
+FIELD "~2f" 1.1 "1."
+FIELD "~0f" 0.01 ".0"
+FIELD "~0,0f" 0.01 "0."
+FIELD "~3f" 9.9999 "10."
+FIELD "~5e" 1.0 "1.e+0"
+FIELD "~6e" 1.0 "1.0e+0"
+FIELD "~7e" 1.0 " 1.0e+0"
+FIELD "~e" 1.0 "1.0e+0"
+FIELD "~1f" 1 "1."
+FIELD "~0f" 1 "1."
+FIELD "~2,0f" 1 "1."
+FIELD "~6e" 9.91 "9.9e+0"
+FIELD "~5e" 9.9999 "1.e+1"
+FIELD "~6e" 9.9999 "1.0e+1"
+FIELD "~7e" 9.9999 " 1.0e+1"
+FIELD "~7e" -9.9999 "-1.0e+1"
+FIELD "~6,1e" 9.9999 "1.0e+1"
+FIELD "~6e" 9.9999e9 "1.e+10"
+FIELD "~7e" 9.9999e9 "1.0e+10"
+FIELD "~7e" 9.9999e-10 " 1.0e-9"
+FIELD "~6,1,1,1,'*e" 9.9999e9 "******"
+FIELD "~6,,1,1,'*e" 9.9999e9 "******"
+FIELD "~5,,,0e" 9.9999 ".1e+2"
+FIELD "~6,,,0e" 9.9999 "0.1e+2"
+FIELD "~6,1,,0e" 9.9999 "0.1e+2"
+FIELD "~6,,,-1e" 9.9999 ".01e+3"
+FIELD "~7,,,-1e" 9.9999 "0.01e+3"
+FIELD "~7,2,,-1e" 9.9999 "0.01e+3"
+FIELD "~7,,,2e" 9.9999 "10.0e+0"
+FIELD "~7,2,,2e" 9.9999 "10.0e+0"
+SMALL SINGLE-FLOAT 1 0 "1.0e-45" T
+SMALL SINGLE-FLOAT 1 1/4 "1.0e-45" T
+SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+SMALL SINGLE-FLOAT 24 1/4 "1.5093599e-38" T
+SMALL DOUBLE-FLOAT 1 0 "5.0d-324" T
+SMALL DOUBLE-FLOAT 1 1/4 "5.0d-324" T
+SMALL DOUBLE-FLOAT 53 0 "2.2250738585072626d-308" T
+SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307883d-308" T
+COEFFICIENT 15 -34 7871617654325096 -167 983952206790637 23384026197294446691258957323460528314494920687616 1 23765408559391586829522526956307418 T 0.420779637556376e-34
+COEFFICIENT 7 -31 11743817 -127 11743817 170141183460469231731687303715884105728 1 14487723728716767927608488782791 T 0.6902395e-31
+
+COEFFICIENT-CHECK {"platform":"SBCL","places":"15","exponent":"-34","rendered":"0.420779637556376e-34","exact":{"midpoint":"below","nearest":["420779637556376"]},"rationalized":{"midpoint":"above","nearest":["420779637556377"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"7","exponent":"-31","rendered":"0.6902395e-31","exact":{"midpoint":"below","nearest":["6902395"]},"rationalized":{"midpoint":"above","nearest":["6902396"]}}
+COEFFICIENT-CHECK {"platform":"CTK","places":"15","exponent":"-34","rendered":"0.420779637556376e-34","exact":{"midpoint":"below","nearest":["420779637556376"]},"rationalized":{"midpoint":"above","nearest":["420779637556377"]}}
+COEFFICIENT-CHECK {"platform":"CTK","places":"7","exponent":"-31","rendered":"0.6902395e-31","exact":{"midpoint":"below","nearest":["6902395"]},"rationalized":{"midpoint":"above","nearest":["6902396"]}}

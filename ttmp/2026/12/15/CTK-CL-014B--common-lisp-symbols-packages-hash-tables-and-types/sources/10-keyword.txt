@@ -1,0 +1,15 @@
+.gate.d/64-packages.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/64-packages.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-packages.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/64-packages.ts, 65-hash.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/65-hash.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree ff996351b27c6cfd (HEAD 157a8e8 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/packages                         x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk/common-lisp-world (r1) on tree ff996351b27c6cfd after 0:01: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/packages,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 1b48937cc6a3; this checkout is tree 8bc579bfcb228db2)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/packages @x64                     laptop    ok 1
+removed .gate.d/64-packages.local.ts

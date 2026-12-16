@@ -1,0 +1,95 @@
+#gate node_modules ready
+#gate cl/files: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/20-files.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T19:14:22.341Z
+#gate enforced: 402 of the tree's 7978 files (its declared inputs), traced
+CTK-FILE-PROBE descriptor-relative publication and enumeration OK
+{"form":"(let ((p (pathname \"/a/b/name.txt\"))) (values (pathname-directory p) (pathname-name p) (pathname-type p) (namestring p)))","expected":"((:ABSOLUTE \"a\" \"b\") \"name\" \"txt\" \"/a/b/name.txt\")","observed":"((:ABSOLUTE \"a\" \"b\") \"name\" \"txt\" \"/a/b/name.txt\")"}
+{"form":"(let ((p (pathname \"../foo.bar.baz\"))) (values (pathname-directory p) (pathname-name p) (pathname-type p)))","expected":"((:RELATIVE :UP) \"foo.bar\" \"baz\")","observed":"((:RELATIVE :UP) \"foo.bar\" \"baz\")"}
+{"form":"(let ((p (pathname \".profile\"))) (values (pathname-name p) (pathname-type p)))","expected":"(\".profile\" NIL)","observed":"(\".profile\" NIL)"}
+{"form":"(let ((p (parse-namestring \"X/ab/c.txtY\" nil *default-pathname-defaults* :start 1 :end 10))) (namestring p))","expected":"(\"/ab/c.txt\")","observed":"(\"/ab/c.txt\")"}
+{"form":"(pathname-match-p \"/abc/def/x.lisp\" \"/**/*.lisp\")","expected":"(T)","observed":"(T)"}
+{"form":"(enough-namestring \"/a/b/c.txt\" \"/a/b/x.data\")","expected":"(\"c.txt\")","observed":"(\"c.txt\")"}
+{"form":"(let ((p (merge-pathnames \"p\" \"/a/b/c.txt\"))) (values (pathname-type p) (namestring p)))","expected":"(\"txt\" \"/a/b/p.txt\")","observed":"(\"txt\" \"/a/b/p.txt\")"}
+{"form":"(namestring (translate-pathname \"/a/b/c.lisp\" \"/a/**/*.lisp\" \"/out/**/*.fasl\"))","expected":"(\"/out/b/c.fasl\")","observed":"(\"/out/b/c.fasl\")"}
+{"form":"(namestring (make-pathname :directory (list :absolute \"a\") :name \"b\" :type \"ext\"))","expected":"(\"/a/b.ext\")","observed":"(\"/a/b.ext\")"}
+{"form":"(values (equal #P\"/x/A\" #P\"/x/a\") (equalp #P\"/x/A\" #P\"/x/a\"))","expected":"(NIL NIL)","observed":"(NIL NIL)"}
+{"form":"(let ((p (pathname \"/x/a.txt\"))) (values (pathname-name p :case :common) (pathname-type p :case :common)))","expected":"(\"A\" \"TXT\")","observed":"(\"A\" \"TXT\")"}
+{"form":"(let ((x (make-pathname :name \"foo\" :type :wild))) (values (not (null (wild-pathname-p x))) (not (null (wild-pathname-p x :type))) (wild-pathname-p x :name)))","expected":"(T T NIL)","observed":"(T T NIL)"}
+{"form":"(progn (setf (logical-pathname-translations \"TEST-HOST\") (list (list \"**;*.*.*\" \"/root/**/*.*\"))) (namestring (translate-logical-pathname \"TEST-HOST:AB;CD;EF.LISP.1\")))","expected":"(\"/root/ab/cd/ef.lisp\")","observed":"(\"/root/ab/cd/ef.lisp\")"}
+CTK-FILE-SBCL 13
+CTK-FILE-TEST 0
+✔ memory provider uses positioned I/O, staged replacement and independent file identities (4.20793ms)
+✔ linux provider uses positioned I/O, staged replacement and independent file identities (53.086126ms)
+✔ Linux provider rejects directory aliases, final links, hard links and substituted publication targets (3.925402ms)
+✖ linux VM file operations preserve path, default and stream semantics (148.649266ms)
+✖ memory VM file operations preserve path, default and stream semantics (100.633982ms)
+✔ compiled pathname literals and FILE-ERROR payloads remain usable with a newly installed provider (360.950457ms)
+✔ preserve component identity, exact versions and sharing across compiled worlds (15.286124ms)
+✔ merge, enough names, recursive wildcards and captures operate on components (1.424662ms)
+✔ dynamic defaults, host translation chains and indexed parsing operate in the VM (126.827999ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 7
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 996.271136
+
+✖ failing tests:
+
+test at apps/common-lisp/test/files.test.ts:20:41
+✖ linux VM file operations preserve path, default and stream semantics (148.649266ms)
+  Error: ENOENT: no such file or directory, open '/proc/self/fd/24/src'
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at error (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:82:7)
+      at access (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:87:19)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:160:7
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:155:52
+      at Array.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/primitives.ts:29:12)
+      at Machine.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/machine.ts:290:41)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/machine.ts:555:36
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/machine.ts:570:22) {
+    type: 'FILE-ERROR',
+    fields: { PATHNAME: 9215n }
+  }
+
+test at apps/common-lisp/test/files.test.ts:20:41
+✖ memory VM file operations preserve path, default and stream semantics (100.633982ms)
+  Error: directory does not exist
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at error (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:82:7)
+      at access (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:87:19)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:160:7
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/files.ts:155:52
+      at Array.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/primitives.ts:29:12)
+      at Machine.invoke (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/machine.ts:290:41)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/machine.ts:555:36
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/apps/common-lisp/src/world/machine.ts:570:22) {
+    type: 'FILE-ERROR',
+    fields: { PATHNAME: 18399n }
+  }
+node:internal/errors:985
+  const err = new Error(message);
+              ^
+
+Error: Command failed: /home/manuel/.nvm/versions/node/v24.18.0/bin/node --conditions=ctk-source --test apps/common-lisp/test/pathnames.test.ts apps/common-lisp/test/files-provider.test.ts apps/common-lisp/test/files.test.ts
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at checkExecSyncError (node:child_process:925:11)
+    at execFileSync (node:child_process:961:15)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c1d356-j2/enforce/ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/20-files.mjs:63:3
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 3258884,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v24.18.0

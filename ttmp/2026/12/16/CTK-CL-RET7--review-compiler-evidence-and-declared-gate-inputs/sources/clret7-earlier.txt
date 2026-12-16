@@ -1,0 +1,331 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+FAIL  test ctk-cl/017-system (r8598) on tree e3040e8138436d50 after 21:07: 155 items, 155 run, 0 shared, 0 already proven
+  narrowed to --suites cl/ansi-class-clients,cl/ansi-cons,cl/ansi-control,cl/ansi-documentation,cl/ansi-identity,cl/ansi-io,cl/ansi-io-loop,cl/ansi-iteration,cl/ansi-more,cl/ansi-objects,cl/ansi-recovery,cl/ansi-sequences,cl/ansi-standard,cl/ansi-structure-universe,cl/array-integration,cl/array-reference,cl/array-storage,cl/classes,cl/classes-reference,cl/class-probe,cl/class-transitions,cl/compiler-calls,cl/complex,cl/counter-sbcl,cl/counter-vm,cl/dispatch-reentry,cl/edit-selections,cl/exchange,cl/expansion,cl/file-cursor,cl/files,cl/flow-observe,cl/flow-probe,cl/format,cl/grid,cl/hash-tables,cl/home-tests,cl/identity,cl/identity-catalog,cl/identity-integration,cl/inventory,cl/io-catalog,cl/library,cl/library-roles,cl/list-library,cl/list-library-probe,cl/load-time,cl/loop,cl/method-long,cl/methods,cl/mid-dispatch,cl/mid-packets,cl/module-probe,cl/native-application,cl/native-paired,cl/native-policies,cl/native-sbcl,cl/numbers,cl/numeric-boundary,cl/object-cache,cl/object-catalog,cl/object-fixtures,cl/object-load,cl/object-print,cl/object-protocol,cl/object-random,cl/object-reference,cl/object-types,cl/object-workloads,cl/owners,cl/packages,cl/pattern-oracle,cl/places-oracle,cl/quotients,cl/reader,cl/real,cl/recovery,cl/redirect,cl/reentrant-slots,cl/ret4-classes,cl/ret4-graphs,cl/ret4-heap-controls,cl/ret4-slots,cl/review-boundaries,cl/review-snapshot,cl/sbcl-counters,cl/sbcl-programs,cl/scheme-roots-checked,cl/scheme-roots-direct,cl/scheme-snapshot,cl/sequences,cl/stable-homes,cl/stages,cl/standard-catalog,cl/startup,cl/stream-corpus,cl/stream-reference,cl/streams,cl/struct,cl/struct-generated,cl/tail-programs,cl/tail-references,cl/transport-probe,cl/types,cl/visitor-resume,cl/visitor-sbcl,cl/vm-oracle,cl/window-descriptor,cl/window-image-probe,cl/window-probe,cl/window-views: part of test's plan
+  (judged by the expectations it was submitted with, config d1ad8e80e4ce; this checkout is tree a5edf62f65490cae)
+pass  cl/inventory @x64                    uu        ok 1
+pass  cl/vm-oracle @x64                    uu        ok 1
+pass  cl/recovery @x64                     uu        ok 1
+pass  cl/ansi-recovery @x64                uu        ok 1
+pass  cl/expansion @x64                    uu        ok 1
+pass  cl/pattern-oracle @x64               uu        ok 1
+pass  cl/places-oracle @x64                uu        ok 1
+pass  cl/owners @x64                       uu        ok 1
+pass  cl/stages @x64                       uu        ok 1
+pass  cl/stages @arm64                     bling     ok 1
+pass  cl/numeric-boundary @x64             uu        ok 1
+pass  cl/quotients @x64                    uu        ok 1
+pass  cl/numbers @x64                      uu        ok 1
+pass  cl/real @x64                         uu        ok 1
+pass  cl/complex @x64                      uu        ok 1
+pass  cl/array-reference @x64              uu        ok 1
+pass  cl/array-integration @x64            uu        ok 1
+pass  cl/array-integration @arm64          bling     ok 1
+pass  cl/array-storage @x64                uu        ok 1
+pass  cl/sequences @x64                    uu        ok 1
+FAIL  cl/ansi-sequences @x64               uu        ok 0 (1 failed)
+      cl/ansi-sequences on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j8619/log
+      cl/ansi-sequences/ok on uu: 0 passed, expected at least 1; 1 failed
+pass  cl/ansi-identity @x64                uu        ok 1
+pass  cl/identity-catalog @x64             uu        ok 1
+pass  cl/identity @x64                     uu        ok 1
+pass  cl/packages @x64                     uu        ok 1
+pass  cl/hash-tables @x64                  uu        ok 1
+pass  cl/types @x64                        uu        ok 1
+pass  cl/identity-integration @x64         uu        ok 1
+pass  cl/identity-integration @arm64       bling     ok 1
+pass  cl/ansi-io @x64                      uu        ok 1
+pass  cl/io-catalog @x64                   uu        ok 1
+pass  cl/file-cursor @x64                  uu        ok 1
+pass  cl/file-cursor @arm64                bling     ok 1
+pass  cl/streams @x64                      uu        ok 1
+pass  cl/streams @arm64                    bling     ok 1
+pass  cl/stream-corpus @x64                uu        ok 1
+pass  cl/stream-corpus @arm64              bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/files @x64                        uu        ok 1
+pass  cl/reader @x64                       uu        ok 1
+pass  cl/stream-reference @x64             uu        ok 1
+pass  cl/library-roles @x64                uu        ok 1
+pass  cl/module-probe @x64                 uu        ok 1
+pass  cl/load-time @x64                    uu        ok 1
+pass  cl/library @x64                      uu        ok 1
+pass  cl/library @arm64                    bling     ok 1
+pass  cl/startup @x64                      uu        ok 1
+pass  cl/startup @arm64                    bling     ok 1
+pass  cl/compiler-calls @x64               uu        ok 1
+pass  cl/compiler-calls @arm64             bling     ok 1
+pass  cl/loop @x64                         uu        ok 1
+pass  cl/struct @x64                       uu        ok 1
+pass  cl/struct-generated @x64             uu        ok 1
+pass  cl/list-library-probe @x64           uu        ok 1
+pass  cl/list-library @x64                 uu        ok 1
+pass  cl/standard-catalog @x64             uu        ok 1
+pass  cl/ansi-standard @x64                uu        ok 1
+pass  cl/ansi-iteration @x64               uu        ok 1
+pass  cl/ansi-cons @x64                    uu        ok 1
+pass  cl/ansi-more @x64                    uu        ok 1
+pass  cl/ansi-control @x64                 uu        ok 1
+pass  cl/ansi-io-loop @x64                 uu        ok 1
+pass  cl/class-probe @x64                  uu        ok 1
+pass  cl/object-types @x64                 uu        ok 1
+pass  cl/object-types @arm64               bling     ok 1
+pass  cl/redirect @x64                     uu        ok 1
+pass  cl/redirect @arm64                   bling     ok 1
+pass  cl/object-random @x64                uu        ok 1
+pass  cl/object-random @arm64              bling     ok 1
+pass  cl/object-protocol @x64              uu        ok 1
+pass  cl/object-protocol @arm64            bling     ok 1
+pass  cl/object-load @x64                  uu        ok 1
+pass  cl/object-load @arm64                bling     ok 1
+pass  cl/object-cache @x64                 uu        ok 1
+pass  cl/object-cache @arm64               bling     ok 1
+pass  cl/object-workloads @x64             uu        ok 1
+pass  cl/object-workloads @arm64           bling     ok 1
+pass  cl/object-print @x64                 uu        ok 1
+pass  cl/classes-reference @x64            uu        ok 1
+pass  cl/classes @x64                      uu        ok 1
+pass  cl/class-transitions @x64            uu        ok 1
+pass  cl/method-long @x64                  uu        ok 1
+pass  cl/methods @x64                      uu        ok 1
+pass  cl/object-catalog @x64               uu        ok 1
+pass  cl/object-reference @x64             uu        ok 1
+pass  cl/object-fixtures @x64              uu        ok 1
+pass  cl/ansi-objects @x64                 uu        ok 1
+pass  cl/ansi-structure-universe @x64      uu        ok 1
+pass  cl/ansi-class-clients @x64           uu        ok 1
+pass  cl/ansi-documentation @x64           uu        ok 1
+pass  cl/sbcl-counters @x64                uu        ok 1
+pass  cl/sbcl-programs @x64                uu        ok 1
+pass  cl/grid @x64                         uu        ok 1
+pass  cl/ret4-graphs @x64                  uu        ok 1
+pass  cl/ret4-graphs @arm64                bling     ok 1
+pass  cl/ret4-heap-controls @x64           uu        checks-off 22, checks-on 22
+pass  cl/ret4-heap-controls @arm64         bling     checks-off 22, checks-on 22
+pass  cl/ret4-slots @x64                   uu        ok 1
+pass  cl/ret4-slots @arm64                 bling     ok 1
+pass  cl/edit-selections @x64              uu        ok 1
+pass  cl/edit-selections @arm64            bling     ok 1
+pass  cl/dispatch-reentry @x64             uu        ok 1
+pass  cl/reentrant-slots @x64              uu        ok 1
+pass  cl/ret4-classes @x64                 uu        ok 1
+pass  cl/ret4-classes @arm64               bling     ok 1
+pass  cl/window-probe @x64                 uu        ok 1
+pass  cl/window-probe @arm64               bling     ok 1
+pass  cl/counter-vm @x64                   uu        ok 1
+pass  cl/counter-vm @arm64                 bling     ok 1
+pass  cl/counter-sbcl @x64                 uu        ok 1
+pass  cl/transport-probe @x64              uu        ok 1
+pass  cl/transport-probe @arm64            bling     ok 1
+pass  cl/native-application @x64           uu        checks-off 50, checks-on 50
+pass  cl/native-application @arm64         bling     checks-off 50, checks-on 50
+pass  cl/window-image-probe @x64           uu        ok 1
+pass  cl/window-image-probe @arm64         bling     ok 1
+pass  cl/window-views @x64                 uu        ok 1
+pass  cl/window-views @arm64               bling     ok 1
+FAIL  cl/window-descriptor @x64            uu        ok 0 (1 failed)
+      cl/window-descriptor on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j8717/log
+      cl/window-descriptor/ok on uu: 0 passed, expected at least 1; 1 failed
+FAIL  cl/window-descriptor @arm64          bling     ok 0 (1 failed)
+      cl/window-descriptor on bling: exited 1; log bling:~/ctk-arm64/gated/jobs/0cfb9f-j8718/log
+      cl/window-descriptor/ok on bling: 0 passed, expected at least 1; 1 failed
+pass  cl/flow-probe @x64                   uu        ok 1
+pass  cl/flow-probe @arm64                 bling     ok 1
+pass  cl/flow-observe @x64                 uu        ok 1
+pass  cl/flow-observe @arm64               bling     ok 1
+pass  cl/mid-dispatch @x64                 uu        ok 1
+pass  cl/mid-dispatch @arm64               bling     ok 1
+pass  cl/mid-packets @x64                  uu        ok 1
+pass  cl/mid-packets @arm64                bling     ok 1
+pass  cl/native-policies @x64              uu        ok 1
+pass  cl/native-policies @arm64            bling     ok 1
+pass  cl/native-sbcl @x64                  uu        ok 1
+pass  cl/native-paired @x64                uu        ok 1
+pass  cl/review-boundaries @x64            uu        ok 1
+pass  cl/review-boundaries @arm64          bling     ok 1
+pass  cl/scheme-roots-direct @x64          uu        ok 1
+pass  cl/scheme-roots-direct @arm64        bling     ok 1
+pass  cl/scheme-roots-checked @x64         uu        ok 1
+pass  cl/scheme-roots-checked @arm64       bling     ok 1
+pass  cl/scheme-snapshot @x64              uu        checks-off 2, checks-on 2
+pass  cl/scheme-snapshot @arm64            bling     checks-off 2, checks-on 2
+pass  cl/review-snapshot @x64              uu        ok 1
+pass  cl/review-snapshot @arm64            bling     ok 1
+pass  cl/stable-homes @x64                 uu        ok 1
+pass  cl/stable-homes @arm64               bling     ok 1
+pass  cl/home-tests @x64                   uu        checks-off 30, checks-on 30
+pass  cl/home-tests @arm64                 bling     checks-off 30, checks-on 30
+pass  cl/tail-references @x64              uu        checks-off 8, checks-on 8
+pass  cl/tail-references @arm64            bling     checks-off 8, checks-on 8
+pass  cl/tail-programs @x64                uu        ok 1
+pass  cl/tail-programs @arm64              bling     ok 1
+pass  cl/exchange @x64                     uu        ok 1
+pass  cl/exchange @arm64                   bling     ok 1
+pass  cl/visitor-sbcl @x64                 uu        ok 1
+pass  cl/visitor-resume @x64               uu        ok 1
+pass  cl/visitor-resume @arm64             bling     ok 1
+ledger: 155 required items: 152 passed, 0 known failures (suites that allow them), 3 fail; 0 recommended or diagnostic
+  fail     cl/ansi-sequences @x64  cl/ansi-sequences  [j8619]
+  fail     cl/window-descriptor @x64  cl/window-descriptor  [j8717]
+  fail     cl/window-descriptor @arm64  cl/window-descriptor  [j8718]
+  why they failed: npm run gate -- log r8598 (a job's log: --job J)
+  log: npm run gate -- log r8598 cl/ansi-sequences@x64
+  log: npm run gate -- log r8598 cl/window-descriptor@x64
+  log: npm run gate -- log r8598 cl/window-descriptor@arm64
+PASS  test ctk-cl/017-system (r8755) on tree a868830dfd2159fe after 38:58: 155 items, 3 run, 0 shared, 152 already proven
+  narrowed to --suites cl/ansi-class-clients,cl/ansi-cons,cl/ansi-control,cl/ansi-documentation,cl/ansi-identity,cl/ansi-io,cl/ansi-io-loop,cl/ansi-iteration,cl/ansi-more,cl/ansi-objects,cl/ansi-recovery,cl/ansi-sequences,cl/ansi-standard,cl/ansi-structure-universe,cl/array-integration,cl/array-reference,cl/array-storage,cl/classes,cl/classes-reference,cl/class-probe,cl/class-transitions,cl/compiler-calls,cl/complex,cl/counter-sbcl,cl/counter-vm,cl/dispatch-reentry,cl/edit-selections,cl/exchange,cl/expansion,cl/file-cursor,cl/files,cl/flow-observe,cl/flow-probe,cl/format,cl/grid,cl/hash-tables,cl/home-tests,cl/identity,cl/identity-catalog,cl/identity-integration,cl/inventory,cl/io-catalog,cl/library,cl/library-roles,cl/list-library,cl/list-library-probe,cl/load-time,cl/loop,cl/method-long,cl/methods,cl/mid-dispatch,cl/mid-packets,cl/module-probe,cl/native-application,cl/native-paired,cl/native-policies,cl/native-sbcl,cl/numbers,cl/numeric-boundary,cl/object-cache,cl/object-catalog,cl/object-fixtures,cl/object-load,cl/object-print,cl/object-protocol,cl/object-random,cl/object-reference,cl/object-types,cl/object-workloads,cl/owners,cl/packages,cl/pattern-oracle,cl/places-oracle,cl/quotients,cl/reader,cl/real,cl/recovery,cl/redirect,cl/reentrant-slots,cl/ret4-classes,cl/ret4-graphs,cl/ret4-heap-controls,cl/ret4-slots,cl/review-boundaries,cl/review-snapshot,cl/sbcl-counters,cl/sbcl-programs,cl/scheme-roots-checked,cl/scheme-roots-direct,cl/scheme-snapshot,cl/sequences,cl/stable-homes,cl/stages,cl/standard-catalog,cl/startup,cl/stream-corpus,cl/stream-reference,cl/streams,cl/struct,cl/struct-generated,cl/tail-programs,cl/tail-references,cl/transport-probe,cl/types,cl/visitor-resume,cl/visitor-sbcl,cl/vm-oracle,cl/window-descriptor,cl/window-image-probe,cl/window-probe,cl/window-views: part of test's plan
+  (judged by the expectations it was submitted with, config d1ad8e80e4ce; this checkout is tree 5d0efa40fc097ae6)
+pass  cl/inventory @x64                    uu        ok 1
+pass  cl/vm-oracle @x64                    uu        ok 1
+pass  cl/recovery @x64                     uu        ok 1
+pass  cl/ansi-recovery @x64                uu        ok 1
+pass  cl/expansion @x64                    uu        ok 1
+pass  cl/pattern-oracle @x64               uu        ok 1
+pass  cl/places-oracle @x64                uu        ok 1
+pass  cl/owners @x64                       uu        ok 1
+pass  cl/stages @x64                       uu        ok 1
+pass  cl/stages @arm64                     bling     ok 1
+pass  cl/numeric-boundary @x64             uu        ok 1
+pass  cl/quotients @x64                    uu        ok 1
+pass  cl/numbers @x64                      uu        ok 1
+pass  cl/real @x64                         uu        ok 1
+pass  cl/complex @x64                      uu        ok 1
+pass  cl/array-reference @x64              uu        ok 1
+pass  cl/array-integration @x64            uu        ok 1
+pass  cl/array-integration @arm64          bling     ok 1
+pass  cl/array-storage @x64                uu        ok 1
+pass  cl/sequences @x64                    uu        ok 1
+pass  cl/ansi-sequences @x64               uu        ok 1
+pass  cl/ansi-identity @x64                uu        ok 1
+pass  cl/identity-catalog @x64             uu        ok 1
+pass  cl/identity @x64                     uu        ok 1
+pass  cl/packages @x64                     uu        ok 1
+pass  cl/hash-tables @x64                  uu        ok 1
+pass  cl/types @x64                        uu        ok 1
+pass  cl/identity-integration @x64         uu        ok 1
+pass  cl/identity-integration @arm64       bling     ok 1
+pass  cl/ansi-io @x64                      uu        ok 1
+pass  cl/io-catalog @x64                   uu        ok 1
+pass  cl/file-cursor @x64                  uu        ok 1
+pass  cl/file-cursor @arm64                bling     ok 1
+pass  cl/streams @x64                      uu        ok 1
+pass  cl/streams @arm64                    bling     ok 1
+pass  cl/stream-corpus @x64                uu        ok 1
+pass  cl/stream-corpus @arm64              bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/files @x64                        uu        ok 1
+pass  cl/reader @x64                       uu        ok 1
+pass  cl/stream-reference @x64             uu        ok 1
+pass  cl/library-roles @x64                uu        ok 1
+pass  cl/module-probe @x64                 uu        ok 1
+pass  cl/load-time @x64                    uu        ok 1
+pass  cl/library @x64                      uu        ok 1
+pass  cl/library @arm64                    bling     ok 1
+pass  cl/startup @x64                      uu        ok 1
+pass  cl/startup @arm64                    bling     ok 1
+pass  cl/compiler-calls @x64               uu        ok 1
+pass  cl/compiler-calls @arm64             bling     ok 1
+pass  cl/loop @x64                         uu        ok 1
+pass  cl/struct @x64                       uu        ok 1
+pass  cl/struct-generated @x64             uu        ok 1
+pass  cl/list-library-probe @x64           uu        ok 1
+pass  cl/list-library @x64                 uu        ok 1
+pass  cl/standard-catalog @x64             uu        ok 1
+pass  cl/ansi-standard @x64                uu        ok 1
+pass  cl/ansi-iteration @x64               uu        ok 1
+pass  cl/ansi-cons @x64                    uu        ok 1
+pass  cl/ansi-more @x64                    uu        ok 1
+pass  cl/ansi-control @x64                 uu        ok 1
+pass  cl/ansi-io-loop @x64                 uu        ok 1
+pass  cl/class-probe @x64                  uu        ok 1
+pass  cl/object-types @x64                 uu        ok 1
+pass  cl/object-types @arm64               bling     ok 1
+pass  cl/redirect @x64                     uu        ok 1
+pass  cl/redirect @arm64                   bling     ok 1
+pass  cl/object-random @x64                uu        ok 1
+pass  cl/object-random @arm64              bling     ok 1
+pass  cl/object-protocol @x64              uu        ok 1
+pass  cl/object-protocol @arm64            bling     ok 1
+pass  cl/object-load @x64                  uu        ok 1
+pass  cl/object-load @arm64                bling     ok 1
+pass  cl/object-cache @x64                 uu        ok 1
+pass  cl/object-cache @arm64               bling     ok 1
+pass  cl/object-workloads @x64             uu        ok 1
+pass  cl/object-workloads @arm64           bling     ok 1
+pass  cl/object-print @x64                 uu        ok 1
+pass  cl/classes-reference @x64            uu        ok 1
+pass  cl/classes @x64                      uu        ok 1
+pass  cl/class-transitions @x64            uu        ok 1
+pass  cl/method-long @x64                  uu        ok 1
+pass  cl/methods @x64                      uu        ok 1
+pass  cl/object-catalog @x64               uu        ok 1
+pass  cl/object-reference @x64             uu        ok 1
+pass  cl/object-fixtures @x64              uu        ok 1
+pass  cl/ansi-objects @x64                 uu        ok 1
+pass  cl/ansi-structure-universe @x64      uu        ok 1
+pass  cl/ansi-class-clients @x64           uu        ok 1
+pass  cl/ansi-documentation @x64           uu        ok 1
+pass  cl/sbcl-counters @x64                uu        ok 1
+pass  cl/sbcl-programs @x64                uu        ok 1
+pass  cl/grid @x64                         uu        ok 1
+pass  cl/ret4-graphs @x64                  uu        ok 1
+pass  cl/ret4-graphs @arm64                bling     ok 1
+pass  cl/ret4-heap-controls @x64           uu        checks-off 22, checks-on 22
+pass  cl/ret4-heap-controls @arm64         bling     checks-off 22, checks-on 22
+pass  cl/ret4-slots @x64                   uu        ok 1
+pass  cl/ret4-slots @arm64                 bling     ok 1
+pass  cl/edit-selections @x64              uu        ok 1
+pass  cl/edit-selections @arm64            bling     ok 1
+pass  cl/dispatch-reentry @x64             uu        ok 1
+pass  cl/reentrant-slots @x64              uu        ok 1
+pass  cl/ret4-classes @x64                 uu        ok 1
+pass  cl/ret4-classes @arm64               bling     ok 1
+pass  cl/window-probe @x64                 uu        ok 1
+pass  cl/window-probe @arm64               bling     ok 1
+pass  cl/counter-vm @x64                   uu        ok 1
+pass  cl/counter-vm @arm64                 bling     ok 1
+pass  cl/counter-sbcl @x64                 uu        ok 1
+pass  cl/transport-probe @x64              uu        ok 1
+pass  cl/transport-probe @arm64            bling     ok 1
+pass  cl/native-application @x64           uu        checks-off 50, checks-on 50
+pass  cl/native-application @arm64         bling     checks-off 50, checks-on 50
+pass  cl/window-image-probe @x64           uu        ok 1
+pass  cl/window-image-probe @arm64         bling     ok 1
+pass  cl/window-views @x64                 uu        ok 1
+pass  cl/window-views @arm64               bling     ok 1
+pass  cl/window-descriptor @x64            uu        ok 1
+pass  cl/window-descriptor @arm64          bling     ok 1
+pass  cl/flow-probe @x64                   uu        ok 1
+pass  cl/flow-probe @arm64                 bling     ok 1
+pass  cl/flow-observe @x64                 uu        ok 1
+pass  cl/flow-observe @arm64               bling     ok 1
+pass  cl/mid-dispatch @x64                 uu        ok 1
+pass  cl/mid-dispatch @arm64               bling     ok 1
+pass  cl/mid-packets @x64                  uu        ok 1
+pass  cl/mid-packets @arm64                bling     ok 1
+pass  cl/native-policies @x64              uu        ok 1
+pass  cl/native-policies @arm64            bling     ok 1
+pass  cl/native-sbcl @x64                  uu        ok 1
+pass  cl/native-paired @x64                uu        ok 1
+pass  cl/review-boundaries @x64            uu        ok 1
+pass  cl/review-boundaries @arm64          bling     ok 1
+pass  cl/scheme-roots-direct @x64          uu        ok 1
+pass  cl/scheme-roots-direct @arm64        bling     ok 1
+pass  cl/scheme-roots-checked @x64         uu        ok 1
+pass  cl/scheme-roots-checked @arm64       bling     ok 1
+pass  cl/scheme-snapshot @x64              uu        checks-off 2, checks-on 2
+pass  cl/scheme-snapshot @arm64            bling     checks-off 2, checks-on 2
+pass  cl/review-snapshot @x64              uu        ok 1
+pass  cl/review-snapshot @arm64            bling     ok 1
+pass  cl/stable-homes @x64                 uu        ok 1
+pass  cl/stable-homes @arm64               bling     ok 1
+pass  cl/home-tests @x64                   uu        checks-off 30, checks-on 30
+pass  cl/home-tests @arm64                 bling     checks-off 30, checks-on 30
+pass  cl/tail-references @x64              uu        checks-off 8, checks-on 8
+pass  cl/tail-references @arm64            bling     checks-off 8, checks-on 8
+pass  cl/tail-programs @x64                uu        ok 1
+pass  cl/tail-programs @arm64              bling     ok 1
+pass  cl/exchange @x64                     uu        ok 1
+pass  cl/exchange @arm64                   bling     ok 1
+pass  cl/visitor-sbcl @x64                 uu        ok 1
+pass  cl/visitor-resume @x64               uu        ok 1
+pass  cl/visitor-resume @arm64             bling     ok 1

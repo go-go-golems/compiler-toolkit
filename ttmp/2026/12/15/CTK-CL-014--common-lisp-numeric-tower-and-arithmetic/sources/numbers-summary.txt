@@ -1,0 +1,7 @@
+TRAPS (OVERFLOW INVALID DIVIDE-BY-ZERO) -> (UNDERFLOW OVERFLOW INVALID
+                                            DIVIDE-BY-ZERO)
+WIRE F24:-1:0:0 F53:1:3:-1 F24:1:1:-149 F53:1:1:-1074 1/3 #C(-1/2,7) #(1,F53:-1:0:0)
+REFERENCE 663
+SUMMARY {"reviewed":663,"matched":663,"groups":{"cl013":{"match":90},"ordinary":{"match":263},"cl011":{"match":64},"macro-expansion":{"match":31},"arity":{"match":103},"angles":{"match":42},"zero-divisor":{"match":7},"mapcar":{"match":3},"floating-point-overflow":{"match":8},"floating-point-underflow":{"match":8},"complex-identity":{"match":1},"parse-error":{"match":15},"parse":{"match":26},"upgrade-arity":{"match":2}}}
+VM-WIRE F24:-1:0:0 F53:1:3:-1 F24:1:1:-149 F53:1:1:-1074 1/3 #C(-1/2,7) #(1,F53:-1:0:0)
+DIVISION 10 signals, normal and wrong-type controls passed

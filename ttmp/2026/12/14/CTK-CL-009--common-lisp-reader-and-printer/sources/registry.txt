@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 77-reader.local.ts -> ttmp/2026/12/14/CTK-CL-009--common-lisp-reader-and-printer/gate/77-reader.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree c0a8cae96a2a8e77 (HEAD 888e1eb + changes): 1 demands, 1 items before listing
+  required    cl/reader                           x64
+  --suites leaves out test/apps/common-lisp, test/packages/toolkit: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+  cl/reader: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test ctk/common-lisp-world (r1) on tree c0a8cae96a2a8e77 after 0:11: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/reader: part of test's plan
+  (judged by the expectations it was submitted with, config 69cea8ee9906; this checkout is tree 03041c0b946492ea)
+pass  cl/reader @x64                       laptop    ok 1
+READER {"registered":21829,"read":21181,"roundTrip":21181,"byOrigin":{"original":{"total":17015,"read":16795},"generated-or-unlocated":{"total":4792,"read":4370},"unverified-literal":{"total":22,"read":16}},"readerBlockers":{"reader:backquote":{"total":564,"read":564},"reader:dispatch-or-function":{"total":3720,"read":3713},"reader:other":{"total":45,"read":45},"reader:dispatch":{"total":2194,"read":1589},"reader:package":{"total":74,"read":42},"reader:radix":{"total":28,"read":28},"reader:number-or-symbol":{"total":804,"read":800}},"refused":{"dispatch <":231,"package missing":44,"unexpected dispatch prefix":130,"dispatch P":243},"examples":{"dispatch <":"CTYPECASE.13","package missing":"MAKE-LOAD-FORM-SAVINGS-SLOTS.11","unexpected dispatch prefix":"AREF.1","dispatch P":"COUNT.ALLOW-OTHER-KEYS.2"}}

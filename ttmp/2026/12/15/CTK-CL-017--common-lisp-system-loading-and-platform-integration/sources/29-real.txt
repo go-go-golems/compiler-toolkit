@@ -1,0 +1,53 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/017-asdf for ctk-cl-017-asdf on tree e5508a16dc511692 (HEAD d66e8bc + changes): 15 demands, 15 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/asdf-interface                   x64
+  required    cl/asdf-interface                   arm64
+  required    cl/asdf-resume                      x64
+  required    cl/asdf-resume                      arm64
+  required    cl/asdf-edges                       x64
+  required    cl/asdf-edges                       arm64
+  required    cl/asdf-sample                      x64
+  required    cl/asdf-sample                      arm64
+  required    cl/asdf-events                      x64
+  required    cl/asdf-events                      arm64
+  required    cl/asdf-events-reference            x64
+  required    cl/asdf-reference                   x64
+  required    cl/asdf-boot                        x64
+  required    cl/asdf-boot                        arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree e5508a16dc511692 in 3.0 s
+uu: copied tree e5508a16dc511692 in 9.4 s
+submitted r8402: test ctk-cl/017-asdf: 15 items, expected about 8 min (measured times)
+  ctk-cl-017-asdf has 4 other active tests (r8285 ctk-cl/017-asdf, r8332 ctk-cl/017-asdf, r8351 ctk-cl/017-asdf, r8359 ctk-cl/017-asdf: 15 items to go): each runs to its own end
+[1:02] r8402: 0 of 15 items have an outcome; 2 jobs running, 13 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[2:03] r8402: 1 of 15 items have an outcome; 1 job running, 13 queued, 0 provisional item reports in running jobs; about 8 min more (measured times; some of its jobs have run past their estimates)
+[3:03] r8402: 2 of 15 items have an outcome; 1 job running, 12 queued, 0 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[4:00] r8402: 3 of 15 items have an outcome; 2 jobs running, 10 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[5:03] r8402: 6 of 15 items have an outcome; 0 jobs running, 9 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[6:03] r8402: 7 of 15 items have an outcome; 1 job running, 7 queued, 0 provisional item reports in running jobs; about 5 min more (measured times; some of its jobs have run past their estimates)
+[7:03] r8402: 8 of 15 items have an outcome; 3 jobs running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[8:03] r8402: 8 of 15 items have an outcome; 3 jobs running, 4 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[9:03] r8402: 8 of 15 items have an outcome; 4 jobs running, 3 queued, 0 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[10:02] r8402: 12 of 15 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[11:04] r8402: 14 of 15 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk-cl/017-asdf (r8402) on tree e5508a16dc511692 after 11:10: 15 items, 15 run, 0 shared, 0 already proven
+  narrowed to --suites cl/asdf-interface,cl/asdf-sample,cl/asdf-edges,cl/asdf-events,cl/asdf-boot,cl/asdf-resume,cl/asdf-reference,cl/asdf-events-reference,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config da87be788fb7; this checkout is tree eb72e96505fe1005)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/asdf-interface @x64               uu        ok 1
+pass  cl/asdf-interface @arm64             bling     ok 1
+pass  cl/asdf-resume @x64                  uu        ok 1
+pass  cl/asdf-resume @arm64                bling     ok 1
+pass  cl/asdf-edges @x64                   uu        ok 1
+pass  cl/asdf-edges @arm64                 bling     ok 1
+pass  cl/asdf-sample @x64                  uu        ok 1
+pass  cl/asdf-sample @arm64                bling     ok 1
+pass  cl/asdf-events @x64                  uu        ok 1
+pass  cl/asdf-events @arm64                bling     ok 1
+pass  cl/asdf-events-reference @x64        uu        ok 1
+pass  cl/asdf-reference @x64               uu        ok 1
+pass  cl/asdf-boot @x64                    uu        ok 1
+pass  cl/asdf-boot @arm64                  bling     ok 1

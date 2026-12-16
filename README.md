@@ -59,6 +59,7 @@ Open `apps/workbench/dist/workbench-languages.html` directly. Choose **Halide ·
 | Define a language with its own execution model | [Regular languages](apps/automata/README.md) | Token expressions → automata → a recognizer |
 | Experiment with competing optimizations | [Equality saturation](apps/egraph/README.md) | Compare rewrite orders and extract a low-cost expression |
 | Reuse machine targets | [C](apps/c/README.md) or [WebAssembly](apps/wasm/README.md) | Frontend → [Mid](packages/mid/README.md) → [backend](packages/backend/README.md) → [runtime](packages/run/README.md) |
+| Compile live functions across a managed runtime | [Common Lisp](apps/common-lisp/README.md#selecting-a-second-backend) | Verified bytecode → control flow and activation maps → resumable Mid → native code |
 | Build a specialized target | [Yul and the EVM](apps/evm/README.md) | Yul → a 256-bit IR → stack instructions → bytecode |
 | Specialize polymorphic code | [Hindley–Milner](apps/hm/README.md) | Inference → checked Core → instances → closure bytecode |
 | Maintain recursive queries | [Datalog](apps/datalog/README.md) | Dependency components → indexed joins → incremental updates |

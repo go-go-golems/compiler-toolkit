@@ -1,0 +1,93 @@
+import { typeFault } from './faults.ts';
+import { selector } from '../lists.ts';
+import type { Word } from './heap.ts';
+import type { Machine } from './machine.ts';
+import { standardNames } from './names.ts';
+import { modifyExpansion } from './places.ts';
+import type { Registration } from './primitives.ts';
+import { list, spine, unpack } from './list.ts';
+import { Syntax } from './syntax.ts';
+import type { World } from './world.ts';
+
+/** Ordinary SETF functions take the new value first, including when called
+ * as functions from APPLY. Composite locations stay in the expander. */
+export function installPlaces(world: World, machine: Machine, r: Registration) {
+  const h = world.heap;
+  const { one } = r;
+  one('CTK:MODIFY-EXPANSION', 3, ([packet, fn, forms]) =>
+    h.scope(keep => modifyExpansion(new Syntax(world, keep), packet, fn, forms)));
+  one('SETF:SYMBOL-VALUE', 2, ([value, sym]) => { machine.assign(sym, value); return value; });
+  for (const name of standardNames) {
+    const path = selector(name);
+    if (!path) continue;
+    one('SETF:' + name, 2, ([value, cell]) => {
+      for (let i = 0; i < path.length; i++) {
+        if (h.kind(cell) !== 'pair') typeFault(world, cell, 'CONS', 'expected a cons');
+        const field = path[i] === 'A' ? 0 : 1;
+        if (i === path.length - 1) h.set(cell, field, value);
+        else cell = h.get(cell, field);
+      }
+      return value;
+    });
+  }
+  one('SETF:NTH', 3, ([value, n, xs]) => {
+    const [cell] = machine.call(world.cl('NTHCDR'), [n, xs]);
+    if (h.kind(cell) !== 'pair') typeFault(world, cell, 'CONS', 'expected a cons');
+    h.set(cell, 0, value);
+    return value;
+  });
+
+  properties(world, r);
+}
+
+function properties(world: World, { one, define }: Registration) {
+  const { heap: h, nil, t } = world;
+  const plist = (x: Word) => {
+    const cell = world.symbol(x).plist;
+    return cell.bound ? cell.get() : nil;
+  };
+  function lookup(xs: Word, accepts: (key: Word) => boolean) {
+    const { cells, tail } = spine(h, xs);
+    if (tail !== nil || cells.length % 2) typeFault(world, tail, 'LIST', 'expected a property list');
+    for (let i = 0; i < cells.length; i += 2) {
+      const key = h.get(cells[i], 0);
+      if (accepts(key)) return { key, rest: cells[i], slot: cells[i + 1], previous: cells[i - 1] };
+    }
+  }
+  function put(xs: Word, key: Word, value: Word) {
+    const match = lookup(xs, k => k === key);
+    if (!match) return list(h, [key, value], xs);
+    h.set(match.slot, 0, value);
+    return xs;
+  }
+  function remove(xs: Word, key: Word) {
+    const match = lookup(xs, k => k === key);
+    if (!match) return [xs, nil];
+    const tail = h.get(match.slot, 1);
+    if (match.previous === undefined) return [tail, t];
+    h.set(match.previous, 1, tail);
+    return [xs, t];
+  }
+  one('SYMBOL-PLIST', 1, ([x]) => plist(x));
+  one('SETF:SYMBOL-PLIST', 2, ([value, x]) => { world.symbol(x).plist.set(value); return value; });
+  for (const name of ['GET', 'GETF']) one(name, [2, 3], ([x, key, fallback = nil]) => {
+    const match = lookup(name === 'GET' ? plist(x) : x, k => k === key);
+    return match ? h.get(match.slot, 0) : fallback;
+  });
+  define('GET-PROPERTIES', 2, ([xs, indicators]) => {
+    const keys = new Set(unpack(world, indicators));
+    const match = lookup(xs, k => keys.has(k));
+    return match ? [match.key, h.get(match.slot, 0), match.rest] : [nil, nil, nil];
+  });
+  one('CTK:PUTF', 3, ([xs, key, value]) => put(xs, key, value));
+  one('SETF:GET', [3, 4], ([value, x, key]) => {
+    world.symbol(x).plist.set(put(plist(x), key, value));
+    return value;
+  });
+  define('CTK:REMF', 2, ([xs, key]) => remove(xs, key));
+  one('REMPROP', 2, ([x, key]) => {
+    const [xs, removed] = remove(plist(x), key);
+    if (removed !== nil) world.symbol(x).plist.set(xs);
+    return removed;
+  });
+}

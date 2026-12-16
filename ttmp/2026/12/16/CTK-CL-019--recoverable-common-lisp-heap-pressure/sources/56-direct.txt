@@ -1,0 +1,21 @@
+.gate.d/76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl19-direct-3960f94 for ctk-cl-019-storage on tree 82cc44859c103602 (HEAD 3960f94 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 82cc44859c103602 in 6.9 s
+submitted r9879: timing timing/cl19-direct-3960f94: 1 items, expected about 15 min (measured times)
+[1:00] r9879: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[2:00] r9879: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[3:00] r9879: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[4:00] r9879: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[5:00] r9879: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[6:00] r9879: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+PASS  timing timing/cl19-direct-3960f94 (r9879) on tree 82cc44859c103602 after 6:03: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 8276e4d6a231; this checkout is tree 0669ec5fa22ec332)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9880: at its start 8 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9843 test/apps/common-lisp; j9876 test/apps/workbench; j9878 bench/timed), load 14.50 16.83 15.64
+timed job j9880: at its end 4 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream; j9878 bench/timed), load 10.50 13.43 14.55
+results: /tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl, cl19-direct-3960f94.state.txt
+removed .gate.d/76-host.local.ts

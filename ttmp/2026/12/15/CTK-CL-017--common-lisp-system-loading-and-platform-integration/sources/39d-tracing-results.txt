@@ -1,0 +1,52 @@
+#gate node_modules ready
+#gate cl/tracing: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/tracing.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/tracing.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:05:47.758Z
+#gate enforced: 533 of the tree's 9032 files (its declared inputs), traced
+✖ TIME and TRACE preserve lexical bindings and value packets in vm (17176.365863ms)
+✖ TIME and TRACE preserve lexical bindings and value packets in native (12942.993334ms)
+✔ a reporting stream can invoke Lisp and collect before delivering a fresh result packet (904.775682ms)
+✔ saved trace names reattach to restored definitions and do not leak into a new session (933.547781ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 2
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 44739.145889
+
+✖ failing tests:
+
+test at apps/common-lisp/test/tracing.test.ts:19:38
+✖ TIME and TRACE preserve lexical bindings and value packets in vm (17176.365863ms)
+  Error: cannot print record readably
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at unreadable (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:252:54)
+      at Printer.emit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:394:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:238:40
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Printer.print (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:238:21)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/test/tracing.test.ts:10:80
+      at Array.map (<anonymous>)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/test/tracing.test.ts:10:66)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/test/tracing.test.ts:58:3) {
+    type: 'PRINT-NOT-READABLE',
+    fields: { OBJECT: 93503n }
+  }
+
+test at apps/common-lisp/test/tracing.test.ts:19:38
+✖ TIME and TRACE preserve lexical bindings and value packets in native (12942.993334ms)
+  Error: cannot print record readably
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at unreadable (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:252:54)
+      at Printer.emit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:394:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:238:40
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Printer.print (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/src/world/printer.ts:238:21)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/test/tracing.test.ts:10:80
+      at Array.map (<anonymous>)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/test/tracing.test.ts:10:66)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/c8e7e8-j3/enforce/apps/common-lisp/test/tracing.test.ts:58:3) {
+    type: 'PRINT-NOT-READABLE',
+    fields: { OBJECT: 121423n }
+  }

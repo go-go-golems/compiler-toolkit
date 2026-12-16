@@ -1,0 +1,97 @@
+{
+  "selected": 435,
+  "matched": 275,
+  "outcomes": {
+    "match": 275,
+    "missing function": 141,
+    "disagreement": 2,
+    "compiler": 15,
+    "execution error": 2
+  },
+  "groups": {
+    "verified-with-helper": {
+      "match": 19,
+      "missing function": 8
+    },
+    "verified": {
+      "match": 256,
+      "missing function": 133,
+      "disagreement": 2,
+      "compiler": 15,
+      "execution error": 2
+    }
+  },
+  "reasons": {
+    "EQUALP": 5,
+    "TREE-EQUAL": 8,
+    "PUSH": 3,
+    "POP": 1,
+    "ENDP": 4,
+    "different result packet": 2,
+    "expected a symbol": 15,
+    "SIMPLE-STRING-P": 2,
+    "STRING-UPCASE": 6,
+    "STRING-DOWNCASE": 6,
+    "STRING-CAPITALIZE": 7,
+    "wrong argument count for STRING=": 2,
+    "STRING<=": 4,
+    "STRING<": 3,
+    "STRING/=": 3,
+    "STRING>=": 2,
+    "STRING>": 3,
+    "STRING-EQUAL": 3,
+    "STRING-NOT-GREATERP": 3,
+    "STRING-LESSP": 3,
+    "STRING-NOT-EQUAL": 3,
+    "STRING-NOT-LESSP": 3,
+    "STRING-GREATERP": 3,
+    "MAKE-STRING": 10,
+    "ALPHA-CHAR-P": 1,
+    "ALPHANUMERICP": 1,
+    "DIGIT-CHAR": 2,
+    "DIGIT-CHAR-P": 2,
+    "GRAPHIC-CHAR-P": 1,
+    "STANDARD-CHAR-P": 1,
+    "CHAR-UPCASE": 1,
+    "CHAR-DOWNCASE": 1,
+    "UPPER-CASE-P": 1,
+    "LOWER-CASE-P": 1,
+    "BOTH-CASE-P": 1,
+    "CHAR-INT": 1,
+    "CHAR/=": 3,
+    "CHAR<=": 3,
+    "CHAR<": 4,
+    "CHAR>=": 4,
+    "CHAR>": 4,
+    "CHAR-EQUAL": 4,
+    "CHAR-NOT-EQUAL": 4,
+    "CHAR-NOT-GREATERP": 4,
+    "CHAR-LESSP": 4,
+    "CHAR-NOT-LESSP": 4,
+    "CHAR-GREATERP": 4
+  },
+  "disagreements": [
+    {
+      "id": "INCF.ORDER.4",
+      "expected": [
+        "2",
+        "2"
+      ],
+      "actual": [
+        "1",
+        "1"
+      ]
+    },
+    {
+      "id": "DECF.ORDER.4",
+      "expected": [
+        "0",
+        "0"
+      ],
+      "actual": [
+        "-1",
+        "-1"
+      ]
+    }
+  ]
+}

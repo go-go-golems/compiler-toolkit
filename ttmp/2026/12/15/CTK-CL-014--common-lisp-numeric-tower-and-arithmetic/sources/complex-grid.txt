@@ -1,0 +1,61 @@
+#gate node_modules ready
+#gate cl/complex: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/scripts/20-complex.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b2214c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T16:41:03.851Z
+#gate enforced: 343 of the tree's 7616 files (its declared inputs), traced
+single/ABS {"fields":48,"equal":48,"maxUlp":0,"signs":0}
+single/SIGNUM {"fields":96,"equal":80,"maxUlp":1,"signs":0,"worst":{"input":"(SIGNUM #C(-0.75f0 -0.75f0))","axis":0,"actual":-0.7071067690849304,"sbcl":-0.7071068286895752}}
+single/CONJUGATE {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+single/PHASE {"fields":48,"equal":48,"maxUlp":0,"signs":0}
+single/SQRT {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+single/EXP {"fields":96,"equal":66,"maxUlp":1,"signs":0,"worst":{"input":"(EXP #C(-2f0 -2f0))","axis":1,"actual":-0.12306002527475357,"sbcl":-0.12306001782417297}}
+single/LOG {"fields":192,"equal":127,"maxUlp":41,"signs":0,"worst":{"input":"(LOG #C(1f0 -0.75f0) #C(2f0 0.5f0))","axis":0,"actual":0.006498501170426607,"sbcl":0.0064984820783138275}}
+single/SIN {"fields":96,"equal":48,"maxUlp":2,"signs":0,"worst":{"input":"(SIN #C(-1f0 -0.75f0))","axis":1,"actual":-0.4442996382713318,"sbcl":-0.444299578666687}}
+single/COS {"fields":96,"equal":56,"maxUlp":2,"signs":0,"worst":{"input":"(COS #C(-1f0 -0.125f0))","axis":1,"actual":-0.10545800626277924,"sbcl":-0.10545799136161804}}
+single/TAN {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+single/ASIN {"fields":96,"equal":76,"maxUlp":1,"signs":0,"worst":{"input":"(ASIN #C(-2f0 -2f0))","axis":1,"actual":-1.73432457447052,"sbcl":-1.7343244552612305}}
+single/ACOS {"fields":96,"equal":68,"maxUlp":1,"signs":0,"worst":{"input":"(ACOS #C(-2f0 -2f0))","axis":1,"actual":1.73432457447052,"sbcl":1.7343244552612305}}
+single/ATAN {"fields":144,"equal":144,"maxUlp":0,"signs":0}
+single/SINH {"fields":96,"equal":56,"maxUlp":1,"signs":0,"worst":{"input":"(SINH #C(-2f0 -2f0))","axis":0,"actual":1.5093064308166504,"sbcl":1.50930655002594}}
+single/COSH {"fields":96,"equal":56,"maxUlp":1,"signs":0,"worst":{"input":"(COSH #C(-2f0 -2f0))","axis":1,"actual":3.2978949546813965,"sbcl":3.2978947162628174}}
+single/TANH {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+single/ASINH {"fields":96,"equal":64,"maxUlp":1,"signs":0,"worst":{"input":"(ASINH #C(-2f0 -2f0))","axis":0,"actual":-1.73432457447052,"sbcl":-1.7343244552612305}}
+single/ACOSH {"fields":96,"equal":68,"maxUlp":1,"signs":0,"worst":{"input":"(ACOSH #C(-2f0 -2f0))","axis":0,"actual":1.73432457447052,"sbcl":1.7343244552612305}}
+single/ATANH {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+single/CIS {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+single/EXPT {"fields":96,"equal":32,"maxUlp":21,"signs":0,"worst":{"input":"(EXPT #C(1f0 0.75f0) #C(-0.25f0 0.75f0))","axis":1,"actual":0.0037835773546248674,"sbcl":0.0037835724651813507}}
+double/ABS {"fields":48,"equal":36,"maxUlp":1,"signs":0,"worst":{"input":"(ABS #C(-0.75d0 -0.75d0))","axis":0,"actual":1.0606601717798214,"sbcl":1.0606601717798212}}
+double/SIGNUM {"fields":96,"equal":80,"maxUlp":1,"signs":0,"worst":{"input":"(SIGNUM #C(-0.75d0 -0.75d0))","axis":0,"actual":-0.7071067811865475,"sbcl":-0.7071067811865476}}
+double/CONJUGATE {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+double/PHASE {"fields":48,"equal":44,"maxUlp":1,"signs":0,"worst":{"input":"(PHASE #C(-0.75d0 -2d0))","axis":0,"actual":-1.929566997065469,"sbcl":-1.9295669970654687}}
+double/SQRT {"fields":96,"equal":48,"maxUlp":2,"signs":0,"worst":{"input":"(SQRT #C(-0.125d0 -2d0))","axis":0,"actual":0.9692529191947719,"sbcl":0.9692529191947721}}
+double/EXP {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+double/LOG {"fields":192,"equal":140,"maxUlp":18,"signs":0,"worst":{"input":"(LOG #C(1d0 -0.75d0) #C(2d0 0.5d0))","axis":0,"actual":0.006498501268285407,"sbcl":0.006498501268285423}}
+double/SIN {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+double/COS {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+double/TAN {"fields":96,"equal":20,"maxUlp":4,"signs":0,"worst":{"input":"(TAN #C(-1d0 -0.125d0))","axis":1,"actual":-0.410573977256544,"sbcl":-0.4105739772565442}}
+double/ASIN {"fields":96,"equal":60,"maxUlp":2,"signs":0,"worst":{"input":"(ASIN #C(-0.125d0 -0.125d0))","axis":0,"actual":-0.12433997689538007,"sbcl":-0.1243399768953801}}
+double/ACOS {"fields":96,"equal":58,"maxUlp":1,"signs":0,"worst":{"input":"(ACOS #C(-2d0 -2d0))","axis":1,"actual":1.7343245214879663,"sbcl":1.7343245214879666}}
+double/ATAN {"fields":144,"equal":116,"maxUlp":2,"signs":0,"worst":{"input":"(ATAN #C(-2d0 -2d0))","axis":1,"actual":-0.23887786125685906,"sbcl":-0.23887786125685911}}
+double/SINH {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+double/COSH {"fields":96,"equal":96,"maxUlp":0,"signs":0}
+double/TANH {"fields":96,"equal":24,"maxUlp":2,"signs":0,"worst":{"input":"(TANH #C(-2d0 -2d0))","axis":1,"actual":0.02839295286823229,"sbcl":0.028392952868232284}}
+double/ASINH {"fields":96,"equal":60,"maxUlp":2,"signs":0,"worst":{"input":"(ASINH #C(-1d0 -0.125d0))","axis":1,"actual":-0.08833036572855371,"sbcl":-0.08833036572855374}}
+double/ACOSH {"fields":96,"equal":60,"maxUlp":1,"signs":0,"worst":{"input":"(ACOSH #C(-2d0 -2d0))","axis":0,"actual":1.7343245214879663,"sbcl":1.7343245214879666}}
+double/ATANH {"fields":96,"equal":68,"maxUlp":2,"signs":0,"worst":{"input":"(ATANH #C(-2d0 -2d0))","axis":0,"actual":-0.23887786125685906,"sbcl":-0.23887786125685911}}
+double/CIS {"fields":96,"equal":90,"maxUlp":1,"signs":0,"worst":{"input":"(CIS -0.875d0)","axis":0,"actual":0.6409968581633252,"sbcl":0.6409968581633251}}
+double/EXPT {"fields":96,"equal":77,"maxUlp":4,"signs":0,"worst":{"input":"(EXPT #C(-0.75d0 2d0) #C(-0.25d0 0.75d0))","axis":1,"actual":0.016870284893319883,"sbcl":0.016870284893319897}}
+Compared 2208 SBCL numeric packets with shape and precision checks
+✔ complex exact arithmetic retains rational numerators across products, quotients and negative powers (2.495699ms)
+✔ finite complex products and quotients round once even at both extremes (0.901719ms)
+✔ conjugation, absolute value, sign and zero powers distinguish all real representations (0.255979ms)
+✔ signed zeros and real defaults select principal values at each cut (0.388999ms)
+✔ domain and range errors use the arithmetic failure callback (0.405932ms)
+✔ normalization preserves finite logarithms, phases and square roots (0.618829ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 76.688094

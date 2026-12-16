@@ -1,0 +1,25 @@
+.gate.d/74-tail-references.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts
+.gate.d/75-tail-programs.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-transfers.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts, 73-jvm.ts, 74-tail-references.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts, 75-tail-programs.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret5-review for ctk-cl-ret5-review on tree 09146877acc3fedb (HEAD 67a2a42 + changes): 4 demands, 4 items before listing
+  required    test/packages/mid                   x64
+  required    typecheck/packages/mid              x64
+  required    cl/tail-references                  x64
+  required    cl/tail-programs                    x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  test/apps/scheme: named in --suites, but test does not take it for this change (the event table)
+  test/apps/elixir: named in --suites, but test does not take it for this change (the event table)
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/tail-references, cl/tail-programs)
+submitted r1: test ctk-cl/ret5-review: 27 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+PASS  test ctk-cl/ret5-review (r1) on tree 09146877acc3fedb after 0:18: 27 items, 27 run, 0 shared, 0 already proven
+  narrowed to --suites cl/tail-references,cl/tail-programs,typecheck/packages/mid,test/packages/mid,test/apps/scheme,test/apps/elixir: part of test's plan
+  (judged by the expectations it was submitted with, config 77e5ddd46fe4; this checkout is tree c2ed577fcc8fc3f0)
+pass  test/packages/mid @x64               laptop    checks-off 110, checks-on 110
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  cl/tail-references @x64              laptop    checks-off 8, checks-on 8
+pass  cl/tail-programs @x64                laptop    ok 1
+removed .gate.d/75-tail-programs.local.ts
+removed .gate.d/74-tail-references.local.ts

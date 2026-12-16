@@ -1,0 +1,37 @@
+#gate node_modules ready
+#gate cl/types: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/scripts/30-types.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ae2691-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T18:31:50.733Z
+#gate enforced: 373 of the tree's 7868 files (its declared inputs), traced
+{"form":"(values (typep 0 'window) (typep -1 '(window 0)) (typep '* 'check-key) (typep nil '(check-key :k nil)))","reference":"(T NIL T T)","actual":"(T NIL T T)","agrees":true}
+{"form":"(subtypep 'narrow '(integer (2) (6)))","reference":"(T T)","actual":"(T T)","agrees":true}
+{"form":"(subtypep '(window 2 5) '(window 3 5))","reference":"(NIL T)","actual":"(NIL T)","agrees":true}
+{"form":"(subtypep '(cons narrow string) '(cons integer vector))","reference":"(T T)","actual":"(T T)","agrees":true}
+{"form":"(subtypep '(array bit (2 *)) '(array * 2))","reference":"(T T)","actual":"(T T)","agrees":true}
+{"form":"(subtypep '(array bit (2 *)) '(array t 2))","reference":"(NIL T)","actual":"(NIL T)","agrees":true}
+{"form":"(subtypep 'integer '(satisfies oddp))","reference":"(NIL NIL)","actual":"(NIL NIL)","agrees":true}
+{"form":"(subtypep '(integer 1 1) 'bit)","reference":"(T T)","actual":"(T T)","agrees":true}
+{"form":"(typecase 3 (narrow (values :small 2)) (otherwise :outside))","reference":"(:SMALL 2)","actual":"(:SMALL 2)","agrees":true}
+{"form":"(subtypep '(complex integer) '(complex rational))","reference":"(T T)","actual":"(T T)","agrees":true}
+{"form":"(values (upgraded-complex-part-type 'integer) (upgraded-complex-part-type 'bit))","reference":"(INTEGER BIT)","actual":"(INTEGER BIT)","agrees":true}
+{"form":"(values (typep #c(1/2 1) '(complex integer)) (typep #c(5 1) '(complex bit)))","reference":"(NIL NIL)","actual":"(NIL NIL)","agrees":true}
+{"form":"(typep (make-condition 'indexed-failure :index 7) '(and indexed-failure (satisfies indexed-positive)))","reference":"(T)","actual":"(T)","agrees":true}
+{"form":"(handler-case (failure-index (make-condition '(and indexed-failure (satisfies indexed-positive)) :index 7)) (error (c) (type-of c)))","reference":"(SIMPLE-TYPE-ERROR)","actual":"(7)","agrees":false}
+{"form":"(values (typep 1/10 '(real (0.1d0) *)) (typep 0.1d0 '(real (1/10) *)))","reference":"(NIL NIL)","actual":"(NIL T)","agrees":false}
+{"mandatory":10404,"pairs":14161,"witnesses":54,"chains":16500,"yes":1709,"no":10514,"unknown":1938}
+✔ DEFTYPE optional and keyword defaults, nested destructuring, phases and fresh load (164.991167ms)
+✔ SATISFIES preserves dynamic calls, multiple-value cases and condition transfers (453.822039ms)
+✔ SUBTYPEP decides closed, open, unbounded and empty integer intervals and exact byte endpoints (108.957567ms)
+✔ exact real bounds honor representable float neighbors and canonical rational complexes (5.766438ms)
+✔ array shapes, cons products, nominal conditions and opaque predicates have distinct certainty rules (318.208317ms)
+✔ MAKE-CONDITION tests predicate constraints on the initialized record (201.647422ms)
+✔ DEFTYPE aliases reach nested storage, COERCE, CHECK-TYPE and active lexical environments (390.323009ms)
+✔ STRING is a union when discriminating and creates CHARACTER storage when constructing (158.427141ms)
+✔ TYPE-OF returns a recognizable type for every visible representation including rank and capacity (189.832846ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2648.275889

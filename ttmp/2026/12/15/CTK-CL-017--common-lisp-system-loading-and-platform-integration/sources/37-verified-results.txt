@@ -1,0 +1,30 @@
+#gate node_modules ready
+#gate cl/ffi: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/foreign.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/foreign.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/81f956-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:24:00.595Z
+#gate enforced: 517 of the tree's 8907 files (its declared inputs), traced
+✔ foreign declaration inspection is passive, documented and independent of compilation (15.205866ms)
+✔ all fixed-width signed and unsigned boundaries are checked in the generated C wrapper (3693.195572ms)
+✔ C callbacks operate on bounded copies and leased resources in vm (1297.517338ms)
+✔ C callbacks operate on bounded copies and leased resources in native (1803.04129ms)
+✔ an image rejects a different ABI even when the Lisp name and arity match (441.246741ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9864.245179
+✔ foreign declaration inspection is passive, documented and independent of compilation (3.811724ms)
+✔ all fixed-width signed and unsigned boundaries are checked in the generated C wrapper (3265.539092ms)
+✔ C callbacks operate on bounded copies and leased resources in vm (1215.030678ms)
+✔ C callbacks operate on bounded copies and leased resources in native (1964.927271ms)
+✔ an image rejects a different ABI even when the Lisp name and arity match (400.438022ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8044.041919

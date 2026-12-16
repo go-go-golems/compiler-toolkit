@@ -37,6 +37,7 @@ import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder, AnyValue, Block, Fn, Module } from '@go-go-golems/compiler-toolkit';
 import { typedParams, ARG_TYPE, COLD } from '../ir.ts';
 import type { ValType } from '../module.ts';
+import { directCall, tailCall } from '../functions.ts';
 import { copyTerminator, copyValue } from './util.ts';
 
 type V = AnyValue;
@@ -182,7 +183,7 @@ function calleesFirst(fns: Fn<any>[], byIndex: Map<number, Fn<any>>): { order: F
   const callees = new Map<Fn<any>, Fn<any>[]>();
   for (const f of fns) {
     const out = new Set<Fn<any>>();
-    for (const v of f.values() as V[]) if (v.kind === 'call' && !v.attrs.eh && byIndex.has(v.attrs.func)) out.add(byIndex.get(v.attrs.func)!);
+    for (const v of f.values() as V[]) if (directCall(v) && !v.attrs.eh && byIndex.has(v.attrs.func)) out.add(byIndex.get(v.attrs.func)!);
     callees.set(f, [...out]);
   }
   const comps = tk.std.scc(tk.view.graph({ nodes: fns, succ: (f: Fn<any>) => callees.get(f)! })) as Fn<any>[][];
@@ -244,7 +245,7 @@ export function inlineCalls(ir: Module<any>, opts: InlineOptions = {}): InlineSt
         if (grown + n > maxCaller) continue;
       }
       const candidate = self ? body : snapshot(g);
-      if (candidate.blocks.some(b => candidate.values.get(b)!.some(v => v.kind === 'tail.call' || v.kind === 'tail.call_indirect'))) {
+      if (candidate.blocks.some(b => candidate.values.get(b)!.some(tailCall))) {
         if (always) refuse(g, 'its body contains a tail call');
         continue;
       }

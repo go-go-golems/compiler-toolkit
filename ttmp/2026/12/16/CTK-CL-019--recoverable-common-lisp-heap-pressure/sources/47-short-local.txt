@@ -1,0 +1,64 @@
+#gate node_modules ready
+#gate cl/storage-costs: python3 -B ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/10-costs.py ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/39-workers-raw.txt ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/952938-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T09:19:41.325Z
+#gate enforced: 6 of the tree's 9741 files (its declared inputs), traced
+Qualified 60 observations for 8 separate workers
+A native v24.18.0 7daa50027758ec5c48b883b6c4bb964617fb44e81502018d63a07f4daf15d985
+A vm v24.18.0 3edfc803b19323d47f60c0117bae038af92bfe5dc7211cf84125d9356c191b1e
+B native v24.18.0 dc3782f496bfd619563a475513b35503651f950d783baf52bf4ef5fb9562ae3c
+B vm v24.18.0 d937e33f64ed76728a8918028581264b81810cf20d4c15ca606c94cd6704ad42
+C native v24.18.0 1eb73ad3a2fe6d4fe1d362a42014e1d77db42258bb0d2e4c6527a69429e09c58
+C vm v24.18.0 5da982ea821da7f9ce5668ff40ea555314c89a5bd5fe0738fb390d178d4865bf
+D native v24.18.0 1fc43a832a960c8d22abfd771862a9d231bde1a36e2bedd71d62cd5c9c7af385
+D vm v24.18.0 830723ecafaba5f60f3437a3267d1efda327c8e3a17c58fd68778ad536ee6032
+cl19-ordinary-120ed7b revisions ['120ed7b+'] records 390
+vm SUM-KERNEL: 4 rounds, 0/16 samples < 100ms
+  reps: [64]  calls: [64]  words: [0]  entries: [0]  gc: [0]  live: [3546, 3548, 3549, 3550]
+          us A B C D: 2219.1120 2213.1747 2173.2946 2272.5806
+         cpu A B C D: 2219.6094 2213.4844 2173.3516 2272.8828
+       first A B C D: 24847.4555 25381.6785 25369.2645 25267.8885
+   warmRatio A B C D: 0.5915 0.5875 0.5862 0.5797
+  D/C: -1.05% [-6.36,+4.90] CPU -0.92% rounds -6.35 +4.90 -6.36 +4.25
+  C/A: +5.12% [-13.21,+13.75] CPU +4.99% rounds +12.38 -13.21 -2.14 +13.75
+  D/B: -0.64% [-11.34,+22.47] CPU -0.62% rounds -1.80 +0.52 -11.34 +22.47
+  B/A: +0.09% [-9.42,+7.17] CPU +0.10% rounds +7.17 -9.42 +3.36 -3.17
+vm LIST-KERNEL: 4 rounds, 0/16 samples < 100ms
+  reps: [32]  calls: [32]  words: [24576]  entries: [0]  gc: [1]  live: [3546, 3548, 3549, 3550]
+          us A B C D: 3725.9134 3572.9230 3654.1205 3659.9575
+         cpu A B C D: 3726.5469 3573.5156 3654.1719 3660.6406
+       first A B C D: 5444.5180 5302.9480 5612.2015 5301.2175
+   warmRatio A B C D: 0.9514 0.9517 0.9834 0.9609
+  D/C: -0.57% [-7.27,+2.81] CPU -0.56% rounds +2.81 -7.27 +2.14 -3.27
+  C/A: -1.28% [-4.50,+1.21] CPU -1.29% rounds -2.14 -4.50 -0.42 +1.21
+  D/B: +2.80% [-7.96,+9.51] CPU +2.79% rounds -1.57 -7.96 +7.16 +9.51
+  B/A: -4.43% [-10.61,+2.22] CPU -4.44% rounds +2.22 -3.79 -5.08 -10.61
+vm CONS: 4 rounds, 0/16 samples < 100ms
+  reps: [256]  calls: [65536]  words: [196608]  entries: [0]  gc: [15]  live: [3549, 3551, 3552, 3553]
+          us A B C D: 3.0771 2.8320 2.7516 2.7797
+         cpu A B C D: 3.0772 2.8318 2.7519 2.7797
+       first A B C D: 4.7111 5.5306 7.0806 6.3744
+   warmRatio A B C D: 0.9879 0.8965 0.8663 0.6809
+  D/C: -0.79% [-11.01,+8.31] CPU -0.80% rounds +0.79 +8.31 -2.37 -11.01
+  C/A: -13.37% [-19.42,+8.78] CPU -13.38% rounds -8.47 -18.28 +8.78 -19.42
+  D/B: -1.07% [-16.84,+0.25] CPU -1.06% rounds -0.70 +0.25 -1.43 -16.84
+  B/A: -9.41% [-13.77,+7.74] CPU -9.42% rounds -7.10 -11.71 +7.74 -13.77
+native SUM-KERNEL: 4 rounds, 0/16 samples < 100ms
+  reps: [64]  calls: [64]  words: [0]  entries: [98688]  gc: [0]  live: [3546, 3548, 3549, 3551]
+          us A B C D: 2892.1069 2854.1991 3298.1722 2935.6469
+         cpu A B C D: 2892.4453 2854.6094 3298.6250 2936.1641
+       first A B C D: 25716.4545 24548.8885 26521.7870 24694.0525
+   warmRatio A B C D: 0.7888 0.7462 0.8236 0.7514
+  D/C: -10.18% [-15.74,+8.31] CPU -10.18% rounds -15.74 +8.31 -7.18 -13.18
+  C/A: +15.65% [-8.50,+30.97] CPU +15.65% rounds +30.97 +13.50 -8.50 +17.80
+  D/B: +2.97% [-8.75,+26.53] CPU +2.97% rounds -2.66 +26.53 +8.60 -8.75
+  B/A: +4.61% [-21.80,+13.37] CPU +4.62% rounds +13.37 -2.85 -21.80 +12.08
+native LIST-KERNEL: 4 rounds, 0/16 samples < 100ms
+  reps: [16]  calls: [16]  words: [12288]  entries: [28800]  gc: [0]  live: [3546, 3548, 3549, 3551]
+          us A B C D: 9771.0923 9959.7237 10067.3326 10347.2724
+         cpu A B C D: 9771.2188 9960.7812 10067.6562 10348.5625
+       first A B C D: 11697.7135 10982.8105 12013.5070 11205.2600
+   warmRatio A B C D: 1.4308 1.4005 1.3653 1.4449
+  D/C: +4.79% [-12.81,+12.33] CPU +4.79% rounds -12.81 -1.26 +10.84 +12.33
+  C/A: +0.78% [-6.18,+17.91] CPU +0.79% rounds +17.91 +7.45 -6.18 -5.90
+  D/B: +2.28% [-15.30,+23.77] CPU +2.28% rounds -15.30 -3.33 +23.77 +7.89
+  B/A: +3.86% [-15.98,+21.37] CPU +3.87% rounds +21.37 +9.75 -15.98 -2.02

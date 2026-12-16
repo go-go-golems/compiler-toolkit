@@ -1,0 +1,21 @@
+.gate.d/53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 53-paired.local.ts -> ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/gate/53-paired.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl022-repeat for ctk-cl-022-measure on tree a86e1e8b7080a924 (HEAD 8599848 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree a86e1e8b7080a924 in 5.8 s
+submitted r9883: timing timing/cl022-repeat: 1 items, expected about 9 min (measured times)
+[1:00] r9883: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[2:00] r9883: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[3:00] r9883: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[4:01] r9883: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (measured times)
+[5:00] r9883: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[6:00] r9883: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+PASS  timing timing/cl022-repeat (r9883) on tree a86e1e8b7080a924 after 6:15: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 2a6907da2789; this checkout is tree d41ee3d5b8aea7f7)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j9884: at its start 4 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream), load 6.01 8.24 11.66
+timed job j9884: at its end 4 cores of other work (j8360 cl/asdf-native-ppcre-upstream; j8847 cl/rt-native; j8994 cl/asdf-ppcre-upstream; j8996 cl/asdf-native-ppcre-upstream), load 6.31 6.88 9.90
+results: /tmp/ctk-cl-022-measure/ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/sources/cl022-repeat.jsonl, cl022-repeat.state.txt
+removed .gate.d/53-paired.local.ts

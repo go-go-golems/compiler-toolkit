@@ -1,0 +1,23 @@
+.gate.d/82-grid.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/82-grid.ts
+.gate.d/58-native.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 58-native.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts, 60-inputs.ts, 73-jvm.ts, 82-grid.local.ts -> ttmp/2026/12/14/CTK-CL-RET2--review-lisp-optimization-and-toolkit-reuse/gate/82-grid.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk/common-lisp-world for compiler-toolkit on tree 6dc6644a64355f52 (HEAD 41024a4 + changes): 4 demands, 4 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/native-application               x64
+  required    cl/native-application               arm64
+  required    cl/grid                             x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 6dc6644a64355f52 in 2.0 s
+uu: copied tree 6dc6644a64355f52 in 6.6 s
+submitted r7687: test ctk/common-lisp-world: 4 items, expected about 1 min (measured, and configured for 1 of 4 demands not measured yet)
+PASS  test ctk/common-lisp-world (r7687) on tree 6dc6644a64355f52 after 0:15: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/grid,cl/native-application,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config ea0501440bcc; this checkout is tree 5bd2843aa0da9a37)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/native-application @x64           uu        checks-off 26, checks-on 26
+pass  cl/native-application @arm64         bling     checks-off 26, checks-on 26
+pass  cl/grid @x64                         uu        ok 1
+removed .gate.d/58-native.local.ts
+removed .gate.d/82-grid.local.ts

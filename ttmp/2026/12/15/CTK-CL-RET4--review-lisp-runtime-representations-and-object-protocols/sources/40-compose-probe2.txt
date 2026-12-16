@@ -1,0 +1,8 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-prior.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree b3c3ff44a951 against 235f3ad: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp; outside the workspaces .gated-prepare.lock, apps/Untitled
+  request 1: test worktree: 2 demands, 2 items, about 2 core-minutes; expected about 1 min on idle hosts (configured times)
+    why: Exercise the CTK-CL-015 semantic boundary (g.join in 85-prior.local.ts)
+    required    cl/object-cache                         x64        1 item    1.0 min on 1  6502e5110914e75a?
+    required    cl/object-cache                         arm64      1 item    1.0 min on 1  363890ab40ace94b?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also

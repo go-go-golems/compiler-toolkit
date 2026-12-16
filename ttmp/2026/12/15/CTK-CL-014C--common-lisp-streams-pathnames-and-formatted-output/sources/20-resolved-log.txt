@@ -1,0 +1,55 @@
+#gate node_modules ready
+#gate cl/files: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/20-files.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/355ba6-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T19:14:39.204Z
+#gate enforced: 403 of the tree's 7982 files (its declared inputs), traced
+CTK-FILE-PROBE descriptor-relative publication and enumeration OK
+{"form":"(let ((p (pathname \"/a/b/name.txt\"))) (values (pathname-directory p) (pathname-name p) (pathname-type p) (namestring p)))","expected":"((:ABSOLUTE \"a\" \"b\") \"name\" \"txt\" \"/a/b/name.txt\")","observed":"((:ABSOLUTE \"a\" \"b\") \"name\" \"txt\" \"/a/b/name.txt\")"}
+{"form":"(let ((p (pathname \"../foo.bar.baz\"))) (values (pathname-directory p) (pathname-name p) (pathname-type p)))","expected":"((:RELATIVE :UP) \"foo.bar\" \"baz\")","observed":"((:RELATIVE :UP) \"foo.bar\" \"baz\")"}
+{"form":"(let ((p (pathname \".profile\"))) (values (pathname-name p) (pathname-type p)))","expected":"(\".profile\" NIL)","observed":"(\".profile\" NIL)"}
+{"form":"(let ((p (parse-namestring \"X/ab/c.txtY\" nil *default-pathname-defaults* :start 1 :end 10))) (namestring p))","expected":"(\"/ab/c.txt\")","observed":"(\"/ab/c.txt\")"}
+{"form":"(pathname-match-p \"/abc/def/x.lisp\" \"/**/*.lisp\")","expected":"(T)","observed":"(T)"}
+{"form":"(enough-namestring \"/a/b/c.txt\" \"/a/b/x.data\")","expected":"(\"c.txt\")","observed":"(\"c.txt\")"}
+{"form":"(let ((p (merge-pathnames \"p\" \"/a/b/c.txt\"))) (values (pathname-type p) (namestring p)))","expected":"(\"txt\" \"/a/b/p.txt\")","observed":"(\"txt\" \"/a/b/p.txt\")"}
+{"form":"(namestring (translate-pathname \"/a/b/c.lisp\" \"/a/**/*.lisp\" \"/out/**/*.fasl\"))","expected":"(\"/out/b/c.fasl\")","observed":"(\"/out/b/c.fasl\")"}
+{"form":"(namestring (make-pathname :directory (list :absolute \"a\") :name \"b\" :type \"ext\"))","expected":"(\"/a/b.ext\")","observed":"(\"/a/b.ext\")"}
+{"form":"(values (equal #P\"/x/A\" #P\"/x/a\") (equalp #P\"/x/A\" #P\"/x/a\"))","expected":"(NIL NIL)","observed":"(NIL NIL)"}
+{"form":"(let ((p (pathname \"/x/a.txt\"))) (values (pathname-name p :case :common) (pathname-type p :case :common)))","expected":"(\"A\" \"TXT\")","observed":"(\"A\" \"TXT\")"}
+{"form":"(let ((x (make-pathname :name \"foo\" :type :wild))) (values (not (null (wild-pathname-p x))) (not (null (wild-pathname-p x :type))) (wild-pathname-p x :name)))","expected":"(T T NIL)","observed":"(T T NIL)"}
+{"form":"(progn (setf (logical-pathname-translations \"TEST-HOST\") (list (list \"**;*.*.*\" \"/root/**/*.*\"))) (namestring (translate-logical-pathname \"TEST-HOST:AB;CD;EF.LISP.1\")))","expected":"(\"/root/ab/cd/ef.lisp\")","observed":"(\"/root/ab/cd/ef.lisp\")"}
+CTK-FILE-SBCL 13
+CTK-FILE-TEST 0
+✔ memory provider uses positioned I/O, staged replacement and independent file identities (3.775248ms)
+✔ linux provider uses positioned I/O, staged replacement and independent file identities (70.887074ms)
+✔ Linux provider rejects directory aliases, final links, hard links and substituted publication targets (3.353414ms)
+✔ linux VM file operations preserve path, default and stream semantics (168.45622ms)
+✔ memory VM file operations preserve path, default and stream semantics (107.801275ms)
+✔ compiled pathname literals and FILE-ERROR payloads remain usable with a newly installed provider (352.408408ms)
+✔ preserve component identity, exact versions and sharing across compiled worlds (17.471574ms)
+✔ merge, enough names, recursive wildcards and captures operate on components (1.288483ms)
+✔ dynamic defaults, host translation chains and indexed parsing operate in the VM (127.24007ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1029.131609
+CTK-FILE-TEST 1
+✔ memory provider uses positioned I/O, staged replacement and independent file identities (3.942976ms)
+✔ linux provider uses positioned I/O, staged replacement and independent file identities (36.14223ms)
+✔ Linux provider rejects directory aliases, final links, hard links and substituted publication targets (3.870506ms)
+✔ linux VM file operations preserve path, default and stream semantics (167.554426ms)
+✔ memory VM file operations preserve path, default and stream semantics (109.119749ms)
+✔ compiled pathname literals and FILE-ERROR payloads remain usable with a newly installed provider (355.905668ms)
+✔ preserve component identity, exact versions and sharing across compiled worlds (19.968089ms)
+✔ merge, enough names, recursive wildcards and captures operate on components (1.512708ms)
+✔ dynamic defaults, host translation chains and indexed parsing operate in the VM (124.163747ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1028.811805

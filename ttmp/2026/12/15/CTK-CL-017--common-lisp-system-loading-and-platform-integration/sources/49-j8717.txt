@@ -1,0 +1,15 @@
+r8598 cl/window-descriptor @x64 (job j8717 on uu): 1 item did not pass
+  cl/window-descriptor: fail: cl/window-descriptor on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8717/log / cl/window-descriptor/ok on uu: 0 passed, expected at least 1; 1 failed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8717/log, its last 12 lines:
+    | #gate node_modules ready
+    | #gate cl/window-descriptor: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8717/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T05:54:06.774Z
+    | #gate enforced: 276 of the tree's 9218 files (its declared inputs), traced
+    | file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j8717/enforce/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs:26
+    |   const load = createRequire(import.meta.url)(buildWindowLoader(dir));
+    |                                               ^
+    |
+    | TypeError: buildWindowLoader is not a function
+    |     at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j8717/enforce/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/12-descriptor.mjs:26:47
+    |
+    | Node.js v24.18.0

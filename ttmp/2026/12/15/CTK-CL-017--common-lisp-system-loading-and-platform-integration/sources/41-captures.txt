@@ -1,0 +1,12 @@
+
+test at test/generics.test.ts:8:1
+✖ system methods are ordinary callable generic objects with traced captures and replaceable ownership (429.332969ms)
+  Error: unknown heap handle
+      at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/084720-j2/enforce/apps/common-lisp/src/world/heap.ts:131:23)
+      at Heap.text (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/084720-j2/enforce/apps/common-lisp/src/world/heap.ts:183:24)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/084720-j2/enforce/apps/common-lisp/test/generics.test.ts:30:22
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/084720-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/084720-j2/enforce/apps/common-lisp/test/generics.test.ts:22:7)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+test/generics.test.ts(20,80): error TS2353: Object literal may only specify known properties, and 'captures' does not exist in type 'SystemMethod'.

@@ -1,0 +1,22 @@
+?? apps/common-lisp/docs/install.md
+?? apps/common-lisp/scripts/stage.ts
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/81-install.ts
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/81-roots.mjs
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-compatibility.mjs
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-prepare.sh
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-shared.lisp
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-worker.mjs
+?? ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/83-legacy.marker
+.gate.d/83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 83-compatibility.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/83-compatibility.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test worktree for ctk-cl-018-legacy on tree 3883059a5ecc3c91 (HEAD 5ba799b + changes): 1 demands, 1 items before listing
+  required    cl/install-legacy                   x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test worktree: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test worktree (r1) on tree 3883059a5ecc3c91 after 0:12: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/install-legacy: part of test's plan
+pass  cl/install-legacy @x64               laptop    ok 1
+removed .gate.d/83-compatibility.local.ts

@@ -1,0 +1,2 @@
+SUMMARY {"reviewed":1954,"compared":1947,"upstreamOnly":7,"allMatched":1954,"groups":{"symbols":{"match":1113},"hash-tables":{"match":118},"packages":{"match":305},"types-and-classes":{"match":418}},"previous":5756,"distinct":7652,"additions":1896}
+CONTROL missing export, hidden indicator and two visible indicators in order

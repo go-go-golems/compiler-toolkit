@@ -1,0 +1,92 @@
+#gate node_modules ready
+#gate cl/qualification-classes: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/object-types.test.ts test/classes.test.ts test/generics.test.ts test/gray.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/object-types.test.ts test/classes.test.ts test/generics.test.ts test/gray.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:27:46.616Z
+#gate enforced: 533 of the tree's 9160 files (its declared inputs), traced
+✔ forward declarations, differing packages and shadowed allocations use the effective layout (1015.7715ms)
+✔ class initialization and dynamic slot defaults have distinct lifetimes (5872.792857ms)
+✔ missing, unbound and bound NIL remain distinct through direct and generated methods (170.604227ms)
+✔ initialization checks declared method keys, preserves duplicates and calls all phases once (238.192745ms)
+✔ class replacement migrates descendants on access with historical values and fresh slots (293.098223ms)
+✔ detachment and class change preserve identities, state and unboundness (240.40327ms)
+✔ compiled declarations expose class identities without running shared initializers twice (327.375276ms)
+✔ successive revisions preserve each transition, shared storage and retired closures only as needed (199.595402ms)
+✔ an accessor replaced by a user method survives removal of its generating declaration (153.29136ms)
+✔ a forward class initializes an inherited class slot once when its parent is available (98.58241ms)
+✔ malformed definitions are reported through ordinary Lisp conditions (150.787141ms)
+✔ pending inconsistent precedence is reported without poisoning later declarations (89.526755ms)
+✔ all initialization, function and method keyword names are symbols, even in open calls (99.609258ms)
+✔ forward-only history handles discarded values, NIL and reentrant access under stress collection (5696.978843ms)
+✔ replaced methods are weakly indexed and obsolete class identities become collectible (33.641062ms)
+✔ CHANGE-CLASS brings an obsolete object current before computing the previous state (61.439563ms)
+✔ a newly shadowed shared slot starts from the inherited value and becomes independent (21.176306ms)
+✔ allocation preserves storage-specific unbound slots behind the common slot protocol (51.322706ms)
+✔ a Lisp slot predicate can reorder the receiving instance before the store (3146.416885ms)
+✔ a reentrant initializer preserves the target and the remaining initforms by name (3495.118222ms)
+✔ after a callback the current slot determines allocation and validation (2995.339961ms)
+✔ class change during a writer forwards a removed name to SLOT-MISSING once (3425.005053ms)
+✔ system methods are ordinary callable generic objects with traced captures and replaceable ownership (1866.7492ms)
+✔ EQL and multiple class specializers obey argument precedence with first-class methods (7978.051402ms)
+✔ method order, replacement arguments, repeated next and complete packets (124.187828ms)
+✔ generic keyword union is validated before dispatch and does not rewrite the rest list (103.233632ms)
+✔ lexical next methods retain old ordered methods and arguments after redefinition and collection (4385.184758ms)
+✔ inline methods, canonical writer names and load-time lexical captures (146.607818ms)
+✔ every entry follows the selected method list, even when its own binding is replaced (6971.360504ms)
+✔ recursive generic calls redirect through the same explicit stack as DEFUN (1429.854567ms)
+✔ built-in operators preserve ordering, evaluation control and around behavior (78.561814ms)
+✔ long method combination projects actual arguments into lexical generated code (104.129131ms)
+✔ short and long definitions relocate into a fresh receiving world (4626.757632ms)
+✔ before and after methods use VM frames and keep each primary packet (5339.759018ms)
+✔ a saved continuation keeps a detached generic alive only while referenced (2058.821809ms)
+✔ qualifier agreement is EQUAL and omitted next lists signal CONTROL-ERROR (27.541179ms)
+✔ nested MAKE-METHOD uses the replacement arguments at the inner CALL-METHOD (2679.982583ms)
+✔ method groups describe ambiguous roles and reject unassigned qualifiers (61.471197ms)
+✔ REQUIRE installs Gray classes and generic stream properties once in the calling world (1910.900496ms)
+✔ Gray streams use the calling dynamic environment and distinguish waiting from EOF (526.41783ms)
+✔ reader, nested LOAD, echo and concatenation preserve an extensible input cursor (413.955125ms)
+✔ ordinary Lisp slots preserve partial input and specializations across an image (690.466317ms)
+✔ binary LISTEN never reads an item and bulk transfers honor element boundaries (297.529321ms)
+✔ output composition keeps active Gray calls rooted through collection and restores captured output (281.214441ms)
+✔ LISTEN follows EOF past empty constituents but preserves a would-block cursor (185.114697ms)
+✔ both precedence domains honor parent order, diamonds, ties and cycles (152.271414ms)
+✔ a forward name resolves once, detached identities and existing subtype edges survive collection (75.60228ms)
+✔ class objects, type algebra, condition ancestry and nominal structures agree (6116.372644ms)
+✔ a captured host entry may redirect without retaining a fresh host callback per closure (495.947839ms)
+✔ a redirect holds its new target and arguments across allocations until the callee takes ownership (488.43185ms)
+✖ metaclasses distinguish callable and method records from extensible stream instances (199.245444ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 50
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 45080.438917
+
+✖ failing tests:
+
+test at test/object-types.test.ts:141:1
+✖ metaclasses distinguish callable and method records from extensible stream instances (199.245444ms)
+  Error: <string>:64: no applicable method
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/machine.ts:729:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/session.ts:286:35)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/session.ts:303:24
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: no applicable method
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/conditions.ts:145:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/conditions.ts:196:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/conditions.ts:192:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/conditions.ts:84:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/machine.ts:681:62)
+        at Machine.call (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/machine.ts:664:19)
+        at Generics.call (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/generics.ts:197:56)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/classes.ts:206:15
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/be851e-j4/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }

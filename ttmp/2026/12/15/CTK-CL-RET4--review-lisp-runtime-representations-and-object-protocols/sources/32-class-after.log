@@ -1,0 +1,63 @@
+#gate node_modules ready
+#gate cl/ret4-classes: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/classes.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/classes.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/550cf3-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T01:31:56.720Z
+#gate enforced: 450 of the tree's 8539 files (its declared inputs), traced
+✔ forward declarations, differing packages and shadowed allocations use the effective layout (318.575098ms)
+✔ class initialization and dynamic slot defaults have distinct lifetimes (1167.0981ms)
+✔ missing, unbound and bound NIL remain distinct through direct and generated methods (17.837685ms)
+✔ initialization checks declared method keys, preserves duplicates and calls all phases once (21.937139ms)
+✔ class replacement migrates descendants on access with historical values and fresh slots (16.867191ms)
+✔ detachment and class change preserve identities, state and unboundness (33.94251ms)
+✔ compiled declarations expose class identities without running shared initializers twice (21.082997ms)
+✔ successive revisions preserve each transition, shared storage and retired closures only as needed (21.749603ms)
+✔ an accessor replaced by a user method survives removal of its generating declaration (20.727232ms)
+✔ a forward class initializes an inherited class slot once when its parent is available (8.658477ms)
+✔ malformed definitions are reported through ordinary Lisp conditions (12.815587ms)
+✔ pending inconsistent precedence is reported without poisoning later declarations (21.355026ms)
+✔ all initialization, function and method keyword names are symbols, even in open calls (15.195798ms)
+✔ forward-only history handles discarded values, NIL and reentrant access under stress collection (1091.5582ms)
+✔ replaced methods are weakly indexed and obsolete class identities become collectible (10.832481ms)
+✔ CHANGE-CLASS brings an obsolete object current before computing the previous state (21.778325ms)
+✔ a newly shadowed shared slot starts from the inherited value and becomes independent (17.130358ms)
+✔ allocation preserves storage-specific unbound slots behind the common slot protocol (15.886463ms)
+✔ a Lisp slot predicate can reorder the receiving instance before the store (924.827376ms)
+✔ a reentrant initializer preserves the target and the remaining initforms by name (1020.189096ms)
+✔ after a callback the current slot determines allocation and validation (882.785284ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6490.581716
+✔ forward declarations, differing packages and shadowed allocations use the effective layout (152.163946ms)
+✔ class initialization and dynamic slot defaults have distinct lifetimes (1137.758627ms)
+✔ missing, unbound and bound NIL remain distinct through direct and generated methods (21.222248ms)
+✔ initialization checks declared method keys, preserves duplicates and calls all phases once (26.837276ms)
+✔ class replacement migrates descendants on access with historical values and fresh slots (21.633555ms)
+✔ detachment and class change preserve identities, state and unboundness (22.576975ms)
+✔ compiled declarations expose class identities without running shared initializers twice (33.035611ms)
+✔ successive revisions preserve each transition, shared storage and retired closures only as needed (26.191139ms)
+✔ an accessor replaced by a user method survives removal of its generating declaration (23.351294ms)
+✔ a forward class initializes an inherited class slot once when its parent is available (10.207329ms)
+✔ malformed definitions are reported through ordinary Lisp conditions (18.182419ms)
+✔ pending inconsistent precedence is reported without poisoning later declarations (27.494305ms)
+✔ all initialization, function and method keyword names are symbols, even in open calls (19.406067ms)
+✔ forward-only history handles discarded values, NIL and reentrant access under stress collection (1567.464548ms)
+✔ replaced methods are weakly indexed and obsolete class identities become collectible (11.753836ms)
+✔ CHANGE-CLASS brings an obsolete object current before computing the previous state (25.228328ms)
+✔ a newly shadowed shared slot starts from the inherited value and becomes independent (13.418548ms)
+✔ allocation preserves storage-specific unbound slots behind the common slot protocol (15.824478ms)
+✔ a Lisp slot predicate can reorder the receiving instance before the store (843.616901ms)
+✔ a reentrant initializer preserves the target and the remaining initforms by name (936.720794ms)
+✔ after a callback the current slot determines allocation and validation (816.007114ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6309.682708

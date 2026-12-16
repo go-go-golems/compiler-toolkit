@@ -1,0 +1,40 @@
+.gate.d/85-prior.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-prior.local.ts -> ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/85-prior.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk/common-lisp-world for compiler-toolkit on tree d87482c238fac67e (HEAD 4400e77 + changes): 13 demands, 13 items before listing
+  required    cl/identity-catalog                 x64
+  required    cl/io-catalog                       x64
+  required    cl/list-library-probe               x64
+  required    cl/standard-catalog                 x64
+  required    cl/ansi-iteration                   x64
+  required    cl/ansi-cons                        x64
+  required    cl/ansi-more                        x64
+  required    cl/ansi-control                     x64
+  required    cl/ansi-io-loop                     x64
+  required    cl/classes-reference                x64
+  required    cl/object-catalog                   x64
+  required    cl/object-reference                 x64
+  required    cl/object-fixtures                  x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree d87482c238fac67e in 5.5 s
+submitted r7506: test ctk/common-lisp-world: 13 items, expected under a minute (configured times: no run of these suites measured yet)
+  cl/identity-catalog, cl/io-catalog, cl/standard-catalog, cl/ansi-iteration, cl/ansi-cons, cl/ansi-more, cl/ansi-control, cl/ansi-io-loop, cl/object-catalog, cl/object-reference, cl/object-fixtures: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r7506: 11 of 13 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk/common-lisp-world (r7506) on tree d87482c238fac67e after 1:08: 13 items, 13 run, 0 shared, 0 already proven
+  narrowed to --suites cl/identity-catalog,cl/io-catalog,cl/list-library-probe,cl/standard-catalog,cl/ansi-iteration,cl/ansi-cons,cl/ansi-more,cl/ansi-control,cl/ansi-io-loop,cl/classes-reference,cl/object-catalog,cl/object-reference,cl/object-fixtures: part of test's plan
+  (judged by the expectations it was submitted with, config 94ce37df7aea; this checkout is tree 610e3624b742a596)
+pass  cl/identity-catalog @x64             uu        ok 1
+pass  cl/io-catalog @x64                   uu        ok 1
+pass  cl/list-library-probe @x64           uu        ok 1
+pass  cl/standard-catalog @x64             uu        ok 1
+pass  cl/ansi-iteration @x64               uu        ok 1
+pass  cl/ansi-cons @x64                    uu        ok 1
+pass  cl/ansi-more @x64                    uu        ok 1
+pass  cl/ansi-control @x64                 uu        ok 1
+pass  cl/ansi-io-loop @x64                 uu        ok 1
+pass  cl/classes-reference @x64            uu        ok 1
+pass  cl/object-catalog @x64               uu        ok 1
+pass  cl/object-reference @x64             uu        ok 1
+pass  cl/object-fixtures @x64              uu        ok 1
+removed .gate.d/85-prior.local.ts

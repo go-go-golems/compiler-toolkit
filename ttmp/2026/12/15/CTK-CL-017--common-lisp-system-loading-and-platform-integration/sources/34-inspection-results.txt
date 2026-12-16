@@ -1,0 +1,49 @@
+#gate node_modules ready
+#gate cl/platform: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/011be3-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:59:42.156Z
+#gate enforced: 490 of the tree's 8792 files (its declared inputs), traced
+✔ host facts are explicit per session and passive inspection cannot resolve a module (1100.343158ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (506.52204ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (89.82039ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (693.602243ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (621.563004ms)
+✖ APROPOS searches accessible identities and writes binding information to dynamic standard output (524.280534ms)
+✔ ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations (850.149387ms)
+✔ INSPECT navigates and updates a live object through the query stream and regular SETF functions (635.769779ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 7
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5612.440603
+
+✖ failing tests:
+
+test at apps/common-lisp/test/platform.test.ts:164:1
+✖ APROPOS searches accessible identities and writes binding information to dynamic standard output (524.280534ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   '3',
+  -   '2',
+      'T',
+      'T'
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/011be3-j3/enforce/apps/common-lisp/test/platform.test.ts:177:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '3', 'T', 'T' ],
+    expected: [ '2', 'T', 'T' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

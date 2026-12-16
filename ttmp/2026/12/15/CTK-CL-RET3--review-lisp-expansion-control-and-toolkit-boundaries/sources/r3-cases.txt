@@ -1,0 +1,26 @@
+.gate.d/88-owners.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 88-owners.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 2f2658a9c6ec08ad (HEAD 15fbd12 + changes): 3 demands, 3 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  required    cl/owners                           x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/common-lisp)
+submitted r1: test ctk/common-lisp-world: 56 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+[1:00] r1: 2 of 56 items have an outcome; 1 job running, 0 queued, 53 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+FAIL  test ctk/common-lisp-world (r1) on tree 2f2658a9c6ec08ad after 1:00: 56 items, 56 run, 0 shared, 0 already proven
+  narrowed to --suites cl/owners,test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config e2eea080026e; this checkout is tree 174b670fe03526ef)
+FAIL  test/apps/common-lisp @x64           laptop    checks-off 316 (1 failed), checks-on 316 (1 failed)
+      test/apps/common-lisp/checks-off on laptop: 1 failed (316 passed): checks-off/test/ownership.test.ts: fail: an accessor and its SETF identity own one another only while reachable: name conflict in COMMON-LISP-USER for READ
+      test/apps/common-lisp/checks-on on laptop: 1 failed (316 passed): checks-on/test/ownership.test.ts: fail: an accessor and its SETF identity own one another only while reachable: name conflict in COMMON-LISP-USER for READ
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/owners @x64                       laptop    ok 1
+ledger: 56 required items: 54 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/ownership.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/ownership.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/common-lisp@x64
+removed .gate.d/88-owners.local.ts

@@ -1,0 +1,15 @@
+.gate.d/96-paired-timing.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/96-paired-timing.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 96-paired-timing.local.ts -> ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/96-paired-timing.ts (1 .local: this worktree's own)
+timing timing/cl15-cross-pilot for compiler-toolkit on tree 1c2bd506dd0b8eca (HEAD e97eb08 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 1c2bd506dd0b8eca in 7.2 s
+submitted r7393: timing timing/cl15-cross-pilot: 1 items, expected under a minute (measured times)
+PASS  timing timing/cl15-cross-pilot (r7393) on tree 1c2bd506dd0b8eca after 0:15: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config b5c82588e641; this checkout is tree 95d5cc7b06bec0d2)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7394: at its start 0 cores of other work (none), load 1.10 2.26 3.08
+timed job j7394: at its end 0 cores of other work (none), load 1.16 2.19 3.04
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/cl15-cross-pilot.jsonl, cl15-cross-pilot.state.txt
+removed .gate.d/96-paired-timing.local.ts

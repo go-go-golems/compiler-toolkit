@@ -1,0 +1,8 @@
+#gate node_modules ready
+#gate cl/gc-window: node --conditions=ctk-source --stack-size=4000 --expose-gc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs window
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d2d7d6-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:45:31.658Z
+#gate enforced: 276 of the tree's 9023 files (its declared inputs), traced
+WeakRef control after GC collected
+while executable live { privateIR: true, inputIR: true }
+compiled result 42
+closed handle still reachable { privateIR: true, inputIR: true } 13688

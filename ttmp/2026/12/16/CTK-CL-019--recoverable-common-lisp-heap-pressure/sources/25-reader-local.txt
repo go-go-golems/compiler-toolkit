@@ -1,0 +1,19 @@
+#gate node_modules ready
+#gate cl/storage-literal: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:31:24.897Z
+#gate enforced: 574 of the tree's 9671 files (its declared inputs), traced
+file:///home/manuel/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/enforce/apps/common-lisp/src/world/heap.ts:310
+    if (layouts[entry.kind].raw) throw Error('expected an indexed object');
+                                       ^
+
+Error: expected an indexed object
+    at Heap.indexed (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/enforce/apps/common-lisp/src/world/heap.ts:310:40)
+    at Heap.length (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/enforce/apps/common-lisp/src/world/heap.ts:313:41)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/enforce/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs:15:23
+    at withSession (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/enforce/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/session.mjs:24:20)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/enforce/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs:10:20
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.18.0

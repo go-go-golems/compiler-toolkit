@@ -1,0 +1,50 @@
+#gate node_modules ready
+#gate cl/registry-boot: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/01-boot.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/219b1a-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:41:12.122Z
+#gate enforced: 543 of the tree's 9193 files (its declared inputs), traced
+GUIDE v24.18.0 x64 42 316116
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906
+COMPILE /rt.lsp /rt.ctkfasl
+COMPILE /auxiliary/ansi-aux-macros.lsp /auxiliary/ansi-aux-macros.ctkfasl
+COMPILE /auxiliary/random-aux.lsp /auxiliary/random-aux.ctkfasl
+COMPILE /auxiliary/ansi-aux.lsp /auxiliary/ansi-aux.ctkfasl
+BOOT 259 360232
+COMPILE /auxiliary/cl-symbols-aux.lsp /auxiliary/cl-symbols-aux.ctkfasl
+COMPILE /auxiliary/cons-aux.lsp /auxiliary/cons-aux.ctkfasl
+COMPILE /auxiliary/types-aux.lsp /auxiliary/types-aux.ctkfasl
+COMPILE /auxiliary/defclass-aux.lsp /auxiliary/defclass-aux.ctkfasl
+COMPILE /objects/defgeneric-method-combination-aux.lsp /objects/defgeneric-method-combination-aux.ctkfasl
+COMPILE /auxiliary/define-condition-aux.lsp /auxiliary/define-condition-aux.ctkfasl
+COMPILE /auxiliary/array-aux.lsp /auxiliary/array-aux.ctkfasl
+COMPILE /auxiliary/bit-aux.lsp /auxiliary/bit-aux.ctkfasl
+COMPILE /auxiliary/hash-table-aux.lsp /auxiliary/hash-table-aux.ctkfasl
+COMPILE /auxiliary/packages00-aux.lsp /auxiliary/packages00-aux.ctkfasl
+COMPILE /auxiliary/package-aux.lsp /auxiliary/package-aux.ctkfasl
+COMPILE /auxiliary/numbers-aux.lsp /auxiliary/numbers-aux.ctkfasl
+COMPILE /auxiliary/floor-aux.lsp /auxiliary/floor-aux.ctkfasl
+COMPILE /auxiliary/ffloor-aux.lsp /auxiliary/ffloor-aux.ctkfasl
+COMPILE /auxiliary/ceiling-aux.lsp /auxiliary/ceiling-aux.ctkfasl
+COMPILE /auxiliary/fceiling-aux.lsp /auxiliary/fceiling-aux.ctkfasl
+COMPILE /auxiliary/truncate-aux.lsp /auxiliary/truncate-aux.ctkfasl
+COMPILE /auxiliary/ftruncate-aux.lsp /auxiliary/ftruncate-aux.ctkfasl
+COMPILE /auxiliary/round-aux.lsp /auxiliary/round-aux.ctkfasl
+COMPILE /auxiliary/fround-aux.lsp /auxiliary/fround-aux.ctkfasl
+COMPILE /auxiliary/times-aux.lsp /auxiliary/times-aux.ctkfasl
+COMPILE /auxiliary/division-aux.lsp /auxiliary/division-aux.ctkfasl
+COMPILE /auxiliary/exp-aux.lsp /auxiliary/exp-aux.ctkfasl
+COMPILE /auxiliary/gcd-aux.lsp /auxiliary/gcd-aux.ctkfasl
+COMPILE /auxiliary/search-aux.lsp /auxiliary/search-aux.ctkfasl
+COMPILE /auxiliary/subseq-aux.lsp /auxiliary/subseq-aux.ctkfasl
+COMPILE /auxiliary/remove-aux.lsp /auxiliary/remove-aux.ctkfasl
+COMPILE /auxiliary/remove-duplicates-aux.lsp /auxiliary/remove-duplicates-aux.ctkfasl
+COMPILE /auxiliary/string-aux.lsp /auxiliary/string-aux.ctkfasl
+COMPILE /auxiliary/char-aux.lsp /auxiliary/char-aux.ctkfasl
+COMPILE /auxiliary/pathnames-aux.lsp /auxiliary/pathnames-aux.ctkfasl
+COMPILE /auxiliary/printer-aux.lsp /auxiliary/printer-aux.ctkfasl
+COMPILE /auxiliary/backquote-aux.lsp /auxiliary/backquote-aux.ctkfasl
+COMPILE /printer/format/roman-numerals.lsp /printer/format/roman-numerals.ctkfasl
+COMPILE /auxiliary/reader-aux.lsp /auxiliary/reader-aux.ctkfasl
+REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA [ 'DISASSEMBLE.ERROR.3' ]
+DIGEST-RAW ad522199c293f9ad5cc8e88e34aac6b01bda7ab920ce7b4d64e8161a504db8eb DIGEST-COMMON 1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3
+PENDING 21830
+FIRST SYMBOL-&ALLOW-OTHER-KEYS

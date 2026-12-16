@@ -1,0 +1,45 @@
+#gate node_modules ready
+#gate cl/readability: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/readability.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/readability.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/07b658-j4/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T08:43:38.217Z
+#gate enforced: 536 of the tree's 9666 files (its declared inputs), traced
+✔ vm preserves literal Space exactly at the flat layout width and after a split (627.124918ms)
+✔ vm every standard character and non-ASCII samples survive UTF-8 stream readback (153.607768ms)
+✔ vm nested writers preserve literal blanks while conditional breaks remove padding (141.645832ms)
+✔ vm reader, printer and both FORMAT clients share the one-character case rule (133.454703ms)
+✔ vm neutral character names and dispatch functions do not alias ASCII letters (52.591225ms)
+✔ vm package and symbol spellings survive the extended readtable token (423.359194ms)
+✔ native preserves literal Space exactly at the flat layout width and after a split (1475.888475ms)
+✔ native every standard character and non-ASCII samples survive UTF-8 stream readback (526.718466ms)
+✔ native nested writers preserve literal blanks while conditional breaks remove padding (584.835931ms)
+✔ native reader, printer and both FORMAT clients share the one-character case rule (374.538047ms)
+✔ native neutral character names and dispatch functions do not alias ASCII letters (282.627866ms)
+✔ native package and symbol spellings survive the extended readtable token (473.479835ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7170.524069
+✔ vm preserves literal Space exactly at the flat layout width and after a split (291.977774ms)
+✔ vm every standard character and non-ASCII samples survive UTF-8 stream readback (74.251965ms)
+✔ vm nested writers preserve literal blanks while conditional breaks remove padding (58.526151ms)
+✔ vm reader, printer and both FORMAT clients share the one-character case rule (69.339178ms)
+✔ vm neutral character names and dispatch functions do not alias ASCII letters (45.115851ms)
+✔ vm package and symbol spellings survive the extended readtable token (272.609306ms)
+✔ native preserves literal Space exactly at the flat layout width and after a split (1174.727942ms)
+✔ native every standard character and non-ASCII samples survive UTF-8 stream readback (537.933984ms)
+✔ native nested writers preserve literal blanks while conditional breaks remove padding (696.522962ms)
+✔ native reader, printer and both FORMAT clients share the one-character case rule (642.29325ms)
+✔ native neutral character names and dispatch functions do not alias ASCII letters (456.256462ms)
+✔ native package and symbol spellings survive the extended readtable token (1038.592516ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6497.949006

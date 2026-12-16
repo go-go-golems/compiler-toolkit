@@ -1,0 +1,21 @@
+.gate.d/88-oracle.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/88-oracle.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 88-oracle.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/88-oracle.ts, 90-events.ts (3 .local: this worktree's own)
+plan test on tree d1ddf348c954 against 1821c24: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 1 demands, 1 items, about 2 core-minutes; expected about 2 min on idle hosts (configured times)
+    why: SBCL RT outcomes for reviewed fixed and exponential fields (g.join in 88-oracle.local.ts)
+    required    cl/print-oracle                         x64        1 item    2.0 min on 1  b7c9f3fec1c7ed88?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 85-streams.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts, 87-fields.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts, 88-oracle.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/88-oracle.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-streams for ctk-cl-018-streams on tree 0f581bab49ffa572 (HEAD 26117b1 + changes): 1 demands, 1 items before listing
+  required    cl/print-oracle                     x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/018-streams: 1 items, expected about 2 min (configured times: no run of these suites measured yet)
+  cl/print-oracle: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test ctk-cl/018-streams (r1) on tree 0f581bab49ffa572 after 0:11: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/print-oracle: part of test's plan
+  (judged by the expectations it was submitted with, config df351a74e0f4; this checkout is tree 1a6cef290f78df16)
+pass  cl/print-oracle @x64                 laptop    ok 1
+removed .gate.d/88-oracle.local.ts

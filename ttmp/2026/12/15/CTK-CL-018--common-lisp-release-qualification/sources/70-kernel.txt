@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-sbcl.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/70-sbcl.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/018-sbcl for ctk-cl-018-sbcl on tree e9a9641030e08e36 (HEAD d024f39 + changes): 1 demands, 1 items before listing
+  required    cl/sbcl-rt-pilot                    x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree e9a9641030e08e36 in 7.8 s
+submitted r8839: test ctk-cl/018-sbcl: 1 items, expected under a minute (measured times)
+  cl/sbcl-rt-pilot: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test ctk-cl/018-sbcl (r8839) on tree e9a9641030e08e36 after 0:07: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/sbcl-rt-pilot: part of test's plan
+  (judged by the expectations it was submitted with, config b549326853f1; this checkout is tree 9717f17ffa673822)
+pass  cl/sbcl-rt-pilot @x64                uu        ok 1

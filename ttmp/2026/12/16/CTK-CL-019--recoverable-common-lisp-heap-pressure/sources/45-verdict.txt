@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+PASS  test ctk-cl/019-storage (r9524) on tree 053540a9bb260d97 after 0:48: 9 items, 9 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-stage,cl/storage-check-a-vm,cl/storage-check-a-native,cl/storage-check-b-vm,cl/storage-check-b-native,cl/storage-check-c-vm,cl/storage-check-c-native,cl/storage-check-d-vm,cl/storage-check-d-native: part of test's plan
+  (judged by the expectations it was submitted with, config ed9ac5a8a30f; this checkout is tree 9ba65b0b5569f162)
+pass  cl/storage-stage @x64                uu        ok 1
+pass  cl/storage-check-a-vm @x64           uu        ok 1
+pass  cl/storage-check-a-native @x64       uu        ok 1
+pass  cl/storage-check-b-vm @x64           uu        ok 1
+pass  cl/storage-check-b-native @x64       uu        ok 1
+pass  cl/storage-check-c-vm @x64           uu        ok 1
+pass  cl/storage-check-c-native @x64       uu        ok 1
+pass  cl/storage-check-d-vm @x64           uu        ok 1
+pass  cl/storage-check-d-native @x64       uu        ok 1

@@ -1,0 +1,22 @@
+#gate node_modules ready
+#gate cl/storage-records: python3 -B ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/09-assess.py
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/30917c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T09:00:00.669Z
+#gate enforced: 5 of the tree's 9721 files (its declared inputs), traced
+PROFILE {"arch": "x64", "checks": false, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3410, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "x64", "checks": false, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3412, "peak": 8162, "reserve": 44, "stress": true}
+PROFILE {"arch": "x64", "checks": true, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3410, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "x64", "checks": true, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3413, "peak": 8162, "reserve": 44, "stress": true}
+PROFILE {"arch": "x64", "checks": false, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3410, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "x64", "checks": false, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3413, "peak": 8162, "reserve": 44, "stress": true}
+PROFILE {"arch": "x64", "checks": true, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3413, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "x64", "checks": true, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3410, "peak": 8162, "reserve": 44, "stress": true}
+PROFILE {"arch": "arm64", "checks": false, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3410, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "arm64", "checks": false, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3413, "peak": 8162, "reserve": 44, "stress": true}
+PROFILE {"arch": "arm64", "checks": true, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3412, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "arm64", "checks": true, "engine": "vm", "exitInvocations": 0, "fullInvocations": 0, "limit": 8192, "live": 3413, "peak": 8162, "reserve": 44, "stress": true}
+PROFILE {"arch": "arm64", "checks": false, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3410, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "arm64", "checks": false, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3413, "peak": 8162, "reserve": 44, "stress": true}
+PROFILE {"arch": "arm64", "checks": true, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3413, "peak": 8168, "reserve": 44, "stress": false}
+PROFILE {"arch": "arm64", "checks": true, "engine": "native", "exitInvocations": 291, "fullInvocations": 999, "limit": 8192, "live": 3410, "peak": 8162, "reserve": 44, "stress": true}
+CHARGES {"callback": [36], "debug": [36], "decline": [12], "exact": [29], "parent": [29], "restart": [36]}
+PROGRAMS {"account": 4, "bound": 16, "control": 8, "demand": 192, "exit": 80, "full": 288, "hardLimit": 32, "historical": 8, "literal": 8, "live": 16, "transfers": 96}

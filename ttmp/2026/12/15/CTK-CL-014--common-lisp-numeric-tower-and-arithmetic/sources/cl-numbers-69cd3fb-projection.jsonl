@@ -1,0 +1,12 @@
+{"commit":"69cd3fb+","name":"single","count":23184,"sum":11594.844529630136,"ms":70.52068500000041}
+{"commit":"69cd3fb+","name":"double","count":425152,"sum":212576.24447411383,"ms":1725.487755}
+{"commit":"69cd3fb+","name":"load","count":2046,"sum":9718.5,"ms":343.07998899999984}
+{"commit":"69cd3fb+","name":"load","count":2046,"sum":9718.5,"ms":287.5490009999994}
+{"commit":"69cd3fb+","name":"double","count":425152,"sum":212576.24447411383,"ms":1714.7072100000005}
+{"commit":"69cd3fb+","name":"single","count":23184,"sum":11594.844529630136,"ms":66.73867299999984}
+{"commit":"69cd3fb+","name":"single","count":23184,"sum":11594.844529630136,"ms":67.68631399999958}
+{"commit":"69cd3fb+","name":"double","count":425152,"sum":212576.24447411383,"ms":1715.3367010000002}
+{"commit":"69cd3fb+","name":"load","count":2046,"sum":9718.5,"ms":280.7234950000002}
+{"commit":"69cd3fb+","name":"load","count":2046,"sum":9718.5,"ms":272.9607790000009}
+{"commit":"69cd3fb+","name":"double","count":425152,"sum":212576.24447411383,"ms":1734.7054480000006}
+{"commit":"69cd3fb+","name":"single","count":23184,"sum":11594.844529630136,"ms":68.15191199999936}

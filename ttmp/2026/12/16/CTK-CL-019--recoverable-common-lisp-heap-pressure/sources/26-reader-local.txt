@@ -1,0 +1,8 @@
+#gate node_modules ready
+#gate cl/storage-literal: bash -ec "$@" && TK_CHECKS=1 "$@" both node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/fa2fdb-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T08:31:41.258Z
+#gate enforced: 574 of the tree's 9673 files (its declared inputs), traced
+LITERAL {"arch":"x64","cpu":"11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz","node":"v24.18.0","checks":false,"backend":"vm","digits":704,"maxWords":8192,"used":8148,"words":8,"invocations":0,"packet":["READER-ERROR"]}
+LITERAL {"arch":"x64","cpu":"11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz","node":"v24.18.0","checks":false,"backend":"native","digits":704,"maxWords":8192,"used":8148,"words":8,"invocations":13,"packet":["READER-ERROR"]}
+LITERAL {"arch":"x64","cpu":"11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz","node":"v24.18.0","checks":true,"backend":"vm","digits":704,"maxWords":8192,"used":8148,"words":8,"invocations":0,"packet":["READER-ERROR"]}
+LITERAL {"arch":"x64","cpu":"11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz","node":"v24.18.0","checks":true,"backend":"native","digits":704,"maxWords":8192,"used":8148,"words":8,"invocations":13,"packet":["READER-ERROR"]}

@@ -88,14 +88,48 @@
 (defun ctk-value (x)
   (cond ((consp x) (format nil "(~a,~a)" (ctk-value (car x)) (ctk-value (cdr x))))
         ((characterp x) (format nil "#C~d" (char-code x)))
+        ((and (vectorp x) (null (array-element-type x))) (format nil "#N~d" (length x)))
         ((stringp x) (format nil "#S~{~d~^.~}" (map 'list #'char-code x)))
         ((or (integerp x) (symbolp x)) (prin1-to-string x))
+        ((rationalp x) (format nil "~d/~d" (numerator x) (denominator x)))
+        ((floatp x)
+         ;; Canonical odd significand, preserving precision and the sign of zero.
+         (multiple-value-bind (m e sign) (integer-decode-float x)
+           (if (zerop m) (setf e 0)
+             (loop while (evenp m) do (setf m (ash m -1)) (incf e)))
+           (format nil "F~d:~d:~d:~d" (float-digits x) sign m e)))
+        ((complexp x) (format nil "#C(~a,~a)" (ctk-value (realpart x)) (ctk-value (imagpart x))))
+        ((bit-vector-p x) (format nil "#*~{~d~}" (coerce x 'list)))
+        ((vectorp x) (format nil "#(~{~a~^,~})" (map 'list #'ctk-value x)))
+        ((arrayp x)
+         (format nil "#A[~{~d~^,~}](~{~a~^,~})"
+                 (array-dimensions x)
+                 (loop for i below (array-total-size x) collect (ctk-value (row-major-aref x i)))))
         (t (error "Unexpected oracle result ~s" x))))
 
 (defun ctk-observe (entry)
   ;; Only specifically reviewed names enter this function.
-  (let ((result (multiple-value-list (eval (rt::form entry)))))
-    (assert (equal result (rt::vals entry)) () "SBCL mismatch ~a" (rt::name entry))
+  ;; Follow doit.lsp's working directory only while evaluating original
+  ;; I/O cases. Keep registration, discovery and result files in the root.
+  (let* ((*default-pathname-defaults*
+           (if (equal (fifth sb-ext:*posix-argv*) "sandbox")
+               (truename #P"sandbox/")
+               *default-pathname-defaults*))
+         (result (multiple-value-list (eval (rt::form entry)))))
+    ;; The arrays chapter also returns nested collections of allocated arrays.
+    ;; Use the upstream predicate throughout those packets. Retain prior checks
+    ;; on every other chapter, including the simple vectors in place tests.
+    (assert (and (= (length result) (length (rt::vals entry)))
+                 (every (lambda (x y)
+                          (if (or (member (fourth sb-ext:*posix-argv*) '("arrays" "review") :test #'equal)
+                                  (and (simple-vector-p x) (simple-vector-p y)))
+                              (rt::equalp-with-case x y)
+                            (equal x y)))
+                        result (rt::vals entry))) ()
+            ;; A discrepancy still fails the archive comparison. Preserve
+            ;; what actually ran so a review can distinguish disagreement
+            ;; with the archive from disagreement with this implementation.
+            "SBCL mismatch ~a~cobserved~{ ~a~}" (rt::name entry) #\Tab (mapcar #'ctk-value result))
     (format nil "checked~{ ~a~}" (mapcar #'ctk-value result))))
 
 (let ((entries (make-hash-table :test #'eq)) (matches (make-hash-table :test #'eq))
@@ -114,7 +148,23 @@
         (write-char #\[ out)
         (loop for value in (list id (or (car direct) (gethash name literal) "")
                                  (or (cdr direct) "") (ctk-print body) (ctk-features body)
-                                 (if run (ctk-observe entry) ""))
+                                 (cond ((not run) "")
+                                       ;; The reviewed array cohort hit a nonreturning
+                                       ;; VECTOR-SUBSEQ* on a zero-length NIL array.
+                                       ;; Bound each call by the time of a whole
+                                       ;; registration-only job on the review host.
+                                       ((member (fourth sb-ext:*posix-argv*) '("arrays" "review") :test #'equal)
+                                        ;; A failed reference is never a checked packet. During
+                                        ;; a review keep that identity visible and continue with
+                                        ;; the remaining reviewed originals.
+                                        (flet ((observe () (sb-ext:with-timeout 5 (ctk-observe entry))))
+                                          (if (equal (fourth sb-ext:*posix-argv*) "review")
+                                              (handler-case (observe)
+                                                (error (c) (format nil "reference-error~{ ~a~}~c~a ~a"
+                                                                   (mapcar #'ctk-value (rt::vals entry))
+                                                                   #\Tab (type-of c) c)))
+                                              (observe))))
+                                       (t (ctk-observe entry))))
               for first = t then nil
               do (unless first (write-char #\, out)) (ctk-string out value))
         (write-line "]" out)))))

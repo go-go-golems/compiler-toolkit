@@ -1,0 +1,11 @@
+#gate node_modules ready
+#gate cl/platform-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/30-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/41aac5-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:42:53.280Z
+#gate enforced: 486 of the tree's 8772 files (its declared inputs), traced
+platform bindings [ 'NIL', 'NIL', 'NIL', 'NIL', 'NIL', 'NIL' ]
+host linux x64 process CPU microseconds, real nanoseconds, Atomics.wait zero accepted
+reference ("ab" "AB") NIL
+(0 0 0 1 1 1900 0 NIL 0)
+(0 0 19 31 12 1899 6 NIL 5)
+(0 30 5 1 1 1900 0 NIL -11/2)
+(0 59 23 31 12 1899 6 NIL 1/60)

@@ -1,0 +1,30 @@
+;; The pinned objects/load.lsp omits this reviewed file. Record its RT
+;; entries independently. Preserve all normal rows and their six fields.
+(load (third sb-ext:*posix-argv*))
+(in-package :cl-test)
+(let ((tail (last rt::*entries*))
+      (*read-eval* nil))
+  (load "objects/define-method-combination-long-form.lsp")
+  (assert (= (length (cdr tail)) 28))
+  (with-open-file (in "expressions.ndjson")
+    (with-open-file (out "observed.ndjson" :direction :output :if-exists :error)
+      ;; registry() returns exactly the official number of rows. Use one
+      ;; trailing field for the supplemental packets, separate from them.
+      (let ((first (read-line in)))
+        (write-string first out :end (1- (length first)))
+        (write-string ",[" out)
+        (loop for entry in (cdr tail) for n from 0
+              for name = (princ-to-string (rt::name entry))
+              do (assert (rt::pend entry))
+                 (unless (zerop n) (write-char #\, out))
+                 (write-char #\[ out)
+                 (ctk-string out name)
+                 (write-char #\, out)
+                 (ctk-string out (format nil "~{~a~^ ~}" (mapcar #'ctk-value (rt::vals entry))))
+                 (write-char #\, out)
+                 (ctk-string out (sb-ext:with-timeout 5 (ctk-observe entry)))
+                 (write-char #\] out))
+        (write-line "]]" out))
+      (loop for line = (read-line in nil) while line do (write-line line out)))))
+(delete-file "expressions.ndjson")
+(rename-file "observed.ndjson" "expressions.ndjson")

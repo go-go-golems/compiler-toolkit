@@ -1,0 +1,16 @@
+.gate.d/77-owners.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-host.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts, 77-owners.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/019-storage for ctk-cl-019-storage on tree 48c9aa699cb4b1ce (HEAD a75b075 + changes): 2 demands, 2 items before listing
+  required    cl/storage-owners                   x64
+  required    cl/storage-dispose                  x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/storage-owners, cl/storage-dispose)
+submitted r1: test ctk-cl/019-storage: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/019-storage (r1) on tree 48c9aa699cb4b1ce after 0:01: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-owners,cl/storage-dispose: part of test's plan
+  (judged by the expectations it was submitted with, config 135f84df088a; this checkout is tree b8448b8b6525a4c3)
+pass  cl/storage-owners @x64               laptop    ok 1
+pass  cl/storage-dispose @x64              laptop    ok 1
+removed .gate.d/77-owners.local.ts

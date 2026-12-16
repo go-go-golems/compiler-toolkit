@@ -1,0 +1,103 @@
+#gate node_modules ready
+#gate cl/array-storage: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/10-array-storage.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-15T17:42:08.580Z
+#gate enforced: 355 of the tree's 7710 files (its declared inputs), traced
+array model seed and bounded tagged fill confirmed
+{"form":"(let ((x (make-array 2 :adjustable t))) (handler-case (adjust-array x 2 :fill-pointer t) (error () :error)))","reference":"(:ERROR)"}
+{"form":"(let ((x (make-array 2 :fill-pointer 1 :adjustable t))) (values (eq x (adjust-array x 5 :fill-pointer nil)) (fill-pointer x)))","reference":"(T 1)"}
+{"form":"(let ((x (make-array '(2 3) :adjustable t :initial-contents '((1 2 3) (4 5 6))))) (adjust-array x '(3 2) :initial-element 8) (values (aref x 0 0) (aref x 0 1) (aref x 1 0) (aref x 1 1) (aref x 2 0) (aref x 2 1) (array-dimensions x)))","reference":"(1 2 4 5 8 8 (3 2))"}
+{"form":"(let* ((x (make-array 2 :adjustable t :initial-element 7)) (y (make-array 1 :displaced-to x :displaced-index-offset 1))) (adjust-array x 4 :initial-element 3) (setf (aref x 1) 9) (values (aref y 0) (eq x (array-displacement y))))","reference":"(9 T)"}
+{"form":"(let* ((x (make-array 4 :element-type 'bit :fill-pointer 1 :initial-contents #*0110))) (values (bit x 3) (bit-vector-p x) (simple-bit-vector-p x) (array-in-bounds-p x 3)))","reference":"(0 T NIL T)"}
+Storage invariants with TK_CHECKS=0
+✔ direct storage checks the heap budget before filling and protects its pending repeated reference (7.718668ms)
+✔ simple vector storage stays direct while other shapes use traced descriptors (51.830141ms)
+✔ rank and total-size limits are independent even after a zero axis (15.895981ms)
+✔ inactive positions, chained displacements and owner cycles are traced exactly (10.876086ms)
+✔ views reject mismatched specialization and use physical capacity for displacement (7.126111ms)
+✔ coordinate retention agrees with the tuple model across seeded adjustments under stress (759.202779ms)
+ℹ {"seed":330,"transitions":170,"writes":518,"reads":482}
+✔ chained displacement follows replacement storage, detachment and retargeting under collection (13.474945ms)
+✖ rank, axis, element, dimension and subscript contracts are checked separately (48.867385ms)
+✔ push-extend grows from zero, honors a requested extension and detaches displaced storage (27.507509ms)
+✔ compiled array constructors and SETF expressions preserve value identity and evaluate subscripts once (603.479355ms)
+✔ specialized views distinguish active length from capacity and initialization from subsequent writes (54.928628ms)
+✔ moving an overlapping range preserves identity, sharing and a cycle (38.71087ms)
+✔ temporary roots unwind on exceptions, while registered owners publish current values (4.721606ms)
+✔ weak reachability is decided only after all strong paths are traversed (14.499625ms)
+✔ growth under a word budget protects pending arguments and charges empty objects (1.275381ms)
+✔ string and bit-vector stores enforce their element types and scalar indices (4.750734ms)
+✔ signed integer storage crosses fixnum and limb boundaries without losing sign extension (9.663155ms)
+✔ a raw limb identical to a live handle neither marks it nor becomes a tagged field (0.384818ms)
+✔ ratios normalize and retain both bignums through collection and complex construction (0.684309ms)
+✔ complex promotion rounds exact components directly to the common float precision (26.56235ms)
+✔ all directed graphs on three vertices retain exactly the reachable vertices (875.469884ms)
+✔ a deep list spanning the unsigned 16-bit domain is traced iteratively (936.712509ms)
+✔ replacing a byte table with a list under three different collection schedules (341.290966ms)
+ℹ defer {"objects":256,"usedWords":768,"capacityWords":1280,"maxWords":1280,"allocations":512,"collections":1,"reclaimedWords":512,"movedWords":768}
+ℹ bounded {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":13,"reclaimedWords":512,"movedWords":8690}
+ℹ stress {"objects":256,"usedWords":768,"capacityWords":768,"maxWords":768,"allocations":512,"collections":513,"reclaimedWords":512,"movedWords":163200}
+✔ verification detects a stale external root and stress exposes an unprotected argument (28.226221ms)
+✔ a VM can prune external code only when the last closure releases its shared vector (3.993259ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 24
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4733.820524
+
+✖ failing tests:
+
+test at apps/common-lisp/test/arrays.test.ts:114:1
+✖ rank, axis, element, dimension and subscript contracts are checked separately (48.867385ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /bounds/. Input:
+
+  'Error: unknown heap handle'
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/test/arrays.test.ts:137:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Error: unknown heap handle
+        at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/heap.ts:100:23)
+        at Heap.kind (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/heap.ts:109:40)
+        at arrayInfo (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/arrays.ts:73:18)
+        at requireArray (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/arrays.ts:99:16)
+        at locate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/arrays.ts:300:20)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/arrays.ts:314:74
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/primitives.ts:47:34
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/src/world/primitives.ts:24:12
+        at packet (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/test/arrays.test.ts:14:63)
+        at call (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/apps/common-lisp/test/arrays.test.ts:16:20),
+    expected: /bounds/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+node:internal/errors:985
+  const err = new Error(message);
+              ^
+
+Error: Command failed: /home/manuel/.nvm/versions/node/v24.18.0/bin/node --conditions=ctk-source --test apps/common-lisp/test/arrays-storage.test.ts apps/common-lisp/test/arrays.test.ts apps/common-lisp/test/heap.test.ts
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at checkExecSyncError (node:child_process:925:11)
+    at execFileSync (node:child_process:961:15)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/e3076e-j3/enforce/ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/10-array-storage.mjs:36:3
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 2654392,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v24.18.0

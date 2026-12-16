@@ -1,0 +1,158 @@
+r6848 test/apps/gb @x64 (job j6883 on uu): 1 item did not pass
+  checks-off/tests/image/image.test.ts: fail: without compressed instructions too: Expected values to be strictly deep-equal: / + actual - expected /
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j6883/log, its last 155 lines:
+    | #gate node_modules ready
+    | #gate test/apps/gb: node ../../tools/gate/node-tests.ts --jobs 1
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j6883/enforce/apps/gb on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; 10 items in batches of at most 1, 2 at once to start; 2026-12-15T05:35:49.951Z
+    | #gate enforced: 149 of the tree's 7281 files (its declared inputs), traced
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 tests/image/image.test.ts
+    | ✔ the compiler id hashes every file of the compiler (16.736071ms)
+    | ✔ the loader places the image as the encoder would at each base (0.442268ms)
+    | ✖ without compressed instructions too (560.033339ms)
+    | ✔ the loader accepts the image for its ABI and ROM (19.946842ms)
+    | ✔ the loader refuses damaged, foreign and malformed images (62.959587ms)
+    | ℹ tests 5
+    | ℹ suites 0
+    | ℹ pass 4
+    | ℹ fail 1
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2474.091788
+    |
+    | ✖ failing tests:
+    |
+    | test at tests/image/image.test.ts:39:1
+    | ✖ without compressed instructions too (560.033339ms)
+    |   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    |   + actual - expected
+    |
+    |   + [
+    |   +   "base 40800000: the block tables differ from the image's blocks"
+    |   + ]
+    |   - []
+    |
+    |       at TestContext.<anonymous> (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j6883/enforce/apps/gb/tests/image/image.test.ts:41:10)
+    |       at Test.runInAsyncScope (node:async_hooks:227:14)
+    |       at Test.run (node:internal/test_runner/test:1325:25)
+    |       at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    |     generatedMessage: true,
+    |     code: 'ERR_ASSERTION',
+    |     actual: [ "base 40800000: the block tables differ from the image's blocks" ],
+    |     expected: [],
+    |     operator: 'deepStrictEqual',
+    |     diff: 'simple'
+    |   }
+    | #gate batch 2: 1 of 1 items reported, exit 0, 2.7 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 tests/image/image.test.ts
+    | ✔ the compiler id hashes every file of the compiler (9.190213ms)
+    | ✔ the loader places the image as the encoder would at each base (0.3043ms)
+    | ✔ without compressed instructions too (930.795239ms)
+    | ✔ the loader accepts the image for its ABI and ROM (13.66793ms)
+    | ✔ the loader refuses damaged, foreign and malformed images (64.844971ms)
+    | ℹ tests 5
+    | ℹ suites 0
+    | ℹ pass 5
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 3430.162074
+    | #gate batch 1: 1 of 1 items reported, exit 0, 3.7 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/compile.test.ts
+    | ✔ the synthetic program: discovery finds its blocks; each region compiles and encodes, one entry per block (977.990208ms)
+    | ℹ tests 1
+    | ℹ suites 0
+    | ℹ pass 1
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1448.637147
+    | #gate batch 3: 1 of 1 items reported, exit 0, 1.7 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/compile.test.ts
+    | ✔ the synthetic program: discovery finds its blocks; each region compiles and encodes, one entry per block (438.59265ms)
+    | ℹ tests 1
+    | ℹ suites 0
+    | ℹ pass 1
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 956.17399
+    | #gate batch 4: 1 of 1 items reported, exit 0, 1.2 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/liveness.test.ts
+    | ✔ liveness through a loop, and in a block no path reaches (2.206473ms)
+    | ✔ a block that defines a register kills it (0.349889ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 319.822537
+    | #gate batch 5: 1 of 1 items reported, exit 0, 0.5 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/rom0.test.ts
+    | ✔ ROM0 reads from a switchable bank fold only when MBC1 cannot remap ROM0 (3.526579ms)
+    | ✔ code at 0x0000-0x3FFF compiled for ROM0 bank 32 reads bank 32, not bank 0 (0.578499ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 323.928716
+    | #gate batch 6: 1 of 1 items reported, exit 0, 0.5 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/rom0.test.ts
+    | ✔ ROM0 reads from a switchable bank fold only when MBC1 cannot remap ROM0 (5.221365ms)
+    | ✔ code at 0x0000-0x3FFF compiled for ROM0 bank 32 reads bank 32, not bank 0 (0.594118ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 316.518126
+    | #gate batch 7: 1 of 1 items reported, exit 0, 0.5 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/inputs.test.ts
+    | ✔ the files in git pass (5.495435ms)
+    | ✔ a layout without a field, or with a field that is not an offset, is refused (1.460866ms)
+    | ✔ a games file without a ROM name is refused (1.086476ms)
+    | ℹ tests 3
+    | ℹ suites 0
+    | ℹ pass 3
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 313.519744
+    | #gate batch 8: 1 of 1 items reported, exit 0, 0.5 s
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/inputs.test.ts
+    | ✔ the files in git pass (4.222098ms)
+    | ✔ a layout without a field, or with a field that is not an offset, is refused (0.629358ms)
+    | ✔ a games file without a ROM name is refused (0.839928ms)
+    | ℹ tests 3
+    | ℹ suites 0
+    | ℹ pass 3
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 320.416615
+    | #gate batch 9: 1 of 1 items reported, exit 0, 0.5 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 tests/compiler/liveness.test.ts
+    | ✔ liveness through a loop, and in a block no path reaches (2.873931ms)
+    | ✔ a block that defines a register kills it (0.438208ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 344.422945
+    | #gate batch 10: 1 of 1 items reported, exit 0, 0.6 s
+    | #gate batches: 10 runner processes, at most 2 at once

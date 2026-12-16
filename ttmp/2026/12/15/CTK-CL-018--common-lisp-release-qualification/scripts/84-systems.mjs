@@ -1,0 +1,21 @@
+import { cpSync, mkdirSync, renameSync } from 'node:fs';
+import { join } from 'node:path';
+import { roots, consume } from './81-roots.mjs';
+
+const [work,corpus] = process.argv.slice(2);
+const [a,b] = roots(work);
+const data = join(work,'trusted');
+mkdirSync(data);
+cpSync(join(corpus,'cl-asdf'),join(data,'cl-asdf'),{recursive:true});
+cpSync(new URL('84-example/',import.meta.url),join(data,'sample'),{recursive:true});
+const run = (root,mode) => consume(root,'84-consumer.mjs',mode,data,root.identity);
+b.env.TK_CHECKS = '1';
+console.log('A unchecked cold');
+run(a,'cold');
+console.log('B checked restore');
+run(b,'restore');
+console.log('B checked warm, provider edit, repair');
+run(b,'warm');
+renameSync(join(data,'cache'),join(data,'previous'));
+console.log('A unchecked clean build of edited provider');
+run(a,'clean');

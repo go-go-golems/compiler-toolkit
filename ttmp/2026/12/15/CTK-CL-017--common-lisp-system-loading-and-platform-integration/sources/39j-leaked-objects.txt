@@ -1,0 +1,28 @@
+#gate node_modules ready
+sha256 ok: sqlite-amalgamation-3540100.zip
+sha256 ok: sqlite-src-3540100.zip
+extracted already: /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1
+#gate cl/ffi-release: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1/0/sqlite-amalgamation-3540100
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0f74c0-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:36:05.585Z
+#gate enforced: 534 of the tree's 9071 files (its declared inputs), traced
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+5 !== 0
+
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/0f74c0-j2/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs:74:14
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 5,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.18.0

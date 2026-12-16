@@ -1,0 +1,17 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-image-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/70-image-transfer.ts, 71-system-bench.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/71-system-bench.ts, 72-retention.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/72-retention.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-system for ctk-cl-017-system on tree 65d677d3fbda3068 (HEAD 16b9b75 + changes): 3 demands, 3 items before listing
+  required    cl/image                            x64
+  required    cl/image-process                    x64
+  required    cl/image-stress                     x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 3 demands of other architectures left out (cl/image, cl/image-process, cl/image-stress)
+submitted r1: test ctk-cl/017-system: 3 items, expected under a minute (configured times: no run of these suites measured yet)
+[1:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/017-system (r1) on tree 65d677d3fbda3068 after 1:12: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/image-process,cl/image-stress,cl/image: part of test's plan
+  (judged by the expectations it was submitted with, config 7105fcd2a551; this checkout is tree f2c0ecaef2b18db8)
+pass  cl/image @x64                        laptop    checks-off 21, checks-on 21
+pass  cl/image-process @x64                laptop    ok 1
+pass  cl/image-stress @x64                 laptop    ok 1

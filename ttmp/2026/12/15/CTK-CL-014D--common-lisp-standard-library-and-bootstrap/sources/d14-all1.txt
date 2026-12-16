@@ -1,0 +1,190 @@
+.gate.d/74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts
+.gate.d/79-vm-oracle.local.ts -> ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts
+.gate.d/86-conditions.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts
+.gate.d/87-ansi-recovery.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts
+.gate.d/83-expansion.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/83-expansion.ts
+.gate.d/84-pattern.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/84-pattern.ts
+.gate.d/85-places.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/85-places.ts
+.gate.d/88-owners.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts
+.gate.d/89-stages.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/89-stages.ts
+.gate.d/76-numeric-boundary.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/76-numeric-boundary.ts
+.gate.d/80-numbers.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/80-numbers.ts
+.gate.d/81-real.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/81-real.ts
+.gate.d/82-complex.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/82-complex.ts
+.gate.d/68-array-contract.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts
+.gate.d/69-array-integration.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts
+.gate.d/70-array-storage.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/70-array-storage.ts
+.gate.d/71-sequences.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/71-sequences.ts
+.gate.d/72-ansi-sequences.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/72-ansi-sequences.ts
+.gate.d/62-ansi-identity.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/62-ansi-identity.ts
+.gate.d/63-identity.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/63-identity.ts
+.gate.d/64-packages.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/64-packages.ts
+.gate.d/65-hash.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/65-hash.ts
+.gate.d/66-types.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/66-types.ts
+.gate.d/67-integration.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/67-integration.ts
+.gate.d/55-ansi-io.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts
+.gate.d/56-streams.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts
+.gate.d/57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts
+.gate.d/58-files.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/58-files.ts
+.gate.d/59-reader.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/59-reader.ts
+.gate.d/60-stream-reference.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts
+.gate.d/51-library.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts
+.gate.d/52-loop.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/52-loop.ts
+.gate.d/53-structures.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/53-structures.ts
+.gate.d/54-list-library.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/54-list-library.ts
+.gate.d/61-library-ansi.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 51-library.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/51-library.ts, 52-loop.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/52-loop.ts, 53-structures.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/53-structures.ts, 54-list-library.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/54-list-library.ts, 55-ansi-io.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts, 56-streams.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/56-streams.ts, 57-format.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/57-format.ts, 58-files.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/58-files.ts, 59-reader.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/59-reader.ts, 60-inputs.ts, 60-stream-reference.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/60-stream-reference.ts, 61-library-ansi.local.ts -> ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/gate/61-library-ansi.ts, 62-ansi-identity.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/62-ansi-identity.ts, 63-identity.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/63-identity.ts, 64-packages.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/64-packages.ts, 65-hash.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/65-hash.ts, 66-types.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/66-types.ts, 67-integration.local.ts -> ttmp/2026/12/15/CTK-CL-014B--common-lisp-symbols-packages-hash-tables-and-types/gate/67-integration.ts, 68-array-contract.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/68-array-contract.ts, 69-array-integration.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts, 70-array-storage.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/70-array-storage.ts, 71-sequences.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/71-sequences.ts, 72-ansi-sequences.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/72-ansi-sequences.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 76-numeric-boundary.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/76-numeric-boundary.ts, 79-vm-oracle.local.ts -> ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/gate/79-vm-oracle.ts, 80-numbers.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/80-numbers.ts, 81-real.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/81-real.ts, 82-complex.local.ts -> ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/82-complex.ts, 83-expansion.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/83-expansion.ts, 84-pattern.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/84-pattern.ts, 85-places.local.ts -> ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/gate/85-places.ts, 86-conditions.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/86-conditions.ts, 87-ansi-recovery.local.ts -> ttmp/2026/12/15/CTK-CL-013--common-lisp-conditions-restarts-and-debugger/gate/87-ansi-recovery.ts, 88-owners.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/88-owners.ts, 89-stages.local.ts -> ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/gate/89-stages.ts, 90-events.ts (35 .local: this worktree's own)
+test ctk/common-lisp-world for compiler-toolkit on tree cb2e036c49dffaae (HEAD 5321c7c + changes): 53 demands, 53 items before listing
+  required    cl/library-roles                    x64
+  required    cl/module-probe                     x64
+  required    cl/load-time                        x64
+  required    cl/library                          x64
+  required    cl/library                          arm64
+  required    cl/startup                          x64
+  required    cl/startup                          arm64
+  required    cl/compiler-calls                   x64
+  required    cl/compiler-calls                   arm64
+  required    cl/loop                             x64
+  required    cl/struct                           x64
+  required    cl/struct-generated                 x64
+  required    cl/list-library                     x64
+  required    cl/ansi-io                          x64
+  required    cl/file-cursor                      x64
+  required    cl/file-cursor                      arm64
+  required    cl/streams                          x64
+  required    cl/streams                          arm64
+  required    cl/stream-corpus                    x64
+  required    cl/stream-corpus                    arm64
+  required    cl/format                           x64
+  required    cl/files                            x64
+  required    cl/reader                           x64
+  required    cl/stream-reference                 x64
+  required    cl/ansi-standard                    x64
+  required    cl/ansi-identity                    x64
+  required    cl/identity                         x64
+  required    cl/packages                         x64
+  required    cl/hash-tables                      x64
+  required    cl/types                            x64
+  required    cl/identity-integration             x64
+  required    cl/identity-integration             arm64
+  required    cl/array-reference                  x64
+  required    cl/array-integration                x64
+  required    cl/array-integration                arm64
+  required    cl/array-storage                    x64
+  required    cl/sequences                        x64
+  required    cl/ansi-sequences                   x64
+  required    cl/inventory                        x64
+  required    cl/numeric-boundary                 x64
+  required    cl/quotients                        x64
+  required    cl/vm-oracle                        x64
+  required    cl/numbers                          x64
+  required    cl/real                             x64
+  required    cl/complex                          x64
+  required    cl/expansion                        x64
+  required    cl/pattern-oracle                   x64
+  required    cl/places-oracle                    x64
+  required    cl/recovery                         x64
+  required    cl/ansi-recovery                    x64
+  required    cl/owners                           x64
+  required    cl/stages                           x64
+  required    cl/stages                           arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree cb2e036c49dffaae in 3.4 s
+uu: copied tree cb2e036c49dffaae in 6.4 s
+submitted r7180: test ctk/common-lisp-world: 53 items, expected about 1 min (measured, and configured for 14 of 53 demands not measured yet)
+  cl/struct-generated, cl/ansi-io, cl/ansi-standard, cl/ansi-identity, cl/ansi-sequences, cl/inventory, cl/vm-oracle, cl/numbers, cl/ansi-recovery: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r7180: 51 of 53 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured, and configured for 1 of 2 demands not measured yet; some of its jobs have run past their estimates)
+[2:00] r7180: 52 of 53 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk/common-lisp-world (r7180) on tree cb2e036c49dffaae after 2:56: 53 items, 53 run, 0 shared, 0 already proven
+  narrowed to --suites cl/vm-oracle,cl/ansi-recovery,cl/recovery,cl/expansion,cl/pattern-oracle,cl/places-oracle,cl/owners,cl/stages,cl/inventory,cl/numeric-boundary,cl/quotients,cl/numbers,cl/real,cl/complex,cl/array-reference,cl/array-integration,cl/array-storage,cl/sequences,cl/ansi-sequences,cl/ansi-identity,cl/identity,cl/packages,cl/hash-tables,cl/types,cl/identity-integration,cl/ansi-io,cl/file-cursor,cl/streams,cl/stream-corpus,cl/format,cl/files,cl/reader,cl/stream-reference,cl/library-roles,cl/module-probe,cl/load-time,cl/library,cl/startup,cl/compiler-calls,cl/loop,cl/struct,cl/struct-generated,cl/list-library,cl/ansi-standard: part of test's plan
+  (judged by the expectations it was submitted with, config 4ceb90fe73cc; this checkout is tree 0528729367494f6b)
+pass  cl/library-roles @x64                uu        ok 1
+pass  cl/module-probe @x64                 uu        ok 1
+pass  cl/load-time @x64                    uu        ok 1
+pass  cl/library @x64                      uu        ok 1
+pass  cl/library @arm64                    bling     ok 1
+pass  cl/startup @x64                      uu        ok 1
+pass  cl/startup @arm64                    bling     ok 1
+pass  cl/compiler-calls @x64               uu        ok 1
+pass  cl/compiler-calls @arm64             bling     ok 1
+pass  cl/loop @x64                         uu        ok 1
+pass  cl/struct @x64                       uu        ok 1
+pass  cl/struct-generated @x64             uu        ok 1
+pass  cl/list-library @x64                 uu        ok 1
+pass  cl/ansi-io @x64                      uu        ok 1
+pass  cl/file-cursor @x64                  uu        ok 1
+pass  cl/file-cursor @arm64                bling     ok 1
+pass  cl/streams @x64                      uu        ok 1
+pass  cl/streams @arm64                    bling     ok 1
+pass  cl/stream-corpus @x64                uu        ok 1
+pass  cl/stream-corpus @arm64              bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/files @x64                        uu        ok 1
+pass  cl/reader @x64                       uu        ok 1
+pass  cl/stream-reference @x64             uu        ok 1
+pass  cl/ansi-standard @x64                uu        ok 1
+pass  cl/ansi-identity @x64                uu        ok 1
+pass  cl/identity @x64                     uu        ok 1
+pass  cl/packages @x64                     uu        ok 1
+pass  cl/hash-tables @x64                  uu        ok 1
+pass  cl/types @x64                        uu        ok 1
+pass  cl/identity-integration @x64         uu        ok 1
+pass  cl/identity-integration @arm64       bling     ok 1
+pass  cl/array-reference @x64              uu        ok 1
+pass  cl/array-integration @x64            uu        ok 1
+pass  cl/array-integration @arm64          bling     ok 1
+pass  cl/array-storage @x64                uu        ok 1
+pass  cl/sequences @x64                    uu        ok 1
+pass  cl/ansi-sequences @x64               uu        ok 1
+pass  cl/inventory @x64                    uu        ok 1
+pass  cl/numeric-boundary @x64             uu        ok 1
+pass  cl/quotients @x64                    uu        ok 1
+pass  cl/vm-oracle @x64                    uu        ok 1
+pass  cl/numbers @x64                      uu        ok 1
+pass  cl/real @x64                         uu        ok 1
+pass  cl/complex @x64                      uu        ok 1
+pass  cl/expansion @x64                    uu        ok 1
+pass  cl/pattern-oracle @x64               uu        ok 1
+pass  cl/places-oracle @x64                uu        ok 1
+pass  cl/recovery @x64                     uu        ok 1
+pass  cl/ansi-recovery @x64                uu        ok 1
+pass  cl/owners @x64                       uu        ok 1
+pass  cl/stages @x64                       uu        ok 1
+pass  cl/stages @arm64                     bling     ok 1
+removed .gate.d/74-inventory.local.ts
+removed .gate.d/79-vm-oracle.local.ts
+removed .gate.d/86-conditions.local.ts
+removed .gate.d/87-ansi-recovery.local.ts
+removed .gate.d/83-expansion.local.ts
+removed .gate.d/84-pattern.local.ts
+removed .gate.d/85-places.local.ts
+removed .gate.d/88-owners.local.ts
+removed .gate.d/89-stages.local.ts
+removed .gate.d/76-numeric-boundary.local.ts
+removed .gate.d/80-numbers.local.ts
+removed .gate.d/81-real.local.ts
+removed .gate.d/82-complex.local.ts
+removed .gate.d/68-array-contract.local.ts
+removed .gate.d/69-array-integration.local.ts
+removed .gate.d/70-array-storage.local.ts
+removed .gate.d/71-sequences.local.ts
+removed .gate.d/72-ansi-sequences.local.ts
+removed .gate.d/62-ansi-identity.local.ts
+removed .gate.d/63-identity.local.ts
+removed .gate.d/64-packages.local.ts
+removed .gate.d/65-hash.local.ts
+removed .gate.d/66-types.local.ts
+removed .gate.d/67-integration.local.ts
+removed .gate.d/55-ansi-io.local.ts
+removed .gate.d/56-streams.local.ts
+removed .gate.d/57-format.local.ts
+removed .gate.d/58-files.local.ts
+removed .gate.d/59-reader.local.ts
+removed .gate.d/60-stream-reference.local.ts
+removed .gate.d/51-library.local.ts
+removed .gate.d/52-loop.local.ts
+removed .gate.d/53-structures.local.ts
+removed .gate.d/54-list-library.local.ts
+removed .gate.d/61-library-ansi.local.ts

@@ -1,0 +1,14 @@
+node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/unit.test.ts
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (13.791403ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (7.56557ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (4.58676ms)
+✔ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (42.748591ms)
+node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/unit.test.ts
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (25.313894ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (11.063868ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (11.883103ms)
+✔ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (66.122917ms)
+src/world/machine.ts(6,31): error TS2307: Cannot find module './place-primitives.ts' or its corresponding type declarations.
+src/world/session.ts(41,36): error TS2345: Argument of type 'StageGraph<{ syntax: Occurrence; } & { resolved: CoreProgram; } & { core: CoreProgram; } & { bytecode: Bytecode; }>' is not assignable to parameter of type 'StageGraph<{ core: CoreProgram; } & { bytecode: Bytecode; }>'.
+test/numeric.test.ts(125,30): error TS2345: Argument of type 'StageGraph<{ syntax: Occurrence; } & { resolved: CoreProgram; } & { core: CoreProgram; } & { bytecode: Bytecode; }>' is not assignable to parameter of type 'StageGraph<{ core: CoreProgram; } & { bytecode: Bytecode; }>'.
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/home/manuel/.cache/ctk-gate/gated/local-jobs/4f45b5-j2/enforce/apps/common-lisp/src/world/place-primitives.ts' imported from /home/manuel/.cache/ctk-gate/gated/local-jobs/4f45b5-j2/enforce/apps/common-lisp/src/world/machine.ts

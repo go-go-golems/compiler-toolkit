@@ -1,0 +1,10 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:02] r9064: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[2:00] r9064: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[3:03] r9064: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[4:03] r9064: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-install (r9064) on tree 1980a355b8acd335 after 4:21: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/residency-probe: part of test's plan
+  (judged by the expectations it was submitted with, config 2a215191de67; this checkout is tree 0aab3622d3712482)
+pass  cl/residency-probe @x64              uu        ok 1
+pass  cl/residency-probe @arm64            bling     ok 1

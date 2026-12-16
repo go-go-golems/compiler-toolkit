@@ -1,0 +1,6 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+PASS  test ctk-cl/019-storage (r9892) on tree 0417b85dc9400490 after 0:03: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-dispose: part of test's plan
+  (judged by the expectations it was submitted with, config 0704937118ed; this checkout is tree a36894d6d63312d3)
+pass  cl/storage-dispose @x64              uu        ok 1
+pass  cl/storage-dispose @arm64            bling     ok 1

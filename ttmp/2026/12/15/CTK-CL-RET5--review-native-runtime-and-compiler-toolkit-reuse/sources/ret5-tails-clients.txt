@@ -1,0 +1,36 @@
+.gate.d/74-tail-references.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts
+.gate.d/75-tail-programs.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 74-tail-references.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/74-tail-references.ts, 75-tail-programs.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret5-review for ctk-cl-ret5-review on tree 368c6c84fb9771a2 (HEAD 67a2a42 + changes): 6 demands, 6 items before listing
+  required    cl/tail-references                  x64
+  required    cl/tail-programs                    x64
+  required    test/apps/scheme                    x64
+  required    test/apps/elixir                    x64
+  required    typecheck/apps/scheme               x64
+  required    typecheck/apps/elixir               x64
+  --suites leaves out test/apps/common-lisp, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 4 demands of other architectures left out (cl/tail-references, cl/tail-programs, test/apps/scheme, test/apps/elixir)
+submitted r1: test ctk-cl/ret5-review: 32 items, expected about 1 min (configured times: no run of these suites measured yet)
+  listed 2 of 2 suites' items on laptop in 0.2 s
+[1:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 3 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[2:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 7 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 10 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 13 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[6:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 14 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[7:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 15 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[8:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 15 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[9:00] r1: 16 of 32 items have an outcome; 1 job running, 0 queued, 15 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/ret5-review (r1) on tree 368c6c84fb9771a2 after 9:16: 32 items, 32 run, 0 shared, 0 already proven
+  narrowed to --suites cl/tail-references,cl/tail-programs: part of test's plan
+  (judged by the expectations it was submitted with, config e1ed39e1f6c6; this checkout is tree f61ff3020b209317)
+pass  cl/tail-references @x64              laptop    checks-off 8, checks-on 8
+pass  cl/tail-programs @x64                laptop    ok 1
+pass  test/apps/scheme @x64                laptop    checks-off 103, checks-on 103
+pass  test/apps/elixir @x64                laptop    checks-off 28, checks-on 28
+pass  typecheck/apps/scheme @x64           laptop    ok 1
+pass  typecheck/apps/elixir @x64           laptop    ok 1
+removed .gate.d/75-tail-programs.local.ts
+removed .gate.d/74-tail-references.local.ts

@@ -1,0 +1,37 @@
+#gate node_modules ready
+#gate cl/methods: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/20-methods.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T21:45:29.685Z
+#gate enforced: 440 of the tree's 8314 files (its declared inputs), traced
+✔ system methods are ordinary callable generic objects with traced captures and replaceable ownership (273.495193ms)
+✔ EQL and multiple class specializers obey argument precedence with first-class methods (1274.055994ms)
+✔ method order, replacement arguments, repeated next and complete packets (30.202614ms)
+✔ generic keyword union is validated before dispatch and does not rewrite the rest list (19.465196ms)
+✖ lexical next methods retain old ordered methods and arguments after redefinition and collection (826.522905ms)
+✔ inline methods, canonical writer names and load-time lexical captures (29.567143ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2476.427394
+
+✖ failing tests:
+
+test at apps/common-lisp/test/generics.test.ts:112:1
+✖ lexical next methods retain old ordered methods and arguments after redefinition and collection (826.522905ms)
+  LispFault [Error]: cannot print record readably
+      at fault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/src/world/faults.ts:17:9)
+      at unreadable (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/src/world/printer.ts:236:54)
+      at Printer.emit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/src/world/printer.ts:368:27)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/src/world/printer.ts:222:40
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at Printer.print (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/src/world/printer.ts:222:21)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/test/generics.test.ts:50:47
+      at Array.map (<anonymous>)
+      at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/test/generics.test.ts:50:19)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/100dc1-j2/enforce/apps/common-lisp/test/generics.test.ts:115:3) {
+    type: 'PRINT-NOT-READABLE',
+    fields: { OBJECT: 171935n }
+  }

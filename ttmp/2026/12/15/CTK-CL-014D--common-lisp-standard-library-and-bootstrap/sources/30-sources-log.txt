@@ -1,0 +1,17 @@
+#gate node_modules ready
+#gate cl/list-library: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/30-library.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/71892a-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:09:36.742Z
+#gate enforced: 416 of the tree's 8118 files (its declared inputs), traced
+COMPILED {"file":"package.lisp","units":1,"literals":7,"initializers":0}
+COMPILED {"file":"lists.lisp","units":12,"literals":98,"initializers":0}
+COMPILED {"file":"trees.lisp","units":12,"literals":63,"initializers":0}
+MATCHED 53
+✔ TREE-EQUAL compares every occurrence of each leaf and preserves test direction (271.372101ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 457.816617

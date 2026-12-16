@@ -1,0 +1,22 @@
+.gate.d/69-array-integration.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 69-array-integration.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/69-array-integration.ts, 72-ansi-sequences.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/72-ansi-sequences.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (3 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree d11d067c2ae99a26 (HEAD 2747378 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/array-integration                x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/array-integration)
+submitted r1: test ctk/common-lisp-world: 2 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test ctk/common-lisp-world (r1) on tree d11d067c2ae99a26 after 0:03: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/array-integration,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 2b1c42b38085; this checkout is tree d4fa8439c1547bce)
+FAIL  typecheck/apps/common-lisp @x64      laptop    ok 0 (1 failed)
+      typecheck/apps/common-lisp on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/95550b-j2/log
+      typecheck/apps/common-lisp/ok on laptop: 0 passed, expected at least 1; 1 failed
+pass  cl/array-integration @x64            laptop    ok 1
+ledger: 2 required items: 1 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     typecheck/apps/common-lisp @x64  typecheck/apps/common-lisp  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 typecheck/apps/common-lisp@x64
+removed .gate.d/69-array-integration.local.ts

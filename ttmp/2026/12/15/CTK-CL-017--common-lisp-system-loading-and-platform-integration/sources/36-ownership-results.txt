@@ -1,0 +1,40 @@
+#gate node_modules ready
+#gate cl/platform: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ead96d-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:12:52.462Z
+#gate enforced: 492 of the tree's 8810 files (its declared inputs), traced
+✔ host facts are explicit per session and passive inspection cannot resolve a module (934.558545ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (441.22856ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (69.27692ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (625.364868ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (558.024375ms)
+✔ APROPOS searches accessible identities and writes binding information to dynamic standard output (633.684809ms)
+✔ ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations (757.070072ms)
+✔ INSPECT navigates and updates a live object through the query stream and regular SETF functions (573.885757ms)
+✔ a host callback retains a pending multiple-value exit until the suspended call resumes (474.10595ms)
+✔ opaque resources are scoped by the releasing host, including collection and teardown (590.736743ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6154.437208
+✔ host facts are explicit per session and passive inspection cannot resolve a module (673.645053ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (436.025504ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (69.682746ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (628.853612ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (568.401958ms)
+✔ APROPOS searches accessible identities and writes binding information to dynamic standard output (604.167001ms)
+✔ ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations (750.994368ms)
+✔ INSPECT navigates and updates a live object through the query stream and regular SETF functions (566.233005ms)
+✔ a host callback retains a pending multiple-value exit until the suspended call resumes (441.981672ms)
+✔ opaque resources are scoped by the releasing host, including collection and teardown (595.937662ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5725.627284

@@ -1,0 +1,253 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree c7092ebeaf431e88 (HEAD 555935a + changes): 54 demands, 54 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    test/apps/c                         x64
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/scheme                    x64
+  required    test/apps/scheme                    arm64
+  required    test/apps/elixir                    x64
+  required    test/apps/elixir                    arm64
+  required    test/apps/halide                    x64
+  required    test/apps/halide                    arm64
+  required    test/apps/wasm                      x64
+  required    test/apps/wasm                      arm64
+  required    test/apps/js                        x64
+  required    test/apps/js                        arm64
+  required    test/apps/qjs                       x64
+  required    test/apps/workbench                 x64
+  required    test/tools/bench                    x64
+  required    test/tools/bench-js                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/packages/run              x64
+  required    typecheck/apps/c                    x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/scheme               x64
+  required    typecheck/apps/elixir               x64
+  required    typecheck/apps/halide               x64
+  required    typecheck/apps/wasm                 x64
+  required    typecheck/apps/js                   x64
+  required    typecheck/apps/qjs                  x64
+  required    typecheck/apps/workbench            x64
+  required    typecheck/tools/bench               x64
+  required    typecheck/tools/bench-js            x64
+  required    ladder/js                           x64
+  required    ladder/js                           arm64
+  required    spec/native                         x64
+  required    spec/native                         arm64
+  required    bench                               x64
+  required    bench                               arm64
+  required    bench-js                            x64
+  required    bench-js                            arm64
+  required    realworld/doom/native               x64
+  required    realworld/lua/native                x64
+  required    realworld/sqlite/native             x64
+  required    realworld/zstd/native               x64
+  required    stress/js-gc                        x64
+  required    stress/js-gc                        arm64
+  required    bench-js-programs                   x64
+  required    bench-js-programs                   arm64
+  required    test/packages/backend               x64
+  required    typecheck/packages/backend          x64
+  required    test/packages/mid                   x64
+  required    typecheck/packages/mid              x64
+  required    test/packages/toolkit               x64
+  required    typecheck/packages/toolkit          x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree c7092ebeaf431e88 in 1.8 s
+uu: copied tree c7092ebeaf431e88 in 5.3 s
+submitted r7739: checkpoint ctk/common-lisp-world: 2655 items, expected about 50 min (measured times)
+  listed 26 of 26 suites' items on uu in 1.4 s
+[1:05] r7739: 17 of 2655 items have an outcome; 8 jobs running, 41 queued, 0 provisional item reports in running jobs; about 55 min more (measured times)
+[2:05] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 6 provisional item reports in running jobs; about 50 min more (measured times)
+[3:07] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 12 provisional item reports in running jobs; about 50 min more (measured times)
+[4:07] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 18 provisional item reports in running jobs; about 50 min more (measured times)
+[5:06] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 18 provisional item reports in running jobs; about 50 min more (measured times)
+[6:09] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 19 provisional item reports in running jobs; about 50 min more (measured times)
+[7:07] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 19 provisional item reports in running jobs; about 45 min more (measured times)
+[8:07] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 25 provisional item reports in running jobs; about 45 min more (measured times)
+[9:02] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 25 provisional item reports in running jobs; about 45 min more (measured times)
+[10:07] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 27 provisional item reports in running jobs; about 45 min more (measured times)
+[11:08] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 34 provisional item reports in running jobs; about 45 min more (measured times; some of its jobs have run past their estimates)
+[12:04] r7739: 42 of 2655 items have an outcome; 8 jobs running, 44 queued, 35 provisional item reports in running jobs; about 40 min more (measured times; some of its jobs have run past their estimates)
+[13:03] r7739: 42 of 2655 items have an outcome; 9 jobs running, 43 queued, 38 provisional item reports in running jobs; about 40 min more (measured times; some of its jobs have run past their estimates)
+[14:07] r7739: 195 of 2655 items have an outcome; 8 jobs running, 43 queued, 53 provisional item reports in running jobs; about 40 min more (measured times; some of its jobs have run past their estimates)
+[15:01] r7739: 211 of 2655 items have an outcome; 7 jobs running, 42 queued, 29 provisional item reports in running jobs; about 40 min more (measured times; some of its jobs have run past their estimates)
+[16:08] r7739: 241 of 2655 items have an outcome; 8 jobs running, 42 queued, 117 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[17:05] r7739: 397 of 2655 items have an outcome; 7 jobs running, 42 queued, 40 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[18:02] r7739: 397 of 2655 items have an outcome; 7 jobs running, 42 queued, 48 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[19:04] r7739: 439 of 2655 items have an outcome; 7 jobs running, 41 queued, 28 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[20:01] r7739: 439 of 2655 items have an outcome; 7 jobs running, 40 queued, 112 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[21:04] r7739: 635 of 2655 items have an outcome; 7 jobs running, 39 queued, 39 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[22:02] r7739: 864 of 2655 items have an outcome; 7 jobs running, 38 queued, 43 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[23:01] r7739: 930 of 2655 items have an outcome; 5 jobs running, 36 queued, 37 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[24:03] r7739: 930 of 2655 items have an outcome; 5 jobs running, 36 queued, 49 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[25:01] r7739: 930 of 2655 items have an outcome; 4 jobs running, 36 queued, 61 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[26:03] r7739: 938 of 2655 items have an outcome; 4 jobs running, 37 queued, 77 provisional item reports in running jobs; about 20 min more (measured times; some of its jobs have run past their estimates)
+[27:01] r7739: 938 of 2655 items have an outcome; 4 jobs running, 37 queued, 122 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[28:01] r7739: 1072 of 2655 items have an outcome; 3 jobs running, 37 queued, 34 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[29:03] r7739: 1072 of 2655 items have an outcome; 3 jobs running, 37 queued, 36 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[30:04] r7739: 1072 of 2655 items have an outcome; 3 jobs running, 37 queued, 42 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[31:05] r7739: 1072 of 2655 items have an outcome; 5 jobs running, 35 queued, 44 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[32:01] r7739: 1072 of 2655 items have an outcome; 7 jobs running, 33 queued, 122 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[33:01] r7739: 1171 of 2655 items have an outcome; 7 jobs running, 32 queued, 255 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[34:04] r7739: 1443 of 2655 items have an outcome; 7 jobs running, 30 queued, 57 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[35:06] r7739: 1460 of 2655 items have an outcome; 7 jobs running, 29 queued, 69 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[36:06] r7739: 1499 of 2655 items have an outcome; 6 jobs running, 27 queued, 77 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[37:06] r7739: 1503 of 2655 items have an outcome; 4 jobs running, 27 queued, 88 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[38:03] r7739: 1519 of 2655 items have an outcome; 3 jobs running, 27 queued, 92 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[39:05] r7739: 1519 of 2655 items have an outcome; 3 jobs running, 27 queued, 106 provisional item reports in running jobs; about 10 min more (measured times; some of its jobs have run past their estimates)
+[40:05] r7739: 1577 of 2655 items have an outcome; 3 jobs running, 10 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[41:04] r7739: 1730 of 2655 items have an outcome; 4 jobs running, 6 queued, 23 provisional item reports in running jobs; about 25 min more (measured times)
+[42:05] r7739: 1796 of 2655 items have an outcome; 3 jobs running, 6 queued, 8 provisional item reports in running jobs; about 25 min more (measured times)
+[43:02] r7739: 1796 of 2655 items have an outcome; 3 jobs running, 6 queued, 10 provisional item reports in running jobs; about 30 min more (measured times)
+[44:03] r7739: 1796 of 2655 items have an outcome; 3 jobs running, 6 queued, 16 provisional item reports in running jobs; about 30 min more (measured times)
+[45:04] r7739: 1796 of 2655 items have an outcome; 3 jobs running, 6 queued, 23 provisional item reports in running jobs; about 25 min more (measured times)
+[46:03] r7739: 1796 of 2655 items have an outcome; 3 jobs running, 6 queued, 27 provisional item reports in running jobs; about 25 min more (measured times)
+[47:09] r7739: 1796 of 2655 items have an outcome; 3 jobs running, 6 queued, 33 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+[48:07] r7739: 1796 of 2655 items have an outcome; 3 jobs running, 6 queued, 40 provisional item reports in running jobs; about 25 min more (measured times; some of its jobs have run past their estimates)
+[49:02] r7739: 1818 of 2655 items have an outcome; 2 jobs running, 6 queued, 26 provisional item reports in running jobs; about 25 min more (measured times)
+[50:06] r7739: 1848 of 2655 items have an outcome; 3 jobs running, 4 queued, 0 provisional item reports in running jobs; about 20 min more (measured times)
+[51:05] r7739: 1947 of 2655 items have an outcome; 3 jobs running, 3 queued, 7 provisional item reports in running jobs; about 20 min more (measured times)
+[52:03] r7739: 1947 of 2655 items have an outcome; 3 jobs running, 3 queued, 22 provisional item reports in running jobs; about 20 min more (measured times)
+[53:02] r7739: 1947 of 2655 items have an outcome; 3 jobs running, 3 queued, 43 provisional item reports in running jobs; about 20 min more (measured times)
+[54:09] r7739: 1947 of 2655 items have an outcome; 3 jobs running, 3 queued, 67 provisional item reports in running jobs; about 20 min more (measured times)
+[55:04] r7739: 1963 of 2655 items have an outcome; 2 jobs running, 3 queued, 78 provisional item reports in running jobs; about 15 min more (measured times; some of its jobs have run past their estimates)
+[56:04] r7739: 2109 of 2655 items have an outcome; 2 jobs running, 2 queued, 3 provisional item reports in running jobs; about 15 min more (measured times)
+[57:04] r7739: 2109 of 2655 items have an outcome; 2 jobs running, 2 queued, 18 provisional item reports in running jobs; about 15 min more (measured times)
+[58:03] r7739: 2109 of 2655 items have an outcome; 2 jobs running, 2 queued, 34 provisional item reports in running jobs; about 15 min more (measured times)
+[59:03] r7739: 2109 of 2655 items have an outcome; 2 jobs running, 2 queued, 88 provisional item reports in running jobs; about 15 min more (measured times)
+[60:08] r7739: 2222 of 2655 items have an outcome; 2 jobs running, 1 queued, 5 provisional item reports in running jobs; about 10 min more (measured times)
+[61:10] r7739: 2222 of 2655 items have an outcome; 2 jobs running, 1 queued, 7 provisional item reports in running jobs; about 10 min more (measured times)
+[62:03] r7739: 2222 of 2655 items have an outcome; 2 jobs running, 1 queued, 8 provisional item reports in running jobs; about 10 min more (measured times)
+[63:03] r7739: 2222 of 2655 items have an outcome; 2 jobs running, 1 queued, 8 provisional item reports in running jobs; about 9 min more (measured times)
+[64:04] r7739: 2375 of 2655 items have an outcome; 2 jobs running, 0 queued, 8 provisional item reports in running jobs; about 8 min more (measured times)
+[65:09] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 9 provisional item reports in running jobs; about 7 min more (measured times)
+[66:12] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 10 provisional item reports in running jobs; about 6 min more (measured times)
+[67:10] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; about 5 min more (measured times)
+[68:09] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 11 provisional item reports in running jobs; about 4 min more (measured times)
+[69:13] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 12 provisional item reports in running jobs; about 3 min more (measured times)
+[70:05] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 13 provisional item reports in running jobs; about 2 min more (measured times)
+[71:04] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 14 provisional item reports in running jobs; about 1 min more (measured times)
+[72:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 14 provisional item reports in running jobs; under a minute more (measured times)
+[73:05] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 15 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[74:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 15 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[75:04] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 16 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[76:04] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 17 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[77:04] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 18 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[78:04] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 18 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[79:05] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 20 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[80:04] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 21 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[81:09] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 22 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[82:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 23 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[83:04] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 24 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[84:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 25 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[85:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 26 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[86:05] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 28 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[87:11] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 29 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[88:05] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 29 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[89:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 32 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[90:11] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 32 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[91:13] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 34 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[92:11] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 36 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[93:08] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 38 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[94:11] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 39 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[95:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 41 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[96:12] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 44 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[97:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 44 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[98:10] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 48 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[99:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 48 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[100:08] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 51 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[101:08] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 52 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[102:08] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 55 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[103:05] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 56 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[104:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 59 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[105:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 60 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[106:05] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 63 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[107:10] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 65 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[108:10] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 67 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[109:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 69 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[110:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 71 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[111:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 74 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[112:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 77 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[113:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 79 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[114:13] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 82 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[115:08] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 84 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[116:14] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 87 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[117:10] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 90 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[118:10] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 92 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[119:08] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 96 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[120:11] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 99 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[121:06] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 103 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[122:09] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 107 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[123:10] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 111 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[124:12] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 116 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[125:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 120 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[126:09] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 125 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[127:07] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 133 provisional item reports in running jobs; about 2 min more (measured times; some of its jobs have run past their estimates)
+[128:08] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 141 provisional item reports in running jobs; about 1 min more (measured times; some of its jobs have run past their estimates)
+[129:11] r7739: 2441 of 2655 items have an outcome; 1 job running, 0 queued, 153 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+FAIL  checkpoint ctk/common-lisp-world (r7739) on tree c7092ebeaf431e88 after 129:19: 2655 items, 2638 run, 0 shared, 17 already proven
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 3fdc32a8bd160af4)
+pass  test/packages/run @x64               uu        checks-off 20, checks-on 20
+pass  test/packages/run @arm64             bling     checks-off 20, checks-on 20
+pass  test/apps/c @x64                     uu        checks-off 228 (1 skipped), checks-on 228 (1 skipped)
+pass  test/apps/common-lisp @x64           uu        checks-off 679, checks-on 679
+pass  test/apps/common-lisp @arm64         bling     checks-off 679, checks-on 679
+pass  test/apps/scheme @x64                uu        checks-on 103, checks-off 103
+pass  test/apps/scheme @arm64              bling     checks-on 103, checks-off 103
+pass  test/apps/elixir @x64                uu        checks-on 28, checks-off 28
+pass  test/apps/elixir @arm64              bling     checks-on 28, checks-off 28
+pass  test/apps/halide @x64                uu        checks-on 18, checks-off 18
+pass  test/apps/halide @arm64              bling     checks-on 18, checks-off 18
+pass  test/apps/wasm @x64                  uu        checks-on 289 (2 skipped), checks-off 289 (2 skipped)
+pass  test/apps/wasm @arm64                bling     checks-on 291, checks-off 291
+FAIL  test/apps/js @x64                    uu        checks-on 512 (1 skipped), checks-off 582
+      test/apps/js/checks-off on uu: 582 passed, expected at least 588
+      test/apps/js @x64 on uu: 60 of 222 items not run
+pass  test/apps/js @arm64                  bling     checks-on 663 (16 skipped), checks-off 770 (2 skipped)
+pass  test/apps/qjs @x64                   uu        checks-off 7
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  test/tools/bench @x64                uu        checks-off 6
+pass  test/tools/bench-js @x64             uu        checks-off 6
+pass  test/tools/gate @x64                 uu        checks-off 286 (5 skipped)
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  typecheck/apps/c @x64                uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  typecheck/apps/elixir @x64           uu        ok 1
+pass  typecheck/apps/halide @x64           uu        ok 1
+pass  typecheck/apps/wasm @x64             uu        ok 1
+pass  typecheck/apps/js @x64               uu        ok 1
+pass  typecheck/apps/qjs @x64              uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+pass  typecheck/tools/bench @x64           uu        ok 1
+pass  typecheck/tools/bench-js @x64        uu        ok 1
+pass  ladder/js @x64                       uu        interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  ladder/js @arm64                     bling     interp 7, mid 7, wasm 7, native 7, front 7, front-native 7
+pass  spec/native @x64                     uu        v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  spec/native @arm64                   bling     v1 18830 (430 skipped), v2 52811 (1112 skipped), eh 205 (9 skipped)
+pass  bench @x64                           uu        clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench @arm64                         bling     clang 13, clang-novec 13, gcc 13, ours 13, ours-checked 13, ours-novec 13, ours+simd 13, ours-checked+simd 13, ctkc 13, ctkc-checked 13, ours-rt 13, ours-rt+simd 13, ctkc-rt 13
+pass  bench-js @x64                        uu        node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  bench-js @arm64                      bling     node 17, node-sparkplug 17, node-jitless 17, ours 17, ours-wasm 17, ign 17, ours-pgo 17, ours-pgo-wasm 17, ours-front 17
+pass  realworld/doom/native @x64           uu        doom/native 8, doom/ref 9
+pass  realworld/lua/native @x64            uu        lua/native 8, lua/ref 35
+pass  realworld/sqlite/native @x64         uu        sqlite/native 4, sqlite/ref 5
+pass  realworld/zstd/native @x64           uu        zstd/native 14, zstd/ref 14
+pass  stress/js-gc @x64                    uu        checks-off 126
+pass  stress/js-gc @arm64                  bling     checks-off 126
+pass  bench-js-programs @x64               uu        node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  bench-js-programs @arm64             bling     node 11, node-sparkplug 11, node-jitless 11, ours 11, ours-wasm 11, ign 11, ours-pgo 11, ours-pgo-wasm 11, ours-front 11
+pass  test/packages/backend @x64           uu        checks-off 32, checks-on 32
+pass  typecheck/packages/backend @x64      uu        ok 1
+pass  test/packages/mid @x64               uu        checks-on 102, checks-off 102
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  test/packages/toolkit @x64           uu        checks-on 87, checks-off 87
+pass  typecheck/packages/toolkit @x64      uu        ok 1
+ledger: 2655 required items: 2595 passed, 0 known failures (suites that allow them), 60 timeout; 0 recommended or diagnostic
+  timeout  test/apps/js @x64  60 items (checks-on/test/rtq-builtins.test.ts, checks-off/test/string-equality.test.ts, checks-off/test/session.test.ts, …)  [j7993]  (timed out after 80.0 min on uu, attempt 2)
+  why they failed: npm run gate -- log r7739 (a job's log: --job J)
+  log: npm run gate -- log r7739 test/apps/js@x64

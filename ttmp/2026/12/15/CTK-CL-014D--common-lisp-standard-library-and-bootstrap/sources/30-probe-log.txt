@@ -1,0 +1,13 @@
+#gate node_modules ready
+#gate cl/list-library-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/scripts/30-library-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ca8c07-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-15T20:06:24.868Z
+#gate enforced: 402 of the tree's 8095 files (its declared inputs), traced
+RECURSIVE 65536 Maximum call stack size exceeded
+
+(C (A B . C) (A B . C)) 
+((A B . C) (A B) T) 
+3 
+T 
+NIL 
+(:YES :YES) 
+INHERITED DEFUN AND KEY SUPPLIED-P OK

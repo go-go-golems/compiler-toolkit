@@ -1,0 +1,9 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/12-gray-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-probe.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/786fc4-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:14:01.664Z
+#gate enforced: 493 of the tree's 8865 files (its declared inputs), traced
+(values (find-package :ctk.gray) (find-package :trivial-gray-streams) (typep #'close 'generic-function)) => [ 'NIL', 'NIL', 'NIL' ]
+Error: <string>:0: expected a standard instance class
+Error: <string>:0: cannot redefine a non-generic binding as a generic function
+unmodified Trivial Gray Streams: Error: asdf.lisp:294104: /trivial-gray-streams/package.lisp:2051: invalid dot token

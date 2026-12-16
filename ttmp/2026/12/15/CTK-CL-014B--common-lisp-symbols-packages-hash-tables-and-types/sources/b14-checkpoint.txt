@@ -1,0 +1,37 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree 94465da5bfd0ee64 (HEAD 730404f + changes): 5 demands, 5 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 94465da5bfd0ee64 in 3.8 s
+uu: copied tree 94465da5bfd0ee64 in 6.7 s
+submitted r7062: checkpoint ctk/common-lisp-world: 186 items, expected about 5 min (measured times)
+  listed 2 of 2 suites' items on uu in 0.3 s
+  r7062 still active. test/apps/common-lisp@x64 failed by submitted rules. test/apps/common-lisp/checks-off on uu: 1 failed (439 passed): checks-off/test/arithmetic.test.ts: fail: decimal literals round once at destination precision and observe active reader bindings: <string>:0: expected a readtable
+  npm run gate -- log r7062 test/apps/common-lisp@x64
+  r7062 still active. test/apps/common-lisp@arm64 failed by submitted rules. test/apps/common-lisp/checks-off on bling: 1 failed (439 passed): checks-off/test/arithmetic.test.ts: fail: decimal literals round once at destination precision and observe active reader bindings: <string>:0: expected a readtable
+  npm run gate -- log r7062 test/apps/common-lisp@arm64
+[1:00] r7062: 170 of 186 items have an outcome; 1 job running, 0 queued, 13 provisional item reports in running jobs; about 4 min more (measured times)
+FAIL  checkpoint ctk/common-lisp-world (r7062) on tree 94465da5bfd0ee64 after 1:59: 186 items, 186 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree 70b777806b5d859d)
+FAIL  test/apps/common-lisp @x64           uu        checks-off 439 (1 failed), checks-on 439 (1 failed)
+      test/apps/common-lisp/checks-off on uu: 1 failed (439 passed): checks-off/test/arithmetic.test.ts: fail: decimal literals round once at destination precision and observe active reader bindings: <string>:0: expected a readtable
+      test/apps/common-lisp/checks-on on uu: 1 failed (439 passed): checks-on/test/arithmetic.test.ts: fail: decimal literals round once at destination precision and observe active reader bindings: <string>:0: expected a readtable
+FAIL  test/apps/common-lisp @arm64         bling     checks-off 439 (1 failed), checks-on 439 (1 failed)
+      test/apps/common-lisp/checks-off on bling: 1 failed (439 passed): checks-off/test/arithmetic.test.ts: fail: decimal literals round once at destination precision and observe active reader bindings: <string>:0: expected a readtable
+      test/apps/common-lisp/checks-on on bling: 1 failed (439 passed): checks-on/test/arithmetic.test.ts: fail: decimal literals round once at destination precision and observe active reader bindings: <string>:0: expected a readtable
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+ledger: 186 required items: 182 passed, 0 known failures (suites that allow them), 4 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-on/test/arithmetic.test.ts  [j7063]
+  fail     test/apps/common-lisp @x64  checks-off/test/arithmetic.test.ts  [j7063]
+  fail     test/apps/common-lisp @arm64  checks-off/test/arithmetic.test.ts  [j7064]
+  fail     test/apps/common-lisp @arm64  checks-on/test/arithmetic.test.ts  [j7064]
+  why they failed: npm run gate -- log r7062 (a job's log: --job J)
+  log: npm run gate -- log r7062 test/apps/common-lisp@x64
+  log: npm run gate -- log r7062 test/apps/common-lisp@arm64

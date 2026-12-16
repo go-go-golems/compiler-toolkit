@@ -1,0 +1,2 @@
+Revision against 7964fd9 before implementation
+Checked storage against heap.ts (layouts, makeString), nominal record dispatch in types.ts and compiled literal handling in unit.ts. Selected a distinct traced kind. Confirmed tagged storage fill and reference semantics via cl/array-reference. The boundaries table in the guide separates active count, shape, ownership and specialization. Arithmetic and list dependencies are available after CTK-CL-014. Use ticket Gate scripts to measure and recheck each claim.

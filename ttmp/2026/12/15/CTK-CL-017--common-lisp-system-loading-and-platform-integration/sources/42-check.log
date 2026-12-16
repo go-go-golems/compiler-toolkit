@@ -1,0 +1,9 @@
+#gate node_modules ready
+#gate typecheck/apps/common-lisp: npm run check
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/54a547-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T04:14:22.637Z
+#gate enforced: 463 of the tree's 8877 files (its declared inputs), traced
+src/world/image.ts(82,18): error TS2341: Property 'world' is private and only accessible within class 'Machine'.
+src/world/image.ts(83,32): error TS2341: Property 'world' is private and only accessible within class 'Machine'.
+src/world/image.ts(90,21): error TS2341: Property 'world' is private and only accessible within class 'Machine'.
+src/world/image.ts(123,21): error TS2341: Property 'world' is private and only accessible within class 'Machine'.
+src/world/image.ts(148,21): error TS2341: Property 'world' is private and only accessible within class 'Machine'.

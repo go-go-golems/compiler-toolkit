@@ -1,0 +1,12 @@
+#gate node_modules ready
+#gate cl/vm-oracle: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/14/CTK-CL-011--common-lisp-execution-and-interactive-evaluation/scripts/04-differential.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d5739a-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-15T05:10:25.614Z
+#gate enforced: 313 of the tree's 7276 files (its declared inputs), traced
+;
+; compilation unit aborted
+;   caught 1 fatal ERROR condition
+WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
+WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
+VM-LEDGER-BEGIN
+VM-LEDGER-END
+VM-SUMMARY {"selected":800,"matched":766,"outcomes":{"match":766,"missing function":10,"compiler":24},"groups":{"verified-with-helper":{"match":27},"additional":{"match":324,"missing function":10,"compiler":23},"verified":{"match":408},"additional-with-helper":{"match":7,"compiler":1}},"reasons":{"MAPCAR":4,"ASSERT":1,"expected a symbol":6,"unsupported declaration":12,"SYMBOL-FUNCTION":1,"unsupported place":6,"COPY-TREE":2,"THE":2},"disagreements":[],"regressions":[],"newlyMatched":[]}

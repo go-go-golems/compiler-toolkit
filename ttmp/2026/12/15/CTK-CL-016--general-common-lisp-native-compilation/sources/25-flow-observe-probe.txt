@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 61-flow-observe.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/61-flow-observe.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/016-flow for ctk-cl-016-flow on tree 72a6148ead1ef8a0 (HEAD 41024a4 + changes): 1 demands, 1 items before listing
+  required    cl/flow-observe                     x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/flow-observe)
+submitted r1: test ctk-cl/016-flow: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/016-flow (r1) on tree 72a6148ead1ef8a0 after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/flow-observe: part of test's plan
+  (judged by the expectations it was submitted with, config c88a50dcf947; this checkout is tree fa797246a7e0d397)
+pass  cl/flow-observe @x64                 laptop    ok 1

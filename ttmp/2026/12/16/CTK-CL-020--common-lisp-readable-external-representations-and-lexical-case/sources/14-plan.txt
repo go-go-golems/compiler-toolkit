@@ -1,0 +1,17 @@
+.gate.d/75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-readability.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts, 76-registry.local.ts -> ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/76-registry.ts, 90-events.ts (2 .local: this worktree's own)
+plan checkpoint on tree 9fb61946014c against 8df03f6: everything in test, the tests of the workspaces it reaches, the representative real-world programs natively (SQLite, Lua, zstd, Doom), and the conformance corpora of a changed front end; not the round trips, not the slow engines
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: checkpoint worktree: 8 demands, 8 items, about 17 core-minutes; expected about 6 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/apps/common-lisp                   x64        1 item       18 s on 2  7a84324fa198357f?
+    required    test/apps/common-lisp                   arm64      1 item       18 s on 2  87b7c80d88811124?
+    why: the tests of the workspaces that depend on it: minutes, and otherwise `pr` is the first to see a dependent's unit test break
+    required    test/apps/workbench                     x64        1 item    6.0 min on 2  e2cb10202cf817ea?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  0a53fbd355abca35?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  479c79a31d22b93b?
+    why: Compare CTK and SBCL disk reads, lexical case, FORMAT and physical pathname case (g.join in 75-readability.local.ts)
+    required    cl/readability-probe                    x64        1 item    1.0 min on 1  e402decadb9a666e?
+    required    cl/readability-floats                   x64        1 item    1.0 min on 1  4b89b691fa6f6143?
+    required    cl/readability-floats                   arm64      1 item    1.0 min on 1  24132bb9a95d065d?

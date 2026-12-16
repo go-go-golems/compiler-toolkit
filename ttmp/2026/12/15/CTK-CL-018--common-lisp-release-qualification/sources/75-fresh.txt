@@ -1,0 +1,30 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-sbcl.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/70-sbcl.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/018-sbcl for ctk-cl-018-sbcl on tree bc360bd6aaca78df (HEAD 08b015c + changes): 2 demands, 2 items before listing
+  required    cl/sbcl-rt-fresh-printer            x64
+  required    cl/sbcl-rt-fresh-other              x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree bc360bd6aaca78df in 7.1 s
+submitted r9080: test ctk-cl/018-sbcl: 2 items, expected about 10 min (configured times: no run of these suites measured yet)
+  cl/sbcl-rt-fresh-printer, cl/sbcl-rt-fresh-other: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+  ctk-cl-018-sbcl has 1 other active test (r8841 ctk-cl/018-sbcl: 2 items to go): each runs to its own end
+[1:00] r9080: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[2:00] r9080: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[3:00] r9080: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[4:00] r9080: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[5:00] r9080: 0 of 2 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+[6:03] r9080: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[7:00] r9080: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[8:00] r9080: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[9:00] r9080: 0 of 2 items have an outcome; 1 job running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[10:00] r9080: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[11:03] r9080: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[12:00] r9080: 0 of 2 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[13:00] r9080: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 4 min more (configured times: no run of these suites measured yet)
+[14:00] r9080: 1 of 2 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-sbcl (r9080) on tree bc360bd6aaca78df after 14:50: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/sbcl-rt-fresh-printer,cl/sbcl-rt-fresh-other: part of test's plan
+  (judged by the expectations it was submitted with, config 70e0b88284c8; this checkout is tree 969c8283b1273322)
+pass  cl/sbcl-rt-fresh-printer @x64        uu        ok 1
+pass  cl/sbcl-rt-fresh-other @x64          uu        ok 1

@@ -1,0 +1,35 @@
+Unhandled TYPE-ERROR in thread #<SB-THREAD:THREAD "main thread" RUNNING
+                                  {1001348003}>:
+  The value
+    #<SB-ALIEN-INTERNALS:ALIEN-VALUE :SAP #X500005C0 :TYPE (FUNCTION
+                                                            (SB-ALIEN:SIGNED
+                                                             32)
+                                                            SB-SYS:SYSTEM-AREA-POINTER
+                                                            (SB-ALIEN:STRUCT
+                                                             COMMON-LISP-USER::TEXTS
+                                                             (COUNT
+                                                              (SB-ALIEN:UNSIGNED
+                                                               64)
+                                                              :OFFSET 0)
+                                                             (COMMON-LISP-USER::ITEMS
+                                                              (*
+                                                               (SB-ALIEN:C-STRING
+                                                                :EXTERNAL-FORMAT
+                                                                :UTF-8))
+                                                              :OFFSET 64))
+                                                            (SB-ALIEN:STRUCT
+                                                             COMMON-LISP-USER::TEXTS)
+                                                            &REST)>
+
+  is not of type
+    (OR NULL SB-SYS:SYSTEM-AREA-POINTER
+        (SB-ALIEN:ALIEN
+         (*
+          (FUNCTION (SB-ALIEN:SIGNED 32) SB-SYS:SYSTEM-AREA-POINTER
+           (SB-ALIEN:STRUCT COMMON-LISP-USER::TEXTS
+            (COUNT (SB-ALIEN:UNSIGNED 64) :OFFSET 0)
+            (COMMON-LISP-USER::ITEMS
+             (* (SB-ALIEN:C-STRING :EXTERNAL-FORMAT :UTF-8)) :OFFSET 64))
+           (SB-ALIEN:STRUCT COMMON-LISP-USER::TEXTS) &REST))))
+
+  when binding SB-ALIEN::VALUE

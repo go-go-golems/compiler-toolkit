@@ -1,0 +1,40 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 93-streams-timing.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/93-streams-timing.ts (1 .local: this worktree's own)
+checkpoint ctk/common-lisp-world for compiler-toolkit on tree 5880012056a950bd (HEAD 21e1462 + changes): 6 demands, 6 items before listing
+  required    test/apps/common-lisp               x64
+  required    test/apps/common-lisp               arm64
+  required    test/apps/workbench                 x64
+  required    test/tools/gate                     x64
+  required    typecheck/apps/common-lisp          x64
+  required    typecheck/apps/workbench            x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 5880012056a950bd in 3.6 s
+uu: copied tree 5880012056a950bd in 6.4 s
+submitted r7076: checkpoint ctk/common-lisp-world: 255 items, expected about 4 min (measured times)
+  listed 3 of 3 suites' items on uu in 0.3 s
+  r7076 still active. test/apps/common-lisp@arm64 failed by submitted rules. test/apps/common-lisp/checks-off on bling: 2 failed (502 passed): checks-off/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+  npm run gate -- log r7076 test/apps/common-lisp@arm64
+[1:10] r7076: 106 of 255 items have an outcome; 3 jobs running, 0 queued, 73 provisional item reports in running jobs; about 3 min more (measured times; some of its jobs have run past their estimates)
+  r7076 still active. test/apps/common-lisp@x64 failed by submitted rules. test/apps/common-lisp/checks-off on uu: 2 failed (502 passed): checks-off/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+  npm run gate -- log r7076 test/apps/common-lisp@x64
+[2:00] r7076: 239 of 255 items have an outcome; 1 job running, 0 queued, 14 provisional item reports in running jobs; about 2 min more (measured times)
+FAIL  checkpoint ctk/common-lisp-world (r7076) on tree 5880012056a950bd after 2:39: 255 items, 255 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config acbf8c6be872; this checkout is tree fcffd99312f5c96a)
+FAIL  test/apps/common-lisp @x64           uu        checks-off 502 (2 failed), checks-on 502 (2 failed)
+      test/apps/common-lisp/checks-off on uu: 2 failed (502 passed): checks-off/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+      test/apps/common-lisp/checks-on on uu: 2 failed (502 passed): checks-on/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+FAIL  test/apps/common-lisp @arm64         bling     checks-off 502 (2 failed), checks-on 502 (2 failed)
+      test/apps/common-lisp/checks-off on bling: 2 failed (502 passed): checks-off/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+      test/apps/common-lisp/checks-on on bling: 2 failed (502 passed): checks-on/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+pass  test/apps/workbench @x64             uu        checks-on 56, checks-off 56
+pass  test/tools/gate @x64                 uu        checks-off 286 (5 skipped)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  typecheck/apps/workbench @x64        uu        ok 1
+ledger: 255 required items: 251 passed, 0 known failures (suites that allow them), 4 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-on/test/expansion.test.ts  [j7077]
+  fail     test/apps/common-lisp @x64  checks-off/test/expansion.test.ts  [j7077]
+  fail     test/apps/common-lisp @arm64  checks-on/test/expansion.test.ts  [j7078]
+  fail     test/apps/common-lisp @arm64  checks-off/test/expansion.test.ts  [j7078]
+  why they failed: npm run gate -- log r7076 (a job's log: --job J)
+  log: npm run gate -- log r7076 test/apps/common-lisp@x64
+  log: npm run gate -- log r7076 test/apps/common-lisp@arm64

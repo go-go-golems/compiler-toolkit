@@ -1,0 +1,15 @@
+.gate.d/70-pressure.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-pressure.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/70-pressure.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/019-storage for ctk-cl-019-storage on tree 5539a1b0e4da8146 (HEAD c07e5ea + changes): 2 demands, 2 items before listing
+  required    cl/storage-exits                    x64
+  required    cl/storage-exits                    arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 5539a1b0e4da8146 in 2.1 s
+uu: copied tree 5539a1b0e4da8146 in 8.5 s
+submitted r9473: test ctk-cl/019-storage: 2 items, expected about 6 min (configured times: no run of these suites measured yet)
+  ctk-cl-019-storage has 1 other active test (r9459 ctk-cl/019-storage: 7 items to go): each runs to its own end
+r9473
+npm run gate -- wait r9473   (explain ID: why one waits)
+removed .gate.d/70-pressure.local.ts

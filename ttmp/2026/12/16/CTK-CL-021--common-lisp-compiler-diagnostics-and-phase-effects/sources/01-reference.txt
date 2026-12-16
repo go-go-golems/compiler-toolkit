@@ -1,0 +1,27 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-diagnostics.local.ts -> ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/gate/62-diagnostics.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/021-diagnostics for ctk-cl-021-diagnostics on tree 13dbf0d6cf6531e6 (HEAD 8df03f6 + changes): 3 demands, 3 items before listing
+  required    cl/diagnostic-observe               x64
+  required    cl/diagnostic-observe               arm64
+  required    cl/diagnostic-observe-sbcl          x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 13dbf0d6cf6531e6 in 1.7 s
+uu: copied tree 13dbf0d6cf6531e6 in 6.6 s
+submitted r9286: test ctk-cl/021-diagnostics: 3 items, expected about 9 min (configured times: no run of these suites measured yet)
+  ctk-cl-021-diagnostics has 1 other active test (r9282 ctk-cl/021-diagnostics: 3 items to go): each runs to its own end
+[1:03] r9286: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[2:00] r9286: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[3:00] r9286: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 6 min more (configured times: no run of these suites measured yet)
+[4:00] r9286: 0 of 3 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+FAIL  test ctk-cl/021-diagnostics (r9286) on tree 13dbf0d6cf6531e6 after 4:14: 3 items, 0 run, 3 shared, 0 already proven
+  narrowed to --suites cl/diagnostic-observe,cl/diagnostic-observe-sbcl: part of test's plan
+  (judged by the expectations it was submitted with, config c8df16093f14; this checkout is tree 3dbf328f243c9b96)
+pass  cl/diagnostic-observe @x64           uu        ok 1
+pass  cl/diagnostic-observe @arm64         bling     ok 1
+FAIL  cl/diagnostic-observe-sbcl @x64      uu        ok 0 (1 failed)
+      cl/diagnostic-observe-sbcl on uu: exited 1; log uu:~/ctk-uu/gated/jobs/0cfb9f-j9285/log
+      cl/diagnostic-observe-sbcl/ok on uu: 0 passed, expected at least 1; 1 failed
+ledger: 3 required items: 2 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/diagnostic-observe-sbcl @x64  cl/diagnostic-observe-sbcl  [j9285]
+  why they failed: npm run gate -- log r9286 (a job's log: --job J)
+  log: npm run gate -- log r9286 cl/diagnostic-observe-sbcl@x64

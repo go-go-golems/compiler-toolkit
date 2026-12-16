@@ -1,0 +1,43 @@
+SUMMARY {"reviewed":1970,"compared":1963,"matched":1935,"groups":{"symbols":{"match":1112},"hash-tables":{"match":117},"packages":{"match":290,"missing-binding":10,"execution":2,"disagreement":1},"types-and-classes":{"match":416,"disagreement":15}},"previous":5756,"distinct":7640,"additions":1884}
+LIST-ALL-PACKAGES.2	missing-binding	packages/list-all-packages.lsp#LIST-ALL-PACKAGES.2:49: unbound function SUBSETP
+LIST-ALL-PACKAGES.4	missing-binding	packages/list-all-packages.lsp#LIST-ALL-PACKAGES.4:77: unbound function SUBSETP
+RENAME-PACKAGE.2	missing-binding	packages/rename-package.lsp#RENAME-PACKAGE.2:598: unbound function SET-EXCLUSIVE-OR
+RENAME-PACKAGE.4	missing-binding	packages/rename-package.lsp#RENAME-PACKAGE.4:459: unbound function SET-EXCLUSIVE-OR
+RENAME-PACKAGE.5	missing-binding	packages/rename-package.lsp#RENAME-PACKAGE.5:459: unbound function SET-EXCLUSIVE-OR
+DELETE-PACKAGE.5	execution	packages/delete-package.lsp#DELETE-PACKAGE.5:640: unknown block
+DELETE-PACKAGE.6	missing-binding	packages/delete-package.lsp#DELETE-PACKAGE.6:385: packages/delete-package.lsp#DELETE-PACKAGE.6:107: unbound function SET-DIFFERENCE
+MAKE-PACKAGE.13	missing-binding	packages/make-package.lsp#MAKE-PACKAGE.13:260: unbound function SET-EXCLUSIVE-OR
+DEFPACKAGE.26	execution	packages/defpackage.lsp#DEFPACKAGE.26:1261: unknown block
+DO-EXTERNAL-SYMBOLS.5	disagreement	-
+PACKAGEP.2	missing-binding	packages/packagep.lsp#PACKAGEP.2:3: unbound function NOT-MV
+IMPORT.ERROR.4	missing-binding	packages/import.lsp#IMPORT.ERROR.4:1024: packages/import.lsp#IMPORT.ERROR.4:321: unbound function SET-DIFFERENCE
+IMPORT.ERROR.5	missing-binding	packages/import.lsp#IMPORT.ERROR.5:1059: packages/import.lsp#IMPORT.ERROR.5:350: unbound function SET-DIFFERENCE
+TAC-3.1	disagreement	-
+TAC-3.2	disagreement	-
+TAC-3.7	disagreement	-
+TAC-3.8	disagreement	-
+TAC-3.9	disagreement	-
+TAC-3.10	disagreement	-
+TAC-3.11	disagreement	-
+TAC-3.12	disagreement	-
+TAC-3.16	disagreement	-
+STRING-IS-NOT-VECTOR-OF-CHARACTER.1	disagreement	-
+STRING-IS-NOT-VECTOR-OF-CHARACTER.3	disagreement	-
+STRING-IS-NOT-VECTOR-OF-CHARACTER.5	disagreement	-
+SIMPLE-STRING-IS-NOT-SIMPLE-1D-ARRAY-OF-CHARACTER.1	disagreement	-
+SIMPLE-STRING-IS-NOT-SIMPLE-1D-ARRAY-OF-CHARACTER.3	disagreement	-
+SIMPLE-STRING-IS-NOT-SIMPLE-1D-ARRAY-OF-CHARACTER.5	disagreement	-
+SUMMARY {"reviewed":1954,"compared":1947,"upstreamOnly":7,"allMatched":1943,"groups":{"symbols":{"match":1113},"hash-tables":{"match":118},"packages":{"match":294,"missing-binding":9,"execution":2},"types-and-classes":{"match":418}},"previous":5756,"distinct":7641,"additions":1885}
+LIST-ALL-PACKAGES.2	missing-binding	packages/list-all-packages.lsp#LIST-ALL-PACKAGES.2:49: unbound function SUBSETP
+LIST-ALL-PACKAGES.4	missing-binding	packages/list-all-packages.lsp#LIST-ALL-PACKAGES.4:77: unbound function SUBSETP
+RENAME-PACKAGE.2	missing-binding	packages/rename-package.lsp#RENAME-PACKAGE.2:598: unbound function SET-EXCLUSIVE-OR
+RENAME-PACKAGE.4	missing-binding	packages/rename-package.lsp#RENAME-PACKAGE.4:459: unbound function SET-EXCLUSIVE-OR
+RENAME-PACKAGE.5	missing-binding	packages/rename-package.lsp#RENAME-PACKAGE.5:459: unbound function SET-EXCLUSIVE-OR
+DELETE-PACKAGE.5	execution	packages/delete-package.lsp#DELETE-PACKAGE.5:640: unknown block
+DELETE-PACKAGE.6	missing-binding	packages/delete-package.lsp#DELETE-PACKAGE.6:385: packages/delete-package.lsp#DELETE-PACKAGE.6:107: unbound function SET-DIFFERENCE
+MAKE-PACKAGE.13	missing-binding	packages/make-package.lsp#MAKE-PACKAGE.13:260: unbound function SET-EXCLUSIVE-OR
+DEFPACKAGE.26	execution	packages/defpackage.lsp#DEFPACKAGE.26:1261: unknown block
+IMPORT.ERROR.4	missing-binding	packages/import.lsp#IMPORT.ERROR.4:1024: packages/import.lsp#IMPORT.ERROR.4:321: unbound function SET-DIFFERENCE
+IMPORT.ERROR.5	missing-binding	packages/import.lsp#IMPORT.ERROR.5:1059: packages/import.lsp#IMPORT.ERROR.5:350: unbound function SET-DIFFERENCE
+SUMMARY {"reviewed":1954,"compared":1947,"upstreamOnly":7,"allMatched":1953,"groups":{"symbols":{"match":1113},"hash-tables":{"match":118},"packages":{"match":304,"disagreement":1},"types-and-classes":{"match":418}},"previous":5756,"distinct":7651,"additions":1895}
+LIST-ALL-PACKAGES.2	disagreement	-

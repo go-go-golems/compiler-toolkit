@@ -1,0 +1,15 @@
+.gate.d/91-array-timing.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/91-array-timing.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts, 91-array-timing.local.ts -> ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/gate/91-array-timing.ts (1 .local: this worktree's own)
+timing timing/cl-arrays-baseline for compiler-toolkit on tree 6ae54bdb2fbc745e (HEAD a3fc66a + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 6ae54bdb2fbc745e in 7.3 s
+submitted r6991: timing timing/cl-arrays-baseline: 1 items, expected under a minute (measured times)
+PASS  timing timing/cl-arrays-baseline (r6991) on tree 6ae54bdb2fbc745e after 0:21: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config f9373328bd97; this checkout is tree e31e021a75bd7d55)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j6992: at its start 0 cores of other work (none), load 1.03 1.21 1.20
+timed job j6992: at its end 0 cores of other work (none), load 1.38 1.28 1.23
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/sources/cl-arrays-baseline.jsonl, cl-arrays-baseline.state.txt
+removed .gate.d/91-array-timing.local.ts

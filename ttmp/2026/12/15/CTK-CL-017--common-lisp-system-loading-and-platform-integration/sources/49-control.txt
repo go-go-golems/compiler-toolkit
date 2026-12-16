@@ -1,0 +1,5 @@
+#gate node_modules ready
+#gate cl/gc-control: node --conditions=ctk-source --stack-size=4000 --expose-gc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs control
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/46070c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:45:12.398Z
+#gate enforced: 276 of the tree's 9021 files (its declared inputs), traced
+WeakRef control after GC collected

@@ -1,0 +1,15 @@
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-RET2 Numeric specialization and native scalar reuse
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-ROADMAP Interactive Common Lisp implementation
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-007 Persistent Common Lisp world
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-008 Precise collection
+[f] /ai/2026/12/14/Compiler-Toolkit/CTK-CL Common Lisp - First milestone and complete design guides
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-RET2 Numeric specialization and native scalar reuse - measured edition
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-RET1 Reviewing the live compiler and runtime
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-009 Reader and printer
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-ROADMAP Interactive Common Lisp implementation - first milestone
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-011 Bytecode and interactive execution
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-008 Precise collection - measured edition
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-010 Semantic compiler
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-RET1 Reviewing the live compiler - measured edition
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-009 Reader and printer - measured edition
+[f] /ai/2026/12/14/Compiler-Toolkit/Common-Lisp/CTK-CL-011 Bytecode and interactive execution - measured edition

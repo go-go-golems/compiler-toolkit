@@ -1,0 +1,23 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:00] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[2:05] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[3:01] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[4:01] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[5:00] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[6:04] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[7:05] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[8:00] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[9:03] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[10:01] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[11:05] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[12:02] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[13:04] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (configured times: no run of these suites measured yet)
+[14:00] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (configured times: no run of these suites measured yet)
+[15:00] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (configured times: no run of these suites measured yet)
+[16:01] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[17:02] r8766: 1 of 2 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-install (r8766) on tree effa1338100c8c92 after 19:09: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/install-artifacts: part of test's plan
+  (judged by the expectations it was submitted with, config b4623c988591; this checkout is tree 27eecab77ad99e6d)
+pass  cl/install-artifacts @x64            uu        ok 1
+pass  cl/install-artifacts @arm64          bling     ok 1

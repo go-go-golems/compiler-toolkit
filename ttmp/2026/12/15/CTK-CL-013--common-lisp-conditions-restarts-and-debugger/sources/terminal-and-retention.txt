@@ -1,0 +1,44 @@
+SBCL and CTK RECOVERY (12 13) ((:HANDLE :SIGNALING 3) (:CLEANUP :SIGNALING) (:RESUME :OUTSIDE 12))
+MISSING :RECOVERED
+BATCH 1 cleanup
+42 <repl>:16: bad
+COMMON-LISP-USER> *X*
+COMMON-LISP-USER> FAIL-HERE
+COMMON-LISP-USER>       SIMPLE-ERROR λ 5
+[0] SUPPLY  Use two inputs
+:stack   :locals ID   :eval FORM   :invoke ID [FORMS]   :interactive ID   :abort
+debug> [0] FAIL-HERE  <repl>:48
+[1] <toplevel>  <repl>:30
+debug> arg N = 4
+lexical N = 4
+lexical Y = 5
+debug> 12
+debug> cleanup
+16
+1
+COMMON-LISP-USER> SIMPLE-TYPE-ERROR The value of N is :BAD, expected INTEGER.
+[0] STORE-VALUE  Supply a new value.
+:stack   :locals ID   :eval FORM   :invoke ID [FORMS]   :interactive ID   :abort
+debug> New value for N: 42
+COMMON-LISP-USER> SIMPLE-ERROR abandon
+[0] UNUSED  UNUSED
+:stack   :locals ID   :eval FORM   :invoke ID [FORMS]   :interactive ID   :abort
+debug> COMMON-LISP-USER> :AFTER
+"λ"
+COMMON-LISP-USER>  <repl>:0: abandon
+
+RETENTION {"name":"direct","count":393,"initial":{"objects":393,"usedWords":802,"programs":1,"primitives":385,"allocations":495,"calls":9},"first":{"objects":393,"usedWords":802,"programs":1,"primitives":385,"allocations":499,"calls":1584,"packet":["2751","0","393"]},"second":{"objects":393,"usedWords":802,"programs":1,"primitives":385,"allocations":503,"calls":3159,"packet":["2751","0","393"]}}
+RETENTION {"name":"decline","count":394,"initial":{"objects":394,"usedWords":808,"programs":1,"primitives":385,"allocations":547,"calls":13},"first":{"objects":394,"usedWords":808,"programs":1,"primitives":385,"allocations":2522,"calls":3956,"packet":["2758","394","394"]},"second":{"objects":394,"usedWords":808,"programs":1,"primitives":385,"allocations":4497,"calls":7899,"packet":["2758","394","394"]}}
+RETENTION {"name":"returning","count":393,"initial":{"objects":393,"usedWords":803,"programs":1,"primitives":385,"allocations":560,"calls":13},"first":{"objects":393,"usedWords":803,"programs":1,"primitives":385,"allocations":2137,"calls":3946,"packet":["2751","393","393"]},"second":{"objects":393,"usedWords":803,"programs":1,"primitives":385,"allocations":3714,"calls":7879,"packet":["2751","393","393"]}}
+RETENTION {"name":"transfer","count":394,"initial":{"objects":394,"usedWords":809,"programs":1,"primitives":385,"allocations":641,"calls":17},"first":{"objects":394,"usedWords":809,"programs":1,"primitives":385,"allocations":6162,"calls":7900,"packet":["2758","788","394"]},"second":{"objects":394,"usedWords":809,"programs":1,"primitives":385,"allocations":11683,"calls":15783,"packet":["2758","788","394"]}}
+RETENTION {"name":"muffle","count":394,"initial":{"objects":394,"usedWords":808,"programs":1,"primitives":385,"allocations":545,"calls":13},"first":{"objects":394,"usedWords":808,"programs":1,"primitives":385,"allocations":4490,"calls":4350,"packet":["2758","394","394"]},"second":{"objects":394,"usedWords":808,"programs":1,"primitives":385,"allocations":8435,"calls":8687,"packet":["2758","394","394"]}}
+PTY detected via node:tty
+PTY (break "stop")
+:interactive 0
+(+ 7 8)
+COMMON-LISP-USER> SIMPLE-CONDITION stop
+[0] CONTINUE  Return from BREAK.
+:stack   :locals ID   :eval FORM   :invoke ID [FORMS]   :interactive ID   :abort
+debug> NIL
+COMMON-LISP-USER> 15
+COMMON-LISP-USER>

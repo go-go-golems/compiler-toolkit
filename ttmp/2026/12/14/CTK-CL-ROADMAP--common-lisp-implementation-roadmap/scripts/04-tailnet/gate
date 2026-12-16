@@ -1,0 +1,7 @@
+#!/bin/sh
+# From the repository root, use this command in place of 'npm run -s gate --'.
+# Only this client and its children use the route. Gate still handles scheduling and uploads.
+set -eu
+client=$(cd "$(dirname "$0")" && pwd)
+node_dir=$(dirname "$(command -v node)")
+PATH="$client:$node_dir:/usr/local/bin:/usr/bin:/bin" exec npm run -s gate -- "$@"

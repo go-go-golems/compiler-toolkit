@@ -1,0 +1,3 @@
+Comprehension gap in Calling an expander. An intern could confuse the use environment with the definition environment. Show a parameter that is an unevaluated call, then explain the order in which the code executes.
+Technical gap in File phases. A global compiler declaration must not silently change a client's runtime environment while building a unit. State the compiler and caller ownership, and specify a separate compiling session.
+API gap in Public callers. Explain the value returned by load and the lifetime of the expansion trace versus a returned word.

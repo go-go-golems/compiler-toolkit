@@ -1,0 +1,18 @@
+.gate.d/64-paired.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-paired.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/64-paired.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/cl16-paired for compiler-toolkit on tree e8ca5c782b17f2fc (HEAD a50bb72 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree e8ca5c782b17f2fc in 5.5 s
+submitted r7737: timing timing/cl16-paired: 1 items, expected under a minute (measured times)
+[1:00] r7737: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[2:00] r7737: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+[3:00] r7737: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  timing timing/cl16-paired (r7737) on tree e8ca5c782b17f2fc after 3:24: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config a817d0f641c0; this checkout is tree a55cd883e8a76df5)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7738: at its start 0 cores of other work (none), load 0.82 0.93 1.44
+timed job j7738: at its end 0 cores of other work (none), load 2.04 1.44 1.54
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/sources/cl16-paired.jsonl, cl16-paired.state.txt
+removed .gate.d/64-paired.local.ts

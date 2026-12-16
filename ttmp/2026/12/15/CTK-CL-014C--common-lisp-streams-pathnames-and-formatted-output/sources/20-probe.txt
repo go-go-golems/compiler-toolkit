@@ -1,0 +1,18 @@
+.gate.d/58-files.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/58-files.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 58-files.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/58-files.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree 04ad8e586a9a3644 (HEAD 5b8b69d + changes): 1 demands, 1 items before listing
+  required    cl/files                            x64
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk/common-lisp-world: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+FAIL  test ctk/common-lisp-world (r1) on tree 04ad8e586a9a3644 after 0:00: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/files: part of test's plan
+  (judged by the expectations it was submitted with, config 0aae71947b97; this checkout is tree b9681dda99ce4e5c)
+FAIL  cl/files @x64                        laptop    ok 0 (1 failed)
+      cl/files on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/37bb61-j2/log
+      cl/files/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/files @x64  cl/files  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/files@x64
+removed .gate.d/58-files.local.ts

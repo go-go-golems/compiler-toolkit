@@ -1,0 +1,16 @@
+{"form":"(let ((s (make-string-input-stream \"abXYZ\" 2 4))) (values (file-position s) (char-code (read-char s)) (file-position s)))","reference":"(0 88 1)"}
+{"form":"(let ((s (make-string-input-stream \"abXYZ\" 2 4))) (values (file-position s :start) (file-position s) (char-code (read-char s)) (file-position s :end) (file-position s)))","reference":"(2 0 88 4 2)"}
+{"form":"(let ((s (make-string-output-stream))) (write-string \"abc\" s) (values (file-position s) (file-position s 1) (get-output-stream-string s) (file-position s)))","reference":"(3 T \"abc\" 0)"}
+{"form":"(let ((s (make-string-input-stream \"X\"))) (close s) (values (input-stream-p s) (close s) (streamp s) (stream-element-type s)))","reference":"(:ERROR SB-INT:CLOSED-STREAM-ERROR)"}
+{"form":"(let ((s (make-string-input-stream \"Y\"))) (values (stream-element-type s) (stream-external-format s) (interactive-stream-p s)))","reference":"(CHARACTER NIL NIL)"}
+{"form":"(let ((s (make-broadcast-stream))) (values (stream-element-type s) (file-length s) (file-string-length s \"abc\") (file-position s) (fresh-line s)))","reference":"(T 0 1 0 NIL)"}
+{"form":"(let ((s (make-concatenated-stream))) (values (stream-element-type s) (listen s) (read-char s nil :end)))","reference":"(NIL NIL :END)"}
+{"form":"(let ((s (make-string-input-stream \"\"))) (values (read-char-no-hang s nil :done) (peek-char nil s nil :none) (read-line s nil nil)))","reference":"(:DONE :NONE NIL)"}
+{"form":"(let* ((in (make-string-input-stream \"ab\")) (out (make-string-output-stream)) (echo (make-echo-stream in out))) (list (char-code (peek-char nil echo)) (get-output-stream-string out) (char-code (read-char echo)) (get-output-stream-string out)))","reference":"((97 \"\" 97 \"a\"))"}
+{"form":"(let* ((s (make-concatenated-stream (make-string-input-stream \"x\") (make-string-input-stream \"y\")))) (values (length (concatenated-stream-streams s)) (char-code (read-char s)) (length (concatenated-stream-streams s)) (listen s) (length (concatenated-stream-streams s))))","reference":"(2 120 2 T 1)"}
+{"form":"(let ((s (make-string-output-stream))) (values (fresh-line s) (char-code (write-char #\\a s)) (fresh-line s) (fresh-line s)))","reference":"(NIL 97 T NIL)"}
+{"form":"(let ((s (make-string-input-stream \"xy\"))) (clear-input s) (read-char s nil :end))","reference":"(#\\x)"}
+{"form":"(let ((s (make-string-output-stream))) (write-string \"xy\" s) (clear-output s) (get-output-stream-string s))","reference":"(\"xy\")"}
+{"form":"(let ((s (make-string-output-stream))) (with-open-stream (x s) (values 2 3)))","reference":"(2 3)"}
+{"form":"(let* ((x (make-string-input-stream \"a\")) (out (make-string-output-stream)) (s (make-two-way-stream x out))) (values (stream-element-type s) (stream-external-format s)))","reference":"(CHARACTER NIL)"}
+{"form":"(with-input-from-string (s \"a\") (let ((*standard-input* s)) (list (read-char nil) (read-char nil nil nil))))","reference":"((#\\a NIL))"}

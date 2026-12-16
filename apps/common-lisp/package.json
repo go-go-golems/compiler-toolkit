@@ -2,27 +2,34 @@
   "name": "@go-go-golems/ctk-common-lisp",
   "version": "0.1.0",
   "private": true,
-  "description": "Common Lisp control and multiple-value lowering to CTK Mid",
+  "description": "Interactive Common Lisp bytecode, resumable native compilation and a persistent heap",
   "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
+    "embed-library": "node scripts/embed-library.ts",
+    "stage": "node scripts/stage.ts",
+    "repl": "node --conditions=ctk-source src/repl.ts",
     "check": "tsc -p tsconfig.json",
     "test": "npm run check && node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts && TK_CHECKS=1 node --conditions=ctk-source --test ${CTK_TEST_JOBS:+--test-concurrency=$CTK_TEST_JOBS} test/*.test.ts"
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "^0.3.0",
-    "@go-go-golems/ctk-mid": "0.1.0"
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-run": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "7.0.2",
-    "@go-go-golems/ctk-backend": "0.1.0",
-    "@go-go-golems/ctk-run": "0.1.0"
+    "@go-go-golems/ctk-backend": "0.1.0"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./node-files": "./src/node-files.ts",
+    "./node-foreign": "./src/node-foreign.ts",
+    "./node-sqlite": "./src/node-sqlite.ts",
+    "./systems": "./src/systems.ts"
   }
 }

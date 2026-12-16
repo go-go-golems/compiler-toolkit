@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+here: laptop, 4 cores; every job enforced (strace)
+test ctk/common-lisp-world for compiler-toolkit on tree f88e271860f575cb (HEAD 15d3db4 + changes): 2 demands, 2 items before listing
+  required    test/apps/common-lisp               x64
+  required    typecheck/apps/common-lisp          x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (test/apps/common-lisp)
+submitted r1: test ctk/common-lisp-world: 45 items, expected under a minute (configured times: no run of these suites measured yet)
+  listed 1 of 1 suites' items on laptop in 0.2 s
+FAIL  test ctk/common-lisp-world (r1) on tree f88e271860f575cb after 0:34: 45 items, 45 run, 0 shared, 0 already proven
+  narrowed to --suites test/apps/common-lisp,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config e0f91746ba67; this checkout is tree e7502f8cda44ea29)
+FAIL  test/apps/common-lisp @x64           laptop    checks-off 274 (2 failed), checks-on 274 (2 failed)
+      test/apps/common-lisp/checks-off on laptop: 2 failed (274 passed): checks-off/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+      test/apps/common-lisp/checks-on on laptop: 2 failed (274 passed): checks-on/test/expansion.test.ts: fail: the macroexpand hook receives the function, original form and environment even for a symbol: Expected values to be strictly deep-equal:
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+ledger: 45 required items: 43 passed, 0 known failures (suites that allow them), 2 fail; 0 recommended or diagnostic
+  fail     test/apps/common-lisp @x64  checks-off/test/expansion.test.ts  [j2]
+  fail     test/apps/common-lisp @x64  checks-on/test/expansion.test.ts  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 test/apps/common-lisp@x64

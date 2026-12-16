@@ -1,0 +1,15 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 58-native.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts, 60-inputs.ts, 62-mid-dispatch.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/62-mid-dispatch.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/016-mid for ctk-cl-016-mid on tree 52701107becc3521 (HEAD a267fee + changes): 1 demands, 1 items before listing
+  required    cl/mid-dispatch                     x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/mid-dispatch)
+submitted r1: test ctk-cl/016-mid: 1 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/016-mid (r1) on tree 52701107becc3521 after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/mid-dispatch: part of test's plan
+  (judged by the expectations it was submitted with, config 3bac75eb29bb; this checkout is tree c990165d5d2d2831)
+pass  cl/mid-dispatch @x64                 laptop    ok 1
+{"source":"(values (+ 1 2) (* 3 4))","entries":[0,1,4,6,9],"strategy":"chain","plan":"baseline","wasmBytes":251,"checks":15}
+{"source":"(values (+ 1 2) (* 3 4))","entries":[0,1,4,6,9],"strategy":"chain","plan":"standard","wasmBytes":240,"checks":15}
+{"source":"(values (+ 1 2) (* 3 4))","entries":[0,1,4,6,9],"strategy":"switch","plan":"baseline","wasmBytes":267,"checks":15}
+{"source":"(values (+ 1 2) (* 3 4))","entries":[0,1,4,6,9],"strategy":"switch","plan":"standard","wasmBytes":267,"checks":15}

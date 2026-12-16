@@ -1,0 +1,13 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-diagnostics.local.ts -> ttmp/2026/12/16/CTK-CL-021--common-lisp-compiler-diagnostics-and-phase-effects/gate/62-diagnostics.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/021-diagnostics for ctk-cl-021-diagnostics on tree 331187f2666ce8b2 (HEAD 9838d8e + changes): 1 demands, 1 items before listing
+  required    cl/diagnostic-schema-vm             x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/diagnostic-schema-vm)
+submitted r1: test ctk-cl/021-diagnostics: 1 items, expected about 2 min (configured times: no run of these suites measured yet)
+[1:00] r1: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/021-diagnostics (r1) on tree 331187f2666ce8b2 after 1:42: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/diagnostic-schema-vm: part of test's plan
+  (judged by the expectations it was submitted with, config fc7b53141282; this checkout is tree 0ba34f448d9a65a5)
+pass  cl/diagnostic-schema-vm @x64         laptop    ok 1

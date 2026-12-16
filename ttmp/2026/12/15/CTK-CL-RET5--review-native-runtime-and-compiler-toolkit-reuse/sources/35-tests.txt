@@ -1,0 +1,84 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-homes.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts, 71-home-tests.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/71-home-tests.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+r7979 cl/home-tests @x64 (job j7984 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j7984/log, its last 81 lines:
+    | #gate node_modules ready
+    | #gate cl/home-tests: bash -ec node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 packages/mid/test/slots.test.ts packages/mid/test/gcroots-precise.test.ts apps/common-lisp/test/native-homes.test.ts apps/common-lisp/test/native-frame.test.ts apps/common-lisp/test/native-sites.test.ts apps/common-lisp/test/native-machine.test.ts
+    | TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 packages/mid/test/slots.test.ts packages/mid/test/gcroots-precise.test.ts apps/common-lisp/test/native-homes.test.ts apps/common-lisp/test/native-frame.test.ts apps/common-lisp/test/native-sites.test.ts apps/common-lisp/test/native-machine.test.ts
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j7984/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T03:17:17.358Z
+    | #gate enforced: 480 of the tree's 8675 files (its declared inputs), traced
+    | ✔ layout separates suppliedness, opaque packet tails, lexical writes and raw metadata (13.618761ms)
+    | ✔ the native frame rejects a bad resume, direct exit, missing binding, invalid word or overfull packet (8.738133ms)
+    | ✔ sibling scopes can reuse homes across services while captures and debugger slots stay distinct (45.077483ms)
+    | ✔ mutating a captured cell through cleanup preserves the pending result and later observer (1993.606803ms)
+    | ✔ transformed bytecode can reuse one identity at a different depth after leaving a scope (15.668278ms)
+    | ✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (892.263557ms)
+    | ✔ two captured functions, recursive reentry and opaque packets retain identities through collection (1946.869402ms)
+    | ✔ the evaluated callable survives a change to its cell while the last argument runs (155.286106ms)
+    | ✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (1904.753937ms)
+    | ✔ old bytecode callers see relocated native closures and old function objects still run (169.112395ms)
+    | ✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (1359.46657ms)
+    | ✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (29.880965ms)
+    | ✔ a native type predicate that reorders a class cannot redirect an assignment to the old neighbor (1717.540363ms)
+    | ✔ the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart (1754.571805ms)
+    | ✔ site replacement cannot omit storage, change the exit graph or reinterpret a guard (33.204064ms)
+    | ✔ precise: roots kept across collections in a loop, missed without the pass (41.62149ms)
+    | ✔ precise: the SSA repair at a merge of a path with the call and one without (4.743269ms)
+    | ✔ precise: three pairwise conflicts require three stable homes even though each call keeps two roots (7.268943ms)
+    | ✔ precise: a value live across two calls, roots through a block parameter and a select (4.432451ms)
+    | ✔ precise: an inlined callee keeps its own reservation, saves and reloads (10.574301ms)
+    | ✔ precise: recursion holds a word per frame, and an overflow calls the overflow function and traps (7.544991ms)
+    | ✔ precise: a call stores only the roots it keeps; the entry zeroes the words, so no frame sees an earlier one's (3.793726ms)
+    | ✔ precise: a root kept across calls in a row is stored once; a word that holds the value on every path is not stored again (4.175823ms)
+    | ✔ precise: under TK_CHECKS, an address derived from a root and live across a collecting call is an error (1.215372ms)
+    | ✔ precise: calls that cannot reach the collector keep nothing; the mode needs a root stack (1.086283ms)
+    | ✔ a caller keeps roots when a callee tail-calls a collector directly (1.46545ms)
+    | ✔ a caller keeps roots when a callee tail-calls a collector indirectly (0.743245ms)
+    | ✔ trace precise roots, packed fields and an empty range without touching padding (1.749059ms)
+    | ✔ one stable slot per identity, including a later collision and a reusable hole (1.030333ms)
+    | ✔ first free slot on every undirected conflict graph of five ordered identities (35.38631ms)
+    | ℹ tests 30
+    | ℹ suites 0
+    | ℹ pass 30
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 16472.560072
+    | ✔ layout separates suppliedness, opaque packet tails, lexical writes and raw metadata (13.043405ms)
+    | ✔ the native frame rejects a bad resume, direct exit, missing binding, invalid word or overfull packet (8.101437ms)
+    | ✔ sibling scopes can reuse homes across services while captures and debugger slots stay distinct (39.438194ms)
+    | ✔ mutating a captured cell through cleanup preserves the pending result and later observer (1625.313265ms)
+    | ✔ transformed bytecode can reuse one identity at a different depth after leaving a scope (41.485981ms)
+    | ✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (1049.77368ms)
+    | ✔ two captured functions, recursive reentry and opaque packets retain identities through collection (2240.571173ms)
+    | ✔ the evaluated callable survives a change to its cell while the last argument runs (147.886253ms)
+    | ✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (1446.262754ms)
+    | ✔ old bytecode callers see relocated native closures and old function objects still run (211.312576ms)
+    | ✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (1748.130396ms)
+    | ✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (40.668688ms)
+    | ✔ a native type predicate that reorders a class cannot redirect an assignment to the old neighbor (2253.478325ms)
+    | ✔ the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart (1967.297346ms)
+    | ✔ site replacement cannot omit storage, change the exit graph or reinterpret a guard (24.357644ms)
+    | ✔ precise: roots kept across collections in a loop, missed without the pass (44.980139ms)
+    | ✔ precise: the SSA repair at a merge of a path with the call and one without (5.459766ms)
+    | ✔ precise: three pairwise conflicts require three stable homes even though each call keeps two roots (8.957571ms)
+    | ✔ precise: a value live across two calls, roots through a block parameter and a select (7.601621ms)
+    | ✔ precise: an inlined callee keeps its own reservation, saves and reloads (15.172922ms)
+    | ✔ precise: recursion holds a word per frame, and an overflow calls the overflow function and traps (11.694615ms)
+    | ✔ precise: a call stores only the roots it keeps; the entry zeroes the words, so no frame sees an earlier one's (6.071201ms)
+    | ✔ precise: a root kept across calls in a row is stored once; a word that holds the value on every path is not stored again (11.728663ms)
+    | ✔ precise: under TK_CHECKS, an address derived from a root and live across a collecting call is an error (3.934664ms)
+    | ✔ precise: calls that cannot reach the collector keep nothing; the mode needs a root stack (1.932467ms)
+    | ✔ a caller keeps roots when a callee tail-calls a collector directly (1.59534ms)
+    | ✔ a caller keeps roots when a callee tail-calls a collector indirectly (0.955264ms)
+    | ✔ trace precise roots, packed fields and an empty range without touching padding (2.536904ms)
+    | ✔ one stable slot per identity, including a later collision and a reusable hole (0.928994ms)
+    | ✔ first free slot on every undirected conflict graph of five ordered identities (11.374366ms)
+    | ℹ tests 30
+    | ℹ suites 0
+    | ℹ pass 30
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 16893.075127

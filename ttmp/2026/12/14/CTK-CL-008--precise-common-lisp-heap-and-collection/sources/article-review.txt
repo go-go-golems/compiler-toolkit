@@ -1,0 +1,9 @@
+Second reading of the first 2,756-word article draft
+
+A reader can follow the seven-word example but needs an explicit definition of
+"strong" before the first reachability claim. Mention all routes to a pair,
+not just direct variable references. Define the collector's purpose before the
+summary. Name the toolkit imports in the example and typeset exponents as
+math. Connect the representative pair to handle-table lookups and contrast the
+host root publication requirement with target-runtime addresses before ending
+on generated frame integration. Keep the schedule derivation and exact limits.

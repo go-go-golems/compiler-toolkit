@@ -1,0 +1,12 @@
+#gate node_modules ready
+#gate cl/install-capture: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/83-compatibility.mjs /home/manuel/.cache/ctk-gate/gated/local-jobs/b9240c-j2/work 3
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b9240c-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T06:34:41.804Z
+#gate enforced: 577 of the tree's 9332 files (its declared inputs), traced
+built node e450d5f61ccb23732cf8a31cead296f3ce850903e40d9d5f187de5a029cb0bf7 338 files lock dbd05e79bad2aa9af9691e80009e50ca784b35f006b2db67be0ecefabba19bfc library 21a89e01e0e64c87a933f11182aa4d5416e300a33c561811fa75610d446be572
+v24.18.0 x64 core 2 image 3 source 5a06f453574abe4920ddb0cc8e363740bda79edb717ca58b64c77b210a4be4dc
+rebuilt from source, advanced to 15, native entries 8
+pair 3 2939/84c02eb6ee2bd61db0ecaf363eda6814c5faf9e83f6bee8492176bd21fd52bfa 318896/f60258cfabc707d872dd2c91611523bf23edc6056b98107e4229dac2b3a8b561
+accepted compiled file 17, native entries 8
+fresh STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+resumed STEP, histories, condition, method ["T","(T T T T T T T T T T)","T","T"]
+accepted matching image 22 and 23, initialized once

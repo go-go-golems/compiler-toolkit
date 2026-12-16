@@ -1,0 +1,87 @@
+#gate node_modules ready
+#gate cl/native-application: bash -ec node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/common-lisp/test/native-*.test.ts apps/common-lisp/test/numeric.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test --test-concurrency=1 apps/common-lisp/test/native-*.test.ts apps/common-lisp/test/numeric.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b6a15f-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T02:23:17.929Z
+#gate enforced: 477 of the tree's 8641 files (its declared inputs), traced
+✔ native operation boundaries preserve resolved function identity and storage (45.444003ms)
+✔ native flow distinguishes default and supplied packets and both guarded continuations (32.345195ms)
+✔ a lexical value used only by cleanup survives the transfer and the caller packet prefix (9.214508ms)
+✔ mixed binding groups retain shadowed lexical slots and exclude dynamic variables (12.213511ms)
+✔ direct overwrite kills demand while a store through a capture uses the existing cell (6.258631ms)
+✔ LABELS reserves before closure capture, binds in place and restores the previous slots (9.107296ms)
+✔ GO retains the tagbody key and carries a prior use into the loop, RETURN-FROM pops both keys (8.215075ms)
+✔ a callback can transfer to the caller’s block or tagbody through a captured key (6.231227ms)
+✔ nested cleanup resumes the outer transfer and replacement cannot re-enter either cleanup (7.623514ms)
+✔ discard targets deliver no packet and IFBOUND can resume on either ordinary edge (3.316884ms)
+✔ map validation detects lost captured roots, missing cleanup edges and impossible resumes (14.085275ms)
+✔ a stale read after scope exit and a bad unreachable immediate fail at their respective boundaries (8.176359ms)
+✔ layout separates suppliedness, opaque packet tails, lexical writes and raw metadata (10.216264ms)
+✔ the native frame rejects a bad resume, direct exit, missing binding, invalid word or overfull packet (4.258042ms)
+✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (574.822591ms)
+✔ two captured functions, recursive reentry and opaque packets retain identities through collection (1377.073674ms)
+✔ the evaluated callable survives a change to its cell while the last argument runs (123.300839ms)
+✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (1449.90423ms)
+✔ old bytecode callers see relocated native closures and old function objects still run (120.730974ms)
+✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (1319.079275ms)
+✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (19.447721ms)
+✔ inline selection requires the standard symbol and a supported primitive arity (7.053272ms)
+✔ guarded calls and exact overflow in baseline (115.831412ms)
+✔ guarded calls and exact overflow in standard (107.904011ms)
+✔ site replacement cannot omit storage, change the exit graph or reinterpret a guard (36.025233ms)
+✔ WebAssembly specialization agrees with bytecode across guards, effects, and replacement (1508.609625ms)
+✔ native specialization agrees with bytecode across guards, effects, and replacement (2781.634248ms)
+✔ an old and a new module both guard a redefined dependency on every entry (92.08897ms)
+✔ pool collection and explicit session closure release exactly the resources they own (46.333346ms)
+✔ graph construction and description are passive, site selection is cached and the plan belongs to the graph (44.574779ms)
+✔ a failed native operation is never replayed and runs the established cleanup once (43.64676ms)
+✔ a native zero-value result survives a bytecode caller and projects to NIL in one context (46.843183ms)
+✔ switching backends affects future definitions, including callers of old code (55.935968ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16048.171784
+✔ native operation boundaries preserve resolved function identity and storage (19.627752ms)
+✔ native flow distinguishes default and supplied packets and both guarded continuations (21.687126ms)
+✔ a lexical value used only by cleanup survives the transfer and the caller packet prefix (7.464713ms)
+✔ mixed binding groups retain shadowed lexical slots and exclude dynamic variables (6.048007ms)
+✔ direct overwrite kills demand while a store through a capture uses the existing cell (7.565427ms)
+✔ LABELS reserves before closure capture, binds in place and restores the previous slots (7.034703ms)
+✔ GO retains the tagbody key and carries a prior use into the loop, RETURN-FROM pops both keys (4.346146ms)
+✔ a callback can transfer to the caller’s block or tagbody through a captured key (4.918457ms)
+✔ nested cleanup resumes the outer transfer and replacement cannot re-enter either cleanup (2.66297ms)
+✔ discard targets deliver no packet and IFBOUND can resume on either ordinary edge (4.956556ms)
+✔ map validation detects lost captured roots, missing cleanup edges and impossible resumes (14.103087ms)
+✔ a stale read after scope exit and a bad unreachable immediate fail at their respective boundaries (3.929743ms)
+✔ layout separates suppliedness, opaque packet tails, lexical writes and raw metadata (11.347552ms)
+✔ the native frame rejects a bad resume, direct exit, missing binding, invalid word or overfull packet (5.636198ms)
+✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (732.424717ms)
+✔ two captured functions, recursive reentry and opaque packets retain identities through collection (1596.610629ms)
+✔ the evaluated callable survives a change to its cell while the last argument runs (124.867037ms)
+✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (1320.400474ms)
+✔ old bytecode callers see relocated native closures and old function objects still run (161.479993ms)
+✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (1743.883031ms)
+✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (30.262618ms)
+✔ inline selection requires the standard symbol and a supported primitive arity (6.847014ms)
+✔ guarded calls and exact overflow in baseline (232.772977ms)
+✔ guarded calls and exact overflow in standard (305.390681ms)
+✔ site replacement cannot omit storage, change the exit graph or reinterpret a guard (35.044355ms)
+✔ WebAssembly specialization agrees with bytecode across guards, effects, and replacement (1703.551146ms)
+✔ native specialization agrees with bytecode across guards, effects, and replacement (2300.00188ms)
+✔ an old and a new module both guard a redefined dependency on every entry (101.900178ms)
+✔ pool collection and explicit session closure release exactly the resources they own (64.895931ms)
+✔ graph construction and description are passive, site selection is cached and the plan belongs to the graph (52.96968ms)
+✔ a failed native operation is never replayed and runs the established cleanup once (44.4976ms)
+✔ a native zero-value result survives a bytecode caller and projects to NIL in one context (21.952955ms)
+✔ switching backends affects future definitions, including callers of old code (74.097877ms)
+ℹ tests 33
+ℹ suites 0
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16201.870016

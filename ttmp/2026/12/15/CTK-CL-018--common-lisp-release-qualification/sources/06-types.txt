@@ -1,0 +1,11 @@
+TREE 751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9 906
+REGISTERED 21830 SHARED 21829 BY-CHARACTER 82 EXTRA [ 'DISASSEMBLE.ERROR.3' ]
+DIGEST-RAW ad522199c293f9ad5cc8e88e34aac6b01bda7ab920ce7b4d64e8161a504db8eb DIGEST-COMMON 1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3
+PROFILE vm x64 v24.18.0 hash-tables,packages,structures,types-and-classes,strings,characters 3446
+CHAPTER {"chapter":"hash-tables","number":158,"passed":158,"entered":0,"instructions":716178,"calls":92988,"invocations":0,"objects":895316,"words":3324006,"allocations":29588}
+CHAPTER {"chapter":"packages","number":500,"passed":500,"entered":0,"instructions":32801345,"calls":4732135,"invocations":0,"objects":895329,"words":3324032,"allocations":1507955}
+CHAPTER {"chapter":"structures","number":1394,"passed":1394,"entered":0,"instructions":1997805,"calls":407983,"invocations":0,"objects":895330,"words":3324035,"allocations":175647}
+CHAPTER {"chapter":"types-and-classes","number":626,"passed":626,"entered":0,"instructions":36085162,"calls":5184833,"invocations":0,"objects":896094,"words":3326661,"allocations":2061554}
+CHAPTER {"chapter":"strings","number":509,"passed":509,"entered":0,"instructions":156079469,"calls":20897929,"invocations":0,"objects":896093,"words":3326659,"allocations":5743384}
+CHAPTER {"chapter":"characters","number":259,"passed":259,"entered":0,"instructions":141129373,"calls":22305137,"invocations":0,"objects":896094,"words":3326662,"allocations":2421356}
+END 3446 3446 afdca0f988c76e7bebb684e08e936f1267f743d783e82da0f6af956da779d6d4

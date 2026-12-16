@@ -1,0 +1,112 @@
+CTK-CL-RET4 experiment A
+========================
+
+Decision
+--------
+
+Share the graph cases and observations. Keep CL stable handles and Scheme
+forwarding with their existing owners. The first payload word in a CL
+vector can be the only edge to a vertex. Scheme stores vector length there.
+A single unconditional scan range would be wrong for one of them.
+
+Inputs and verification
+-----------------------
+
+Compiler code at 84ba92f12a12c16b67eea4a04eead18f104a5d30.
+Fixture at 7fe25c2cd98f0a23cb79f9c69b6c290307461e03, tree 630743961bdb4c3f.
+Gate test r7501 passed 4/4 required items. The selected suites were
+cl/ret4-graphs and cl/ret4-heap-controls on uu (x64, Node v24.18.0) and
+bling (arm64, Node v26.8.1). The latter suite ran all 22 existing CL and
+Scheme heap tests in each toolkit check mode. The former ran the matrix
+and pressure test in both modes. This was a narrowed test request.
+
+10-hosts.txt contains the Gate summaries for both hosts. For each host
+the first GRAPHS and CYCLES groups have toolkit checks off, then on.
+"direct" and "checked" here name the two Scheme compiler stages. Both
+produce Wasm, executed by Node. CL uses the live World, checked Heap and
+the registered EQ primitive. Heap verification stays enabled for CL.
+
+10-graphs.csv.gz contains the checks-off rows from local x64 job
+81b6ea-j2 (Node v24.18.0) on tree 3be35e4f08627fc6. That tree differs
+from the tested commit only in the collector diary. Its two sets of
+summaries agree with both remote jobs. The archive contains 12,291 data
+rows, one per case and client path plus three pressure controls.
+
+SHA-256 of the retained inputs and results
+  10-graphs.mjs      d05ec884d6940a2422ad4ef8e27e1e122c9a237e684d76438e947929cacdb7a3
+  10-graphs.scm      742d88992f9dcb9b1bdabb55f9cf3b891e41217f73f696bdaa79a23e66aed982
+  10-cycles.scm      5ec2f38fccaba8835b738bf661c499758d4ce3dbdb421081778cae033f6178af
+  10-graphs.csv.gz   f7544408cbeda38be58598a66e6019dd33b01090fe60db79cacd3b28dbf9a9b0
+
+Graph measurements
+------------------
+
+Each path collected inside every one of 4,096 target intervals. Each
+reported 9,216 reached vertices, 10,752 repeated references with equal
+identities and 8,064 distinct pairs of reached indices. CL retained
+exactly the expected handles. Every case returned to its baseline after
+root release. CL moved 4,096 words during the measured intervals.
+
+Reached   Cases per path   CL live graph words   Scheme last copy in bytes
+      0              512                     0                         424
+      1              384                     4                         464
+      2              768                     8                         504
+      3            2,432                    12                         544
+
+CL registers only selected handles as roots. Scheme returns one selected-
+root vector, then calls an entry that polls while the caller is suspended.
+The Scheme baseline includes this vector and other retained runtime
+objects. The fixture measures the baseline and per-vertex increment in
+cases 0 and 1. No host-side pointer spans a Scheme collection.
+
+In those intervals CL reclaimed 12,288 words and each Scheme path
+reclaimed 122,880 bytes. The 3,072 unretained vertices each occupied
+four words in CL and five in Scheme. The additional word stores length.
+An independent mutation changed a destination in case 259 from vertex 2
+to vertex 0. It preserved all masks but reduced the distinct-pair count
+from three to two. See the collector diary for the failing observation.
+
+Pressure measurements
+---------------------
+
+4,096 self-cyclic pairs consume 98,304 bytes over time. A separate pair
+remains reachable. Each active heap holds 512 bytes. CL collected 204
+times and reclaimed 12,240 words (97,920 bytes) before final cleanup.
+The explicit cleanup retained just the original pair, then zero objects
+after root release. Both Scheme lowerings collected 1,025 times, reclaimed
+98,304 bytes and copied 328 bytes at their last collection. The active
+budget excludes the Scheme copy buffer and shadow stack. No wall-clock
+performance conclusion follows from these storage measurements.
+
+CSV fields
+----------
+
+id = roots + 8*row0 + 64*row1 + 512*row2 for the input adjacency rows.
+Bit j in row i selects edge i -> j stored at index j. Output row0 through
+row2 report observed edges for reached vertices and zero otherwise.
+roots and reached are masks. aliases counts repeated references confirmed
+by EQ or eq?. distinctPairs counts successful pairwise disjointness tests.
+before and after are collection counts bracketing the helper, or automatic
+collection during the pressure loop. movedWords, reclaimedWords and
+reclaimedBytes are deltas on that interval. copiedBytes is the last
+Scheme collection's total. liveWords is above the CL baseline after
+collection. On pressure rows this is after explicit cleanup. allocations
+counts CL allocations of the three vectors or discarded pairs. One word
+is eight bytes. Blank columns indicate unavailable or inapplicable data.
+
+Reproduction from the repository root
+-------------------------------------
+
+Run in tmux. For x64-only local execution append --here to the test.
+
+  ticket=ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols
+  npm run -s gate -- link "$ticket/gate/51-graphs.ts"
+  npm run -s gate -- test --base 84ba92f --no-supersede --suites cl/ret4-graphs,cl/ret4-heap-controls
+  npm run -s gate -- unlink
+
+The archive derives from the full local graph job log, one line per ROW.
+To extract a new observation set, set log to the path of the new Gate
+job log and rev to its source revision. In the actual archive rev is the
+fixture commit identified above. The first line receives the column name.
+
+  awk -v rev="$rev" '/^ROW /{sub(/^ROW /, ""); print (++n==1 ? "revision" : rev) "," $0}' "$log" | gzip -n

@@ -1,0 +1,29 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/asdf-edges: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/22-edges.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/bb02ee-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:17:20.133Z
+#gate enforced: 491 of the tree's 8831 files (its declared inputs), traced
+cold compiled package,base,amount,macro,unused,consumer,independent,setup packet 41 7 1 17 NIL
+repeat compiled  packet 41 7 2 17 T
+disjoint-edit compiled independent packet 41 20 3 17 T
+unused-dependency-edit compiled unused,consumer packet 41 20 4 17 NIL
+indirect-edit compiled amount,macro,consumer packet 42 20 5 17 NIL
+direct-provider candidate 6684acaf4aec410b5fed4c9d1ed70f9ef7eab2df25ae98913860a3f9adb75b50 reused 41 expected 42
+fresh-world compiled setup packet 42 20 1 17 NIL
+feature-edit compiled package,base,amount,macro,unused,consumer,independent,setup packet 52 20 2 17 NIL
+export-edit compiled package,base,amount,macro,unused,consumer,independent,setup packet 52 20 3 17 NIL
+untracked [ 'undeclared reads /edges/data', 'undeclared reads /edges/data' ]
+constant-edit compiled base,amount,macro,consumer,setup packet 54 20 1 17 NIL
+clean compiled package,base,amount,macro,unused,consumer,independent,setup packet 54 20 1 17 NIL
+cold compiled package,base,amount,macro,unused,consumer,independent,setup packet 41 7 1 17 NIL
+repeat compiled  packet 41 7 2 17 T
+disjoint-edit compiled independent packet 41 20 3 17 T
+unused-dependency-edit compiled unused,consumer packet 41 20 4 17 NIL
+indirect-edit compiled amount,macro,consumer packet 42 20 5 17 NIL
+direct-provider candidate 6684acaf4aec410b5fed4c9d1ed70f9ef7eab2df25ae98913860a3f9adb75b50 reused 41 expected 42
+fresh-world compiled setup packet 42 20 1 17 NIL
+feature-edit compiled package,base,amount,macro,unused,consumer,independent,setup packet 52 20 2 17 NIL
+export-edit compiled package,base,amount,macro,unused,consumer,independent,setup packet 52 20 3 17 NIL
+untracked [ 'undeclared reads /edges/data', 'undeclared reads /edges/data' ]
+constant-edit compiled base,amount,macro,consumer,setup packet 54 20 1 17 NIL
+clean compiled package,base,amount,macro,unused,consumer,independent,setup packet 54 20 1 17 NIL

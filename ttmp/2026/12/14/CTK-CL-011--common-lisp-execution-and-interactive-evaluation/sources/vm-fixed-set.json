@@ -1,0 +1,37 @@
+{
+  "selected": 800,
+  "matched": 766,
+  "outcomes": {
+    "match": 766,
+    "missing function": 10,
+    "compiler": 24
+  },
+  "groups": {
+    "verified-with-helper": {
+      "match": 27
+    },
+    "additional": {
+      "match": 324,
+      "missing function": 10,
+      "compiler": 23
+    },
+    "verified": {
+      "match": 408
+    },
+    "additional-with-helper": {
+      "match": 7,
+      "compiler": 1
+    }
+  },
+  "reasons": {
+    "MAPCAR": 4,
+    "ASSERT": 1,
+    "expected a symbol": 6,
+    "unsupported declaration": 12,
+    "SYMBOL-FUNCTION": 1,
+    "unsupported place": 6,
+    "COPY-TREE": 2,
+    "THE": 2
+  },
+  "disagreements": []
+}

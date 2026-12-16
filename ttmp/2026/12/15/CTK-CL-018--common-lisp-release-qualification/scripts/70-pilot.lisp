@@ -1,0 +1,18 @@
+(format t "~&IMPLEMENTATION ~a ~a ~a~%" (lisp-implementation-type)
+        (lisp-implementation-version) (machine-type))
+(load "gclload1.lsp")
+(in-package :cl-test)
+(load "gclload2.lsp")
+(format t "~&REGISTERED ~d~%" (length (cdr rt::*entries*)))
+(mapc #'rt:rem-test '(load-pathname.1 load-truename.1))
+(setf *default-pathname-defaults* (truename #P"sandbox/"))
+(format t "~&PENDING ~d~%" (length (rt:pending-tests)))
+(format t "~&FLAGS catch ~s compile ~s expand ~s expected ~s batch-hook ~s~%"
+        rt::*catch-errors* rt::*compile-tests* rt::*expanded-eval*
+        rt::*expected-failures* (not (null sb-ext:*invoke-debugger-hook*)))
+(let ((sb-ext:*invoke-debugger-hook* nil))
+  (dolist (name '(symbol-&allow-other-keys invoke-debugger.1 invoke-debugger.error.3 loop.1.40))
+    (let* ((report (make-string-output-stream))
+           (result (rt::do-entry (rt::get-entry name) report)))
+      (format t "~&PILOT ~s ~s ~s~%" name result (get-output-stream-string report))
+      (unless (eq name 'loop.1.40) (assert (eq result name))))))

@@ -1,0 +1,55 @@
+#gate node_modules ready
+#gate cl/system-asdf: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/00-probe.mjs --sbcl
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/21b7f7-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:26:53.123Z
+#gate enforced: 491 of the tree's 8758 files (its declared inputs), traced
+Implementation 2.2.9.debian ASDF 3.3.1
+; compiling file "/tmp/cl17-sample-2nJrTM/package.lisp" (written 15 DEC 2026 10:26:53 PM):
+
+; wrote /tmp/cl17-sample-2nJrTM/cache/package-tmpGHU3ALSV.fasl
+; compilation finished in 0:00:00.009
+; compiling file "/tmp/cl17-sample-2nJrTM/ops.lisp" (written 15 DEC 2026 10:26:53 PM):
+
+; wrote /tmp/cl17-sample-2nJrTM/cache/ops-tmpAAURSO1.fasl
+; compilation finished in 0:00:00.003
+; compiling file "/tmp/cl17-sample-2nJrTM/reader.lisp" (written 15 DEC 2026 10:26:53 PM):
+
+; wrote /tmp/cl17-sample-2nJrTM/cache/reader-tmp5GEXGEG5.fasl
+; compilation finished in 0:00:00.002
+SAMPLE 41 42
+
+Implementation 2.2.9.debian ASDF 3.3.1
+; compiling file "/tmp/cl17-sample-ZwG9ly/package.lisp" (written 15 DEC 2026 10:26:53 PM):
+
+; wrote /tmp/cl17-sample-ZwG9ly/cache/package-tmpGHU3ALSV.fasl
+; compilation finished in 0:00:00.007
+; compiling file "/tmp/cl17-sample-ZwG9ly/ops.lisp" (written 15 DEC 2026 10:26:53 PM):
+
+; wrote /tmp/cl17-sample-ZwG9ly/cache/ops-tmpAAURSO1.fasl
+; compilation finished in 0:00:00.003
+; compiling file "/tmp/cl17-sample-ZwG9ly/reader.lisp" (written 15 DEC 2026 10:26:53 PM):
+
+; wrote /tmp/cl17-sample-ZwG9ly/cache/reader-tmp5GEXGEG5.fasl
+; compilation finished in 0:00:00.001
+SAMPLE 42 44
+
+#gate node_modules ready
+#gate cl/system-before: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/00-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/21b7f7-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:26:53.118Z
+#gate enforced: 491 of the tree's 8758 files (its declared inputs), traced
+package.lisp { file: 'package.lisp', units: 1, literals: 11, initializers: 0 }
+ops.lisp { file: 'ops.lisp', units: 2, literals: 18, initializers: 0 }
+reader.lisp { file: 'reader.lisp', units: 3, literals: 15, initializers: 1 }
+vm [ '41', '42' ] 0
+native [ '41', '42' ] 15
+vm [ '41', '42' ] 0
+package.lisp { file: 'package.lisp', units: 1, literals: 11, initializers: 0 }
+ops.lisp { file: 'ops.lisp', units: 2, literals: 18, initializers: 0 }
+reader.lisp { file: 'reader.lisp', units: 3, literals: 15, initializers: 1 }
+vm [ '42', '44' ] 0
+native [ '42', '44' ] 15
+package.lisp { file: 'package.lisp', units: 1, literals: 11, initializers: 0 }
+ops.lisp { file: 'ops.lisp', units: 2, literals: 18, initializers: 0 }
+reader.lisp { file: 'reader.lisp', units: 3, literals: 15, initializers: 1 }
+vm [ '41', '42' ] 0
+capabilities [ 'NIL', 'NIL', 'NIL', 'NIL' ]
+ASD direct Error: <string>:15: unknown package ASDF

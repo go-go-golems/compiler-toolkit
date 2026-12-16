@@ -1,0 +1,3 @@
+.gate.d/55-ansi-io.local.ts -> ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/gate/55-ansi-io.ts
+gate: 55-ansi-io.local.ts: suite cl/ansi-io: no fetch ctk-ansi-registry (g.fetch)
+removed .gate.d/55-ansi-io.local.ts

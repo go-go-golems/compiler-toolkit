@@ -149,3 +149,65 @@ Compare `30-format.mjs` and `30-fields.mjs` with the JSON rows prefixed CHARACTE
 ```sh
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r10553 cl/format@x64 --tail 500 > ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10553-format.txt && grep -E 'CHARACTER-CASE|FIELDS |# (pass|fail) |ℹ (pass|fail)' ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/r10553-format.txt | head && docmgr task check --ticket CTK-CL-PERF-01 --id 3004 && docmgr changelog update --ticket CTK-CL-PERF-01 --entry "Reconciled the mixed character case comparison and ran the independent field checks through Gate r10553."
 ```
+
+## Step 3: Freeze an independent application path
+
+The character comparison landed at `9cfc6be`. I added an independent installed-application study using CL-PPCRE, Alexandria and ASDF. The new worker exercises the exact event report the project already uses. The input is a service trace with one rejected line and a macro provider that can change without a timestamp change.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Explain a slow request by matching phase, code path, host and object ownership to the same input.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Wrote `scripts/03-events.mjs`, `scripts/03-events.py`, `scripts/03-timing.sh` and `gate/75-events.ts`. Followed the existing worker protocol for clocks, data fetch and artifact identity.
+- Submitted r10606 against both native hosts with a separate SBCL control. Each process verifies the image, capture offsets, statistics before and after the edit, compile action sequence and complete close.
+
+### Why
+
+The clean scalar trial demonstrates arithmetic under a particular call boundary. The application adds real parsing, hashing, filesystem access and dependency revalidation. Pair a policy with the VM on identical saved bytes.
+
+### What worked
+
+[r10606](../sources/clperf01-probe.log) passed the three selected jobs including both architectures and the forced SBCL rebuild. The restored app took the intended native path for both versions, then released all links.
+
+### What didn't work
+
+No failed run in this step. The initial arithmetic repeat shows that the sign of the helper-only comparison is variable. Preserve both samples.
+
+### What I learned
+
+The clean r10551 worker on CPU 11 measured positive helper savings in five orders and negative in one. That differs from all six negative in r10529 on CPU 15. The robust observation is high call traffic, not a universal VM win.
+
+### What was tricky to build
+
+ASDF installs a new reader feature after loading CL-PPCRE. Settle that change before saving the application. Each worker edits a private copy of the cache and inputs so an earlier order cannot influence the next.
+
+### What warrants a second pair of eyes
+
+Check the service boundary at FIRST-REPORT. It includes Node startup, file access, installation, application call, printing and observation. The narrow phase counter sums do not include the entire parent interval.
+
+### What should be done in the future
+
+Collect the two-position rotation and index the three distinct studies. Report the peak and per-request quantities separately.
+
+### Code review instructions
+
+Read the events worker with the application directory, especially the independent offset computation and compiled file list. Review the source and pin digests in each raw record.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts && npm run -s gate -- plan test --base 9b64a50 --also cl/perf-events,cl/asdf-events-reference --suites cl/perf-events,cl/asdf-events-reference && tmux new-session -d -s 'clperf01-probe' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede --also cl/perf-events,cl/asdf-events-reference --suites cl/perf-events,cl/asdf-events-reference ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-probe.log 2>&1'
+python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-scalar.jsonl > ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-scalar.tsv && python3 ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/01-payback.py ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-scalar.jsonl > ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-payback.tsv
+```

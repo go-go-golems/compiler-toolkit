@@ -1,6 +1,6 @@
 import { Documented, tk } from '@go-go-golems/compiler-toolkit';
 import { mid, type MidPlan, type MidProgram } from '@go-go-golems/ctk-mid';
-import type { Backend, Executable, FormGraph, FormStages, Original, RegionEvent } from './backend.ts';
+import type { Backend, Executable, FormGraph, FormStages, Linkage, RegionEvent } from './backend.ts';
 import { kernel } from './kernel.ts';
 import type { Specialize } from './native-abi.ts';
 import { nativeFlow } from './native-flow.ts';
@@ -56,7 +56,7 @@ export class Native extends Documented<{ plan: string }> implements Backend {
     return g;
   }
 
-  compile<N extends FormStages>(graph: FormGraph<N>, world: World, original: Original): Executable {
+  compile<N extends FormStages>(graph: FormGraph<N>, world: World, linkage: Linkage): Executable {
     const observe = this.observer;
     const g = this.extend(graph, world);
     const program = g.get('mid');
@@ -66,12 +66,12 @@ export class Native extends Documented<{ plan: string }> implements Backend {
     const data = new BigInt64Array(words.reduce((a, b) => Math.max(a, b)));
     const target = this.link(program, words);
     return {
-      bytes: target.bytes, observe,
+      bytes: target.bytes, observe, substitutable: !observe,
       resume(id, frame) {
         const fn = functions[id];
         const entry = transferAt(entries[id], frame);
         if ('immediate' in entry) return entry.immediate;
-        const wordsIn = pack(world, original, fn.layout, entry.inputs, frame, data);
+        const wordsIn = pack(world, linkage, fn.layout, entry.inputs, frame, data);
         target.invoke(id, data);
         return publish(world, fn, frame, data, wordsIn);
       },

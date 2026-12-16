@@ -1156,8 +1156,17 @@ try {
   `invoke(index, frame)` and `close()`. It may borrow only the indicated prefix of the
   signed 64-bit array during that call. The [test linker](test/native-web.ts) runs
   the same Mid on WebAssembly for independent comparisons.
-- A trusted [Backend](src/world/backend.ts) returns an executable for the unit or
-  leaves it on the VM. `resume(id, activation)` publishes the changed slots and
+- A trusted [Backend](src/world/backend.ts) implements `compile(graph, world, linkage)`.
+  The third argument is a `Linkage` replacing the earlier primitive-only callback.
+  `linkage.resolve(name)` borrows the currently installed Lisp definition (closure
+  identity, lambda index and verified Core) for analysis. It performs no activation.
+  `linkage.matches(name, current)` checks the original primitive and tracing state.
+  Supply an expected closure as the third argument to check that target instead.
+  A pending entry plan, tracing or an executable with observable effects rules out
+  substitution. A backend can set `substitutable: true` only if replacing a call
+  by its proved result preserves all effects. A native request observer prevents
+  this. Image restoration registers all pools before any eager linker runs.
+  The backend returns an executable for the unit or leaves it on the VM. `resume(id, activation)` publishes the changed slots and
   packet prefix, then reports the operation to perform. `observe` runs after publication
   and before that service. Exceptions use the current cleanup stack.
 - `session.describe().instructions` counts VM instructions. `native` counts entries,

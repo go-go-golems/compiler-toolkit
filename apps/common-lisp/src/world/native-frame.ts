@@ -1,5 +1,5 @@
 import { assignSlots } from '@go-go-golems/ctk-mid';
-import type { Activation, Original, Request } from './backend.ts';
+import type { Activation, Linkage, Request } from './backend.ts';
 import type { Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import type { Kernel } from './kernel.ts';
@@ -51,7 +51,7 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   return { words, args, locals, functions, packets };
 }
 
-export function pack(world: World, original: Original, layout: FrameLayout, inputs: Inputs,
+export function pack(world: World, linkage: Linkage, layout: FrameLayout, inputs: Inputs,
     frame: Activation, data: BigInt64Array) {
   const { pc, args, slots, stack } = frame;
   data[header.pc] = BigInt(pc);
@@ -75,7 +75,7 @@ export function pack(world: World, original: Original, layout: FrameLayout, inpu
     const cell = world.symbol(name).function;
     const current = cell.bound ? cell.get() : 0n;
     data[offset] = current;
-    data[offset + 1] = original(name, current) ? 1n : 0n;
+    data[offset + 1] = linkage.matches(name, current) ? 1n : 0n;
     if (current !== 0n) words++;
   }
   for (const { offset } of layout.packets) data[offset] = -1n;

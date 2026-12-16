@@ -18,15 +18,23 @@ export interface RegionEvent extends Request, Span {
  * A resume publishes values and requests one machine operation. */
 export interface Executable {
   readonly bytes: number;
+  /** A proved call may bypass this executable without losing observable effects. */
+  readonly substitutable?: boolean;
   readonly observe?: (event: RegionEvent) => void;
   resume(id: number, frame: Activation): Request;
   close(): void;
 }
 
-export type Original = (name: Word, current: Word) => boolean;
+/** Machine-owned facts for one synchronous installation. A backend may
+ * borrow the current definition to derive a proof, never to root its pool. */
+export interface Linkage {
+  resolve(name: Word): { target: Word; id: number; core: CoreProgram } | undefined;
+  /** Test a known Lisp closure, or the installed primitive when omitted. */
+  matches(name: Word, current: Word, expected?: Word): boolean;
+}
 
 export interface Backend {
-  compile<N extends FormStages>(graph: FormGraph<N>, world: World, original: Original): Executable | undefined;
+  compile<N extends FormStages>(graph: FormGraph<N>, world: World, linkage: Linkage): Executable | undefined;
 }
 
 /** One offer to compile a program. Index zero runs its initializer. */

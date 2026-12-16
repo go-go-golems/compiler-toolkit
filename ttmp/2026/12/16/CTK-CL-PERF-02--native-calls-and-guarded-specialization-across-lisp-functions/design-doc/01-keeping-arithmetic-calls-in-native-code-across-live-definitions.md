@@ -147,3 +147,26 @@ At the RET8 review write down which facts are language-specific, which checks be
 
 - Recursive and capturing callees need the explicit continuation and root protocol of PERF-04.
 - Cross-process proof reuse requires PERF-06 to rebind all world-local identities.
+
+## Implementation revision after examining the control branch
+
+The starting revision is `9b64a50`. Two application commits on the parked branch, `c453b95` and `7f79572`, provide a testable prototype. A comparison of `ee47129` with our starting point shows changes confined to generic dispatch and its tests under `apps/common-lisp`. Port only the application edits. The old harness and old test receipts remain historical evidence. Check their predictions on this branch.
+
+### Facts we can use now
+
+The machine already indexes units by a traced vector. Resolve the function cell to a closure, then follow its literal pool and lambda index to the checked Core. Expose `Linkage.resolve(name)` and `Linkage.matches(name, current, expected?)`. Keeping the lookup on the machine avoids an extra registry and a second invalidation protocol. A guard with no expected closure means the original installed primitive. Never reinterpret an overwritten primitive as a new helper at that site. Guard a named helper by its exact current closure and decline if the name is traced through an alias, the activation policy has an outstanding offer or the executable cannot be bypassed. Treat executable observation as a runtime effect. Selectors may replace a name while compilation is running, so privately memoize the first proof per name within one graph and compare live words again at invocation.
+
+An image already contains its checked literal pools, closures and bindings. Register them all before the first eager compilation. Source and file loads install one pool at a time and preserve top-level effects. An unresolved forward call in an eager load remains ordinary until a fresh installation. A deferred call may still be recognized when its selector accepts.
+
+| Program path | Expected first positive call | Expected repeated call |
+|---|---|---|
+| Eager, visible helper or restored image | Successful private loop | Successful private loop |
+| Eager, forward source or file | Ordinary call | Ordinary call |
+| Deferred, helper offer still pending | Miss, invoke and activate helper | Successful private loop after acceptance |
+| Traced or observed helper | Ordinary call with events | Recheck observability |
+
+Test these paths with the affine norm example above and a zero-iteration call that does not consume a pending offer. Also check a changed multiply binding hidden in a helper, integer interval edges, transfer of multiple values, old closure reclamation and an edit from the specialization policy itself. Reconstruct the loop from verified bytecode before emitting it. Derive the final result-packet capacity from the proof because a local exit can move a wide packet to a shallower position.
+
+### Experiment design
+
+Keep the original `r10529` receipts readable with the original validator. Record matched cases on uu using the same source, builders, order controls and program worker. Compare the ordinary helper path with the substituted one, leaving other loop optimizations enabled, then check a shared callee alternative. A private typed leaf may be compared via existing Mid calls in a standalone compiler experiment without changing the trusted fixed-window loader. Inspect final target emission to establish whether calls survived and what sharing saved. Only add a new Run contract after the evidence demonstrates a real need. Verify both ordinary and exceptional execution paths on uu and bling through Gate.

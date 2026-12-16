@@ -100,7 +100,7 @@ test('entry projection publishes final parameters and discards every write on la
   t.after(() => input.close());
   const g = bytecodeCompiler(w, input.read()!);
   const fn = g.get('bytecode').functions[1], [n, seed] = fn.required;
-  const target = native(nativeWindow).compile(g, w, () => true);
+  const target = native(nativeWindow).compile(g, w, { resolve: () => undefined, matches: () => true });
   t.after(() => target.close());
   for (const value of [maximum-3n, maximum-2n, 2n]) {
     const args = new Map([[n, 6n], [seed, 2n*value]]);

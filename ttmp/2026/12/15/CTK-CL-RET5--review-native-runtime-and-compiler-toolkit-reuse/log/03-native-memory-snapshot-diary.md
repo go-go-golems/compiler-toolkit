@@ -269,3 +269,59 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7965 cl/review-snapshot --tail 18 > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/23-representation.txt
 npm run -s gate -- unlink 68-snapshot.local.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/69-snapshot-timing.ts && PATH="/tmp/ctk-cl-ret5-transport/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret5-transport/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources tools/bench/uu.sh 23-ret5-snapshot; npm run -s gate -- unlink 69-snapshot-timing.local.ts
 ```
+
+## Step 5 — Separate the cost of transferring a value from producing it
+
+The reserved run measured a large difference between copying the whole instance and copying a compact result. The two compact choices traded places when I included guest execution. I kept the checked transfer primitive and documented both the positive result and the inconclusive comparison.
+
+### Prompt Context
+
+See Step 1. Commit `f4a3b5d` recorded two-architecture qualification. The integrated RET5 checkpoint and publication belong to the ticket coordinator.
+
+### What I did
+
+- Followed `r7988` to its passing verdict. The [timing state](../sources/23-ret5-snapshot.state.txt) records a 34-second command on uu CPU 11. A single trailing space was removed from the utilization line. The 76 JSONL rows remain unedited.
+- Ran `scripts/23-summary.py` to validate the matched routes, result text, permutations and batches and calculate median, minimum, maximum and paired ratios.
+- Updated [the transfer review](../sources/24-transfer-review.md) with the measurements, alternatives, decision and limits. The request command unlinked the timing file.
+
+### Why
+
+A smaller payload can shift cost to the producing program. The read-only control holds the native result fixed. The end-to-end control invokes `main` again for each observed result. The latter includes all Scheme-side formatting and the host's scalar invocation.
+
+### What worked
+
+`r7988` passed on tree `1498db6ed0c7249c`. The measured CPU read 3,794 MHz before and after, and the highest sampled peer utilization in its group was 1.9%. The direct and checked routes took 1,319.8 and 1,303.3 microseconds per complete result using all memory. The measured span took 68.2 and 63.3 microseconds. The guest bytevector took 64.1 and 65.1 microseconds. See the [summary](../sources/23-summary.txt) for ranges and the [rows](../sources/23-ret5-snapshot.jsonl) for ordering.
+
+### What didn't work
+
+No failed test or timing command. The UTF-8 scheme did not win consistently once the cost of formatting was included. A diagnostic `ls .gate.d/*local* 2>/dev/null || true` printed `zsh:1: no matches found: .gate.d/*local*` because no worktree link remained. I used `find` for the final confirmation.
+
+### What I learned
+
+Read-only transfer and decoding took 29.2 and 27.2 microseconds for UTF-8 against 40.6 and 54.1 for the span. That advantage cannot be promoted to an end-to-end guarantee. The interpretable decision is to keep one checked copy operation and let the caller specify its result contract.
+
+### What was tricky to build
+
+The first native construction can include a host build and loader initialization. Each lowering and compile-link-open phase has just one observation. I reported these as individual records and excluded them from warm ratios.
+
+### What warrants a second pair of eyes
+
+The observed span is specific to this program. A decoder with a different tag or guest allocator can need other bytes. Do not encode a profiled pointer range into the shared host.
+
+### What should be done in the future
+
+The coordinator can merge these changes and run the integrated checkpoint. No change to the fixed-window Lisp ABI follows from this experiment.
+
+### Code review instructions
+
+Compare `sources/23-summary.txt` with the reproduced output. The four methods and their eligibility are described in `sources/24-transfer-review.md`.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r7988
+python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/23-summary.py > ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/23-summary.txt
+find .gate.d -name "*.local.ts" -print
+docmgr doctor --ticket CTK-CL-RET5 --stale-after 30
+git diff --check eb52f45..HEAD
+```

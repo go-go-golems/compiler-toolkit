@@ -1,0 +1,43 @@
+source arch node label 5955998+ x64 v24.18.0 23-ret5-snapshot
+direct answer (1/3 1/1180591620717411303424 5/2) distinct decoded bytes 224
+full snapshot bytes 131072 requests 2 wire bytes 262195
+prefix snapshot bytes 68208 requests 2 wire bytes 136465
+span snapshot bytes 2088 requests 1 wire bytes 4202
+utf8 snapshot bytes 38 requests 2 wire bytes 123
+list lower one observation ms 388.224
+list compile-link-open one observation ms 1665.116
+utf8 lower one observation ms 366.22
+utf8 compile-link-open one observation ms 1368.107
+read batches 4 calls per batch 608
+method   us/operation median [min, max]    paired ratio to full
+full      1295.171 [ 1276.298,  1351.991] 1.0000
+prefix     674.081 [  662.639,   713.467] 0.5253
+span        40.600 [   40.218,    57.780] 0.0315
+utf8        29.247 [   27.554,    30.968] 0.0220
+invoke-read batches 4 calls per batch 608
+method   us/operation median [min, max]    paired ratio to full
+full      1319.763 [ 1303.248,  1348.193] 1.0000
+prefix     702.776 [  674.030,   728.979] 0.5301
+span        68.243 [   65.354,    72.192] 0.0521
+utf8        64.073 [   63.267,    64.800] 0.0483
+checked answer (1/3 1/1180591620717411303424 5/2) distinct decoded bytes 224
+full snapshot bytes 131072 requests 2 wire bytes 262195
+prefix snapshot bytes 68208 requests 2 wire bytes 136465
+span snapshot bytes 2088 requests 1 wire bytes 4202
+utf8 snapshot bytes 38 requests 2 wire bytes 123
+list lower one observation ms 262.387
+list compile-link-open one observation ms 761.781
+utf8 lower one observation ms 360.703
+utf8 compile-link-open one observation ms 1528.625
+read batches 4 calls per batch 608
+method   us/operation median [min, max]    paired ratio to full
+full      1280.433 [ 1236.062,  1320.570] 1.0000
+prefix     683.998 [  655.545,   700.167] 0.5350
+span        54.058 [   51.893,    61.683] 0.0430
+utf8        27.170 [   26.041,    29.520] 0.0212
+invoke-read batches 4 calls per batch 608
+method   us/operation median [min, max]    paired ratio to full
+full      1303.256 [ 1223.005,  1342.107] 1.0000
+prefix     665.272 [  660.374,   704.488] 0.5261
+span        63.316 [   61.617,    72.771] 0.0482
+utf8        65.067 [   63.614,    68.368] 0.0509

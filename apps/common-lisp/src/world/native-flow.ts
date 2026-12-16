@@ -13,9 +13,20 @@ function same(a: readonly number[], b: readonly number[]) {
  * runs in the pending region and cannot re-enter the same protect. */
 function transfers(code: readonly Instruction[], schedule: Schedule, pc: number) {
   const op = code[pc], region = schedule.get(pc)!.region;
+  // Publication precedes the service. Even a scope change can fail in the
+  // observer, in which case the old control stack determines the cleanup.
+  function withFailure(destination?: number) {
+    const exits = destination === undefined ? [] : [destination];
+    for (let r = region; r; r = r.outer) {
+      if (r.op !== 'protect') continue;
+      if (r.pc !== destination) exits.push(r.pc);
+      break;
+    }
+    return exits;
+  }
   switch (op.op) {
     case 'scope': case 'leave': case 'catch': case 'block': case 'tagbody':
-    case 'protect': case 'cleanup': case 'done': return [];
+    case 'protect': case 'cleanup': case 'done': return withFailure();
   }
   // A local key is exact only up to the first pending cleanup. Machine.target
   // can already have abandoned older keys. Trying one signals CONTROL-ERROR
@@ -25,8 +36,8 @@ function transfers(code: readonly Instruction[], schedule: Schedule, pc: number)
     for (let r = region; r && r.op !== 'pending'; r = r.outer) {
       if (r.op === 'protect') cleanup ??= r.pc;
       const decl = code[r.start];
-      if (decl.op === 'block' && op.op === 'return' && decl.id === op.id) return [cleanup ?? decl.pc];
-      if (decl.op === 'tagbody' && op.op === 'go' && decl.id === op.id) return [cleanup ?? decl.targets[op.index]];
+      if (decl.op === 'block' && op.op === 'return' && decl.id === op.id) return withFailure(cleanup ?? decl.pc);
+      if (decl.op === 'tagbody' && op.op === 'go' && decl.id === op.id) return withFailure(cleanup ?? decl.targets[op.index]);
     }
   }
   const targets = new Set<number>();

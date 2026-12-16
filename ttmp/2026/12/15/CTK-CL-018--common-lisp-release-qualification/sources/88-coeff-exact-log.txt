@@ -1,0 +1,190 @@
+#gate node_modules ready
+#gate cl/print-fields: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b4947a-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:31:48.438Z
+#gate enforced: 535 of the tree's 9327 files (its declared inputs), traced
+SBCL
+FIELD "~2f" 1 "1."
+FIELD "~3@f" 1 "+1."
+FIELD "~2f" 1.1 "1."
+FIELD "~0f" 0.01 ".01"
+FIELD "~0,0f" 0.01 "."
+FIELD "~3f" 9.9999 "10."
+FIELD "~5e" 1.0 "1.e+0"
+FIELD "~6e" 1.0 "1.0e+0"
+FIELD "~7e" 1.0 " 1.0e+0"
+FIELD "~e" 1.0 "1.0e+0"
+FIELD "~1f" 1 "1."
+FIELD "~0f" 1 "1."
+FIELD "~2,0f" 1 "1."
+FIELD "~6e" 9.91 "9.9e+0"
+FIELD "~5e" 9.9999 "10.e+0"
+FIELD "~6e" 9.9999 "10.e+0"
+FIELD "~7e" 9.9999 "10.0e+0"
+FIELD "~7e" -9.9999 "-10.e+0"
+FIELD "~6,1e" 9.9999 "10.0e+0"
+FIELD "~6e" 9.9999e9 "10.e+9"
+FIELD "~7e" 9.9999e9 "10.0e+9"
+FIELD "~7e" 9.9999e-10 "10.e-10"
+FIELD "~6,1,1,1,'*e" 9.9999e9 "******"
+FIELD "~6,,1,1,'*e" 9.9999e9 "10.e+9"
+FIELD "~5,,,0e" 9.9999 "1.e+1"
+FIELD "~6,,,0e" 9.9999 "1.0e+1"
+FIELD "~6,1,,0e" 9.9999 "1.0e+1"
+FIELD "~6,,,-1e" 9.9999 "0.1e+2"
+FIELD "~7,,,-1e" 9.9999 " 0.1e+2"
+FIELD "~7,2,,-1e" 9.9999 "0.10e+2"
+FIELD "~7,,,2e" 9.9999 "100.e-1"
+FIELD "~7,2,,2e" 9.9999 "100.0e-1"
+SMALL SINGLE-FLOAT 1 0 "1.4012985e-45" T
+SMALL SINGLE-FLOAT 1 1/4 "1.4012985e-45" T
+SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+SMALL SINGLE-FLOAT 24 1/4 "1.50936e-38" T
+SMALL DOUBLE-FLOAT 1 0 "4.940656458412465d-324" T
+SMALL DOUBLE-FLOAT 1 1/4 "4.940656458412465d-324" T
+SMALL DOUBLE-FLOAT 53 0 "2.2250738585072627d-308" T
+SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307885d-308" T
+READER 680979 -149
+COEFFICIENT 15 -34 7871617654325096 -167 983952206790637 23384026197294446691258957323460528314494920687616 1 23765408559391586829522526956307418 T 0.420779637556376e-34
+COEFFICIENT 7 -31 11743817 -127 11743817 170141183460469231731687303715884105728 1 14487723728716767927608488782791 T 0.6902395e-31
+COEFFICIENT 7 -21 14512969 -95 14512969 39614081257132168796771975168 1 2729564149992334015225 T 0.3663588e-21
+COEFFICIENT 15 -84 4853358429848351 -332 4853358429848351 8749002899132047697490008908470485461412677723572849745703082425639811996797503692894052708092215296 1 1802669847198040115865256812483408083902957860539594939996451321007804454481915469555 T 0.554732749069020e-84
+COEFFICIENT 6 -26 15873526 -113 7936763 5192296858534827628530496329220096 1 654208358619595668111997209 T 0.152856e-26
+COEFFICIENT 7 -8 9490872 -53 1186359 1125899906842624 1 949038064 T 0.1053698e-8
+COEFFICIENT 7 -19 10237554 -87 5118777 77371252455336267181195264 1 15115182528275921204 T 0.6615864e-19
+COEFFICIENT 7 -16 10156684 -79 2539171 151115727451828646838272 1 59513801950559220 T 0.1680282e-16
+COEFFICIENT 6 -39 680980 -149 170245 178405961588244985132285746181186892047843328 1 1047935801910597940071915399522816832775 T 0.954256e-39
+
+INVOCATIONS vm 0
+vm
+FIELD "~2f" 1 "1."
+FIELD "~3@f" 1 "+1."
+FIELD "~2f" 1.1 "1."
+FIELD "~0f" 0.01 ".0"
+FIELD "~0,0f" 0.01 "0."
+FIELD "~3f" 9.9999 "10."
+FIELD "~5e" 1.0 "1.e+0"
+FIELD "~6e" 1.0 "1.0e+0"
+FIELD "~7e" 1.0 " 1.0e+0"
+FIELD "~e" 1.0 "1.0e+0"
+FIELD "~1f" 1 "1."
+FIELD "~0f" 1 "1."
+FIELD "~2,0f" 1 "1."
+FIELD "~6e" 9.91 "9.9e+0"
+FIELD "~5e" 9.9999 "1.e+1"
+FIELD "~6e" 9.9999 "1.0e+1"
+FIELD "~7e" 9.9999 " 1.0e+1"
+FIELD "~7e" -9.9999 "-1.0e+1"
+FIELD "~6,1e" 9.9999 "1.0e+1"
+FIELD "~6e" 9.9999e9 "1.e+10"
+FIELD "~7e" 9.9999e9 "1.0e+10"
+FIELD "~7e" 9.9999e-10 " 1.0e-9"
+FIELD "~6,1,1,1,'*e" 9.9999e9 "******"
+FIELD "~6,,1,1,'*e" 9.9999e9 "******"
+FIELD "~5,,,0e" 9.9999 ".1e+2"
+FIELD "~6,,,0e" 9.9999 "0.1e+2"
+FIELD "~6,1,,0e" 9.9999 "0.1e+2"
+FIELD "~6,,,-1e" 9.9999 ".01e+3"
+FIELD "~7,,,-1e" 9.9999 "0.01e+3"
+FIELD "~7,2,,-1e" 9.9999 "0.01e+3"
+FIELD "~7,,,2e" 9.9999 "10.0e+0"
+FIELD "~7,2,,2e" 9.9999 "10.0e+0"
+SMALL SINGLE-FLOAT 1 0 "1.0e-45" T
+SMALL SINGLE-FLOAT 1 1/4 "1.0e-45" T
+SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+SMALL SINGLE-FLOAT 24 1/4 "1.5093599e-38" T
+SMALL DOUBLE-FLOAT 1 0 "5.0d-324" T
+SMALL DOUBLE-FLOAT 1 1/4 "5.0d-324" T
+SMALL DOUBLE-FLOAT 53 0 "2.2250738585072626d-308" T
+SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307883d-308" T
+READER 680980 -149
+COEFFICIENT 15 -34 7871617654325096 -167 983952206790637 23384026197294446691258957323460528314494920687616 1 23765408559391586829522526956307418 T 0.420779637556376e-34
+COEFFICIENT 7 -31 11743817 -127 11743817 170141183460469231731687303715884105728 1 14487723728716767927608488782791 T 0.6902395e-31
+COEFFICIENT 7 -21 14512969 -95 14512969 39614081257132168796771975168 1 2729564149992334015225 T 0.3663588e-21
+COEFFICIENT 15 -84 4853358429848351 -332 4853358429848351 8749002899132047697490008908470485461412677723572849745703082425639811996797503692894052708092215296 1 1802669847198040115865256812483408083902957860539594939996451321007804454481915469555 T 0.554732749069020e-84
+COEFFICIENT 6 -26 15873526 -113 7936763 5192296858534827628530496329220096 1 654208358619595668111997209 T 0.152856e-26
+COEFFICIENT 7 -8 9490872 -53 1186359 1125899906842624 1 949038064 T 0.1053698e-8
+COEFFICIENT 7 -19 10237554 -87 5118777 77371252455336267181195264 1 15115182528275921204 T 0.6615864e-19
+COEFFICIENT 7 -16 10156684 -79 2539171 151115727451828646838272 1 59513801950559220 T 0.1680282e-16
+COEFFICIENT 6 -39 680980 -149 170245 178405961588244985132285746181186892047843328 1 1047935801910597940071915399522816832775 T 0.954256e-39
+
+INVOCATIONS native 1043
+native
+FIELD "~2f" 1 "1."
+FIELD "~3@f" 1 "+1."
+FIELD "~2f" 1.1 "1."
+FIELD "~0f" 0.01 ".0"
+FIELD "~0,0f" 0.01 "0."
+FIELD "~3f" 9.9999 "10."
+FIELD "~5e" 1.0 "1.e+0"
+FIELD "~6e" 1.0 "1.0e+0"
+FIELD "~7e" 1.0 " 1.0e+0"
+FIELD "~e" 1.0 "1.0e+0"
+FIELD "~1f" 1 "1."
+FIELD "~0f" 1 "1."
+FIELD "~2,0f" 1 "1."
+FIELD "~6e" 9.91 "9.9e+0"
+FIELD "~5e" 9.9999 "1.e+1"
+FIELD "~6e" 9.9999 "1.0e+1"
+FIELD "~7e" 9.9999 " 1.0e+1"
+FIELD "~7e" -9.9999 "-1.0e+1"
+FIELD "~6,1e" 9.9999 "1.0e+1"
+FIELD "~6e" 9.9999e9 "1.e+10"
+FIELD "~7e" 9.9999e9 "1.0e+10"
+FIELD "~7e" 9.9999e-10 " 1.0e-9"
+FIELD "~6,1,1,1,'*e" 9.9999e9 "******"
+FIELD "~6,,1,1,'*e" 9.9999e9 "******"
+FIELD "~5,,,0e" 9.9999 ".1e+2"
+FIELD "~6,,,0e" 9.9999 "0.1e+2"
+FIELD "~6,1,,0e" 9.9999 "0.1e+2"
+FIELD "~6,,,-1e" 9.9999 ".01e+3"
+FIELD "~7,,,-1e" 9.9999 "0.01e+3"
+FIELD "~7,2,,-1e" 9.9999 "0.01e+3"
+FIELD "~7,,,2e" 9.9999 "10.0e+0"
+FIELD "~7,2,,2e" 9.9999 "10.0e+0"
+SMALL SINGLE-FLOAT 1 0 "1.0e-45" T
+SMALL SINGLE-FLOAT 1 1/4 "1.0e-45" T
+SMALL SINGLE-FLOAT 24 0 "1.1754907e-38" T
+SMALL SINGLE-FLOAT 24 1/4 "1.5093599e-38" T
+SMALL DOUBLE-FLOAT 1 0 "5.0d-324" T
+SMALL DOUBLE-FLOAT 1 1/4 "5.0d-324" T
+SMALL DOUBLE-FLOAT 53 0 "2.2250738585072626d-308" T
+SMALL DOUBLE-FLOAT 53 1/4 "2.8570513883307883d-308" T
+READER 680980 -149
+COEFFICIENT 15 -34 7871617654325096 -167 983952206790637 23384026197294446691258957323460528314494920687616 1 23765408559391586829522526956307418 T 0.420779637556376e-34
+COEFFICIENT 7 -31 11743817 -127 11743817 170141183460469231731687303715884105728 1 14487723728716767927608488782791 T 0.6902395e-31
+COEFFICIENT 7 -21 14512969 -95 14512969 39614081257132168796771975168 1 2729564149992334015225 T 0.3663588e-21
+COEFFICIENT 15 -84 4853358429848351 -332 4853358429848351 8749002899132047697490008908470485461412677723572849745703082425639811996797503692894052708092215296 1 1802669847198040115865256812483408083902957860539594939996451321007804454481915469555 T 0.554732749069020e-84
+COEFFICIENT 6 -26 15873526 -113 7936763 5192296858534827628530496329220096 1 654208358619595668111997209 T 0.152856e-26
+COEFFICIENT 7 -8 9490872 -53 1186359 1125899906842624 1 949038064 T 0.1053698e-8
+COEFFICIENT 7 -19 10237554 -87 5118777 77371252455336267181195264 1 15115182528275921204 T 0.6615864e-19
+COEFFICIENT 7 -16 10156684 -79 2539171 151115727451828646838272 1 59513801950559220 T 0.1680282e-16
+COEFFICIENT 6 -39 680980 -149 170245 178405961588244985132285746181186892047843328 1 1047935801910597940071915399522816832775 T 0.954256e-39
+
+READER-NEAREST 680980 -149
+COEFFICIENT-CHECK {"platform":"SBCL","places":"15","exponent":"-34","rendered":"0.420779637556376e-34","exact":{"midpoint":"below","nearest":["420779637556376"]},"rationalized":{"midpoint":"above","nearest":["420779637556377"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"7","exponent":"-31","rendered":"0.6902395e-31","exact":{"midpoint":"below","nearest":["6902395"]},"rationalized":{"midpoint":"above","nearest":["6902396"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"7","exponent":"-21","rendered":"0.3663588e-21","exact":{"midpoint":"below","nearest":["3663588"]},"rationalized":{"midpoint":"above","nearest":["3663589"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"15","exponent":"-84","rendered":"0.554732749069020e-84","exact":{"midpoint":"below","nearest":["554732749069020"]},"rationalized":{"midpoint":"above","nearest":["554732749069021"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"6","exponent":"-26","rendered":"0.152856e-26","exact":{"midpoint":"below","nearest":["152856"]},"rationalized":{"midpoint":"above","nearest":["152857"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"7","exponent":"-8","rendered":"0.1053698e-8","exact":{"midpoint":"below","nearest":["1053698"]},"rationalized":{"midpoint":"above","nearest":["1053699"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"7","exponent":"-19","rendered":"0.6615864e-19","exact":{"midpoint":"below","nearest":["6615864"]},"rationalized":{"midpoint":"above","nearest":["6615865"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"7","exponent":"-16","rendered":"0.1680282e-16","exact":{"midpoint":"below","nearest":["1680282"]},"rationalized":{"midpoint":"above","nearest":["1680283"]}}
+COEFFICIENT-CHECK {"platform":"SBCL","places":"6","exponent":"-39","rendered":"0.954256e-39","exact":{"midpoint":"below","nearest":["954256"]},"rationalized":{"midpoint":"above","nearest":["954257"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"15","exponent":"-34","rendered":"0.420779637556376e-34","exact":{"midpoint":"below","nearest":["420779637556376"]},"rationalized":{"midpoint":"above","nearest":["420779637556377"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"7","exponent":"-31","rendered":"0.6902395e-31","exact":{"midpoint":"below","nearest":["6902395"]},"rationalized":{"midpoint":"above","nearest":["6902396"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"7","exponent":"-21","rendered":"0.3663588e-21","exact":{"midpoint":"below","nearest":["3663588"]},"rationalized":{"midpoint":"above","nearest":["3663589"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"15","exponent":"-84","rendered":"0.554732749069020e-84","exact":{"midpoint":"below","nearest":["554732749069020"]},"rationalized":{"midpoint":"above","nearest":["554732749069021"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"6","exponent":"-26","rendered":"0.152856e-26","exact":{"midpoint":"below","nearest":["152856"]},"rationalized":{"midpoint":"above","nearest":["152857"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"7","exponent":"-8","rendered":"0.1053698e-8","exact":{"midpoint":"below","nearest":["1053698"]},"rationalized":{"midpoint":"above","nearest":["1053699"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"7","exponent":"-19","rendered":"0.6615864e-19","exact":{"midpoint":"below","nearest":["6615864"]},"rationalized":{"midpoint":"above","nearest":["6615865"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"7","exponent":"-16","rendered":"0.1680282e-16","exact":{"midpoint":"below","nearest":["1680282"]},"rationalized":{"midpoint":"above","nearest":["1680283"]}}
+COEFFICIENT-CHECK {"platform":"vm","places":"6","exponent":"-39","rendered":"0.954256e-39","exact":{"midpoint":"below","nearest":["954256"]},"rationalized":{"midpoint":"above","nearest":["954257"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"15","exponent":"-34","rendered":"0.420779637556376e-34","exact":{"midpoint":"below","nearest":["420779637556376"]},"rationalized":{"midpoint":"above","nearest":["420779637556377"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"7","exponent":"-31","rendered":"0.6902395e-31","exact":{"midpoint":"below","nearest":["6902395"]},"rationalized":{"midpoint":"above","nearest":["6902396"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"7","exponent":"-21","rendered":"0.3663588e-21","exact":{"midpoint":"below","nearest":["3663588"]},"rationalized":{"midpoint":"above","nearest":["3663589"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"15","exponent":"-84","rendered":"0.554732749069020e-84","exact":{"midpoint":"below","nearest":["554732749069020"]},"rationalized":{"midpoint":"above","nearest":["554732749069021"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"6","exponent":"-26","rendered":"0.152856e-26","exact":{"midpoint":"below","nearest":["152856"]},"rationalized":{"midpoint":"above","nearest":["152857"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"7","exponent":"-8","rendered":"0.1053698e-8","exact":{"midpoint":"below","nearest":["1053698"]},"rationalized":{"midpoint":"above","nearest":["1053699"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"7","exponent":"-19","rendered":"0.6615864e-19","exact":{"midpoint":"below","nearest":["6615864"]},"rationalized":{"midpoint":"above","nearest":["6615865"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"7","exponent":"-16","rendered":"0.1680282e-16","exact":{"midpoint":"below","nearest":["1680282"]},"rationalized":{"midpoint":"above","nearest":["1680283"]}}
+COEFFICIENT-CHECK {"platform":"native","places":"6","exponent":"-39","rendered":"0.954256e-39","exact":{"midpoint":"below","nearest":["954256"]},"rationalized":{"midpoint":"above","nearest":["954257"]}}

@@ -15,6 +15,8 @@ RelatedFiles:
       Note: Lower implicit fill opportunities into existing layout operations
     - Path: repo://apps/common-lisp/src/world/format.ts
       Note: FORMAT control execution and callbacks
+    - Path: repo://apps/common-lisp/src/world/native-transfer.ts
+      Note: Immediate requests for bare control-variable references
     - Path: repo://apps/common-lisp/src/world/pretty.ts
       Note: Ownership of the dispatch table entries
     - Path: repo://apps/common-lisp/src/world/printer.ts
@@ -27,6 +29,12 @@ RelatedFiles:
       Note: Controlled RT experiments for priority mutations and floating-point output
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/87-fields.lisp
       Note: Same finite input fields on CTK and SBCL
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-compare.py
+      Note: Join original ordered outcomes across modes without substituting answers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-coeff-exact-log.txt
+      Note: Independent decimal checks with identical binary inputs
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-comparison-log.txt
+      Note: Observed outcome changes by original identity
 ExternalSources: []
 Summary: Preserve constructor contracts, Lisp-visible error fields, readable symbol identity and original RT comparisons.
 LastUpdated: 2026-12-16T01:03:20.361886051-05:00
@@ -457,3 +465,55 @@ Run the ten bare variable accesses in `printer/print-lines.lsp` and `printer/pri
 | `(notnot *print-escape*)` or `(notnot *print-gensym*)` | 2 | 1 | `global`, `call`, `done` | 1 |
 
 A `global` event identifies the operation that needs the service. Its `invoked` flag says whether generated code ran on the way to that request. In both `NOTNOT` cases the flag is true for the first request. In the ten bare reads the two flags are both false. That distinction matters when reporting native coverage. These ten calls entered compiled functions, returned the expected values and required no execution of generated instructions. The VM still owns the dynamic lookup and publication of the returned value.
+
+### Extend the fixed input set from each ordered run
+
+The complete, unseeded [VM group](../sources/88-qualified-vm.txt) completed 3,288 tests with 3,282 matches. The [six packets](../sources/88-qualified-vm.json) include one more recorded `FORMAT.E.26` example, `3.6635884e-22` at seven fractional places and output exponent −21. Include this case in the same paired integer calculation. Preserve its source and precision as literals in the driver. The reported result remains part of the original printer chapter. The fixed-input experiment is a separate observation. These particular code paths take their random input from the initial runtime state of this run, which did not specify a deterministic counter.
+
+For the third sample [all three executions](../sources/88-coeff-vm-log.txt) printed `0.3663588e-21`. The decoded value is `14512969 × 2^-95`. This exact value rounds to coefficient `3663588`. The simpler fraction `1 / 2729564149992334015225` rounds to `3663589`. Both convert back to the identical single float.
+
+The native diagnostic [without the preceding file chapter](../sources/88-main-native.json) recorded three further inputs for the same original RT name. The [extended independent probe](../sources/88-coeff-native-log.txt) confirmed exact nearest digits on SBCL, CTK VM and CTK native. Its native session made 940 generated invocations across the full script, which also contains the ordinary field controls and small-argument probes.
+
+| Recorded float | Decoded significand × power | Exact coefficient | Coefficient from the simpler fraction |
+|---|---|---|---|
+| `5.547327490690205d-85` | `4853358429848351 × 2^-332` | `554732749069020` | `554732749069021` |
+| `1.528565e-27` | `15873526 × 2^-113` | `152856` | `152857` |
+| `1.0536985e-9` | `9490872 × 2^-53` | `1053698` | `1053699` |
+
+The two counts of 3,191 in [the native diagnostic ledger](../sources/88-main-native.txt) refer to different sets of cases. In the first, 3,191 of 3,201 matched the archive. In the second, 3,191 invoked generated code. Ten printer controls needed no generated invocation and all ten passed. The ten failures were four tests missing the directory created by the file chapter and six printer tests, all with generated invocations. The matching totals are therefore coincidental.
+
+### Compare one subnormal by its bits
+
+The [corrected native execution](../sources/88-qualified-native.json) supplied three more inputs. Two of them replayed exactly as decimal literals across all three execution paths. The third exposed a problem with that experiment. In the [decimal-literal log](../sources/88-coeff-all-log.txt), the significand returned by `INTEGER-DECODE-FLOAT` for `9.54256e-40` is 680979 on SBCL and 680980 on CTK. Both return exponent −149. An experiment using those different floats cannot separate reader conversion from formatting.
+
+The decimal argument is the fraction `954256 / 10^45`. In units of the single-precision subnormal spacing, it is `954256 × 2^149 / 10^45`. Its integer quotient is 680979 and the doubled remainder is greater than the denominator. The nearest significand is 680980. Keep the input-reader observation visible. Construct the fixed positive argument explicitly as `(scale-float 680980.0 -149)` for the formatting comparison. This uses an exact integer as a single float and scales by the binary radix. Compare the exact rational returned for each replayed input across the three paths before interpreting the printed digits. The simpler choice of relying on a common literal spelling does not work for this case.
+
+In [the repeated comparison](../sources/88-coeff-exact-log.txt) the independently constructed last argument has significand 680980 and exponent −149 in each implementation. The driver still records each reader's interpretation of the decimal spelling. The three additional native cases produced the following digits.
+
+| Sample | Binary value | Exact coefficient | Coefficient from the simpler fraction |
+|---|---|---|---|
+| `6.615864e-20` | `10237554 × 2^-87` | `6615864` | `6615865` |
+| `1.6802824e-17` | `10156684 × 2^-79` | `1680282` | `1680283` |
+| `9.54256e-40` | `680980 × 2^-149` | `954256` | `954257` |
+
+The same nine exact input fractions were checked across SBCL, CTK VM and CTK native. In all 27 observations the printed digits are those of the exact nearest coefficient. In all nine cases the exact float and the simpler fraction lie on opposite sides of a midpoint. The final probe's native session made 1,043 invocations across its full set of controls.
+
+## Qualification results and limits
+
+[The comparison program](../scripts/88-compare.py) rejoins six previously verified exports on the original identifiers, retaining chapter order and historical dispositions. Each ledger draws on one complete job. The [result](../sources/88-comparison-log.txt) also includes the fixed and exponential recheck after the carry change and all fourteen selected SBCL statuses. The code reads the saved data, so a reviewer can run `cl/print-compare` with [the ticket configuration](../gate/88-oracle.ts) without executing the randomized suite again.
+
+| Ordered chapters | Gate tree | VM matches | Native matches | Native tests with invocations |
+|---|---|---|---|---|
+| [streams, printer](../sources/88-main.txt) | `6bc56f67576ea5d4` | [3,192 / 3,201](../sources/88-main-vm.tsv) | [3,191 / 3,201](../sources/88-main-native.tsv) | 3,191 |
+| [files, streams](../sources/88-context.txt) | `a6ac26ccfac300d9` | [890 / 890](../sources/88-context-vm.tsv) | [890 / 890](../sources/88-context-native.tsv) | 890 |
+| [files, streams, printer](../sources/88-qualified.txt) | `278db3af04d7bb4f` | [3,282 / 3,288](../sources/88-qualified-vm.tsv) | [3,282 / 3,288](../sources/88-qualified-native.tsv) | 3,278 |
+
+Use the third row as the local x64 chapter result. The first row is a diagnostic for missing test setup. The second confirms the prerequisite's effect. The third includes all 890 earlier entries in the right order, with identical statuses to the control in both modes. The joint run has 87 file matches, 803 stream matches and 2,392 printer matches in each profile. Every original name has the same status on both engines. The printer chapter's 2,388 observations with generated invocations exclude the ten bare variable references measured above. [The native chapter counters](../sources/88-qualified-native.txt) show 31,339,652 generated invocations during the printer tests, including the unsuccessful observations. All tests were collected on Node v24.18.0, x64, from the same pinned source archive.
+
+The [VM](../sources/88-qualified-vm.json) and [native](../sources/88-qualified-native.json) discrepancies consist of five stable width examples and one randomized case.
+
+- `FORMAT.F.5`, `FORMAT.F.8`, `FORMAT.F.45` and `FORMATTER.F.45` expect a trailing zero that would exceed the stated field width. Both CTK and the SBCL control drop this zero.
+- `FORMAT.E.6` expects an additional space where the implementations put a zero fractional digit. The field has room for that digit.
+- `FORMAT.E.26` compared against a nearby rational in both runs. Its argument lists differed. The paired experiment above explains the observed inputs without overriding the original RT status.
+
+The [82-case post-change selection](../sources/87-decimal.txt) confirmed the same fixed width outcomes after commit `78c1745`. It observed a different random result for `FORMAT.E.26` in one engine. This comparison cannot isolate an effect of the carry change on that entry because the runs did not pin the default random state. The fixed-argument probe provides the direct comparison for the recorded inputs. Preserve the three ordered groups as measurements of their own trees. The coordinated whole-registry result uses a separate tree and initial random state.

@@ -29,7 +29,12 @@
                     offset stage (type-of condition))))))))
 
 ;; Fixed arguments from the original FORMAT.E.26 discrepancy.
-(dolist (sample '((4.207796375563765d-35 15 -34) (6.902395e-32 7 -31)))
+(multiple-value-bind (significand power sign) (integer-decode-float 9.54256e-40)
+  (format t "READER ~d ~d~%" (* sign significand) power))
+(dolist (sample `((4.207796375563765d-35 15 -34) (6.902395e-32 7 -31)
+                  (3.6635884e-22 7 -21)
+                  (5.547327490690205d-85 15 -84) (1.528565e-27 6 -26) (1.0536985e-9 7 -8)
+                  (6.615864e-20 7 -19) (1.6802824e-17 7 -16) (,(scale-float 680980.0 -149) 6 -39)))
   (destructuring-bind (x places exponent) sample
     (let* ((q (rational x)) (near (rationalize x))
            (control (format nil "~~,~d,,0e" places))

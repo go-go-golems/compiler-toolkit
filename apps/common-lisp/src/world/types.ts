@@ -285,10 +285,12 @@ export class Types extends NominalTypes {
     });
   }
 
-  arrayType(spec: Word): ArrayType | undefined {
+  /** A normalized node borrows words from its expansion. Inspect it and
+   * test constructed results inside this scope, even across Lisp calls. */
+  withType<R>(spec: Word, use: (type: Type, contains: (value: Word, type: Type) => boolean) => R): R {
     return this.world.heap.scope(keep => {
       const type = this.parse(spec, this.world.nil, keep);
-      if (type.kind === 'array') return type.shape;
+      return use(type, (x, t) => this.contains(keep(x), t));
     });
   }
 

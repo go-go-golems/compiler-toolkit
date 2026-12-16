@@ -1,4 +1,4 @@
-import { arrayDimension, arrayInfo, checkElement, makeArray, rowMajorRef, rowMajorSet, setFillPointer } from './arrays.ts';
+import { arrayDimension, arrayInfo, checkElement, elements, makeArray, stringElements, rowMajorRef, rowMajorSet, setFillPointer } from './arrays.ts';
 import type { Element } from './arrays.ts';
 import { index, indexFault, integerValue } from './bounds.ts';
 import { typeFault } from './faults.ts';
@@ -7,6 +7,7 @@ import { options, selection, type KeywordLookup, type Predicate } from './select
 import { spine } from './list.ts';
 import type { Machine } from './machine.ts';
 import type { Registration } from './primitives.ts';
+import { is, named, subset, type Type } from './type-proof.ts';
 import type { World } from './world.ts';
 
 type Kind = 'LIST' | Element;
@@ -77,25 +78,42 @@ function build(w: World, kind: Kind, length: number, produce?: (i: number) => Wo
   });
 }
 
-function resultKind(w: World, type: Word, length: number): Kind | undefined {
-  const head = w.heap.kind(type) === 'pair' ? w.heap.get(type, 0) : type;
-  const mismatch = () => typeFault(w, w.heap.integer(BigInt(length)), type, 'result length violates sequence type');
-  if (head === w.cl('LIST')) return 'LIST';
-  if (head === w.cl('CONS')) return length ? 'LIST' : mismatch();
-  if (head === w.cl('NULL')) return length ? mismatch() : 'LIST';
-  const spec = w.types.arrayType(type);
-  if (spec?.rank !== 1n) return;
-  const fixed = spec.dimensions?.[0];
-  if (fixed !== undefined && fixed !== BigInt(length)) mismatch();
-  return spec.elements?.[0] ?? 'T';
+/** Choose storage before running a producer. Trying a second allocation
+ * after evaluating a MAP callback would repeat arbitrary Lisp effects. */
+function resultKind(w: World, type: Type, length: number, contains: (x: Word, t: Type) => boolean,
+                    mismatch: () => never): Kind | undefined {
+  if (is(type, w.cl('LIST'))) return 'LIST';
+  if (type.kind === 'cons') return length ? 'LIST' : mismatch();
+  if (is(type, w.cl('NULL'))) return length ? mismatch() : 'LIST';
+  if (type.kind === 'array') {
+    if (type.shape.rank !== 1n) return;
+    const fixed = type.shape.dimensions?.[0];
+    if (fixed !== undefined && fixed !== BigInt(length)) mismatch();
+    return type.shape.elements?.[0] ?? 'T';
+  }
+
+  if (subset(w, type, named(w.cl('LIST')), contains) === 'yes') return 'LIST';
+  const vector: Type = { kind: 'array', shape: { simple: false, rank: 1n } };
+  if (subset(w, type, vector, contains) !== 'yes') return;
+
+  // Ask the same proof as SUBTYPEP about each concrete result shape.
+  // A wildcard accepts every storage. A string includes empty-element
+  // storage as well as characters and uses the latter on construction.
+  const choices = elements.filter(element => subset(w, {
+    kind: 'array', shape: { simple: true, rank: 1n, elements: [element], dimensions: [BigInt(length)] },
+  }, type, contains) === 'yes');
+  if (choices.length === elements.length) return 'T';
+  if (choices.length === stringElements.length && choices.every(e => stringElements.includes(e))) return 'CHARACTER';
+  return choices.length === 1 ? choices[0] : mismatch();
 }
 
 function tryResult(w: World, type: Word, n: number, produce?: (i: number) => Word, initial?: Word) {
-  return w.types.expanded(type, expanded => {
-    const kind = resultKind(w, expanded, n);
+  return w.types.withType(type, (resolved, contains) => {
+    const kind = resultKind(w, resolved, n, contains, () =>
+      typeFault(w, w.heap.integer(BigInt(n)), type, 'cannot determine a sequence representation for this length'));
     if (kind === undefined) return;
     const word = build(w, kind, n, produce, initial);
-    if (kind === 'LIST' && !w.types.matches(word, expanded))
+    if (kind === 'LIST' && !contains(word, resolved))
       typeFault(w, word, type, 'constructed list does not satisfy sequence type');
     return word;
   });

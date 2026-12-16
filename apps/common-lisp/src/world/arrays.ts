@@ -11,7 +11,7 @@ import type { World } from './world.ts';
 // to the reader's nesting budget. All specializations share one size domain.
 export const arrayRankLimit = 256;
 export const arrayDimensionLimit = storageLengthLimit;
-const elements = ['T', 'CHARACTER', 'BIT', 'NIL', 'OCTET'] as const;
+export const elements = ['T', 'CHARACTER', 'BIT', 'NIL', 'OCTET'] as const;
 export type Element = typeof elements[number];
 /** OCTET is an internal storage name. The public type is a compound
  * specifier and need not name a symbol in any user package. */

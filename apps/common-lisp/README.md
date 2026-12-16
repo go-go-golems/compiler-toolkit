@@ -173,6 +173,7 @@ rank 255 and a nonempty innermost dimension needs one dispatch, 255 list
 levels and a read for the innermost element. The same recursion budget
 applies to user reader macros. `ARRAY-RANK-LIMIT` is the exclusive bound 256.
 
+- [Sequence constructors](src/world/sequences.ts) use the normalized result type at the required length. For example, `(map '(or (vector t 10) (vector t 5)) #'identity '(1 2 3 4 5))` constructs a five-element vector. CTK rejects an ambiguous specialization before trying a mapping function on speculative data. [Tests](test/sequences.test.ts) cover unions, intersections, aliases and specialized storage.
 - [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT, `(unsigned-byte 8)` and the empty type NIL. Characters occupy scalar positions. Bits and octets occupy tagged words. An octet array accepts only integers from 0 through 255. Its specialized element type lets a bivalent stream distinguish a byte buffer from a character buffer.
 - [Sequences](src/world/sequences.ts) support finite proper lists and vectors, directional search and filtering, overlap-safe replacement, callbacks, sorting and merging. [Type checks](src/world/types.ts) use physical dimensions, including the spare capacity of a vector.
 - [Compiled literals](src/world/unit.ts) retain inactive slots and backing relationships across loading. Printed forms show visible data. Use the compiled file API to preserve shared storage.

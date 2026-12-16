@@ -1,0 +1,502 @@
+---
+Title: Specializing and caching hot library programs using measured evidence
+Ticket: CTK-CL-PERF-11
+Status: active
+Topics:
+    - testing
+    - tooling
+DocType: design-doc
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/backend.ts
+      Note: Entry and install deployment plans
+    - Path: repo://apps/common-lisp/src/world/image.ts
+      Note: Ordered image verification and restoration
+    - Path: repo://apps/common-lisp/src/world/machine.ts
+      Note: Registration, activation and lifetime ownership
+    - Path: repo://apps/common-lisp/src/world/native.ts
+      Note: Verified site selection and grouped lowering
+    - Path: repo://apps/common-lisp/src/world/session.ts
+      Note: Restoration boundary and host setup
+    - Path: repo://packages/run/src/native/window-store.ts
+      Note: Existing native product identity and persistence
+    - Path: repo://packages/toolkit/src/collection.ts
+      Note: Live ordered program and function views
+ExternalSources: []
+Summary: Train an image-bound profile, select guarded native compilation by measured cost, and verify linked code reuse in fresh processes.
+LastUpdated: 2026-12-16T15:22:00-05:00
+WhatFor: Design and review Common Lisp profile-guided installation, first entry and persistent window reuse.
+WhenToUse: Read before implementing CTK-CL-PERF-11, selecting library workloads or interpreting deployment timing.
+---
+
+# Specializing and caching hot library programs using measured evidence
+
+## 1. The decision this ticket must support
+
+Suppose a service restores a Common Lisp image, serves requests and exits. A Lisp function can spend most of its execution inside a library several calls away from the application entry point. Compiling the application's own files can leave those calls in the bytecode interpreter and add transfers between generated code and the machine. A useful deployment needs to identify the programs responsible for work, choose which native transformations to allow, and recover its cost across the number of requests it will actually serve.
+
+This ticket develops that decision for a particular image. A training process records which functions run. A separate diagnostic estimates how much work they do. An author chooses a deployment using those observations. Each serving process restores the same bytes, uses that deployment to compile selected programs, and can reuse previously linked native products. When the evidence favors bytecode, retaining bytecode is a successful result.
+
+The starting point is commit `23216db`. Sections 2 and 3 describe measured behavior and existing code. Sections 4 through 9 specify the proposed change and its evaluation. Update the decisions after PERF-08 attribution and again after uninstrumented measurements. All TypeScript examples showing `feedback` or a backend callback are proposed interfaces.
+
+### 1.1 Supported domain
+
+- Use Node with a quiescent image produced by the current `Session.image().save()` format and restored by the current host. The persistent window experiment runs on Linux x86-64 and AArch64 under the existing trusted native deployment contract. Standard raw-byte restoration stays independent of Node cryptography.
+- A program is one verified Core and bytecode pair attached to one literal pool. Function ids are local to that program. Two closures over different lexical values can enter the same function. Their training counts aggregate. Program selection and grouping apply to restored programs. Source and compiled-file loads remain eligible for their existing deployment rules.
+- Training counts ordinary, non-reentrant entry offers with a declining selector. Production callbacks are synchronous host code. The deployment configuration is stable for an installation. A profile can describe observations from a different request mix of the same image. Measure that case explicitly.
+- Input artifacts can be malformed. Apply the existing bounded reader and schema checks before interpreting profile records. Profile data carries only observations. The executable store, compiler and its caller remain trusted. No recorded value authorizes unchecked machine code or an unguarded Lisp operation.
+
+### 1.2 Acceptance criteria
+
+1. A second process can read the exact image and the saved observations, select the intended program and lambda even when source locations collide, and explain its selection without running Lisp.
+2. A candidate can change the site selector or Mid plan for one program without changing another. A group never combines incompatible backends. Pending entries, live bindings, multiple values, conditions, control transfer, garbage collection and resource release keep their tested semantics.
+3. Fresh producers and consumers can demonstrate actual native store hits with matching inputs and misses with changed code contracts. A profile from one image cannot activate a different image by accidentally sharing a file, handle or ordinal.
+4. The report includes paired deployment cost, steady-state behavior, host transfers, memory and code footprint, plus individual rotations and an independent output oracle. Correctness gates the change. Speed informs the deployment recommendation.
+
+## 2. What the previous measurements establish
+
+The PERF-07 service worker supplied a useful negative experiment. It chose the application by `file.startsWith('/event-report/')`. The entry arm accepted an application lambda on first use. The group arm selected application programs at restore and grouped them by file. Each worker served 1,000 reports in a rotation. The four rotations changed the order of the VM, entry, group and SBCL workers.
+
+| Measurement per report | Bytecode | Application on entry | Application in groups |
+|---|---:|---:|---:|
+| VM instructions | 25,098.893 | 23,555.893 | 23,555.893 |
+| Native invocations | 0 | 301 | 301 |
+| VM instructions removed | 0 | 1,543 | 1,543 |
+| Median paired change in report latency | baseline | +1.066 ms | +1.681 ms |
+| Linked products per worker | 0 | 8 | 4 |
+| Linked bytes per worker | 0 | 118,880 | 86,424 |
+
+For each rotation, subtract the VM worker's median from the competing worker's median. The table reports the median of these paired differences. The change was positive in all eight comparisons. Grouping reduced the number of links and the linked footprint, yet it did not eliminate the per-request regression. Both strategies removed 6.1477% of the VM instruction count. The ratio of removed instructions to native invocations was about 5.13.
+
+These ratios measure execution coverage. They cannot establish how expensive those instructions were. `Machine.drive` increments `executed` on an interpreted step. A native invocation may execute many generated instructions and request one host service, which the machine also performs with `step`. A service has separate accounting. Allocations, heap collection, argument movement and host primitive work can all affect time independently of the dispatch count. Subtracting the elapsed times and dividing by 301 would attribute all of those costs to invocation.
+
+Sources are [the original worker](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-ctk.mjs), [the per-worker results for r11054](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/50-workers.tsv), [the recalculation](../scripts/01-app-coverage.py) and [its output](../sources/01-app-coverage.tsv). From the repository root, reproduce the calculation with the following command.
+
+```sh
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code/scripts/01-app-coverage.py
+```
+
+A separate [fresh-process experiment](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.tsv) measured paired median changes in launch to first answer of −471.36 ms for the scalar workload and −104.36 ms for the ASDF workload when comparing a populated window store with plain native compilation. Even with that hit, scalar launch took a paired median 555.08 ms longer than VM launch. This is why the design measures both launch and request cost. The two experiments used different programs and cannot be combined into a single break-even estimate.
+
+## 3. Read the execution path first
+
+### 3.1 From image bytes to a running closure
+
+The image serializes a relocatable Lisp heap and the Core programs belonging to its live literal pools. A literal pool is a Lisp vector that gives a program access to the Lisp objects it references. Saving a pool does not preserve a native function pointer. Restoration reconstructs the verified executable inputs in the new world.
+
+```text
+Session.image().save()
+    │ live pools in saved order, Core, objects, names, classes
+    ▼
+CTK-IMAGE/3 bytes
+    │ readImage checks framing and input budgets
+    ▼
+Resume ── configure(session) ── restoreImage
+                                 │ decodeArena relocates object references
+                                 │ programs verifies each pool and closure
+                                 ▼
+                 Map<local pool word, FormGraph>
+                                 │ Machine.installPools registers all programs
+             ┌───────────────────┼────────────────────┐
+             ▼                   ▼                    ▼
+         bytecode           InstallPlan           EntryPlan
+                             group now             pending
+                                 │                    │ accepted call
+                                 └─────────┬──────────┘
+                                           ▼
+                                    linked executable
+                                           │ resume
+                                           ▼
+                               Machine.drive → service step
+```
+
+Read [session.ts](../../../../../../apps/common-lisp/src/world/session.ts) at `restore`, `Resume` and the `Session` constructor, then [image.ts](../../../../../../apps/common-lisp/src/world/image.ts) at `saveImage`, `programs` and `restoreImage`. `readImage` decodes the envelope before host configuration. The configure callback can install file providers, resume the systems integration and choose a backend. `programs` reconstructs each Core graph, requests verified bytecode and checks literal identity and closure shape. It inserts each program in saved order. The registration loop makes all programs visible before a backend can look up a forward reference.
+
+A restored pool's heap word belongs to its current session. It can disappear as a result of collection. The file and span of lambda zero describe the enclosing form. The body span of the called lambda can differ. Macro expansion, repeated forms and independent source evaluations can share coordinates. None of these coordinates alone can uniquely identify a program across processes.
+
+### 3.2 Scheduling and ownership
+
+[backend.ts](../../../../../../apps/common-lisp/src/world/backend.ts) defines two useful scheduling policies. `onInstall(backend).when(select).groupBy(key)` selects whole programs. An image can supply several programs to `GroupBackend.compileGroup` in one operation. Source initializers retain their sequential effects. `onEntry(backend).when(select)` snapshots an entry predicate per program at registration. A rejected call continues through bytecode and keeps the offer pending. An accepted call compiles the whole program once, even if the offer concerned just one lambda.
+
+In [machine.ts](../../../../../../apps/common-lisp/src/world/machine.ts), read `register`, `installPools`, `activate`, `link`, `release` and `drive` in that order. The machine owns the pending offer, every frame and each adopted executable. During activation it removes the offer before calling user code. A nested call cannot recursively activate the same pending offer. A suspended bytecode caller retains its own execution choice. Returning a generated target for a subsequent call must preserve that caller's state.
+
+### 3.3 What a specialization can actually change
+
+[Native.extend](../../../../../../apps/common-lisp/src/world/native.ts) builds a toolkit stage graph. Nodes compute on demand. A single program requests `mid`. A group requests each member's verified inputs, lowers them together and links one image. Each member gets its own local function indices, transfer data and releasable handle.
+
+```text
+core ──────► kernel ─────┐
+                         ├──► sites ───► transfers ───► host frame exchange
+bytecode ──► flow ───────┘       │
+                                 ▼
+                      verified sites and stack plans
+                                 │
+                   ┌─────────────┴─────────────┐
+                   ▼                           ▼
+               mid for one            cl.group-mid for many
+                   └─────────────┬─────────────┘
+                                 ▼
+                           linkWindows
+```
+
+[Native.specialize](../../../../../../apps/common-lisp/src/world/native-abi.ts) receives a proof candidate of kind `call`, `kernel`, `loop` or `stack`. For a call it has the local lambda id, bytecode PC, operator, name word and arity. It may decline a supported specialization. It cannot create a proof for an unsupported operation. [native-sites.ts](../../../../../../apps/common-lisp/src/world/native-sites.ts) determines eligibility and verifies the resulting maps. [native-transfer.ts](../../../../../../apps/common-lisp/src/world/native-transfer.ts) plans frame exchange from those choices. A recorded operator in training is evidence of frequency. Current guards and linkage still decide whether the operation may execute in generated code.
+
+### 3.4 Where product reuse begins
+
+[window-store.ts](../../../../../../packages/run/src/native/window-store.ts) implements `windowStore(directory, build, capacity).link`. The store identifies the target, platform, runtime header and C source, deployment build, verification and vectorization settings, Mid features, window widths and serialized Mid. The deployment build must cover the actual compiler, ABI and toolchain. The caller supplies an absolute, private directory and byte budget. A hit checks the stored payload and opens an independent copy.
+
+The store sits after graph construction, site selection, verification and Mid lowering. Reusing a window can avoid rebuilding native code. It cannot remove the preceding costs. A second cache keyed just by image and source range would conflate selection with code generation and bypass the existing contract. This ticket uses the store as it stands.
+
+## 4. Authoring a deployment
+
+The only new authoring component is an image-bound observation set. Deployment remains a composition of the existing plan, backend, specialization and linker. The examples assume an image with a no-argument entry point. A real application also restores its filesystem and system providers in the configure callback as shown in the PERF-07 worker.
+
+### 4.1 Train without a native compiler in the execution path
+
+```ts
+import { feedback } from '@go-go-golems/ctk-common-lisp/node-feedback';
+import { native, onEntry, onInstall } from '@go-go-golems/ctk-common-lisp';
+import { nativeWindow, windowStore } from '@go-go-golems/ctk-run/window';
+
+const image = feedback(imageBytes);
+const train = onEntry(native(nativeWindow)).when(entry => {
+  if (entry.program !== undefined) image.record(entry);
+  return false;
+});
+const session = image.restore(s => s.use(train));
+try {
+  session.start();
+} finally {
+  session.close();
+}
+const samples = image.save();
+```
+
+The constructor copies the supplied bytes once and computes SHA-256 over that copy. The same private bytes are used for every restoration. A later mutation of the caller's `Buffer` cannot silently change what will be restored. `record` counts a single entry, attributed to its program and lambda. The selector always declines, so the example never invokes the native linker. A first-call-only recording policy would lose all subsequent calls to that program. A separate instrumentation hook on every VM instruction would burden programs that never use feedback.
+
+`image.save()` writes observations. `session.image().save()` writes a Lisp image. Store the two artifacts separately. End the training session before measuring either deployment. For repeated training calls use a flag in the selector to exclude the primer and initialization from the interval. Compare only records describing the same interval.
+
+### 4.2 Inspect and replay in a fresh process
+
+```ts
+const seen = feedback(imageBytes, samples);
+const candidates = seen.programs().filter(p => p.calls > 0);
+const store = windowStore(privateDirectory, deploymentBuild, byteBudget);
+const selected = onInstall(native(store.link))
+  .when(unit => unit.program !== undefined && candidates.has(unit.program))
+  .groupBy(unit => unit.file)
+  .doc(({ params }) => ({
+    summary: params.grouped ? 'Group observed programs by file.' :
+                              'Compile observed programs separately.'
+  }));
+
+const overview = seen.describe();
+const rows = candidates.describe();
+const help = selected.help();
+const policy = selected.describe();
+const deployment = seen.restore(s => s.use(selected));
+try {
+  deployment.start();
+} finally {
+  deployment.close();
+}
+const reuse = store.describe();
+```
+
+This is the simplest observed-only baseline. The inclusion test means a program was seen at least once. It has no empirically chosen cutoff. Compiling everything observed can be expensive. The next experiment will narrow the set with independent cost evidence. The deployment keeps the program handles needed by its callback. A handle need not retain the image bytes, a session, Lisp values or reader state.
+
+`programs()` returns a toolkit [Collection](../../../../../../packages/toolkit/src/collection.ts). `get(key)` returns a live handle. `filter(predicate)` computes membership immediately and retains the selected handles. `describe()` returns ordinary inspection data. Inspecting the profile, selected programs, plan or store does not invoke deployment callbacks. `help()` evaluates only the documentation callback. A worker can print the same decisions without starting a Lisp session.
+
+### 4.3 Select different strategies for different programs
+
+Let `measured` be a collection of programs admitted by the calibration in section 6. Let `supportedCalls` be a read-only lookup produced by that study. It answers whether a guarded direct call was observed for a particular program, lambda id and operator. It contains no heap words. The following policy compares a single changed specialization family against a common baseline.
+
+```ts
+const normal = native(store.link);
+const variants = new Map<string, typeof normal>();
+
+for (const program of measured) {
+  const functions = program.functions();
+  const calls = supportedCalls.get(program.key);
+  if (!calls) continue;
+  const specialized = native(store.link).specialize(site => {
+    if (site.kind !== 'call') return true;
+    return functions.has(String(site.id)) &&
+      calls.get(site.id)?.has(site.operator) === true;
+  });
+  variants.set(program.key, specialized);
+}
+
+const chosen = onInstall(unit => variants.get(unit.program!) ?? normal)
+  .when(unit => unit.program !== undefined && measured.has(unit.program))
+  .groupBy(unit => unit.file);
+
+const deferred = onEntry(entry => variants.get(entry.program!) ?? normal)
+  .when(entry => entry.program !== undefined &&
+    measured.has(entry.program) &&
+    measured.get(entry.program).functions().has(String(entry.id)));
+```
+
+A separate backend per specialized program distinguishes local lambda ids. Programs sharing the same immutable configuration can reuse one backend instance and group together. The baseline for a program-specific selector must use the same grouping partition, otherwise a change in linking can be mistaken for an improvement in call specialization. The author can use `native(store.link).plan(plan)` for a measured Mid alternative. There is no new Mid-specific scheduling layer.
+
+A diagnostic row aggregates by operator within one lambda. It cannot distinguish two calls to the same operator at different PCs. The example therefore admits both eligible call sites. An author who has PC-level data can use the existing `site.pc`. Using an aggregate operator count to infer one exact PC would give false precision.
+
+### 4.4 Proposed signatures and callback timing
+
+```ts
+// Node entry point. Both inputs use the existing artifact budgets.
+feedback(bytes: Uint8Array, samples?: Uint8Array,
+         limits?: ArtifactLimits): Feedback
+
+// Feedback is a Documented owner. Signatures omit private state.
+record(entry: ProgramEntry): this
+programs(): Collection<string, ObservedProgram>
+restore(configure?: (session: Session) => void, world?: World): Session
+save(): Uint8Array
+describe(): { image: string, calls: number, programs: number }
+
+// Each program provides key, ordinal, calls and functions().
+// Function handles provide id, calls, file, start, end and describe().
+functions(): Collection<string, ObservedFunction>
+
+// Existing backend.ts declarations extended at the point of selection.
+interface ProgramSource extends Readonly<Span> {
+  readonly program?: string
+}
+interface ProgramEntry extends ProgramSource {
+  readonly id: number
+  readonly calls: number
+}
+onInstall(target: GroupBackend | ((u: ProgramSource) => GroupBackend)): InstallPlan
+onEntry(target: Backend | ((e: ProgramEntry) => Backend)): EntryPlan
+```
+
+| Operation | When it runs | State it owns or reads |
+|---|---|---|
+| `feedback` | At construction, before any Lisp code | Owns a byte copy, identity and counters. Decodes supplied samples once. |
+| `restore(configure)` | Per new session | Validates the image envelope, configures the session, then installs verified programs. |
+| `onInstall.when` | For each candidate during installation | Reads the root span and optional program key. |
+| Installation target and `groupBy` | Once per accepted restored program | Resolves a backend before assigning its group label. Sequential source compilation skips grouping. |
+| `onEntry.when` | At a call while that pool is pending | Receives the called lambda span, id and one-based pool offer count. |
+| Entry target | Once when its offer is accepted | Chooses the backend for that program. No second selector runs on later calls after linking. |
+| `Native.specialize` | While deriving eligible sites and stack plans | Reads a current proof candidate. It can run more than once for a function. |
+| `describe` and `help` | At explicit inspection | Read configuration and counters. Only help evaluates documentation code. |
+
+The plan captures its scheduling callbacks for the current installation. Entry plans retain their snapshots in each pending unit. Callback closures can contain live application state. Freeze the training interval before constructing a serving policy if reproducible membership is required. Snapshotting mutable backend implementations would change current behavior. The owning author instead configures each backend before use.
+
+## 5. Implementation guide
+
+### 5.1 Keep evidence and authority separate
+
+```text
+training process                         serving process
+
+copy of image bytes ══ SHA-256 ═════════ same verified copy and digest
+        │                                        │
+ordered image programs                   ordered image programs
+        │                                        │
+entry observations ── CTK-CL-FEEDBACK/1 ──► qualified membership
+                                                 │
+                                      scheduling and specialization
+                                                 │
+                                     verified sites and lowered Mid
+                                                 │
+native store ◄────── independent window identity ──┘
+```
+
+Three different keys answer three different questions.
+
+| Question | Identity | Lifetime |
+|---|---|---|
+| Which observed program is this? | SHA-256 of the exact serialized image plus zero-based saved pool ordinal | Across processes using those bytes |
+| Which closure and definition may run? | Current Lisp objects, function cells, linkage and guards | Within the current world |
+| Can generated code be reused? | Existing window key including serialized Mid, target, ABI, widths and build | Across compatible deployments |
+
+A changed image deliberately loses profile correspondence, even when a source file is unchanged. A changed backend may reuse the same observations because they describe the original program. The store decides independently whether the lowered program still matches a product. Two policies that generate identical Mid and window layouts may correctly share one product.
+
+### 5.2 Bind an opt-in identity at the existing restoration boundary
+
+1. Add `apps/common-lisp/src/node-feedback.ts` and a `./node-feedback` export in [the application package](../../../../../../apps/common-lisp/package.json). Use [system-facts.digest](../../../../../../apps/common-lisp/src/system-facts.ts) on `new Uint8Array(bytes)`. A Node `Buffer.slice()` may alias its source. Check the image byte budget before allocating the copy. Keep both the copy and computed identity private. Use [Documented](../../../../../../packages/toolkit/src/docs.ts) for author-facing help.
+2. Extract the existing resume operation in `world/session.ts` into an application-internal helper that also accepts an optional computed identity. Raw `restore` calls the same helper without an identity. Only the Node component passes one. Preserve the sequence of `readImage`, configure and `restoreImage`. Export no public constructor that accepts an asserted digest separately from the image.
+3. Carry the identity through `Resume` and `restoreImage` to `Machine.installPools`. Assign ordinal zero to the first verified pool. Increment before filtering each subsequent candidate. Image element number and program number must stay equal even if the previous element was rejected. Use one helper for qualified keys shared by the two scheduling branches. Avoid a second process-global program registry.
+4. For entry-based policies pass the optional key to `EntryPlan.pending` when registering the pool. For installation-based policies supply it in `ProgramSource` during the ordered pass. Source evaluation and compiled-file installation have no image key. A later redefinition in the same file therefore cannot accidentally pick an earlier image profile.
+
+Qualifying membership by digest as well as ordinal protects a reused selector even if its author pairs it with a different prepared image. Looking up an ordinal alone would leave this accidental cross-image match possible. Hashing all raw image restores would add cost and a Node dependency to users who never request profiles. Keeping the opt-in operation at the application boundary avoids both problems.
+
+### 5.3 Represent a small, bounded record
+
+Use [artifact.ts](../../../../../../apps/common-lisp/src/world/artifact.ts) for `frame` and `unframe` and [wire.ts](../../../../../../apps/common-lisp/src/world/wire.ts) for `row`, `entries`, `id` and `text`. The following is the logical shape of the record. The wire helpers encode fields in the declared order.
+
+```text
+CTK-CL-FEEDBACK/1
+  image digest
+  entries keyed by program ordinal
+    entries keyed by local lambda id
+      body file, start, end, calls
+```
+
+Derive total calls and program counts from function counts. Do not store both and then reconcile contradictory totals. A training offer contributes one even when the pool's `entry.calls` field is already large. Key handles by the digest-qualified string and by the decimal representation of the local id within the program collection. Use toolkit collections over maps owned by the component. Only handles and passive data leave the owner.
+
+The reader applies `ArtifactLimits` before constructing the decoded tree. Check schema, duplicate keys, integral indices, positive safe counts, safe aggregate sums and valid spans. At profile load compare the embedded digest to the digest of the private image. A mismatch is detected there with `feedback belongs to a different image`. Recorded coordinates are explanatory. Match against current verified candidates, never index a live pool, symbol table or instruction vector using an untrusted counter. A recorded lambda absent from current candidates cannot create a specialization.
+
+The frame checksum detects accidental corruption. It provides no provenance. Trusted deployments should use their existing artifact provenance controls for saved profiles. Loading a forged but structurally valid observation could direct extra compilation. The profile must never contain a binary path, executable content, a supplied proof or a serialized callback.
+
+### 5.4 Resolve a backend while preserving scheduling
+
+Change [backend.ts](../../../../../../apps/common-lisp/src/world/backend.ts) in place. Retain `when` as the only admission predicate and `groupBy` as the user grouping function. Normalize a fixed target or a target callback for accepted candidates. Use ordinary maps keyed first by the actual backend object and then by the grouping label. Maintain a list in order of first acceptance. A single map keyed only by file would allow the first backend to compile somebody else's programs. Serializing a backend's `describe()` would omit callbacks, linker identity and observer behavior.
+
+```text
+capture select, target, groupBy for this installation
+for each verified program in image order
+    source = root span with optional qualified key
+    if select exists and declines source
+        continue
+    backend = resolve target with source
+    label = groupBy(source) if grouped, otherwise this pool
+    group = group for the pair (backend, label)
+    if this is the first member, append group to ordered groups
+    append this owner to group
+
+for each group in first-acceptance order
+    targets = group.backend.compileGroup(graphs in owner order, world, linkage)
+    check existing one-executable-per-member contract
+    let Machine.installPools adopt the handles immediately
+```
+
+In `Machine.activate` preserve the pending-state transition. Build an event only when a callback needs it. When a predicate exists, pass the very same event to the accepted target resolver. Resolve against a graph seeded with the already verified Core and bytecode. The existing linker decides whether an accepted backend produces an executable. Keep the normal source path, grouped ownership and close accounting intact.
+
+The [public entry point](../../../../../../apps/common-lisp/src/index.ts) exports the new source type alongside `ProgramEntry`. Document the public changes in [the application README](../../../../../../apps/common-lisp/README.md). Existing `Collection`, `Documented`, `FormGraph`, `EntryPlan`, `InstallPlan`, `Native` and `windowStore` cover the required operations. There is no second language requiring a generic profile scheduler at this point.
+
+## 6. Choose candidates with the PERF-08 census
+
+### 6.1 What changed after the first profile
+
+Gate request `r11137` on uu provides a concrete counterexample to ranking by frequency alone. Its x86-64 VM worker completed two diagnostic reports after a primer. The verified image contained 1,629 programs. Only 43 functions appeared in the measured block. The VM recorded 50,388 dispatches, 1,270 observed Lisp frame entries and 5,989 host calls. A frame entry and a host primitive call are different events.
+
+| Program ordinal | Lambda | File in CL-PPCRE | Start | Entries | Dispatches | Dispatches per entry |
+|---:|---:|---|---:|---:|---:|---:|
+| 1561 | 8 | `repetition-closures.lisp` | 32487 | 84 | 11,256 | 134 |
+| 1553 | 13 | `repetition-closures.lisp` | 7582 | 48 | 7,680 | 160 |
+| 1467 | 3 | `convert.lisp` | 3986 | 354 | 2,832 | 8 |
+| 1467 | 2 | `convert.lisp` | 3986 | 84 | 588 | 7 |
+
+The two repetition functions account for 37.58% of dispatches and only 10.39% of entries. The third row alone accounts for 27.87% of entries and 5.62% of dispatches. The final rows even have the same starting offset within the same program. A name or starting offset cannot distinguish them. Program 1467 as a whole has 504 entries and 6,366 dispatches. Since compilation works at program granularity, compare those totals when deciding whether to admit program 1467.
+
+Selecting the repetition file in a separate path check produced two links. Dispatches dropped to 31,452 and 2,832 native invocations appeared. The ratio is 6.69 eliminated VM instructions per invocation. This is evidence of a substantial remaining transfer cost to investigate. The diagnostic supplies no elapsed-time evidence for a speedup.
+
+The first row recorded direct calls to `>=` 360 times, `+` 276 times, `FUNCALL` 276 times, `1+` 192 times, `SCHAR` 192 times and `*` 84 times. [inlineOperator](../../../../../../apps/common-lisp/src/world/native-arithmetic.ts) at the starting revision recognizes the arithmetic and comparison cases. `SCHAR` and indirect calls need their own appropriate compiler support. Check the verified sites on the actual integrated branch before attempting to enable either. Changing a policy cannot implement a missing primitive.
+
+The full digest and all observed rows are in [the qualified candidate table](../sources/02-library-candidates.tsv). [The reader](../scripts/02-library-candidates.py) uses PERF-08's checked reader and validates dispatch and entry totals. Run it with the path of the PERF-08 ticket as its argument when using separate worktrees. Its inputs are the companion ticket's `sources/01-census-x64.txt` and `scripts/02-read.py`. No constant program ordinal from this table belongs in production code. A new application image requires new matching observations.
+
+### 6.2 Join evidence without linking the application to a research script
+
+PERF-08's `scripts/01-ledger.mjs` observes machine operations in a diagnostic worker. The worker records its image digest next to `blocks`. For the `REPORT` block, `after.profile.rows` contains program ordinal, local id, root and body spans, optional name, entries, VM dispatches, native services, operation counts, direct names and host invocations. It obtains ordinals from the ordered argument to `installPools`. Programs installed outside that image have no ordinal. The training record in section 4 needs only the public entry selector. Keep the heavier diagnostic in ticket scripts.
+
+```text
+produce one image and keep its exact bytes
+run the declining entry plan over the chosen training interval
+run a separate VM census over the same input and interval
+require matching image digests and compatible worker metadata
+for each diagnostic row with a program ordinal
+    find the qualified observed program and local function
+    compare file and span, then reconcile entry counts for that interval
+    accumulate VM dispatches by program and direct names by function
+report any unmatched rows before constructing a policy
+order programs by entry count and separately by total dispatch count
+measure each lead candidate in isolation against the same bytecode control
+compare the two repetition programs together with their isolated effects
+freeze the selected membership and specialization decisions
+evaluate with fresh uninstrumented workers and a held-out input
+```
+
+The equality check on entries is meaningful for this workload's ordinary VM calls observed over the same interval. The diagnostic counts first-seen frames. A frame already executing at the start of an arbitrary sampling interval could be counted differently. Raw entry counters, frame observations, bytecode operations and host calls need distinct columns. If two runs produce different image bytes, either train both consumers from the same producer or repeat the census. Never transfer an ordinal by guessing from the file name.
+
+### 6.3 Measure the marginal work before broadening the selection
+
+Start with the maximum-entry program and the maximum-dispatch program, then the other observed repetition program. These choices follow directly from the competing rankings and the prior two-program experiment. Each isolated variant changes one admission decision. Combining the two repetition programs then probes whether their effects compose. A file-wide control measures the cost of including any cold programs from the same source.
+
+For each candidate compare the default proven sites with a run declining just the observed `>=` family and a run admitting only observed call operators in the candidate lambdas. The former tests the most frequent direct operator in the leading function. The latter tests whether unobserved specializations matter to build cost or held-out input. Compare equal partitions and identical linkers. If PERF-09 or PERF-10 changes eligible sites or continuation handling, repeat the relevant comparisons on the integrated revision. Keep the previous counts labeled by commit and image.
+
+Use `Native.observe` or [toolkit stage instrumentation](../../../../../../packages/toolkit/src/stages.ts) only for separate diagnostics. A native observer changes stack eligibility in `Native.extend`. It cannot provide representative service timing. The uninstrumented deployment still exposes `Session.describe()` and `store.describe()` snapshots at block boundaries. Relate elapsed time to changes in invocation count, requested services, words exchanged, guard misses, allocations and collections. Reject a proposed performance explanation when those counts disagree with it.
+
+## 7. Test behavior at the ownership boundaries
+
+Start with deterministic tests in the application package. Extend existing tests where they already construct the right worlds and targets. Add `apps/common-lisp/test/feedback.test.ts` for observations, mismatches and cross-session replay. Use independently constructed reference sessions. Compare Lisp results and observable effects in each world. Raw words from two worlds do not identify equal heap objects.
+
+| Case | Procedure and invariant |
+|---|---|
+| Identity | Save distinct definitions under the same file and position. Filter out an earlier pool. Train one lambda and restore in a different process. The observed key and local id select just that program. Mutating the original input buffer after profile construction cannot change the restore. |
+| Wrong input | Produce a second valid image with matching source names and different semantics. Loading the first samples for the second image diagnoses the mismatch. Reusing a qualified predicate across the two images admits no accidental ordinal match. |
+| Record boundary | Exercise a truncated frame, wrong format, checksum change, malformed or duplicate entries, counters exceeding safe totals and caller-supplied byte, nesting and item budgets. Use the existing artifact codec for validly framed malformed records. |
+| Passive inspection | Count calls to selector, target resolver, grouping function, documentation callback, native site callback and linker. Query `describe`, `help` and collection membership first. Check exact phase and event identity after restoration and use. |
+| Activation | In [entry.test.ts](../../../../../../apps/common-lisp/test/entry.test.ts) extend a recursive, reentrant case. Decline an early offer and accept a later one. The original suspended caller resumes correctly, a pending target is never bypassed, and an accepted target compiles once. |
+| Ownership | In [install.test.ts](../../../../../../apps/common-lisp/test/install.test.ts) use the order A, B, A with the same file label and two backend instances. Assert separate groups, stable member order, live byte accounting and release after the last reachable owner. |
+| Site safety | Extend [native-sites.test.ts](../../../../../../apps/common-lisp/test/native-sites.test.ts) with a selected and unselected operation, a changed function binding and an argument outside a proved numeric representation. Compare the same values, side effects and condition handling with bytecode. |
+| Real execution | Compare the event service's complete printed answer with its independent SBCL result. Include matching and rejected lines, multiple values, captured state, old closures after redefinition, a forced collection and non-local control transfer through cleanup. |
+
+For persistent reuse use a dedicated private directory per case. Process A writes the image and samples. Process B restores it, confirms absence then publication of a selected product and exits. Process C restores those exact bytes and samples, obtains a hit, executes the entry and closes. A new deployment build id exercises invalidation. Alter a verified site choice that changes a lowered operation and confirm the resulting contract separately. A different policy name alone does not imply a miss. Reuse the existing store tests for invalid payloads, evictions and publication races.
+
+## 8. Run the study on Gate
+
+### 8.1 Set up the experiment
+
+Keep probes, drivers, result readers and the numbered private Gate extension in this ticket. Use the prior [service suite](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/gate/82-service.ts) to inherit the pinned library feed and [its driver](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/50-drive.py) for worker protocol, output checks and order control. Use its `PING` command as an I/O control and `REPORT` for actual execution. The initial proof should explicitly show Node subpath resolution, a functioning restore and a real second-process store hit before scheduling long timing runs.
+
+Use [the event parser](../../../../../../apps/common-lisp/examples/event-report/parser.lisp) and [summarizer](../../../../../../apps/common-lisp/examples/event-report/summary.lisp). Train on the existing event file. For held-out correctness and timing, supply a second input exercising a changed ratio of rejected records, new service names, statuses on both sides of the server-error boundary, and durations around the application threshold of 400 ms. Preserve the compiled image by changing input data supplied to the same entry. Verify that the program actually reads the changed input and that the reference answer changes. If the producer embeds the old text, adjust the common producer before training and repeat the census on that new image.
+
+The following commands are the intended working procedure once the ticket suite exists. Run long commands inside a named tmux session. The `04-tailnet` wrapper routes Gate to the existing scheduler. The shell assignments here do not change host configuration.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-PERF-11--profile-guided-specialization-and-reuse-of-lisp-library-code
+route=ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet
+"$route/gate" link "$ticket/gate"
+"$route/gate" plan test --base 23216db
+"$route/gate" test --base 23216db --no-supersede
+"$route/gate" checkpoint --base 23216db --no-supersede
+PATH="$(pwd)/$route:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" \
+  OUT="$(pwd)/$ticket/sources" tools/bench/uu.sh clperf11-library
+"$route/gate" unlink
+```
+
+Gate handles the correctness requests on uu and bling. Inspect the plan for reached native suites and the private cross-process proof. The independent SBCL producer runs wherever its reference tools are available. A timing request runs on uu's reserved core. Save the request ids, tree revision, generated inputs, original rows, worker order and timing host state alongside the analysis. Do not interpret queue delay as compiler time.
+
+### 8.2 Compare policies without hiding startup
+
+Separate the experiments so that each answers a single question.
+
+| Study | Controls and changes | Primary outcome |
+|---|---|---|
+| Adoption cost | Raw VM restore, digest-bound VM restore, decode samples with no admissions | Incremental launch time, CPU and peak RSS for using the API |
+| Attribution | VM, application alone, entry leader, work leader, second repetition program, repetition pair | Output, time, dispatch reduction, transfers, guards, allocation and collections |
+| Site choice | Same members and groups with default, targeted omission and observed-only call specialization | Paired request time, guard misses, host services, lowering and product size |
+| Reuse | Same selected policy with plain linking, empty store, populated store and changed build | Launch to first answer, subsequent answer, CPU, peak RSS, logical bytes, hits, misses and publication |
+| Generalization | Frozen decision on the training mix and the changed input | Correctness, paired block time, tail behavior and evidence of changed coverage |
+
+Rotate workers through each position to balance order. For comparability begin with the previous service protocol's 1,000 reports per measured block. This gives only ten observations in the slowest one percent of a worker. Publish the observed tails and collection marks, and avoid a precise population-tail claim from so few events. Measure repeated blocks in independent processes, report each rotation, the paired median and range, and repeat a close or inconsistent result before recommending deployment. A holdout never determines the original selection.
+
+Track image generation, profile preparation, restore, first answer, subsequent answers and process exit separately. Store costs belong to the process that pays them. In a cold worker include compilation even when deferred until first entry. In a prewarmed deployment record the process that populated the store. Record training cost separately and state how many deployments share it.
+
+### 8.3 Decide whether a policy pays for itself
+
+For a workload with a stable repeated block, let `F` be elapsed launch through the first answer and `R` be elapsed time per subsequent report, computed from the block total divided by verified reports. Use the same definition for VM and candidate. If a service serves `n` reports, the simple estimate is
+
+```text
+T(n) = F + (n - 1) × R
+extra(n) = (F_candidate - F_vm) + (n - 1) × (R_candidate - R_vm)
+```
+
+If the candidate starts slower and each later report is faster, the first nonpositive estimated difference occurs at `1 + ceil((F_candidate - F_vm) / (R_vm - R_candidate))`. If it also runs slower, no amount of repeated work amortizes the launch penalty under this model. A faster startup with slower later work calls for reporting the opposite crossover. Compute differences within rotations. Never divide a launch time by a median request latency and label the result an observed break-even point.
+
+The model assumes stable later cost. Compare early and late blocks and collection rates. If warm-up or heap growth changes throughput, use cumulative measured elapsed time by request index and report the observed crossing or its absence instead. For multiple deployments include preparation plus the sum of each deployment's actual launch and service costs. A faster first answer alone cannot establish that operational total.
+
+## 9. Deliverables and later work
+
+Commit the profile component with identity tests, the scheduling change with behavioral tests, then the fresh-process evidence and interpreted results. Update this guide with the realized API and measured decisions. The diary must link the exact revisions, Gate receipts and any failed attempts. The milestone report should distinguish reproducible behavior, measured costs and remaining hypotheses.
+
+### Later
+
+- Cross-image matching needs a stable structural identity across expansion and binding changes. Exact images cover the present producer and avoid heuristic matches.
+- Online recompilation would require a replacement and invalidation protocol for already active units. The current experiment freezes each deployment before serving.
+- Persisting verified intermediate graphs could reduce pre-link costs. Measure those stages first because the existing store already serves executable reuse.
+- A shared profile abstraction across languages needs a second consumer with matching requirements. The existing collection, stage and deployment interfaces suffice here.

@@ -340,3 +340,56 @@ Read world/inspection.ts together with world/output.ts and the three focused tes
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp; npm run -s gate -- unlink 66-platform.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/platform,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 7 — Build the second Node addon and probe SQLite before generating bindings
+
+Commit `c9d95e36c6894cc2b423575cbed0bc6d60c06c85` completed the environment behavior. The next step needed a shared compile operation for two in-process C clients that use different calling conventions.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Searched for Node-API builders. The native window in packages/run used the only one. Extracted buildNodeAddon(output, args) there, retained the compiler, header lookup and atomic rename, and gave the window the same explicit source and linker inputs it used before. Added a two-source package test, an argument-type check and a ticket probe using SQLite 3.54.1.
+
+### Why
+
+Both clients load a .node file from a private directory. Both need the installed Node headers and atomic publication. The window consumes a fixed scratch array and cannot offer callbacks or own resources. The probe uses only the shared build step.
+
+### What worked
+
+[Gate 9790a73eb827cb6e](../sources/35-ffi-probe.txt) built a temporary addon and SQLite. The [probe](../sources/35-probe-results.txt) round-tripped INT64_MIN, a Uint8Array and a tagged external. SQLite supplied Unicode, empty text and NULL to a scoped callback. Returning one stopped after that row. A second query and close succeeded. [Gate 9cbdccfd89b82e5f](../sources/35-native-build.txt) type-checked packages/run and passed 24 tests in each mode. Remote r8231 was submitted for both hosts.
+
+### What didn't work
+
+An initial filename guess `cat packages/run/src/native/index.ts |head -42` reported `cat: packages/run/src/native/index.ts: No such file or directory`. `rg -n 'buildWindowLoader|nativeWindow' packages/run/src/{index.ts,native/window*}` reported `rg: packages/run/src/index.ts: No such file or directory (os error 2)`. Package exports point to src/run/native.ts. After the probe completed, `ls -ld /tmp/ctk-ffi-probe-* 2>/dev/null |head -2` returned `zsh:1: no matches found: /tmp/ctk-ffi-probe-*`. Its temporary directory had already been cleaned up.
+
+### What I learned
+
+[Node-API type tags](https://nodejs.org/api/n-api.html#napi_type_tag_object) work on externals. [sqlite3_exec](https://www.sqlite.org/c3ref/exec.html) returns SQLITE_ABORT after a nonzero callback result. The first probe confirmed both contracts in this environment before adopting them in generated code.
+
+### What was tricky to build
+
+The native test includes an external with a lifetime limited to one invocation. A general binding needs retirement, checks against the registering declaration, and an independent callback record for every active invocation.
+
+### What warrants a second pair of eyes
+
+The helper accepts trusted compiler arguments and provides no sandbox. A guest must never receive this entry point. The C probe uses a fixed reviewed callback only. Generated wrappers will catch and defer errors before returning through SQLite.
+
+### What should be done in the future
+
+Compile reviewed typed operations over borrowed buffers, owned handles and synchronous callbacks. Connect each to the platform registration path and test resource lifetime through nonlocal exits.
+
+### Code review instructions
+
+Review packages/run/src/native/build.ts and window-image.ts, then scripts/35-node.c and 35-node.mjs. SQLite is the existing pinned data dependency from the C and workbench suites.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/ffi-probe,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites test/packages/run,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 54feebc --no-supersede --suites cl/ffi-probe,test/packages/run,typecheck/packages/run; npm run -s gate -- unlink 67-foreign.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r8231
+```

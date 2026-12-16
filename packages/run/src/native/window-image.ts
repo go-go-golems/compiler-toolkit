@@ -10,7 +10,7 @@ import { compileMid } from '@go-go-golems/ctk-backend';
 import { I32_BIN, I32_REL, I32_TEST, I32_UN, I64_BIN, I64_REL, I64_TEST, I64_UN, MULH_OPS, OVERFLOW_OPS, SIGN_EXT, TRAPPING, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidProgram, ModuleMeta } from '@go-go-golems/ctk-mid';
 import { PAGE } from '../runtime.ts';
-import { assembleSo, buildWindowLoader, hostTarget } from './build.ts';
+import { assembleSo, buildNodeAddon, hostTarget, NATIVE_SRC } from './build.ts';
 import type { NativeWindow } from './window.ts';
 
 const WORD = BigInt64Array.BYTES_PER_ELEMENT;
@@ -93,7 +93,10 @@ export function withWindowImage<T>(program: MidProgram, words: readonly number[]
     const path = join(dir, randomUUID() + '.so');
     tk.stage('window.assemble', () => assembleSo(asm, path));
     const bytes = statSync(path).size;
-    if (!loader) tk.stage('window.loader', () => { loader = createRequire(import.meta.url)(buildWindowLoader(dir)) as Load; });
+    if (!loader) tk.stage('window.loader', () => {
+      const addon = buildNodeAddon(join(dir, 'window.node'), [join(NATIVE_SRC, 'window.c'), '-ldl']);
+      loader = createRequire(import.meta.url)(addon) as Load;
+    });
     const load = loader!;
     return use(() => {
       let handle!: ReturnType<Load>;

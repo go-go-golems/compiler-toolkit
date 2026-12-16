@@ -72,13 +72,13 @@ export function assembleSo(source: string, so: string, libDir?: string): number 
   return performance.now() - t0;
 }
 
-/** One Node-API loader per Node environment, built in the first image's private directory. */
-export function buildWindowLoader(dir: string): string {
+/** Build a trusted Node-API module in the caller's private directory. The
+ * caller supplies C sources and link options and owns loading and cleanup. */
+export function buildNodeAddon(out: string, args: readonly string[]): string {
   const include = [join(dirname(process.execPath), '../include/node'), '/usr/include/node', '/usr/local/include/node']
     .find(path => existsSync(join(path, 'node_api.h')));
-  if (!include) throw new Error('native window requires Node headers (node_api.h)');
-  const out = join(dir, 'window.node');
-  ccTo(out, o => ['-O2', '-Wall', '-fPIC', '-shared', '-o', o, '-I', include, join(NATIVE_SRC, 'window.c'), '-ldl']);
+  if (!include) throw new Error('Node addon requires Node headers (node_api.h)');
+  ccTo(out, o => ['-O2', '-Wall', '-fPIC', '-shared', '-o', o, '-I', include, ...args]);
   return out;
 }
 

@@ -6,6 +6,7 @@ import { integerValue } from './bounds.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
 import { streamError } from './stream-file.ts';
+import type { Input } from './streams.ts';
 import type { World } from './world.ts';
 
 export class GrayStreams {
@@ -42,15 +43,19 @@ export class GrayStreams {
     return this.call(stream, name, ...args) !== this.world.nil;
   }
 
-  read(stream: Word, consume: boolean, wait: boolean, binary?: boolean) {
+  read(stream: Word, op: Exclude<Input, 'LISTEN'>) {
     const w = this.world, h = w.heap;
-    if (!wait && !consume && !this.test(stream, 'LISTEN')) return null;
-    const byte = binary ?? (this.property(stream, 'STREAM-ELEMENT-TYPE') !== w.cl('CHARACTER'));
-    const op = byte ? 'READ-BYTE' : !consume ? 'PEEK-CHAR' : wait ? 'READ-CHAR' : 'READ-CHAR-NO-HANG';
+    if (op === 'PEEK-AVAILABLE') {
+      if (!this.test(stream, 'LISTEN')) return null;
+      op = 'PEEK-CHAR';
+    }
+    if (op === 'READ-ELEMENT')
+      op = w.types.streamElement(this.property(stream, 'STREAM-ELEMENT-TYPE')) === 'character' ? 'READ-CHAR' : 'READ-BYTE';
+    const eof = w.keyword('EOF');
     const value = this.call(stream, op);
-    if (value === w.keyword('EOF')) return;
-    if (byte) return integerValue(w, value);
-    if (!wait && value === w.nil) return null;
+    if (value === eof) return;
+    if (op === 'READ-BYTE') return integerValue(w, value);
+    if (op === 'READ-CHAR-NO-HANG' && value === w.nil) return null;
     if (h.kind(value) !== 'character') streamError(stream, 'expected a character or :EOF');
     return h.characterValue(value);
   }

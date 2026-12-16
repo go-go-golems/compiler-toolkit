@@ -12,7 +12,7 @@ fixture(['trivial-gray-streams','flexi-streams'], (world, dir) => {
       if (e.outcome === 'failed') console.log('last expansion', last);
       if (['done','failed'].includes(e.outcome)) console.log(e.operation, e.input, e.output, e.outcome);
     });
-    app.load(mode === 'flexi' ? 'flexi-streams-test' : 'trivial-gray-streams-test');
+    app.load(mode === 'tgs' ? 'trivial-gray-streams-test' : 'flexi-streams-test');
     assert.deepEqual(show(`(let ((s (make-instance 'trivial-gray-streams:fundamental-binary-input-stream)))
       (values (typep s 'stream) (input-stream-p s) (stream-element-type s) (open-stream-p s)))`),
       ['T','T','(UNSIGNED-BYTE 8)','T']);
@@ -40,10 +40,30 @@ fixture(['trivial-gray-streams','flexi-streams'], (world, dir) => {
           (values (coerce octets 'list) (read-line input) (read-char input nil :eof))))`);
       console.log('UTF-8', result);
       assert.deepEqual(result, ['(65 206 187 240 157 132 158 33)', '"Aλ𝄞!"', ':EOF']);
+      // Use the upstream copy functions and byte-for-byte comparison on
+      // different text encodings, newline conventions and I/O directions.
+      for (const [source, from, target, to, copy, input, output] of [
+        ['russian_koi8r_cr', '(:koi8-r :eol-style :cr)', 'russian_utf8_lf', '(:utf-8)', 'copy-stream', ':input', ':output'],
+        ['mac_chars_utf8_lf', '(:utf-8)', 'mac_chars_mac_crlf', '(:mac-roman :eol-style :crlf)', 'copy-stream*', ':io', ':io'],
+      ]) {
+        const compared = show(`(let ((flexi-streams-test::*copy-function* #'flexi-streams-test::${copy}))
+          (flexi-streams-test::copy-file #P"/flexi-streams/test/${source}.txt"
+            '${from} #P"/cache/test-copy.bin" '${to} ${output} ${input})
+          (flexi-streams-test::file-equal #P"/cache/test-copy.bin" #P"/flexi-streams/test/${target}.txt"))`);
+        console.log('transcode', source, target, compared);
+        assert.deepEqual(compared, ['T']);
+      }
       for (const suite of ['in-memory-stream', 'column', 'peek-byte', 'make-external-format', 'error-handling']) {
         const results = show('(flexi-streams-test::' + suite + '-tests)');
         console.log(suite, results);
         assert.deepEqual(results, ['T']);
+      }
+      if (mode === 'flexi-corpus') {
+        for (const suite of ['unread-char-tests', 'string-tests', 'sequence-tests', 'compare-files']) {
+          const results = show('(flexi-streams-test::' + suite + ')');
+          console.log(suite, results);
+          assert.deepEqual(results, ['T']);
+        }
       }
     }
   });

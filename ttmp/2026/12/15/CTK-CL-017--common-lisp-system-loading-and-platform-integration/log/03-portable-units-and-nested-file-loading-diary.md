@@ -422,3 +422,60 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-a
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi; npm run -s gate -- unlink 62-gray.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/gray,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/gray,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-gray.local.ts
 ```
+
+## Step 8 — Dispatch I/O to Lisp methods and exercise real stream clients
+
+The first complete Gray stream dispatch change is `e6dcf27`. Integrating `2ac8508` then let the same test restore an interrupted cursor in a fresh session. A larger upstream sequence test exposed a separate array specialization issue.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Connected the native stream walker to dynamic CLOS calls. Moved capture interception into a scoped map, kept it out of images and retained its current resolved destination during collection. Exposed typed read operations so a pending concatenated input cannot skip to a later stream. Added direct tests covering Unicode, dynamic variables, image continuation, garbage collection in a writer, LOAD, composition and byte bounds.
+
+### Why
+
+TGS signals conditions to prove invocation of each requested method. Return values alone can conceal a missing call. Its two sequence checks occupy a single result list entry, so the script verifies both the printed invocations and the list status.
+
+### What worked
+
+`19-tgs-log.txt` records 23 successful checks and 22 result entries. `19-flexi-log.txt` records exact UTF-8 octets for a mixed character and byte stream plus five upstream suites. `19-corpus-log.txt` adds two byte-exact transcodes, unread-char-tests and string-tests. The direct suites reached 61 then 65 tests in both modes with typechecking. A final concatenated-stream assertion entered the pending two-host request r8303.
+
+### What didn't work
+
+The larger suite reached `Test (FLEXI-STREAMS-TEST::SEQUENCE-EQUAL VECTOR (SUBSEQ FLEXI-STREAMS-TEST::OCTETS THIRD (+ THIRD FLEXI-STREAMS-TEST::HALF))) failed.`, then `Error: /flexi-streams/test/test.lisp:24939: /flexi-streams/encode.lisp:10790: expected a character`. The source records are in `19-corpus.txt` and `19-corpus-log.txt`.
+
+### What I learned
+
+A byte transfer and a character transfer can originate from the same bivalent stream. The specialized sequence type is an input to the transfer decision. A result matching one character conversion says nothing about the octet path.
+
+### What was tricky to build
+
+The runtime needs to retain the original sequence during the Lisp call and pass the validated start and end bounds. A nonblocking LISTEN returns a boolean. It cannot establish that the stream is exhausted.
+
+### What warrants a second pair of eyes
+
+Inspect the preservation of :EOF, NIL, open status and special bindings. Check that constructing or restoring a stream never leaves an instance retained by a JavaScript table.
+
+### What should be done in the future
+
+Resolve the upstream binary sequence failure at the shared array layer and rerun the corpus.
+
+### Code review instructions
+
+Read `world/gray.ts` and the walker in `world/streams.ts` with `test/gray.test.ts`. Compare the original failures and terminal results of the upstream run.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/tgs,cl/gray,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/tgs,cl/gray,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/gray,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/gray,typecheck/apps/common-lisp; npm run -s gate -- unlink 62-gray.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts && npm run -s gate -- plan test --base 54feebc --suites cl/flexi-corpus && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/flexi-corpus; npm run -s gate -- unlink 62-gray.local.ts
+git merge --ff-only 2ac8508
+npm run -s gate -- plan test --base 54feebc --suites cl/gray,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/gray,typecheck/apps/common-lisp
+npm run -s gate -- plan test --base 54feebc --suites cl/gray,cl/tgs,cl/flexi,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/gray,cl/tgs,cl/flexi,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8303 >ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/19-hosts-plan.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/19-hosts-plan.txt|cut -c1-180
+```

@@ -290,17 +290,59 @@ image creation.
 
 ### Gray streams
 
-The bundled module `(require :ctk-gray)` loads the `CTK.GRAY` classes and
-stream methods into the current world. This module is available before host
-module lookup. Ordinary CLOS subclasses participate in stream predicates.
+Load the bundled [CTK.GRAY module](lib/gray.lisp) with `(require :ctk-gray)`.
+REQUIRE checks this name before asking the host to locate a module. A Gray
+stream is an ordinary CLOS instance whose slots hold the cursor, open flag
+and other application state. Define methods to specialize its operations.
 
 ```lisp
 (require :ctk-gray)
-(defclass source (ctk.gray:fundamental-character-input-stream) ())
-(let ((s (make-instance 'source)))
-  (values (typep s 'stream) (stream-element-type s) (close s)))
+(defclass input (ctk.gray:fundamental-character-input-stream)
+  ((remaining :initarg :remaining :accessor remaining)))
+(defmethod ctk.gray:stream-read-char ((s input))
+  (or (pop (remaining s)) :eof))
+(defmethod ctk.gray:stream-unread-char ((s input) c)
+  (push c (remaining s))
+  nil)
+(defun source (text)
+  (make-instance 'input :remaining (coerce text 'list)))
+
+(let ((s (source "Aβ")))
+  (values (streamp s) (peek-char nil s) (read-line s) (read-char s nil :done)))
+;; T, #\A, "Aβ", :DONE
+
+(let* ((out (make-string-output-stream))
+       (in (make-concatenated-stream (make-string-input-stream "") (source "42")))
+       (echo (make-echo-stream in out)))
+  (values (read echo) (get-output-stream-string out)))
+;; 42, "42"
+
+(let ((s (source "")))
+  (values (typep s 'stream) (stream-element-type s) (open-stream-p s)))
 ;; T, CHARACTER, T
 ```
+
+| Base class or operation | Method contract |
+| --- | --- |
+| `fundamental-character-input-stream` | `stream-read-char` returns a character or `:EOF`. Provide `stream-unread-char` for default peeking and listening. `stream-read-char-no-hang` may also return NIL when input would block. |
+| `fundamental-character-output-stream` | Implement `stream-write-char`. Override `stream-line-column` to report a nonnegative column for FORMAT tabulation. Its default is NIL. |
+| `fundamental-binary-input-stream` and `fundamental-binary-output-stream` | Implement `stream-read-byte` or `stream-write-byte`. The default element type is `(unsigned-byte 8)`. A read may return `:EOF`. |
+| `stream-read-sequence` and `stream-write-sequence` | Receive the stream, original sequence, inclusive start and exclusive end. The default methods transfer individual elements. A read returns the first unwritten index. |
+| `stream-file-position` and its SETF function | Report or set the position. The default NIL means positioning is unavailable. |
+
+The [stream walker](src/world/streams.ts) follows native compositions and
+dispatches to the [Gray methods](src/world/gray.ts) in the current dynamic
+environment. Closing a composite leaves its constituent streams open.
+[Tests](test/gray.test.ts) exercise nested LOAD, partial input across image
+restore, callback collection, closed streams and nonblocking input.
+
+The [Trivial Gray Streams port](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-port.mjs)
+adds a `#+ctk` import from CTK.GRAY and forwards sequence and positioning
+methods in the fixture's private copy. It checks the two source file hashes
+before editing. [The ASDF exercise](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-systems.mjs)
+then builds the pinned TGS and Flexi Streams test systems. Flexi Streams
+supplies the encoding logic and uses ordinary Common Lisp I/O on its
+underlying streams.
 
 ### Compiling a C binding
 

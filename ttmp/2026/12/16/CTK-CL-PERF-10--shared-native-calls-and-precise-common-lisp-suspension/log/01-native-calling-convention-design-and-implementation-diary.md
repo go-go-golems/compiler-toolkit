@@ -1,0 +1,175 @@
+---
+Title: Native calling convention design and implementation diary
+Ticket: CTK-CL-PERF-10
+Status: active
+Topics:
+    - testing
+    - tooling
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: Work log for native calls and checked suspension.
+LastUpdated: 2026-12-16T15:14:04.863739764-05:00
+WhatFor: Record experiments, implementation decisions and verification.
+WhenToUse: Before resuming the calling convention work.
+---
+
+# Native calling convention design and implementation diary
+
+## Step 1: Find the cost of a first service and select the ownership boundary
+
+The branch `ctk/cl-perf-10` starts at `23216db`. I traced one recursive call through code selection, generated execution, publication into the machine, root discovery and nonlocal recovery. I reanalysed the completed PERF-07 campaign before choosing a mechanism.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, create the tickets, for each Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> Adjust when and if needed and update the design docs accordingly.
+>
+> Then work on them, in parallel if appropriate, and after each big milestone,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation**
+
+Create and deliver the PERF-10 design, then qualify an implementation against the common compiler and application evidence. Coordinate overlapping native work with PERF-09 and PERF-11.
+
+**Inferred user intent**
+
+Make ordinary calls between compiled programs less expensive while preserving Lisp identity, multiple values and the debugger's view.
+
+### What I did
+
+- Confirmed the worktree, branch and docmgr root. Created this ticket with topics testing and tooling, a guide, this diary and the work list.
+- Read the kit's API guidance, the native stack plan, machine activation code, frame and window contracts, tests, and the previous leaf and stack evidence. The timing adapter calls PERF-04's existing receipt checker with PERF-07's workload and the original measured rows.
+- Discussed design boundaries with the parent and concurrent workers. PERF-09 owns primitive lowering and argument projections. PERF-11 owns application selection. This work owns suspended state, admission and continuation transfer.
+
+### Why
+
+Copying more peer bodies into a root would address selected calls but would still rebuild every waiting caller at the first runtime request. A checked return entry can serve both ordinary leaf services and a separately linked program. The Run interface already serves a single synchronous entry over a bounded word window.
+
+### What worked
+
+The local `docmgr status --summary-only` probe identified the independent ticket tree. `npm install --offline --ignore-scripts --no-audit --no-fund` installed 40 packages, leaving only the new ticket in `git status --short`. The offline [paired table](../sources/01-depth.tsv) revalidates four orders of `r11047`. Relative to depth zero, the first read adds 4.69 microseconds per waiting caller at depth 16 and 4.23 at 64. The second read changes that slope by −0.03 and −0.05 microseconds. Neither observation is a measurement of the new implementation.
+
+### What didn't work
+
+`ls -ld node_modules` reported `ls: cannot access 'node_modules': No such file or directory` in this new worktree. The offline workspace installation above resolved this. No production tests were run in this design step.
+
+### What I learned
+
+`Machine.adopt` constructs every waiting frame, then allocates block identities. The next ordinary service follows the exact machine protocol. The words and tags needed for roots exist before that expansion in the generated records. The cost contrast includes real primitive execution and all work on the way back.
+
+### What was tricky to build
+
+The same executable can be reentered through a debugger and can be shared by several aliases. A pending caller must either own its storage exclusively or already be an ordinary frame. Merely caching a pointer to the last transfer would violate that property.
+
+### What warrants a second pair of eyes
+
+A compact caller keeps a packet prefix while a pending callee owns its inputs. Review roots at both an allocating service and the moment a successful result crosses the boundary. A declined service before execution differs from a completed service whose result no longer fits.
+
+### What should be done in the future
+
+Complete the intern guide, review the compact data flow and share it with the coordinator for delivery. Revisit the order after PERF-08 reports observed calls.
+
+### Code review instructions
+
+Read [the depth analysis](../scripts/01-depth.py) against [PERF-07's checked workload](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/24-boundary.py). Review `packStack`, `publishStack`, `emitStack` and `Machine.adopt` in order.
+
+### Technical details
+
+```sh
+pwd
+git status --branch --short
+git rev-parse --short HEAD
+docmgr status --summary-only
+docmgr ticket create --ticket CTK-CL-PERF-10 --title 'Shared native calls and precise Common Lisp suspension' --topics testing,tooling
+docmgr doc add --ticket CTK-CL-PERF-10 --doc-type design-doc --title 'A calling convention for compiled Lisp modules and precise suspension'
+docmgr doc add --ticket CTK-CL-PERF-10 --doc-type log --title 'Native calling convention design and implementation diary'
+ls -ld node_modules
+npm install --offline --ignore-scripts --no-audit --no-fund
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/scripts/01-depth.py > ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension/sources/01-depth.tsv
+```
+
+All commands used `/tmp/ctk-perf10-conventions`. The analysis only parsed earlier timing evidence. I left the producer and all checked inputs untouched.
+
+## Step 2: Revise the entry contract after the application census
+
+I reviewed the first design against the source and the application profile. The profile changes the supported inputs. A name-only entry scheme cannot reach the reported anonymous functions. I revised the guide before requesting delivery.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Use new evidence as it arrives and keep a detailed guide with the ticket. The coordinator owns the reMarkable bundle and later vault report.
+
+**Inferred user intent**
+
+Make performance work explainable and testable on existing programs as well as isolated recursive functions.
+
+### What I did
+
+- Wrote the guide from the source forms to generated fields, return points, admission, collection, fault publication and qualification.
+- Checked the PERF-08 report for Gate `r11137` and compared `Machine.invoke` with `native-flow.ts`. Chose a value-based `FUNCALL` transfer in addition to calls by name.
+- Reviewed the guide as a new reader and corrected the capture and scope contract. Filled the index and related source metadata. Confirmed the public entry points in the application exports and Mid guide.
+
+### Why
+
+The two most active anonymous functions in `repetition-closures.lisp` account for 18,936 of 50,388 VM instructions. `FUNCALL` is a common host operation, accounting for 1,234 of 5,989. These counts motivate the shape of a prototype. They do not say how much it will save.
+
+### What worked
+
+The guide is 7,745 words by `wc -w`. The metadata doctor passed. Every local Markdown destination in the guide, index, diary and ticket README existed. Re-reading the archived data reproduced the paired table exactly. PERF-09 agreed to exclude ordinary-only heap projections from stack entry. PERF-11 owns the activation policy. I will check the installed executable and pending state at the time of a compact transfer.
+
+### What didn't work
+
+The first conceptual design excluded every unnamed function. The PERF-08 results demonstrated that limitation before implementation. No production test was requested or executed in this step.
+
+### What I learned
+
+`Machine.invoke` stores captures in `slots` and starts `locals` empty. `native-flow.ts` starts the active slot sequence with the captures. Existing `adopt` can conflate the two because it assumes a closure with no captures. Preserve the distinction when we expose a closure from its packed segment.
+
+### What was tricky to build
+
+Scope depths count binding introductions in the current function. A capture must stay in the active slot map without being discarded when a nested scope closes. An evaluated closure is a value. A previously evaluated value can outlive the replacement of a global binding.
+
+### What warrants a second pair of eyes
+
+The review before editing recorded the following findings.
+
+Reader review before revision. The draft explains a recursive service, then moves directly from direct symbol linkage to a private stack layout. That leaves the most common entry form in the new campaign unexplained. Show the measured anonymous closure rows and a complete FUNCALL example. Specify when multiple closures can share code, which object guards a call, how captured lexical slots and aliased cells survive suspension, how ordinary frame local counts exclude captures, what happens when a function is redefined and how to test this. Distinguish guest captures from collector roots. Describe incremental qualification and memory risks of widening entry. Correct the language about GC registration callbacks. Include instruction and capture bookkeeping in the review matrix. Keep services with callbacks out of the admission path.
+
+### What should be done in the future
+
+Request delivery of the guide, then implement and qualify a shared return path. Measure the number of eligible calls reaching a generated entry before making any inference about the application.
+
+### Code review instructions
+
+Read sections 2.1, 3.3, 4.3 and 5 of the guide. Follow the two `offset-reader` closures through `Machine.invoke`, `nativeFlow` and `Machine.adopt`. Compare the paired contrasts to the older campaign before reading forecasts.
+
+### Technical details
+
+```sh
+set -e
+docmgr task check --ticket CTK-CL-PERF-10 --id 4r4e
+docmgr changelog update --ticket CTK-CL-PERF-10 --entry 'Document checked native continuations, archive paired service contrasts and include dynamic closure entry from Gate r11137.'
+set -e
+docmgr doctor --ticket CTK-CL-PERF-10 --stale-after 30
+ticket=ttmp/2026/12/16/CTK-CL-PERF-10--shared-native-calls-and-precise-common-lisp-suspension
+for f in "$ticket"/{index,README}.md "$ticket"/{design-doc,log}/*.md; do
+  rg -o --no-filename --replace '$1' '\]\(([^)# ]+)\)' "$f" | while read -r link; do
+    test -f "$(dirname "$f")/$link" || { echo "missing $f $link"; exit 1; }
+  done
+done
+python3 -B "$ticket"/scripts/01-depth.py | cmp "$ticket"/sources/01-depth.tsv -
+wc -w "$ticket"/design-doc/*.md
+```
+
+All changes in this step are scoped to this ticket. The receipt remains in the PERF-08 ticket and is identified by its exact relative location in the guide.

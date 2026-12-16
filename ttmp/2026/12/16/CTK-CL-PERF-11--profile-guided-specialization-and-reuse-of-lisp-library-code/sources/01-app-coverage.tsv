@@ -1,0 +1,11 @@
+arm	rotation	vm_removed	removed_percent	invokes	vm_removed_per_invoke	median_delta_us
+entry	0	1543	6.1477	301	5.1262	858.7650
+entry	1	1543	6.1477	301	5.1262	2105.8105
+entry	2	1543	6.1477	301	5.1262	1272.7625
+entry	3	1543	6.1477	301	5.1262	571.8480
+entry	paired_median	-	-	-	-	1065.7638
+group	0	1543	6.1477	301	5.1262	2595.8900
+group	1	1543	6.1477	301	5.1262	2189.4435
+group	2	1543	6.1477	301	5.1262	1173.4900
+group	3	1543	6.1477	301	5.1262	725.4440
+group	paired_median	-	-	-	-	1681.4667

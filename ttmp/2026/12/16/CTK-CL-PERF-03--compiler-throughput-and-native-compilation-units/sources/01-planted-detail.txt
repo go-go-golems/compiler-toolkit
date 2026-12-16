@@ -1,0 +1,43 @@
+r10575 cl/install-policies @x64 (job j10576 on uu): 1 item did not pass
+  cl/install-policies: fail: cl/install-policies on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j10576/log / cl/install-policies/ok on uu: 0 passed, expected at least 1; 1 failed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j10576/log, its last 40 lines:
+    | ✖ a later group failure releases every completed library exactly once (135.668449ms)
+    |   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    |
+    |   0 !== 1
+    |
+    |       at TestContext.<anonymous> (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10576/enforce/apps/common-lisp/test/install.test.ts:96:10)
+    |       at Test.runInAsyncScope (node:async_hooks:227:14)
+    |       at Test.run (node:internal/test_runner/test:1325:25)
+    |       at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+    |       at Test.postRun (node:internal/test_runner/test:1465:19)
+    |       at Test.run (node:internal/test_runner/test:1390:12)
+    |       at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    |     generatedMessage: true,
+    |     code: 'ERR_ASSERTION',
+    |     actual: 0,
+    |     expected: 1,
+    |     operator: 'strictEqual',
+    |     diff: 'simple'
+    |   }
+    |
+    | test at packages/run/test/window.test.ts:246:1
+    | ✖ disjoint windows own one checked native image through the last close (40.861592ms)
+    |   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    |
+    |   1 !== 0
+    |
+    |       at TestContext.<anonymous> (file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j10576/enforce/packages/run/test/window.test.ts:267:12)
+    |       at Test.runInAsyncScope (node:async_hooks:227:14)
+    |       at Test.run (node:internal/test_runner/test:1325:25)
+    |       at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+    |       at Test.postRun (node:internal/test_runner/test:1465:19)
+    |       at Test.run (node:internal/test_runner/test:1390:12)
+    |       at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    |     generatedMessage: true,
+    |     code: 'ERR_ASSERTION',
+    |     actual: 1,
+    |     expected: 0,
+    |     operator: 'strictEqual',
+    |     diff: 'simple'
+    |   }

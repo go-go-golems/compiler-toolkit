@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
 import { mid } from '@go-go-golems/ctk-mid';
+import { linkWindows } from '@go-go-golems/ctk-run';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
 import { withWindowImage } from '../src/native/window-image.ts';
 
@@ -240,4 +241,36 @@ test('window stages expose target and link work and release a new image on obser
   assert(names.includes('window.target'));
   assert(names.indexOf('window.assemble') > names.indexOf('window.target'));
   assert(names.indexOf('window.open') > names.indexOf('window.assemble'));
+});
+
+test('disjoint windows own one checked native image through the last close', () => {
+  const before = mappings();
+  for (const first of [0, 1]) {
+    const handles = linkWindows(nativeWindow, kernels(), [[1], [3]]);
+    assert.equal(mappings(), before + 1);
+    assert.equal(handles[0].bytes, handles[1].bytes);
+    const word = BigInt64Array.of(41n), frame = BigInt64Array.of(1n, 3n, 0n);
+    handles[0].invoke(0, word);
+    handles[1].invoke(0, frame);
+    assert.deepEqual([...word, ...frame], [42n, 1n, 3n, 9n]);
+    assert.throws(() => handles[1].invoke(0, word), /BigInt64Array/);
+    // The adjacent entry is valid in the parent, but belongs to another owner.
+    assert.throws(() => handles[0].invoke(1, frame), /partition function index/);
+    assert.throws(() => handles[1].invoke(-1, frame), /partition function index/);
+    handles[first].close();
+    handles[first].close();
+    assert.equal(mappings(), before + 1);
+    assert.throws(() => handles[first].invoke(0, frame), /closed/);
+    handles[1 - first].invoke(0, frame);
+    assert.equal(frame[0], first === 0 ? 1n : 2n);
+    handles[1 - first].close();
+    assert.equal(mappings(), before);
+  }
+});
+
+test('window groups cover every function before invoking the linker', () => {
+  const unit = kernels();
+  for (const groups of [[], [[1]], [[1, 3], []], [[1], [3, 2]]]) {
+    assert.throws(() => linkWindows(() => assert.fail('unexpected link'), unit, groups), /partition/);
+  }
 });

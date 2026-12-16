@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Heap } from '../src/world/heap.ts';
+import { NativeHeap } from '@go-go-golems/ctk-common-lisp/node-heap';
 import type { Word } from '../src/world/heap.ts';
 
 const nil = 1n;
@@ -125,8 +126,8 @@ test('signed integer storage crosses fixnum and limb boundaries without losing s
   }
 });
 
-test('a raw limb identical to a live handle neither marks it nor becomes a tagged field', () => {
-  const h = new Heap({ initialWords: 6, verify: true });
+for (const H of [Heap, NativeHeap]) test(H.name + ' a raw limb identical to a live handle neither marks it nor becomes a tagged field', () => {
+  const h = new H({ initialWords: 6, verify: true });
   const pair = h.cons(nil, nil);
   const bignum = h.integer((1n << 64n) | pair);
   h.roots(() => [bignum]);
@@ -182,7 +183,7 @@ test('complex promotion rounds exact components directly to the common float pre
   assert.throws(() => h.float(Number.MAX_VALUE, 'single'), /finite float/);
 });
 
-test('all directed graphs on three vertices retain exactly the reachable vertices', () => {
+for (const H of [Heap, NativeHeap]) test(H.name + ' all directed graphs on three vertices retain exactly the reachable vertices', () => {
   // Three is the smallest graph allowing a two-edge path through distinct
   // vertices. Encode each possible row as a 3-bit subset. Every shortest
   // simple path has length at most two, so two expansions suffice.
@@ -191,7 +192,7 @@ test('all directed graphs on three vertices retain exactly the reachable vertice
     const expand = (mask: number) =>
       rows.reduce((out, row, i) => mask & (1 << i) ? out | row : out, mask);
     for (let roots = 0; roots < 8; roots++) {
-      const h = new Heap({ initialWords: 3 * 4, verify: true });
+      const h = new H({ initialWords: 3 * 4, verify: true });
       const objects = rows.map(() => h.allocate('vector', [nil, nil, nil]));
       for (const [i, row] of rows.entries()) {
         for (const [j, target] of objects.entries()) if (row & (1 << j)) h.set(objects[i], j, target);
@@ -216,8 +217,8 @@ test('all directed graphs on three vertices retain exactly the reachable vertice
   }
 });
 
-test('a deep list spanning the unsigned 16-bit domain is traced iteratively', () => {
-  const h = new Heap();
+for (const H of [Heap, NativeHeap]) test(H.name + ' a deep list spanning the unsigned 16-bit domain is traced iteratively', () => {
+  const h = new H();
   let root = nil;
   const size = 1 << 16;
   for (let i = 0; i < size; i++) root = h.cons(h.integer(BigInt(i)), root);
@@ -254,8 +255,8 @@ test('replacing a byte table with a list under three different collection schedu
   }
 });
 
-test('verification detects a stale external root and stress exposes an unprotected argument', () => {
-  const h = new Heap({ stress: true, verify: true });
+for (const H of [Heap, NativeHeap]) test(H.name + ' verification detects a stale external root and stress exposes an unprotected argument', () => {
+  const h = new H({ stress: true, verify: true });
   const lost = h.string('left');
   const next = h.string('right');
   assert.throws(() => h.cons(lost, next), /unknown heap handle/);
@@ -338,11 +339,11 @@ test('one pending pair fits the allowance but an additional header crosses the h
   assert.equal(h.describe().usedWords, maxWords);
 });
 
-test('ordinary quota collection protects repeated initial values and weak arguments in flight', () => {
+for (const H of [Heap, NativeHeap]) test(H.name + ' ordinary quota collection protects repeated initial values and weak arguments in flight', () => {
   // Four occupied words plus two more exceed the ordinary five-word limit.
   // Only the three-word dead pair is collectible while building the result.
   for (const kind of ['vector', 'weak', 'cell'] as const) {
-    const h = new Heap({ initialWords: 8, maxWords: 8, verify: true });
+    const h = new H({ initialWords: 8, maxWords: 8, verify: true });
     const guard = h.reservation(3, Error('unexpected pressure'));
     guard.enter();
     h.cons(nil, nil);
@@ -356,9 +357,9 @@ test('ordinary quota collection protects repeated initial values and weak argume
   }
 });
 
-test('a selected continuation can allocate before a second independent reservation is armed', () => {
+for (const H of [Heap, NativeHeap]) test(H.name + ' a selected continuation can allocate before a second independent reservation is armed', () => {
   const pairWords = 3, maxWords = pairWords * 3;
-  const h = new Heap({ maxWords, verify: true });
+  const h = new H({ maxWords, verify: true });
   const refusal = Error('normal limit');
   const guard = h.reservation(pairWords, refusal);
   guard.enter();
@@ -400,8 +401,8 @@ test('a prepared reservation is passive between drives and only its owner can re
   h.verify();
 });
 
-test('compaction preserves sparse world identities and rejects an alias with equal folded halves', () => {
-  const h = new Heap({ verify: true }), other = new Heap({ verify: true });
+for (const H of [Heap, NativeHeap]) test(H.name + ' compaction preserves sparse world identities and rejects an alias with equal folded halves', () => {
+  const h = new H({ verify: true }), other = new H({ verify: true });
   const keep: Word[] = [];
   h.roots(() => keep);
   // Use every possible byte length, including empty storage. Another heap
@@ -429,8 +430,8 @@ test('compaction preserves sparse world identities and rejects an alias with equ
   assert.equal(h.length(h.allocate('vector', [])), 0);
 });
 
-test('a failed trace cannot contaminate retries, image reachability or weak cleanup', () => {
-  const h = new Heap({ initialWords: 16, verify: true });
+for (const H of [Heap, NativeHeap]) test(H.name + ' a failed trace cannot contaminate retries, image reachability or weak cleanup', () => {
+  const h = new H({ initialWords: 16, verify: true });
   const symbol = 5n; // Symbol tag, distinct from NIL.
   h.allocate('cell', [nil]);
   const earlier = h.allocate('weak', [nil]);

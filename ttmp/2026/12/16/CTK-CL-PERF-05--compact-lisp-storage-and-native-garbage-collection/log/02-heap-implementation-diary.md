@@ -316,3 +316,63 @@ Read [the native tests](../../../../../../apps/common-lisp/test/native-heap.test
 ### Technical details
 
 Every timing interval uses the same compiler and workload source in that request. The total sums instrumented phases only. Process creation, imports, post-run assertions and session shutdown are outside those windows. Inputs are synthetic for the standalone leaf. The Lisp worker invokes its actual defined functions and checks both return values, retained words, object release and whether native calls occurred.
+
+## Step 6: Check both paths and repeat the original heap beside the candidate
+
+The first comparisons timed the variants in separate requests. A quieter matched rotation put each control immediately beside the corresponding candidate and reversed their order within every position. It changes the conclusion about traversal. Application results remained much smaller than the heap-only effect.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Distinguish representation costs from differences between timing requests and worker environments.
+
+**Inferred user intent** Retain a simple default that earns its cost in actual programs.
+
+**Commit (boundary and observations)** `16ecaa7` — checked construction and optional Node scanning.
+
+### What I did
+
+- Added the `@go-go-golems/ctk-common-lisp/node-heap` opt-in export and documented a complete session. The existing stage script copies all TS and C sources and exports, with no new runtime dependency.
+- Matched both heaps against the independent 4,096 graph/root cases, raw integer limbs, stale identities, interrupted traversal, recovery and a 65,536-pair list. Refused shared scratch views, required a live handle when attaching arena metadata and kept the C frontier within the representable queue range.
+- Replayed `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede --suites typecheck/apps/common-lisp,cl/heap-native,cl/heap-traversal`. Repeated after correcting the test annotation.
+- Built [the paired harness](../scripts/06-paired.sh) from the original worker and a checksum-verified `git show 9b64a50:apps/common-lisp/src/world/heap.ts`. Only the relative numeric helper import changes in that control. Both process variants receive an explicit `World` with the selected heap. The harness removes only its generated inputs when done.
+- Ran `bash ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/scripts/06-paired.sh perf05-pair`. Rechecked the original serial comparisons and `python3 scripts/02-results.py --pair perf05-pair` after retrieving the diagnostic logs.
+
+### Why
+
+With only a handful of process positions per request, a shift in neighbor utilization can dominate a small difference. Pair in both directions at every rotation of heap, VM and native. Preserve the earlier records as a check on the stability of the conclusion.
+
+### What worked
+
+r10713 passed five items. All arithmetic, history and native mode checks passed for r10719 and r10722. CPU 11's peers were busy at most 1.1 percent. Allocating 342,016 pairs went from 273.60 to 162.24 ms and compacting to exactly half as many went from 234.87 to 48.07 ms. Traversal went from 50.03 to 28.77 ms. All six ratios for each of these operations were below one. The three complete cycles had a matched median ratio of 0.374. Across the application list windows the VM ratio was 1.011 and the native executor ratio 0.965.
+
+### What didn't work
+
+- The first expanded request r10707 passed the four behavioral items but `npm run check` on uu reported `test/native-heap.test.ts(17,35): error TS2345: Argument of type 'Uint8Array<SharedArrayBuffer>' is not assignable to parameter of type 'Uint8Array<ArrayBuffer>'.` The test helper inferred the type from a private buffer, preventing the intentionally shared negative input. I annotated the argument as `Uint8Array` so the test now accepts precisely the scanner's parameter type.
+- My first README edit read a truncated buffer. `git diff --stat` reported 253 lines changed. I reconstructed the original file from `git show HEAD:apps/common-lisp/README.md` and inserted only the new section. The staged change adds 26 lines.
+- The initial log fetch loop used `set -- $pair` in zsh. The message was `zsh:1: no such file or directory: ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/sources/r10713 cl/heap-native--x64.txt`. I split the request name from the suite with explicit prefix and suffix removal. Both architecture logs are present.
+
+### What I learned
+
+The paired observation does not support the earlier traversal regression. It also does not demonstrate that all Lisp programs benefit. The process data still include independent JS engine warmup effects. Read profiles and elapsed windows separately.
+
+### What was tricky to build
+
+The control needs the actual original class and current world services, without carrying a second production implementation. A generated input with the original file digest and a single import relocation solves that. Both process types execute identical generated workload code.
+
+### What warrants a second pair of eyes
+
+Check the variant order against the raw JSONL, starting with the `empty` and `list` records. Confirm the control class is used for the Lisp programs as well as the synthetic populations.
+
+### What should be done in the future
+
+Compare ordinary CL-016 workloads in both deployments and replay actual CL-018 debugger, restart and observer interruption scenarios before recommending a collector.
+
+### Code review instructions
+
+Start with [the paired results](../sources/06-pair.tsv), [the host state](../sources/perf05-pair.state.txt) and [the generation step](../scripts/06-generate.py).
+
+### Technical details
+
+The allocated x64 sample held 54.270 versus 16.790 MiB of V8 data, 7.966 versus 16.466 MiB of array backing, and 210.160 versus 154.023 MiB of RSS. The arm64 RSS sample changed from 205.828 to 141.863 MiB. These are post-V8-GC observations in separate diagnostics. They are not maxima or samples taken during the timing intervals.

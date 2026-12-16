@@ -12,8 +12,9 @@ test('Node scan checks borrowed views, exact headers, slots and bounds before us
   const types = Uint8Array.of(0), buckets = Uint32Array.of(1, 1);
   const strong = Uint8Array.of(1), symbols = new BigInt64Array(0);
   const watch = Uint8Array.of(0), slots = Uint8Array.of(1), queue = Uint32Array.of(0, 1, 0);
-  const run = (ranges = starts, visited = slots) =>
+  const run = (ranges = starts, visited: Uint8Array = slots) =>
     scan(arena, ranges, types, buckets, strong, symbols, watch, visited, queue);
+  assert.throws(() => run(starts, new Uint8Array(new SharedArrayBuffer(1))), /view/);
   run();
   assert.deepEqual([...queue], [1, 1, 0]);
   queue[0] = 0;
@@ -62,6 +63,7 @@ for (const H of [Heap, NativeHeap]) {
     assert.equal(retired.length, 5);
     assert.equal(new Set(retired).size, 5);
     assert.throws(() => h.get(live, 0), /unknown heap handle/);
+    assert.throws(() => h.attach(live, () => []), /unknown heap handle/);
   });
 
   test(H.name + ' generated list and cell construction publishes all valid fields together', () => {
@@ -99,6 +101,8 @@ for (const H of [Heap, NativeHeap]) {
 test('unpublished construction guards pressure, malformed output and callback reentry', () => {
   const h = new Heap({ initialWords: 6, maxWords: 6 });
   const values = new BigInt64Array(6);
+  const shared = new BigInt64Array(new SharedArrayBuffer(values.byteLength));
+  assert.throws(() => h.construct('pair', 2, shared, () => {}), /window/);
   assert.throws(() => h.construct('pair', 2, values.subarray(1), () => {}), /window/);
   assert.throws(() => h.construct('pair', 2, values, b => { b[3] = nil; }), /header/);
   assert.throws(() => h.construct('pair', 2, values, b => { b[1] = b[3]; }), /edge/);
@@ -106,6 +110,7 @@ test('unpublished construction guards pressure, malformed output and callback re
   assert.throws(() => h.construct('pair', 2, values, b => { b[5] = b[0] ^ 4n; }), /edge/);
   assert.throws(() => h.construct('pair', 2, values, () => h.collect()), /in progress/);
   assert.throws(() => h.construct('pair', 2, values, () => h.cons(nil,nil)), /in progress/);
+  assert.throws(() => h.construct('pair', 2, values, () => h.imageLiveness()), /in progress/);
   assert.equal(h.describe().allocations, 0);
   assert.equal(h.alive(values[0]), false);
   const reserve = h.reservation(3, Error('test reserve'));

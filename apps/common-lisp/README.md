@@ -1339,6 +1339,32 @@ on that form until the last stage is consumed. The next `read()` releases the pr
 Construct symbols through `World` and cells through their symbols. See the
 [collector review](../../ttmp/2026/12/15/CTK-CL-RET3--review-lisp-expansion-control-and-toolkit-boundaries/design-doc/01-reviewing-the-compiler-and-runtime-after-recovery-became-programmable.md) and the [world guide](../../ttmp/2026/12/14/CTK-CL-007--persistent-common-lisp-world-and-definition-cells/design-doc/01-object-identity-and-definition-lookup-in-a-live-lisp-world.md).
 
+Heap handles are stable across compaction. Dense slot numbers and word offsets
+are private to the collector. `w.heap.describe()` reports object counts and
+arena words. Side tables, tracing scratch and native code also occupy memory.
+
+A Node host can opt into the [native field scanner](src/node-heap.ts) when
+it repeatedly collects substantial live data. It builds a Node addon on
+first use with Run's C toolchain. The standard `Heap` stays portable. Both
+collectors use the same metadata callbacks, weak references, compaction and
+recovery protocol. Either can run with the VM or the native executor.
+
+```ts
+import { Session, World } from '@go-go-golems/ctk-common-lisp';
+import { NativeHeap } from '@go-go-golems/ctk-common-lisp/node-heap';
+
+const session = new Session(new World(new NativeHeap()));
+try {
+  session.evaluate('(defparameter *data* (list 10 20 30))');
+  console.log(session.world.heap.collect().objects);
+  console.log(session.world.heap.describe().usedWords);
+} finally { session.close(); }
+```
+
+Include the first-use cost when choosing a collector. See the
+[matched measurements](../../ttmp/2026/12/16/CTK-CL-PERF-05--compact-lisp-storage-and-native-garbage-collection/reference/01-storage-experiment-controls-and-adoption-decision.md)
+for the measured tradeoff and scope.
+
 ### Recovering from a bounded Lisp heap
 
 Pass `maxWords` to `Heap` to cap the Lisp arena. Each object costs one header word

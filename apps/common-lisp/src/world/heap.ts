@@ -126,6 +126,7 @@ export class Heap extends Documented<HeapStats> {
    * Both callbacks run inside collection and must not allocate Lisp objects. */
   attach(owner: Word, edges: () => Iterable<Word>, retire?: () => void) {
     if (this.metadata.has(owner)) throw Error('duplicate metadata owner');
+    if (isHandle(owner)) this.slot(owner);
     const entry = { edges, retire };
     this.metadata.set(owner, entry);
     return () => { if (this.metadata.get(owner) === entry) this.metadata.delete(owner); };
@@ -150,6 +151,7 @@ export class Heap extends Documented<HeapStats> {
   /** @internal Use the collector's strong edge traversal without moving or
    * freeing any object a caller still retains in the source heap. */
   imageLiveness() {
+    if (this.constructing) throw Error('heap construction in progress');
     const { slots, owners: live } = this.mark(this.persistent, []);
     // Image predicates can outlive a slide. Snapshot identities, not slots.
     for (let i = 0; i < this.count; i++) if (slots[i]) live.add(this.arena[this.starts[i]]);
@@ -487,6 +489,8 @@ export class Heap extends Documented<HeapStats> {
    * when construction would need a collection or a pressure decision. */
   construct(kind: 'pair' | 'cell', count: number, frame: BigInt64Array, invoke: (frame: BigInt64Array) => void) {
     if (this.constructing) throw Error('heap construction in progress');
+    if ((kind !== 'pair' && kind !== 'cell') || !(frame instanceof BigInt64Array))
+      throw Error('invalid heap construction window');
     const stride = kind === 'pair' ? 3 : 2;
     const words = count * stride;
     if (!Number.isSafeInteger(count) || count <= 0 || words > frame.length ||
@@ -538,7 +542,8 @@ export class Heap extends Documented<HeapStats> {
       }
       for (const w of argumentsInFlight) visit(w);
     };
-    if (this.scan && this.buckets instanceof Uint32Array) return this.scan({
+    // The native queue stores both its cursor and each identity in u32.
+    if (this.scan && this.buckets instanceof Uint32Array && this.count + this.metadata.size <= 0xffffffff) return this.scan({
       arena: this.arena, starts: this.starts.subarray(0, this.count + 1), types: this.types.subarray(0, this.count),
       buckets: this.buckets, strong, weakKind: kindId.weak, metadata: this.metadata,
       slot: w => this.slot(w), roots,

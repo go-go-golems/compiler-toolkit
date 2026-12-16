@@ -101,3 +101,63 @@ cp /home/manuel/.cache/ctk-gate/gated/local-jobs/c80c7b-j2/log ttmp/2026/12/16/C
 docmgr task check --ticket CTK-CL-020 --id qlsf && docmgr changelog update --ticket CTK-CL-020 --entry 'Confirmed lost literal Space, case collisions and incorrectly qualified symbols in the pre-change VM and native compiler. Both matched numeric profiles passed.'
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/log/01-implementation-diary.md --file-note 'ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md:Guide and implementation contracts' --file-note 'ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/02-observations.txt:Unmodified baseline with char, package, graph and numeric observations'
 ```
+
+## Step 2 — Specify the boundary between syntax and formatting
+
+The [intern guide](../design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md) now records the complete input domain, algorithms and alternatives before any product edits. Its three concrete failures are pinned to `f922ac3`, the disk observation commit. The ticket is ready for review by the coordinator.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Read the HyperSpec rules for character pairs, readtable case, printing numbers and symbols, conditional newlines, FORMAT case, readable objects and standard I/O controls. Related the relevant implementation files to the design document. Added full implementation and verification instructions with runtime and data diagrams.
+
+### Why
+
+Cross-implementation output alone is insufficient. SBCL uses a named Space but the character printer rule specifies the graphic spelling. An explicit token boundary addresses that difference without changing emitted data when a line fits.
+
+### What worked
+
+The document doctor returned `All checks passed` and the local link check found all 22 references in the guide, index and initial diary entry.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+The case decision for an extended token includes its package, whereas an escaped package prefix contributes no letters. A quoted prefix is enough to isolate the existing local name policy under `:invert`.
+
+### What was tricky to build
+
+Keep a distinction between an escaped print under the same readtable and a readable output for the standard reader. Distinguish layout padding from blanks inside syntax while respecting ordinary PPRINT-NEWLINE behavior.
+
+### What warrants a second pair of eyes
+
+Review use of the existing capture when a nested Lisp method writes with *PRINT-PRETTY* temporarily disabled. Review the documented paired read-base and default-float controls.
+
+### What should be done in the future
+
+Wait for the coordinator to publish the design to reMarkable before starting product changes. Develop the regression tests against the original observations.
+
+### Code review instructions
+
+Read the baseline table followed by each decision. Start at `Printer.emit` for the literal path and `Readtable.fold` for the symbol path.
+
+### Technical details
+
+```sh
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md --file-note '/tmp/ctk-cl-020-readability/apps/common-lisp/src/world/printer.ts:Character and symbol spellings' --file-note '/tmp/ctk-cl-020-readability/apps/common-lisp/src/world/pretty-layout.ts:Whitespace handling at line breaks' --file-note '/tmp/ctk-cl-020-readability/apps/common-lisp/src/world/readtable.ts:Escaping and token conversion' --file-note '/tmp/ctk-cl-020-readability/apps/common-lisp/src/world/strings.ts:Source scalar classification and comparisons' --file-note '/tmp/ctk-cl-020-readability/apps/common-lisp/src/world/reader.ts:Reading tokens under dynamic numeric and case bindings' --file-note '/tmp/ctk-cl-020-readability/apps/common-lisp/src/text.ts:Generated scalar transformations' && docmgr doc relate --ticket CTK-CL-020 --file-note 'ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md:Intern implementation guide' --file-note 'ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/01-round-trip.lisp:Shared file test'
+docmgr task check --ticket CTK-CL-020 --id go51 && docmgr changelog update --ticket CTK-CL-020 --entry 'Completed the design guide from the observations committed in f922ac3 and the applicable HyperSpec clauses. Ready for coordinator review and publication.'
+docmgr doctor --ticket CTK-CL-020 --stale-after 30
+python3 - <<'PY'
+from pathlib import Path
+import re
+for document in [Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/index.md'),Path('ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/log/01-implementation-diary.md')]:
+    links = [link for link in re.findall(r'\]\(([^)]+)\)',document.read_text()) if not link.startswith(('https://','http://','#'))]
+    pending = [link for link in links if not (document.parent / link.split('#')[0]).exists()]
+    print(document.name, len(links), pending)
+PY
+```

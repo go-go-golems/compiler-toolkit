@@ -8,12 +8,16 @@ Topics:
 DocType: index
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md
+      Note: Intern implementation guide
+    - Path: repo://ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/scripts/01-round-trip.lisp
+      Note: Shared file test
 ExternalSources: []
-Summary: "Preserve character data across conditional pretty breaks and keep symbol lookup consistent across readtable modes and compiler clients."
+Summary: Preserve character data across conditional pretty breaks and keep symbol lookup consistent across readtable modes and compiler clients.
 LastUpdated: 2026-12-16T03:24:38.100136312-05:00
-WhatFor: "Connect the CL-018 qualification evidence to fixes for source and file readback."
-WhenToUse: "Before changing case conversion, token printing or layout."
+WhatFor: Connect the CL-018 qualification evidence to fixes for source and file readback.
+WhenToUse: Before changing case conversion, token printing or layout.
 ---
 
 # Common Lisp readable external representations and lexical case

@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-homes.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts, 71-home-tests.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/71-home-tests.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret5-homes for ctk-cl-ret5-homes on tree f81260c5862dfa18 (HEAD c1a1058 + changes): 4 demands, 4 items before listing
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/common-lisp          x64
+  required    cl/stable-homes                     x64
+  required    cl/home-tests                       x64
+  --suites leaves out test/apps/common-lisp, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/stable-homes, cl/home-tests)
+submitted r1: test ctk-cl/ret5-homes: 4 items, expected under a minute (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret5-homes (r1) on tree f81260c5862dfa18 after 0:34: 4 items, 4 run, 0 shared, 0 already proven
+  narrowed to --suites cl/home-tests,cl/stable-homes,typecheck/packages/mid,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 0ee300a3beaa; this checkout is tree 02942db1c068ca45)
+pass  typecheck/packages/mid @x64          laptop    ok 1
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/stable-homes @x64                 laptop    ok 1
+pass  cl/home-tests @x64                   laptop    checks-off 29, checks-on 29

@@ -1,0 +1,32 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 68-snapshot.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/68-snapshot.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/ret5-transport for ctk-cl-ret5-transport on tree 91ca28b4889b8695 (HEAD 935e0fe + changes): 5 demands, 5 items before listing
+  required    test/packages/run                   x64
+  required    test/packages/run                   arm64
+  required    typecheck/packages/run              x64
+  required    cl/review-snapshot                  x64
+  required    cl/review-snapshot                  arm64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 91ca28b4889b8695 in 2.0 s
+uu: copied tree 91ca28b4889b8695 in 8.0 s
+submitted r7965: test ctk-cl/ret5-transport: 19 items, expected about 7 min (measured, and configured for 2 of 5 demands not measured yet)
+  listed 1 of 1 suites' items on uu in 0.4 s
+[1:04] r7965: 0 of 19 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 7 min more (measured, and configured for 2 of 5 demands not measured yet)
+[2:00] r7965: 0 of 19 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 2 of 5 demands not measured yet)
+[3:00] r7965: 0 of 19 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 5 demands not measured yet)
+[4:03] r7965: 0 of 19 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 2 of 5 demands not measured yet)
+[5:05] r7965: 0 of 19 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 2 of 5 demands not measured yet)
+[6:05] r7965: 2 of 19 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 1 of 3 demands not measured yet)
+[7:01] r7965: 2 of 19 items have an outcome; 0 jobs running, 3 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 1 of 3 demands not measured yet)
+[8:05] r7965: 2 of 19 items have an outcome; 2 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 1 of 3 demands not measured yet)
+[9:03] r7965: 11 of 19 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[10:04] r7965: 11 of 19 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+[11:07] r7965: 11 of 19 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times; some of its jobs have run past their estimates)
+PASS  test ctk-cl/ret5-transport (r7965) on tree 91ca28b4889b8695 after 11:15: 19 items, 19 run, 0 shared, 0 already proven
+  narrowed to --suites test/packages/run,typecheck/packages/run,cl/review-snapshot: part of test's plan
+  (judged by the expectations it was submitted with, config 4efd6544e1f1; this checkout is tree 34c4bc30ca948248)
+pass  test/packages/run @x64               uu        checks-off 23, checks-on 23
+pass  test/packages/run @arm64             bling     checks-off 23, checks-on 23
+pass  typecheck/packages/run @x64          uu        ok 1
+pass  cl/review-snapshot @x64              uu        ok 1
+pass  cl/review-snapshot @arm64            bling     ok 1

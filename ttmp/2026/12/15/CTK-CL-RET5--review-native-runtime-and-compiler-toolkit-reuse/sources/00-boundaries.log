@@ -1,0 +1,20 @@
+#gate node_modules ready
+#gate cl/review-boundaries: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/00-boundaries.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/627924-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T02:45:57.601Z
+#gate enforced: 584 of the tree's 8645 files (its declared inputs), traced
+scalar direct 28 7
+memory direct 131072 8 1 (1/3 1/1180591620717411303424 5/2)
+scalar checked 28 7
+memory checked 131072 8 1 (1/3 1/1180591620717411303424 5/2)
+lisp [
+  { id: 0, points: 3, resumes: 3, words: 8 },
+  { id: 1, points: 11, resumes: 5, words: 19 }
+]
+{"name":"numeric","value":6,"stops":{"scope":4,"leave":9,"done":1},"regions":36,"immediate":14,"inputs":443,"immediateInputs":174}
+{"name":"counter","value":11,"stops":{"scope":8,"block":2,"closure":1,"leave":17,"done":6,"protect":2,"read":2,"call":4,"mvBind":2},"regions":92,"immediate":44,"inputs":893,"immediateInputs":430}
+{"name":"visitor","value":33,"stops":{"scope":18,"block":1,"closure":56,"leave":64,"done":43},"regions":388,"immediate":182,"inputs":3067,"immediateInputs":1303}
+{"name":"parser","value":97,"stops":{"scope":44,"reserve":2,"closure":12,"bind":2,"read":70,"call":175,"block":105,"done":152,"tagbody":20,"go":10,"leave":85},"regions":1433,"immediate":677,"inputs":12528,"immediateInputs":5602}
+{"name":"wide","value":1,"stops":{"scope":4,"leave":11,"done":3},"regions":51,"immediate":18,"inputs":649,"immediateInputs":215}
+{"name":"escaped","value":1,"stops":{"scope":3,"resume":2,"leave":3,"cleanup":1,"done":1},"regions":25,"immediate":10,"inputs":215,"immediateInputs":85}
+{"name":"bytes","value":509,"stops":{"scope":7,"leave":16,"block":1,"done":1},"regions":66,"immediate":25,"inputs":1141,"immediateInputs":419}
+{"name":"defaults","value":8,"stops":{"scope":6,"done":3,"leave":11,"mvBind":1},"regions":48,"immediate":21,"inputs":627,"immediateInputs":282}

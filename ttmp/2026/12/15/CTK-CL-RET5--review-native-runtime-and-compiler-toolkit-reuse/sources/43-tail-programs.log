@@ -1,0 +1,6 @@
+#gate node_modules ready
+#gate cl/tail-programs: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/43-tail-programs.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9b345e-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:08:32.825Z
+#gate enforced: 272 of the tree's 8666 files (its declared inputs), traced
+{"indirect":false,"removed":1,"names":["clock","copy","relay","entry"],"args":[41,-1,0,2147483647,-2147483648],"nativeAndWeb":[42,0,1,-2147483648,-2147483647]}
+{"indirect":true,"removed":1,"names":["clock","copy","relay","entry"],"args":[41,-1,0,2147483647,-2147483648],"nativeAndWeb":[42,0,1,-2147483648,-2147483647]}

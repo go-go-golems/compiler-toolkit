@@ -1,0 +1,63 @@
+.gate.d/76-exchange.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/76-exchange.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 76-exchange.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/76-exchange.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/ret5-repeat for ctk-cl-ret5-review on tree 3e8366a1b3d9e220 (HEAD 5d77614 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 3e8366a1b3d9e220 in 7.8 s
+submitted r8212: timing timing/ret5-repeat: 1 items, expected about 35 min (measured times)
+[1:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[2:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[3:01] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[4:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 35 min more (measured times)
+[5:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[6:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[7:06] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[8:03] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[9:06] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[10:03] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[11:06] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 30 min more (measured times)
+[12:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 25 min more (measured times)
+[13:10] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[14:03] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[15:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[16:04] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[17:04] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 10 min more (measured times)
+[18:07] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[19:09] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[20:10] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[21:09] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 9 min more (measured times)
+[22:08] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[23:07] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[24:06] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[25:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[26:07] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[27:06] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[28:08] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[29:08] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[30:01] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[31:08] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[32:03] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[33:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[34:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[35:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[36:02] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[37:04] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[38:07] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[39:02] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[40:05] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[41:03] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 8 min more (measured times)
+[42:07] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[43:03] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[44:06] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[45:04] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[46:06] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[47:02] r8212: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 15 min more (measured times)
+[48:06] r8212: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+PASS  timing timing/ret5-repeat (r8212) on tree 3e8366a1b3d9e220 after 48:14: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 4877dcea3362; this checkout is tree 001ec162359ece45)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j8213: at its start 12 cores of other work (j7817 test262/js; j7993 test/apps/js; j8237 test/apps/js), load 21.24 21.73 21.73
+timed job j8213: at its end 12 cores of other work (j7817 test262/js; j7993 test/apps/js; j8237 test/apps/js), load 19.85 21.23 21.56
+results: /tmp/ctk-cl-ret5-review/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/ret5-repeat.jsonl, ret5-repeat.state.txt
+removed .gate.d/76-exchange.local.ts

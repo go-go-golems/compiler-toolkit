@@ -1,6 +1,6 @@
 // instance.ts — compiled functions as native code of this machine: mid through ctk-backend to assembler text, the system C
 // compiler to a shared object (ctk-run's native/build.ts), loaded and called by the native spec host over its line
-// protocol (`instantiate <id> <path>`, `invoke <id> <hex name> <hex bits>…`, `get <id> <hex name>`). Needs a C compiler;
+// protocol (instantiate, invoke, get and snapshot, see host.c). Needs a C compiler;
 // x86-64 or AArch64.
 //
 // One host process serves an instance for as long as it is open, so the module's memory and globals live between calls
@@ -18,6 +18,8 @@ import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import { f32, f32bits, f64, f64bits, funcTypes } from '@go-go-golems/ctk-mid';
 import type { MidIR, MidType, NumType, WasmModule } from '@go-go-golems/ctk-mid';
 import { buildHost, buildRuntime, compileToSo, hostTarget } from './build.ts';
+import { PAGE } from '../runtime.ts';
+import { readSnapshot } from './snapshot.ts';
 
 /** a native trap: the host's message, and the reason compiled code recorded in its global `abort` (0: none) */
 export class NativeTrap extends Error {
@@ -37,6 +39,9 @@ export interface NativeInstance {
   invoke<const P extends readonly MidType[], const R extends readonly MidType[]>(
     name: string, args: Readonly<Packet<P>>, sig: { params: P; results: R },
   ): Packet<R>;
+  /** Copy a byte range of exported memory. The returned view starts at
+   * the requested offset and owns its bytes, even after close or growth. */
+  snapshot(offset: number, length: number): DataView;
   /** end the host process */
   close(): void;
 }
@@ -86,7 +91,7 @@ export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> },
   const so = join(work, 'program.so');
   let out = -1, inp = -1;
   let pending = '';
-  const buf = Buffer.alloc(1 << 16);
+  const buf = Buffer.alloc(PAGE);
   const ask = (line: string): string => {
     writeSync(out, `${line}\n`);
     for (;;) {
@@ -99,6 +104,12 @@ export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> },
       const n = readSync(inp, buf, 0, buf.length, null);
       if (n === 0) throw new Error(`the native host ended (after: ${line})`);
       pending += buf.toString('utf8', 0, n);
+      // A page of hex plus "ok " and the newline is the longest valid
+      // reply. The client has at most one outstanding request.
+      if (pending.length > 2 * PAGE + 4) {
+        instance.close();
+        throw Error('oversized native host reply');
+      }
     }
   };
   let open = true;
@@ -128,6 +139,10 @@ export function nativeInstance(mod: { module: WasmModule; ir: ModuleOf<MidIR> },
       const words = ok[1] ? ok[1].slice(1).split(' ') : [];
       if (words.length !== sig.results.length) throw Error('wrong native reply length for ' + name);
       return words.map((word, i) => decode(results[i], BigInt('0x' + word))) as Packet<typeof sig.results>;
+    },
+    snapshot(offset, length) {
+      if (!open) throw Error('native instance is closed');
+      return readSnapshot(ask, offset, length);
     },
     close() {
       if (!open) return;

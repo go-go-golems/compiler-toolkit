@@ -1,0 +1,51 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-homes.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts, 71-home-tests.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/71-home-tests.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+r7979 cl/stable-homes @arm64 (job j7983 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j7983/log, its last 48 lines:
+    | #gate node_modules copied from the host's cache (lockfile 58deb7765836ceb1-linux-arm64-node26)
+    | #gate cl/stable-homes: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/32-compare.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j7983/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T03:13:44.931Z
+    | #gate enforced: 590 of the tree's 8675 files (its declared inputs), traced
+    | {"arch":"arm64","node":"v26.8.1","placementAndTrafficUnits":"bytes"}
+    | {"shifted":[[],[0],[1,0]],"actualBytecodeAccepted":true}
+    | {"file":"apps/common-lisp/examples/bindings.lisp","checksum":["42","NIL","10","11","4"]}
+    | {"file":"apps/common-lisp/examples/counter.lisp","checksum":["16","5"]}
+    | {"file":"apps/common-lisp/examples/macro-counter.lisp","checksum":["11","16"]}
+    | {"file":"apps/common-lisp/examples/pairs.lisp","checksum":["9","3","T","T","NIL"]}
+    | {"file":"apps/common-lisp/examples/text.lisp","checksum":["6","90","4","T","NIL"]}
+    | {"file":"ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/scripts/40-program.lisp","checksum":{"numeric":6,"counter":11,"visitor":33,"parser":97,"wide":1,"escaped":1,"bytes":509,"defaults":8}}
+    | {"scope":"library","functions":107,"groups":2114,"distinctGroups":347,"ordinalConflicts":0,"naive":4832,"greedy":4224,"positions":4224,"installed":4224,"improved":8,"peak":368,"peakHome":192,"units":43,"reserved":12744,"projected":12136,"actual":12136,"requests":133,"invocations":133,"inputs":1760,"outputs":600,"maxFrame":808,"maxCandidate":672}
+    | {"scope":"examples","functions":30,"groups":567,"distinctGroups":94,"ordinalConflicts":0,"naive":1104,"greedy":1104,"positions":1104,"installed":1104,"improved":0,"peak":208,"peakHome":208,"units":18,"reserved":4216,"projected":4216,"actual":4216,"requests":214,"invocations":214,"inputs":13656,"outputs":1944,"maxFrame":608,"maxCandidate":608}
+    | {"scope":"workloads","functions":60,"groups":1443,"distinctGroups":238,"ordinalConflicts":0,"naive":3568,"greedy":3296,"positions":3296,"installed":3296,"improved":8,"peak":368,"peakHome":224,"units":26,"reserved":7296,"projected":7024,"actual":7024,"requests":2217,"invocations":2217,"inputs":157680,"outputs":12320,"maxFrame":640,"maxCandidate":480}
+    | {"file":"01-mutual.scm","route":"direct","functions":60,"checksum":-32664}
+    | {"file":"01-mutual.scm","route":"checked","functions":60,"checksum":-32664}
+    | {"file":"02-shadow.scm","route":"direct","functions":60,"checksum":42}
+    | {"file":"02-shadow.scm","route":"checked","functions":60,"checksum":42}
+    | {"file":"03-hygiene.scm","route":"direct","functions":59,"checksum":42}
+    | {"file":"03-hygiene.scm","route":"checked","functions":59,"checksum":42}
+    | {"file":"04-shared.scm","route":"direct","functions":62,"checksum":2}
+    | {"file":"04-shared.scm","route":"checked","functions":62,"checksum":2}
+    | {"file":"05-higher-order.scm","route":"direct","functions":63,"checksum":42}
+    | {"file":"05-higher-order.scm","route":"checked","functions":63,"checksum":42}
+    | {"file":"06-growth.scm","route":"direct","functions":62,"checksum":1}
+    | {"file":"06-growth.scm","route":"checked","functions":62,"checksum":1}
+    | {"file":"07-branch.scm","route":"direct","functions":61,"checksum":true}
+    | {"file":"07-branch.scm","route":"checked","functions":61,"checksum":true}
+    | {"file":"08-derivative.scm","route":"direct","functions":67,"checksum":true}
+    | {"file":"08-derivative.scm","route":"checked","functions":67,"checksum":true}
+    | {"file":"09-queue.scm","route":"direct","functions":61,"checksum":42}
+    | {"file":"09-queue.scm","route":"checked","functions":61,"checksum":42}
+    | {"file":"10-newton.scm","route":"direct","functions":61,"checksum":true}
+    | {"file":"10-newton.scm","route":"checked","functions":61,"checksum":true}
+    | {"file":"11-apply.scm","route":"direct","functions":70,"checksum":42}
+    | {"file":"11-apply.scm","route":"checked","functions":70,"checksum":42}
+    | {"file":"12-stream.scm","route":"direct","functions":65,"checksum":42}
+    | {"file":"12-stream.scm","route":"checked","functions":65,"checksum":42}
+    | {"file":"13-compiler.scm","route":"direct","functions":77,"checksum":true}
+    | {"file":"13-compiler.scm","route":"checked","functions":77,"checksum":true}
+    | {"route":"direct","functions":828,"groups":3637,"distinctGroups":3637,"ordinalConflicts":314,"naive":32384,"greedy":23960,"positions":23960,"installed":23960,"improved":357,"peak":240,"peakHome":152}
+    | {"route":"checked","functions":828,"groups":3637,"distinctGroups":3637,"ordinalConflicts":314,"naive":32376,"greedy":23960,"positions":23960,"installed":23960,"improved":357,"peak":240,"peakHome":152}
+    | {"name":"scheme","tables":1656,"checksum":8095,"order":["distinct","original","cursor"]}
+    | {"name":"lisp","tables":197,"checksum":594,"order":["distinct","original","cursor","ordinal"]}
+    | {"name":"prefix-14","tables":1,"checksum":14,"order":["distinct","original","cursor","ordinal"]}
+    | {"name":"prefix-56","tables":1,"checksum":56,"order":["distinct","original","cursor","ordinal"]}
+    | {"name":"prefix-224","tables":1,"checksum":224,"order":["distinct","original","cursor","ordinal"]}

@@ -1,0 +1,8 @@
+#gate node_modules ready
+#gate cl/review-snapshot: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/21-results.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/55aefa-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:03:48.491Z
+#gate enforced: 376 of the tree's 8658 files (its declared inputs), traced
+{"route":"direct","value":"(1/3 1/1180591620717411303424 5/2)","byteReads":224,"full":{"bytes":131072,"wire":262195,"requests":2},"prefix":{"bytes":68208,"wire":136465,"requests":2},"span":{"offset":66120,"bytes":2088,"wire":4202,"requests":1}}
+{"route":"direct","encoded":{"offset":87976,"bytes":38,"requests":2,"wire":123}}
+{"route":"checked","value":"(1/3 1/1180591620717411303424 5/2)","byteReads":224,"full":{"bytes":131072,"wire":262195,"requests":2},"prefix":{"bytes":68208,"wire":136465,"requests":2},"span":{"offset":66120,"bytes":2088,"wire":4202,"requests":1}}
+{"route":"checked","encoded":{"offset":87976,"bytes":38,"requests":2,"wire":123}}

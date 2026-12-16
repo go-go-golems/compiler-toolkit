@@ -1,0 +1,613 @@
+.gate.d/87-review.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/87-review.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 87-review.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/87-review.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree 59e280593377 against ff32cdc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, apps/scheme, packages/mid, packages/run; documents of apps/common-lisp, apps/scheme, packages/mid, packages/run
+  request 1: test worktree: 191 demands, 191 items, about 440 core-minutes; expected about 30 min on idle hosts (configured times)
+    why: the tests of the workspaces it changed, checks off and on
+    required    test/packages/run                       x64        1 item       18 s on 2  a2eee4a5a7161483?
+    required    test/packages/run                       arm64      1 item       18 s on 2  c33c9505ec8a5ddf?
+    required    test/packages/mid                       x64        1 item       18 s on 2  f42db632f20abea3?
+    required    test/apps/common-lisp                   x64        1 item       18 s on 2  af4effa585d4747e?
+    required    test/apps/common-lisp                   arm64      1 item       18 s on 2  70a6b76b43d604fb?
+    required    test/apps/scheme                        x64        1 item       18 s on 2  f48f5767bc41e389?
+    required    test/apps/scheme                        arm64      1 item       18 s on 2  76ae7a7f6251053e?
+    why: the type-check of every workspace the change reaches
+    required    typecheck/packages/run                  x64        1 item       12 s on 1  35a684772445f6ce?
+    required    typecheck/packages/mid                  x64        1 item       12 s on 1  5df8a8d7807ff8e9?
+    required    typecheck/packages/backend              x64        1 item       12 s on 1  9e45aa11c77f9c54?
+    required    typecheck/apps/c                        x64        1 item       12 s on 1  4a62cf37ba361d8d?
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  9c56351d4baeeed5?
+    required    typecheck/apps/scheme                   x64        1 item       12 s on 1  6d5252905b38dca7?
+    required    typecheck/apps/jvm                      x64        1 item       12 s on 1  0e90433d54718232?
+    required    typecheck/packages/jvm                  x64        1 item       12 s on 1  e2710157b59c1b99?
+    required    typecheck/apps/scx                      x64        1 item       12 s on 1  a826e862f6696c8c?
+    required    typecheck/apps/elixir                   x64        1 item       12 s on 1  b38293230884afce?
+    required    typecheck/apps/halide                   x64        1 item       12 s on 1  a27421dc92069ba1?
+    required    typecheck/apps/wasm                     x64        1 item       12 s on 1  b27d22ce673d8774?
+    required    typecheck/apps/js                       x64        1 item       12 s on 1  9f06aaa8cc00b768?
+    required    typecheck/apps/qjs                      x64        1 item       12 s on 1  cb0c390f5a336b31?
+    required    typecheck/apps/workbench                x64        1 item       12 s on 1  580ee5bc660bda7d?
+    required    typecheck/tools/bench                   x64        1 item       12 s on 1  16ff39477b984f17?
+    required    typecheck/tools/bench-js                x64        1 item       12 s on 1  01f0fb79733f49cc?
+    why: apps/js's package ladder (the measure of its progress): real npm packages against node, interpreted and compiled whole
+    required    ladder/js                               x64        1 item    5.5 min on 1  1f083012ef77dd2a?
+    required    ladder/js                               arm64      1 item    5.5 min on 1  3722155e57af7785?
+    why: for a compiler change: the spec suites natively and the benchmarks' checksums
+    required    spec/native                             x64        1 item       36 s on 2  b6783025b1ae851d?
+    required    spec/native                             arm64      1 item       36 s on 2  f383d267578b7d80?
+    required    bench                                   x64        1 item    1.6 min on 2  f4cd0e55e3308bce?
+    required    bench                                   arm64      1 item    1.6 min on 2  479d07ae67fb91bd?
+    why: the corpus through apps/js's own front end (CTK-JS-019) (g.join in 46-js-front-end.ts)
+    required    front/js                                x64        1 item    4.0 min on 2  a7f9b0057a3a9969?
+    required    front/js                                arm64      1 item    4.0 min on 2  72317ebdd16d866d?
+    why: test262's baseline through apps/js's own front end (CTK-JS-019) (g.join in 46-js-front-end.ts)
+    required    test262/js                              x64        1 item   30.0 min on 4  0f9f49ada047d87e?
+    required    test262/js                              arm64      1 item   30.0 min on 4  a74ad46d89a5aab8?
+    why: verify JVM classes and compare integer methods with OpenJDK
+    required    jvm/jtreg                               x64        1 item    1.0 min on 1  adad5d7acda91c33?
+    required    jvm/openjdk                             x64        1 item    1.0 min on 1  e5f5d512ee8e2808?
+    why: Check coverage against the full registry (g.join in 87-review.local.ts)
+    required    cl/inventory                            x64        1 item    1.0 min on 1  b46e9f7df478305d?
+    why: Reviewed bytecode execution against ANSI observations (g.join in 87-review.local.ts)
+    required    cl/vm-oracle                            x64        1 item    1.0 min on 1  53e04239cb34b471?
+    why: Check observable handler and restart order (g.join in 87-review.local.ts)
+    required    cl/recovery                             x64        1 item    1.0 min on 1  bec49f5263dc24dc?
+    why: Validate recovery against reviewed original forms (g.join in 87-review.local.ts)
+    required    cl/ansi-recovery                        x64        1 item    1.0 min on 1  413752ba65fc29a5?
+    why: Verify macro effects separately for each phase and destination world (g.join in 87-review.local.ts)
+    required    cl/expansion                            x64        1 item    1.0 min on 1  b877200592474a1b?
+    why: Inspect CL-012 pattern examples (g.join in 87-review.local.ts)
+    required    cl/pattern-oracle                       x64        1 item    1.0 min on 1  5bee4396af5ae4b9
+    why: Inspect CL-012 place examples (g.join in 87-review.local.ts)
+    required    cl/places-oracle                        x64        1 item    1.0 min on 1  ce7a0103baa381f2
+    why: Keep compilation lifetimes bounded (g.join in 87-review.local.ts)
+    required    cl/owners                               x64        1 item    1.0 min on 1  b64f1acc445c725c?
+    why: Verify cross-client inspection and single evaluation (g.join in 87-review.local.ts)
+    required    cl/stages                               x64        1 item    1.0 min on 1  b663abfcfedb9f22?
+    required    cl/stages                               arm64      1 item    1.0 min on 1  19246770e372df9a?
+    why: Inspect arithmetic and reading at the language boundary (g.join in 87-review.local.ts)
+    required    cl/numeric-boundary                     x64        1 item    1.0 min on 1  b74a8fd434b0da58?
+    required    cl/quotients                            x64        1 item    1.0 min on 1  a0e0a3bc91baf1aa?
+    why: Validate numeric semantics against reviewed original forms (g.join in 87-review.local.ts)
+    required    cl/numbers                              x64        1 item    1.0 min on 1  8c237b91611ce545?
+    why: Probe real arithmetic and paired results (g.join in 87-review.local.ts)
+    required    cl/real                                 x64        1 item    1.0 min on 1  4eb8abc75301c3e9?
+    why: Measure complex branch and precision behavior (g.join in 87-review.local.ts)
+    required    cl/complex                              x64        1 item    1.0 min on 1  d00fdfc80f23090b?
+    why: Exercise the CTK-CL-014A semantic boundary (g.join in 87-review.local.ts)
+    required    cl/array-reference                      x64        1 item    1.0 min on 1  2e49c5a25c1a87e3?
+    required    cl/array-integration                    x64        1 item    1.0 min on 1  af042e58beeff30a?
+    required    cl/array-integration                    arm64      1 item    1.0 min on 1  5df2b06b19309923?
+    why: Qualify array storage and adjustment (g.join in 87-review.local.ts)
+    required    cl/array-storage                        x64        1 item    1.0 min on 1  5c93907de0138cd5?
+    why: Validate sequence assertions and interactions with Lisp calls (g.join in 87-review.local.ts)
+    required    cl/sequences                            x64        1 item    1.0 min on 1  78668fe2552a820f?
+    why: Validate array and sequence semantics against reviewed original forms (g.join in 87-review.local.ts)
+    required    cl/ansi-sequences                       x64        1 item    1.0 min on 1  b6fd5ac9341f9d63?
+    why: Validate symbol, package, type and hash-table semantics against reviewed original forms (g.join in 87-review.local.ts)
+    required    cl/ansi-identity                        x64        1 item    1.0 min on 1  b391d9e53fad71ae?
+    why: Rebuild the reviewed manifest (g.join in 87-review.local.ts)
+    required    cl/identity-catalog                     x64        1 item    1.0 min on 1  e70e81e9291d2038?
+    why: Exercise the CTK-CL-014B semantic boundary (g.join in 87-review.local.ts)
+    required    cl/identity                             x64        1 item    1.0 min on 1  8e20f77066fd3c80?
+    why: Qualify package and symbol semantics (g.join in 87-review.local.ts)
+    required    cl/packages                             x64        1 item    1.0 min on 1  30c88fa6ff672a4a?
+    why: Exercise CTK-CL-014B hash tables against SBCL (g.join in 87-review.local.ts)
+    required    cl/hash-tables                          x64        1 item    1.0 min on 1  be99baa8c8be85d8?
+    why: Validate type algebra, alias expansion and callback lifetimes (g.join in 87-review.local.ts)
+    required    cl/types                                x64        1 item    1.0 min on 1  6092d69029e1b44e?
+    why: Exercise the CTK-CL-014B semantic boundary (g.join in 87-review.local.ts)
+    required    cl/identity-integration                 x64        1 item    1.0 min on 1  946d2f4bc306a177?
+    required    cl/identity-integration                 arm64      1 item    1.0 min on 1  e5884efc2ab209d5?
+    why: Validate stream, pathname, file, reader and printer semantics against reviewed original forms (g.join in 87-review.local.ts)
+    required    cl/ansi-io                              x64        1 item    1.0 min on 1  7bdbf984f4221117?
+    why: Rebuild the reviewed manifest (g.join in 87-review.local.ts)
+    required    cl/io-catalog                           x64        1 item    1.0 min on 1  eb18d14063fb9e7e?
+    why: Exercise the CTK-CL-014C semantic boundary (g.join in 87-review.local.ts)
+    required    cl/file-cursor                          x64        1 item    1.0 min on 1  f1a912fa6e7af5e4?
+    required    cl/file-cursor                          arm64      1 item    1.0 min on 1  d236209af3d1ce84?
+    required    cl/streams                              x64        1 item    1.0 min on 1  a4150d7813ea2bb2?
+    required    cl/streams                              arm64      1 item    1.0 min on 1  1730b9b3cc7dc4f8?
+    required    cl/stream-corpus                        x64        1 item    1.0 min on 1  1bd01b28a8caa0ba?
+    required    cl/stream-corpus                        arm64      1 item    1.0 min on 1  c5b254cd698dfbb4?
+    why: Qualify structured formatting and capture output independent of file operations (g.join in 87-review.local.ts)
+    required    cl/format                               x64        1 item    1.0 min on 1  9964fabf9fd1ee46?
+    why: Exercise the CTK-CL-014C semantic boundary (g.join in 87-review.local.ts)
+    required    cl/files                                x64        1 item    1.0 min on 1  70bc0fef29eea4ac?
+    why: Qualify streaming READ and readtable semantics (g.join in 87-review.local.ts)
+    required    cl/reader                               x64        1 item    1.0 min on 1  43b7aa9c94ecc41d?
+    why: Exercise the CTK-CL-014C semantic boundary (g.join in 87-review.local.ts)
+    required    cl/stream-reference                     x64        1 item    1.0 min on 1  a25641c146463b4c?
+    why: Exercise the CTK-CL-014D semantic boundary (g.join in 87-review.local.ts)
+    required    cl/library-roles                        x64        1 item    1.0 min on 1  7d68d491ce5f1621?
+    required    cl/module-probe                         x64        1 item    1.0 min on 1  0b86b6df5f63421d?
+    required    cl/load-time                            x64        1 item    1.0 min on 1  78501308202f5ebf?
+    required    cl/library                              x64        1 item    1.0 min on 1  446f967f50117400?
+    required    cl/library                              arm64      1 item    1.0 min on 1  7b6165ad434fe233?
+    required    cl/startup                              x64        1 item    1.0 min on 1  aef8dd6045a54c10?
+    required    cl/startup                              arm64      1 item    1.0 min on 1  ec48be10f37bd0a8?
+    required    cl/compiler-calls                       x64        1 item    1.0 min on 1  1426293134e82586?
+    required    cl/compiler-calls                       arm64      1 item    1.0 min on 1  e58f708ed4ca5dd1?
+    why: Check LOOP plans and their full result packets (g.join in 87-review.local.ts)
+    required    cl/loop                                 x64        1 item    1.0 min on 1  1a7ad82e3cacb616?
+    why: Verify structures and BOA constructors (g.join in 87-review.local.ts)
+    required    cl/struct                               x64        1 item    1.0 min on 1  5f4743bd44d8dbcf?
+    why: Verify paired generated structure cases (g.join in 87-review.local.ts)
+    required    cl/struct-generated                     x64        1 item    1.0 min on 1  7f883662b77e1575?
+    why: Check ordinary library semantics (g.join in 87-review.local.ts)
+    required    cl/list-library-probe                   x64        1 item    1.0 min on 1  5d9b75c429b3126f?
+    required    cl/list-library                         x64        1 item    1.0 min on 1  4c6cefaab3158eec?
+    why: Rebuild the reviewed manifest (g.join in 87-review.local.ts)
+    required    cl/standard-catalog                     x64        1 item    1.0 min on 1  5ef69c6ce4f57fde?
+    why: Validate standard library semantics against reviewed original forms (g.join in 87-review.local.ts)
+    required    cl/ansi-standard                        x64        1 item    1.0 min on 1  49882ab31c23118c?
+    required    cl/ansi-iteration                       x64        1 item    1.0 min on 1  34a53ba3822279ba?
+    required    cl/ansi-cons                            x64        1 item    1.0 min on 1  be7d5c377c0b912c?
+    required    cl/ansi-more                            x64        1 item    1.0 min on 1  f7f65a8e1b9a8fbe?
+    required    cl/ansi-control                         x64        1 item    1.0 min on 1  dc618eeb0481a935?
+    required    cl/ansi-io-loop                         x64        1 item    1.0 min on 1  e8a276927e98de4f?
+    why: Exercise the CTK-CL-015 semantic boundary (g.join in 87-review.local.ts)
+    required    cl/class-probe                          x64        1 item    1.0 min on 1  9c31fc7a4f0dcf7b?
+    required    cl/object-types                         x64        1 item    1.0 min on 1  5d49f7d2a7a71ec2?
+    required    cl/object-types                         arm64      1 item    1.0 min on 1  c8a4cdba4e20647b?
+    required    cl/redirect                             x64        1 item    1.0 min on 1  d4985c5864d7b968?
+    required    cl/redirect                             arm64      1 item    1.0 min on 1  c756533b7b8d15ba?
+    required    cl/object-random                        x64        1 item    1.0 min on 1  c88df22188bf55e7?
+    required    cl/object-random                        arm64      1 item    1.0 min on 1  316726cad4fe02cf?
+    required    cl/object-protocol                      x64        1 item    1.0 min on 1  639e652caf1fc341?
+    required    cl/object-protocol                      arm64      1 item    1.0 min on 1  5b32b0867b4d994c?
+    required    cl/object-load                          x64        1 item    1.0 min on 1  1361c7e464a614eb?
+    required    cl/object-load                          arm64      1 item    1.0 min on 1  079a36fff8c79389?
+    required    cl/object-cache                         x64        1 item    1.0 min on 1  13d57e7678f6dc38?
+    required    cl/object-cache                         arm64      1 item    1.0 min on 1  7735d239f7a4bf46?
+    required    cl/object-workloads                     x64        1 item    1.0 min on 1  9d26b93b077f4f44?
+    required    cl/object-workloads                     arm64      1 item    1.0 min on 1  50cfc8d1f610e051?
+    why: Verify generic output in a live session (g.join in 87-review.local.ts)
+    required    cl/object-print                         x64        1 item    1.0 min on 1  b06506a16d8b18e1?
+    why: Verify CTK-CL-015 standard instance semantics (g.join in 87-review.local.ts)
+    required    cl/classes-reference                    x64        1 item    1.0 min on 1  b9e327dff1f74060?
+    required    cl/classes                              x64        1 item    1.0 min on 1  dbe13402f11711b9?
+    required    cl/class-transitions                    x64        1 item    1.0 min on 1  568ec7657ce656c5?
+    why: Require the reviewed supplemental identities, SBCL and VM to agree (g.join in 87-review.local.ts)
+    required    cl/method-long                          x64        1 item    1.0 min on 1  2128d86141fc7e02?
+    why: Exercise multiple dispatch and preserve lexical next method contexts (g.join in 87-review.local.ts)
+    required    cl/methods                              x64        1 item    1.0 min on 1  dacae5030cd74ec6?
+    why: Register object cases and inspect syntax without executing test bodies (g.join in 87-review.local.ts)
+    required    cl/object-catalog                       x64        1 item    1.0 min on 1  573d0b2440e8354f?
+    why: Prove each source and run the complete object chapter against SBCL (g.join in 87-review.local.ts)
+    required    cl/object-reference                     x64        1 item    1.0 min on 1  8d7d88d3c6a1f66b?
+    why: Probe the upstream RT registration code, ANSI helpers and full universe in a VM session (g.join in 87-review.local.ts)
+    required    cl/object-fixtures                      x64        1 item    1.0 min on 1  b05a1ae96cde3d06?
+    why: Compare all 805 ANSI object registrations in one RT database against SBCL (g.join in 87-review.local.ts)
+    required    cl/ansi-objects                         x64        1 item    1.0 min on 1  44aee352f87c3acb?
+    why: Run all original and generated structure registrations with the complete RT universe (g.join in 87-review.local.ts)
+    required    cl/ansi-structure-universe              x64        1 item    1.0 min on 1  3a84d0df0bc71752?
+    why: Check generated class precedence and earlier clients of classes and generic functions (g.join in 87-review.local.ts)
+    required    cl/ansi-class-clients                   x64        1 item    1.0 min on 1  01f6802df1cfed0f?
+    why: Run all ANSI documentation clients with the complete standard symbol lists (g.join in 87-review.local.ts)
+    required    cl/ansi-documentation                   x64        1 item    1.0 min on 1  628e3bfbe8a4904c?
+    why: Exercise the CTK-CL-015 semantic boundary (g.join in 87-review.local.ts)
+    required    cl/sbcl-counters                        x64        1 item    1.0 min on 1  9d1d8f8200fb40bd?
+    required    cl/sbcl-programs                        x64        1 item    1.0 min on 1  9c050c05b71ea3fc?
+    why: Check exact arithmetic and guard decisions (g.join in 87-review.local.ts)
+    required    cl/grid                                 x64        1 item    1.0 min on 1  2fd3db534f8de756?
+    why: Check RET4 graph observations with both collectors and existing application controls (g.join in 87-review.local.ts)
+    required    cl/ret4-graphs                          x64        1 item    1.0 min on 1  ee8f680630244fd6?
+    required    cl/ret4-graphs                          arm64      1 item    1.0 min on 1  2cf11b85c1100064?
+    required    cl/ret4-heap-controls                   x64        1 item    1.0 min on 1  2be43ac0117dccbc?
+    required    cl/ret4-heap-controls                   arm64      1 item    1.0 min on 1  963c9bc162a6f915?
+    why: Exercise effective slots, live condition revisions and measurement checksums (g.join in 87-review.local.ts)
+    required    cl/ret4-slots                           x64        1 item    1.0 min on 1  e792a9797b76c0db?
+    required    cl/ret4-slots                           arm64      1 item    1.0 min on 1  1914b345da48e148?
+    why: Check dispatch and layout after related and unrelated edits (g.join in 87-review.local.ts)
+    required    cl/edit-selections                      x64        1 item    1.0 min on 1  943e9758a4f143c1?
+    required    cl/edit-selections                      arm64      1 item    1.0 min on 1  da89bd1cb2828064?
+    why: Compare recursive method order and state across worlds with SBCL (g.join in 87-review.local.ts)
+    required    cl/dispatch-reentry                     x64        1 item    1.0 min on 1  699a4e16c03a517e?
+    why: Preserve the target of in-progress writes when a Lisp callback permutes slot order (g.join in 87-review.local.ts)
+    required    cl/reentrant-slots                      x64        1 item    1.0 min on 1  fe7ddb56f63c38a1?
+    required    cl/ret4-classes                         x64        1 item    1.0 min on 1  86f3c55f25e20d95?
+    required    cl/ret4-classes                         arm64      1 item    1.0 min on 1  ffc845a5304018f3?
+    why: Check CL-016 design assumptions about buffers, callbacks and effect order (g.join in 87-review.local.ts)
+    required    cl/window-probe                         x64        1 item    1.0 min on 1  903bc83fde97ffb4?
+    required    cl/window-probe                         arm64      1 item    1.0 min on 1  9b453cba2e5a61bf?
+    required    cl/counter-vm                           x64        1 item    1.0 min on 1  a250f22626d43e17?
+    required    cl/counter-vm                           arm64      1 item    1.0 min on 1  83e032febf645cd1?
+    required    cl/counter-sbcl                         x64        1 item    1.0 min on 1  4a8947f8b8030cfd?
+    why: Compare scalar and bulk calls to real Mid exports (g.join in 87-review.local.ts)
+    required    cl/transport-probe                      x64        1 item    1.0 min on 1  58c6fbf6a60cea33?
+    required    cl/transport-probe                      arm64      1 item    1.0 min on 1  6d8211765259443f?
+    why: Check the native application boundary and mixed Lisp execution (g.join in 87-review.local.ts)
+    required    cl/native-application                   x64        1 item    1.0 min on 1  1201e3b2389ba003?
+    required    cl/native-application                   arm64      1 item    1.0 min on 1  878682066d92eb86?
+    why: Check CL-016 loader and memory ownership (g.join in 87-review.local.ts)
+    required    cl/window-image-probe                   x64        1 item    1.0 min on 1  863c450c35229495?
+    required    cl/window-image-probe                   arm64      1 item    1.0 min on 1  d2b9a30a79722459?
+    required    cl/window-views                         x64        1 item    1.0 min on 1  f551390eba8412d1?
+    required    cl/window-views                         arm64      1 item    1.0 min on 1  63ac4dcc51958b03?
+    required    cl/window-descriptor                    x64        1 item    1.0 min on 1  db60b256703fe5d9?
+    required    cl/window-descriptor                    arm64      1 item    1.0 min on 1  1320813bae616e0e?
+    why: Check backward propagation through a loop and a separate resume entry (g.join in 87-review.local.ts)
+    required    cl/flow-probe                           x64        1 item    1.0 min on 1  c148be0217f89588?
+    required    cl/flow-probe                           arm64      1 item    1.0 min on 1  ab4501010edeebd1?
+    why: Compare actual packet depth, lexical order and transfers to the static flow (g.join in 87-review.local.ts)
+    required    cl/flow-observe                         x64        1 item    1.0 min on 1  ba71a63d2a41a957?
+    required    cl/flow-observe                         arm64      1 item    1.0 min on 1  7c92826d2a9da78b?
+    why: Compare native entry table and branch-chain size on WebAssembly (g.join in 87-review.local.ts)
+    required    cl/mid-dispatch                         x64        1 item    1.0 min on 1  fb3cb69239687ed5?
+    required    cl/mid-dispatch                         arm64      1 item    1.0 min on 1  94877c60c7a1ae9a?
+    why: Count Mid memory operations and emitted instructions across representative native Lisp regions (g.join in 87-review.local.ts)
+    required    cl/mid-packets                          x64        1 item    1.0 min on 1  cf9604b1df09dbb3?
+    required    cl/mid-packets                          arm64      1 item    1.0 min on 1  3e4bb80caa68a7ca?
+    why: Compare VM, Wasm and four native policies including forced collection (g.join in 87-review.local.ts)
+    required    cl/native-policies                      x64        1 item    1.0 min on 1  31962304ffa1a48b?
+    required    cl/native-policies                      arm64      1 item    1.0 min on 1  c05344556b3a7e68?
+    why: Check all workload checksums in SBCL (g.join in 87-review.local.ts)
+    required    cl/native-sbcl                          x64        1 item    1.0 min on 1  feb7e46a11904295?
+    why: Check the same private build, load and 256-element workload protocol on CTK and SBCL (g.join in 87-review.local.ts)
+    required    cl/native-paired                        x64        1 item    1.0 min on 1  715bb7afb9006434?
+    why: Compare the real boundary of native Scheme and Common Lisp before changing the protocol (g.join in 87-review.local.ts)
+    required    cl/review-boundaries                    x64        1 item    1.0 min on 1  8d3dd9e2943f697f?
+    required    cl/review-boundaries                    arm64      1 item    1.0 min on 1  0f835a133acd7404?
+    why: Exercise Scheme roots across calls and tail transfers via direct (g.join in 87-review.local.ts)
+    required    cl/scheme-roots-direct                  x64        1 item    1.0 min on 1  3b366872b1477478?
+    required    cl/scheme-roots-direct                  arm64      1 item    1.0 min on 1  43e47a336ad91463?
+    why: Exercise Scheme roots across calls and tail transfers via checked (g.join in 87-review.local.ts)
+    required    cl/scheme-roots-checked                 x64        1 item    1.0 min on 1  47d7ed50a45d3412?
+    required    cl/scheme-roots-checked                 arm64      1 item    1.0 min on 1  e7f7cbfb387ef58b?
+    why: Decode a shared Scheme pair on native and WebAssembly re-entry (g.join in 87-review.local.ts)
+    required    cl/scheme-snapshot                      x64        1 item    1.0 min on 1  8a863b514663527f?
+    required    cl/scheme-snapshot                      arm64      1 item    1.0 min on 1  925dfda0a5a89096?
+    why: Read exact Scheme results over the stateful native host (g.join in 87-review.local.ts)
+    required    cl/review-snapshot                      x64        1 item    1.0 min on 1  943227fbd64b6fa0?
+    required    cl/review-snapshot                      arm64      1 item    1.0 min on 1  d8e99a47e9f9ca07?
+    why: Check stable physical homes on real Scheme and Common Lisp programs (g.join in 87-review.local.ts)
+    required    cl/stable-homes                         x64        1 item    1.0 min on 1  b0e6511b027b671c?
+    required    cl/stable-homes                         arm64      1 item    1.0 min on 1  54cd68d26a8b8b17?
+    why: Stable placement in both compiler checks modes, including GC and unwinding (g.join in 87-review.local.ts)
+    required    cl/home-tests                           x64        1 item    1.0 min on 1  bceca48ac509b7e5?
+    required    cl/home-tests                           arm64      1 item    1.0 min on 1  b848543edd047855?
+    why: Verify direct and indirect tail edges in shared Mid consumers (g.join in 87-review.local.ts)
+    required    cl/tail-references                      x64        1 item    1.0 min on 1  667c6c866fa0ee35?
+    required    cl/tail-references                      arm64      1 item    1.0 min on 1  8f2d265e3fd879ff?
+    why: Execute optimized and serialized direct and indirect tail transfers after renumbering (g.join in 87-review.local.ts)
+    required    cl/tail-programs                        x64        1 item    1.0 min on 1  82c6e21e2f87e88e?
+    required    cl/tail-programs                        arm64      1 item    1.0 min on 1  dd103c3f4ea5b71c?
+    why: Compare four transfer plans, event sequences and scratch reads for all workloads (g.join in 87-review.local.ts)
+    required    cl/exchange                             x64        1 item    1.0 min on 1  9287593d2faf8164?
+    required    cl/exchange                             arm64      1 item    1.0 min on 1  fd5e9e75af1172fb?
+    why: Recursive visitor with layout change, method replacement, nonlocal transfers and repeated linking (g.join in 87-review.local.ts)
+    required    cl/visitor-sbcl                         x64        1 item    1.0 min on 1  ad481e222427cbe9?
+    required    cl/visitor-resume                       x64        1 item    1.0 min on 1  70e48329fec119f2?
+    required    cl/visitor-resume                       arm64      1 item    1.0 min on 1  15960f4e00a63f6f?
+  --also cl/flow-probe: test takes it already
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 87-review.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/87-review.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/ret5-qualify for ctk-cl-ret5-qualify on tree 59e2805933770bff (HEAD 7a2a98a): 155 demands, 155 items before listing
+  required    cl/inventory                        x64
+  required    cl/vm-oracle                        x64
+  required    cl/recovery                         x64
+  required    cl/ansi-recovery                    x64
+  required    cl/expansion                        x64
+  required    cl/pattern-oracle                   x64
+  required    cl/places-oracle                    x64
+  required    cl/owners                           x64
+  required    cl/stages                           x64
+  required    cl/stages                           arm64
+  required    cl/numeric-boundary                 x64
+  required    cl/quotients                        x64
+  required    cl/numbers                          x64
+  required    cl/real                             x64
+  required    cl/complex                          x64
+  required    cl/array-reference                  x64
+  required    cl/array-integration                x64
+  required    cl/array-integration                arm64
+  required    cl/array-storage                    x64
+  required    cl/sequences                        x64
+  required    cl/ansi-sequences                   x64
+  required    cl/ansi-identity                    x64
+  required    cl/identity-catalog                 x64
+  required    cl/identity                         x64
+  required    cl/packages                         x64
+  required    cl/hash-tables                      x64
+  required    cl/types                            x64
+  required    cl/identity-integration             x64
+  required    cl/identity-integration             arm64
+  required    cl/ansi-io                          x64
+  required    cl/io-catalog                       x64
+  required    cl/file-cursor                      x64
+  required    cl/file-cursor                      arm64
+  required    cl/streams                          x64
+  required    cl/streams                          arm64
+  required    cl/stream-corpus                    x64
+  required    cl/stream-corpus                    arm64
+  required    cl/format                           x64
+  required    cl/files                            x64
+  required    cl/reader                           x64
+  required    cl/stream-reference                 x64
+  required    cl/library-roles                    x64
+  required    cl/module-probe                     x64
+  required    cl/load-time                        x64
+  required    cl/library                          x64
+  required    cl/library                          arm64
+  required    cl/startup                          x64
+  required    cl/startup                          arm64
+  required    cl/compiler-calls                   x64
+  required    cl/compiler-calls                   arm64
+  required    cl/loop                             x64
+  required    cl/struct                           x64
+  required    cl/struct-generated                 x64
+  required    cl/list-library-probe               x64
+  required    cl/list-library                     x64
+  required    cl/standard-catalog                 x64
+  required    cl/ansi-standard                    x64
+  required    cl/ansi-iteration                   x64
+  required    cl/ansi-cons                        x64
+  required    cl/ansi-more                        x64
+  required    cl/ansi-control                     x64
+  required    cl/ansi-io-loop                     x64
+  required    cl/class-probe                      x64
+  required    cl/object-types                     x64
+  required    cl/object-types                     arm64
+  required    cl/redirect                         x64
+  required    cl/redirect                         arm64
+  required    cl/object-random                    x64
+  required    cl/object-random                    arm64
+  required    cl/object-protocol                  x64
+  required    cl/object-protocol                  arm64
+  required    cl/object-load                      x64
+  required    cl/object-load                      arm64
+  required    cl/object-cache                     x64
+  required    cl/object-cache                     arm64
+  required    cl/object-workloads                 x64
+  required    cl/object-workloads                 arm64
+  required    cl/object-print                     x64
+  required    cl/classes-reference                x64
+  required    cl/classes                          x64
+  required    cl/class-transitions                x64
+  required    cl/method-long                      x64
+  required    cl/methods                          x64
+  required    cl/object-catalog                   x64
+  required    cl/object-reference                 x64
+  required    cl/object-fixtures                  x64
+  required    cl/ansi-objects                     x64
+  required    cl/ansi-structure-universe          x64
+  required    cl/ansi-class-clients               x64
+  required    cl/ansi-documentation               x64
+  required    cl/sbcl-counters                    x64
+  required    cl/sbcl-programs                    x64
+  required    cl/grid                             x64
+  required    cl/ret4-graphs                      x64
+  required    cl/ret4-graphs                      arm64
+  required    cl/ret4-heap-controls               x64
+  required    cl/ret4-heap-controls               arm64
+  required    cl/ret4-slots                       x64
+  required    cl/ret4-slots                       arm64
+  required    cl/edit-selections                  x64
+  required    cl/edit-selections                  arm64
+  required    cl/dispatch-reentry                 x64
+  required    cl/reentrant-slots                  x64
+  required    cl/ret4-classes                     x64
+  required    cl/ret4-classes                     arm64
+  required    cl/window-probe                     x64
+  required    cl/window-probe                     arm64
+  required    cl/counter-vm                       x64
+  required    cl/counter-vm                       arm64
+  required    cl/counter-sbcl                     x64
+  required    cl/transport-probe                  x64
+  required    cl/transport-probe                  arm64
+  required    cl/native-application               x64
+  required    cl/native-application               arm64
+  required    cl/window-image-probe               x64
+  required    cl/window-image-probe               arm64
+  required    cl/window-views                     x64
+  required    cl/window-views                     arm64
+  required    cl/window-descriptor                x64
+  required    cl/window-descriptor                arm64
+  required    cl/flow-probe                       x64
+  required    cl/flow-probe                       arm64
+  required    cl/flow-observe                     x64
+  required    cl/flow-observe                     arm64
+  required    cl/mid-dispatch                     x64
+  required    cl/mid-dispatch                     arm64
+  required    cl/mid-packets                      x64
+  required    cl/mid-packets                      arm64
+  required    cl/native-policies                  x64
+  required    cl/native-policies                  arm64
+  required    cl/native-sbcl                      x64
+  required    cl/native-paired                    x64
+  required    cl/review-boundaries                x64
+  required    cl/review-boundaries                arm64
+  required    cl/scheme-roots-direct              x64
+  required    cl/scheme-roots-direct              arm64
+  required    cl/scheme-roots-checked             x64
+  required    cl/scheme-roots-checked             arm64
+  required    cl/scheme-snapshot                  x64
+  required    cl/scheme-snapshot                  arm64
+  required    cl/review-snapshot                  x64
+  required    cl/review-snapshot                  arm64
+  required    cl/stable-homes                     x64
+  required    cl/stable-homes                     arm64
+  required    cl/home-tests                       x64
+  required    cl/home-tests                       arm64
+  required    cl/tail-references                  x64
+  required    cl/tail-references                  arm64
+  required    cl/tail-programs                    x64
+  required    cl/tail-programs                    arm64
+  required    cl/exchange                         x64
+  required    cl/exchange                         arm64
+  required    cl/visitor-sbcl                     x64
+  required    cl/visitor-resume                   x64
+  required    cl/visitor-resume                   arm64
+  --also cl/flow-probe: test takes it already
+  --suites leaves out test/apps/common-lisp, test/apps/scheme, test/packages/mid, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: tree 59e2805933770bff is there
+bling: tree 59e2805933770bff is there
+submitted r8054: test ctk-cl/ret5-qualify: 155 items, expected about 10 min (measured, and configured for 11 of 155 demands not measured yet)
+  cl/inventory, cl/vm-oracle, cl/ansi-recovery, cl/numbers, cl/ansi-sequences, cl/ansi-identity, cl/identity-catalog, cl/ansi-io, cl/io-catalog, cl/struct-generated, cl/standard-catalog, cl/ansi-standard, cl/ansi-iteration, cl/ansi-cons, cl/ansi-more, cl/ansi-control, cl/ansi-io-loop, cl/method-long, cl/object-catalog, cl/object-reference, cl/object-fixtures, cl/ansi-objects, cl/ansi-structure-universe, cl/ansi-class-clients, cl/ansi-documentation: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:03] r8054: 6 of 155 items have an outcome; 5 jobs running, 144 queued, 0 provisional item reports in running jobs; about 10 min more (measured, and configured for 6 of 149 demands not measured yet)
+[2:00] r8054: 12 of 155 items have an outcome; 5 jobs running, 138 queued, 0 provisional item reports in running jobs; about 7 min more (measured, and configured for 6 of 143 demands not measured yet)
+[3:02] r8054: 19 of 155 items have an outcome; 5 jobs running, 131 queued, 0 provisional item reports in running jobs; about 6 min more (measured, and configured for 6 of 136 demands not measured yet)
+[4:05] r8054: 36 of 155 items have an outcome; 9 jobs running, 110 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 1 of 119 demands not measured yet)
+[5:05] r8054: 53 of 155 items have an outcome; 9 jobs running, 93 queued, 0 provisional item reports in running jobs; about 4 min more (measured times; some of its jobs have run past their estimates)
+[6:03] r8054: 72 of 155 items have an outcome; 10 jobs running, 73 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[7:00] r8054: 118 of 155 items have an outcome; 12 jobs running, 25 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk-cl/ret5-qualify (r8054) on tree 59e2805933770bff after 7:41: 155 items, 155 run, 0 shared, 0 already proven
+  narrowed to --suites cl/ansi-class-clients,cl/ansi-cons,cl/ansi-control,cl/ansi-documentation,cl/ansi-identity,cl/ansi-io,cl/ansi-io-loop,cl/ansi-iteration,cl/ansi-more,cl/ansi-objects,cl/ansi-recovery,cl/ansi-sequences,cl/ansi-standard,cl/ansi-structure-universe,cl/array-integration,cl/array-reference,cl/array-storage,cl/classes,cl/classes-reference,cl/class-probe,cl/class-transitions,cl/compiler-calls,cl/complex,cl/counter-sbcl,cl/counter-vm,cl/dispatch-reentry,cl/edit-selections,cl/exchange,cl/expansion,cl/file-cursor,cl/files,cl/flow-observe,cl/flow-probe,cl/format,cl/grid,cl/hash-tables,cl/home-tests,cl/identity,cl/identity-catalog,cl/identity-integration,cl/inventory,cl/io-catalog,cl/library,cl/library-roles,cl/list-library,cl/list-library-probe,cl/load-time,cl/loop,cl/method-long,cl/methods,cl/mid-dispatch,cl/mid-packets,cl/module-probe,cl/native-application,cl/native-paired,cl/native-policies,cl/native-sbcl,cl/numbers,cl/numeric-boundary,cl/object-cache,cl/object-catalog,cl/object-fixtures,cl/object-load,cl/object-print,cl/object-protocol,cl/object-random,cl/object-reference,cl/object-types,cl/object-workloads,cl/owners,cl/packages,cl/pattern-oracle,cl/places-oracle,cl/quotients,cl/reader,cl/real,cl/recovery,cl/redirect,cl/reentrant-slots,cl/ret4-classes,cl/ret4-graphs,cl/ret4-heap-controls,cl/ret4-slots,cl/review-boundaries,cl/review-snapshot,cl/sbcl-counters,cl/sbcl-programs,cl/scheme-roots-checked,cl/scheme-roots-direct,cl/scheme-snapshot,cl/sequences,cl/stable-homes,cl/stages,cl/standard-catalog,cl/startup,cl/stream-corpus,cl/stream-reference,cl/streams,cl/struct,cl/struct-generated,cl/tail-programs,cl/tail-references,cl/transport-probe,cl/types,cl/visitor-resume,cl/visitor-sbcl,cl/vm-oracle,cl/window-descriptor,cl/window-image-probe,cl/window-probe,cl/window-views: part of test's plan
+pass  cl/inventory @x64                    uu        ok 1
+pass  cl/vm-oracle @x64                    uu        ok 1
+pass  cl/recovery @x64                     uu        ok 1
+pass  cl/ansi-recovery @x64                uu        ok 1
+pass  cl/expansion @x64                    uu        ok 1
+pass  cl/pattern-oracle @x64               uu        ok 1
+pass  cl/places-oracle @x64                uu        ok 1
+pass  cl/owners @x64                       uu        ok 1
+pass  cl/stages @x64                       uu        ok 1
+pass  cl/stages @arm64                     bling     ok 1
+pass  cl/numeric-boundary @x64             uu        ok 1
+pass  cl/quotients @x64                    uu        ok 1
+pass  cl/numbers @x64                      uu        ok 1
+pass  cl/real @x64                         uu        ok 1
+pass  cl/complex @x64                      uu        ok 1
+pass  cl/array-reference @x64              uu        ok 1
+pass  cl/array-integration @x64            uu        ok 1
+pass  cl/array-integration @arm64          bling     ok 1
+pass  cl/array-storage @x64                uu        ok 1
+pass  cl/sequences @x64                    uu        ok 1
+pass  cl/ansi-sequences @x64               uu        ok 1
+pass  cl/ansi-identity @x64                uu        ok 1
+pass  cl/identity-catalog @x64             uu        ok 1
+pass  cl/identity @x64                     uu        ok 1
+pass  cl/packages @x64                     uu        ok 1
+pass  cl/hash-tables @x64                  uu        ok 1
+pass  cl/types @x64                        uu        ok 1
+pass  cl/identity-integration @x64         uu        ok 1
+pass  cl/identity-integration @arm64       bling     ok 1
+pass  cl/ansi-io @x64                      uu        ok 1
+pass  cl/io-catalog @x64                   uu        ok 1
+pass  cl/file-cursor @x64                  uu        ok 1
+pass  cl/file-cursor @arm64                bling     ok 1
+pass  cl/streams @x64                      uu        ok 1
+pass  cl/streams @arm64                    bling     ok 1
+pass  cl/stream-corpus @x64                uu        ok 1
+pass  cl/stream-corpus @arm64              bling     ok 1
+pass  cl/format @x64                       uu        ok 1
+pass  cl/files @x64                        uu        ok 1
+pass  cl/reader @x64                       uu        ok 1
+pass  cl/stream-reference @x64             uu        ok 1
+pass  cl/library-roles @x64                uu        ok 1
+pass  cl/module-probe @x64                 uu        ok 1
+pass  cl/load-time @x64                    uu        ok 1
+pass  cl/library @x64                      uu        ok 1
+pass  cl/library @arm64                    bling     ok 1
+pass  cl/startup @x64                      uu        ok 1
+pass  cl/startup @arm64                    bling     ok 1
+pass  cl/compiler-calls @x64               uu        ok 1
+pass  cl/compiler-calls @arm64             bling     ok 1
+pass  cl/loop @x64                         uu        ok 1
+pass  cl/struct @x64                       uu        ok 1
+pass  cl/struct-generated @x64             uu        ok 1
+pass  cl/list-library-probe @x64           uu        ok 1
+pass  cl/list-library @x64                 uu        ok 1
+pass  cl/standard-catalog @x64             uu        ok 1
+pass  cl/ansi-standard @x64                uu        ok 1
+pass  cl/ansi-iteration @x64               uu        ok 1
+pass  cl/ansi-cons @x64                    uu        ok 1
+pass  cl/ansi-more @x64                    uu        ok 1
+pass  cl/ansi-control @x64                 uu        ok 1
+pass  cl/ansi-io-loop @x64                 uu        ok 1
+pass  cl/class-probe @x64                  uu        ok 1
+pass  cl/object-types @x64                 uu        ok 1
+pass  cl/object-types @arm64               bling     ok 1
+pass  cl/redirect @x64                     uu        ok 1
+pass  cl/redirect @arm64                   bling     ok 1
+pass  cl/object-random @x64                uu        ok 1
+pass  cl/object-random @arm64              bling     ok 1
+pass  cl/object-protocol @x64              uu        ok 1
+pass  cl/object-protocol @arm64            bling     ok 1
+pass  cl/object-load @x64                  uu        ok 1
+pass  cl/object-load @arm64                bling     ok 1
+pass  cl/object-cache @x64                 uu        ok 1
+pass  cl/object-cache @arm64               bling     ok 1
+pass  cl/object-workloads @x64             uu        ok 1
+pass  cl/object-workloads @arm64           bling     ok 1
+pass  cl/object-print @x64                 uu        ok 1
+pass  cl/classes-reference @x64            uu        ok 1
+pass  cl/classes @x64                      uu        ok 1
+pass  cl/class-transitions @x64            uu        ok 1
+pass  cl/method-long @x64                  uu        ok 1
+pass  cl/methods @x64                      uu        ok 1
+pass  cl/object-catalog @x64               uu        ok 1
+pass  cl/object-reference @x64             uu        ok 1
+pass  cl/object-fixtures @x64              uu        ok 1
+pass  cl/ansi-objects @x64                 uu        ok 1
+pass  cl/ansi-structure-universe @x64      uu        ok 1
+pass  cl/ansi-class-clients @x64           uu        ok 1
+pass  cl/ansi-documentation @x64           uu        ok 1
+pass  cl/sbcl-counters @x64                uu        ok 1
+pass  cl/sbcl-programs @x64                uu        ok 1
+pass  cl/grid @x64                         uu        ok 1
+pass  cl/ret4-graphs @x64                  uu        ok 1
+pass  cl/ret4-graphs @arm64                bling     ok 1
+pass  cl/ret4-heap-controls @x64           uu        checks-off 22, checks-on 22
+pass  cl/ret4-heap-controls @arm64         bling     checks-off 22, checks-on 22
+pass  cl/ret4-slots @x64                   uu        ok 1
+pass  cl/ret4-slots @arm64                 bling     ok 1
+pass  cl/edit-selections @x64              uu        ok 1
+pass  cl/edit-selections @arm64            bling     ok 1
+pass  cl/dispatch-reentry @x64             uu        ok 1
+pass  cl/reentrant-slots @x64              uu        ok 1
+pass  cl/ret4-classes @x64                 uu        ok 1
+pass  cl/ret4-classes @arm64               bling     ok 1
+pass  cl/window-probe @x64                 uu        ok 1
+pass  cl/window-probe @arm64               bling     ok 1
+pass  cl/counter-vm @x64                   uu        ok 1
+pass  cl/counter-vm @arm64                 bling     ok 1
+pass  cl/counter-sbcl @x64                 uu        ok 1
+pass  cl/transport-probe @x64              uu        ok 1
+pass  cl/transport-probe @arm64            bling     ok 1
+pass  cl/native-application @x64           uu        checks-off 50, checks-on 50
+pass  cl/native-application @arm64         bling     checks-off 50, checks-on 50
+pass  cl/window-image-probe @x64           uu        ok 1
+pass  cl/window-image-probe @arm64         bling     ok 1
+pass  cl/window-views @x64                 uu        ok 1
+pass  cl/window-views @arm64               bling     ok 1
+pass  cl/window-descriptor @x64            uu        ok 1
+pass  cl/window-descriptor @arm64          bling     ok 1
+pass  cl/flow-probe @x64                   uu        ok 1
+pass  cl/flow-probe @arm64                 bling     ok 1
+pass  cl/flow-observe @x64                 uu        ok 1
+pass  cl/flow-observe @arm64               bling     ok 1
+pass  cl/mid-dispatch @x64                 uu        ok 1
+pass  cl/mid-dispatch @arm64               bling     ok 1
+pass  cl/mid-packets @x64                  uu        ok 1
+pass  cl/mid-packets @arm64                bling     ok 1
+pass  cl/native-policies @x64              uu        ok 1
+pass  cl/native-policies @arm64            bling     ok 1
+pass  cl/native-sbcl @x64                  uu        ok 1
+pass  cl/native-paired @x64                uu        ok 1
+pass  cl/review-boundaries @x64            uu        ok 1
+pass  cl/review-boundaries @arm64          bling     ok 1
+pass  cl/scheme-roots-direct @x64          uu        ok 1
+pass  cl/scheme-roots-direct @arm64        bling     ok 1
+pass  cl/scheme-roots-checked @x64         uu        ok 1
+pass  cl/scheme-roots-checked @arm64       bling     ok 1
+pass  cl/scheme-snapshot @x64              uu        checks-off 2, checks-on 2
+pass  cl/scheme-snapshot @arm64            bling     checks-off 2, checks-on 2
+pass  cl/review-snapshot @x64              uu        ok 1
+pass  cl/review-snapshot @arm64            bling     ok 1
+pass  cl/stable-homes @x64                 uu        ok 1
+pass  cl/stable-homes @arm64               bling     ok 1
+pass  cl/home-tests @x64                   uu        checks-off 30, checks-on 30
+pass  cl/home-tests @arm64                 bling     checks-off 30, checks-on 30
+pass  cl/tail-references @x64              uu        checks-off 8, checks-on 8
+pass  cl/tail-references @arm64            bling     checks-off 8, checks-on 8
+pass  cl/tail-programs @x64                uu        ok 1
+pass  cl/tail-programs @arm64              bling     ok 1
+pass  cl/exchange @x64                     uu        ok 1
+pass  cl/exchange @arm64                   bling     ok 1
+pass  cl/visitor-sbcl @x64                 uu        ok 1
+pass  cl/visitor-resume @x64               uu        ok 1
+pass  cl/visitor-resume @arm64             bling     ok 1
+removed .gate.d/87-review.local.ts

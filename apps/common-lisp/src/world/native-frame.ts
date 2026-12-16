@@ -1,8 +1,10 @@
+import { assignSlots } from '@go-go-golems/ctk-mid';
 import type { Activation, Original, Request } from './backend.ts';
 import type { Code } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import type { Kernel } from './kernel.ts';
 import { header, type FrameLayout, type FunctionSites, type NativeFunction } from './native-abi.ts';
+import type { Inputs } from './native-transfer.ts';
 import type { World } from './world.ts';
 
 /** Depth counts packets, not values. Only constructors executed inside the
@@ -10,7 +12,7 @@ import type { World } from './world.ts';
  * number of values because an untouched packet stays on the activation. */
 export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): FrameLayout {
   let words: number = header.size;
-  const args = new Map<number, number>(), locals = new Map<number, number>(), functions = new Map<Word, number>();
+  const args = new Map<number, number>(), functions = new Map<Word, number>();
   function pair<T>(map: Map<T, number>, key: T) {
     if (!map.has(key)) { map.set(key, words); words += 2; }
   }
@@ -18,11 +20,11 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   for (const id of code.optional) pair(args, id);
   if (code.rest !== undefined) pair(args, code.rest);
   for (const { id } of code.keys ?? []) pair(args, id);
-  for (const id of code.captures) pair(locals, id);
+  const groups = new Set<readonly number[]>();
   for (const name of kernel?.dependencies ?? []) pair(functions, name);
   const widths: number[] = [];
   for (const { pc, depth, active } of fn.points.values()) {
-    for (const id of active) pair(locals, id);
+    groups.add(active);
     const op = code.instructions[pc];
     if (op.op === 'function') pair(functions, op.name);
     if (op.op === 'call' && op.direct !== undefined) pair(functions, op.direct);
@@ -32,6 +34,15 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
       widths[d] = Math.max(widths[d], op.count);
     }
   }
+  // The entry group already includes captures. Keep every active identity,
+  // including debugger-visible slots. Only a service can shorten the list.
+  const base = words;
+  const locals = assignSlots(groups);
+  for (const [id, slot] of locals) {
+    const offset = base + 2 * slot;
+    locals.set(id, offset);
+    words = Math.max(words, offset + 2);
+  }
   const packets = widths.map(capacity => {
     const offset = words;
     words += 1 + capacity;
@@ -40,44 +51,37 @@ export function frameLayout(code: Code, fn: NativeFunction, kernel?: Kernel): Fr
   return { words, args, locals, functions, packets };
 }
 
-export function pack(world: World, original: Original, fn: FunctionSites,
+export function pack(world: World, original: Original, layout: FrameLayout, inputs: Inputs,
     frame: Activation, data: BigInt64Array) {
   const { pc, args, slots, stack } = frame;
-  const point = fn.points.get(pc);
-  if (!point || !fn.resumes.includes(pc) || point.depth !== stack.length || point.active.length !== slots.size)
-    throw Error('inconsistent native resume point');
-  const { layout } = fn;
   data[header.pc] = BigInt(pc);
   data[header.exit] = -1n;
   data.fill(0n, header.steps, header.size);
   let words = 0;
-  for (const [id, offset] of layout.args) {
+  for (const [id, offset] of inputs.args) {
     const v = args.get(id);
     data[offset] = v ?? world.nil;
     data[offset + 1] = v === undefined ? 0n : 1n;
     if (v !== undefined) words++;
   }
   for (const offset of layout.locals.values()) data[offset + 1] = 0n;
-  for (const id of point.active) {
+  for (const [id, offset] of inputs.locals) {
     const value = slots.get(id);
     if (value === undefined) throw Error('missing native lexical slot');
-    data[layout.locals.get(id)!] = value;
+    data[offset] = value;
     words++;
   }
-  for (const [name, offset] of layout.functions) {
+  for (const [name, offset] of inputs.functions) {
     const cell = world.symbol(name).function;
     const current = cell.bound ? cell.get() : 0n;
     data[offset] = current;
     data[offset + 1] = original(name, current) ? 1n : 0n;
     if (current !== 0n) words++;
   }
-  for (let d = 0; d < layout.packets.length; d++) {
-    const { offset } = layout.packets[d];
-    data[offset] = -1n;
-    if (d < stack.length) {
-      data[offset + 1] = stack[d][0] ?? world.nil;
-      if (stack[d].length) words++;
-    }
+  for (const { offset } of layout.packets) data[offset] = -1n;
+  for (const [d, offset] of inputs.packets) {
+    data[offset] = stack[d][0] ?? world.nil;
+    if (stack[d].length) words++;
   }
   return words;
 }
@@ -120,6 +124,6 @@ export function publish(world: World, fn: FunctionSites, frame: Activation, data
     wordsOut += count;
   }
   stack.length = point.depth;
-  return { pc, steps: Number(data[steps]), fast: Number(data[fast]), misses: Number(data[misses]), kernel: k,
+  return { pc, invoked: true, steps: Number(data[steps]), fast: Number(data[fast]), misses: Number(data[misses]), kernel: k,
     wordsIn, wordsOut };
 }

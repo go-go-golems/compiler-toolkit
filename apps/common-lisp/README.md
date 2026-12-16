@@ -388,6 +388,10 @@ try {
 - `flow` records ordinary and nonlocal edges, packet depths and active and live bindings.
   `kernel` optionally proves an integer interval for a pure arithmetic definition.
   `sites` assigns a [frame layout](src/world/native-frame.ts) and selects eligible guards.
+  `transfers` identifies the resume positions that request a service immediately.
+  Other entries list the arguments, lexical slots, function cells and packet primaries
+  the native code can read before the next request. The [input analysis](src/world/native-transfer.ts)
+  stops at unconditional services. The machine retains the full activation for GC and debugging.
   A failed kernel guard enters the ordinary generated body. A failed call guard invokes
   the already evaluated callable with the original operands.
 - `NativeLink(program, words)` produces a synchronous target with `bytes`,
@@ -399,8 +403,10 @@ try {
   packet prefix, then reports the operation to perform. `observe` runs after publication
   and before that service. Exceptions use the current cleanup stack.
 - `session.describe().instructions` counts VM instructions. `native` counts entries,
-  regions, direct steps, successful guarded calls, misses, kernel outcomes, requests
+  logical regions, physical `invocations`, direct steps, successful guarded calls, misses, kernel outcomes, requests
   by operation, Lisp words transferred, linked and released units and image bytes.
+  Each region issues one request. If the first instruction must enter the machine,
+  the observer still runs and `event.invoked` is false. No scratch data moves.
   The timing of a workload depends on the cost and frequency of its machine operations.
   Wrap compilation or loading in `tk.instrument` to see `cl.read`, `cl.expand-head`,
   `cl.verify-bytecode`, `cl.verify-sites`, graph stages, Mid passes and link stages.

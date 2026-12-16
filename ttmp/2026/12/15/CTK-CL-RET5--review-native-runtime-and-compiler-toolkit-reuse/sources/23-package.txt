@@ -1,0 +1,63 @@
+Excerpts from r7965 test/packages/run. The instance test file ran in each mode.
+r7965 test/packages/run @x64 (job j7966 on uu): its items passed
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/instance.test.ts
+    | ✔ native scalar packets preserve each declared width and every signed i64 bit (1033.13434ms)
+    | ✔ native calls reject mismatched declarations before changing instance state (87.091917ms)
+    | ✔ native snapshots own exactly the requested bytes across calls, growth and close (92.404322ms)
+    | ✔ native snapshot replies require complete ASCII hexadecimal bytes on every page (1.000943ms)
+    | ✔ the native host checks instance identity, memory visibility and ranges on its own (1011.036597ms)
+    | ℹ tests 5
+    | ℹ suites 0
+    | ℹ pass 5
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 3191.663038
+    | #gate batch 5: 1 of 1 items reported, exit 0, 3.5 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/instance.test.ts
+    | ✔ native scalar packets preserve each declared width and every signed i64 bit (1049.501459ms)
+    | ✔ native calls reject mismatched declarations before changing instance state (76.643739ms)
+    | ✔ native snapshots own exactly the requested bytes across calls, growth and close (99.415643ms)
+    | ✔ native snapshot replies require complete ASCII hexadecimal bytes on every page (1.257151ms)
+    | ✔ the native host checks instance identity, memory visibility and ranges on its own (1062.850614ms)
+    | ℹ tests 5
+    | ℹ suites 0
+    | ℹ pass 5
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 3151.494491
+    | #gate batch 6: 1 of 1 items reported, exit 0, 3.5 s
+r7965 test/packages/run @arm64 (job j7967 on bling): its items passed
+    | node-tests: checks-on: node --conditions=ctk-source --test --test-concurrency=1 test/instance.test.ts
+    | ✔ native scalar packets preserve each declared width and every signed i64 bit (978.624602ms)
+    | ✔ native calls reject mismatched declarations before changing instance state (74.809814ms)
+    | ✔ native snapshots own exactly the requested bytes across calls, growth and close (61.943007ms)
+    | ✔ native snapshot replies require complete ASCII hexadecimal bytes on every page (0.707846ms)
+    | ✔ the native host checks instance identity, memory visibility and ranges on its own (960.880458ms)
+    | ℹ tests 5
+    | ℹ suites 0
+    | ℹ pass 5
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2714.35113
+    | #gate batch 7: 1 of 1 items reported, exit 0, 2.9 s
+    | node-tests: checks-off: node --conditions=ctk-source --test --test-concurrency=1 test/instance.test.ts
+    | ✔ native scalar packets preserve each declared width and every signed i64 bit (984.054453ms)
+    | ✔ native calls reject mismatched declarations before changing instance state (76.507731ms)
+    | ✔ native snapshots own exactly the requested bytes across calls, growth and close (63.796685ms)
+    | ✔ native snapshot replies require complete ASCII hexadecimal bytes on every page (0.693622ms)
+    | ✔ the native host checks instance identity, memory visibility and ranges on its own (953.405726ms)
+    | ℹ tests 5
+    | ℹ suites 0
+    | ℹ pass 5
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2695.384355
+    | #gate batch 8: 1 of 1 items reported, exit 0, 2.8 s

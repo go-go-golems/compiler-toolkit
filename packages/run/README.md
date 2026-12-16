@@ -14,7 +14,7 @@ An instance retains its globals, memory and tables between calls. A second insta
 
 ## Calling a compiled export
 
-The [Elixir](../../apps/elixir/README.md), JavaScript and [Common Lisp](../../apps/common-lisp/README.md) frontends share a persistent native host. The Linux x86-64 or AArch64 process keeps memory and globals between calls. Supply the exported function's parameter and result types and close the instance after the last call.
+The [Elixir](../../apps/elixir/README.md), JavaScript and [Scheme](../../apps/scheme/README.md) frontends can call a persistent native host. The Linux x86-64 or AArch64 process keeps memory and globals between calls. Supply the exported function's parameter and result types and close the instance after the last call.
 
 ```ts
 import { nativeInstance } from '@go-go-golems/ctk-run/instance';
@@ -34,6 +34,33 @@ try {
 The runner checks the signature against the compiled function and verifies the reply count before decoding. The current host accepts at most 510 scalar arguments, 512 scalar results and a 2,047-byte UTF-8 export name. These bounds follow from the parser and slot array in [host.c](src/native/host.c). A compiled trap raises `NativeTrap`. Closing an instance releases its pipes and private work directory. Calling `close()` again is safe.
 
 Use `instantiateWeb(bytes, imports)` from `@go-go-golems/ctk-run/web` to create a WebAssembly instance with the host engine. Imports default to an empty object. Use `runWebAssembly` for complete WASI commands.
+
+### Reading a result from exported memory
+
+`native.snapshot(offset, length)` copies an explicit byte range of the instance's exported wasm32 memory. The arguments are nonnegative integer byte counts. A memory can have any export name. The return value is a fresh `DataView`. Byte zero of that view corresponds to `offset`. For example, `native.snapshot(32, 8).getBigInt64(0, true)` reads a little-endian word at address 32.
+
+A decoder that follows absolute addresses needs a prefix beginning at zero. This example uses Scheme's two compiler routes. Inspect the graph without starting a host, then demand one result. The arithmetic fixture fits the module's initial memory.
+
+```ts
+import { PAGE } from '@go-go-golems/ctk-run';
+import { nativeInstance } from '@go-go-golems/ctk-run/instance';
+import { compiler, decode } from '@go-go-golems/ctk-scheme';
+
+const graph = compiler('(list (/ 2 6) (expt 2 -70) (+ 1 3/2))');
+const stages = graph.stages().describe();
+const { program } = graph.get('checked'); // 'direct' also produces Mid
+const bytes = program.module.mems[0].limits.min * PAGE;
+const vm = nativeInstance(program);
+try {
+  const [word] = vm.invoke('main', [], { params: [], results: ['i64'] });
+  const result = decode(word, vm.snapshot(0, bytes));
+  // (1/3 1/1180591620717411303424 5/2)
+} finally {
+  vm.close();
+}
+```
+
+A snapshot is synchronous. Later guest writes, memory growth and closing the host leave the copy intact. Mutating the copy affects only the copy. The process checks the requested range against the current byte size, so callers can read a new page after a successful `memory.grow`. A zero-length read is valid through the end of exported memory. Large reads use one request per WebAssembly page of payload. Prefer a bounded result area when its layout is known.
 
 ## Calling a fixed-memory leaf inside Node
 

@@ -22,6 +22,25 @@ Use a distinct local function name for each import and definition. Add imports b
 
 C resolves external symbols and relocations before calling `describeModule`. The C function table reserves index zero for a null pointer. JS keeps its own tags, memory initializers and GC choices. Both use `FunctionTypes` to intern external signatures, where a Mid pointer occupies an i32.
 
+## Assign stable slots
+
+Use `assignSlots<T>(groups: Iterable<readonly T[]>): Map<T, number>` for equal-sized storage shared by values that occupy disjoint program points. Supply all simultaneous requirements, including the ones specific to your calling convention. The function consumes the groups immediately and returns a fresh map. It uses JavaScript map keys, so distinct SSA objects keep distinct identities even when they have the same printed name.
+
+```ts
+import { assignSlots } from '@go-go-golems/ctk-mid';
+
+const groups = [['a', 'b'], ['b', 'c']];
+const home = assignSlots(groups);
+home.get('c'); // 0, shared with a
+const more = assignSlots([...groups, ['a', 'c']]);
+[...more]; // [['a', 0], ['b', 1], ['c', 2]]
+[...home]; // The original assignment is unchanged.
+```
+
+Each identity takes the lowest slot free at **all** its sites in order of first appearance. This greedy rule can require more slots than the largest individual group, as in the second example. Inspect the resulting map to get the actual width. Use zero for an empty map and one plus the largest slot otherwise.
+
+Mid's precise collector uses `assignSlots(plans.values())` for roots saved across calls. Common Lisp's native activation layout uses one pair of lanes per slot and supplies the active lexical bindings at each instruction. Both owners choose their own groups, widths and lifetimes. The assignment never reads either runtime's state.
+
 ## Emit a moving collector
 
 `keepGcRoots(ir, { mode: 'precise', collectors, rootStack })` saves each live tagged value in a `ROOT_SLOT_BYTES` slot and repairs uses after a collecting call. The runtime must update those slots. For an aligned memory32 range with fixed exclusive end, use
@@ -33,6 +52,20 @@ emitTraceRange(control, firstField, end, { slots: 'fields', type: 'i32', forward
 ```
 
 `forward` is a callback emitting the update of one word of the selected type. Here it calls the language's declared forwarding function. Each call emits an ordinary Mid loop. Root slots occupy eight bytes for both i32 and i64. Fields advance by their word width. The caller selects only traced words, ensures the last increment cannot wrap, and reloads the growing copy queue's end after each object. See the Scheme and Elixir heap emitters for i64 compaction and i32 semispace collection.
+
+## Calls and function indices
+
+Mid distinguishes `call` and `call_indirect` from `tail.call` and `tail.call_indirect`.
+The tail forms transfer control to the callee, whose results must match the
+enclosing function. They have no result attribute. Supply a block terminator
+after the transfer, as in [Scheme lowering](../../apps/scheme/src/lower.ts).
+
+`removeDeadFunctions(module, ir)` follows direct calls, tail calls, function
+addresses and references, exports, table entries and the start function.
+It shares [function renumbering](src/functions.ts) with `addFunctionImport`.
+Both change the module and its IR together. A function's table position and
+an indirect signature index are independent of this renumbering. See the
+[tail transfer tests](test/tail-references.test.ts) for executable examples.
 
 ## Edit the optimizer
 

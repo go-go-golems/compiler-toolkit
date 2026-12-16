@@ -26,7 +26,8 @@
 import type { ModuleOf } from '@go-go-golems/compiler-toolkit';
 import type { AnyBuilder } from '@go-go-golems/compiler-toolkit';
 import type { MidIR, ModuleMeta } from '../ir.ts';
-import type { FuncType, Instr, WasmModule } from '../module.ts';
+import type { FuncType, WasmModule } from '../module.ts';
+import { renumberFunctions } from '../functions.ts';
 import type { AnyBlock, AnyFn, V } from '../opt/util.ts';
 import type { ProfileLayout, ProfileMode } from './read.ts';
 
@@ -70,19 +71,10 @@ export function addFunctionImport(module: WasmModule, ir: ModuleOf<MidIR>, imp: 
     }
   if (!module.imports.some(i => i.desc.kind === 'func')) at = 0;
   module.imports.splice(at, 0, { module: imp.module, name: imp.name, desc: { kind: 'func', type } });
-  const to = (i: number) => (i >= n ? i + 1 : i);
-  for (const f of ir.fns as AnyFn[]) {
-    f.meta.index = to(f.meta.index);
-    for (const v of f.values() as Iterable<V>) if (v.kind === 'call' || v.kind === 'func.addr') v.setAttr('func', to(v.attrs.func));
-  }
+  renumberFunctions(module, ir, i => i >= n ? i + 1 : i);
   meta.fnNames.splice(n, 0, irName);
   meta.funcTypes.splice(n, 0, imp.type);
   meta.imports = n + 1;
-  for (const e of module.exports) if (e.kind === 'func') e.index = to(e.index);
-  const exprs: Instr[][] = [...module.elems.flatMap(e => e.init), ...module.globals.map(g => g.init)];
-  for (const x of exprs) for (const i of x) if (i.op === 'ref.func') i.x = to(i.x!);
-  if (module.start !== null) module.start = to(module.start);
-  module.names = new Map([...module.names].map(([i, s]) => [to(i), s] as const));
   module.names.set(n, irName);
   return n;
 }

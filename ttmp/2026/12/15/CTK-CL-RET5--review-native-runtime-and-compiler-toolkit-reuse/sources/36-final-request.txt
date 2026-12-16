@@ -1,0 +1,19 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-homes.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts, 71-home-tests.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/71-home-tests.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+timing timing/36-homes-sparse for ctk-cl-ret5-homes on tree f23f108ce88d2b66 (HEAD 01310d5 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree f23f108ce88d2b66 in 7.7 s
+submitted r7990: timing timing/36-homes-sparse: 1 items, expected about 7 min (measured times)
+[1:01] r7990: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (measured times)
+[2:01] r7990: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 6 min more (measured times)
+[3:04] r7990: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 4 min more (measured times)
+[4:00] r7990: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[5:00] r7990: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[6:03] r7990: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+PASS  timing timing/36-homes-sparse (r7990) on tree f23f108ce88d2b66 after 6:40: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config d3082973c537; this checkout is tree dee016f6b0e9c711)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j7991: at its start 8 cores of other work (j7951 test/apps/scheme; j7964 stress/js-gc; j7961 bench/timed; j8111 cl/ansi-standard; j8109 cl/list-library; j8062 cl/owners; j8084 cl/ansi-io), load 13.74 15.96 17.06
+timed job j7991: at its end 8 cores of other work (j7951 test/apps/scheme; j7964 stress/js-gc; j7961 bench/timed; j8111 cl/ansi-standard; j8118 cl/object-types; j8208 cl/visitor-resume; j8058 cl/ansi-recovery), load 15.09 16.01 17.02
+results: /tmp/ctk-cl-ret5-homes/ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/36-homes-sparse.jsonl, 36-homes-sparse.state.txt

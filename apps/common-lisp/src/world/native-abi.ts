@@ -85,3 +85,9 @@ export interface NativeSites {
   readonly program: Bytecode;
   readonly functions: readonly FunctionSites[];
 }
+
+/** Shared by Mid emission and host transfer planning, after specialization.
+ * An unselected call always goes to the machine, even for a known binding. */
+export function needsService(fn: FunctionSites, point: NativePoint, op: Instruction) {
+  return point.effect === 'service' || (op.op === 'call' && !fn.calls.has(point.pc));
+}

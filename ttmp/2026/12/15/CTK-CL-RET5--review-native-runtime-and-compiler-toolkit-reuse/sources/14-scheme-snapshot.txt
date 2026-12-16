@@ -1,0 +1,52 @@
+r7971 cl/scheme-snapshot @x64 (job j7977 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j7977/log, its last 24 lines:
+    | #gate node_modules ready
+    | #gate cl/scheme-snapshot: bash -c node --conditions=ctk-source --stack-size=4000 --test test/publication.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/publication.test.ts
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j7977/enforce/apps/scheme on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T03:15:31.651Z
+    | #gate enforced: 275 of the tree's 8669 files (its declared inputs), traced
+    | ✔ direct forwards a shared pair through nested calls on WebAssembly and native re-entry (1344.583406ms)
+    | ✔ checked forwards a shared pair through nested calls on WebAssembly and native re-entry (175.183359ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 2595.713279
+    | ✔ direct forwards a shared pair through nested calls on WebAssembly and native re-entry (320.139364ms)
+    | ✔ checked forwards a shared pair through nested calls on WebAssembly and native re-entry (229.887022ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1367.740414
+r7971 cl/scheme-snapshot @arm64 (job j7978 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j7978/log, its last 24 lines:
+    | #gate node_modules ready
+    | #gate cl/scheme-snapshot: bash -c node --conditions=ctk-source --stack-size=4000 --test test/publication.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/publication.test.ts
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j7978/enforce/apps/scheme on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T03:13:37.671Z
+    | #gate enforced: 275 of the tree's 8669 files (its declared inputs), traced
+    | ✔ direct forwards a shared pair through nested calls on WebAssembly and native re-entry (996.987309ms)
+    | ✔ checked forwards a shared pair through nested calls on WebAssembly and native re-entry (183.660504ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1925.522806
+    | ✔ direct forwards a shared pair through nested calls on WebAssembly and native re-entry (240.865222ms)
+    | ✔ checked forwards a shared pair through nested calls on WebAssembly and native re-entry (170.212779ms)
+    | ℹ tests 2
+    | ℹ suites 0
+    | ℹ pass 2
+    | ℹ fail 0
+    | ℹ cancelled 0
+    | ℹ skipped 0
+    | ℹ todo 0
+    | ℹ duration_ms 1194.029574

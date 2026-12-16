@@ -42,6 +42,8 @@ export interface Activation {
  * Word counts include Lisp values in both directions, not raw metadata. */
 export interface Request {
   readonly pc: number;
+  /** Did this region enter generated code before requesting the service? */
+  readonly invoked: boolean;
   readonly steps: number;
   readonly fast: number;
   readonly misses: number;

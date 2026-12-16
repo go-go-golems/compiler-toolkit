@@ -7,6 +7,7 @@ import { nativeFlow } from './native-flow.ts';
 import { pack, publish } from './native-frame.ts';
 import { lowerNative } from './native-mid.ts';
 import { nativeSites, verifySites } from './native-sites.ts';
+import { transferAt, transfers } from './native-transfer.ts';
 import type { World } from './world.ts';
 
 /** A trusted, synchronous leaf. Calls use only the requested prefix of the
@@ -42,6 +43,7 @@ export class Native extends Documented<{ plan: string }> implements Backend {
       .node('kernel', ['core'], core => kernel(world, core))
       .node('flow', ['bytecode'], nativeFlow)
       .node('sites', ['flow', 'kernel'], (flow, proof) => nativeSites(flow, world, proof, select))
+      .node('transfers', ['sites'], transfers)
       .node('mid', ['sites', 'kernel'], (sites, proof) => {
         tk.stage('cl.verify-sites', () => verifySites(sites, world, proof));
         return lowerNative(sites, world, selected);
@@ -49,6 +51,7 @@ export class Native extends Documented<{ plan: string }> implements Backend {
     g.stages().get('kernel').doc({ summary: 'Prove an optional integer entry interval and its operator dependencies.' });
     g.stages().get('flow').doc({ summary: 'Resolve packet depths, active roots and control edges at each reachable instruction.' });
     g.stages().get('sites').doc({ summary: 'Assign activation lanes and choose guarded specializations.' });
+    g.stages().get('transfers').doc({ summary: 'Plan the exchange with generated code at each resumption.' });
     g.stages().get('mid').output('Resumable Mid').doc({ summary: 'Check the maps and compile every function to Mid.' });
     return g;
   }
@@ -58,6 +61,7 @@ export class Native extends Documented<{ plan: string }> implements Backend {
     const g = this.extend(graph, world);
     const program = g.get('mid');
     const { functions } = g.get('sites');
+    const entries = g.get('transfers');
     const words = functions.map(fn => fn.layout.words);
     const data = new BigInt64Array(words.reduce((a, b) => Math.max(a, b)));
     const target = this.link(program, words);
@@ -65,7 +69,9 @@ export class Native extends Documented<{ plan: string }> implements Backend {
       bytes: target.bytes, observe,
       resume(id, frame) {
         const fn = functions[id];
-        const wordsIn = pack(world, original, fn, frame, data);
+        const entry = transferAt(entries[id], frame);
+        if ('immediate' in entry) return entry.immediate;
+        const wordsIn = pack(world, original, fn.layout, entry.inputs, frame, data);
         target.invoke(id, data);
         return publish(world, fn, frame, data, wordsIn);
       },

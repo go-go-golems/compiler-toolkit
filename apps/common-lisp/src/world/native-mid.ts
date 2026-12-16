@@ -3,7 +3,7 @@ import { mid, MidControl, verifyMid, type Label, type MidPlan, type MidProgram }
 import type { Bytecode } from './bytecode.ts';
 import type { Word } from './heap.ts';
 import { emitKernel, type Kernel } from './kernel.ts';
-import { header, type FunctionSites, type NativeSites } from './native-abi.ts';
+import { header, needsService, type FunctionSites, type NativeSites } from './native-abi.ts';
 import type { World } from './world.ts';
 
 /** Recognize the standard symbol, irrespective of its current definition.
@@ -179,7 +179,7 @@ function emitFunction(b: AnyBuilder, program: Bytecode, fn: FunctionSites, world
       const point = points.get(pc)!, { depth } = point;
       const op = instructions[pc];
       const before = pc - first;
-      if (point.effect === 'service' || (op.op === 'call' && !fn.calls.has(pc))) {
+      if (needsService(fn, point, op)) {
         flush(depth);
         c.goto(exit, word(pc), steps(before), fast, zero);
         break;

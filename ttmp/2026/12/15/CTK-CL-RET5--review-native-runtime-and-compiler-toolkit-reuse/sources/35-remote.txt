@@ -1,0 +1,28 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-homes.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/70-homes.ts, 71-home-tests.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/71-home-tests.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk-cl/ret5-homes for ctk-cl-ret5-homes on tree a45b7731b8040368 (HEAD c1a1058 + changes): 6 demands, 6 items before listing
+  required    typecheck/packages/mid              x64
+  required    typecheck/apps/common-lisp          x64
+  required    cl/stable-homes                     x64
+  required    cl/stable-homes                     arm64
+  required    cl/home-tests                       x64
+  required    cl/home-tests                       arm64
+  --suites leaves out test/apps/common-lisp, test/packages/mid: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree a45b7731b8040368 in 2.0 s
+uu: copied tree a45b7731b8040368 in 9.7 s
+submitted r7979: test ctk-cl/ret5-homes: 6 items, expected about 6 min (measured, and configured for 4 of 6 demands not measured yet)
+[1:00] r7979: 0 of 6 items have an outcome; 0 jobs running, 6 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 4 of 6 demands not measured yet)
+[2:00] r7979: 1 of 6 items have an outcome; 1 job running, 4 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 3 of 5 demands not measured yet)
+[3:00] r7979: 2 of 6 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 2 of 4 demands not measured yet)
+[4:02] r7979: 2 of 6 items have an outcome; 0 jobs running, 4 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 2 of 4 demands not measured yet)
+[5:01] r7979: 2 of 6 items have an outcome; 1 job running, 3 queued, 0 provisional item reports in running jobs; about 1 min more (measured, and configured for 2 of 4 demands not measured yet)
+PASS  test ctk-cl/ret5-homes (r7979) on tree a45b7731b8040368 after 5:43: 6 items, 6 run, 0 shared, 0 already proven
+  narrowed to --suites cl/home-tests,cl/stable-homes,typecheck/packages/mid,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config d3082973c537; this checkout is tree 7a99b47aca26f085)
+pass  typecheck/packages/mid @x64          uu        ok 1
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/stable-homes @x64                 uu        ok 1
+pass  cl/stable-homes @arm64               bling     ok 1
+pass  cl/home-tests @x64                   uu        checks-off 30, checks-on 30
+pass  cl/home-tests @arm64                 bling     checks-off 30, checks-on 30

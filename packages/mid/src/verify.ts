@@ -8,6 +8,7 @@
 
 import { tk } from '@go-go-golems/compiler-toolkit';
 import type { AnyValue, Block, Fn } from '@go-go-golems/compiler-toolkit';
+import { tailCall } from './functions.ts';
 import { ARG_TYPE, Mid, V128_ACCESS_KINDS } from './ir.ts';
 import type { IrType, ModuleMeta } from './ir.ts';
 import { LOADS, SIGS, STORES } from './opcodes.ts';
@@ -68,7 +69,12 @@ export function midProblems(fn: any): string[] {
   const call = (v: AnyValue, params: readonly string[], args: readonly AnyValue[], results: readonly string[]) => {
     if (args.length !== params.length) out.push(`${at(v)}: ${args.length} arguments, the callee takes ${params.length}`);
     else args.forEach((a, i) => passes(a.type, params[i]) || out.push(`${at(v)}: argument ${i} is ${a.type}, the callee takes ${params[i]}`));
-    const ty = (v.attrs.ty as string) === '' ? [] : (v.attrs.ty as string).split(',');
+    // A tail transfer has no SSA result. Its callee returns directly to the
+    // enclosing function's caller, so the enclosing results are the contract.
+    const ty: readonly string[] | undefined = tailCall(v)
+      ? fn.meta.results
+      : v.attrs.ty === '' ? [] : (v.attrs.ty as string).split(',');
+    if (!ty) return;
     if (ty.length !== results.length || ty.some((t, i) => !passes(t as IrType, results[i])))
       out.push(`${at(v)}: results [${ty.join(' ')}], the callee returns [${results.join(' ')}]`);
   };
@@ -111,12 +117,14 @@ export function midProblems(fn: any): string[] {
         else if (g && k === 'global.set') operand(v, 0, g.type);
         break;
       }
+      case 'tail.call':
       case 'call': {
         const t = meta.funcTypes?.[v.attrs.func];
         if (meta.funcTypes && !t) out.push(`${at(v)}: no function ${v.attrs.func}`);
         else if (t) call(v, t.params, v.args, t.results);
         break;
       }
+      case 'tail.call_indirect':
       case 'call_indirect': {
         operand(v, v.args.length - 1, ADDR);
         const t = meta.types?.[v.attrs.sig];
@@ -140,9 +148,10 @@ export function midProblems(fn: any): string[] {
         symbols.set(v.attrs.sym, key);
         break;
       }
+      case 'ref.func':
       case 'func.addr':
         if (meta.funcTypes && !meta.funcTypes[v.attrs.func]) out.push(`${at(v)}: no function ${v.attrs.func}`);
-        if (!(Number.isInteger(v.attrs.index) && v.attrs.index >= 0)) out.push(`${at(v)}: index ${v.attrs.index} is not a table index`);
+        if (k === 'func.addr' && !(Number.isInteger(v.attrs.index) && v.attrs.index >= 0)) out.push(`${at(v)}: index ${v.attrs.index} is not a table index`);
         break;
       case 'br':
       case 'switch':

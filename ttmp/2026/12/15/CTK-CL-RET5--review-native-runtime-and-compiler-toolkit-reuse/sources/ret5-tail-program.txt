@@ -1,0 +1,14 @@
+.gate.d/75-tail-programs.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 72-transfers.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/72-transfers.ts, 73-jvm.ts, 75-tail-programs.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/75-tail-programs.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/ret5-review for ctk-cl-ret5-review on tree 01d229cf0741eacc (HEAD 67a2a42 + changes): 1 demands, 1 items before listing
+  required    cl/tail-programs                    x64
+  --suites leaves out test/apps/common-lisp, test/packages/mid: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/tail-programs)
+submitted r1: test ctk-cl/ret5-review: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/ret5-review (r1) on tree 01d229cf0741eacc after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/tail-programs: part of test's plan
+  (judged by the expectations it was submitted with, config af326d78e5e6; this checkout is tree 7675b722f6d09552)
+pass  cl/tail-programs @x64                laptop    ok 1
+removed .gate.d/75-tail-programs.local.ts

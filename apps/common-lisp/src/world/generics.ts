@@ -57,7 +57,7 @@ export class Generics implements MethodTable {
     this.world = world;
     this.lookup = new Dispatch(world);
     this.machine = machine;
-    this.callable = machine.binder((fn, args) => this.dispatch(this.generic(fn), args));
+    this.callable = machine.binder((fn, args) => this.dispatch(this.generic(fn), args), 'GENERIC-FUNCTION');
     this.combinations = new Combinations(macros, new MethodCalls(world, machine), x => this.method(x),
       body => this.create({ signature: { required: 0, optional: 0, rest: true, allowOtherKeys: false },
         qualifiers: [], specializers: [], body, captures: [] }));

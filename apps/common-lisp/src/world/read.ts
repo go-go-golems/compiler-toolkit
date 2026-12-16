@@ -164,7 +164,7 @@ export class Reading {
           const form = frame.macro(operations.get(key)!, c, dispatch, n);
           return form ? [form.value] : [];
         } finally { if (!parent) frame.close(); }
-      });
+      }, dispatch ? 'READ-DISPATCH' : 'READ-MACRO');
       return (handler?: Handler) => {
         if (handler === undefined) return nil;
         if (typeof handler === 'bigint') return handler;

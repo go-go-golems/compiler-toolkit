@@ -51,7 +51,7 @@ export class ConditionClasses {
         d.access.set(world.cl(name + '-' + field), { write: false, slot });
       }
       if (name === 'SIMPLE-CONDITION')
-        d.defaults.set(world.keyword('FORMAT-ARGUMENTS'), machine.procedure(() => [nil]));
+        d.defaults.set(world.keyword('FORMAT-ARGUMENTS'), machine.procedure(() => [nil], 'DEFAULT-FORMAT-ARGUMENTS'));
       this.register(world.cl(name), d);
     }
     machine.define('MAKE-CONDITION', [1], ([name, ...args]) => [this.make(name, args)]);

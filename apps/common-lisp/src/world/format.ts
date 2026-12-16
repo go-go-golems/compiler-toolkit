@@ -89,7 +89,7 @@ export class Formatter {
       const cursor = new Args(args);
       this.run(io.output(stream), plans.get(key)!.body, cursor);
       return [list(h, args.slice(cursor.index))];
-    });
+    }, 'FORMATTER');
     m.define('CTK:FORMATTER', 1, ([source]) => {
       const plan = this.compile(source);
       const key = h.allocate('record', []);

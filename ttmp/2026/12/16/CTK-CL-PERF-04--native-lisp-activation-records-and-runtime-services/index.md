@@ -1,7 +1,7 @@
 ---
 Title: Native Lisp activation records and runtime services
 Ticket: CTK-CL-PERF-04
-Status: active
+Status: complete
 Topics:
     - backend
     - frontend
@@ -15,7 +15,7 @@ RelatedFiles:
       Note: Project roadmap
 ExternalSources: []
 Summary: Let generated callers and callees share a bounded execution stack and publish precise state at service exits.
-LastUpdated: 2026-12-16T10:25:06.424963833-05:00
+LastUpdated: 2026-12-16T12:26:55.111939081-05:00
 WhatFor: Native Lisp activation records and runtime services
 WhenToUse: Use after the first guarded call proof and before borrowing heap storage.
 ---
@@ -43,3 +43,9 @@ Read the [analysis and implementation guide](../CTK-CL-PERF-04--native-lisp-acti
 ## Reader copy
 
 `CTK-CL-PERF-04 Native frames and services.pdf -> /ai/2026/12/16/Compiler-Toolkit/Common-Lisp/Performance`
+
+## Project report
+
+[Compiling recursive Lisp calls with precise runtime reentry](reference/01-compiling-recursive-lisp-calls-with-precise-runtime-reentry.md) is available in full in go-go-parc at `51548b9` under `Projects/2026/12/16/PROJECT REPORT - CTK-CL-PERF-04 - Compiling recursive Lisp calls with precise runtime reentry.md`.
+
+One native entry handled 464 child calls on the matched tree. An allocating leaf instead published seventeen frames. Keep private calls opt-in because the extra preparation requires repeated eligible work.

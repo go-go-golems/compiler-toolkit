@@ -151,14 +151,9 @@ Test all four readtable case settings and the three print case choices. Include 
 
 ## Replay and review
 
-Use a ticket-local Gate declaration that imports `registryInputs` and `registryArgs` from [50-bootstrap.ts](../gate/50-bootstrap.ts). Use the original [03-run.mjs](../scripts/03-run.mjs) invocation with selection `streams,printer`. It installs all 906 inputs, runs both registry drivers in order, checks registration against the historical inventory and executes the selected tests through the original RT code. Using a smaller hand-written driver for the measurement would discard generated cases. Run unit regressions in both `TK_CHECKS` modes. Exercise the VM and native profiles separately. The runner switches the evaluator after registry construction. Native invocation counts measure actual calls into generated code during a test. A nonzero count does not establish that all helper code ran natively.
+Use a ticket-local Gate declaration that imports `registryInputs` and `registryArgs` from [50-bootstrap.ts](../gate/50-bootstrap.ts). Use the original [03-run.mjs](../scripts/03-run.mjs) invocation with selection `files,streams,printer` for a complete qualification run. The [ticket definition](../gate/85-streams.ts) also registers `files,streams` as a control. The earlier definition in commit `26117b1` ran the diagnostic selection `streams,printer`, which omits a directory created by the file chapter. It installs all 906 inputs, runs both registry drivers in order, checks registration against the historical inventory and executes the selected tests through the original RT code. Using a smaller hand-written driver for the measurement would discard generated cases. Run unit regressions in both `TK_CHECKS` modes. Exercise the VM and native profiles separately. The runner switches the evaluator after registry construction. Native invocation counts measure actual calls into generated code during a test. A nonzero count does not establish that all helper code ran natively.
 
-For each replay, run [03-ledger.py](../scripts/03-ledger.py) against the Gate job log. Require 3,201 original identities in the same order, check the group counts and row digest, and inspect each failure packet. The Gate exit status of a collection job shows only that it collected the results. Retain all additional printer and `FORMAT` failures and extend this design before each additional change. Local regression examples belong in application tests and must never inflate the archived count.
-
-## Later
-
-- The combined release run must check the effect of upstream chapters preceding these two. An isolated chapter replay cannot reproduce prior mutations.
-- The release matrix must distinguish an observed result from complete review of a language requirement. A chapter count alone cannot establish conformance.
+For each replay, run [03-ledger.py](../scripts/03-ledger.py) against the Gate job log. Require 3,288 original identities in the same order, check the group counts and row digest, and inspect each failure packet. For comparison, expect 890 identities from the control and 3,201 from the diagnostic run. The Gate exit status of a collection job shows only that it collected the results. Retain all additional printer and `FORMAT` failures and extend this design before each additional change. Local regression examples belong in application tests and must never inflate the archived count.
 
 ## Follow the effects of an earlier printer test
 
@@ -332,3 +327,13 @@ for each execution mode:
 compare VM and native status by exact identifier
 report each selected SBCL outcome next to the same CTK identifier
 ```
+
+## Verify the boundary between a saved plan and live Lisp state
+
+The existing [image test](../../../../../../apps/common-lisp/test/image.test.ts) saves a flat `FORMATTER`, the default dispatch table and a custom method. The case added here asks a distinct question. Can one saved formatter that contains an implicit break inside an iteration observe two different margins and use a separately saved dispatch table after the original session has closed?
+
+Construct a custom table with a Lisp function for a single symbol. Each call increments a special variable and outputs one character. Save a formatter containing `~W` in a loop inside `~:@<...~:@>`. Save an image with both objects reachable, close the original world, restore and collect. A wide margin permits a single line. A margin of two positions requires a break between the two printed objects, since the block has an opening parenthesis and each printed character consumes one column. The same two values must produce the same total of two user-printer calls on each formatting pass. Check the table's nominal membership in a type reported after restoration and verify ordinary output without the custom binding.
+
+This check uses the current image machinery. Persisting a separate layout tree would couple the wire format to the local optimizer and could preserve a stale choice of margin or callback. Storing source and reconstructing the inspectable plan while resolving dynamic settings at execution already supplies the required behavior.
+
+The [restoration test](../../../../../../apps/common-lisp/test/format.test.ts) produced `(x x)`, two calls, `(x\n x)` and four calls in that order. The calls are cumulative. [Both local checking modes](../sources/87-restored-log.txt) passed all 62 tests. The second execution of the saved formatter uses the same compiled control and the new right margin. The default binding still renders `:TICK` after the dynamic extent ends.

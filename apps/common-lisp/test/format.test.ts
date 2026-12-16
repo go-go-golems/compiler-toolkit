@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Heap, printer, Session, World } from '../src/index.ts';
+import { Heap, printer, restore, Session, World } from '../src/index.ts';
 
 function stress() { return new Session(new World(new Heap({ stress: true, verify: true }))); }
 function sample(session: Session, source: string) {
@@ -355,4 +355,34 @@ test('implicit fill follows loop and conditional clauses through live margins an
                 (format nil (formatter "${control}") ${args})))`);
     assert.deepEqual(values.map(x => s.world.heap.text(x)), [expected, expected], control);
   }
+});
+
+test('restored fill plans consult the live table and margin and execute user printers once per item', t => {
+  const writer = new Session();
+  const bytes = (() => {
+    try {
+      writer.evaluate(`
+        (defparameter *marks* 0)
+        (defparameter *table* (copy-pprint-dispatch nil))
+        (set-pprint-dispatch '(eql :tick)
+          (lambda (s obj) (declare (ignore obj)) (incf *marks*) (write-char #\\x s))
+          1/3 *table*)
+        (defparameter *layout* (formatter "~:@<~@{~W~^ ~}~:@>"))`);
+      return writer.image().save();
+    } finally { writer.close(); }
+  })();
+  const s = restore(bytes);
+  t.after(() => s.close());
+  s.world.heap.collect();
+  assert.deepEqual(sample(s, `
+    (let ((*print-pretty* t) (*print-readably* nil))
+      (flet ((render (margin)
+               (let ((*print-right-margin* margin) (*print-pprint-dispatch* *table*))
+                 (format nil *layout* :tick :tick))))
+        (values (render 10) *marks* (render 2) *marks*
+                (handler-case (copy-pprint-dispatch :wrong)
+                  (type-error (c) (typep *table* (type-error-expected-type c))))
+                (write-to-string :tick))))`),
+    ['"(x x)"', '2', '"(x\n x)"', '4', 'T', '":TICK"']);
+  s.world.heap.verify();
 });

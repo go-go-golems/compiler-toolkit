@@ -82,3 +82,62 @@ Start with `git show --stat 9b64a50`, [the task list](../tasks.md) and the indiv
 ### Technical details
 
 The original root branch is `ctk/common-lisp-performance-roadmap`. Gate uses the repository's scoped Tailscale client. Tests count native x64 and arm64 by default. The VM is a Lisp deployment within those suites.
+
+## Step 2: Integrate the first six implementations and freeze the qualification candidate
+
+Closed the baseline with `3865b9e`, pushed its full project article to go-go-parc at `9d32224`, and integrated each completed line on the local compiler branch.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Coordinate the implementations and document the measured outcomes at each milestone.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- `c35d927` merges PERF-02 and `5d269b6` merges PERF-03. The two lines share helper code.
+- `dabd7b1` merges PERF-04 including the joint emitter and updated experiment. `52d522f` merges PERF-05 implementation. `22c5694` merges PERF-06. `f391095` merges registry tooling. `e544e74` records the last heap evidence before the candidate freeze.
+
+### Why
+
+A single build must support on-demand compilation, a multi-owner code image, nested calls and storage changes. A set of separate successful checkouts would not establish that result.
+
+### What worked
+
+Checkpoints `r10663`, `r10677`, `r10805`, `r10757` and `r10798` passed their ticket-specific scopes. The first named comparison pilot matched the two earlier registries on a short chapter and checked a positive recursion control.
+
+### What didn't work
+
+The shared emitter signature conflicted during `git merge --no-edit f3172eb` in PERF-04. An isolated helper experiment initially failed when combined with the stricter window partition. See the exact messages and resolution in PERF-04 Step 3. No unresolved conflict remained when integrating that branch.
+
+### What I learned
+
+The economics of the generation unit depend on how often installed code runs and how long each owner survives. A grouped image with one old closure remains a full image. A restored application can save installation time with native products while still getting a quicker first result from the VM.
+
+### What was tricky to build
+
+The registry is independent of the application and measurement controls. Gate pass counts establish that a requested observation completed. Compare historical and new named dispositions separately.
+
+### What warrants a second pair of eyes
+
+Check the measurements, worker contracts, error records and shared runtime changes. Revisit all proposed defaults with an independent client.
+
+### What should be done in the future
+
+Complete the named matrices, tests across packages, measurements and reports. Retain worktree-specific overlays only while needed.
+
+### Code review instructions
+
+Review `git log --first-parent 9b64a50..e544e74`. The implementation histories live in each ticket's log directory. The final assessment starts in [PERF-07](../../CTK-CL-PERF-07--performance-retrospective-and-release-qualification/index.md).
+
+### Technical details
+
+Ordinary VM and generated code deployments run in `r10818`. `r10823` uses the bounded stack on the same revision under its own Gate overlay. A scoped Gate client reaches the shared scheduler over the existing private route.

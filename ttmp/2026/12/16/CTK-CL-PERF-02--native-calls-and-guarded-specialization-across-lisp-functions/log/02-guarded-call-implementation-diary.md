@@ -125,3 +125,58 @@ Start at `Machine.linkage`, `planLoop` and `frameLayout`. Follow the computed in
 ### Technical details
 
 The affine expression inlines raw integer operations only after the compiler derives the exact symmetric interval. The outer loop still handles its own arithmetic overflow and backedge budget.
+
+## Step 3: Challenge the optimized path before timing
+
+The integrated application change is `65a5dec`. The new tests exercised helper identity, repetition and effect boundaries under two execution adapters and both checks modes. A separate driver proved that the six configurations run the intended mechanisms on a shared arithmetic input. This is focused evidence, with the workspace checkpoint still pending.
+
+### Prompt Context
+
+See Step 1. I am responsible for qualifying the live helper path against the pre-change compiler and leaving a repeatable measurement.
+
+### What I did
+
+- Added eleven tests in `test/native-helpers.test.ts`, a focused suite with two linkage tests, eleven existing loop tests and one site verifier test, and the rotation under `scripts/03-paired.py`.
+- Applied the helper exclusion explicitly to the old worker's combined, baseline and entry deployments. Reused CL-022's rotation, builders, arithmetic checksums and calibrated worker. Added distinct helper, helper-entry and helper-baseline names.
+- Linked `gate/50-helpers.ts` and `gate/51-rotation.ts` using `npm run -s gate -- link`. Ran the two commands below.
+
+### Why
+
+A counter contract that still expected 256 hits on a fused call would reject the intended transformation. Keeping a paired control with all local loops enabled isolates cross-function substitution from other optimizations.
+
+### What worked
+
+- [r10562](../sources/01-helpers.txt) passed type checking and 25 tests per mode on x64 and arm64 on tree `139dc182a27ad7ef`.
+- [r10569](../sources/02-pair.txt) passed the correctness rotation on tree `0976ecf74535bedb`, including SBCL on uu.
+- Both requests warned that server `b24aba9e4bbc` differs from local Gate `6be1c63176d2`. These receipts are test results, not PR qualification.
+
+### What didn't work
+
+`npm run -s gate -- plan test --base 9b64a50 --also cl/helpers,typecheck/apps/common-lisp --suites cl/helpers,typecheck/apps/common-lisp` initially failed with `error: unable to create temporary file: Read-only file system` during Gate's Git snapshot. Approved execution produced the intended three-item plan.
+
+### What I learned
+
+A zero-iteration loop can complete before its helper is compiled. The first positive deferred call misses once, activates the helper and completes all ordinary calls. The next succeeds in one target invocation.
+
+### What was tricky to build
+
+The verifier must recreate the whole map. Tests independently replace the expected callee, delete a hidden multiplication dependency and corrupt the helper count. These edits all failed verification as intended. A selector that replaced the binding and collected the old function left an obsolete identity, which correctly missed.
+
+### What warrants a second pair of eyes
+
+The ordinary path must preserve exact effect counts even after a late miss. The matched worker deliberately uses the full source digest and the old preconditions for all other cases.
+
+### What should be done in the future
+
+Run the matched six-position rotation and evaluate a direct-call alternative using the independent Mid native host.
+
+### Code review instructions
+
+Read `native-helpers.test.ts` against the case matrix in the guide. Review the difference between `combined` and `helper` in CL-016's `41-ctk.mjs`.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --also cl/helpers,typecheck/apps/common-lisp --suites cl/helpers,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --also cl/helper-paired --suites cl/helper-paired
+```

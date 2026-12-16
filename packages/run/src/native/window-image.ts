@@ -52,11 +52,15 @@ function verifyWindow({ module: m, ir }: MidProgram, words: readonly number[]): 
     for (const v of fn.values()) {
       if (v.kind === 'i64.load' || v.kind === 'i64.store') {
         const base = v.args[0], { offset, align } = v.attrs;
-        // Memory32 zero-extends the base. Adding the immediate must not wrap.
-        if (base.kind !== 'i32.const' || !Number.isInteger(offset) || offset < 0 ||
-            align !== 3 || ((base.attrs.value >>> 0) + offset) % WORD ||
-            (base.attrs.value >>> 0) + offset + WORD > width * WORD)
-          throw new Error(fn.name + ': ' + v.kind + ' requires fixed, aligned offsets inside the native window');
+        // Memory32 zero-extends the base. For x & mask every possible
+        // address is at most the unsigned mask, including negative x. A
+        // variable base can also be zero, so the offset must align alone.
+        const bound = base.kind === 'i32.const' ? base :
+          base.kind === 'i32.and' ? base.args.find(a => a.kind === 'i32.const') : undefined;
+        const high = bound && (bound.attrs.value >>> 0);
+        if (high === undefined || !Number.isInteger(offset) || offset < 0 || align !== 3 ||
+            (bound !== base && high % WORD) || (high + offset) % WORD || high + offset + WORD > width * WORD)
+          throw new Error(fn.name + ': ' + v.kind + ' requires fixed or masked aligned offsets inside the native window');
       } else if (!allowed.has(v.kind)) {
         throw new Error(fn.name + ': native window does not support ' + v.kind);
       } else if (v.kind === 'switch' && v.attrs.cases.some((k: unknown, j: number) => k !== j)) {

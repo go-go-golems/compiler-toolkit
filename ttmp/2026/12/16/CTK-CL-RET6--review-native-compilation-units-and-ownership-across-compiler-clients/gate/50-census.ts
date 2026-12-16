@@ -8,7 +8,7 @@ export const workspaces = ['apps/common-lisp','packages/run','packages/toolkit',
 export default (g: GateConfig) => {
   if (!g.fetch.get(data)) pinned(g);
   for (const [name,script] of [
-    ['cl/window-probe','00-probe'],
+    ['cl/entry-assembly','00-probe'],
     ['cl/window-census','01-census'],
     ['cl/window-restore','02-restore'],
   ]) {

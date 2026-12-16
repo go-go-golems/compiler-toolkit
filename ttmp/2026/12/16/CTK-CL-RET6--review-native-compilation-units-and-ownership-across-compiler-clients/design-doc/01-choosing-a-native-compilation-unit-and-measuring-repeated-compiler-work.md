@@ -436,7 +436,7 @@ Run from the repository root on the review branch. The script uses the same pinn
 ```sh
 ticket=ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients
 npm run -s gate -- link "$ticket/gate/50-census.ts"
-checks=cl/window-probe,cl/window-census,cl/window-restore
+checks=cl/entry-assembly,cl/window-census,cl/window-restore
 npm run -s gate -- test --base 8df03f6 --no-supersede \
   --also "$checks" --suites "$checks"
 npm run -s gate -- unlink 50-census.local.ts

@@ -147,3 +147,73 @@ Check `scripts/10-graphs.mjs` at this checkpoint alongside the first two records
 ### Technical details
 
 The selected graph has rows 4, 2 and 1 with root mask 1. Its reachable mask is 5. CL uses three fields plus one header per vertex. Scheme includes a payload length in each vector and a separate three-element selected-root vector.
+
+## Step 3 — Compare every three-vertex graph and test the comparator
+
+I replaced the known-cycle probe with a single parameterized Scheme program per lowering and a CL traversal over stable handles. All three clients agreed across all 4,096 cases. A planted mutation preserved the observed root, reachability and outgoing masks but merged two identities. The pairwise equality checks caught it on case 259.
+
+### Prompt Context
+
+**User prompt** See step 1.
+
+**Assistant interpretation** Make aliasing, reclamation and collection timing independently verifiable.
+
+**Inferred user intent** Find a real common contract without coupling the production heap implementations.
+
+**Commit (probe)** `1b4daaf` — Probe cycle survival across both Scheme lowerings and the Common Lisp heap.
+
+### What I did
+
+I added `scripts/10-graphs.scm`, `scripts/10-cycles.scm` and a second suite for the two applications' existing heap tests. The driver first checks three hand-written examples. The first two differ by one edge on the only path from 0 to 2. It checks every CL result against a mask oracle, then each Scheme result against the corresponding CL result. Both lowerings use the same compiler stage graph. Each gets its own Wasm module and memory. The matrix suite runs with the toolkit's checks off and on.
+
+For each graph I registered just the selected roots with CL, compacted the heap, compared the graph and every occupied or absent field, released the roots and checked that heap words and object count returned to the pre-graph baseline. Scheme returns just a vector of selected roots, polls inside the called procedure and reports scalar observations in the caller. A separate bounded workload allocates and discards cyclic pairs while retaining one original pair.
+
+### Why
+
+A shortest path needs at most two edges, so the oracle takes two mask expansions. Traversal instead visits vertices recursively, remembering the first arrival at each destination index. A successful alias count must equal the number of selected roots plus observed edges minus reached vertices. Compare every pair of reached indices as well. There are `(n² − n) / 2` such pairs. This catches two indices mapped to the same object even when both masks and alias counts are correct.
+
+The two collectors already use their own precise representations of strong ranges. A shared description of offsets would not remove their different liveness, forwarding, weak scanning or root publication rules. I kept the common test oracle in the ticket. I reused the CL primitive registry for actual EQ calls and Scheme's existing `%observe` contract. No new production primitive or compatibility layer is needed.
+
+### What worked
+
+- The local command in step 2 passed on tree `4c509287671ab7f7` after correcting the zero-count calculation. The first full run measured 424, 464, 504 and 544 copied bytes in both Scheme programs according to the number of reached vertices. The final check calibrates these quantities from the empty graph and one selected vertex. It requires the same increase per vertex without fixing an absolute compiler footprint.
+- On the final local matrix tree `3be35e4f08627fc6`, job `81b6ea-j2`, both toolkit check modes reported 9,216 reached vertices, 10,752 successful repeated references and 8,064 distinct pairs on each path. Every interval held exactly one collection. CL moved 4,096 words and reclaimed 12,288 words over those intervals. Each Scheme lowering reclaimed 122,880 bytes. The two collectors' units and storage layouts differ.
+- The two existing application heap files passed 22 tests per check mode in `cl/ret4-heap-controls` on the planted-fault request. These include the limb resembling a heap handle, weak spellings and a suspended caller. The planted fault only affected the new Scheme program.
+
+### What didn't work
+
+The local command in step 2 on tree `85629618c48e15f0`, job `0e47b5-j2`, reported `AssertionError [ERR_ASSERTION]: Common Lisp case 0`, `+   0`, `-   -0`. JavaScript's `n * (n - 1) / 2` has a negative zero for the empty graph. I used `(n * n - n) / 2` so strict equality can stay in place.
+
+I deliberately replaced `(select! b (quotient id 64) a b c)` with `(select! b (quotient id 64) a b a)` in the Scheme fixture, then ran this command in `ret4-graphs-fault`.
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 84ba92f --no-supersede --suites cl/ret4-graphs,cl/ret4-heap-controls
+```
+
+Tree `d520157f3f405dbd`, job `fda802-j2`, failed with `AssertionError [ERR_ASSERTION]: Scheme direct case 259`. The actual observation was `[259,3,7,0,4,0,0,2]`, expected `[259,3,7,0,4,0,0,3]`. Only the last column changed. I restored the correct destination and proved it in the final local matrix.
+
+During inspection `rg -n 'emit|checks-on|checks-off|node-test' tools/gate/src/report*` reported `zsh:1: no matches found: tools/gate/src/report*`. `rg -n 'checks-on|node-test' tools/gate/{reporter.ts,src/job.ts}` reported `rg: tools/gate/src/job.ts: No such file or directory (os error 2)`. The relevant files are `tools/gate/reporter.ts` and `tools/gate/job.ts`. The preview `grep '^ROW ' "$log" | head -n 6` printed six lines before `grep: write error: Broken pipe`. The complete log had 12,292 lines beginning with ROW, including the CSV header.
+
+### What I learned
+
+The pressure control must have an actual initialized budget. A CL heap with only `maxWords` and no initial capacity grew to just two pairs and collected on each subsequent allocation. Setting both `initialWords` and `maxWords` to the active budget gave 204 automatic collections and 12,240 reclaimed words before explicit cleanup. Each Scheme lowering reported 1,025 collections, 98,304 reclaimed bytes and 328 bytes copied by the last collection.
+
+### What was tricky to build
+
+The Scheme program constructs the three vertices in a helper. Any liveness retained by that frame ends before the first marker. The second marker must be unique and precede the first result. The visited table is allocated after the second marker and therefore cannot retain dead vertices at the measured boundary. Only booleans and exact small integers cross the observation hook.
+
+### What warrants a second pair of eyes
+
+The Scheme pressure fixture has a fixed retained cost beyond the original pair. Total copied bytes at one collection do not estimate total collector work. Compare the active budget with measured copied bytes and use the cumulative reclaimed count only for its own interval.
+
+### What should be done in the future
+
+Verify the same tree on both Gate hosts and retain the per-case dataset with source identifiers.
+
+### Code review instructions
+
+Read `build`, `trial`, `scan` and `visit` in the Scheme fixture. Compare `expected`, `lisp`, `scheme` and `pressure` in the driver. Review the expected count from a root set, then trace case 259 to see why the disjointness checks matter. Run the two-suite command above after linking the ticket's Gate file.
+
+### Technical details
+
+The bounded case uses the existing Scheme pressure test's 512-byte active budget and its 4,096 trips. A pair has three eight-byte words in both clients. The discarded cycles require at least 98,304 bytes over the run, 192 times the active capacity. Even leaving the entire budget occupied at the end, the collector must reclaim at least 97,792 bytes. The CL control samples before explicit cleanup and confirms one pair survives, then zero after release. Scheme's counter is read after `main`. Its stress policy is disabled for pressure.

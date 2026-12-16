@@ -44,7 +44,8 @@ test('Core reference relocation covers keywords, globals and lexical SET targets
   const encoded = encodeCore(core, word => words.push(word) - 1);
   const before = JSON.stringify(encoded);
   const copy = decodeCore(JSON.parse(before), i => words[i] + 10n);
-  assert.deepEqual(copy, mapCore(core, word => word + 10n));
+  assert.deepEqual(mapCore(core, word => word), core);
+  assert.deepEqual(encodeCore(copy, Number), encodeCore(mapCore(core, word => word + 10n), Number));
   assert.equal(copy.bindings[0].name, core.bindings[0].name + 10n);
   assert.deepEqual(copy.lambdas[1].captures, [0]);
   copy.lambdas[1].captures.pop();

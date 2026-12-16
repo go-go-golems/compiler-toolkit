@@ -300,7 +300,7 @@ compile-time definitions.
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { printer, Session } from '@go-go-golems/ctk-common-lisp';
+import { CompiledFile, printer, Session } from '@go-go-golems/ctk-common-lisp';
 
 const source = readFileSync('apps/common-lisp/examples/macro-counter.lisp', 'utf8');
 const compiler = new Session().observe(event => console.log(event.operator, event.start));
@@ -309,7 +309,8 @@ try {
   const file = compiler.compile(source, 'counter.lisp');
   console.log(file.describe());
   const output = printer(target.world);
-  console.log(target.load(file).map(word => output.print(word))); // ['11', '16']
+  const decoded = CompiledFile.decode(file.encode());
+  console.log(target.load(decoded).map(word => output.print(word))); // ['11', '16']
   console.log(target.evaluate('(funcall *counter*)').map(word => output.print(word))); // ['17']
 } finally {
   compiler.close();
@@ -322,7 +323,7 @@ try {
 - `bytecodeCompiler(world, form)` is the lower-level graph for ordinary Core constructs and bootstrap syntax. It cannot call user-defined macros without the session's expansion environment. A backend can extend either graph. Its `FormStages` contract requires `core` and `bytecode`.
 - `file.instantiate(world, graph => …)` visits a fresh [stage graph](src/world/backend.ts) for each linked unit. Read `graph.get('core')` for the resolved program and `graph.get('bytecode')` for its relocated instructions. The visitor must return the actual result packet for an initializer. `Session.load` supplies that visitor and the appropriate dynamic bindings for ordinary use. Code that previously received a Core object directly must use the graph. If a tool changes Core, invalidate the supplied bytecode stage before reading it again.
 - `LOAD-TIME-VALUE` compiles its expression in an empty lexical environment. A compiled file computes the primary result once per site per load. A closure can reuse the resulting object across calls. A second load evaluates the site again.
-- `CompiledFile` is a trusted in-process artifact. The compiler process can release its session after construction. There is no on-disk interchange format yet. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
+- `file.encode()` produces a versioned `Uint8Array` containing Core, literal slots and ordered initializer actions. `CompiledFile.decode(bytes, { maxBytes, maxDepth, maxItems })` checks framing, schema, graph references, action dependencies and Core before any initializer runs. All three limits are optional. The receiving world resolves packages as needed and lowers Core after relocation. In-process files retain their verified bytecode. The checksum detects corruption. Only load artifacts from trusted sources with a matching runtime revision. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
 
 ## Selecting a second backend
 

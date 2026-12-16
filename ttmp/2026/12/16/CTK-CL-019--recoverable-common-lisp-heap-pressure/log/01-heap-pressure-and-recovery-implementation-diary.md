@@ -1049,3 +1049,74 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl:Quiet-host replay with identical userspace digests' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/60-repeat-local.txt:Independent check of the remaining 12.54 percent direct penalty' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/11-owners.mjs:Count peak registrations across successful and exceptional submissions' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/61-refined-local.txt:One inert owner reproduces the extra bounded root count without allocating Lisp data'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Quiet replay r9881 confirms +12.54 percent D/B medians. Isolate the additional source with one inert NIL root and unchanged application graphs.'
 ```
+
+## Step 17 — Establish root turnover and observe the last required collection during shutdown
+
+The ownership experiment uses the driver at `624a799` and the unchanged production candidate `01ccbcf`. A separate source reader currently lets conditions outlive replacement of the result packet, including a collecting foreign disposer at shutdown.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Ran both hardware workers for the source counts and independently requalified the four x64 timing workers. Inspected the exact shutdown order in `KernelSession` and `HostCalls`. Added a control using real `HostCall.own` to replace the ordinary result, collect in its disposer and deliberately throw. Checked both fresh and restored sessions. Recorded the lifetime constraint in the design before any consolidation.
+
+### Why
+
+Moving a root to an owner with similar entry behavior can accidentally change the order in which a call and its state expire. The current result reader detaches earlier than the condition owner. During the interval, host disposal code can invoke the collector. First determine whether the actual condition is still live there.
+
+### What worked
+
+r9885 passed six freshly run items. In all four hardware and checks combinations, the additional NIL owner reproduced the finite session’s exact registration count. All 32 timing probes showed an unlimited ceiling. Each of the 16 observations on the candidate showed no protected words. r9892 passed on both architectures, covering eight initialization, checks and architecture combinations. Each disposer ran once, could still see the prepared condition, and failed to start a fresh call after shutdown began. None of these dispositions leaked the condition after final close.
+
+### What didn't work
+
+The source search printed `rg: apps/common-lisp/test/host-call.test.ts: No such file or directory (os error 2)`. Read `apps/common-lisp/src/world/host-call.ts` and the existing platform tests directly. All probes passed.
+
+### What I learned
+
+Clear borrowed results and deny registration of new calls immediately at shutdown. Keep the reader active through the host disposers. Release it in the same finally path that closes the condition subsystem.
+
+### What was tricky to build
+
+The intentionally throwing disposer uses an object-identity check at the outer call. A different failure, including an assertion inside the disposer or lost handle during collection, cannot accidentally pass that check.
+
+### What warrants a second pair of eyes
+
+Review the ordering in `scripts/12-dispose.mjs` and `session.ts`. An idle world can own unrelated roots after closing its Session. The test directly checks the prepared object and excludes persistent user references.
+
+### What should be done in the future
+
+Measure the effect of the inert registry entry before recommending any product change. Hold the timed job until the coordinator’s independent series finishes.
+
+### Code review instructions
+
+See `sources/62-verify.txt` and `sources/62-close-verdict.txt` with corresponding raw files. The timing driver fingerprint is `53a6df626add4378baa9b2792b3c1356d26ddb91b62ad5838d208c847e636d76`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-owners,cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host; npm run -s gate -- unlink 76-host.local.ts 77-owners.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9885
+for suite in storage-check-a-host storage-check-b-host storage-check-c-host storage-check-d-host; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9885 cl/$suite@x64 --tail 25; done
+for arch in x64 arm64; do for suite in storage-owners; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9885 cl/$suite@$arch --tail 12; done; done
+rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt |sort|uniq -c; rg -c '^r9885 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt; rg -o '"phase": "[^"]+"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt |sort|uniq -c; rg '^    \| #gate cl/storage-' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt |awk '{print $NF}'|sort|uniq -c; rg -o '"budget": "[^"]+"|"protected": [0-9]+|"maxWords": [0-9]+|"sha256": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt |sort|uniq -c; rg '\| \{' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-owners-raw.txt
+rg -n "context.own|ctx.own|invoke\(\)|\.close\(\)" apps/common-lisp/test/{host-call,platform}.test.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-dispose; npm run -s gate -- unlink 77-owners.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --detach --base 8df03f6 --no-supersede --suites cl/storage-dispose; npm run -s gate -- unlink 77-owners.local.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9892
+for arch in x64 arm64; do for suite in storage-dispose; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9892 cl/$suite@$arch --tail 14; done; done
+python3 - <<'PY'
+from pathlib import Path
+import re
+for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md'),Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md')]:
+    links=re.findall(r'\]\(([^)]+)\)',d.read_text())
+    print(d.name,len(links))
+    for link in links:
+        if not (d.parent/link.split('#',1)[0]).exists(): print("missing",link)
+PY
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-owners-raw.txt:Registration counts in both checks modes on both hardware workers' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt:Four fresh unbounded worker fingerprints for the extra-source experiment' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/12-dispose.mjs:Exercise the exact shutdown boundary during a collecting and throwing resource release' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-close-raw.txt:Eight shutdown observations before changing the condition root'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Qualify the independent source-count probe in r9885. Verify the prepared condition survives a collecting finalizer on fresh and restored sessions in r9892.'
+```

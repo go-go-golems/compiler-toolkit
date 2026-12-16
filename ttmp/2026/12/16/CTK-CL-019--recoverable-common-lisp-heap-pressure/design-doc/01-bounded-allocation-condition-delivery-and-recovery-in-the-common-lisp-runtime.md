@@ -61,6 +61,8 @@ RelatedFiles:
       Note: Validate fingerprints and counters then compute per-round ratios
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/11-owners.mjs
       Note: Count peak registrations across successful and exceptional submissions
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/12-dispose.mjs
+      Note: Exercise the exact shutdown boundary during a collecting and throwing resource release
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/exercise.mjs
       Note: Shared marks for prepared and physically constrained recovery
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-arm64.txt
@@ -121,6 +123,12 @@ RelatedFiles:
       Note: Independent check of the remaining 12.54 percent direct penalty
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/61-refined-local.txt
       Note: One inert owner reproduces the extra bounded root count without allocating Lisp data
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-close-raw.txt
+      Note: Eight shutdown observations before changing the condition root
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-host-raw.txt
+      Note: Four fresh unbounded worker fingerprints for the extra-source experiment
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/62-owners-raw.txt
+      Note: Registration counts in both checks modes on both hardware workers
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl
       Note: Quiet-host replay with identical userspace digests
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl
@@ -930,8 +938,11 @@ delivery:
         use machine.storage.condition
 
 close at idle:
-    detach the session reader
-    drop the storage record and onFault callback
+    invalidate new submissions and clear the result
+    try to release host resources and streams
+    finally:
+        detach the session reader
+        drop the storage record and onFault callback
 ```
 
 The allocation and the assignment of the storage record must have no intervening Lisp allocation. A session cannot be closed during an active submission. Suspended callbacks, the evaluator's nested result replacement and ordinary result clearing all leave the session reader active. Saving uses persistent world roots and therefore includes a prepared condition only if program state retains it. The destination initializes a new slotless record after it has installed the image. Test both identity and liveness of the saved record, the continued survival of the new one after application references are removed and its eventual collection after close.
@@ -950,6 +961,18 @@ The first [local observation](../sources/61-owners-local.txt) confirmed that the
 
 These are [observations](../sources/61-refined-local.txt) on the default startup image. The failed `CAR` call means `(car 1)` with no handler. Its temporary registrations all release, as do those of `CONS`. Each session returns to its previous count after both calls, and all worlds retain the same three readers after final shutdown. Adding the inert source costs zero Lisp words within the measured session. A bounded session additionally contains its own prepared condition.
 
+[Gate request r9885](../sources/62-verify.txt) ran the counting probe on both architectures, with checks off and on. [All four observations](../sources/62-owners-raw.txt) agreed on the source counts in the table. The four x64 timing [qualification logs](../sources/62-host-raw.txt) produced 32 rows with four distinct fingerprints under the new script pin `53a6df626add4378baa9b2792b3c1356d26ddb91b62ad5838d208c847e636d76`. All 32 rows had the default unlimited ceiling and all 16 candidate rows reported zero protected words. The driver revision is `624a799`. The Git difference in `worker.mjs` changes only configuration, inert registration, the associated startup check and release. The measured loop is identical.
+
+### The exact end of the temporary owner's lifetime
+
+The proposed change has one subtle shutdown dependency. [KernelSession.close](../../../../../../apps/common-lisp/src/world/session.ts) currently detaches the result reader, invalidates the active session and clears its packet before calling [Platform.close](../../../../../../apps/common-lisp/src/world/platform.ts) and [Streams.dispose](../../../../../../apps/common-lisp/src/world/streams.ts). An independent condition owner is still present until `Conditions.close` in the outer `finally`. [HostCalls.close](../../../../../../apps/common-lisp/src/world/host-call.ts) invokes user-supplied disposers synchronously. Those disposers can run the collector or throw.
+
+If the measured evidence supports consolidation, preserve the same lifetime for both objects. Invalidate public submissions immediately by moving the current release callback into a local variable and clearing its field on the session. Clear the result before running any host disposer. Keep the single reader alive until the existing `finally`, where it is detached immediately before `Conditions.close`. This preserves the condition through a collection in the disposer even when that callback throws. A new lifetime flag or finalizer is unnecessary.
+
+The [shutdown probe](../scripts/12-dispose.mjs) first obtains a delivered condition as an ordinary return value. A second call replaces that result with an owned host resource. No persistent Lisp path references the condition. During shutdown its disposer checks that a new submission is refused, collects, checks that the old condition is still alive but unreachable from the image roots, and throws a known diagnostic. The probe verifies the same diagnostic reaches the host, the disposer executes exactly once and collecting again after close reclaims the condition. This exercises a release path that would be silently changed by simply appending the condition to today's result reader.
+
+[The first local run](../sources/62-close-local.txt) and [r9892](../sources/62-close-verdict.txt) passed. The [hardware rows](../sources/62-close-raw.txt) cover a fresh and restored world on each architecture in each checks mode. All eight visits to the disposer preserved the runtime condition until its proper release. A recording of how many words were live is included for inspection. Each check is about the actual object and its owners rather than the total live size of unrelated state.
+
 ## Reproduce the comparisons
 
 The following analysis runs on the evidence committed with this ticket. It does not run a timer or need new worker reservations. Use tmux from the repository root. The two configuration links select only the evidence readers.
@@ -961,20 +984,21 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
   npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
   trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
   npm run -s gate -- test --here --base 8df03f6 --no-supersede \
-    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat
+    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat,cl/storage-inert
 )
 ```
 
-Each timing has a distinct instrumentation revision. To rerun one of them, prepare a private worktree containing the exact revision and its workspace dependencies. Use the corresponding configuration in the table. The comparison checks the public application's source graph against the baseline `8df03f6` and the specified candidate manifest. The first three use [the original candidate](../sources/53-c07e5ea.json). The last uses [the lifetime change](../sources/53-01ccbcf.json). Running it on a newer application revision would change the question.
+Each distinct driver has a recorded instrumentation revision. An exact repetition uses the same driver. To rerun one of them, prepare a private worktree containing the exact revision and its workspace dependencies. Use the corresponding configuration in the table. The comparison checks the public application's source graph against the baseline `8df03f6` and the specified candidate manifest. The first three use [the original candidate](../sources/53-c07e5ea.json). The next two use [the lifetime change](../sources/53-01ccbcf.json). Running it on a newer application revision would change the question.
 
 | Measurement | Driver revision | Gate file | Profiles |
 |---|---|---|---|
 | Short | `120ed7b` | `73-compare.ts` | Staging and `a` through `d` on `vm` and `native` |
 | Repeated | `ea0e106` | `73-compare.ts` | Staging and `a` through `d` on `vm` and `native` |
 | Direct, per-drive setup | `5d26273` | `76-host.ts` | `a` through `d` on `host` only |
-| Direct, session setup | `3960f94` | `76-host.ts` | `a` through `d` on `host` only |
+| Direct, session setup and repetition | `3960f94` | `76-host.ts` | `a` through `d` on `host` only |
+| Direct, inert owner | `624a799` | `76-host.ts` | `a` through `d` on `host` with no finite budget |
 
-Both direct-call measurements use the selection below. The preceding comparisons use the staging suite `cl/storage-stage` plus the eight corresponding `cl/storage-check-<variant>-<profile>` suites. Use a fresh timing label and output directory so an independent repetition keeps the archived files intact.
+The direct-call measurements use the selection below. The preceding comparisons use the staging suite `cl/storage-stage` plus the eight corresponding `cl/storage-check-<variant>-<profile>` suites. Use a fresh timing label and output directory so an independent repetition keeps the archived files intact.
 
 ```sh
 ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure

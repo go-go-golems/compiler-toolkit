@@ -63,3 +63,7 @@ Production checkpoint r9842 passed 366 fresh items. The first timing replay r987
 ## 2026-12-16
 
 Quiet replay r9881 confirms +12.54 percent D/B medians. Isolate the additional source with one inert NIL root and unchanged application graphs.
+
+## 2026-12-16
+
+Qualify the independent source-count probe in r9885. Verify the prepared condition survives a collecting finalizer on fresh and restored sessions in r9892.

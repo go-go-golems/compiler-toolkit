@@ -7,6 +7,7 @@
 //   register <id> <hexname>             → ok
 //   invoke <id> <hexfield> <bits>…      → ok <bits>… | trap <code> <msg> | exception | error <msg>
 //   get <id> <hexfield>                 → ok <bits> | error <msg>
+//   snapshot <id> <offset> <length>    → ok <hex bytes> | error <msg> (decimal range, at most one page per reply)
 //   exnstats                            → ok <retained> <peak>: the runtime's retained exception records (tests)
 //
 // A crash of the host (a fault outside compiled code) ends the script: the commands not answered fail.
@@ -214,6 +215,55 @@ static void get(int id, const char *hexfield) {
     printf("ok %llx\n", (unsigned long long)*g->ptr);
 }
 
+// Check the complete remaining range on every request. The first reply lets
+// a caller allocate the destination only after the host has validated it.
+// Limiting each line to one page keeps temporary storage independent of the
+// requested size. The instance cannot run another call during the copy.
+static void snapshot(const char *args) {
+  uint64_t fields[3];
+  for (int i = 0; i < 3; i++) {
+    char *end;
+    fields[i] = strtoull(args, &end, 10);
+    if (*args < '0' || *args > '9' || *end != (i == 2 ? '\n' : ' ')) {
+      puts("error invalid snapshot request");
+      return;
+    }
+    args = end + 1;
+  }
+  // An overflowing strtoull yields UINT64_MAX, outside either valid range.
+  uint64_t id = fields[0], offset = fields[1], length = fields[2];
+  ctkw_instance *in = id < MAX_INST ? instances[id] : NULL;
+  ctkw_memory *mem = NULL;
+  if (in) {
+    for (uint64_t i = 0; i < in->mod->nexports; i++) {
+      const ctkw_export_desc *ex = &in->mod->exports[i];
+      if (ex->kind == CTKW_MEMORY && ex->index == 0) {
+        mem = in->memory;
+        break;
+      }
+    }
+  }
+  if (!mem) {
+    puts("error no exported memory");
+    return;
+  }
+  if (offset > mem->size || length > mem->size - offset) {
+    puts("error snapshot outside native memory");
+    return;
+  }
+  static const char digits[] = "0123456789abcdef";
+  static char bytes[2 * CTKW_PAGE];
+  size_t n = length < CTKW_PAGE ? length : CTKW_PAGE;
+  for (size_t i = 0; i < n; i++) {
+    uint8_t v = mem->base[offset + i];
+    bytes[2 * i] = digits[v >> 4];
+    bytes[2 * i + 1] = digits[v & 15];
+  }
+  printf("ok ");
+  fwrite(bytes, 1, 2 * n, stdout);
+  putchar('\n');
+}
+
 int main(void) {
   spectest_init();
   registry[nregistry].name = "spectest";
@@ -227,6 +277,8 @@ int main(void) {
       uint64_t retained, peak;
       ctkw_exn_stats(&retained, &peak);
       printf("ok %llu %llu\n", (unsigned long long)retained, (unsigned long long)peak);
+    } else if (!strncmp(line, "snapshot ", 9)) {
+      snapshot(line + 9);
     } else if (sscanf(line, "%31s %d %4095s %n", cmd, &id, a, &off) < 3 || id < 0 || id >= MAX_INST) {
       printf("error bad command\n");
     } else if (!strcmp(cmd, "instantiate"))

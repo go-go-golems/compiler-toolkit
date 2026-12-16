@@ -1,0 +1,8 @@
+#gate node_modules ready
+#gate cl/review-snapshot: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/20-memory-probe.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/6f6208-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T02:56:28.377Z
+#gate enforced: 375 of the tree's 8650 files (its declared inputs), traced
+hex decoder { short: 1, invalid: 1, nonASCII: 1, storageBytes: 3 }
+native memory.grow succeeded from zero pages, then refused at the maximum
+{"route":"direct","webWord":"68195","nativeWord":"68195","memory":131072,"minimum":131072,"low":66120,"end":68208,"bytesTouched":224,"span":2088,"text":"(1/3 1/1180591620717411303424 5/2)"}
+{"route":"checked","webWord":"68195","nativeWord":"68195","memory":131072,"minimum":131072,"low":66120,"end":68208,"bytesTouched":224,"span":2088,"text":"(1/3 1/1180591620717411303424 5/2)"}

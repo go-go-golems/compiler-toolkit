@@ -64,6 +64,8 @@ export class Streams {
   private pending: FileCursor[] = [];
   sink?: Sink;
   readInput?: Source;
+  /** Observe the terminal leaves only. Unread replay and lookahead are silent. */
+  record?: (text: string) => void;
 
   constructor(w: World, machine: Machine) {
     this.world = w;
@@ -285,7 +287,10 @@ export class Streams {
       if (!chunk) streamError(word, 'expected a nonempty input chunk or end of input');
       p.chunk = textCursor(chunk);
     }
-    return consume ? p.chunk.take() : p.chunk.peek();
+    if (!consume) return p.chunk.peek();
+    const c = p.chunk.take();
+    if (c !== undefined) this.record?.(c);
+    return c;
   }
 
   private receive(word: Word, consume: boolean, wait: boolean, binary?: boolean) {
@@ -414,7 +419,12 @@ export class Streams {
           case 'append':
             for (const c of value) vectorPush(this.world, this.world.heap.character(c), p.string, true);
             break;
-          case 'sink': if (value.length) this.sink?.(value, p.channel); break;
+          case 'sink':
+            if (value.length) {
+              this.sink?.(value, p.channel);
+              this.record?.(value);
+            }
+            break;
           default: streamError(x, 'expected an output stream');
         }
       }

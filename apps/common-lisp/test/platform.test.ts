@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Heap, printer, Session, World } from '../src/index.ts';
+import { memFS } from '@go-go-golems/ctk-run/wasi';
+import { Heap, memoryFiles, printer, Repl, Session, World } from '../src/index.ts';
 import { Machine } from '../src/world/machine.ts';
+import { Streams } from '../src/world/streams.ts';
 import { Platform } from '../src/world/platform.ts';
 
 const stress = () => new World(new Heap({ verify: true, stress: true }));
@@ -61,7 +63,7 @@ test('module names are case sensitive, dynamically bound, and checked before sel
 
 test('REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection', () => {
   const w = stress(), m = new Machine(w), h = w.heap;
-  const platform = new Platform(w, m);
+  const platform = new Platform(new Streams(w, m));
   const seen: string[] = [];
   h.scope(keep => {
     const paths = keep(h.scope(tmp =>
@@ -120,4 +122,41 @@ test('the clock and scheduler share exact microsecond units without sampling on 
       ['59','59','23','29','2',year,'1','NIL','24']);
     s.world.heap.verify();
   } finally { s.close(); }
+});
+
+test('DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close', () => {
+  const s = new Session(stress());
+  const storage = memFS();
+  const text = (file: string) => new TextDecoder().decode(storage.read(file)!);
+  try {
+    const show = printer(s.world);
+    const run = (source: string) => s.evaluate(source).map(x => show.print(x));
+    assert.deepEqual(run('(handler-case (dribble "none") (file-error () :denied))'), [':DENIED']);
+    let input: string | undefined = '水z', output = '';
+    s.files(memoryFiles(storage)).output(value => { output += value; })
+      .input(() => { const chunk = input; input = undefined; return chunk; });
+    run('(dribble "one.log")');
+    assert.equal(s.platform().describe().dribble, true);
+    assert.throws(() => s.platform().assertIdle(), /DRIBBLE/);
+    run('(peek-char) (let ((x (read-char))) (unread-char x) (read-char))');
+    s.world.heap.collect();
+    run('(write-string "A" *terminal-io*) (write-string "B" *error-output*)');
+    run('(with-output-to-string (*standard-output*) (write-string "private"))');
+    run('(dribble "two.log")');
+    assert.equal(text('one.log'), '水AB');
+    assert.equal(output, 'AB');
+    run('(read-char) (dribble)');
+    assert.equal(text('two.log'), 'z');
+    s.platform().assertIdle();
+    assert.equal(s.describe().streams.openFiles, 0);
+    const repl = new Repl(s);
+    const lines: string[] = [];
+    run('(dribble "one.log")');
+    repl.submit('(+ 2', line => lines.push(line));
+    repl.submit(' 3)', line => lines.push(line));
+    assert.deepEqual(lines, ['5']);
+    s.world.heap.verify();
+  } finally { s.close(); }
+  assert.equal(text('one.log'), '水AB(+ 2\n 3)\n5\n');
+  assert.equal(s.platform().describe().dribble, false);
 });

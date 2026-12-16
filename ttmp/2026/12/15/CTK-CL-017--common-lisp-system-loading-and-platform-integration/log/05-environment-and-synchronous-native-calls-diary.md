@@ -239,3 +239,53 @@ Read world/calendar.ts, src/host.ts and the cross-check in scripts/32-calendar.m
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
 ```
+
+## Step 5 — Record terminal interaction and guard image creation
+
+After `985e0d29099fde284760b6365d72861b2224ff90`, the remaining standard platform names include DRIBBLE. A public transcript must remain live across calls and be closed when its session ends.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--establish-the-platform-contract-and-probe-the-host).
+
+### What I did
+
+Added a terminal observer at the two physical endpoints in world/streams.ts. Platform opens its transcript through the actual Lisp OPEN, holds the stream in a heap root, and closes it using the file cursor. Added platform.assertIdle(), a detached dribble flag, and platform.record(text) for REPL input lines and printed results. An ordinary Session.close commits an open transcript before the stream system aborts other outstanding files.
+
+### Why
+
+Wrapping the dynamic standard streams would interfere with user bindings and miss writes through older aliases. At the terminal leaves, a replayed character and a peek have separate code paths from a new consumed character. The interactive client processes its own lines and result strings outside these streams.
+
+### What worked
+
+[Local Gate 58e0bfd6577ad8c0](../sources/33-dribble.txt) passed type checking, the SBCL calendar check and [five tests per mode](../sources/33-dribble-results.txt). The transcript retained Unicode, appended to its original file, switched files, survived collection and recorded a two-line REPL form just once. Opening without a provider signaled a Lisp FILE-ERROR as expected.
+
+### What didn't work
+
+No failures observed in this step.
+
+### What I learned
+
+An existing recording is closed when another starts. This is an implementation choice allowed by [DRIBBLE](https://www.lispworks.com/documentation/HyperSpec/Body/f_dribbl.htm). The OPEN path uses explicit APPEND and CREATE options, as the existing APPEND default rejects a missing file.
+
+### What was tricky to build
+
+A read request can pull a whole chunk, including characters the caller never consumes. The transcript writes just the characters returned by the terminal cursor, so later characters can appear in a different transcript.
+
+### What warrants a second pair of eyes
+
+Check that Session.close still runs Streams.dispose if finishing a transcript raises a file error. Interactive hosts with their own input loops should record their UI through platform.record().
+
+### What should be done in the future
+
+Extend the same idle check to synchronous foreign calls and open handles.
+
+### Code review instructions
+
+Read the DRIBBLE test with world/streams.ts, world/repl.ts and world/platform.ts. Verify the open file count falls to zero on an explicit stop.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 54feebc --no-supersede --suites cl/platform,typecheck/apps/common-lisp,cl/calendar-reference; npm run -s gate -- unlink 66-platform.local.ts
+```

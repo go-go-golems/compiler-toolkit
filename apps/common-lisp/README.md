@@ -282,6 +282,18 @@ session.platform()
 session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
 ```
 
+### Terminal recording
+
+`(dribble "session.log")` opens a transcript through the session's filesystem
+provider, appending to an existing file. A second path closes the previous file
+first. `(dribble)` and session close finish recording. The file receives consumed
+terminal input and writes to terminal output and error channels, including
+through aliases. Peeks, UNREAD-CHAR replay and private string streams do not
+duplicate characters. The bundled Repl adds input lines and printed results
+through `session.platform().record(text)`. Other interactive hosts can record
+their own out-of-band text the same way. `platform.describe().dribble` reports
+whether a transcript is open. `platform.assertIdle()` rejects an active transcript.
+
 ## Recovering before unwind
 
 A condition carries data. A handler runs while the signaling function's dynamic

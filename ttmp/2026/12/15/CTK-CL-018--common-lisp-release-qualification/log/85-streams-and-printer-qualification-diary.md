@@ -656,3 +656,64 @@ for engine in ('SBCL', 'vm', 'native'):
     print(engine, len(samples), 'match exact', len(matched), 'below/above', len(split))
 PY
 ```
+
+## Step 11 — Join both final printer requests across the two target hosts
+
+The final pending AArch64 rows reached terminal verdicts without a replacement request. The preceding eleven-input diagnostic is committed as `d2c9c8d`. Both cross-host requests used their as-submitted field inputs, so the expanded experiment remains independently identified.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+Captured the final verdicts of r8814 and r8818. Appended their scope to the [qualification note](../reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md).
+
+### Why
+
+A typecheck or an x86-64 pass alone cannot establish the second CPU's result. Checking carry behavior in both modes is separate from the later archive interpretation.
+
+### What worked
+
+[r8814](../sources/87-restored-hosts.txt) passed three items on `1984cf3a7c2ed264`, including 62 cases in each mode on both targets. [r8818](../sources/87-precision-hosts.txt) passed four items on `6fe2eb0115616da0` with 63 per mode on each, x86-64 typechecking and the reference probe.
+
+### What didn't work
+
+No failed commands in this step.
+
+### What I learned
+
+A one-worker job can wait for a larger core charge on the target host. Gate observed 3.08 for this request in [the queue explanation](../sources/87-precision-next.txt).
+
+### What was tricky to build
+
+Do not conflate the 102:47 and 103:40 request lifetimes with workload speed. No independent host benchmark was run here.
+
+### What warrants a second pair of eyes
+
+The 11-input replay and the two remote requests have different source identifiers. Keep their counts separate from the 21,828-case global qualification.
+
+### What should be done in the future
+
+The coordinator owns the integrated seeded run. Additional data-file readback cases are now investigated in a separate CL-020 worktree.
+
+### Code review instructions
+
+Inspect each Gate verdict and the tree hash, then the input evidence in step 10.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/85-streams.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp; npm run -s gate -- unlink 85-streams.local.ts
+npm run -s gate -- plan test --base 1821c24 --suites cl/qual-printing,typecheck/apps/common-lisp,cl/print-fields && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 1821c24 --no-supersede --suites cl/qual-printing,typecheck/apps/common-lisp,cl/print-fields
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r8818 >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-next.txt 2>&1; tail -26 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/87-precision-next.txt|cut -c1-180
+docmgr doctor --ticket CTK-CL-018 --stale-after 30
+python3 - <<'PY'
+from pathlib import Path
+import re
+for document in [Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md'),Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/85-streams-and-printer-qualification-diary.md')]:
+    links = [link for link in re.findall(r'\]\(([^)]+)\)',document.read_text()) if not link.startswith(('https://','http://','#'))]
+    pending = [link for link in links if not (document.parent / link.split('#')[0]).exists()]
+    print(document.name, len(links), pending)
+PY
+```

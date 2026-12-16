@@ -1,6 +1,7 @@
 import { isString, text } from './array-text.ts';
 import { integerValue } from './bounds.ts';
 import { fault, typeFault } from './faults.ts';
+import type { MethodTable } from './generics.ts';
 import type { Word } from './heap.ts';
 import { list } from './list.ts';
 import { registration } from './primitives.ts';
@@ -10,7 +11,7 @@ import type { Streams } from './streams.ts';
 
 /** The Lisp interface resolves designators and maps host EOF / pending
  * to Lisp packets. The endpoint never needs to know a caller's fallback. */
-export function installStreamOperations(io: Streams) {
+export function installStreamOperations(io: Streams, methods: MethodTable) {
   const { world: w, machine: m } = io, { heap: h, t, nil } = w;
   const { define, one, test } = registration(w, m.define.bind(m));
   const char = (value: Word) => {
@@ -29,16 +30,21 @@ export function installStreamOperations(io: Streams) {
   const number = (value?: number) => value === undefined ? nil : h.integer(BigInt(value));
 
   test('STREAMP', 1, ([x]) => io.isStream(x));
-  test('OPEN-STREAM-P', 1, ([x]) => io.isOpen(x));
-  test('INPUT-STREAM-P', 1, ([x]) => io.direction(x, 'input'));
-  test('OUTPUT-STREAM-P', 1, ([x]) => io.direction(x, 'output'));
-  test('INTERACTIVE-STREAM-P', 1, ([x]) => io.interactive(x));
-  one('STREAM-ELEMENT-TYPE', 1, ([x]) => io.element(x));
-  one('STREAM-EXTERNAL-FORMAT', 1, ([x]) => io.external(x));
-  one('CLOSE', [1], args => {
+  // A Gray stream supplies more specific methods. Register the host
+  // fallbacks with every kernel so saved generic functions can reconnect.
+  const any = w.types.requireClass(t);
+  const property = (name: string, body: (x: Word) => Word) =>
+    methods.builtin(w.cl(name), [any], ([x]) => [body(x)]);
+  property('OPEN-STREAM-P', x => io.isOpen(x) ? t : nil);
+  property('INPUT-STREAM-P', x => io.direction(x, 'input') ? t : nil);
+  property('OUTPUT-STREAM-P', x => io.direction(x, 'output') ? t : nil);
+  property('INTERACTIVE-STREAM-P', x => io.interactive(x) ? t : nil);
+  property('STREAM-ELEMENT-TYPE', x => io.element(x));
+  property('STREAM-EXTERNAL-FORMAT', x => io.external(x));
+  methods.builtin(w.cl('CLOSE'), [any], args => {
     io.close(args[0], (options(w, args, 1, 'ABORT')('ABORT') ?? nil) !== nil);
-    return t;
-  });
+    return [t];
+  }, { keys: [w.keyword('ABORT')] });
 
   one('MAKE-SYNONYM-STREAM', 1, ([x]) => io.synonym(x));
   one('SYNONYM-STREAM-SYMBOL', 1, ([x]) => io.parts(x, 'synonym')[0]);
@@ -109,14 +115,16 @@ export function installStreamOperations(io: Streams) {
 
   one('WRITE-CHAR', [1, 2], ([x, output]) => { io.write(io.output(output), char(x)); return x; });
   one('WRITE-BYTE', 2, ([x, stream]) => { io.send(stream, integerValue(w, x)); return x; });
-  one('TERPRI', [0, 1], ([output]) => { io.write(io.output(output), '\n'); return nil; });
+  one('TERPRI', [0, 1], ([output]) => {
+    const stream = io.output(output);
+    if (io.directGray(stream)) io.gray.call(stream, 'TERPRI');
+    else io.write(stream, '\n');
+    return nil;
+  });
   test('FRESH-LINE', [0, 1], ([output]) => io.freshLine(io.output(output)));
   for (const name of ['FINISH-OUTPUT', 'FORCE-OUTPUT', 'CLEAR-OUTPUT']) {
     one(name, [0, 1], ([output]) => {
-      const stream = io.output(output);
-      // Writes transfer immediately. There is no queued output to discard.
-      if (name === 'CLEAR-OUTPUT') io.require(stream, 'output');
-      else io.finish(stream);
+      io.finish(io.output(output), name);
       return nil;
     });
   }
@@ -125,7 +133,11 @@ export function installStreamOperations(io: Streams) {
       const [s, dest] = args;
       const get = options(w, args, Math.min(2, args.length), 'START', 'END');
       const { start, end } = range(w, sequence(w, string(s)), get('START'), get('END'));
-      io.write(io.output(dest), text(h, s, start, end) + (name === 'WRITE-LINE' ? '\n' : ''));
+      const stream = io.output(dest);
+      if (io.directGray(stream)) {
+        io.gray.call(stream, 'WRITE-STRING', s, number(start), number(end));
+        if (name === 'WRITE-LINE') io.gray.call(stream, 'TERPRI');
+      } else io.write(stream, text(h, s, start, end) + (name === 'WRITE-LINE' ? '\n' : ''));
       return s;
     });
   }
@@ -134,8 +146,12 @@ export function installStreamOperations(io: Streams) {
       const [x, stream] = args;
       const get = options(w, args, 2, 'START', 'END');
       const seq = sequence(w, x, keep), { start, end } = range(w, seq, get('START'), get('END'));
+      io.require(stream, name === 'READ-SEQUENCE' ? 'input' : 'output');
+      if (io.directGray(stream)) {
+        const result = io.gray.call(stream, name, x, number(start), number(end));
+        return name === 'READ-SEQUENCE' ? result : x;
+      }
       if (name === 'READ-SEQUENCE') {
-        io.require(stream, 'input');
         let i = start;
         for (; i < end; i++) {
           const item = io.readElement(stream);
@@ -144,7 +160,6 @@ export function installStreamOperations(io: Streams) {
         }
         return number(i);
       }
-      io.require(stream, 'output');
       for (let i = start; i < end; i++) {
         const value = seq.read(i);
         io.send(stream, h.kind(value) === 'character' ? char(value) : integerValue(w, value));

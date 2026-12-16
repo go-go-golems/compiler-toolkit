@@ -29,6 +29,8 @@ export class Repl {
 
   submit(line: string, write: (s: string) => void) {
     const { world } = this.session;
+    const platform = this.session.platform();
+    platform.record(line + '\n');
     const source = this.pending + line + '\n';
     this.pending = '';
     const input = this.session.source(source, '<repl>');
@@ -50,7 +52,11 @@ export class Repl {
         this.remember('+', form.value);
         this.remember('*', values[0] ?? world.nil);
         this.remember('/', list(world.heap, values));
-        for (const value of values) write(output.print(value, 'escape'));
+        for (const value of values) {
+          const text = output.print(value, 'escape');
+          write(text);
+          platform.record(text + '\n');
+        }
       }
     } finally {
       input.close();

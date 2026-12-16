@@ -16,16 +16,19 @@
   },
   "dependencies": {
     "@go-go-golems/compiler-toolkit": "^0.3.0",
-    "@go-go-golems/ctk-mid": "0.1.0"
+    "@go-go-golems/ctk-mid": "0.1.0",
+    "@go-go-golems/ctk-run": "0.1.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "7.0.2",
-    "@go-go-golems/ctk-backend": "0.1.0",
-    "@go-go-golems/ctk-run": "0.1.0"
+    "@go-go-golems/ctk-backend": "0.1.0"
   },
   "exports": {
     ".": "./src/index.ts",
-    "./node-files": "./src/node-files.ts"
+    "./node-files": "./src/node-files.ts",
+    "./node-foreign": "./src/node-foreign.ts",
+    "./node-sqlite": "./src/node-sqlite.ts",
+    "./systems": "./src/systems.ts"
   }
 }

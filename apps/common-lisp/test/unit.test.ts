@@ -7,7 +7,7 @@ import { Heap } from '../src/world/heap.ts';
 import type { Word } from '../src/world/heap.ts';
 import { reader } from '../src/world/reader.ts';
 import { compileForm } from '../src/world/resolve.ts';
-import { UnitBuilder } from '../src/world/unit.ts';
+import { CompiledFile, UnitBuilder } from '../src/world/unit.ts';
 import { World } from '../src/world/world.ts';
 
 const stress = () => new World(new Heap({ stress: true, verify: true }));
@@ -135,7 +135,7 @@ test('numeric components retain aliases across units even when a bignum precedes
   assert.equal(h.collect().objects, 0);
   const target = stress(), th = target.heap;
   let numerator: Word | undefined;
-  builder.finish().instantiate(target, graph => {
+  CompiledFile.decode(builder.finish().encode()).instantiate(target, graph => {
     const root = value(graph);
     if (numerator === undefined) { numerator = root; return; }
     const [exact, ratio, den, floating, single, wide] = Array.from({ length: 6 }, (_, i) => th.get(root, i));
@@ -223,7 +223,7 @@ test('a list with one cons per unsigned 16-bit value loads without recursive des
   for (let i = count; i--;) list = source.heap.cons(source.heap.integer(BigInt(i)), list);
   builder.add(literal(list));
   assert.equal(source.heap.collect().objects, 0);
-  const file = builder.finish();
+  const file = CompiledFile.decode(builder.finish().encode());
   assert.equal(file.describe().literals, 2 * count + 1); // conses, distinct fixnums, NIL
   file.instantiate(target, graph => {
     const h = target.heap;
@@ -272,7 +272,7 @@ test('array literal shells preserve displacement identity and inactive cycles ac
     rowMajorSet(h, window, 0, initial.nil);
   });
   assert.equal(h.collect().objects, 0);
-  const file = builder.finish(), target = stress(), th = target.heap;
+  const file = CompiledFile.decode(builder.finish().encode()), target = stress(), th = target.heap;
   const retained = new Set<Word>();
   const detach = th.roots(() => retained);
   try {

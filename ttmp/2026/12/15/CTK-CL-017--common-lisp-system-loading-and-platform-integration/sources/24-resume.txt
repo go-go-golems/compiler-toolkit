@@ -1,0 +1,13 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/asdf-resume: bash -ec "$@" && TK_CHECKS=1 "$@" two-modes node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/24-resume.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/baea12-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:20:02.744Z
+#gate enforced: 499 of the tree's 8895 files (its declared inputs), traced
+ASDF image 4509050 bytes
+restore [] [ '43', '44' ]
+provider edit [ 'ops', 'reader' ] [ '42', '44' ]
+definition edit [ 'package', 'ops', 'reader' ] [ '42', '44' ]
+ASDF image 4509055 bytes
+restore [] [ '43', '44' ]
+provider edit [ 'ops', 'reader' ] [ '42', '44' ]
+definition edit [ 'package', 'ops', 'reader' ] [ '42', '44' ]

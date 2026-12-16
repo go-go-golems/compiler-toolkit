@@ -117,7 +117,7 @@ export class MacroRuntime {
     for (const name of [...builtin, 'QUASIQUOTE']) {
       const id = name === 'QUASIQUOTE' ? ctk.intern(name) : world.cl(name);
       world.symbol(id).macro.set(machine.procedure(checked(name, 2, ([form, handle]) =>
-        scoped(e => [e.bootstrap(name, form, this.site(handle))]))));
+        scoped(e => [e.bootstrap(name, form, this.site(handle))])), 'BOOTSTRAP/' + name));
     }
 
     this.definition = ctk.intern('DEFINE-EXPANDER');
@@ -178,7 +178,7 @@ export class MacroRuntime {
         const s = new Syntax(world, keep);
         const ctx = new Expansion(s, this).places(this.site(handle));
         return [generate(s, s.items(form).slice(1), ctx)];
-      }))));
+      })), 'MACRO/' + name));
   }
 
   private site(handle = this.world.nil): Site {
@@ -339,9 +339,11 @@ export class Expansion {
     function record(kind: ExpansionEvent['kind'], name: Word, result: Word) {
       keep(result);
       if (host?.observe) {
+        // Macro output may contain live objects, for example an EQL
+        // specializer. Inspection must not require readable serialization.
         const output = printer(world);
         host.observe({ ...span, kind, operator: world.symbol(name).name,
-          before: output.print(value), after: output.print(result) });
+          before: output.print(value, 'escape'), after: output.print(result, 'escape') });
       }
       if (mode !== 'once' && seen.has(value)) throw Error(file + ':' + start + ': cyclic macro expansion');
       seen.add(value);

@@ -1,0 +1,43 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/system-native: python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc native
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:31:26.296Z
+#gate enforced: 529 of the tree's 8966 files (its declared inputs), traced
+file:///home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/apps/common-lisp/src/node-files.ts:26
+  if (!root.startsWith('/')) throw Error('expected an absolute provider root');
+                                   ^
+
+Error: expected an absolute provider root
+    at nodeFiles (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/apps/common-lisp/src/node-files.ts:26:36)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-ctk.mjs:15:15
+    at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    at async node:internal/modules/esm/loader:643:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.18.0
+Traceback (most recent call last):
+  File "/home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py", line 61, in __init__
+    version, = self.read('READY')
+               ~~~~~~~~~^^^^^^^^^
+  File "/home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py", line 76, in read
+    raise RuntimeError((self.info,op,'worker quit early'))
+RuntimeError: ({'commit': 'local', 'label': 'check', 'engine': 'native', 'role': 'cold', 'rotation': 0, 'order': 0}, 'READY', 'worker quit early')
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py", line 191, in <module>
+    exercise(Path(name),engine,rotation,i)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py", line 142, in exercise
+    cold = new('cold')
+  File "/home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py", line 141, in <lambda>
+    new = lambda role: Worker(root,engine,role,rotation,order)
+                       ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py", line 65, in __init__
+    self.finish()
+    ~~~~~~~~~~~^^
+  File "/home/manuel/.cache/ctk-gate/gated/local-jobs/d85e0d-j4/enforce/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py", line 118, in finish
+    assert self.p.returncode == 0,(self.info,self.p.returncode,trailer)
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ({'commit': 'local', 'label': 'check', 'engine': 'native', 'role': 'cold', 'rotation': 0, 'order': 0}, 1, '')

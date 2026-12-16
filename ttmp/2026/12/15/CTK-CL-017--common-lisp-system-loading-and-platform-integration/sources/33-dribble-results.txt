@@ -1,0 +1,30 @@
+#gate node_modules ready
+#gate cl/platform: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/0429fa-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:57:25.276Z
+#gate enforced: 489 of the tree's 8789 files (its declared inputs), traced
+✔ host facts are explicit per session and passive inspection cannot resolve a module (3584.801203ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (1416.519798ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (187.174623ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (1725.709466ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (1120.900254ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10903.945106
+✔ host facts are explicit per session and passive inspection cannot resolve a module (1645.445023ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (826.796899ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (130.850352ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (1279.819607ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (1364.124213ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6057.707198

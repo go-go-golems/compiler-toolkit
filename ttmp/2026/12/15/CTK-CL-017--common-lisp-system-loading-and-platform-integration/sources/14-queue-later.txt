@@ -1,0 +1,4 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+r8524:
+  cl/gray @arm64, 1 items: queued 73.3 min, rank 0: would delay j8399, which starts on bling in about 0 s
+  expected to end in under a minute (measured times), if nothing more urgent arrives

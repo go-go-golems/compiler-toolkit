@@ -1,0 +1,7 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 62-octet.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-octet.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+r8422:
+  typecheck/apps/common-lisp @x64, 1 items: queued 4.6 min, rank 1: waiting for 1 cores on uu; the jobs holding them have run past their estimates
+  cl/gray @x64, 1 items: queued 4.6 min, rank 1: waiting for 2.23 cores on uu (charged 2.23, given 1, as measured), free in about 4 s
+  cl/gray @arm64, 1 items: queued 4.6 min, rank 1: waiting for 3.07 cores on bling (charged 3.07, given 1, as measured), free in about 72 s
+  cl/file-receive @x64, 1 items: queued 4.6 min, rank 1: waiting for 1 cores on uu; the jobs holding them have run past their estimates
+  expected to end in about 1 min (measured times), if nothing more urgent arrives

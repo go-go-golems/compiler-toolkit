@@ -114,7 +114,9 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
     const dir = opt('DIRECTORY'), v = opt('VERSION');
     if (dir !== undefined) {
       const d = directory(dir, convert);
-      p.directory = d ? merge({ ...p, directory: d }, base).directory : null;
+      // MAKE-PATHNAME applies :DEFAULTS only to unsupplied components.
+      // A supplied relative directory stays relative until MERGE-PATHNAMES.
+      p.directory = d;
       if (d && d !== 'UNSPECIFIC' && d.parts.some((part, i) =>
         (marked(part, 'UP') || marked(part, 'BACK')) &&
         (i === 0 ? d.absolute : marked(d.parts[i - 1], 'WILD-INFERIORS'))))
@@ -205,6 +207,5 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
     if (!hosts.has(host(x))) fault('no translation source for logical pathname host', 'ERROR');
     return [nil];
   });
-  machine.define('USER-HOMEDIR-PATHNAME', [0, 1], () => [nil]);
-  return { of, defaults, physical };
+  return { of, defaults, physical, hosts };
 }

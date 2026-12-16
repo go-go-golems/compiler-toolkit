@@ -80,6 +80,27 @@ function link(h: Heap, buckets: Word, entry: Word) {
   h.set(buckets, i, entry);
 }
 
+/** The cached hash of a key may include a heap identity. A restored
+ * table has the same nodes and capacity, but every key needs a new hash. */
+export function reindexTable(w: World, table: Word) {
+  const h = w.heap, buckets = h.get(table, BUCKETS), test = tableTest(w, table);
+  const entries = new Set<Word>();
+  for (let i = 0; i < h.length(buckets); i++) {
+    for (let e = h.get(buckets, i); e !== w.nil; e = h.get(e, NEXT)) {
+      if (entries.has(e)) throw Error('repeated table entry in image');
+      entries.add(e);
+    }
+  }
+  if (h.get(table, COUNT) !== h.integer(BigInt(entries.size))) throw Error('invalid table count in image');
+  // Same as reserve: hashCode is allocation-free in the Lisp heap and
+  // every hash is a fixnum. Keep the existing vector and all aliases.
+  for (let i = 0; i < h.length(buckets); i++) h.set(buckets, i, w.nil);
+  for (const e of entries) {
+    h.set(e, HASH, h.integer(hashCode(w, test, h.get(e, KEY))));
+    link(h, buckets, e);
+  }
+}
+
 /** Trigger on a positive threshold crossing or at capacity. Growing at
  * count zero would let one repeatedly inserted and removed key double the
  * buckets on every cycle with a zero or vanishingly small threshold. */

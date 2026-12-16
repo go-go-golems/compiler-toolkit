@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { compileMid } from '@go-go-golems/ctk-backend';
 import { mid } from '@go-go-golems/ctk-mid';
-const { buildWindowLoader, hostTarget, assembleSo } = await import(resolve('packages/run/src/native/build.ts'));
+const { buildNodeAddon, NATIVE_SRC, hostTarget, assembleSo } = await import(resolve('packages/run/src/native/build.ts'));
 const dir = mkdtempSync(resolve(tmpdir(), 'cl16-descriptor-'));
 const count = () => readFileSync('/proc/self/maps', 'utf8').split('\n')
   .filter(line => line.includes(dir + '/') && line.includes('.so')).length;
@@ -23,7 +23,8 @@ function image(name, param = false, exported = true) {
   return path;
 }
 try {
-  const load = createRequire(import.meta.url)(buildWindowLoader(dir));
+  const addon = buildNodeAddon(resolve(dir, 'window.node'), [resolve(NATIVE_SRC, 'window.c'), '-ldl']);
+  const load = createRequire(import.meta.url)(addon);
   const leaf = image('ok'), wrongSignature = image('param', true), privateCode = image('private', false, false);
   const oldAbi = resolve(dir, 'old.so');
   // The first descriptor field is the version. An incompatible version must

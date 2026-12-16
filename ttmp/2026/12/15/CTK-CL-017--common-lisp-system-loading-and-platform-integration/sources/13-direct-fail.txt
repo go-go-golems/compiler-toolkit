@@ -1,0 +1,52 @@
+#gate node_modules ready
+#gate cl/octet-arrays: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/octet-arrays.test.ts test/array-layout.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/octet-arrays.test.ts test/array-layout.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T04:46:38.727Z
+#gate enforced: 513 of the tree's 9008 files (its declared inputs), traced
+✔ array verification walks displacement once and rejects corrupt layout fields (192.051856ms)
+✔ octets participate in type upgrading, DEFTYPE and checked assignment under GC stress (21829.588879ms)
+✔ octet arrays retain specialized storage through adjustment, displacement and sequence copies (409.421942ms)
+✔ compiled octet leaves and images preserve shared storage and reject wrong revisions and malformed payloads (4229.005741ms)
+✖ the heap rejects invalid octet words on fill, copy and direct mutation (1.851041ms)
+✔ a structure with octet vector storage retains its accessor contract on restore (919.824003ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 42530.780413
+
+✖ failing tests:
+
+test at test/octet-arrays.test.ts:99:1
+✖ the heap rejects invalid octet words on fill, copy and direct mutation (1.851041ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /matching array storage/. Input:
+
+  'Error: unknown heap handle'
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j3/enforce/apps/common-lisp/test/octet-arrays.test.ts:105:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:911:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: Error: unknown heap handle
+        at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j3/enforce/apps/common-lisp/src/world/heap.ts:150:23)
+        at Heap.copyStorage (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j3/enforce/apps/common-lisp/src/world/heap.ts:190:52)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j3/enforce/apps/common-lisp/test/octet-arrays.test.ts:105:25
+        at getActual (node:assert:611:5)
+        at strict.throws (node:assert:759:24)
+        at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/19db17-j3/enforce/apps/common-lisp/test/octet-arrays.test.ts:105:10)
+        at Test.runInAsyncScope (node:async_hooks:227:14)
+        at Test.run (node:internal/test_runner/test:1325:25)
+        at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+        at Test.postRun (node:internal/test_runner/test:1465:19),
+    expected: /matching array storage/,
+    operator: 'throws',
+    diff: 'simple'
+  }

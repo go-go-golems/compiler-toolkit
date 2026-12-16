@@ -63,6 +63,9 @@ export class MethodCalls {
    * invokes the user's NO-NEXT-METHOD protocol. */
   enter(plan: Plan, method: Method, args: Word[], next?: Entry | false): Result {
     if (typeof method.body === 'function') return method.body(args);
+    // A generated slot accessor is a named host binder. It takes the
+    // visible arguments only and cannot capture CALL-NEXT-METHOD.
+    if (method.direct) return { fn: method.body, args };
     return { fn: method.body, args: [this.token({ plan, method, args, next }), ...args] };
   }
 

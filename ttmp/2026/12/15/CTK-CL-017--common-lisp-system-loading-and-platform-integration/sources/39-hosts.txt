@@ -1,0 +1,23 @@
+.gate.d/66-platform.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts
+.gate.d/67-foreign.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 66-environment.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-environment.ts, 66-platform.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/66-platform.ts, 67-foreign.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/67-foreign.ts, 73-jvm.ts, 74-inventory.local.ts -> ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites/gate/74-inventory.ts, 90-events.ts (4 .local: this worktree's own)
+test ctk-cl/017-platform for ctk-cl-017-platform on tree 20c9eafae00b132d (HEAD fd1299c + changes): 7 demands, 7 items before listing
+  required    cl/platform-ansi                    x64
+  required    cl/platform                         x64
+  required    cl/platform                         arm64
+  required    cl/ffi                              x64
+  required    cl/ffi                              arm64
+  required    cl/sqlite                           x64
+  required    cl/sqlite                           arm64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 20c9eafae00b132d in 2.6 s
+uu: copied tree 20c9eafae00b132d in 10.4 s
+submitted r8372: test ctk-cl/017-platform: 7 items, expected about 20 min (measured, and configured for 2 of 7 demands not measured yet)
+  cl/platform-ansi: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+  ctk-cl-017-platform has 1 other active test (r8324 ctk-cl/017-platform: 1 items to go): each runs to its own end
+r8372
+npm run gate -- wait r8372   (explain ID: why one waits)
+removed .gate.d/67-foreign.local.ts
+removed .gate.d/66-platform.local.ts

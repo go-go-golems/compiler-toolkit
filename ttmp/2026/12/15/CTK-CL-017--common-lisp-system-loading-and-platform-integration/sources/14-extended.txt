@@ -1,0 +1,36 @@
+.gate.d/62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+plan test on tree b902355e4cf2 against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp, packages/run; documents of apps/common-lisp, packages/run
+  package-lock.json: apps/common-lisp
+  request 1: test worktree: 5 demands, 5 items, about 8 core-minutes; expected about 2 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  1c5f642dbfea1d56?
+    why: File phase and artifact regression checks (g.join in 62-files.local.ts)
+    required    cl/portable-files                       x64        1 item    2.0 min on 1  d342cf19d278d07c?
+    required    cl/portable-files                       arm64      1 item    2.0 min on 1  b1d4f3e44d408145?
+    why: Check implementation hooks and upstream Gray stream behavior (g.join in 62-gray.local.ts)
+    required    cl/flexi                                x64        1 item    2.0 min on 1  055ab8646952436a?
+    required    cl/flexi                                arm64      1 item    2.0 min on 1  d54ac2f7bc440ee3?
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-files for ctk-cl-017-files on tree 8a50bcd8d57cdcf2 (HEAD f6baa41 + changes): 3 demands, 3 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/portable-files                   x64
+  required    cl/flexi                            x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 2 demands of other architectures left out (cl/portable-files, cl/flexi)
+submitted r1: test ctk-cl/017-files: 3 items, expected about 2 min (configured times: no run of these suites measured yet)
+[1:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+[2:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 1 of 3 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 2 of 3 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/017-files (r1) on tree 8a50bcd8d57cdcf2 after 4:10: 3 items, 3 run, 0 shared, 0 already proven
+  narrowed to --suites cl/portable-files,typecheck/apps/common-lisp,cl/flexi: part of test's plan
+  (judged by the expectations it was submitted with, config 058d2c09c5a8; this checkout is tree bd7e648ed22270c9)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/portable-files @x64               laptop    checks-off 44, checks-on 44
+pass  cl/flexi @x64                        laptop    ok 1
+removed .gate.d/62-files.local.ts

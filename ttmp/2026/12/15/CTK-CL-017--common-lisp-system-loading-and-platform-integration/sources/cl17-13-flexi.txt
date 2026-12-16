@@ -1,0 +1,18 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 63-transcode.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-transcode.ts, 73-jvm.ts, 90-events.ts (3 .local: this worktree's own)
+timing timing/cl17-13-flexi for ctk-cl-017-files on tree 5b6432f3fca0e966 (HEAD 980dd60 + changes): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 5b6432f3fca0e966 in 9.0 s
+submitted r8400: timing timing/cl17-13-flexi: 1 items, expected about 3 min (measured times)
+[1:00] r8400: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[2:02] r8400: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 3 min more (measured times)
+[3:03] r8400: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+[4:03] r8400: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 1 min more (measured times)
+[5:04] r8400: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  timing timing/cl17-13-flexi (r8400) on tree 5b6432f3fca0e966 after 5:54: 1 items, 1 run, 0 shared, 0 already proven
+  (judged by the expectations it was submitted with, config 6249bedcc82b; this checkout is tree 0ec6cab247753a4c)
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j8401: at its start 6 cores of other work (j8288 cl/asdf-ppcre-upstream; j8363 bench/timed; j8050 bench-js-programs; j8286 cl/asdf-native-alexandria; j8344 cl/asdf-native-events; j8368 cl/gc-reload), load 15.90 16.90 19.07
+timed job j8401: at its end 8 cores of other work (j8288 cl/asdf-ppcre-upstream; j8363 bench/timed; j8050 bench-js-programs; j8344 cl/asdf-native-events; j8368 cl/gc-reload; j8355 cl/asdf-ppcre-files; j8357 cl/asdf-native-ppcre-files; j8421 cl/ansi-construction), load 13.89 15.21 17.95
+results: /tmp/ctk-cl-017-files/ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-13-flexi.jsonl, cl17-13-flexi.state.txt

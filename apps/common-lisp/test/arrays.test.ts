@@ -211,10 +211,14 @@ test('specialized views distinguish active length from capacity and initializati
                 (setf (char v 1) #\\Q) (schar base 2) (setf (schar base 0) #\\X)))`),
       ['T', 'NIL', 'T', '1', '127760', '#\\c', '#\\Q', '#\\Q', '#\\X']);
     assert.deepEqual(run(`
-      (let ((v (make-array 1 :element-type '(integer 1 4) :initial-element 3)))
-        (values (array-element-type v) (simple-vector-p v) (setf (svref v 0) :new)
+      (let ((v (make-array 1 :element-type '(integer 1 4) :initial-element 3))
+            (general (make-array 1 :element-type '(integer -1 4) :initial-element 3)))
+        (values (array-element-type v) (simple-vector-p v) (setf (aref v 0) 9)
+                (handler-case (svref v 0) (type-error () :specialized))
                 (handler-case (make-array 1 :element-type '(integer 1 4) :initial-element 9)
-                  (type-error (e) (type-error-datum e)))))`), ['T', 'T', ':NEW', '9']);
+                  (type-error (e) (type-error-datum e)))
+                (array-element-type general) (simple-vector-p general) (setf (svref general 0) :new)))`),
+      ['(UNSIGNED-BYTE 8)', 'NIL', '9', ':SPECIALIZED', '9', 'T', 'T', ':NEW']);
     assert.deepEqual(run(`
       (let ((b (make-array '(2 2) :element-type 'bit :initial-contents '(#*10 #*01) :adjustable t)))
         (values (setf (bit b 1 0) 1) (bit b 1 0)

@@ -5,6 +5,7 @@ import { parseKeywords } from './keywords.ts';
 import { list, unpack } from './list.ts';
 import type { Machine } from './machine.ts';
 import { definePackage, spelling } from './package-macros.ts';
+import { upcase } from './strings.ts';
 import type { Registration } from './primitives.ts';
 import type { LispPackage, World } from './world.ts';
 
@@ -133,6 +134,28 @@ export function installPackages(w: World, machine: Machine | undefined, r: Regis
   }
 
   if (machine) {
+    const fold = (name: string) => Array.from(name, upcase).join('');
+    const matches = ([query, pkg = nil]: Word[]) => {
+      const part = fold(spelling(w, query)), found = new Set<Word>();
+      for (const p of pkg === nil ? w.packages() : [required(pkg)]) {
+        for (const [symbol] of p.accessible())
+          if (fold(w.symbol(symbol).name).includes(part)) found.add(symbol);
+      }
+      return found;
+    };
+    one('APROPOS-LIST', [1, 2], args => list(h, [...matches(args)]));
+    define('APROPOS', [1, 2], args => {
+      const found = matches(args), release = h.roots(() => found);
+      try {
+        for (const symbol of found) {
+          const s = w.symbol(symbol);
+          const tags = [s.macro.bound ? 'macro' : s.function.bound ? 'function' : '', machine.bound(symbol) ? 'variable' : ''];
+          machine.call(w.cl('PRIN1'), [symbol]);
+          machine.call(w.cl('WRITE-LINE'), [h.string(tags.filter(Boolean).map(tag => ' [' + tag + ']').join(''))]);
+        }
+        return [];
+      } finally { release(); }
+    });
     const external = w.cl('DO-EXTERNAL-SYMBOLS'), all = w.cl('DO-ALL-SYMBOLS');
     const statuses = { internal: w.keyword('INTERNAL'), external: w.keyword('EXTERNAL'), inherited: w.keyword('INHERITED') };
     // Snapshot identities as traced words. Mutation during a callback may

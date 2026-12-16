@@ -1,0 +1,17 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/flexi-coverage: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-coverage.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/a18824-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:53:38.879Z
+#gate enforced: 472 of the tree's 9166 files (its declared inputs), traced
+13-files-hebrew.txt 6 sources × 6 targets × 8 = 288
+13-files-kafka.txt 9 sources × 9 targets × 8 = 648
+13-files-mac_chars.txt 6 sources × 6 targets × 8 = 288
+13-files-russian.txt 6 sources × 6 targets × 8 = 288
+13-files-tilton.txt 6 sources × 6 targets × 8 = 288
+13-files-unicode_demo-ucs2_be.txt 3 sources × 15 targets × 8 = 360
+13-files-unicode_demo-ucs2_le.txt 3 sources × 15 targets × 8 = 360
+13-files-unicode_demo-ucs4_be.txt 3 sources × 15 targets × 8 = 360
+13-files-unicode_demo-ucs4_le.txt 3 sources × 15 targets × 8 = 360
+13-files-unicode_demo-utf8.txt 3 sources × 15 targets × 8 = 360
+13-files-xjt.txt 3 sources × 3 targets × 8 = 72
+{"jobs":11,"sources":51,"pairs":459,"answers":3672}

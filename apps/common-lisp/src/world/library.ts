@@ -1,11 +1,13 @@
+import { sources } from './library-sources.ts';
 import type { KernelSession } from './session.ts';
 import type { CompiledFile } from './unit.ts';
 
 export type LibraryModule = {
-  name: string; requires: readonly string[];
+  name: string; module?: string; requires: readonly string[];
   functions: readonly string[]; macros: readonly string[];
   file: string; text: string; sha256: string;
 };
+export const startupModules = sources.filter(s => !s.module);
 type Prepared = { source: LibraryModule; unit: CompiledFile };
 
 /** Consume an authored order. Ordinary calls can refer to later definitions.
@@ -35,9 +37,11 @@ export function prepareLibrary(compiler: KernelSession, modules: readonly Librar
 
 /** Keep the shared artifacts private. Consumers can mutate these summaries
  * without changing future sessions or triggering compilation. */
-export function describeLibrary(files: readonly Prepared[]) {
-  return files.map(({ source, unit }) => ({
-    ...unit.describe(), name: source.name, sha256: source.sha256, requires: [...source.requires],
-    functions: [...source.functions], macros: [...source.macros],
-  }));
+type Published = { units: number; literals: number; initializers: number };
+export function describeLibrary(files: readonly Published[]) {
+  return files.map(({ units, literals, initializers }, i) => {
+    const { name, file, sha256, requires, functions, macros } = startupModules[i];
+    return { name, file, sha256, units, literals, initializers,
+      requires: [...requires], functions: [...functions], macros: [...macros] };
+  });
 }

@@ -1,0 +1,48 @@
+#gate node_modules ready
+#gate cl/ffi: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/foreign.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/foreign.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/41fcdd-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:23:29.144Z
+#gate enforced: 517 of the tree's 8904 files (its declared inputs), traced
+✔ foreign declaration inspection is passive, documented and independent of compilation (4.115439ms)
+✖ all fixed-width signed and unsigned boundaries are checked in the generated C wrapper (3507.539188ms)
+✔ C callbacks operate on bounded copies and leased resources in vm (1328.539101ms)
+✔ C callbacks operate on bounded copies and leased resources in native (1705.8273ms)
+✔ an image rejects a different ABI even when the Lisp name and arity match (420.623275ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9718.533265
+
+✖ failing tests:
+
+test at apps/common-lisp/test/foreign.test.ts:81:1
+✖ all fixed-width signed and unsigned boundaries are checked in the generated C wrapper (3507.539188ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   98703n,
+  +   98719n,
+  -   98927n,
+  -   98943n,
+      10677n,
+      10681n
+    ]
+
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/41fcdd-j3/enforce/apps/common-lisp/test/foreign.test.ts:92:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:911:18)
+      at Test.postRun (node:internal/test_runner/test:1465:19)
+      at Test.run (node:internal/test_runner/test:1390:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 98703n, 98719n, 10677n, 10681n ],
+    expected: [ 98927n, 98943n, 10677n, 10681n ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

@@ -47,10 +47,10 @@ to heap literals. A session holds its result until the next evaluation, compilat
 package. This last count includes imported symbols whose original home no longer
 contains them. Use `session.describe()` for code and arena counters.
 
-- [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation is disabled.
+- [Reader](src/world/reader.ts), [readtable](src/world/readtable.ts) and [printer](src/world/printer.ts) support package syntax, source ranges, host callbacks, sharing and cycles. Read-time evaluation defaults to disabled. Enable it with `session.readEval()` only for trusted source.
 - [Resolution](src/world/resolve.ts) and [analysis](src/world/analyze.ts) handle lexical and special bindings, ordinary lambda lists, local functions, captures, values and nonlocal exits. [Bytecode](src/world/bytecode.ts) verifies operand and control flow. [Execution](src/world/machine.ts) uses explicit frames, including during cleanup.
-- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The live machine supports [integer operations](src/world/integers.ts), [real arithmetic](src/world/real.ts) and [complex arithmetic](src/world/complex.ts). See [classes and generic functions](#classes-and-generic-functions) for CLOS. System loading remains open.
-- The [current registry matrix](../../ttmp/2026/12/15/CTK-CL-014D--common-lisp-standard-library-and-bootstrap/sources/40-coverage.tsv) accounts for 13,999 distinct registered cases with matching archive, SBCL and VM observations. The [coverage notes](test/ANSI.md) describe the selection and remaining gaps.
+- The [bootstrap procedures](src/world/primitives.ts) and [text operations](src/world/strings.ts) include predicates, lists, sequences, Unicode scalar indexing and ASCII case handling. The live machine supports [integer operations](src/world/integers.ts), [real arithmetic](src/world/real.ts) and [complex arithmetic](src/world/complex.ts). See [classes and generic functions](#classes-and-generic-functions) for CLOS. [System loading](#loading-systems-with-asdf) uses a pinned ASDF distribution and an explicit filesystem.
+- The [cumulative registry matrix](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/51-coverage.tsv) records 15,270 distinct names with observations through CL-017. It counts a name once across revisions. Some programs have only an archived expectation or a documented SBCL disagreement. The [coverage notes](test/ANSI.md) describe the selection and remaining gaps.
 - The [initial execution ledger](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/sources/vm-fixed-set.tsv) records **800 of 800 selected expressions** matching SBCL, including 35 matches in the two specialized helper groups. The [roadmap](../../ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) separates this evidence from full conformance.
 
 ## The standard library
@@ -155,7 +155,7 @@ The results are `2`, `4`, `30`, `90`, `2` and `3`. AREF and CHAR see capacity. E
   (values out (reduce #'+ out) (aref #2A((1 2) (3 4)) 1 0)))
 ```
 
-- [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT and the empty type NIL. Characters occupy scalar positions. Bits occupy tagged words.
+- [Array operations](src/world/arrays.ts) support rank zero, empty axes, adjustment, chained views, fill pointers and generalized assignment. The actual element types are T, CHARACTER, BIT, `(unsigned-byte 8)` and the empty type NIL. Characters occupy scalar positions. Bits and octets occupy tagged words. An octet array accepts only integers from 0 through 255. Its specialized element type lets a bivalent stream distinguish a byte buffer from a character buffer.
 - [Sequences](src/world/sequences.ts) support finite proper lists and vectors, directional search and filtering, overlap-safe replacement, callbacks, sorting and merging. [Type checks](src/world/types.ts) use physical dimensions, including the spare capacity of a vector.
 - [Compiled literals](src/world/unit.ts) retain inactive slots and backing relationships across loading. Printed forms show visible data. Use the compiled file API to preserve shared storage.
 - The [reference review](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/reference/01-reviewing-and-replaying-registered-array-and-sequence-expressions.md) records 3,679 matches with 98 earlier identities. The reviewed union reached **5,756 distinct matches out of 21,829 registrations**. Three selected forms still require pathname syntax. The [implementation guide](../../ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/design-doc/01-sharing-array-storage-across-displaced-views-and-sequence-operations.md) explains the covered domain, helper specializations, timings and reproduction commands.
@@ -222,6 +222,342 @@ try {
 - The [FORMAT compiler](src/world/format-plan.ts) exposes control text, tokens and a nested plan. Lisp execution consumes arguments and writes to actual streams. [Tests](test/streams.test.ts) cover shared children, nonlocal exits, repeated read callbacks, binary elements and cleanup.
 
 The [guide](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/design-doc/01-building-lisp-stream-protocols-and-portable-file-operations.md) covers the component interfaces. The [evidence](../../ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/reference/01-reviewing-input-and-output-conformance-and-reader-measurements.md) accounts for 1,184 I/O programs and measures five ways of supplying the same input.
+
+## Selecting host services
+
+Each session has its own platform. The default implementation reports CTK 0.1.0.
+Unknown site, host instance and release information return NIL. A host can supply
+these details explicitly. No environment variables or local configuration files
+are consulted.
+
+```ts
+const session = new Session()
+session.evaluate('(lisp-implementation-type)')
+
+const host = session.platform()
+  .identify('SHORT-SITE-NAME', 'build')
+  .install(session.world.intern('BUILD-ID'), 0, () => [session.world.heap.string('local')])
+  .modules(name => name === 'DEMO' ? ['package.lisp', 'demo.lisp'] : undefined)
+  .doc(({ params }) => ({ summary: params.moduleLookup ? 'Module lookup enabled' : 'Explicit paths only' }))
+
+const description = host.describe()
+const summary = host.help().summary
+session.close()
+```
+
+Inspection returns detached facts and leaves the resolver untouched. Trusted
+hosts can install a synchronous function on an interned symbol or its SETF name
+in the same World. Its arity is a count or `[minimum, maximum?]`. The machine checks argument count and
+retains the argument words during the call. Use `heap.scope` to retain new words
+across further allocations. Return one packet of zero or more words.
+`(provide :demo)` adds `"DEMO"` to the dynamic `*modules*` list once. `(require :demo)`
+consults the list with case-sensitive string equality. For an absent name it
+resolves paths once and calls LOAD on each in order using the current session.
+Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
+PROVIDE when ready. Install a filesystem provider for actual loads.
+
+### Lisp home directory and resident editor
+
+The local home directory begins at the virtual filesystem root `/`. Calling
+`home` changes the pathname returned by USER-HOMEDIR-PATHNAME. It grants no
+file access. Reads and writes use the session's existing file provider.
+The local directory is also used for `:UNSPECIFIC`. Unknown hosts return NIL.
+
+```ts
+const s = new Session()
+const display = printer(s.world)
+const buffers: string[] = []
+const host = s.platform().home('/user/sources/')
+  .editor(target => buffers.push(display.print(target)))
+const { home, editor } = host.describe()
+s.evaluate('(ed "account.lisp")')
+s.evaluate("(ed '(setf account-id))")
+host.editor() // revoke the grant
+s.close()
+```
+
+ED passes a borrowed Lisp word to the installed synchronous editor. NIL selects
+the current buffer. A string or pathname selects a file. A symbol or SETF
+name selects a function definition. The host decides how to open that source.
+A missing editor signals an error. The evaluator never starts an external
+program. Image restore can grant a fresh editor and directory through its
+setup callback.
+
+### Synchronous host calls
+
+A host function can accept a second parameter, the active `HostCall`. A call
+can retain a Lisp function, convert arguments in a temporary root scope and
+accept a synchronous stop decision.
+
+```ts
+const w = session.world
+session.platform().install(w.intern('VISIT'), 1, ([fn], call) => {
+  const visit = call.callback(fn, ([text]: [string], keep) => [keep(w.heap.string(text))])
+  for (const line of ['first', 'second']) if (visit(line)) break
+  return []
+})
+session.evaluate('(visit (lambda (text) (write-line text) nil))')
+const { activeCalls, openHandles, retainedCallbacks } = session.platform().describe()
+```
+
+The callback returns zero for NIL and one for any true value. An escaping
+condition or nonlocal transfer also requests cancellation. The suspended
+caller receives that transfer after the host function returns and releases
+its borrows. Never save the callback beyond the synchronous invocation.
+
+`call.own(dispose, value)` creates an opaque Lisp record. Use the same
+disposer identity for `call.borrow(dispose, word)` and `call.close(dispose, word)`.
+A borrow lasts until the call returns, including through recursive callbacks.
+Closing a borrowed handle is an error. Lisp should close resources explicitly
+in UNWIND-PROTECT. Collection queues forgotten handles for disposal outside
+the collector on the next host call or submission boundary. After a direct
+host-side collection, `platform.reap()` drains that queue. Session close
+releases every remaining handle. Active calls and live handles prevent
+image creation.
+
+### Gray streams
+
+Load the bundled [CTK.GRAY module](lib/gray.lisp) with `(require :ctk-gray)`.
+REQUIRE checks this name before asking the host to locate a module. A Gray
+stream is an ordinary CLOS instance whose slots hold the cursor, open flag
+and other application state. Define methods to specialize its operations.
+
+```lisp
+(require :ctk-gray)
+(defclass input (ctk.gray:fundamental-character-input-stream)
+  ((remaining :initarg :remaining :accessor remaining)))
+(defmethod ctk.gray:stream-read-char ((s input))
+  (or (pop (remaining s)) :eof))
+(defmethod ctk.gray:stream-unread-char ((s input) c)
+  (push c (remaining s))
+  nil)
+(defun source (text)
+  (make-instance 'input :remaining (coerce text 'list)))
+
+(let ((s (source "Aβ")))
+  (values (streamp s) (peek-char nil s) (read-line s) (read-char s nil :done)))
+;; T, #\A, "Aβ", :DONE
+
+(let* ((out (make-string-output-stream))
+       (in (make-concatenated-stream (make-string-input-stream "") (source "42")))
+       (echo (make-echo-stream in out)))
+  (values (read echo) (get-output-stream-string out)))
+;; 42, "42"
+
+(let ((s (source "")))
+  (values (typep s 'stream) (stream-element-type s) (open-stream-p s)))
+;; T, CHARACTER, T
+```
+
+| Base class or operation | Method contract |
+| --- | --- |
+| `fundamental-character-input-stream` | `stream-read-char` returns a character or `:EOF`. Provide `stream-unread-char` for default peeking and listening. `stream-read-char-no-hang` may also return NIL when input would block. |
+| `fundamental-character-output-stream` | Implement `stream-write-char`. Override `stream-line-column` to report a nonnegative column for FORMAT tabulation. Its default is NIL. |
+| `fundamental-binary-input-stream` and `fundamental-binary-output-stream` | Implement `stream-read-byte` or `stream-write-byte`. The default element type is `(unsigned-byte 8)`. A read may return `:EOF`. |
+| `stream-read-sequence` and `stream-write-sequence` | Receive the stream, original sequence, inclusive start and exclusive end. The default methods transfer individual elements. A read returns the first unwritten index. |
+| `stream-file-position` and its SETF function | Report or set the position. The default NIL means positioning is unavailable. |
+
+The [stream walker](src/world/streams.ts) follows native compositions and
+dispatches to the [Gray methods](src/world/gray.ts) in the current dynamic
+environment. Closing a composite leaves its constituent streams open.
+[Tests](test/gray.test.ts) exercise nested LOAD, partial input across image
+restore, callback collection, closed streams and nonblocking input.
+
+The [Trivial Gray Streams port](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-port.mjs)
+adds a `#+ctk` import from CTK.GRAY and forwards sequence and positioning
+methods in the fixture's private copy. It checks the two source file hashes
+before editing. [The ASDF exercise](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-systems.mjs)
+then builds the pinned TGS and Flexi Streams test systems. Flexi Streams
+supplies the encoding logic and uses ordinary Common Lisp I/O on its
+underlying streams.
+
+### Compiling a C binding
+
+Use [node-foreign](src/node-foreign.ts) only for trusted, reviewed C code on
+Linux x86-64 or AArch64 with a C compiler and Node headers. The addon runs
+in the Node process. Host code supplies the declarations, C text and any
+extra compiler arguments. Lisp receives only named functions and opaque
+handles. The declaration builder runs immediately. Inspecting it or its
+stages never loads native code.
+
+```ts
+import { bindings, callback } from '@go-go-golems/ctk-common-lisp/node-foreign'
+
+const ops = bindings('EXAMPLE')
+  .source('static int64_t echo(int64_t n) { return n; }')
+  .bind('ECHO', 'echo', f => f.takes('i64').returns('i64'))
+
+ops.source(`
+  static uint64_t scan(const uint8_t *p, size_t n,
+                       int (*visit)(void *, uint8_t), void *ctx) {
+    for (size_t i = 0; i < n; i++) if (visit(ctx, p[i])) return i + 1;
+    return n;
+  }`)
+  .bind('SCAN', 'scan', f => f.takes('bytes', callback('u8')).returns('u64')
+    .doc(({ params }) => ({ summary: 'Stop ' + params.name + ' at the first true result.' })))
+
+const description = ops.functions().describe()
+const help = ops.functions().get('SCAN').help()
+const plan = ops.plan()
+const stages = plan.stages().describe()
+const generated = plan.get('c') // inspect prototype checks and C entry points
+const addon = plan.get('module') // compile and load once, then reuse
+addon.install(session)
+session.evaluate('(example:echo -17)')
+session.evaluate('(example:scan #(1 7 10) (lambda (x) (> x 5)))') // 2
+```
+
+A plan snapshots the declaration sequence. The `abi` stage indexes resources,
+`c` generates the C source and `module` loads a private addon. The C11 compiler
+checks the complete prototype, including callback argument order. Each
+`.takes(...)` appends inputs. Omitting `.returns(...)` means C `void` and
+zero Lisp values. `.errors()` adds a final `const char **`. Leave it null on
+success or store a message valid until the wrapper copies it.
+
+| Declaration | C representation | Lifetime and use |
+|---|---|---|
+| `i8`, `u8`, `i16`, `u16`, `i32`, `u32`, `i64`, `u64` | Exact signed or unsigned fixed-width integer | Lisp integer input or result, range checked before narrowing |
+| `bytes` | `const uint8_t *, size_t` | A private copy of a vector of octets, respecting displacement and fill pointer |
+| `text` | `const char *` | NUL-free Lisp string copied into owned UTF-8 storage |
+| `handle('item', 'CLOSE-ITEM', 'destroy')` | `item *` | Return a fresh owned pointer, borrow it as an argument and release it through `void destroy(item *)` |
+| `callback(...fields)` | `int (*)(void *, ...fields), void *` | Synchronous only. Return zero to continue and nonzero to stop. Honor cancellation before the next callback. |
+
+Callback fields can be fixed-width integers, `text` or `strings`. The last
+uses `ctk_strings` from [bridge.h](src/foreign/bridge.h), a count and an array
+of nullable C strings. A callback receives fresh Lisp vectors and strings.
+NULL maps to NIL. All callback pointers, buffer addresses and contexts
+expire at return. A resource disposer is synchronous and must not reenter
+Lisp. The [binding tests](test/foreign.test.ts) include nested calls, image
+restoration and a C constructor interrupted by a Lisp exit.
+
+### SQLite callbacks
+
+The [SQLite binding](src/node-sqlite.ts) takes the path to the reviewed
+SQLite 3.54.1 amalgamation containing `sqlite3.c` and `sqlite3.h`. Gate
+fetches and verifies that revision for the [integration tests](test/sqlite.ts).
+The host chooses the sources and compiles them once. Each invocation of
+`WITH-DATABASE` opens a separate private in-memory database.
+
+```ts
+import { Session, restore } from '@go-go-golems/ctk-common-lisp'
+import { sqlite, sqliteSource } from '@go-go-golems/ctk-common-lisp/node-sqlite'
+
+const addon = sqlite(directory).get('module')
+const s = new Session()
+addon.install(s)
+s.evaluate(sqliteSource, 'sqlite.lisp')
+const rows = s.evaluate(`
+  (ctk-sqlite:with-database (db)
+    (let ((seen nil))
+      (ctk-sqlite:exec db "select 1 as n union all select null"
+        (lambda (fields names) (push (list fields names) seen) nil))
+      (nreverse seen)))`)
+const image = s.image().save()
+s.close()
+
+const fresh = restore(image, session => addon.install(session))
+fresh.close()
+```
+
+`EXEC` visits each row in order with two copied vectors. SQL NULL becomes NIL,
+an empty string stays empty, and numbers arrive as text. A true primary return
+value stops the current batch and returns `:STOPPED`. Normal completion returns
+`:COMPLETE`. A Lisp nonlocal exit resumes after SQLite releases the statement.
+`WITH-DATABASE` uses `UNWIND-PROTECT` to close on both ordinary and nonlocal exits.
+The image preserves the Lisp functions and macros. A new process must register
+the same native declarations on restore. Open databases prevent a save.
+
+Use trusted SQL with NUL-free UTF-8 text. The `sqlite3_exec` interface returns
+NUL-terminated strings. Use `hex(blob)` for binary data. The binding disables
+extension loading and denies attachments, PRAGMA and file export via
+`VACUUM INTO`. The tests use rollback, nested queries during collection and
+cancellation, including a callback that transfers control across two native calls.
+
+### Time
+
+The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns
+all nine components. A supplied zone counts rational hours west of Greenwich
+in whole seconds. The calendar uses integer arithmetic across Gregorian cycles,
+including years beyond the host date range. Two-digit years occupy the century
+starting 50 years before the session's current year. FILE-WRITE-DATE uses the
+same epoch, January 1, 1900.
+
+The three clock callbacks and delay use integer microseconds. The Unix clock
+drives civil time. The elapsed and process CPU clocks drive the corresponding
+internal time functions, with `INTERNAL-TIME-UNITS-PER-SECOND` set to 1,000,000.
+The Node defaults use Date.now(), process.hrtime.bigint(), process.cpuUsage()
+and a synchronous Atomics.wait(). Hosts without a CPU clock or a blocking
+wait primitive must supply the corresponding callback before use.
+
+```ts
+let micros = 0n
+session.platform()
+  .clock('unix', () => micros)
+  .clock('elapsed', () => micros)
+  .clock('cpu', () => 0n)
+  .delay(us => { micros += us })
+session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
+```
+
+### Timing and tracing a form
+
+TIME evaluates its argument once in the current lexical environment and
+reports elapsed and CPU microseconds to `*TRACE-OUTPUT*`. Its ordinary cleanup
+preserves all values and reports on a nonlocal exit.
+
+```lisp
+(defun next-score (score)
+  (values (1+ score) :updated))
+
+(trace next-score)
+(time (next-score 7))    ; returns 8 and :UPDATED
+(trace)                  ; a fresh list of selected names
+(untrace next-score)
+```
+
+TRACE observes calls to the current global definition of each selected name,
+including SETF writers and generic functions. It reports the arguments at
+entry and the complete packet on a normal return. A nonlocal exit has no
+return packet. UNTRACE accepts names or clears every selection when called
+without arguments.
+
+[The observer](src/world/tracing.ts) uses the shared invocation service and
+leaves function identity intact. A selected primitive fails the native
+inlining guard so the call becomes visible. Lisp can bind `*TRACE-OUTPUT*`
+to a string or Gray stream. The reporter suppresses its own recursive
+output and roots the result during Lisp stream callbacks. Saved images
+retain the selected names.
+
+### Interactive inspection
+
+- `(apropos-list "read" :cl-user)` searches accessible symbols by the same
+  case rules as CTK strings. Omitting the package or passing NIL searches all
+  packages, preserving distinct namesakes and deduplicating inherited identities.
+  APROPOS writes matches and binding kinds to dynamic standard output.
+- `(room nil)` displays occupied and available heap capacity. ROOM adds
+  collection statistics. `(room t)` includes package and code counts.
+- `(disassemble 'f)` prints verified instruction offsets, operands, literals
+  and source spans. It accepts a function, symbol, SETF name or lambda expression.
+  A lambda expression is compiled anonymously. A host function is identified
+  by its registered name when available. The listing shows the common bytecode
+  representation, including for code that has a native executable.
+- `(inspect object)` runs a command loop on `*query-io*`. Enter `:car`,
+  `:cdr`, `:value`, `:function`, a row-major array index or `(:slot name)` to
+  descend. Enter `:up` to return to the parent. `(:set field datum)` uses
+  the ordinary SETF function. Enter `?` for help or `:quit` to leave. The
+  command reader disables `*read-eval*` and values are literal data.
+
+### Terminal recording
+
+`(dribble "session.log")` opens a transcript through the session's filesystem
+provider, appending to an existing file. A second path closes the previous file
+first. `(dribble)` and session close finish recording. The file receives consumed
+terminal input and writes to terminal output and error channels, including
+through aliases. Peeks, UNREAD-CHAR replay and private string streams do not
+duplicate characters. The bundled Repl adds input lines and printed results
+through `session.platform().record(text)`. Other interactive hosts can record
+their own out-of-band text the same way. `platform.describe().dribble` reports
+whether a transcript is open. `platform.assertIdle()` rejects an active transcript.
 
 ## Recovering before unwind
 
@@ -300,7 +636,7 @@ compile-time definitions.
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { printer, Session } from '@go-go-golems/ctk-common-lisp';
+import { CompiledFile, printer, Session } from '@go-go-golems/ctk-common-lisp';
 
 const source = readFileSync('apps/common-lisp/examples/macro-counter.lisp', 'utf8');
 const compiler = new Session().observe(event => console.log(event.operator, event.start));
@@ -309,7 +645,8 @@ try {
   const file = compiler.compile(source, 'counter.lisp');
   console.log(file.describe());
   const output = printer(target.world);
-  console.log(target.load(file).map(word => output.print(word))); // ['11', '16']
+  const decoded = CompiledFile.decode(file.encode());
+  console.log(target.load(decoded).map(word => output.print(word))); // ['11', '16']
   console.log(target.evaluate('(funcall *counter*)').map(word => output.print(word))); // ['17']
 } finally {
   compiler.close();
@@ -318,11 +655,228 @@ try {
 ```
 
 - Follow [the example](examples/macro-counter.lisp) into [expansion](src/world/expand.ts), [destructuring](src/world/pattern.ts), [place expansion](src/world/places.ts), [top-level processing](src/world/session.ts) and [relocation](src/world/unit.ts).
+- `Session.files(provider)` enables Lisp `(load "/src/example.lisp")` and `(load (compile-file "/src/example.lisp"))` for the installed root. `COMPILE-FILE-PATHNAME` predicts the output path, normally `/src/example.ctkfasl`. Compilation writes an exclusive temporary and publishes it by rename. LOAD accepts source text in UTF-8, compiled files, character input streams and streams of `(unsigned-byte 8)`. A borrowed octet stream supplies exactly one complete artifact. A user-defined [Gray stream](#gray-streams) can specialize `STREAM-READ-SEQUENCE` for block transfer. The caller retains ownership of supplied streams.
+- `const stop = session.onCompile(({ input, output, compileOnly }) => …)` observes each published Lisp compilation synchronously. The event contains pathnames as strings. `compileOnly` records a top-level EVAL-WHEN branch executed only during compilation. An observer can use this information when deciding whether to rebuild a dependency. Call `stop()` to detach.
 - `Session.observe(fn)` sees the operator, kind, before and after text, filename and source offsets for each accepted expansion. `Session.observe()` disables the observer. A graph description and `file.describe()` are passive.
 - `bytecodeCompiler(world, form)` is the lower-level graph for ordinary Core constructs and bootstrap syntax. It cannot call user-defined macros without the session's expansion environment. A backend can extend either graph. Its `FormStages` contract requires `core` and `bytecode`.
 - `file.instantiate(world, graph => …)` visits a fresh [stage graph](src/world/backend.ts) for each linked unit. Read `graph.get('core')` for the resolved program and `graph.get('bytecode')` for its relocated instructions. The visitor must return the actual result packet for an initializer. `Session.load` supplies that visitor and the appropriate dynamic bindings for ordinary use. Code that previously received a Core object directly must use the graph. If a tool changes Core, invalidate the supplied bytecode stage before reading it again.
 - `LOAD-TIME-VALUE` compiles its expression in an empty lexical environment. A compiled file computes the primary result once per site per load. A closure can reuse the resulting object across calls. A second load evaluates the site again.
-- `CompiledFile` is a trusted in-process artifact. The compiler process can release its session after construction. There is no on-disk interchange format yet. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
+- `file.encode()` produces a versioned `Uint8Array` containing Core, literal slots and ordered initializer actions. `CompiledFile.decode(bytes, { maxBytes, maxDepth, maxItems })` checks framing, schema, graph references, action dependencies and Core before any initializer runs. All three limits are optional. The receiving world resolves packages as needed and lowers Core after relocation. In-process files retain their verified bytecode. The checksum detects corruption. Only load artifacts from trusted sources with a matching runtime revision. See the [implementation guide](../../ttmp/2026/12/15/CTK-CL-012--common-lisp-macro-expansion-and-compilation-phases/design-doc/01-compiling-common-lisp-macros-and-top-level-forms-in-a-live-environment.md) for phase rules and lifetimes.
+
+## Loading systems with ASDF
+
+[How CTK runs ASDF and validates a Lisp build](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md)
+traces a same-timestamp macro edit through the planner and explains the
+cache policy with a reproducible counterexample.
+
+[Systems](src/systems.ts) is the Node entry for a trusted Linux build root.
+It boots UIOP and ASDF 3.3.7.3 from the source tree under `/cl-asdf/` in
+the supplied [filesystem](src/world/file-system.ts). It checks the SHA-256
+of the bootstrap assembled in upstream order and applies the
+[CTK implementation branches](src/asdf.ts). The caller stages the source
+trees and authorizes read-time evaluation. Loading an ASD, expanding a
+macro and running a test operation all execute Lisp.
+
+```ts
+import { Session } from '@go-go-golems/ctk-common-lisp';
+import { nodeFiles } from '@go-go-golems/ctk-common-lisp/node-files';
+import { systems } from '@go-go-golems/ctk-common-lisp/systems';
+
+const files = nodeFiles('/srv/my-private-build');
+const session = new Session().readEval();
+try {
+  const app = systems(session, files).sources('/sample');
+  app.load('sample');
+  console.log(app.actions().describe());
+} finally {
+  session.close();
+  files.close();
+}
+```
+
+The default artifact directory is `/cache/` in that provider. Without a
+revision, only the originating World and its restored images may reuse the
+records. Supply an explicit build revision to share artifacts across new
+sessions. Change it whenever the compiler, expansion policy, custom
+readtable or other host-provided compile inputs change.
+
+```ts
+const app = systems(session, files)
+  .sources('/cl-alexandria', '/cl-rt', '/cl-ppcre', '/event-report')
+  .artifacts('/objects', buildRevision)
+  .observe(e => journal.record(e))
+  .doc(({ params }) => ({ summary: params.sources.join(', ') }));
+
+const history = app.actions();
+console.log(history.describe());        // [] before the first operation
+app.load('event-report');
+app.perform('test-op', 'alexandria');
+const built = history.filter(a => {
+  const e = a.describe();
+  return e.operation === 'compile-op' && e.outcome === 'done';
+}).describe();
+```
+
+Configure a single installation per session. `boot()` installs the
+registry and output translations, binds the filesystem and selects the
+provider root as the default directory. `load` and `perform` call it
+automatically. The registry contains only the supplied directories and
+ignores inherited configuration. UIOP receives explicit directory settings
+for the provider. Process launch and host environment lookup are outside
+this port. The supplied session owns live definitions. The caller retains
+the provider and closes it after use.
+
+`actions()` is a live, ordered collection. `describe()` returns detached
+data and never discovers systems. Each synchronous event records a
+component and operation, input and output when present, the outcome,
+the current and previous keys when available, and the evidence used.
+`current` and `stale` report freshness checks that can occur more than
+once. Count `done` events to count completed operations. ASDF itself
+resolves dependent systems, conditional components, test methods and
+action order. Loading a test system installs its definitions. A test
+verdict also requires the upstream assertions and result summary.
+
+### Dependencies, cache integrity and concurrent publication
+
+[SystemFacts](src/system-facts.ts) checks the ordered transitive files
+that ASDF reports for each standard Lisp compilation. The record next
+to a translated `.ctkfasl` binds the registry, host revision, compiled
+file runtime version, port digest, reader settings, implementation
+features, input hashes, producer
+objects and output hash. An edit in the same filesystem timestamp
+interval can still invalidate the expansion in a consumer. An
+EVAL-WHEN branch that runs only during compilation restricts reuse to
+that World. An observed undeclared read prevents publication of reusable
+evidence. Supply any additional file dependencies to ASDF and encode
+external policy in the build revision. Arbitrary Lisp can inspect other
+state, so reserve reuse for systems with reproducible declared inputs.
+
+Use a private root and trusted writers. The SHA-256 comparison checks
+consistency. A writer that controls both the record and the object can
+forge matching bytes. The provider publishes each file by rename.
+The compiler records the hash of its own output before UIOP moves it,
+checks the selected inputs and destination on completion, and checks
+the actual open file against the planned bytes before use. If a
+competing writer replaces an object, a digest mismatch stops that
+operation. A later plan can rebuild a stale object or incomplete pair.
+Keep sources fixed for each operation, use independent output roots
+for concurrent builds with differing policy, and avoid in-place edits
+of open files. These checks do not provide a filesystem transaction.
+
+A first follow-up operation can legitimately rebuild inputs after a
+library such as CL-PPCRE adds a symbol to `*FEATURES*`. The
+[dependency experiment](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/22-edges.mjs)
+also demonstrates why a key containing only the directly expanded
+macro can miss a changed function invoked through SYMBOL-FUNCTION.
+
+### A report using two libraries
+
+[EVENT-REPORT](examples/event-report/event-report.asd) reads timestamped
+request lines, captures service, status and milliseconds with a
+CL-PPCRE scanner, then computes per-service counts, mean and median
+latency with Alexandria. The second return value lists rejected line
+numbers. Stage the [example directory](examples/event-report) as
+`/event-report/` alongside the two library trees above.
+
+```lisp
+(with-open-file (input "/event-report/events.txt")
+  (event-report:summarize input))
+;; (("api" 3 1 1 300 249) ("ledger" 2 1 1 510 510) ("worker" 1 0 0 12 12))
+;; (3)
+```
+
+The columns are service, request count, server errors, slow responses,
+mean and median. Editing the threshold in [rules.lisp](examples/event-report/rules.lisp)
+from 400 to 200 changes the slow response count for `api` to two.
+The [application check](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/26-application.mjs) exercises that edit
+and compares the packet to a forced SBCL rebuild.
+
+### Reattaching ASDF services to an image
+
+The image preserves Lisp definitions, registry configuration and
+installed input keys. The receiving process supplies the filesystem
+and reinstalls the named host operations inside the restore callback.
+
+```ts
+import { restore } from '@go-go-golems/ctk-common-lisp';
+import type { Systems } from '@go-go-golems/ctk-common-lisp/systems';
+
+let app!: Systems;
+const resumed = restore(bytes, fresh => {
+  app = systems(fresh.readEval(), files)
+    .sources('/sample').artifacts('/cache/', buildRevision).resume();
+});
+try {
+  app.load('sample');
+} finally {
+  resumed.close();
+}
+```
+
+Use the same source and artifact roots that produced the image.
+`resume()` installs capabilities without reading the ASDF tree or
+evaluating Lisp. The first subsequent action checks the saved registry
+identity. The [restoration check](../../ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/24-resume.mjs) removes
+the bootstrap tree, preserves a live counter and recompiles an edited
+macro and its consumer after restoration.
+
+## Saving a running Lisp session
+
+Use a compiled file when loading definitions should execute their top-level
+forms. A session image instead preserves their current values, including
+mutable closure cells, old functions, package identities and class revisions.
+
+```ts
+import { Session, restore } from '@go-go-golems/ctk-common-lisp';
+
+const session = new Session();
+session.evaluate('(defvar *n* 40) (defun next () (incf *n*)) (next) (next)');
+const exportPlan = session.image().entry('COMMON-LISP-USER', 'NEXT')
+  .doc(({ params }) => ({ summary: 'Save the counter for ' + params.entry?.name }));
+const plan = exportPlan.describe();  // configuration only, no heap traversal
+const bytes = exportPlan.save();
+session.close();
+
+const fresh = restore(bytes);
+try {
+  const [x] = fresh.start();   // explicit call of NEXT in the restored world
+  console.log(fresh.world.heap.integerValue(x));  // 43n
+} finally {
+  fresh.close();
+}
+```
+
+The entry is optional. Each save visits the world at the time of that
+call. A restored session supports `evaluate`, `compile`, `load` and further
+images. The entry is a package and function name, so later rebinding applies.
+Use exact package and symbol spellings. Each session has independent storage.
+For a different entry use `session.call(fn, ...args)`. The function designator
+and arguments are live words of this session. A symbol observes its current
+function binding. A closure keeps the particular function that was captured.
+Both calls return the full packet of multiple values without compiling an
+extra wrapper. Retain values that must outlive the next submission.
+
+The host chooses IO, registered functions and an execution backend for the
+new session. For example, `restore(bytes, s => s.files(files).use(native(nativeWindow)))`
+rebuilds the saved Core programs as native regions. Omit `use` for the VM.
+The callback runs once while the fresh kernel is idle, before reconnecting
+saved names. Install platform operations there with matching package, symbol, setter
+status and argument range. A fixed arity of `2` and `[2, 2]` agree. A fourth
+argument to `platform.install` can specify a stable ABI identifier. Generated
+C bindings supply their full signature automatically, so restoring an image
+with a different scalar type fails even when the arity is unchanged. Evaluation
+and nested saves during setup are unavailable. The optional third argument
+sets the same `ArtifactLimits` as a compiled file.
+
+Only accept images from a trusted producer using the matching runtime and
+library. Images contain executable programs. The version and checksum catch
+format changes and accidental damage. Authenticate the bytes separately.
+Close file streams, readers, foreign resources and DRIBBLE first. An opaque
+reader callback or retained host continuation with no image representation
+prevents a save. Temporary host roots, dispatch caches, descriptors for
+native code, host pointers and host callbacks never become saved capabilities.
+String and composed streams retain their logical positions. Standard IO
+attaches to the new host.
 
 ## Selecting a second backend
 

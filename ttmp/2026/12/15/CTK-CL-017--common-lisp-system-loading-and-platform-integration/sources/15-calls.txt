@@ -1,0 +1,26 @@
+.gate.d/62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+plan test on tree b7b2da400b7d against 54feebc: the checks of the workspaces it changed, at their quick variant: the package tests in both modes, apps/js's package ladder, and for a compiler change spec native and the bench checksums
+  changed: apps/common-lisp; documents of apps/common-lisp
+  request 1: test worktree: 3 demands, 3 items, about 2 core-minutes; expected about 1 min on idle hosts (configured times)
+    why: the type-check of every workspace the change reaches
+    required    typecheck/apps/common-lisp              x64        1 item       12 s on 1  b749288dfd30a8dc?
+    why: Lisp file operations (g.join in 62-files.local.ts)
+    required    cl/file-calls                           x64        1 item    1.0 min on 1  18aa6ef2d298275e?
+    required    cl/file-calls                           arm64      1 item    1.0 min on 1  c36f591a0bfed9aa?
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-files.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-files.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-files for ctk-cl-017-files on tree 7682b141281e1d2b (HEAD 3efc474 + changes): 2 demands, 2 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/file-calls                       x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/file-calls)
+submitted r1: test ctk-cl/017-files: 2 items, expected about 1 min (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/017-files (r1) on tree 7682b141281e1d2b after 0:12: 2 items, 2 run, 0 shared, 0 already proven
+  narrowed to --suites cl/file-calls,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 94a286c12d9d; this checkout is tree 4fa45e6c85c29434)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/file-calls @x64                   laptop    checks-off 5, checks-on 5
+removed .gate.d/62-files.local.ts

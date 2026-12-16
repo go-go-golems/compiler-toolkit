@@ -1,0 +1,8 @@
+#gate node_modules ready
+#gate cl/system-worker: python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/45-probe.py
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/7f9726-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:23:23.303Z
+#gate enforced: 512 of the tree's 8915 files (its declared inputs), traced
+SAVING 42 MORE
+RESTORED 43 MORE
+core bytes 39622672
+wait4 per-process maximum RSS supported

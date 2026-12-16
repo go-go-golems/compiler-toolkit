@@ -1,0 +1,6 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/image-system: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/44-live-system.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/fb3f5f-j5/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:20:11.220Z
+#gate enforced: 518 of the tree's 8896 files (its declared inputs), traced
+SAMPLE in live ASDF {"bytes":4500322,"objects":16149,"symbols":{"packages":46,"symbols":7172,"withoutHome":3145},"machine":1043,"heap":{"objects":8853,"usedWords":71070,"capacityWords":262144,"maxWords":9007199254740991,"allocations":1372597,"collections":55,"reclaimedWords":5018919,"movedWords":1137611}}

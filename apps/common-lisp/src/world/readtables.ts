@@ -1,3 +1,4 @@
+import { value, vector, type Read, type Ref } from './wire.ts';
 import { typeFault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { Machine } from './machine.ts';
@@ -22,9 +23,28 @@ export class Readtables {
     const known = this.handles.get(table);
     if (known !== undefined) return known;
     const w = this.world, word = w.heap.allocate('record', [w.cl('READTABLE')]);
+    return this.register(word, table);
+  }
+
+  save(ref: Ref, include: (word: Word) => boolean) {
+    return [...this.tables].filter(([word]) => include(word)).map(([word, table]) => [ref(word), table.save(ref)]);
+  }
+
+  restore(data: unknown, read: Read) {
+    this.tables.clear();
+    this.handles.clear();
+    for (const item of vector(data)) {
+      const [id, saved] = vector(item, 2);
+      const table = new Readtable();
+      table.restore(saved, read);
+      this.register(value.read(id, read), table);
+    }
+  }
+
+  private register(word: Word, table: Readtable) {
     this.tables.set(word, table);
     this.handles.set(table, word);
-    w.heap.attach(word, () => table.references(), () => {
+    this.world.heap.attach(word, () => table.references(), () => {
       this.tables.delete(word);
       this.handles.delete(table);
     });

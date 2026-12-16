@@ -1,0 +1,4 @@
+    | RESULT	MAKE-SEQUENCE.24	sequences	new	-	disagreement	-	["#(17,17,17,17,17)"]	["#(17 17 17 17 17)"]
+    | RESULT	MAKE-SEQUENCE.25	sequences	new	-	match	-	["#(A,A,A,A,A)"]	["#(A,A,A,A,A)"]
+    | +   'MAKE-SEQUENCE.24'
+    |   actual: [ 'MAKE-SEQUENCE.24' ],

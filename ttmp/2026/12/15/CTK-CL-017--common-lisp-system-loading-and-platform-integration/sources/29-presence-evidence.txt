@@ -1,0 +1,22 @@
+FAIL  test ctk-cl/017-asdf (r1) on tree dc378608e8bec1c9 after 3:46: 3 items, 3 run, 0 shared, 0 already proven
+
+Before, c4ed3b-j2
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    actual: 'no record',
+    expected: 'undeclared reads /cache/build-flag',
+
+Before, c4ed3b-j3
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  actual: [ '9', '0' ],
+  expected: [ '9', '1' ],
+
+Inline method check, c4ed3b-j4
+Inline outcomes [ 'done', 'failed', 'done' ]
+Inline outcomes [ 'done', 'failed', 'done' ]
+
+After, c01f84-j3, first TK_CHECKS mode
+presence [
+  'undeclared reads /cache/build-flag',
+  'undeclared reads /cache/build-flag'
+]
+untracked [ 'undeclared reads /edges/data', 'undeclared reads /edges/data' ]

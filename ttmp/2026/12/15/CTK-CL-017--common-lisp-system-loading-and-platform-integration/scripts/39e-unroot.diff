@@ -1,0 +1,9 @@
+--- a/apps/common-lisp/src/world/machine.ts
++++ b/apps/common-lisp/src/world/machine.ts
+@@ -349,5 +349,3 @@
+   private report(reports: OnReturn[], values: Packet) {
+-    const release = this.world.heap.roots(() => values);
+-    try { for (let i = reports.length - 1; i >= 0; i--) reports[i](values); }
+-    finally { release(); }
++    for (let i = reports.length - 1; i >= 0; i--) reports[i](values);
+   }

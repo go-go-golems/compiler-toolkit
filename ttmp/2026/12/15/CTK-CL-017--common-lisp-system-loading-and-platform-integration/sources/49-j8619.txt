@@ -1,0 +1,68 @@
+r8598 cl/ansi-sequences @x64 (job j8619 on uu): 1 item did not pass
+  cl/ansi-sequences: fail: cl/ansi-sequences on uu: exited 1; log /home/manuel/ctk-uu/gated/jobs/0cfb9f-j8619/log / cl/ansi-sequences/ok on uu: 0 passed, expected at least 1; 1 failed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j8619/log, its last 65 lines:
+    | RESULT	DELETE-DUPLICATES.ALLOW-OTHER-KEYS.8	sequences	new	-	match	-	["(1,(2,(3,(4,(7,(8,(5,NIL)))))))"]	["(1,(2,(3,(4,(7,(8,(5,NIL)))))))"]
+    | RESULT	DELETE-DUPLICATES.KEYWORDS.1	sequences	new	-	match	-	["(1,(2,(3,(4,(7,(8,(5,NIL)))))))"]	["(1,(2,(3,(4,(7,(8,(5,NIL)))))))"]
+    | RESULT	DELETE-DUPLICATES.ORDER.1	sequences	new	-	match	-	["(3,(1,(2,(4,NIL))))","6","1","2","3","4","5","6"]	["(3,(1,(2,(4,NIL))))","6","1","2","3","4","5","6"]
+    | RESULT	DELETE-DUPLICATES.ORDER.2	sequences	new	-	match	-	["(3,(1,(2,(4,NIL))))","6","1","2","3","4","5","6"]	["(3,(1,(2,(4,NIL))))","6","1","2","3","4","5","6"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.1	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.2	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.3	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.4	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.5	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.6	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.7	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.8	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.ERROR.9	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.1	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.2	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.3	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.4	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.5	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.6	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.7	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.8	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	DELETE-DUPLICATES.ERROR.9	sequences	new	printable-p-specialized,signals-error	match	-	["T"]	["T"]
+    | RESULT	REMOVE-DUPLICATES.STRING.1	sequences	new	make-special-string,do-special-strings	match	-	["NIL"]	["NIL"]
+    | RESULT	REMOVE-DUPLICATES.STRING.2	sequences	new	make-special-string,do-special-strings	match	-	["NIL"]	["NIL"]
+    | RESULT	DELETE-DUPLICATES.STRING.1	sequences	new	make-special-string,do-special-strings	match	-	["NIL"]	["NIL"]
+    | RESULT	DELETE-DUPLICATES.STRING.2	sequences	new	make-special-string,do-special-strings	match	-	["NIL"]	["NIL"]
+    | RESULT	REMOVE-DUPLICATES.2	sequences	new	notnot	match	-	["((A,NIL),NIL)","NIL","T"]	["((A,NIL),NIL)","NIL","T"]
+    | RESULT	REMOVE-DUPLICATES.2A	sequences	new	notnot	match	-	["(X,((A,NIL),NIL))","NIL","T"]	["(X,((A,NIL),NIL))","NIL","T"]
+    | RESULT	REMOVE-DUPLICATES.3	sequences	new	notnot	match	-	["((A,NIL),NIL)","T","NIL"]	["((A,NIL),NIL)","T","NIL"]
+    | RESULT	REMOVE-DUPLICATES.3A	sequences	new	notnot	match	-	["((A,NIL),(U,(V,NIL)))","T","NIL"]	["((A,NIL),(U,(V,NIL)))","T","NIL"]
+    | RESULT	REMOVE-DUPLICATES.4	sequences	new	notnot	match	-	["((A,NIL),NIL)","NIL","T"]	["((A,NIL),NIL)","NIL","T"]
+    | RESULT	REMOVE-DUPLICATES.5	sequences	new	notnot	match	-	["((A,NIL),NIL)","T","NIL"]	["((A,NIL),NIL)","T","NIL"]
+    | RESULT	DELETE-DUPLICATES.2	sequences	new	notnot	match	-	["((A,NIL),NIL)","NIL","T"]	["((A,NIL),NIL)","NIL","T"]
+    | RESULT	DELETE-DUPLICATES.2A	sequences	new	notnot	match	-	["(X,((A,NIL),NIL))","NIL","T"]	["(X,((A,NIL),NIL))","NIL","T"]
+    | RESULT	DELETE-DUPLICATES.3	sequences	new	notnot	match	-	["((A,NIL),NIL)","T","NIL"]	["((A,NIL),NIL)","T","NIL"]
+    | RESULT	DELETE-DUPLICATES.3A	sequences	new	notnot	match	-	["((A,NIL),(U,(V,NIL)))","T","NIL"]	["((A,NIL),(U,(V,NIL)))","T","NIL"]
+    | RESULT	DELETE-DUPLICATES.4	sequences	new	notnot	match	-	["((A,NIL),NIL)","NIL","T"]	["((A,NIL),NIL)","NIL","T"]
+    | RESULT	DELETE-DUPLICATES.5	sequences	new	notnot	match	-	["((A,NIL),NIL)","T","NIL"]	["((A,NIL),NIL)","T","NIL"]
+    | SUMMARY {"reviewed":3682,"matched":3681,"groups":{"arrays":{"match":1031},"sequences":{"match":2650,"disagreement":1}},"deferred":[],"previous":2175,"distinct":5758,"additions":3583}
+    | CONTROLS 6 array wire tokens, 1 VM-only NIL-vector copy, 26 push type and datum checks
+    | node:internal/modules/run_main:107
+    |     triggerUncaughtException(
+    |     ^
+    |
+    | AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    | + actual - expected
+    |
+    | + [
+    | +   'MAKE-SEQUENCE.24'
+    | + ]
+    | - []
+    |
+    |     at file:///home/manuel/ctk-uu/gated/jobs/0cfb9f-j8619/enforce/ttmp/2026/12/15/CTK-CL-014A--common-lisp-arrays-and-sequences/scripts/30-ansi-sequences.mjs:195:8
+    |     at ModuleJob.run (node:internal/modules/esm/module_job:439:25)
+    |     at async node:internal/modules/esm/loader:643:26
+    |     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+    |   generatedMessage: true,
+    |   code: 'ERR_ASSERTION',
+    |   actual: [ 'MAKE-SEQUENCE.24' ],
+    |   expected: [],
+    |   operator: 'deepStrictEqual',
+    |   diff: 'simple'
+    | }
+    |
+    | Node.js v24.18.0

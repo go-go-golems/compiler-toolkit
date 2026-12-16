@@ -1,4 +1,6 @@
 import { checkSlot, definition, definitionEdges, fieldEdges, fields, type Definition, type Effective, type Fields, type Slot } from './class-forms.ts';
+import { classFields } from './class-wire.ts';
+import { entries, list, optional, row, value, type Read, type Ref } from './wire.ts';
 import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
@@ -7,6 +9,19 @@ export type Layout = Fields & { owner: Word; order: readonly Word[] };
 type Descriptor = {
   direct: Definition; layout?: Layout; methods: Word[]; pending?: Slot[];
 };
+
+type SavedDescriptor = { direct: Definition; owner?: Word; methods: Word[]; pending?: Word[] };
+
+function state() {
+  const { definition, layout } = classFields();
+  // Read and write in the same order because class cells can be shared.
+  return row({
+    unbound: value, versions: list(layout),
+    classes: entries(value, row<SavedDescriptor>({
+      direct: definition, owner: optional(value), methods: list(value), pending: optional(list(value)),
+    })),
+  });
+}
 
 function* directEdges(d: Descriptor) {
   if (d.layout) yield d.layout.owner;
@@ -26,17 +41,86 @@ export class Layouts {
   private readonly world: World;
   private readonly classes = new Map<Word, Descriptor>();
   private readonly versions = new Map<Word, Layout>();
-  private readonly unbound: Word;
+  private unbound: Word;
   private readonly release: () => void;
 
   constructor(w: World) {
     this.world = w;
     this.unbound = w.uninterned('UNBOUND-SLOT');
-    this.release = w.heap.roots(() => [this.unbound]);
+    this.release = w.heap.worldRoots(() => [this.unbound]);
     this.register(w.types.requireClass(w.cl('STANDARD-OBJECT')));
+    // The built-in STREAM parent contributes no slots. Its CLOS subclasses
+    // carry their own protocol state as standard instances.
+    this.register(w.types.requireClass(w.cl('STREAM')));
   }
 
   close() { this.release(); }
+
+  save(ref: Ref, include: (word: Word) => boolean, live: (word: Word) => boolean) {
+    const classes = new Map<Word, SavedDescriptor>();
+    for (const [cls, d] of this.classes) {
+      if (!include(cls)) continue;
+      classes.set(cls, {
+        direct: d.direct, owner: d.layout?.owner, methods: d.methods.filter(live),
+        pending: d.pending?.map(slot => slot.name),
+      });
+    }
+    return state().write({ unbound: this.unbound, versions: [...this.versions.values()].filter(l => include(l.owner)), classes }, ref);
+  }
+
+  restore(data: unknown, read: Read) {
+    const saved = state().read(data, read), h = this.world.heap;
+    this.unbound = saved.unbound;
+    this.classes.clear();
+    this.versions.clear();
+    for (const layout of saved.versions) {
+      if (h.kind(layout.owner) !== 'cell' || !layout.order.length) throw Error('invalid class layout in image');
+      let n = 0;
+      for (const [name, slot] of layout.slots) {
+        if (slot.name !== name || slot.index !== (slot.shared ? -1 : n++)) throw Error('invalid slot in image');
+      }
+      if (n !== layout.size) throw Error('invalid slot count in image');
+      this.track(layout);
+    }
+    // Validate all historic chains once, including chains whose owner is
+    // reachable only through a stale instance.
+    const seen = new Set<Word>();
+    for (const version of this.versions.values()) {
+      let owner = version.owner;
+      const path = new Set<Word>();
+      while (owner !== this.world.nil && !seen.has(owner)) {
+        if (path.has(owner) || this.versions.get(owner)?.order[0] !== version.order[0])
+          throw Error('invalid class revision chain in image');
+        path.add(owner);
+        owner = h.get(owner, 0);
+      }
+      if (owner !== this.world.nil && this.versions.get(owner)?.order[0] !== version.order[0])
+        throw Error('invalid class successor in image');
+      for (const item of path) seen.add(item);
+    }
+    for (const [cls, item] of saved.classes) {
+      if (!this.world.types.isClass(cls)) throw Error('invalid class owner in image');
+      const d = this.register(cls);
+      d.direct = item.direct;
+      d.methods = item.methods;
+      if (item.owner !== undefined) {
+        d.layout = this.versions.get(item.owner);
+        if (d.layout?.order[0] !== cls || h.get(item.owner, 0) !== this.world.nil)
+          throw Error('invalid current class layout in image');
+      }
+      d.pending = item.pending?.map(name => {
+        const slot = d.direct.slots.get(name);
+        if (!slot?.shared) throw Error('invalid pending class slot in image');
+        return slot;
+      });
+    }
+  }
+
+  private track(layout: Layout) {
+    const { owner } = layout;
+    this.versions.set(owner, layout);
+    this.world.heap.attach(owner, () => layoutEdges(layout), () => { this.versions.delete(owner); });
+  }
 
   private register(cls: Word) {
     const old = this.classes.get(cls);
@@ -69,8 +153,7 @@ export class Layouts {
     const lineage = order.slice(0, -1).map(base => this.descriptor(base).direct);
     const owner = heap.allocate('cell', [nil]);
     const layout: Layout = { owner, order, ...fields(lineage) };
-    this.versions.set(owner, layout);
-    heap.attach(owner, () => layoutEdges(layout), () => { this.versions.delete(owner); });
+    this.track(layout);
     if (d.layout) heap.set(d.layout.owner, 0, owner);
     d.layout = layout;
     return layout;

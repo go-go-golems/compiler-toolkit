@@ -88,7 +88,7 @@ export function observe(session, result) {
       case 'ratio': return encode(h.get(word, 0)) + '/' + encode(h.get(word, 1))
       case 'float': return binaryFloat(h.floatValue(word), h.floatFormat(word))
       case 'complex': return '#C(' + encode(h.get(word, 0)) + ',' + encode(h.get(word, 1)) + ')'
-      case 'array': case 'vector': case 'bit-vector': case 'pair': {
+      case 'array': case 'vector': case 'bit-vector': case 'octet-vector': case 'pair': {
         if (active.has(word)) throw Error('unexpected circular value')
         active.add(word)
         const a = arrayInfo(h, word)

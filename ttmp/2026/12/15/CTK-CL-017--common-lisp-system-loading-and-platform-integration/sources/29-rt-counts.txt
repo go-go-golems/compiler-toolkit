@@ -1,0 +1,18 @@
+r8285 cl/asdf-native-alexandria @arm64 pass 1 calls 250 distinct 250
+r8285 cl/asdf-native-alexandria @arm64 pass 2 calls 250 distinct 250
+r8285 cl/asdf-native-alexandria @arm64 pass 3 calls 250 distinct 250
+r8285 cl/asdf-native-alexandria @arm64 pass 4 calls 250 distinct 250
+r8285 cl/asdf-native-alexandria @x64 pass 1 calls 250 distinct 250
+r8285 cl/asdf-native-alexandria @x64 pass 2 calls 250 distinct 250
+r8285 cl/asdf-native-alexandria @x64 pass 3 calls 250 distinct 250
+r8285 cl/asdf-native-alexandria @x64 pass 4 calls 250 distinct 250
+r8261 cl/asdf-alexandria @arm64 pass 1 calls 250 distinct 250
+r8261 cl/asdf-alexandria @arm64 pass 2 calls 250 distinct 250
+r8261 cl/asdf-alexandria @arm64 pass 3 calls 250 distinct 250
+r8261 cl/asdf-alexandria @arm64 pass 4 calls 250 distinct 250
+r8261 cl/asdf-alexandria @x64 pass 1 calls 250 distinct 250
+r8261 cl/asdf-alexandria @x64 pass 2 calls 250 distinct 250
+r8261 cl/asdf-alexandria @x64 pass 3 calls 250 distinct 250
+r8261 cl/asdf-alexandria @x64 pass 4 calls 250 distinct 250
+4 jobs, 16 successful RT summaries from 16 starts
+4000 calls, 250 unique names, 250 shared across all passes

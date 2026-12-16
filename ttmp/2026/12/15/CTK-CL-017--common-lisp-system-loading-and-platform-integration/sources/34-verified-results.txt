@@ -1,0 +1,36 @@
+#gate node_modules ready
+#gate cl/platform: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/dc8a4c-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:00:06.075Z
+#gate enforced: 490 of the tree's 8794 files (its declared inputs), traced
+✔ host facts are explicit per session and passive inspection cannot resolve a module (1052.867679ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (494.935643ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (71.972125ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (741.149024ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (749.479355ms)
+✔ APROPOS searches accessible identities and writes binding information to dynamic standard output (941.4173ms)
+✔ ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations (1296.032719ms)
+✔ INSPECT navigates and updates a live object through the query stream and regular SETF functions (1179.582215ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7131.540061
+✔ host facts are explicit per session and passive inspection cannot resolve a module (981.087542ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (690.847155ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (118.926337ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (1063.148422ms)
+✔ DRIBBLE follows terminal activity, skips lookahead and replay, and commits on close (762.592012ms)
+✔ APROPOS searches accessible identities and writes binding information to dynamic standard output (752.949361ms)
+✔ ROOM and DISASSEMBLE read actual runtime counts and verified code with source locations (1150.26933ms)
+✔ INSPECT navigates and updates a live object through the query stream and regular SETF functions (949.550058ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7226.618685

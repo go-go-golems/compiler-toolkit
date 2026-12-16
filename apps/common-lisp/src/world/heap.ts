@@ -13,7 +13,7 @@ export type HeapStats = {
 // unsigned 32-bit byte domain at eight bytes per word (text.ts).
 export const storageLengthLimit = 0x1ffffffe;
 type Mutable = 'pair' | 'array' | 'vector' | 'record' | 'closure' | 'cell' | 'weak';
-type Kind = Mutable | 'string' | 'bit-vector' | 'integer' | 'ratio' | 'complex' | 'float';
+type Kind = Mutable | 'string' | 'bit-vector' | 'octet-vector' | 'integer' | 'ratio' | 'complex' | 'float';
 export type WordKind = Kind | 'fixnum' | 'symbol' | 'character';
 type Metadata = { edges: () => Iterable<Word>; retire?: () => void };
 type Entry = { offset: number; kind: Kind; length: number };
@@ -23,11 +23,13 @@ type Layout = { length?: number; firstStrong?: number; raw?: true; immutable?: t
 const layouts: Record<Kind, Layout> = {
   pair: { length: 2, firstStrong: 0 }, cell: { length: 1, firstStrong: 0 },
   array: { firstStrong: 0 }, vector: { firstStrong: 0 }, record: { firstStrong: 0 }, closure: { firstStrong: 1 },
-  weak: { length: 1 }, string: {}, 'bit-vector': {},
+  weak: { length: 1 }, string: {}, 'bit-vector': {}, 'octet-vector': {},
   integer: { raw: true, immutable: true }, float: { raw: true, immutable: true, length: 2 },
   ratio: { length: 2, firstStrong: 0, immutable: true }, complex: { length: 2, firstStrong: 0, immutable: true },
 };
 const tag = (kind: Kind) => kind === 'pair' ? 3n : kind === 'string' ? 7n : 15n;
+// Unsigned eight-bit integers are tagged as even words in [0, 255 << 1].
+export const isOctet = (w: Word) => (w & 1n) === 0n && w >= 0n && w <= (255n << 1n);
 const isHandle = (w: Word) => (w & 3n) === 3n && (w & 15n) !== 11n;
 const scalar = (c: number) => c >= 0 && c <= 0x10ffff && (c < 0xd800 || c > 0xdfff);
 let serial = 0n; // shared by heaps, so one world's object can't alias another world's
@@ -36,6 +38,7 @@ export class Heap extends Documented<HeapStats> {
   private arena: BigInt64Array;
   private readonly table = new Map<Word, Entry>();
   private readonly metadata = new Map<Word, Metadata>();
+  private readonly persistent = new Set<() => Iterable<Word>>();
   private readonly sources = new Set<() => Iterable<Word>>();
   private readonly maxWords: number;
   private readonly stress: boolean;
@@ -81,6 +84,22 @@ export class Heap extends Documented<HeapStats> {
     return () => { this.sources.delete(read); };
   }
 
+  /** @internal Persistent owners contribute roots to a saved Lisp world.
+   * Temporary readers, embedding references and suspended frames do not. */
+  worldRoots(source: () => Iterable<Word>): () => void {
+    const read = () => source();
+    this.persistent.add(read);
+    const release = this.roots(read);
+    return () => { release(); this.persistent.delete(read); };
+  }
+
+  /** @internal Use the collector's strong edge traversal without moving or
+   * freeing any object a caller still retains in the source heap. */
+  imageLiveness() {
+    const live = this.mark(this.persistent, []);
+    return (w: Word) => live.has(w) || (!isHandle(w) && !this.metadata.has(w));
+  }
+
   /** The result must be published before the next allocation. The callback is synchronous. */
   scope<T>(body: (keep: (value: Word) => Word) => T): T {
     const values: Word[] = [];
@@ -90,6 +109,37 @@ export class Heap extends Documented<HeapStats> {
     } finally {
       release();
     }
+  }
+
+  /** @internal Host metadata needs an explicit image owner. */
+  owners() { return this.metadata.keys(); }
+
+  /** @internal Numeric payloads contain raw bits, not tagged references. */
+  limbs(w: Word) {
+    const { offset, length } = this.entry(w, 'integer');
+    return Array.from(this.arena.subarray(offset + 1, offset + 1 + length), String);
+  }
+  /** @internal Preserve all limb boundaries without parsing a giant decimal integer. */
+  fromLimbs(limbs: Word[]) {
+    const top = limbs[limbs.length - 1];
+    if (top === undefined || (limbs.length === 1 && BigInt.asIntN(63, top) === top) ||
+        (limbs.length > 1 && top === limbs[limbs.length - 2] >> 63n))
+      throw Error('invalid integer limbs in image');
+    return this.make('integer', limbs);
+  }
+
+  /** @internal Both components already have their final identities. */
+  fromParts(kind: 'ratio' | 'complex', a: Word, b: Word) {
+    if (kind === 'ratio') {
+      const n = this.integerValue(a), d = this.integerValue(b);
+      const [p, q] = normalize(n, d);
+      if (q <= 1n || n !== p || d !== q) throw Error('invalid ratio in image');
+    } else {
+      const real = (w: Word) => ['integer', 'fixnum', 'ratio', 'float'].includes(this.kind(w));
+      const format = (w: Word) => this.kind(w) === 'float' ? this.floatFormat(w) : undefined;
+      if (!real(a) || !real(b) || b === 0n || format(a) !== format(b)) throw Error('invalid complex in image');
+    }
+    return this.make(kind, [a, b]);
   }
 
   /** Membership only. Unreachable objects remain allocated until the next collection. */
@@ -127,7 +177,7 @@ export class Heap extends Documented<HeapStats> {
 
   /** Fill after the budget check, without a host-sized temporary. A general
    * vector traces its initial value through allocation and every slot after. */
-  filled(kind: 'vector' | 'string' | 'bit-vector', length: number, initial: Word): Word {
+  filled(kind: 'vector' | 'string' | 'bit-vector' | 'octet-vector', length: number, initial: Word): Word {
     if (!Number.isInteger(length) || length < 0 || length >= storageLengthLimit)
       throw Error('invalid ' + kind + ' length');
     this.checkField(kind, 0, initial);
@@ -139,7 +189,7 @@ export class Heap extends Documented<HeapStats> {
   copyStorage(from: Word, src: number, to: Word, dst: number, count: number): void {
     const source = this.entry(from), target = this.entry(to);
     if (source.kind !== target.kind ||
-        (source.kind !== 'vector' && source.kind !== 'string' && source.kind !== 'bit-vector'))
+        (source.kind !== 'vector' && source.kind !== 'string' && source.kind !== 'bit-vector' && source.kind !== 'octet-vector'))
       throw Error('expected matching array storage');
     if (!Number.isInteger(src) || !Number.isInteger(dst) || !Number.isInteger(count)
         || src < 0 || dst < 0 || count < 0 || src + count > source.length || dst + count > target.length)
@@ -153,6 +203,17 @@ export class Heap extends Documented<HeapStats> {
     let s = '';
     for (let i = 0; i < entry.length; i++) s += this.characterValue(this.arena[entry.offset + 1 + i]);
     return s;
+  }
+  /** @internal Untag octets for a file or image, without exposing storage. */
+  octets(word: Word): number[] {
+    const { length, offset } = this.entry(word, 'octet-vector');
+    return Array.from({ length }, (_, i) => Number(this.arena[offset + 1 + i] >> 1n));
+  }
+  /** @internal Restored values pass through the normal typed write path. */
+  fromOctets(values: readonly number[]): Word {
+    const word = this.filled('octet-vector', values.length, 0n);
+    for (let i = 0; i < values.length; i++) this.set(word, i, BigInt(values[i]) << 1n);
+    return word;
   }
   bits(text: string): Word {
     if (/[^01]/.test(text)) throw Error('expected a bit string');
@@ -236,6 +297,7 @@ export class Heap extends Documented<HeapStats> {
     const type = this.kind(w);
     if (kind === 'closure' && index === 0 && type !== 'fixnum') throw Error('expected a fixnum code identifier');
     if (kind === 'string' && type !== 'character') throw Error('expected a character');
+    if (kind === 'octet-vector' && !isOctet(w)) throw Error('expected an octet');
     if (kind === 'bit-vector' && w !== 0n && w !== 2n) throw Error('expected a bit');
   }
 
@@ -303,13 +365,12 @@ export class Heap extends Documented<HeapStats> {
     return this.describe();
   }
 
-  private compact(argumentsInFlight: readonly Word[]) {
-    if (this.checking) this.verifyArena();
+  private mark(sources: Iterable<() => Iterable<Word>>, argumentsInFlight: readonly Word[]) {
     const live = new Set<Word>();
     const mark = (w: Word) => {
       if (isHandle(w) || this.metadata.has(w)) live.add(w);
     };
-    for (const source of this.sources) for (const w of source()) {
+    for (const source of sources) for (const w of source()) {
       if (this.checking) this.kind(w);
       mark(w);
     }
@@ -328,6 +389,12 @@ export class Heap extends Documented<HeapStats> {
       }
     }
 
+    return live;
+  }
+
+  private compact(argumentsInFlight: readonly Word[]) {
+    if (this.checking) this.verifyArena();
+    const live = this.mark(this.sources, argumentsInFlight);
     // Insertion order is allocation order. Sliding to a lower offset can't
     // overwrite any later object. Membership in live is now final.
     let write = 0;

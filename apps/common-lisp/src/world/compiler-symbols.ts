@@ -1,6 +1,7 @@
 import type { Conditions } from './conditions.ts';
 import { Environment } from './environment.ts';
-import { list } from './list.ts';
+import { list, unpack } from './list.ts';
+import { parseKeywords } from './keywords.ts';
 import { functionName, occurrence, Syntax } from './syntax.ts';
 import { isString } from './array-text.ts';
 import { eql } from './equality.ts';
@@ -62,6 +63,15 @@ export function installCompilerSymbols(macros: MacroRuntime) {
  * in contrast, must relocate its constants into a destination world. */
 export function installCompilation(macros: MacroRuntime, conditions: Conditions) {
   const { world: w, machine } = macros, { heap, nil, t } = w;
+  // CTK issues every diagnostic immediately. There are no deferred
+  // warnings to transfer to an outer unit. Evaluate :OVERRIDE exactly
+  // once, even with an empty body, and preserve all body values.
+  macros.macro('WITH-COMPILATION-UNIT', (s, [options, ...body]) => {
+    if (options === undefined) fault('expected a compilation unit option list');
+    const key = w.keyword('OVERRIDE');
+    const args = parseKeywords(w, unpack(w, options), 0, [key]);
+    return s.call('PROGN', args.get(key) ?? nil, s.call('PROGN', ...body));
+  });
   machine.define('COMPILE', [1, 2], ([name, definition]) => heap.scope(keep => {
     const id = functionName(w, name), sym = w.symbol(id);
     const binding = sym.macro.bound ? sym.macro : sym.function;

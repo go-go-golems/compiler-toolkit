@@ -1,5 +1,5 @@
 import { NominalTypes } from './nominal-types.ts';
-import { arrayInfo, isStringElement, stringElements, type Element } from './arrays.ts';
+import { arrayInfo, elementSpecifier, isStringElement, stringElements, type Element } from './arrays.ts';
 import { integer } from './bounds.ts';
 import { fault } from './faults.ts';
 import type { Machine } from './machine.ts';
@@ -77,6 +77,7 @@ export class Types extends NominalTypes {
         return w.cl(a.simple && a.element === 'T' ? 'SIMPLE-VECTOR' : 'VECTOR');
       }
       case 'vector': return w.cl('SIMPLE-VECTOR');
+      case 'octet-vector': return w.cl('VECTOR');
       case 'bit-vector': return w.cl('SIMPLE-BIT-VECTOR');
       case 'string': return w.cl('SIMPLE-STRING');
       case 'character': return w.cl(/^[\n -~]$/.test(h.characterValue(value)) ? 'STANDARD-CHAR' : 'CHARACTER');
@@ -104,8 +105,10 @@ export class Types extends NominalTypes {
     }
     const a = arrayInfo(h, value);
     if (!a) return this.of(value);
-    const dimensions = list(h, a.dimensions.map(d => h.integer(BigInt(d))));
-    return list(h, [w.cl(a.simple ? 'SIMPLE-ARRAY' : 'ARRAY'), w.cl(a.element), dimensions]);
+    return h.scope(keep => {
+      const dimensions = keep(list(h, a.dimensions.map(d => h.integer(BigInt(d)))));
+      return list(h, [w.cl(a.simple ? 'SIMPLE-ARRAY' : 'ARRAY'), keep(elementSpecifier(w, a.element)), dimensions]);
+    });
   }
 
   /** Complex rationals preserve exact part types. Float aliases denote the
@@ -262,8 +265,9 @@ export class Types extends NominalTypes {
     const w = this.world;
     return w.heap.scope(keep => {
       const actual = this.parse(spec, env, keep);
-      for (const kind of ['NIL', 'BIT', 'CHARACTER'] as const) {
-        const storage = this.parse(w.cl(kind), env, keep);
+      if (is(actual, w.t)) return 'T';
+      for (const kind of ['NIL', 'BIT', 'CHARACTER', 'OCTET'] as const) {
+        const storage = this.parse(elementSpecifier(w, kind), env, keep);
         if (subset(w, actual, storage, (x, t) => this.contains(x, t)) === 'yes') return kind;
       }
       return 'T';

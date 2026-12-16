@@ -1,0 +1,63 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/flexi: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-systems.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc flexi
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:18:06.343Z
+#gate enforced: 498 of the tree's 8879 files (its declared inputs), traced
+define-op /flexi-streams/flexi-streams.asd undefined done
+define-op /trivial-gray-streams/trivial-gray-streams.asd undefined done
+compile-op /trivial-gray-streams/package.lisp /cache/trivial-gray-streams/package.ctkfasl done
+load-op /cache/trivial-gray-streams/package.ctkfasl undefined done
+compile-op /trivial-gray-streams/streams.lisp /cache/trivial-gray-streams/streams.ctkfasl done
+load-op /cache/trivial-gray-streams/streams.ctkfasl undefined done
+compile-op /flexi-streams/packages.lisp /cache/flexi-streams/packages.ctkfasl done
+load-op /cache/flexi-streams/packages.ctkfasl undefined done
+compile-op /flexi-streams/mapping.lisp /cache/flexi-streams/mapping.ctkfasl done
+load-op /cache/flexi-streams/mapping.ctkfasl undefined done
+compile-op /flexi-streams/ascii.lisp /cache/flexi-streams/ascii.ctkfasl done
+load-op /cache/flexi-streams/ascii.ctkfasl undefined done
+compile-op /flexi-streams/koi8-r.lisp /cache/flexi-streams/koi8-r.ctkfasl done
+load-op /cache/flexi-streams/koi8-r.ctkfasl undefined done
+compile-op /flexi-streams/mac.lisp /cache/flexi-streams/mac.ctkfasl done
+load-op /cache/flexi-streams/mac.ctkfasl undefined done
+compile-op /flexi-streams/iso-8859.lisp /cache/flexi-streams/iso-8859.ctkfasl done
+load-op /cache/flexi-streams/iso-8859.ctkfasl undefined done
+compile-op /flexi-streams/enc-cn-tbl.lisp /cache/flexi-streams/enc-cn-tbl.ctkfasl done
+load-op /cache/flexi-streams/enc-cn-tbl.ctkfasl undefined done
+compile-op /flexi-streams/code-pages.lisp /cache/flexi-streams/code-pages.ctkfasl done
+load-op /cache/flexi-streams/code-pages.ctkfasl undefined done
+compile-op /flexi-streams/specials.lisp /cache/flexi-streams/specials.ctkfasl done
+load-op /cache/flexi-streams/specials.ctkfasl undefined done
+compile-op /flexi-streams/util.lisp /cache/flexi-streams/util.ctkfasl done
+load-op /cache/flexi-streams/util.ctkfasl undefined done
+compile-op /flexi-streams/conditions.lisp /cache/flexi-streams/conditions.ctkfasl done
+load-op /cache/flexi-streams/conditions.ctkfasl undefined done
+compile-op /flexi-streams/external-format.lisp /cache/flexi-streams/external-format.ctkfasl failed
+file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/machine.ts:698
+          this.unwind({ error: Error(op.span.file + ':' + op.span.start + ': ' + message, { cause }) });
+                               ^
+
+Error: asdf.lisp:294104: cannot save record literal
+    at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/machine.ts:698:32)
+    at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/machine.ts:621:17)
+    at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:267:35)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:284:24
+    at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+    at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:211:17)
+    at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:199:29)
+    at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:290:44
+    at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:170:14)
+    at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:289:17) {
+  [cause]: Error: cannot save record literal
+      at UnitBuilder.capture (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/unit.ts:207:25)
+      at UnitBuilder.add (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/unit.ts:160:36)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:272:30
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:211:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:199:29)
+      at Session.compileSource (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:305:10)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:95:46
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/heap.ts:89:14)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/aebdcb-j2/enforce/apps/common-lisp/src/world/session.ts:94:63
+}
+
+Node.js v24.18.0

@@ -1,0 +1,26 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 64-asdf.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/017-asdf for ctk-cl-017-asdf on tree 11dedeac1a7c6b46 (HEAD d685b50 + changes): 5 demands, 5 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/asdf-interface                   x64
+  required    cl/asdf-resume                      x64
+  required    cl/asdf-events                      x64
+  required    cl/asdf-events-reference            x64
+  --suites leaves out test/apps/common-lisp, test/packages/run: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 3 demands of other architectures left out (cl/asdf-interface, cl/asdf-resume, cl/asdf-events)
+submitted r1: test ctk-cl/017-asdf: 5 items, expected about 3 min (configured times: no run of these suites measured yet)
+[1:00] r1: 1 of 5 items have an outcome; 3 jobs running, 1 queued, 0 provisional item reports in running jobs; about 1 min more (configured times: no run of these suites measured yet)
+[2:00] r1: 1 of 5 items have an outcome; 3 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[3:00] r1: 1 of 5 items have an outcome; 3 jobs running, 1 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[4:00] r1: 3 of 5 items have an outcome; 2 jobs running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[5:00] r1: 4 of 5 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+[6:00] r1: 4 of 5 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet; some of its jobs have run past their estimates)
+PASS  test ctk-cl/017-asdf (r1) on tree 11dedeac1a7c6b46 after 6:27: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites cl/asdf-events,cl/asdf-interface,cl/asdf-resume,cl/asdf-events-reference,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 0a0982d4e9d2; this checkout is tree c2b091c0108e48f5)
+pass  typecheck/apps/common-lisp @x64      laptop    ok 1
+pass  cl/asdf-interface @x64               laptop    ok 1
+pass  cl/asdf-resume @x64                  laptop    ok 1
+pass  cl/asdf-events @x64                  laptop    ok 1
+pass  cl/asdf-events-reference @x64        laptop    ok 1

@@ -1,3 +1,4 @@
+import { entries, list, row, value, type Read, type Ref } from './wire.ts';
 import { compareReal, realValue } from './arithmetic.ts';
 import { isString, text } from './array-text.ts';
 import { integerValue } from './bounds.ts';
@@ -15,6 +16,7 @@ import type { Streams } from './streams.ts';
 import type { World } from './world.ts';
 
 type Entry = { type: Word, fn: Word, priority: Word };
+const tableState = entries(value, list(row<Entry>({ type: value, fn: value, priority: value })));
 type Print = (object: Word, stream: Word, skipDispatch?: boolean) => void;
 type Graph = (stream: Word, object: Word, body: (shared: Set<Word>) => void) => void;
 export type BlockItems = { items: Word[], tail: Word, before(index: number): void };
@@ -140,9 +142,21 @@ export class Pretty {
   private copy(source: Word) {
     const w = this.world, entries = source === w.nil ? [] : this.entries(source).slice();
     const key = w.heap.allocate('record', [w.package('CTK').intern('PPRINT-DISPATCH-TABLE')]);
-    this.tables.set(key, entries);
-    w.heap.attach(key, () => entries.flatMap(e => [e.type, e.fn, e.priority]), () => this.tables.delete(key));
+    this.track(key, entries);
     return key;
+  }
+
+  private track(key: Word, entries: Entry[]) {
+    this.tables.set(key, entries);
+    this.world.heap.attach(key, () => entries.flatMap(e => [e.type, e.fn, e.priority]), () => this.tables.delete(key));
+  }
+
+  save(ref: Ref, include: (word: Word) => boolean) {
+    return tableState.write(new Map([...this.tables].filter(([key]) => include(key))), ref);
+  }
+  restore(data: unknown, read: Read) {
+    this.tables.clear();
+    for (const [key, entries] of tableState.read(data, read)) this.track(key, entries);
   }
   select(value: Word, table = this.machine.value(this.world.cl('*PRINT-PPRINT-DISPATCH*'))) {
     const w = this.world;

@@ -1,0 +1,28 @@
+#gate node_modules ready
+#gate cl/platform: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/platform.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/338865-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T03:52:55.898Z
+#gate enforced: 489 of the tree's 8783 files (its declared inputs), traced
+✔ host facts are explicit per session and passive inspection cannot resolve a module (1235.388914ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (476.607344ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (74.272897ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (683.527604ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3140.167653
+✔ host facts are explicit per session and passive inspection cannot resolve a module (736.529197ms)
+✔ module names are case sensitive, dynamically bound, and checked before selecting paths (586.07685ms)
+✔ REQUIRE calls the same machine LOAD in path order, retaining pending paths through collection (111.343732ms)
+✔ the clock and scheduler share exact microsecond units without sampling on inspection (1107.277655ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2953.991786

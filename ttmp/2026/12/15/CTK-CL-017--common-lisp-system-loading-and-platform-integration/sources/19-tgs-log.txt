@@ -1,0 +1,42 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/tgs: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/12-gray-systems.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc tgs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/132967-j4/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:25:51.730Z
+#gate enforced: 499 of the tree's 8887 files (its declared inputs), traced
+define-op /trivial-gray-streams/trivial-gray-streams-test.asd undefined done
+define-op /trivial-gray-streams/trivial-gray-streams.asd undefined done
+compile-op /trivial-gray-streams/package.lisp /cache/trivial-gray-streams/package.ctkfasl done
+load-op /cache/trivial-gray-streams/package.ctkfasl undefined done
+compile-op /trivial-gray-streams/streams.lisp /cache/trivial-gray-streams/streams.ctkfasl done
+load-op /cache/trivial-gray-streams/streams.ctkfasl undefined done
+compile-op /trivial-gray-streams/test/package.lisp /cache/trivial-gray-streams/test/package.ctkfasl done
+load-op /cache/trivial-gray-streams/test/package.ctkfasl undefined done
+compile-op /trivial-gray-streams/test/test-framework.lisp /cache/trivial-gray-streams/test/test-framework.ctkfasl done
+load-op /cache/trivial-gray-streams/test/test-framework.ctkfasl undefined done
+compile-op /trivial-gray-streams/test/test.lisp /cache/trivial-gray-streams/test/test.ctkfasl done
+load-op /cache/trivial-gray-streams/test/test.ctkfasl undefined done
+ASDF tgs loaded
+Running test CTK.GRAY:STREAM-READ-CHAR... OK
+Running test CTK.GRAY:STREAM-UNREAD-CHAR... OK
+Running test CTK.GRAY:STREAM-READ-CHAR-NO-HANG... OK
+Running test CTK.GRAY:STREAM-PEEK-CHAR... OK
+Running test CTK.GRAY:STREAM-LISTEN... OK
+Running test CTK.GRAY:STREAM-READ-LINE... OK
+Running test CTK.GRAY:STREAM-CLEAR-INPUT... OK
+Running test CTK.GRAY:STREAM-WRITE-CHAR... OK
+Running test CTK.GRAY:STREAM-LINE-COLUMN... OK
+Running test CTK.GRAY:STREAM-START-LINE-P... OK
+Running test CTK.GRAY:STREAM-WRITE-STRING... OK
+Running test CTK.GRAY:STREAM-TERPRI... OK
+Running test CTK.GRAY:STREAM-FRESH-LINE... OK
+Running test CTK.GRAY:STREAM-FINISH-OUTPUT... OK
+Running test CTK.GRAY:STREAM-FORCE-OUTPUT... OK
+Running test CTK.GRAY:STREAM-CLEAR-OUTPUT... OK
+Running test CTK.GRAY:STREAM-ADVANCE-TO-COLUMN... OK
+Running test CTK.GRAY:STREAM-READ-BYTE... OK
+Running test CTK.GRAY:STREAM-WRITE-BYTE... OK
+Running test TRIVIAL-GRAY-STREAMS:STREAM-READ-SEQUENCE... OK
+Running test TRIVIAL-GRAY-STREAMS:STREAM-WRITE-SEQUENCE... OK
+Running test TRIVIAL-GRAY-STREAMS:STREAM-FILE-POSITION... OK
+Running test TRIVIAL-GRAY-STREAMS-TEST::SETF-STREAM-FILE-POSITION... OK
+TGS [ '22', 'NIL' ]

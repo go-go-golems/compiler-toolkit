@@ -1,0 +1,36 @@
+#gate node_modules ready
+#gate cl/portable-files: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T03:54:31.059Z
+#gate enforced: 475 of the tree's 8785 files (its declared inputs), traced
+✖ array verification walks displacement once and rejects corrupt layout fields (25.707774ms)
+✔ portable artifacts preserve UTF-8 and escaped delimiters, including in a larger byte window (8.733137ms)
+✔ artifact version, size and checksum precede decoding (0.348152ms)
+✔ Core reference relocation covers keywords, globals and lexical SET targets independently (37.332747ms)
+✔ Core rejects unknown records, invalid slots and a stale closure before lowering (15.977517ms)
+✔ COMPILE-FILE-PATHNAME merges components, accepts compiler options and needs no filesystem (796.608793ms)
+✔ COMPILE-FILE-PATHNAME accepts both open and closed file streams (453.3056ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2379.432668
+
+✖ failing tests:
+
+test at test/array-layout.test.ts:6:1
+✖ array verification walks displacement once and rejects corrupt layout fields (25.707774ms)
+  Error: unknown heap handle
+      at Heap.entry (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp/src/world/heap.ts:100:23)
+      at Heap.kind (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp/src/world/heap.ts:109:40)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp/src/world/arrays.ts:127:18
+      at verifyArrayLayouts (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp/src/world/arrays.ts:90:21)
+      at verifyArrays (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp/src/world/arrays.ts:125:3)
+      at check (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp/test/array-layout.test.ts:12:23)
+      at TestContext.<anonymous> (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/99f2c5-j3/enforce/apps/common-lisp/test/array-layout.test.ts:13:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1325:25)
+      at Test.start (node:internal/test_runner/test:1191:17)

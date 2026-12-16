@@ -122,3 +122,16 @@ test('declaration identifiers and type names exclude each other in either order'
     (program-error () :blocked))`), [':BLOCKED']);
   s.close();
 });
+
+test('WITH-COMPILATION-UNIT evaluates its option once and preserves the last result packet', () => {
+  const { s, run } = fixture();
+  try {
+    assert.deepEqual(run(`(let ((n 0))
+      (with-compilation-unit (:override (incf n))
+        (with-compilation-unit (:override (incf n)))
+        (values n (with-compilation-unit (:override t))
+                  (funcall (compile nil '(lambda () 3))))))`), ['2', 'NIL', '3']);
+    assert.deepEqual(run('(with-compilation-unit () (values))'), []);
+    assert.deepEqual(run('(catch :out (with-compilation-unit () (throw :out 7)))'), ['7']);
+  } finally { s.close(); }
+});

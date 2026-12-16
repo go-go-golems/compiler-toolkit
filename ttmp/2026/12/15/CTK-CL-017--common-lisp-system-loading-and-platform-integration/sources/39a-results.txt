@@ -1,0 +1,11 @@
+#gate node_modules ready
+#gate cl/environment-probe: bash -ec HOME=/ node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39a-services.mjs
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/b0db14-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:57:26.508Z
+#gate enforced: 521 of the tree's 9026 files (its declared inputs), traced
+CTK
+Macros (NIL NIL NIL) / ED NIL / virtual home NIL
+Compiled closure and accessor identities [ 'T', 'T' ]
+SBCL
+Macros (T T T) / ED T / virtual home #P"/"
+Editor grant delivered (REPORT-VALUE)
+Definition still EQ NIL / trace output present T

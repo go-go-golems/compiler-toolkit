@@ -1,0 +1,53 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/system-sbcl: python3 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/46-runs.py /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc sbcl
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:32:25.100Z
+#gate enforced: 529 of the tree's 8970 files (its declared inputs), traced
+{"commit":"local","label":"check","engine":"sbcl","role":"cold","rotation":0,"order":0,"version":"2.2.9.debian","phase":"ready","wall_us":0.0}
+{"commit":"local","label":"check","engine":"sbcl","role":"cold","rotation":0,"order":0,"version":"2.2.9.debian","phase":"bootstrap","asdf":"3.3.7.3","wall_us":0.0,"cpu_us":0}
+sbcl ; compiling file "/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/package.lisp" (written 15 DEC 2026 11:32:26 PM):
+sbcl
+sbcl ; wrote /home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/cache/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/package-tmpGHU3ALSV.fasl
+sbcl ; compilation finished in 0:00:00.001
+sbcl ; compiling file "/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/ops.lisp" (written 15 DEC 2026 11:32:26 PM):
+sbcl
+sbcl ; wrote /home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/cache/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/ops-tmpAAURSO1.fasl
+sbcl ; compilation finished in 0:00:00.009
+sbcl ; compiling file "/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/reader.lisp" (written 15 DEC 2026 11:32:26 PM):
+sbcl
+sbcl ; wrote /home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/cache/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/reader-tmp5GEXGEG5.fasl
+sbcl ; compilation finished in 0:00:00.002
+{"commit":"local","label":"check","engine":"sbcl","role":"cold","rotation":0,"order":0,"version":"2.2.9.debian","phase":"cold","result":0,"wall_us":0.0,"cpu_us":0,"compile_actions":["package","ops","reader"],"compile_cpu_us":0,"load_actions":["package","ops","reader"],"load_cpu_us":0,"bytes_consed":27714432}
+{"commit":"local","label":"check","engine":"sbcl","role":"cold","rotation":0,"order":0,"version":"2.2.9.debian","phase":"first","result":41,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"cold","rotation":0,"order":0,"version":"2.2.9.debian","phase":"second","result":42,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"cold","rotation":0,"order":0,"version":"2.2.9.debian","phase":"finish","peak_rss_kib":134968,"minor_faults":67842,"major_faults":5,"process_cpu_us":0,"save_to_exit_us":0.0,"image_bytes":44899520}
+{"commit":"local","label":"check","engine":"sbcl","role":"cold","rotation":0,"order":0,"version":"2.2.9.debian","phase":"artifacts","artifact_bytes":3953,"cache_bytes":3953}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"ready","wall_us":0.0}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"first","result":43,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"repeat","result":0,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":743648}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"second","result":44,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"calibrate","result":45,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"steady","result":46,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"batch","calls":1}
+{"commit":"local","label":"check","engine":"sbcl","role":"restore","rotation":0,"order":0,"version":"2.2.9.debian","phase":"finish","peak_rss_kib":30592,"minor_faults":1145,"major_faults":0,"process_cpu_us":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"ready","wall_us":0.0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"bootstrap","asdf":"3.3.7.3","wall_us":0.0,"cpu_us":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"warm","result":0,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":["package","ops","reader"],"load_cpu_us":0,"bytes_consed":26249728}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"first","result":41,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"repeat","result":0,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":771216}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"second","result":42,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+sbcl ; compiling file "/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/ops.lisp" (written 15 DEC 2026 11:32:28 PM):
+sbcl
+sbcl ; wrote /home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/cache/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/ops-tmpGHU3ALSV.fasl
+sbcl ; compilation finished in 0:00:00.013
+sbcl ; compiling file "/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/reader.lisp" (written 15 DEC 2026 11:32:26 PM):
+sbcl
+sbcl ; wrote /home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/cache/home/manuel/.cache/ctk-gate/gated/local-jobs/cc5999-j5/tmp/ctk-system-worker-0s3zg1qz/sample/reader-tmpAAURSO1.fasl
+sbcl ; compilation finished in 0:00:00.002
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"edit","result":0,"wall_us":0.0,"cpu_us":0,"compile_actions":["ops","reader"],"compile_cpu_us":0,"load_actions":["ops","reader"],"load_cpu_us":0,"bytes_consed":1306112}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"edited-first","result":42,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"edited-second","result":44,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"calibrate","result":46,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"steady","result":48,"wall_us":0.0,"cpu_us":0,"compile_actions":[],"compile_cpu_us":0,"load_actions":[],"load_cpu_us":0,"bytes_consed":0}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"batch","calls":1}
+{"commit":"local","label":"check","engine":"sbcl","role":"warm","rotation":0,"order":0,"version":"2.2.9.debian","phase":"finish","peak_rss_kib":102300,"minor_faults":34493,"major_faults":1,"process_cpu_us":0}

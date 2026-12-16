@@ -1,0 +1,11 @@
+#gate node_modules ready
+sha256 ok: sqlite-amalgamation-3540100.zip
+sha256 ok: sqlite-src-3540100.zip
+extracted already: /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1
+#gate cl/sqlite-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/38-probe.mjs /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1/0/sqlite-amalgamation-3540100 /home/manuel/.cache/ctk-gate/gated/local-jobs/f101fe-j2/work
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/f101fe-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:29:03.964Z
+#gate enforced: 519 of the tree's 8915 files (its declared inputs), traced
+Nested query on the same in-memory connection completed before cancellation.
+attach ':memory:' as other -> authorization denied (not authorized)
+pragma temp_store=FILE -> authorization denied (not authorized)
+vacuum into ':memory:' -> authorization denied (authorization denied)

@@ -1,0 +1,6 @@
+#gate node_modules ready
+#gate cl/ffi-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/35-node.mjs /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1/0/sqlite-amalgamation-3540100
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/2736ad-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:05:31.948Z
+#gate enforced: 492 of the tree's 8800 files (its declared inputs), traced
+SQLite 3.54.1 on x64 Node-API external tag, signed i64, octets and UTF-8 OK
+One scoped JS row, SQLITE_ABORT, subsequent successful query and close OK

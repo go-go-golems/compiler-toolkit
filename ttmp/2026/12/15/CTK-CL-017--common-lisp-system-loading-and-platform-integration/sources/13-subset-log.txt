@@ -1,0 +1,10 @@
+#gate node_modules ready
+/home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc
+#gate cl/flexi-files-xjt-probe: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/13-transcodes.mjs /home/manuel/code/wesen/go-go-golems/_third_party/ctk-lisp-systems-a1425b5890d6d9794c234af99ecb242f493c6b6011bbcca4b97afa8d02be67bc flexi-files-xjt-probe
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/296499-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:05:52.623Z
+#gate enforced: 523 of the tree's 9097 files (its declared inputs), traced
+Test suite: "Reading/writing files"
+..........
+..........
+....
+{"family":"xjt","sources":["xjt_gbk_cr.txt"],"destinations":3,"compared":24}

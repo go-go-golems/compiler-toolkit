@@ -1,3 +1,4 @@
+import * as wire from './wire.ts';
 import { arrayDimension, arrayDimensionLimit, arrayInfo, checkElement, makeArray, rowMajorRef, rowMajorSet, type Element } from './arrays.ts';
 import { index } from './bounds.ts';
 import type { MacroRuntime } from './expand.ts';
@@ -22,6 +23,16 @@ export type Definition = {
   printer: Word; depth: boolean;
 };
 
+const { flag, id, value } = wire;
+const slot = wire.row<Slot>({
+  name: value, keyword: value, owner: value, type: value, fixed: flag, init: value, offset: id,
+});
+const layouts = wire.entries(value, wire.row<Definition>({
+  name: value, identity: value, shape: wire.oneOf('record', 'list', 'T', 'BIT', 'NIL', 'CHARACTER', 'OCTET'),
+  width: id, markers: wire.entries(id, value), readers: wire.unique(value), fields: wire.list(slot),
+  lineage: wire.list(value), standard: value, constructorFn: value, published: flag, printer: value, depth: flag,
+}));
+
 /** Layout metadata is world-local. Generated functions use symbolic names
  * plus field ordinals, so a compiled definition needs no source heap handles. */
 export class Structures {
@@ -30,7 +41,19 @@ export class Structures {
 
   constructor(world: World) {
     this.world = world;
-    world.heap.roots(() => this.roots());
+    world.heap.worldRoots(() => this.roots());
+  }
+
+  save(ref: wire.Ref) { return layouts.write(this.definitions, ref); }
+
+  restore(data: unknown, read: wire.Read) {
+    const definitions = layouts.read(data, read);
+    for (const [name, d] of definitions) {
+      if (d.name !== name || d.width >= arrayDimensionLimit || d.fields.some(f => f.offset >= d.width)
+          || [...d.markers.keys()].some(offset => offset >= d.width))
+        throw Error('invalid structure layout in image');
+    }
+    wire.replace(this.definitions, definitions);
   }
 
   private *roots() {

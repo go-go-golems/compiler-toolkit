@@ -1,0 +1,10 @@
+r8365 cl/gc-window @arm64 (job j8371 on bling): its items passed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j8371/log, its last 8 lines:
+    | #gate node_modules ready (another job prepared it)
+    | #gate cl/gc-window: node --conditions=ctk-source --stack-size=4000 --expose-gc ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs window
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j8371/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T04:57:20.377Z
+    | #gate enforced: 277 of the tree's 9034 files (its declared inputs), traced
+    | WeakRef control after GC collected
+    | while executable live { privateIR: false, inputIR: false }
+    | compiled result 42
+    | closed handle still reachable { privateIR: false, inputIR: false } 67392

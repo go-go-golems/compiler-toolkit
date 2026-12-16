@@ -7,6 +7,11 @@ function requireCore(condition: boolean, reason: string): asserts condition {
 /** Compute closure layouts from lexical uses. Rebuild metadata without editing
  * the resolved stage. One traversal checks binding scope and value demand. */
 export function analyze(input: CoreProgram): CoreProgram {
+  return check(input, false, Infinity);
+}
+
+function check(input: CoreProgram, verify: boolean, depthLimit: number): CoreProgram {
+  let depth = 0;
   const bindings = input.bindings.map(b => ({ ...b, assigned: false, captured: false }));
   const lambdas = input.lambdas.map(f => ({ ...f, captures: [] as number[] }));
   const visited = new Set<number>();
@@ -56,6 +61,12 @@ export function analyze(input: CoreProgram): CoreProgram {
     }
 
     function walk(e: Expr, demand: Context): void {
+      // A flat lambda table can still describe a deeply nested tree.
+      requireCore(++depth <= depthLimit, 'expression nesting limit exceeded');
+      expression(e, demand);
+      depth--;
+    }
+    function expression(e: Expr, demand: Context): void {
       requireCore(e.context === demand, 'wrong value context for ' + e.tag);
       switch (e.tag) {
         case 'literal': case 'global': case 'function': return;
@@ -74,6 +85,7 @@ export function analyze(input: CoreProgram): CoreProgram {
           walk(e.then, demand);
           return walk(e.else, demand);
         case 'seq':
+          requireCore(e.forms.length > 0, 'empty sequence');
           return e.forms.forEach((x, i) => walk(x, i + 1 === e.forms.length ? demand : 'discard'));
         case 'let':
           return nested(() => {
@@ -143,6 +155,8 @@ export function analyze(input: CoreProgram): CoreProgram {
 
     nested(() => {
       const p = fn.params;
+      if (owner === 0) requireCore(!p.required.length && !p.optional.length && p.rest === undefined &&
+        !p.keys && !p.aux.length, 'entry lambda must take no arguments');
       for (const id of p.required) declare(id);
       p.optional.forEach(parameter);
       if (p.rest !== undefined) declare(p.rest);
@@ -151,6 +165,13 @@ export function analyze(input: CoreProgram): CoreProgram {
       walk(fn.body, 'all');
     });
     fn.captures = [...captures].sort((a, b) => a - b);
+    if (verify) {
+      // Check before propagating to the parent. A forged program with no
+      // capture entries must not generate a quadratic plan before rejection.
+      const actual = input.lambdas[owner].captures;
+      requireCore(fn.captures.length === actual.length && fn.captures.every((x, i) => actual[i] === x),
+        'stale capture plan ' + owner);
+    }
   }
 
   visit(0);
@@ -159,15 +180,10 @@ export function analyze(input: CoreProgram): CoreProgram {
 }
 
 /** Recheck a transformed Core program, including its cached analysis facts. */
-export function verifyCore(program: CoreProgram): void {
-  const expected = analyze(program);
+export function verifyCore(program: CoreProgram, depthLimit = Infinity): void {
+  const expected = check(program, true, depthLimit);
   expected.bindings.forEach((b, id) => {
     const actual = program.bindings[id];
     requireCore(b.captured === actual.captured && b.assigned === actual.assigned, 'stale binding facts ' + id);
-  });
-  expected.lambdas.forEach(({ captures }, id) => {
-    const actual = program.lambdas[id].captures;
-    requireCore(captures.length === actual.length && captures.every((x, i) => actual[i] === x),
-      'stale capture plan ' + id);
   });
 }

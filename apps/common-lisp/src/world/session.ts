@@ -1,4 +1,6 @@
 import { Documented, tk } from '@go-go-golems/compiler-toolkit';
+import { entryPoint, Image, readImage, restoreImage, saveImage } from './image.ts';
+import type { ArtifactLimits } from './artifact.ts';
 import { installCompilation } from './compiler-symbols.ts';
 import { Conditions, type Prompt } from './conditions.ts';
 import type { Debugger } from './debugger.ts';
@@ -13,6 +15,8 @@ import { installStructures } from './structures.ts';
 import { installStreamOperations } from './stream-ops.ts';
 import { installStreamMacros } from './stream-macros.ts';
 import { Paths, type FileSystem } from './files.ts';
+import type { FileContext } from './file-loader.ts';
+import { pathnameText } from './pathnames.ts';
 import { Reading } from './read.ts';
 import type { Backend } from './backend.ts';
 import { bytecodeCompiler } from './bytecode.ts';
@@ -22,15 +26,17 @@ import type { ExpansionEvent } from './expand.ts';
 import type { Word } from './heap.ts';
 import { installLoadForms } from './load-forms.ts';
 import { Machine } from './machine.ts';
+import { Platform } from './platform.ts';
 import type { Occurrence, Reader } from './reader.ts';
 import { occurrence, Syntax } from './syntax.ts';
 import { link, snapshot, UnitBuilder } from './unit.ts';
 import type { CompiledFile, LoadForms } from './unit.ts';
 import { World } from './world.ts';
-import { describeLibrary, prepareLibrary } from './library.ts';
+import { describeLibrary, prepareLibrary, startupModules } from './library.ts';
 import { sources } from './library-sources.ts';
 
-type FileMode = { builder: UnitBuilder; alsoNow: boolean };
+type FileMode = { builder: UnitBuilder; alsoNow: boolean; status: { compileOnly: boolean } };
+export type CompileEvent = Readonly<{ input: string; output: string; compileOnly: boolean }>;
 
 /** One synchronous evaluator. Results are borrowed until the next submission. */
 export class KernelSession extends Documented {
@@ -42,10 +48,12 @@ export class KernelSession extends Documented {
   private readonly customLiteral: (obj: Word) => boolean;
   private readonly conditions: Conditions;
   private readonly streams: Streams;
+  private readonly platformServices: Platform;
   private readonly paths: Paths;
   private readonly reading: Reading;
   private result: Word[] = [];
   private running = false;
+  private readonly listeners = new Set<(event: CompileEvent) => void>();
   private backend?: Backend;
   private release?: () => void;
 
@@ -59,34 +67,51 @@ export class KernelSession extends Documented {
     this.machine.define('CTK:RANDOM-SEED', 0, () => [world.heap.integer(half() << 32n | half())]);
     this.macros = new MacroRuntime(world, this.machine, (form, env) => this.process(form, env));
     this.streams = new Streams(world, this.machine);
-    installStreamOperations(this.streams);
     installStreamMacros(this.macros);
     installIteration(this.macros);
     world.types.bootstrap();
     this.generics = new Generics(world, this.machine, this.macros);
+    installStreamOperations(this.streams, this.generics);
     installClassNames(world, this.machine, this.generics);
     installDocumentation(world, this.machine, this.generics);
     installStructures(this.machine, this.macros);
     this.reading = new Reading(world, this.machine, this.streams);
     this.paths = new Paths(world, this.machine, this.streams);
-    this.conditions = new Conditions(world, this.machine, this.macros, source => {
-      const previous = this.result;
-      const release = world.heap.roots(() => previous);
-      this.result = [];
-      try {
-        this.read(source, '<debugger>');
-        return this.result;
-      } finally {
-        this.result = previous;
-        release();
-      }
-    }, this.streams, this.generics, obj => this.classes.slotNames(obj));
+    this.conditions = new Conditions(world, this.machine, this.macros, source => this.nested(() => {
+      this.read(source, '<debugger>');
+      return this.result;
+    }), this.streams, this.generics, obj => this.classes.slotNames(obj));
     this.classes = new Classes(world, this.machine, this.macros, this.generics, this.conditions.classes);
     this.customLiteral = installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
+    this.platformServices = new Platform(this.streams, key => {
+      const source = sources.find(s => s.module === key);
+      if (!source) return false;
+      this.nested(() => this.fileScope('LOAD', undefined, () => this.read(source.text, source.file)));
+      return true;
+    });
     this.release = world.heap.roots(() => this.result);
+    this.paths.installCompiler({
+      compile: (info, source, save) => this.nested(() => this.conditions.compiling(() =>
+        this.fileScope('COMPILE-FILE', info, () => world.heap.scope(keep => {
+          const { unit, compileOnly } = this.compileSource(source, info.file, info.print);
+          const output = keep(save(unit));
+          if (this.listeners.size) {
+            const event = Object.freeze({ input: info.file, output: pathnameText(world, output), compileOnly });
+            for (const listener of [...this.listeners]) listener(event);
+          }
+          return output;
+        })))),
+      load: (info, input) => this.nested(() => this.fileScope('LOAD', info, () => {
+        if (typeof input === 'object') this.install(input, info.print);
+        else this.read(input, info.file, undefined, info.print);
+      })),
+    });
     this.doc({ summary: 'Evaluate successive forms, compile source files and load verified units into a live world.' });
   }
+
+  /** Configure this session's host services. Inspection never invokes a provider. */
+  platform(): Platform { return this.platformServices; }
 
   /** Control selection reuse for future calls, including already loaded code. */
   dispatch(): DispatchControl { return this.generics.lookup; }
@@ -95,6 +120,12 @@ export class KernelSession extends Documented {
   use(backend?: Backend): this { this.backend = backend; return this; }
   /** Receive detached descriptions of actual expansions. Omit to stop observation. */
   observe(observer?: (event: ExpansionEvent) => void): this { this.macros.observe = observer; return this; }
+
+  /** Observe a completed Lisp COMPILE-FILE after publication. Return a disposer. */
+  onCompile(listener: (event: CompileEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
 
   /** Stops are synchronous. A restart can transfer directly into suspended code. */
   debug(callback?: Debugger): this { this.conditions.debug = callback; return this; }
@@ -115,9 +146,12 @@ export class KernelSession extends Documented {
     if (this.running) throw Error('cannot close an active session');
     this.release?.();
     this.release = undefined;
+    this.listeners.clear();
     this.result = [];
-    try { this.streams.dispose(); }
-    finally {
+    try {
+      try { this.platformServices.close(); }
+      finally { this.streams.dispose(); }
+    } finally {
       this.conditions.close();
       this.classes.close();
       this.generics.close();
@@ -129,7 +163,22 @@ export class KernelSession extends Documented {
       streams: this.streams.describe(), dispatch: this.generics.lookup.describe() };
   }
 
-  private submit<T>(perform: () => T) {
+  protected runtime() {
+    return {
+      machine: this.machine, generics: this.generics, classes: this.classes, conditions: this.conditions,
+      streams: this.streams, reading: this.reading, paths: this.paths, platform: this.platformServices, backend: this.backend,
+    };
+  }
+
+  /** Call a Lisp function designator without reading or compiling a wrapper. */
+  call(fn: Word, ...args: Word[]): readonly Word[] {
+    return this.submit(() => {
+      this.result = this.machine.call(fn, args);
+      return this.result.slice();
+    });
+  }
+
+  protected submit<T>(perform: () => T) {
     if (!this.release) throw Error('session is closed');
     if (this.running) throw Error('session is already evaluating');
     this.running = true;
@@ -137,20 +186,38 @@ export class KernelSession extends Documented {
     try {
       return perform();
     } finally {
-      try { this.streams.reap(); }
-      finally { this.running = false; }
+      try {
+        try { this.platformServices.reap(); }
+        finally { this.streams.reap(); }
+      } finally { this.running = false; }
     }
   }
 
+  /** A debugger evaluation or nested file operation borrows the current
+   * machine. Preserve the caller's packet through any allocations or exit. */
+  private nested<T>(perform: () => T): T {
+    const previous = this.result;
+    const release = this.world.heap.roots(() => previous);
+    this.result = [];
+    try { return perform(); }
+    finally { this.result = previous; release(); }
+  }
+
+  private receive(values: Word[], print: boolean) {
+    this.result = values;
+    if (print) this.machine.call(this.world.cl('PRINT'), [values[0] ?? this.world.nil]);
+  }
+
   /** Read only after the preceding top-level form has taken effect. */
-  private read(source: string, file: string, mode?: FileMode) {
-    const input = this.source(source, file);
+  private read(source: string | Word, file: string, mode?: FileMode, print = false) {
+    const input = typeof source === 'string' ? this.source(source, file) : this.reading.stream(source, file);
     try {
       const read = () => tk.stage('cl.read', () => input.read());
       for (let form = read(); form; form = read()) {
         this.result = [];
         const values = this.process(form, new Environment(), mode);
-        if (!mode) this.result = values;
+        if (!mode) this.receive(values, print);
+        else if (print) this.streams.write(this.streams.output(), '; Compiled ' + file + ':' + form.start + '\n');
       }
     } finally {
       input.close();
@@ -185,7 +252,8 @@ export class KernelSession extends Documented {
             const { compile, load, execute } = situations(syntax, args[0].value);
             if (!mode) return execute ? group(args.slice(1), env) : [nil];
             const alsoNow = compile || (execute && mode.alsoNow);
-            if (load) return group(args.slice(1), env, { builder: mode.builder, alsoNow });
+            if (load) return group(args.slice(1), env, { ...mode, alsoNow });
+            if (alsoNow) mode.status.compileOnly = true;
             return alsoNow ? group(args.slice(1), env) : [nil];
           }
           case '%DEFVAR': case '%DEFPARAMETER':
@@ -243,25 +311,32 @@ export class KernelSession extends Documented {
       return this.result.slice();
     });
   }
-  private fileScope<T>(body: () => T): T {
-    const pkg = this.world.cl('*PACKAGE*'), table = this.world.cl('*READTABLE*');
-    const machine = this.machine;
-    return machine.withBinding(pkg, machine.value(pkg), () =>
-      machine.withBinding(table, machine.value(table), body));
+  private fileScope<T>(op: 'LOAD' | 'COMPILE-FILE', file: FileContext | undefined, body: () => T): T {
+    const { world: w, machine: m } = this;
+    const pkg = w.cl('*PACKAGE*'), table = w.cl('*READTABLE*');
+    return m.withBinding(pkg, m.value(pkg), () =>
+      m.withBinding(table, m.value(table), () =>
+        m.withBinding(w.cl('*' + op + '-PATHNAME*'), file?.path ?? w.nil, () =>
+          m.withBinding(w.cl('*' + op + '-TRUENAME*'), file?.truename ?? w.nil, body))));
   }
+  private compileSource(source: string, file: string, print = false) {
+    const builder = new UnitBuilder(this.world, file), status = { compileOnly: false };
+    this.read(source, file, { builder, alsoNow: false, status }, print);
+    return { unit: builder.finish(), compileOnly: status.compileOnly };
+  }
+  private install(file: CompiledFile, print = false) {
+    file.instantiate(this.world, graph => {
+      this.receive(this.machine.run(graph, this.backend), print);
+      return this.result;
+    });
+  }
+
   compile(source: string, file = '<string>'): CompiledFile {
-    return this.submit(() => this.fileScope(() => {
-      const builder = new UnitBuilder(this.world, file);
-      this.read(source, file, { builder, alsoNow: false });
-      return builder.finish();
-    }));
+    return this.submit(() => this.fileScope('COMPILE-FILE', undefined, () => this.compileSource(source, file).unit));
   }
   load(file: CompiledFile): readonly Word[] {
-    return this.submit(() => this.fileScope(() => {
-      file.instantiate(this.world, graph => {
-        this.result = this.machine.run(graph, this.backend);
-        return this.result;
-      });
+    return this.submit(() => this.fileScope('LOAD', undefined, () => {
+      this.install(file);
       return this.result.slice();
     }));
   }
@@ -272,25 +347,66 @@ let prepared: ReturnType<typeof prepareLibrary> | undefined;
 function standardLibrary() {
   if (!prepared) {
     const compiler = new KernelSession();
-    try { prepared = prepareLibrary(compiler, sources); }
+    try { prepared = prepareLibrary(compiler, startupModules); }
     finally { compiler.close(); }
   }
   return prepared;
 }
 
+// Only restore() constructs this startup request. Decode the byte envelope
+// before preparing any host services. Never prepare the source library on
+// the image path, even for passive describe() in a fresh process.
+class Resume {
+  readonly world: World;
+  readonly data: unknown[];
+  readonly configure?: (session: Session) => void;
+  constructor(world: World, data: unknown[], configure?: (session: Session) => void) {
+    this.world = world;
+    this.data = data;
+    this.configure = configure;
+  }
+}
+
+export function restore(bytes: Uint8Array, configure?: (session: Session) => void,
+    limits?: ArtifactLimits, world = new World()) {
+  return new Session(new Resume(world, readImage(bytes, limits), configure));
+}
+
 /** Prepare source once. Every target owns its functions, cells and literals. */
 export class Session extends KernelSession {
-  constructor(world = new World()) {
-    super(world);
+  private readonly initialized: ReturnType<typeof restoreImage> = { entry: undefined, library: [] };
+
+  constructor(input: World | Resume = new World()) {
+    super(input instanceof Resume ? input.world : input);
     try {
-      for (const { unit } of standardLibrary()) this.load(unit);
+      if (input instanceof Resume) {
+        this.initialized = this.submit(() => {
+          input.configure?.(this);
+          return restoreImage(this.runtime(), input.data);
+        });
+      } else {
+        const files = standardLibrary();
+        for (const { unit } of files) this.load(unit);
+        this.initialized = { entry: undefined, library: files.map(({ unit }) => unit.describe()) };
+      }
     } catch (error) {
       this.close();
       throw error;
     }
   }
 
+  /** Configure a reusable export. Only save() visits the current world. */
+  image() {
+    return new Image(entry => this.submit(() => saveImage(this.runtime(), this.initialized.library, entry)),
+      this.initialized.entry);
+  }
+
+  /** Invoke the stored name in the current world, observing any redefinition. */
+  start(...args: Word[]): readonly Word[] {
+    return this.call(entryPoint(this.runtime().machine, this.initialized.entry), ...args);
+  }
+
   override describe() {
-    return { ...super.describe(), library: describeLibrary(standardLibrary()) };
+    return { ...super.describe(), library: describeLibrary(this.initialized.library) };
   }
 }

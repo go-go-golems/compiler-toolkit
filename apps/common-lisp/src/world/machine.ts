@@ -1,7 +1,7 @@
 import type { Backend, Executable, FormGraph, FormStages } from './backend.ts';
 import type { Bytecode, Code, Instruction } from './bytecode.ts';
 import { effect } from './native-abi.ts';
-import type { Context } from './core.ts';
+import type { Context, CoreProgram } from './core.ts';
 import type { Word } from './heap.ts';
 import type { Arity } from './primitives.ts';
 import { eql } from './equality.ts';
@@ -12,6 +12,7 @@ import { parseKeywords } from './keywords.ts';
 import type { World } from './world.ts';
 
 type Packet = Word[];
+type OnReturn = (values: Packet) => void;
 type Call = { fn: Word; args: Word[] };
 type Primitive = (args: Word[]) => Packet | Call;
 type Destination =
@@ -26,6 +27,13 @@ type Transfer =
 class Crossing {
   readonly transfer: Transfer;
   constructor(transfer: Transfer) { this.transfer = transfer; }
+}
+
+/** Explicit roots needed between a host callback catching a transfer and
+ * the enclosing primitive handing it back to the ordinary unwinder. */
+export function transferRoots(cause: unknown): Word[] {
+  if (cause instanceof Crossing && 'packet' in cause.transfer) return cause.transfer.packet;
+  return cause instanceof LispFault ? Object.values(cause.fields) : [];
 }
 
 type Control = {
@@ -51,6 +59,7 @@ type Frame = {
   locals: number[];
   dynamic: number;
   controls: Control[];
+  reports?: OnReturn[];
 };
 
 function* roots(f: Frame): Iterable<Word> {
@@ -88,11 +97,13 @@ function* names(program: Bytecode): Iterable<Word> {
   }
 }
 
-type Unit = { program: Bytecode; executable?: Executable };
+type Unit = { core: CoreProgram; program: Bytecode; executable?: Executable };
+
+export type HostCode = { code: Word; procedure?: Word };
 
 /** A code pool is a traced vector. Its handle identifies non-traced host metadata. */
 export class Machine {
-  private readonly world: World;
+  readonly world: World;
   private readonly programs = new Map<Word, Unit>();
   private readonly installed = new Map<Word, Word>();
   private readonly native = {
@@ -101,6 +112,8 @@ export class Machine {
     wordsIn: 0, wordsOut: 0, requests: {} as Partial<Record<Instruction['op'], number>>,
   };
   private readonly host: ((args: Word[], self: Word) => Packet | Call)[] = [];
+  // Only explicitly named operations can be reconnected in a saved image.
+  private readonly registrations = new Map<string, HostCode>();
   private collections = 0;
   private readonly frames: Frame[] = [];
   private readonly dynamic: { name: Word; value?: Word }[] = [];
@@ -112,6 +125,9 @@ export class Machine {
   private floor = 0;
   private running = false;
   onFault?: (problem: LispFault) => never;
+  /** Selection is passive. The native identity check can ask whether a
+   * function requires observation without reporting a call to that function. */
+  observeCall?: (fn: Word) => ((args: Word[]) => OnReturn) | undefined;
 
   constructor(world: World) {
     this.world = world;
@@ -130,13 +146,21 @@ export class Machine {
   }
 
   /** Bootstrap a procedure in the same machine as Lisp functions. */
-  install(name: string | Word, procedure: Primitive) {
+  install(name: string | Word, procedure: Primitive, platform?: Arity, abi?: string) {
     const { world } = this;
     const symbol = typeof name === 'bigint' ? name : name.startsWith('CTK:')
       ? world.package('CTK').intern(name.slice(4)) : world.cl(name);
-    const value = this.procedure(procedure);
+    const binding = world.symbol(symbol);
+    const accessor = binding.accessor;
+    const key = accessor === undefined ? binding : world.symbol(accessor);
+    const signature = typeof platform === 'number' ? [platform, platform] :
+      platform && [platform[0], platform[1] ?? null];
+    const value = this.procedure(procedure, key.home &&
+      JSON.stringify([key.home.name, key.name, accessor !== undefined, signature, ...(abi === undefined ? [] : [abi])]));
     world.symbol(symbol).function.set(value);
-    this.installed.set(symbol, value);
+    // A platform override of a primitive must fail the backend's original
+    // identity guard. Keep the trusted kernel identity for that comparison.
+    if (platform === undefined) this.installed.set(symbol, value);
     return value;
   }
 
@@ -144,32 +168,41 @@ export class Machine {
     return this.install(name, checked(name, arity, procedure));
   }
 
-  procedure(procedure: Primitive) {
+  procedure(procedure: Primitive, name?: string) {
     const { heap } = this.world;
-    const id = -this.host.push(procedure);
-    return heap.allocate('closure', [heap.integer(BigInt(id))]);
+    const code = heap.integer(BigInt(-this.host.push(procedure)));
+    const fn = heap.allocate('closure', [code]);
+    if (name) this.registrations.set(name, { code, procedure: fn });
+    return fn;
   }
 
   /** Register code once. Each instance keeps its captured word in a
    * traced closure slot and can be reclaimed independently of that code. */
-  binder(body: (capture: Word, args: Word[]) => Packet | Call) {
+  binder(body: (capture: Word, args: Word[]) => Packet | Call, name?: string) {
     const { heap } = this.world;
     const id = -this.host.push((args, self) => body(heap.get(self, 1), args));
     const code = heap.integer(BigInt(id));
+    if (name) this.registrations.set(name, { code });
     return (value: Word) => heap.allocate('closure', [code, value]);
   }
 
-  private functionCode(fn: Word) {
+  /** @internal The returned map is a weak index. A code module keeps its own Lisp roots. */
+  hostCode(): ReadonlyMap<string, HostCode> { return this.registrations; }
+
+  /** Borrow a verified function and its shared literal pool while fn is rooted. */
+  functionCode(fn: Word) {
     const { heap } = this.world;
     if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
     const id = Number(heap.integerValue(heap.get(fn, 0)));
-    if (id >= 0) return this.programs.get(heap.get(fn, 1))?.program.functions[id];
+    if (id < 0) return;
+    const { program } = this.programs.get(heap.get(fn, 1))!;
+    return { code: program.functions[id], program };
   }
 
   /** Retain descriptive information, without keeping a second copy of the
    * source form or the lexical environment. Captures reside in the closure. */
   functionInfo(fn: Word) {
-    const code = this.functionCode(fn);
+    const code = this.functionCode(fn)?.code;
     if (code) return { name: code.name, closes: code.captures.length !== 0 };
     for (const [name, original] of this.installed) if (original === fn) return { name, closes: false };
     return { name: undefined, closes: true };
@@ -181,7 +214,7 @@ export class Machine {
   documentation(fn: Word, value?: string | null) {
     if (value !== undefined) this.docs.set(fn, value);
     if (this.docs.has(fn)) return this.docs.get(fn);
-    if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.doc;
+    if (this.world.heap.kind(fn) === 'closure') return this.functionCode(fn)?.code.doc;
   }
 
   private release(key: Word, { executable }: Unit) {
@@ -314,19 +347,32 @@ export class Machine {
     return supplied;
   }
 
+  /** Report only an actual return. During reentrant stream output its
+   * packet has not yet reached the receiving frame. */
+  private report(reports: OnReturn[], values: Packet) {
+    const release = this.world.heap.roots(() => values);
+    try { for (let i = reports.length - 1; i >= 0; i--) reports[i](values); }
+    finally { release(); }
+  }
+
   /** FUNCALL and APPLY redirect this loop without borrowing host stack space. */
   private invoke(fn: Word, args: Word[]): Packet | undefined {
     const { heap } = this.world;
-    let release: (() => void) | undefined;
+    let release: (() => void) | undefined, reports: OnReturn[] | undefined;
     try {
       for (;;) {
         if (heap.kind(fn) === 'symbol') fn = this.fn(fn);
         if (heap.kind(fn) !== 'closure') typeFault(this.world, fn, 'FUNCTION', 'expected a function');
         const id = Number(heap.integerValue(heap.get(fn, 0)));
         this.calls++;
+        const enter = this.observeCall?.(fn);
+        if (enter) (reports ??= []).push(enter(args));
         if (id < 0) {
           const value = this.host[-1 - id](args, fn);
-          if (Array.isArray(value)) return value;
+          if (Array.isArray(value)) {
+            if (reports) this.report(reports, value);
+            return value;
+          }
           fn = value.fn;
           args = value.args;
           // A computed continuation may introduce a fresh function and new
@@ -344,7 +390,7 @@ export class Machine {
         code.captures.forEach((slot, i) => slots.set(slot, heap.get(fn, i + 2)));
         const supplied = this.arguments(code, args);
         this.frames.push({ unit, id, code, program, pool, pc: 0, stack: [], args: supplied, slots, locals: [],
-          dynamic: this.dynamic.length, controls: [] });
+          dynamic: this.dynamic.length, controls: [], reports });
         this.depth = Math.max(this.frames.length, this.depth);
         return undefined;
       }
@@ -486,6 +532,7 @@ export class Machine {
       case 'done': {
         const packet = stack.pop()!;
         this.dynamic.length = f.dynamic;
+        if (f.reports) this.report(f.reports, packet);
         this.frames.pop();
         if (this.frames.length === this.floor) return packet;
         this.frames[this.frames.length - 1].stack.push(packet);
@@ -561,25 +608,50 @@ export class Machine {
     }
   }
 
-  private original = (symbol: Word, current: Word) => this.installed.get(symbol) === current;
+  private original = (symbol: Word, current: Word) =>
+    this.installed.get(symbol) === current && !this.observeCall?.(current);
+
+  /** @internal A snapshot copies the live program roots and function documentation.
+   * The descriptor references the graph's existing Core, never a source reader or a linker. */
+  definitions() {
+    if (this.running || this.dynamic.length) throw Error('cannot save an active machine');
+    this.prune();
+    const pools = Array.from(this.programs, ([pool, unit]) => ({ pool, core: unit.core }));
+    return { pools, docs: this.docs, exits: String(this.exitSerial) };
+  }
+
+  /** @internal Exit identities captured by a closure must never match a future block. */
+  recover(docs: ReadonlyMap<Word, string | null>, exits: string) {
+    for (const [fn, doc] of docs) this.docs.set(fn, doc);
+    this.exitSerial = BigInt(exits);
+  }
+
+  /** @internal The caller must root the pool through installation. The image path
+   * reconnects an existing pool without running its top-level function. */
+  installPool<N extends FormStages>(pool: Word, graph: FormGraph<N>, backend?: Backend, enter = false) {
+    const program = graph.get('bytecode'), { heap } = this.world;
+    if (heap.kind(pool) !== 'vector' || heap.length(pool) !== program.literals.length)
+      throw Error('invalid program pool');
+    const unit: Unit = { program, core: graph.get('core') };
+    heap.attach(pool, () => names(program));
+    this.programs.set(pool, unit);
+    // On a fresh load, publish the entry frame before linking. During
+    // restoration the image owns the roots and supplies the existing closures.
+    if (enter) this.invoke(heap.allocate('closure', [0n, pool]), []);
+    unit.executable = backend?.compile(graph, this.world, this.original);
+    if (unit.executable) {
+      this.native.linked++;
+      this.native.bytes += unit.executable.bytes;
+      this.native.liveBytes += unit.executable.bytes;
+    }
+  }
 
   run<N extends FormStages>(graph: FormGraph<N>, backend?: Backend): Word[] {
     const program = graph.get('bytecode');
     const { heap } = this.world;
     return this.drive(() => {
       const pool = heap.allocate('vector', program.literals);
-      heap.attach(pool, () => names(program));
-      const entry = heap.allocate('closure', [0n, pool]);
-      const unit: Unit = { program };
-      this.programs.set(pool, unit);
-      this.invoke(entry, []);
-      // Link after the entry frame publishes its pool, before executing any code.
-      unit.executable = backend?.compile(graph, this.world, this.original);
-      if (unit.executable) {
-        this.native.linked++;
-        this.native.bytes += unit.executable.bytes;
-        this.native.liveBytes += unit.executable.bytes;
-      }
+      this.installPool(pool, graph, backend, true);
       return undefined;
     });
   }

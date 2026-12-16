@@ -1,0 +1,6 @@
+#gate node_modules ready
+#gate cl/image-stress: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/43-process.mjs stress
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/fb3f5f-j3/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:20:08.581Z
+#gate enforced: 516 of the tree's 8896 files (its declared inputs), traced
+producer {"mode":"vm","arch":"x64","bytes":329134,"sha":"21a1173a84bd1a8bafddbf486d1ace9829d8abae8eb672171a5912f4474c02e8","objects":2495,"procedureCalls":1,"results":["41","42","11"],"native":{"linked":0,"released":0,"bytes":0,"liveBytes":0,"entries":0,"regions":0,"invocations":0,"steps":0,"fast":0,"misses":0,"kernelHits":0,"kernelMisses":0,"wordsIn":0,"wordsOut":0,"requests":{}}}
+consumer {"mode":"stress","arch":"x64","sha":"21a1173a84bd1a8bafddbf486d1ace9829d8abae8eb672171a5912f4474c02e8","first":"43","results":["44",":EARLIER",":LATER","12","1","1"],"native":{"linked":0,"released":0,"bytes":0,"liveBytes":0,"entries":0,"regions":0,"invocations":0,"steps":0,"fast":0,"misses":0,"kernelHits":0,"kernelMisses":0,"wordsIn":0,"wordsOut":0,"requests":{}},"collections":1337}

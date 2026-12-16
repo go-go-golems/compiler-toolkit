@@ -1,0 +1,41 @@
+#gate node_modules ready
+#gate cl/image: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/image.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/image.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/54a547-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T04:14:22.597Z
+#gate enforced: 510 of the tree's 8877 files (its declared inputs), traced
+✔ publishing a pool for restored closures performs no top-level calls (435.553654ms)
+✔ host bindings follow names across different registration orders (35.190061ms)
+✔ rehash restores identity lookup and retains the original table and nodes (709.291249ms)
+✔ fresh ids preserve a package graph, shared cycles, raw limbs and negative zero (246.197118ms)
+✔ arena validation rejects malformed references, limbs, host bindings and tags (168.172823ms)
+✔ a saved host closure is resolved against the new registration, never its old number (80.124137ms)
+✔ direct and inherited class slots retain one shared cell across field relocation (2.192341ms)
+✔ stream state drops completed constituents and resumes a terminal chunk without a host read (60.667614ms)
+✔ readtable entries relocate syntax and Lisp handlers, opaque reader callbacks are rejected (7.128021ms)
+✔ session image resumes the next call, never replays initialization, retains old bindings and macros (937.74522ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5563.166151
+✔ publishing a pool for restored closures performs no top-level calls (213.603091ms)
+✔ host bindings follow names across different registration orders (24.119048ms)
+✔ rehash restores identity lookup and retains the original table and nodes (232.14519ms)
+✔ fresh ids preserve a package graph, shared cycles, raw limbs and negative zero (73.63894ms)
+✔ arena validation rejects malformed references, limbs, host bindings and tags (48.753232ms)
+✔ a saved host closure is resolved against the new registration, never its old number (10.687655ms)
+✔ direct and inherited class slots retain one shared cell across field relocation (1.028993ms)
+✔ stream state drops completed constituents and resumes a terminal chunk without a host read (21.274906ms)
+✔ readtable entries relocate syntax and Lisp handlers, opaque reader callbacks are rejected (1.28808ms)
+✔ session image resumes the next call, never replays initialization, retains old bindings and macros (196.755002ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2689.932344

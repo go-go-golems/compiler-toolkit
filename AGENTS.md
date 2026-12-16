@@ -81,6 +81,8 @@ several targets, and freezing one target's output blocks improvements for all of
     AArch64; the verdict on the PR says it was narrowed and why. When the change reaches `packages/mid`, the backends or
     another app's lowering, the real-world suites are among the reached ones: keep them. "we don't need the realworld
     tests for js relevant work, except if we modify the mid IR or lowering" (the user, 2026-12-09);
+  - Off the LAN, use Tailscale with MagicDNS. The gate connects to `manuel@uu`. Check `npm run gate -- hosts`
+    and follow the [SSH setup instructions](tools/gate/README.md#hosts) if the hostname or host key fails.
   - native only by default: the interpreter and the RV32 emulator run only when the user asks (`--engines
     interp,rv32emu`). "skip the rv32 emulator and interpreter unless explicitly requested", "native only by
     default" (the user, 2026-12-07);

@@ -132,13 +132,22 @@ emulator runs RV32 code before it reaches the ESP32-P4: ask for them when a chan
 | the package ladder (`apps/js/ladder/ladder.ts`) | (rung) | `picomatch`, key `interp` |
 | package tests (`node-tests.ts`, read from the workspace's `npm test` script) | (checks mode, test file) | `checks-on/test/opt.test.ts`, key `checks-on` |
 
-**The hosts:**
+### Hosts
 
 | host | how | budget |
 |---|---|---|
 | `laptop` | this machine (`--here`) | 4 cores, no timing |
-| `uu` | `manuel@uu.local`, `~/ctk-uu` (tools/uu/README.md); the server | 16 cores (CPUs 0-15 with 16-31); timing slots on CPUs 15 and 11 (firm) and 7 (elastic: only while the gate needs nothing), each holding its L3 group's 4 cores while an item measures there (CTK-042, CTK-043) |
+| `uu` | `manuel@uu` (Tailscale MagicDNS), `~/ctk-uu` (tools/uu/README.md); the server | 16 cores (CPUs 0-15 with 16-31); timing slots on CPUs 15 and 11 (firm) and 7 (elastic: only while the gate needs nothing), each holding its L3 group's 4 cores while an item measures there (CTK-042, CTK-043) |
 | `bling` | `manuel@bling.local`, `~/ctk-arm64`; its executor started by the server over ssh | 10 cores (its Cortex-A725, CPUs 0-4 and 10-14; the X925, 5-9 and 15-19, are other work's and timing's, CPU 7), shared: follows its load |
+
+The gate client uses the Tailscale name `uu` for SSH and rsync, including when tethered.
+Connect to the tailnet with MagicDNS enabled and run `tailscale ping uu`. On a new client,
+run `ssh manuel@uu hostname` and verify the host key against a trusted fingerprint before accepting it.
+SSH tracks `uu` and the LAN name `uu.local` separately. If you already trust the LAN name,
+`ssh -o HostKeyAlias=uu.local manuel@uu hostname` checks the Tailscale destination against that key.
+The gate uses batch mode, so verify `ssh -o BatchMode=yes manuel@uu hostname` prints `uu`,
+then run `npm run gate -- hosts` from the repository root. The server still reaches `bling.local`
+over its own LAN connection.
 
 ## Requirements and tests
 

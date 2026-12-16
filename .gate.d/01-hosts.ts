@@ -1,6 +1,6 @@
 // 01-hosts.ts — where this repository's suites run, and where gated runs (README.md of tools/gate, "Hosts").
 //
-// - uu.local (AMD Ryzen 9 3950X, Ubuntu 22.04): tools/uu/README.md is the protocol. Everything in ~/ctk-uu; the env
+// - uu (Tailscale MagicDNS, AMD Ryzen 9 3950X, Ubuntu 22.04): tools/uu/README.md is the protocol. Everything in ~/ctk-uu; the env
 //   file puts node on PATH, sets CTK_THIRD_PARTY and pins what is started by hand to CPUs 0-7 and 16-23. The gate's
 //   budget is all 16 cores (CPUs 0-15 with their SMT siblings 16-31), less 4 for each L3 group a timed item measures in:
 //   the groups of CPUs 15 (cores 12-15) and 11 (cores 8-11) when timing needs them, the group of CPU 7 (cores 4-7)
@@ -29,7 +29,8 @@ export default (g: GateConfig) => {
   g.host({
     name: 'uu',
     arch: 'x64',
-    ssh: 'manuel@uu.local',
+    // Use MagicDNS so both SSH and rsync work away from the LAN. See tools/gate/README.md.
+    ssh: 'manuel@uu',
     root: '~/ctk-uu',
     envFile: '~/ctk-uu/env',
     env: { CTK_THIRD_PARTY: '~/ctk-uu/_third_party', CTK_NO_TIMING_WAIT: '1' },

@@ -197,3 +197,56 @@ The narrowed x64 checkpoint passed. I built all four HTML pages in the worktree 
 ### Technical details
 
 - x64 plan fingerprints 789e491277620454 (book) and 0ee5f00f139ad1b2 (Pulse). The runtime gate file is .gate.d/45-os.ts. No worktree-local link remains.
+
+## Step 4: Reach the gate over Tailscale
+
+The LAN name failed on the tether. The scheduler itself was reachable. I switched the gate client to the MagicDNS name and documented the one-time SSH setup. The executor hop from uu to bling still uses its LAN address.
+
+### Prompt Context
+
+**User prompt (verbatim)** "is gate host reachable over tailscale?" and "update instructions .gate.d"
+
+**Assistant interpretation** Update the shared host definition and operating instructions.
+
+**Inferred user intent** Make gate requests work when away from the lab.
+
+### What I did
+
+- Checked Tailscale reachability, SSH identity and the scheduler socket. Edited .gate.d/01-hosts.ts, AGENTS.md and both tool READMEs.
+
+### Why
+
+- One host entry is shared by SSH forwarding and rsync. MagicDNS lets the tailnet resolve the endpoint.
+
+### What worked
+
+- tailscale ping --c 1 --timeout 5s uu returned a pong via DERP(nyc) in 120ms. SSH with HostKeyAlias=uu.local printed uu. A connection to /home/manuel/ctk-uu/gated/gated.sock succeeded.
+
+### What didn't work
+
+- ssh -o BatchMode=yes -o ConnectTimeout=8 manuel@uu hostname and the same command with 100.126.28.113 or uu.tail879302.ts.net returned "Host key verification failed."
+- npm run -s gate -- hosts initially reported "gate: ssh to manuel@uu failed (exit 255): Host key verification failed."
+
+### What I learned
+
+- MagicDNS resolved the short name to the Tailscale address. The SSH trust entry was scoped to the LAN name.
+
+### What was tricky to build
+
+- The SSH client uses BatchMode. Verifying a connection under the existing alias does not enroll the new name.
+
+### What warrants a second pair of eyes
+
+- Each client must verify the host identity when it starts using the short name.
+
+### What should be done in the future
+
+- Keep the host setup instructions aligned with the shared configuration.
+
+### Code review instructions
+
+- Inspect the uu entry and run npm run gate -- hosts from the root.
+
+### Technical details
+
+- No change to the daemon socket, server deployment or machine budgets.

@@ -1,6 +1,6 @@
 # tools/uu: the throughput and timing machine
 
-`uu.local` (an AMD Ryzen 9 3950X: 16 cores, 32 threads, 62 GiB, Ubuntu 22.04) runs this repository's gates, corpora,
+`uu` ([Tailscale MagicDNS](../gate/README.md#hosts), LAN name `uu.local`, an AMD Ryzen 9 3950X: 16 cores, 32 threads, 62 GiB, Ubuntu 22.04) runs this repository's gates, corpora,
 fuzzing campaigns and timed benchmark runs. It is shared by several agents at once, so it has a protocol: everything
 runs in user space under `~/ctk-uu/`, throughput work stays off the CPUs reserved for timing, and timed runs take one
 lock. These scripts are that protocol, with [`tools/gate`](../gate)'s gated, the scheduler every test request and timed

@@ -8,18 +8,13 @@ from statistics import median
 import sys
 
 here = Path(__file__).resolve().parent
-sources = here.parent / 'sources'
 inventory = json.loads((here / '08-timing' / 'sources.json').read_text())
-proof = (sources / '39-workers-raw.txt').read_text()
 variants = {'A': ('before', 'unlimited'), 'B': ('before', 'bounded'),
             'C': ('candidate', 'unlimited'), 'D': ('candidate', 'bounded')}
 cases = [('vm', 'SUM-KERNEL'), ('vm', 'LIST-KERNEL'), ('vm', 'CONS'),
          ('native', 'SUM-KERNEL'), ('native', 'LIST-KERNEL')]
 orders = ('ABDC', 'BCAD', 'CDBA', 'DACB')
-phases = ('first', 'warm', 'sample')
 size = 256
-qualified = {}
-probes = set()
 
 
 def check(row):
@@ -42,23 +37,30 @@ def check(row):
     return row['fingerprint'], row['node']
 
 
-for line in re.findall(r'^\s*\| (\{"label".*\})$', proof, re.M):
-    r = json.loads(line)
-    key = r['variant'], r['backend']
-    assert r['mode'] == 'probe' and 'wallMs' not in r and 'cpuUs' not in r
-    assert r['repetitions'] == 1
-    assert qualified.setdefault(key, check(r)) == check(r)
-    signature = (*key, r['name'], r['phase'])
-    assert signature not in probes
-    probes.add(signature)
-assert probes == {(v, b, n, p) for v in variants for b, n in cases for p in phases}
-assert len({f for f, node in qualified.values()}) == len(qualified)
-print('Qualified', len(probes), 'observations for', len(qualified), 'separate workers')
-for (v, b), (digest, node) in sorted(qualified.items()):
-    print(v, b, node, digest)
+def qualify(proof):
+    probes, qualified = set(), {}
+    phases = ('first', 'warm', 'sample')
+    if '"phase": "sample-1"' in proof:
+        phases = ('first', 'warm', *(f'sample-{i}' for i in range(1, 7)))
+    for line in re.findall(r'^\s*\| (\{"label".*\})$', proof, re.M):
+        r = json.loads(line)
+        key = r['variant'], r['backend']
+        assert r['mode'] == 'probe' and 'wallMs' not in r and 'cpuUs' not in r
+        assert r['repetitions'] == 1
+        identity = check(r)
+        assert qualified.setdefault(key, identity) == identity
+        signature = (*key, r['name'], r['phase'])
+        assert signature not in probes
+        probes.add(signature)
+    assert probes == {(v, b, n, p) for v in variants for b, n in cases for p in phases}
+    assert len({f for f, node in qualified.values()}) == len(qualified)
+    print('Qualified', len(probes), 'observations for', len(qualified), 'separate workers')
+    for (v, b), (digest, node) in sorted(qualified.items()):
+        print(v, b, node, digest)
+    return qualified, phases
 
 
-def batches(file):
+def batches(file, qualified, phases):
     rows = [json.loads(line) for line in file.read_text().splitlines()]
     pilots, measured = defaultdict(list), defaultdict(list)
     for r in rows:
@@ -86,12 +88,21 @@ def batches(file):
             for v in variants:
                 series = measured[b, n, i, v]
                 assert tuple(r['phase'] for r in series) == phases
-                assert [r['repetitions'] for r in series] == [1, count, count]
-                first, warm, sample = series
+                assert [r['repetitions'] for r in series] == [1] + [count]*(len(phases)-1)
+                first, warm, *samples = series
+                # Each process contributes one late median, including the one-sample control.
+                early = median(r['wallMs'] for r in samples[:3])
+                late = median(r['wallMs'] for r in samples[-3:])
+                cpu = median(r['cpuUs'] for r in samples[-3:])
+                sample = samples[0]
+                for key in ('calls', 'collections', 'entries', 'words'):
+                    assert len({r[key] for r in samples}) == 1
                 run[v] = dict(
-                    us=sample['wallMs']*1000/sample['calls'], cpu=sample['cpuUs']/sample['calls'],
-                    first=first['wallMs']*1000/first['calls'], warmRatio=sample['wallMs']/warm['wallMs'],
-                    reps=count, calls=sample['calls'], gc=sample['collections'], wall=sample['wallMs'],
+                    us=late*1000/sample['calls'], cpu=cpu/sample['calls'],
+                    first=first['wallMs']*1000/first['calls'], warmRatio=late/warm['wallMs'],
+                    lateEarly=late/early, early=early*1000/sample['calls'],
+                    reps=count, calls=sample['calls'], gc=sample['collections'],
+                    wall=[r['wallMs'] for r in samples],
                     entries=sample['entries'], words=sample['words'], live=sample['live'])
             yield (b, n), run
 
@@ -100,11 +111,18 @@ def report(groups):
     for b, n in cases:
         runs = groups[b, n]
         series = [row for run in runs for row in run.values()]
-        print(f'{b} {n}: {len(runs)} rounds, {sum(r["wall"] < 100 for r in series)}/{len(series)} samples < 100ms')
+        wall = [t for r in series for t in r['wall']]
+        print(f'{b} {n}: {len(runs)} rounds, {sum(t < 100 for t in wall)}/{len(wall)} samples < 100ms')
         for key in ('reps', 'calls', 'words', 'entries', 'gc', 'live'):
             print(f'  {key}: {sorted({r[key] for r in series})}', end='')
         print()
-        for key in ('us', 'cpu', 'first', 'warmRatio'):
+        keys = ['us', 'cpu', 'first', 'warmRatio']
+        if len(wall) > len(series):
+            keys.extend(['early', 'lateEarly'])
+            for i in range(len(series[0]['wall'])):
+                drift = [r['wall'][i]*1000/r['calls'] for r in series]
+                print(f'    batch {i+1} us, median {median(drift):.4f} range {min(drift):.4f}..{max(drift):.4f}')
+        for key in keys:
             values = [median(run[v][key] for run in runs) for v in variants]
             print(f'  {key:>10} A B C D:', ' '.join(f'{x:.4f}' for x in values))
         for num, den in ('DC', 'CA', 'DB', 'BA'):
@@ -114,8 +132,9 @@ def report(groups):
                   f' CPU {median(cpu):+.2f}% rounds', ' '.join(f'{x:+.2f}' for x in times))
 
 
+proof, file = map(Path, sys.argv[1:])
+qualified, phases = qualify(proof.read_text())
 data = defaultdict(list)
-for path in sys.argv[1:]:
-    for case, run in batches(Path(path)):
-        data[case].append(run)
+for case, run in batches(file, qualified, phases):
+    data[case].append(run)
 report(data)

@@ -85,8 +85,16 @@ RelatedFiles:
       Note: Verified comparison of every backend, collection schedule and trigger
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/42-costs-local.txt
       Note: Short-batch differences and warm-up sensitivity
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/43-verdict.txt
+      Note: Exclude the reused single-batch qualification at the historical Gate base
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt
+      Note: Qualify eight fresh fingerprints with six sample positions
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/47-late-local.txt
+      Note: Check paired differences and early-versus-late drift
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl
       Note: Paired ordinary allocation timing on uu
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.jsonl
+      Note: Balanced six-batch measurement on uu
 ExternalSources: []
 Summary: Translate a configured word-budget refusal into a live Lisp condition with measured headroom.
 LastUpdated: 2026-12-16T03:03:22.010114787-05:00
@@ -681,3 +689,31 @@ pin = H.finish()
 Pass `pin` as an argument to the staging probe, each of the eight worker probes and the timed request. [The worker setup](../scripts/08-timing/sources.py) recomputes it from the files actually received. A mismatch prevents measuring a different workload. The digest binds the job to the script and fixture contents. Within that job, a separate fingerprint still distinguishes the eight specific runtime, engine and budget combinations. A [three-job local check](../sources/44-pin-local.txt) verified that the TypeScript and Python digest procedures agreed. The earlier short-batch evidence was already matched by the full worker fingerprint, so the discovery does not invalidate those records.
 
 The pin changed the outcome of the qualification. [Request r9524](../sources/45-verdict.txt) ran all nine items on uu. The [new logs](../sources/45-repeat-raw.txt) contain 160 records with distinct fingerprints for each of eight workers. There are 20 `first` rows, 20 `warm` rows and 20 in each of the six measured positions. The staging command and all eight executed workers had the same input pin. The unclocked probes use one repetition throughout.
+
+### Repeated workloads and interpretation
+
+The recorded driver revision is `ea0e106`. Its [timing request r9535](../sources/46-measure.txt) ran on CPU 15 on uu and returned [791 records](../sources/cl19-repeat-ea0e106.jsonl). The [scheduler state](../sources/cl19-repeat-ea0e106.state.txt) reports 3,795 MHz before, 3,789 MHz afterward and up to 3.1% activity on another CPU of the same group. Both [record readers](../sources/47-costs.txt) passed. The [late-window results](../sources/47-late-local.txt) give individual per-process ratios and the [short-batch reader](../sources/47-short-local.txt) reproduced the first comparison using the same analysis code.
+
+The following table uses microseconds per call for the median of the last three batches in each process, then the median across four processes. Paired changes are again calculated within each block first. A positive change means the numerator took longer.
+
+| Workload | A | B | C | D | D / C | C / A | D / B | B / A |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| VM sum | 1,795 | 1,732 | 1,853 | 1,714 | −4.74% | +2.30% | −0.97% | −4.34% |
+| VM list | 2,493 | 2,452 | 2,542 | 2,524 | −0.52% | −0.62% | +2.62% | −3.01% |
+| Host `CONS` | 2.235 | 2.194 | 2.292 | 2.412 | +5.26% | −1.31% | +10.92% | −3.17% |
+| Native sum | 2,979 | 2,418 | 2,522 | 2,509 | −0.81% | −5.95% | −1.58% | −8.98% |
+| Native list | 4,986 | 4,412 | 3,938 | 4,221 | +3.44% | −8.06% | −4.84% | +0.35% |
+
+The change from short to repeated batches is large enough to affect interpretation. The native list median across all variants and positions moved from 8,551 µs in batch one to 4,046 µs in batch six. The later three-batch median within each process was 0.77–0.81 times its early median across the four configurations. The corresponding VM list ratios were 0.79–0.82. Calibration on earlier calls alone did not predict this behavior. Of 96 batches per workload, 77 VM list and 65 native list measurements fell below the calibration target. The other 288 batches stayed above 100 ms. No sample was discarded.
+
+For the current runtime the paired `D / C` changes crossed zero in each of the five workloads. The VM list changed by −17.18% to +26.28% across the four rounds. The native list changed by −12.10% to +11.87%. The evidence does not isolate a consistent cost of enabling the finite budget for these application kernels. The nonallocating control also moved substantially, and the data do not establish a cause for the within-process changes.
+
+The direct `CONS` case warrants attention. The finite revision comparison `D / B` changed by +3.62%, +18.23%, +22.11% and +1.81%. All four rounds were slower with the new implementation, unlike the shorter comparison. A direct primitive pays for a fresh outer drive for each allocation. This observation gives a reason to isolate that specific workload before drawing a conclusion about per-drive work.
+
+### Isolating the direct primitive
+
+The simplest follow-up would repeat the same four timed processes for `CONS`, each after first running the arithmetic and list workloads. That would leave the effect of the two prior workloads in the host's execution history. Instead, load the same application but enter only the direct primitive workload. Keep the four balanced orders, fixed capacity, finite limit, exact checksums and six measured batches. Run each configuration in its own fresh process and qualify all four new fingerprints independently.
+
+Choose a single count for these direct calls. The shortest batch in the repeated `CONS` series averaged 1.8417 µs per application. A one-millisecond disturbance represents one part in a thousand of a one-second batch, a smaller fraction than the observed +1.81% to +22.11% effect. At that rate a one-second batch requires at least `ceil(1,000,000 / (1.8417 × 256))` repetitions. The next power of two in the existing doubling protocol is 4,096, giving 1,048,576 applications per batch. Record any batch that proves faster. The longer test uses the same application import, test code, timing method and analysis. Its different execution history is an intentional change.
+
+The calculation still estimates the whole public primitive call, including the returned element check. It cannot establish a cost per comparison in `Heap.make`. Compare `D / B`, `D / C` and the two controls in this setting. Report both the earlier observation and this follow-up even if they disagree.

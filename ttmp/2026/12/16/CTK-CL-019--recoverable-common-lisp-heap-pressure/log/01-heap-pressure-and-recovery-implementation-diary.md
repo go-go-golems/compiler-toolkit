@@ -674,3 +674,57 @@ Request r9524 passed with nine fresh jobs. Retrieved the raw logs before freezin
 for suite in storage-stage storage-check-a-vm storage-check-a-native storage-check-b-vm storage-check-b-native storage-check-c-vm storage-check-c-native storage-check-d-vm storage-check-d-native; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9524 cl/$suite@x64 --tail 42; done
 rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt |sort|uniq -c; rg -c '^r9524 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt; rg -o '"phase": "[^"]+"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt |sort|uniq -c
 ```
+
+## Step 11 — Compare late process behavior with the first measured batch
+
+Pinned driver `ea0e106` ran on uu as r9535. Validated all 791 records against the fresh jobs before comparing the last three batches in each process.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Extended `scripts/10-costs.py` to consume the short and repeated observations using their respective qualification records. Tested both through Gate. Audited each batch count, the median within a process, and the four paired changes between processes.
+
+### Why
+
+The first sample in the native list test was about 1.4 times the warm-up batch. Measuring the trend can reveal whether a one-batch timing is representative.
+
+### What worked
+
+The scheduler reserved CPU 15 and reported exit 0. The later three native list samples had median elapsed times of 0.77–0.81 times those of the first three, depending on the variant. All 160 unclocked observations and all 791 timed rows had the expected workload identities and exact counts.
+
+### What didn't work
+
+Every paired current budget comparison changed sign across rounds. A higher count would have been necessary to meet 100 ms for 77 of the VM list and 65 of the native list batches after earlier optimization. All observations remain in the data. No gate failed.
+
+### What I learned
+
+For direct host CONS calls with an explicit limit, all four late ratios of candidate to baseline were positive. This difference was smaller or reversed in the short measurement. The direct case has a distinct invocation pattern because it creates an outer drive per pair.
+
+### What was tricky to build
+
+Cumulative word charges match between variants, while the late medians have different scales from early batches. The original state file digest before stripping its trailing space was `6d6d4361ef655baa9f07e5654709fdd3d3162c16a685d05ab1a45a970f81adca`. Timing JSONL unchanged.
+
+### What warrants a second pair of eyes
+
+The history of sum and list operations in the same worker may affect the subsequent direct primitive case. The measurements alone do not isolate the cause.
+
+### What should be done in the future
+
+Separate the direct primitive from the preceding kernels. The fastest observed direct call determines a count of 4,096 groups of 256 calls per measured batch. Independently qualify each isolated worker.
+
+### Code review instructions
+
+Read `sources/47-late-local.txt` beside `sources/47-short-local.txt`. Verify the `D / B` direct CONS row separately from `D / C`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/73-compare.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-repeat-ea0e106; npm run -s gate -- unlink 73-compare.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/75-costs.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-costs,cl/storage-late; npm run -s gate -- unlink 75-costs.local.ts
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.state.txt
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/43-verdict.txt:Exclude the reused single-batch qualification at the historical Gate base' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/45-repeat-raw.txt:Qualify eight fresh fingerprints with six sample positions' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.jsonl:Balanced six-batch measurement on uu' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/47-late-local.txt:Check paired differences and early-versus-late drift'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Verify all 791 records from the repeated uu comparison r9535. Separate the mixed budget effect from the consistently slower finite direct-call result, and design a focused run.'
+```

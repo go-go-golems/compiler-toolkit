@@ -43,3 +43,7 @@ Checkpoint r9296 passed 366 items and timed request r9517 matched all eight qual
 ## 2026-12-16
 
 Detect stale pre-RET7 ticket fingerprints in r9523. Pin the workload in the Gate command, verify its received bytes and prepare independent repeated-batch probes.
+
+## 2026-12-16
+
+Verify all 791 records from the repeated uu comparison r9535. Separate the mixed budget effect from the consistently slower finite direct-call result, and design a focused run.

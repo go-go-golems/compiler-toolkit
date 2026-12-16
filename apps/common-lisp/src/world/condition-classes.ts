@@ -1,5 +1,5 @@
 import { text } from './array-text.ts';
-import { classForm, decodeDefinition, definition, fields, type Definition, type Slot } from './class-forms.ts';
+import { checkSlot, classForm, decodeDefinition, definition, definitionEdges, fieldEdges, fields, slotNames, suppliedValue, type Definition, type Fields } from './class-forms.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
 import type { MethodTable } from './generics.ts';
@@ -8,6 +8,8 @@ import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
 import { unpack } from './list.ts';
 import type { World } from './world.ts';
+
+type ConditionLayout = Fields & { report?: Word };
 
 const standardSlots: [string, string[]][] = [
   ['SIMPLE-CONDITION', ['FORMAT-CONTROL', 'FORMAT-ARGUMENTS']],
@@ -27,6 +29,7 @@ export class ConditionClasses {
   private readonly world: World;
   private readonly machine: Machine;
   private readonly definitions = new Map<Word, Definition>();
+  private readonly layouts = new Map<Word, ConditionLayout>();
   private readonly methods: MethodTable;
   private readonly installed = new Map<Word, Word[]>();
   private readonly release: () => void;
@@ -58,30 +61,22 @@ export class ConditionClasses {
   close(): void {
     this.release();
     this.definitions.clear();
+    this.layouts.clear();
+    this.installed.clear();
   }
 
   private *roots() {
     yield this.unbound;
     for (const [name, d] of this.definitions) {
       yield name;
-      yield* d.access.keys();
-      yield* d.defaults.keys();
-      if (d.report !== undefined) yield d.report;
-      if (d.doc !== undefined) yield d.doc;
-      yield* d.defaults.values();
-      for (const slot of d.slots.values()) {
-        yield slot.name;
-        yield* slot.keys;
-        if (slot.init !== undefined) yield slot.init;
-        if (slot.type !== undefined) yield slot.type;
-        if (slot.doc !== undefined) yield slot.doc;
-        if (slot.shared?.value !== undefined) yield slot.shared.value;
-      }
+      yield* definitionEdges(d);
     }
   }
 
   private register(name: Word, d: Definition) {
     this.definitions.set(name, d);
+    // An ancestor may supply fields, defaults or a report to any descendant.
+    this.layouts.clear();
     const w = this.world;
     const cls = w.types.requireClass(name);
     if (d.doc !== undefined) this.machine.documentation(cls, text(w.heap, d.doc));
@@ -90,9 +85,7 @@ export class ConditionClasses {
     for (const [fn, { write, slot }] of d.access) {
       const specializers = write ? [w.types.requireClass(w.t), cls] : [cls];
       installed.push(this.methods.builtin(fn, specializers, args => {
-        const obj = args[write ? 1 : 0], lineage = this.lineage(w.types.of(obj));
-        if (write) return [this.write(obj, slot, args[0], lineage)];
-        return [this.bound(obj, slot, lineage)];
+        return [write ? this.write(args[1], slot, args[0]) : this.bound(args[0], slot)];
       }, { captures: [slot] }));
     }
     this.installed.set(name, installed);
@@ -106,6 +99,22 @@ export class ConditionClasses {
       if (d) result.push(d);
     }
     return result;
+  }
+
+  private layout(name: Word): ConditionLayout {
+    const current = this.layouts.get(name);
+    if (current) return current;
+    const lineage = this.lineage(name);
+    const layout = { ...fields(lineage), report: lineage.find(d => d.report !== undefined)?.report };
+    this.layouts.set(name, layout);
+    return layout;
+  }
+
+  /** A default can install another condition definition and collect before
+   * the outer constructor has evaluated its remaining lexical closures. */
+  private initializing<T>(layout: Fields, run: () => T): T {
+    const release = this.world.heap.roots(() => fieldEdges(layout));
+    try { return run(); } finally { release(); }
   }
 
   private install([name, bases, specs, ...options]: Word[]): Word {
@@ -125,15 +134,14 @@ export class ConditionClasses {
       // A redeclared shared slot has fresh storage but can inherit its
       // initializer. Evaluate once, in the definition's dynamic environment.
       const effective = fields([d, ...this.lineage(name, parents)]);
-      for (const slot of d.slots.values()) {
-        if (!slot.shared) continue;
-        const declarations = effective.get(slot.name)!;
-        const init = declarations.find(decl => decl.init !== undefined)?.init;
-        if (init === undefined) continue;
-        const value = keep(this.machine.call(init, [])[0] ?? w.nil);
-        for (const decl of declarations) this.check(decl, value);
-        slot.shared.value = value;
-      }
+      this.initializing(effective, () => {
+        for (const slot of effective.slots.values()) {
+          if (!slot.shared || !d.slots.has(slot.name) || slot.init === undefined) continue;
+          const value = keep(this.machine.call(slot.init, [])[0] ?? w.nil);
+          checkSlot(w, slot, value, 'invalid condition slot value');
+          slot.shared.value = value;
+        }
+      });
       w.types.define(name, parents);
       w.types.ensureClass(name, w.cl('STANDARD-CLASS'));
       this.register(name, d);
@@ -141,75 +149,58 @@ export class ConditionClasses {
     });
   }
 
-  /** Look up a slot by symbol even for an inherited accessor. Redefining a
-   * slot in the child keeps its inherited readers, keys and missing initform. */
-  names(condition: Word, localOnly = false): Word[] | undefined {
-    const w = this.world;
-    const name = w.types.of(condition);
-    if (w.types.derives(name, w.cl('CONDITION'))) return this.keys(name, localOnly);
+  private of(condition: Word): ConditionLayout | undefined {
+    const w = this.world, name = w.types.of(condition);
+    return this.layouts.get(name) ?? (w.types.derives(name, w.cl('CONDITION')) ? this.layout(name) : undefined);
   }
 
-  private keys(name: Word, localOnly: boolean) {
-    const result: Word[] = [];
-    for (const [key, [slot]] of fields(this.lineage(name)))
-      if (!localOnly || !slot.shared) result.push(key);
-    return result;
+  has(condition: Word, key: Word) {
+    return this.of(condition)?.slots.has(key) ?? false;
+  }
+
+  names(condition: Word, localOnly = false): Word[] | undefined {
+    const layout = this.of(condition);
+    if (layout) return slotNames(layout, localOnly);
   }
 
   allocate(name: Word) {
     const data = [name];
-    for (const key of this.keys(name, true)) data.push(key, this.unbound);
+    for (const key of slotNames(this.layout(name), true)) data.push(key, this.unbound);
     return this.world.heap.allocate('record', data);
   }
 
-  read(condition: Word, key: Word, lineage = this.lineage(this.world.types.of(condition))): Word | undefined {
+  private offset(condition: Word, key: Word) {
     const h = this.world.heap;
-    for (const d of lineage) {
-      const slot = d.slots.get(key);
-      if (!slot) continue;
-      if (slot.shared) return slot.shared.value;
-      break;
-    }
-    for (let i = 1; i < h.length(condition); i += 2) {
-      if (h.get(condition, i) !== key) continue;
-      const value = h.get(condition, i + 1);
-      return value === this.unbound ? undefined : value;
-    }
+    for (let i = 1; i < h.length(condition); i += 2) if (h.get(condition, i) === key) return i + 1;
   }
 
-  private check(slot: Slot, value: Word) {
-    if (slot.type !== undefined && !this.world.types.matches(value, slot.type))
-      typeFault(this.world, value, slot.type, 'invalid condition slot value');
+  read(condition: Word, key: Word): Word | undefined {
+    const shared = this.of(condition)?.slots.get(key)?.shared;
+    if (shared) return shared.value;
+    const index = this.offset(condition, key);
+    if (index === undefined) return;
+    const value = this.world.heap.get(condition, index);
+    return value === this.unbound ? undefined : value;
   }
 
-  private bound(condition: Word, key: Word, lineage: Definition[]): Word {
-    if (!lineage.some(d => d.slots.has(key))) fault('missing condition slot');
-    const value = this.read(condition, key, lineage);
+  private bound(condition: Word, key: Word): Word {
+    if (!this.has(condition, key)) fault('missing condition slot');
+    const value = this.read(condition, key);
     if (value === undefined)
       fault('unbound condition slot', 'UNBOUND-SLOT', { NAME: key, INSTANCE: condition });
     return value;
   }
 
-  write(condition: Word, key: Word, value: Word | undefined, lineage = this.lineage(this.world.types.of(condition))): Word {
-    const h = this.world.heap;
-    let actual: Slot | undefined;
-    for (const d of lineage) {
-      const slot = d.slots.get(key);
-      if (slot) {
-        actual ??= slot;
-        if (value !== undefined) this.check(slot, value);
-      }
+  write(condition: Word, key: Word, value: Word | undefined): Word {
+    const slot = this.of(condition)?.slots.get(key);
+    if (slot && value !== undefined) checkSlot(this.world, slot, value, 'invalid condition slot value');
+    if (slot?.shared) slot.shared.value = value;
+    else {
+      const index = this.offset(condition, key);
+      if (index === undefined) fault('missing condition slot');
+      this.world.heap.set(condition, index, value ?? this.unbound);
     }
-    if (actual?.shared) {
-      actual.shared.value = value;
-      return value ?? condition;
-    }
-    for (let i = 1; i < h.length(condition); i += 2) {
-      if (h.get(condition, i) !== key) continue;
-      h.set(condition, i + 1, value ?? this.unbound);
-      return value ?? condition;
-    }
-    fault('missing condition slot');
+    return value ?? condition;
   }
 
   slot(condition: Word, name: string): Word | undefined {
@@ -218,8 +209,7 @@ export class ConditionClasses {
   }
 
   report(condition: Word): Word | undefined {
-    for (const d of this.lineage(this.world.types.of(condition)))
-      if (d.report !== undefined) return d.report;
+    return this.of(condition)?.report;
   }
 
   private selectClass(spec: Word): { name: Word, check: boolean } {
@@ -253,31 +243,21 @@ export class ConditionClasses {
     return h.scope(keep => {
       keep(spec);
       for (const arg of initargs) keep(arg);
-      const { name, check } = this.selectClass(spec), lineage = this.lineage(name);
-      const effective = fields(lineage);
-      const keys = [...effective.values()].flatMap(declarations => declarations.flatMap(d => d.keys));
-      const supplied = parseKeywords(w, initargs, 0, keys);
+      const { name, check } = this.selectClass(spec), layout = this.layout(name);
+      const supplied = parseKeywords(w, initargs, 0, layout.initargs);
       const evaluate = (fn: Word) => keep(this.machine.call(fn, [])[0] ?? w.nil);
-      for (const d of lineage)
-        for (const [arg, init] of d.defaults)
-          if (!supplied.has(arg)) supplied.set(arg, evaluate(init));
-
       const data = [name];
-      for (const [key, declarations] of effective) {
-        const actual = declarations[0];
-        let value: Word | undefined;
-        for (const [arg, x] of supplied)
-          if (declarations.some(d => d.keys.includes(arg))) { value = x; break; }
-        if (value === undefined && !actual.shared) {
-          const init = declarations.find(d => d.init !== undefined)?.init;
-          if (init !== undefined) value = evaluate(init);
+      this.initializing(layout, () => {
+        for (const [arg, init] of layout.defaults)
+          if (!supplied.has(arg)) supplied.set(arg, evaluate(init));
+        for (const slot of layout.slots.values()) {
+          let value = suppliedValue(slot, supplied);
+          if (value === undefined && !slot.shared && slot.init !== undefined) value = evaluate(slot.init);
+          if (value !== undefined) checkSlot(w, slot, value, 'invalid condition slot value');
+          if (!slot.shared) data.push(slot.name, value ?? this.unbound);
+          else if (value !== undefined) slot.shared.value = value;
         }
-        if (value !== undefined) {
-          for (const decl of declarations) this.check(decl, value);
-          if (actual.shared) actual.shared.value = value;
-        }
-        if (!actual.shared) data.push(key, value ?? this.unbound);
-      }
+      });
       const result = keep(h.allocate('record', data));
       if (check && !w.types.matches(result, spec))
         typeFault(w, result, spec, 'constructed condition does not match its requested type');

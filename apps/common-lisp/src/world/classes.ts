@@ -1,5 +1,5 @@
 import { text } from './array-text.ts';
-import { classForm, decodeDefinition } from './class-forms.ts';
+import { classForm, decodeDefinition, slotNames, suppliedValue } from './class-forms.ts';
 import { added, Layouts, type Layout } from './class-layouts.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
@@ -12,6 +12,7 @@ import { checked } from './primitives.ts';
 import type { World } from './world.ts';
 
 export interface ForeignSlots {
+  has(obj: Word, key: Word): boolean;
   names(obj: Word, localOnly?: boolean): Word[] | undefined;
   read(obj: Word, key: Word): Word | undefined;
   write(obj: Word, key: Word, value: Word | undefined): void;
@@ -87,14 +88,14 @@ export class Classes {
   slotNames(obj: Word, localOnly = false): Word[] {
     const layout = this.ensure(obj);
     if (!layout) return this.foreign?.names(obj, localOnly) ?? [];
-    return [...layout.slots.values()].filter(s => !localOnly || !s.shared).map(s => s.name);
+    return slotNames(layout, localOnly);
   }
 
   private access(op: Operation, obj: Word, key: Word, value?: Word): Word {
     const { w, layouts, methods, foreign } = this;
     if (w.heap.kind(key) !== 'symbol') typeFault(w, key, 'SYMBOL', 'expected a slot name');
     const layout = this.ensure(obj), slot = layout?.slots.get(key);
-    const exists = layout ? !!slot : foreign?.names(obj)?.includes(key);
+    const exists = layout ? !!slot : foreign?.has(obj, key);
     if (op === 'SLOT-EXISTS-P') return exists ? w.t : w.nil;
     if (!exists) {
       const args = [w.types.classOf(obj), obj, key, w.cl(op)];
@@ -152,8 +153,7 @@ export class Classes {
   /** Keep the argument packet intact, including duplicates. Only the
    * validation pass and the slot projection use leftmost keyword lookup. */
   private validate(layout: Layout, args: Word[], participants: [string, Word[]][]) {
-    const recognized = new Set<Word>();
-    for (const slot of layout.slots.values()) for (const key of slot.keys) recognized.add(key);
+    const recognized = new Set(layout.initargs);
     let open = false;
     for (const [name, required] of participants) {
       const keys = this.methods.keywords(this.w.cl(name), required);
@@ -201,11 +201,8 @@ export class Classes {
     const layout = this.require(obj), selected = names === w.t ? undefined : new Set(unpack(w, names));
     const supplied = parseKeywords(w, args, 0, [], true);
     for (const slot of layout.slots.values()) {
-      for (const [key, value] of supplied) {
-        if (!slot.keys.has(key)) continue;
-        layouts.write(obj, slot, value);
-        break;
-      }
+      const value = suppliedValue(slot, supplied);
+      if (value !== undefined) layouts.write(obj, slot, value);
     }
     for (const slot of layout.slots.values()) {
       if (slot.init === undefined || selected && !selected.has(slot.name) || layouts.read(obj, slot) !== undefined)

@@ -39,6 +39,7 @@ export function installClassNames(w: World, m: Machine, generics: MethodTable) {
 export function recordSlots(w: World, conditions: ConditionClasses): ForeignSlots {
   const { structures, heap, types } = w;
   return {
+    has: (obj, key) => structures.of(obj)?.fields.some(f => f.name === key) ?? conditions.has(obj, key),
     names: (obj, localOnly) => structures.of(obj)?.fields.map(f => f.name) ?? conditions.names(obj, localOnly),
     allocate(cls) {
       const name = types.className(cls);

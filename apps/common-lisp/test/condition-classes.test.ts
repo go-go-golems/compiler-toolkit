@@ -6,6 +6,7 @@ import { reader } from '../src/world/reader.ts';
 import { Generics } from '../src/world/generics.ts';
 import { Machine } from '../src/world/machine.ts';
 import { MacroRuntime } from '../src/world/expand.ts';
+import { definition, fields, slotNames, suppliedValue } from '../src/world/class-forms.ts';
 import { ConditionClasses } from '../src/world/condition-classes.ts';
 import { printer } from '../src/world/printer.ts';
 import { Session } from '../src/world/session.ts';
@@ -345,5 +346,55 @@ test('condition readers, writers and handlers share ordered inherited keys and a
               (read-n *problem*) (read-n (make-condition 'specific))
               (slot-boundp (allocate-instance (find-class 'specific)) 'n))`),
       ['(7 "n=7")', '(INTEGER 1 10)', '(INTEGER 2 20)', '7', '3', 'NIL']);
+  } finally { s.close(); }
+});
+
+test('field derivation is passive and combines declarations in precedence order', () => {
+  const base = definition(), child = definition(), cell = {};
+  base.slots.set(1n, { name: 1n, keys: [3n], init: 4n, type: 5n, shared: cell });
+  base.slots.set(6n, { name: 6n, keys: [], shared: cell });
+  base.defaults.set(3n, 4n).set(7n, 8n);
+  child.slots.set(1n, { name: 1n, keys: [2n, 3n], type: 9n });
+  child.defaults.set(3n, 10n);
+  assert.equal(fields([base]).size, 0);
+  const layout = fields([child, base]), slot = layout.slots.get(1n)!;
+  assert.equal(layout.size, 1);
+  assert.equal(slot.index, 0);
+  assert.equal(slot.init, 4n);
+  assert.deepEqual(slot.types, [9n, 5n]);
+  assert.equal(slot.shared, undefined);
+  assert.equal(layout.slots.get(6n)!.shared, cell);
+  assert.deepEqual(layout.initargs, [2n, 3n]);
+  assert.deepEqual([...layout.defaults], [[3n, 10n], [7n, 8n]]);
+  assert.deepEqual(slotNames(layout, true), [1n]);
+  assert.equal(suppliedValue(slot, new Map([[3n, 0n], [2n, 11n]])), 0n);
+  assert.deepEqual(cell, {});
+});
+
+test('a reentrant default preserves pending inherited lexical initializers only while needed', () => {
+  const s = new Session(stress()), h = s.world.heap;
+  try {
+    s.evaluate(`
+      (let ((saved (list :before)))
+        (define-condition antecedent ()
+          ((head :initform :first) (tail :initform saved))))
+      (defun replace-parent ()
+        (define-condition antecedent ()
+          ((tail :initform (list :after)) (head :initform :last)))
+        (list :changed))
+      (define-condition message (antecedent)
+        ((marker :initarg :marker)) (:default-initargs :marker (replace-parent)))
+      (defparameter *outer* (make-condition 'message))`);
+    h.collect();
+    assert.deepEqual(show(s, `
+      (let ((fresh (make-condition 'message :marker nil)))
+        (values (slot-value *outer* 'head) (slot-value *outer* 'tail) (slot-value *outer* 'marker)
+                (slot-value fresh 'head) (slot-value fresh 'tail) (slot-value fresh 'marker)))`),
+      [':FIRST', '(:BEFORE)', '(:CHANGED)', ':LAST', '(:AFTER)', 'NIL']);
+    const [retired] = s.evaluate("(slot-value *outer* 'tail)");
+    s.evaluate('(setf *outer* nil)');
+    h.collect();
+    assert(!h.alive(retired));
+    h.verify();
   } finally { s.close(); }
 });

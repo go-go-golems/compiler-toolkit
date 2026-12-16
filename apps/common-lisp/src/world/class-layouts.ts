@@ -1,16 +1,9 @@
-import { definition, fields, type Definition, type Slot } from './class-forms.ts';
-import { fault, typeFault } from './faults.ts';
+import { checkSlot, definition, definitionEdges, fieldEdges, fields, type Definition, type Effective, type Fields, type Slot } from './class-forms.ts';
+import { fault } from './faults.ts';
 import type { Word } from './heap.ts';
 import type { World } from './world.ts';
 
-type Effective = {
-  name: Word; keys: Set<Word>; types: Word[]; init?: Word;
-  shared?: Slot['shared']; index: number;
-};
-export type Layout = {
-  owner: Word; order: readonly Word[]; size: number;
-  slots: Map<Word, Effective>; defaults: Map<Word, Word>;
-};
+export type Layout = Fields & { owner: Word; order: readonly Word[] };
 type Descriptor = {
   direct: Definition; layout?: Layout; methods: Word[]; pending?: Slot[];
 };
@@ -18,32 +11,12 @@ type Descriptor = {
 function* directEdges(d: Descriptor) {
   if (d.layout) yield d.layout.owner;
   // Accessor handles are a weak removal index. Generics own active methods.
-  const { slots, defaults, access, doc } = d.direct;
-  if (doc !== undefined) yield doc;
-  yield* defaults.keys();
-  yield* defaults.values();
-  yield* access.keys();
-  for (const slot of slots.values()) {
-    yield slot.name;
-    yield* slot.keys;
-    if (slot.init !== undefined) yield slot.init;
-    if (slot.type !== undefined) yield slot.type;
-    if (slot.doc !== undefined) yield slot.doc;
-    if (slot.shared?.value !== undefined) yield slot.shared.value;
-  }
+  yield* definitionEdges(d.direct);
 }
 
 function* layoutEdges(layout: Layout) {
   yield* layout.order;
-  yield* layout.defaults.keys();
-  yield* layout.defaults.values();
-  for (const slot of layout.slots.values()) {
-    yield slot.name;
-    yield* slot.types;
-    yield* slot.keys;
-    if (slot.init !== undefined) yield slot.init;
-    if (slot.shared?.value !== undefined) yield slot.shared.value;
-  }
+  yield* fieldEdges(layout);
 }
 
 /** The class owns only its latest layout. An instance retains a historic
@@ -94,21 +67,8 @@ export class Layouts {
     const { types, heap, nil } = this.world;
     const order = types.classPrecedence(cls);
     const lineage = order.slice(0, -1).map(base => this.descriptor(base).direct);
-    const slots = new Map<Word, Effective>(), defaults = new Map<Word, Word>();
-    let size = 0;
-    for (const [name, declarations] of fields(lineage)) {
-      const { shared } = declarations[0];
-      slots.set(name, {
-        name, shared, index: shared ? -1 : size++,
-        keys: new Set(declarations.flatMap(s => s.keys)),
-        types: declarations.flatMap(s => s.type === undefined ? [] : [s.type]),
-        init: declarations.find(s => s.init !== undefined)?.init,
-      });
-    }
-    for (const ancestor of lineage)
-      for (const [name, init] of ancestor.defaults) if (!defaults.has(name)) defaults.set(name, init);
     const owner = heap.allocate('cell', [nil]);
-    const layout: Layout = { owner, order, size, slots, defaults };
+    const layout: Layout = { owner, order, ...fields(lineage) };
     this.versions.set(owner, layout);
     heap.attach(owner, () => layoutEdges(layout), () => { this.versions.delete(owner); });
     if (d.layout) heap.set(d.layout.owner, 0, owner);
@@ -163,7 +123,7 @@ export class Layouts {
           const init = slot.init ?? effective?.init;
           if (init === undefined) continue;
           const value = keep(evaluate(init));
-          if (effective) this.check(effective, value);
+          if (effective) checkSlot(this.world, effective, value);
           slot.shared!.value = value;
         }
       }
@@ -175,16 +135,11 @@ export class Layouts {
     this.build(cls, this.descriptor(cls));
   }
 
-  private check(slot: Effective, value: Word) {
-    for (const type of slot.types)
-      if (!this.world.types.matches(value, type)) typeFault(this.world, value, type, 'invalid slot value');
-  }
-
   // Standard instance record = [private marker, class, layout owner, locals].
   // The sole sentinel is private. NIL is an ordinary bound value.
   allocate(cls: Word) {
     const layout = this.current(cls), { heap, types } = this.world;
-    const values = heap.allocate('vector', Array<Word>(layout.size).fill(this.unbound));
+    const values = heap.filled('vector', layout.size, this.unbound);
     return heap.allocate('record', [types.instanceTag, cls, layout.owner, values]);
   }
 
@@ -205,7 +160,7 @@ export class Layouts {
 
   write(obj: Word, slot: Effective, value?: Word) {
     const h = this.world.heap;
-    if (value !== undefined && slot.types.length) h.scope(keep => this.check(slot, keep(value)));
+    if (value !== undefined) checkSlot(this.world, slot, value);
     if (slot.shared) slot.shared.value = value;
     else h.set(h.get(obj, 3), slot.index, value ?? this.unbound);
   }

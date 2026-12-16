@@ -219,3 +219,63 @@ Inspect `20-ret4-slots-sizing-pilot.jsonl` filtering on `round === 1`. Each row 
 ### Technical details
 
 The driver reads `Heap.describe()` before and after the measured call. The explicit post-call collection is outside the elapsed interval, recorded separately in `collectMs`. Startup, compilation and root checks are outside that interval as well.
+
+## Step 4 — Compute effective fields once, keeping names on each object
+
+I moved the inheritance rules and slot declarations' root enumeration into `class-forms.ts`. This first variant keeps the old physical condition representation. That isolates the benefit of computing effective declarations and avoids attributing it to a later storage change.
+
+### Prompt Context
+
+**User prompt** See step 1.
+
+**Assistant interpretation** Remove duplicate declaration logic where both clients agree. Retain callback timing in each client.
+
+**Inferred user intent** Preserve two distinct language protocols while giving their common rules a single implementation.
+
+**Commit** `2461eb5` — Calibrate matched slot workloads and isolate writes to shared class cells.
+
+### What I did
+
+The full baseline ran on uu as `r7497`, tree `26d1b0765486fb28`, job `j7498`, CPU 15. It completed in 23 seconds, recording 248 rows. The link and timing command below ran before the production changes.
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/gate/92-slots-timing.ts && PATH="/tmp/ctk-cl-ret4-slots/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-ret4-slots/ttmp/2026/12/15/CTK-CL-RET4--review-lisp-runtime-representations-and-object-protocols/sources tools/bench/uu.sh 20-ret4-slots-before; rc=$?; npm run -s gate -- unlink 92-slots-timing.local.ts; exit $rc
+```
+
+I removed the intermediate declaration arrays from `fields`. It now computes ordered defaults, first supplied initializers, local indices, shared cell identities, keyword sets and the full sequence of constraints. `Layouts` retains its version owners. `ConditionClasses` keeps just the currently demanded layouts and clears the map when installing any condition. The slot protocol asks for existence directly instead of materializing a name array. Standard allocation uses the existing heap's filled vector operation.
+
+### Why
+
+A common class registry would impose the standard instance migration protocol on conditions. The actual shared operation is a pure fold over the ordered declarations. Only the storage owners can decide which declaration remains current.
+
+### What worked
+
+The ticket's local Gate test from step 2 passed again on tree `7d688a6a6b8d949a`, 1 item in 29 s. New tests include a pure declaration check and a default that redefines the parent while the old lexical initializer still needs to run.
+
+### What didn't work
+
+`git diff --cached --check` reported `20-ret4-slots-sizing-pilot.state.txt:3: trailing whitespace.` I stripped the trailing blanks from the CPU utilization line with `sed -i 's/ *$//'` before recording timing state. The JSONL measurements remain unmodified.
+
+### What I learned
+
+An effective declaration is useful even with the original array of alternating names and values. It removes repeated grouping, type selection and shared-cell lookup.
+
+### What was tricky to build
+
+A condition initializer can replace its own ancestors while the outer call still references inherited thunks. The active constructor registers the old effective edges as temporary roots and releases them in `finally`. An individual checked write keeps outstanding type constraints across predicates.
+
+### What warrants a second pair of eyes
+
+Validate that an unrelated definition does not strand a newly inactive descriptor. Only the current registry should own a live initializer after construction returns.
+
+### What should be done in the future
+
+Try a shared immutable local order. Compare it to this implementation for tiny records and for old instances.
+
+### Code review instructions
+
+Read the new pure test as a minimal call, composed extension and passive inspection of `fields([base])`, `fields([child, base])` and `slotNames(layout, true)`. These are internal functions. No author-facing API changes.
+
+### Technical details
+
+A slot initialized by an explicitly supplied NIL remains bound. Zero-valued words are valid. The first matching argument in the supplied map wins even when a parent declared that key. No executable initializer runs during field derivation.

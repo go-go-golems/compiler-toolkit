@@ -198,5 +198,5 @@ export { EntryPlan, onEntry } from './world/backend.ts';
 export type { Activation, Backend, Deployment, EntrySelector, Executable, FormGraph, FormStages, Original, ProgramEntry, RegionEvent, Request } from './world/backend.ts';
 export { Native, native } from './world/native.ts';
 export type { NativeLink } from './world/native.ts';
-export type { FrameLayout, FunctionSites, NativeFlow, NativeFunction, NativePoint, NativeSites, Specialization, Specialize } from './world/native-abi.ts';
+export type { FrameLayout, FunctionSites, LoopSummary, NativeFlow, NativeFunction, NativePoint, NativeSites, Specialization, Specialize } from './world/native-abi.ts';
 export type { Kernel } from './world/kernel.ts';

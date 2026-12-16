@@ -13,7 +13,6 @@ import time
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / '40-program.lisp'
 SBCL = HERE.parents[1] / 'CTK-CL-015--common-lisp-object-system-and-generic-dispatch' / 'scripts/47-sbcl.lisp'
-DIGEST = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
 CHECK = len(sys.argv) == 1
 COMMIT, LABEL = ('probe', 'probe') if CHECK else sys.argv[1:]
 PILOT = LABEL.endswith('-pilot')
@@ -40,9 +39,10 @@ def emit(meta, phase, **values):
 
 
 @contextmanager
-def worker(engine, role, path, order, profile=False):
+def worker(engine, role, path, order, profile=False, source=SOURCE, oracle=expected):
     mode = 'check' if CHECK else 'profile' if profile else 'time'
-    args = [str(SOURCE), str(path), engine, mode]
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    args = [str(source), str(path), engine, mode]
     cmd = (['sbcl', '--noinform', '--no-userinit', '--no-sysinit', '--disable-debugger',
             '--script', str(SBCL)] if engine == 'sbcl' else
            ['node', '--conditions=ctk-source', str(HERE / '41-ctk.mjs')]) + args
@@ -52,7 +52,7 @@ def worker(engine, role, path, order, profile=False):
         line = child.stdout.readline().split()
         elapsed = now()-started
         assert len(line) == 2 and line[0] == 'READY', (cmd, line)
-        meta = dict(engine=engine, version=line[1], commit=COMMIT, label=LABEL, source=DIGEST,
+        meta = dict(engine=engine, version=line[1], commit=COMMIT, label=LABEL, source=digest,
                     role=role, order=order, mode=mode)
         emit(meta, 'startup', wall_us=elapsed/1000)
 
@@ -71,7 +71,7 @@ def worker(engine, role, path, order, profile=False):
                 values = json.loads(text)
                 assert values.pop('op') == op
             if op.endswith('-BATCH'):
-                value = expected(op[:-6].lower(), n) * count
+                value = oracle(op[:-6].lower(), n) * count
                 assert values['checksum'] == value, (engine, op, n, count, values['checksum'], value)
                 if engine == 'vm':
                     assert not values['counters']['entries']
@@ -92,13 +92,25 @@ def worker(engine, role, path, order, profile=False):
                  voluntary_switches=usage.ru_nvcsw, involuntary_switches=usage.ru_nivcsw)
 
 
-def build(engine, folder, r, profile=False):
-    path = folder / ('program.fasl' if engine == 'sbcl' else 'program.v8')
-    with worker(engine, 'compiler', path, r, profile) as (meta, send):
+def build(engine, folder, r, profile=False, source=SOURCE):
+    path = folder / ('program.fasl' if engine == 'sbcl' else 'program.ctk')
+    with worker(engine, 'compiler', path, r, profile, source) as (meta, send):
         compiled = send('BUILD')
         emit(meta, 'build', artifact_bytes=path.stat().st_size, **compiled)
         emit(meta, 'built', **send('COLLECT'))
     return path
+
+
+def calibrated(send, op, n, ping, warm):
+    # Mirror CL-015: less than 1% contribution from the larger of a
+    # 1 ms timer quantum or a typical command round trip.
+    goal = max(1000, ping)*100
+    count = 1
+    while warm['wall_us'] < goal:
+        count *= 2
+        warm = send(op, n, count)
+    send('COLLECT')
+    return send(op, n, count)
 
 
 def execute(engine, path, r, profile=False):
@@ -119,28 +131,21 @@ def execute(engine, path, r, profile=False):
             if CHECK:
                 print('CHECK', engine, name, warm['checksum'], flush=True)
                 continue
-            # Mirror CL-015: less than 1% contribution from the larger of a
-            # 1 ms timer quantum or a typical command round trip.
-            goal = max(1000, ping)*100
-            count = 1
-            while warm['wall_us'] < goal:
-                count *= 2
-                warm = send(op, WIDTH, count)
-            send('COLLECT')
-            emit(meta, 'steady', name=name, **send(op, WIDTH, count))
+            emit(meta, 'steady', name=name, **calibrated(send, op, WIDTH, ping, warm))
         emit(meta, 'retained', **send('COLLECT'))
 
 
-# Rotate each of the six program engines into each execution position once.
-# Alternate build order. All CTK workers consume the same private artifact.
-for r in range(1 if CHECK or PILOT else len(ENGINES)):
-    with TemporaryDirectory(prefix='ctk-cl16-') as tmp:
-        folder = Path(tmp)
-        paths = {e: build(e, folder, r) for e in (['vm','sbcl'] if r%2 == 0 else ['sbcl','vm'])}
-        for engine in ENGINES[r:] + ENGINES[:r]:
-            execute(engine, paths['sbcl' if engine == 'sbcl' else 'vm'], r)
-if not CHECK:
-    with TemporaryDirectory(prefix='ctk-cl16-profile-') as tmp:
-        path = build('vm', Path(tmp), 0, True)
-        for engine in ['baseline', 'combined']:
-            execute(engine, path, 0, True)
+if __name__ == '__main__':
+    # Rotate each of the six program engines into each execution position once.
+    # Alternate build order. All CTK workers consume the same private artifact.
+    for r in range(1 if CHECK or PILOT else len(ENGINES)):
+        with TemporaryDirectory(prefix='ctk-cl16-') as tmp:
+            folder = Path(tmp)
+            paths = {e: build(e, folder, r) for e in (['vm','sbcl'] if r%2 == 0 else ['sbcl','vm'])}
+            for engine in ENGINES[r:] + ENGINES[:r]:
+                execute(engine, paths['sbcl' if engine == 'sbcl' else 'vm'], r)
+    if not CHECK:
+        with TemporaryDirectory(prefix='ctk-cl16-profile-') as tmp:
+            path = build('vm', Path(tmp), 0, True)
+            for engine in ['baseline', 'combined']:
+                execute(engine, path, 0, True)

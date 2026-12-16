@@ -1,0 +1,58 @@
+#gate node_modules ready
+#gate cl/region-paired: python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-paired.py
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/e1853e-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T09:33:52.410Z
+#gate enforced: 549 of the tree's 9742 files (its declared inputs), traced
+CHECK vm inline 1 1 1 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm inline 16 1 2736 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm inline 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm numeric 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm triangular 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm simplex 256 1 2763520 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm raster 256 1 5020032 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm promote 256 1 256 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK vm store 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 0, 'regions': 0, 'invocations': 0, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 0, 'wordsOut': 0}
+CHECK ordinary inline 1 1 1 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 25, 'invocations': 13, 'steps': 65, 'fast': 8, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 23, 'wordsOut': 12}
+CHECK ordinary inline 16 1 2736 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 190, 'invocations': 118, 'steps': 770, 'fast': 113, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 263, 'wordsOut': 102}
+CHECK ordinary inline 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 2830, 'invocations': 1798, 'steps': 12050, 'fast': 1793, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 4103, 'wordsOut': 1542}
+CHECK ordinary numeric 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 257, 'regions': 2830, 'invocations': 2054, 'steps': 9234, 'fast': 1025, 'misses': 0, 'kernelHits': 256, 'kernelMisses': 0, 'wordsIn': 4615, 'wordsOut': 2822}
+CHECK ordinary triangular 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1799, 'invocations': 1027, 'steps': 7436, 'fast': 769, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 2565, 'wordsOut': 1028}
+CHECK ordinary simplex 256 1 2763520 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 297358, 'invocations': 197894, 'steps': 955026, 'fast': 98689, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 329223, 'wordsOut': 164486}
+CHECK ordinary raster 256 1 5020032 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 4260, 'invocations': 2922, 'steps': 17263, 'fast': 2099, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 5636, 'wordsOut': 2821}
+CHECK ordinary promote 256 1 256 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1296, 'invocations': 1287, 'steps': 6172, 'fast': 770, 'misses': 2, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 2061, 'wordsOut': 779}
+CHECK ordinary store 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 3344, 'invocations': 2311, 'steps': 8981, 'fast': 769, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 4618, 'wordsOut': 3081}
+CHECK combined inline 1 1 1 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK combined inline 16 1 2736 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK combined inline 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK combined numeric 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 257, 'regions': 2830, 'invocations': 2054, 'steps': 9234, 'fast': 1025, 'misses': 0, 'kernelHits': 256, 'kernelMisses': 0, 'wordsIn': 4615, 'wordsOut': 2822}
+CHECK combined triangular 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 4, 'wordsOut': 2}
+CHECK combined simplex 256 1 2763520 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 4, 'wordsOut': 2}
+CHECK combined raster 256 1 5020032 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK combined promote 256 1 256 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1296, 'invocations': 1287, 'steps': 6172, 'fast': 770, 'misses': 2, 'kernelHits': 0, 'kernelMisses': 1, 'wordsIn': 2065, 'wordsOut': 779}
+CHECK combined store 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 3344, 'invocations': 2311, 'steps': 8981, 'fast': 769, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 4618, 'wordsOut': 3081}
+CHECK entry inline 1 1 1 {'linked': 1, 'released': 0, 'bytes': 13776, 'liveBytes': 13776, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK entry inline 16 1 2736 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK entry inline 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK entry numeric 256 1 11184896 {'linked': 2, 'released': 0, 'bytes': 27552, 'liveBytes': 27552, 'entries': 257, 'regions': 2830, 'invocations': 2054, 'steps': 9234, 'fast': 1025, 'misses': 0, 'kernelHits': 256, 'kernelMisses': 0, 'wordsIn': 4615, 'wordsOut': 2822}
+CHECK entry triangular 256 1 32640 {'linked': 1, 'released': 0, 'bytes': 13776, 'liveBytes': 13776, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 4, 'wordsOut': 2}
+CHECK entry simplex 256 1 2763520 {'linked': 1, 'released': 0, 'bytes': 13776, 'liveBytes': 13776, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 4, 'wordsOut': 2}
+CHECK entry raster 256 1 5020032 {'linked': 1, 'released': 0, 'bytes': 21968, 'liveBytes': 21968, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK entry promote 256 1 256 {'linked': 1, 'released': 0, 'bytes': 13776, 'liveBytes': 13776, 'entries': 1, 'regions': 1296, 'invocations': 1287, 'steps': 6172, 'fast': 770, 'misses': 2, 'kernelHits': 0, 'kernelMisses': 1, 'wordsIn': 2065, 'wordsOut': 779}
+CHECK entry store 256 1 32640 {'linked': 1, 'released': 0, 'bytes': 13776, 'liveBytes': 13776, 'entries': 1, 'regions': 3344, 'invocations': 2311, 'steps': 8981, 'fast': 769, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 4618, 'wordsOut': 3081}
+CHECK baseline inline 1 1 1 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK baseline inline 16 1 2736 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK baseline inline 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK baseline numeric 256 1 11184896 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 257, 'regions': 2830, 'invocations': 2054, 'steps': 9234, 'fast': 1025, 'misses': 0, 'kernelHits': 256, 'kernelMisses': 0, 'wordsIn': 4615, 'wordsOut': 2822}
+CHECK baseline triangular 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 4, 'wordsOut': 2}
+CHECK baseline simplex 256 1 2763520 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 4, 'wordsOut': 2}
+CHECK baseline raster 256 1 5020032 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1, 'invocations': 1, 'steps': 0, 'fast': 0, 'misses': 0, 'kernelHits': 1, 'kernelMisses': 0, 'wordsIn': 6, 'wordsOut': 2}
+CHECK baseline promote 256 1 256 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 1296, 'invocations': 1287, 'steps': 6172, 'fast': 770, 'misses': 2, 'kernelHits': 0, 'kernelMisses': 1, 'wordsIn': 2065, 'wordsOut': 779}
+CHECK baseline store 256 1 32640 {'linked': 0, 'released': 0, 'bytes': 0, 'liveBytes': 0, 'entries': 1, 'regions': 3344, 'invocations': 2311, 'steps': 8981, 'fast': 769, 'misses': 0, 'kernelHits': 0, 'kernelMisses': 0, 'wordsIn': 4618, 'wordsOut': 3081}
+CHECK sbcl inline 1 1 1 {}
+CHECK sbcl inline 16 1 2736 {}
+CHECK sbcl inline 256 1 11184896 {}
+CHECK sbcl numeric 256 1 11184896 {}
+CHECK sbcl triangular 256 1 32640 {}
+CHECK sbcl simplex 256 1 2763520 {}
+CHECK sbcl raster 256 1 5020032 {}
+CHECK sbcl promote 256 1 256 {}
+CHECK sbcl store 256 1 32640 {}

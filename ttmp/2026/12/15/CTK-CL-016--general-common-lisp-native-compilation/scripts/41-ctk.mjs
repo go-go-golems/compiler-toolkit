@@ -1,21 +1,24 @@
-// Private paired worker used by 41-measure.py. Only the producing process
-// in that invocation supplies an intermediate file. Never load external data.
+// Shared CL-016 and CL-022 paired worker. The producer and consumer live
+// in one private experiment. The CL-017 transfer format supersedes the
+// pre-CL-017 V8 snapshot used by the original published experiment.
 import { createInterface } from 'node:readline';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { serialize, deserialize } from 'node:v8';
+import { basename } from 'node:path';
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { mid } from '@go-go-golems/ctk-mid';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
-import { Session, native } from '@go-go-golems/ctk-common-lisp';
-import { CompiledFile } from '../../../../../../apps/common-lisp/src/world/unit.ts';
+import { CompiledFile, Session, native, onEntry } from '@go-go-golems/ctk-common-lisp';
 
 const [, , source, artifact, engine, mode] = process.argv;
 const timed = mode !== 'check', profile = mode === 'profile';
 const s = new Session(), h = s.world.heap;
 if (engine !== 'vm') {
   const plan = engine === 'baseline' ? mid.baseline : mid.standard;
-  const select = engine === 'general' ? () => false : engine === 'calls' ? c => c.kind === 'call' : () => true;
-  s.use(native(nativeWindow).plan(plan).specialize(select));
+  const target = native(nativeWindow).plan(plan);
+  if (engine === 'general') target.specialize(() => false);
+  if (engine === 'calls') target.specialize(c => c.kind === 'call');
+  if (engine === 'ordinary') target.specialize(c => c.kind !== 'loop');
+  s.use(engine === 'entry' ? onEntry(target).when(e => e.id !== 0) : target);
 }
 const cpu = !timed ? () => 0 : () => {
   const { user, system } = process.cpuUsage();
@@ -29,13 +32,12 @@ h.compact = args => {
 };
 function command(op, n, count) {
   if (op === 'BUILD') {
-    const file = s.compile(readFileSync(source, 'utf8'), '40-program.lisp');
-    writeFileSync(artifact, serialize([file.file, file.units, file.literals]));
+    const file = s.compile(readFileSync(source, 'utf8'), basename(source));
+    writeFileSync(artifact, file.encode());
     return 0;
   }
   if (op === 'LOAD') {
-    const [id, units, literals] = deserialize(readFileSync(artifact));
-    s.load(new CompiledFile(id, units, literals));
+    s.load(CompiledFile.decode(readFileSync(artifact)));
     return 0;
   }
   if (op === 'COLLECT') { h.collect(); return 0; }
@@ -47,6 +49,7 @@ function command(op, n, count) {
     const [word] = s.machine.call(entry, args);
     value += Number(h.integerValue(word));
   }
+  if (!Number.isSafeInteger(value)) throw Error('inexact benchmark total');
   return value;
 }
 const io = createInterface({ input: process.stdin, terminal: false });
@@ -81,4 +84,8 @@ try {
       counters, requests, stages,
     }));
   }
-} finally { s.close(); }
+} finally {
+  s.close();
+  const { linked, released, liveBytes } = s.describe().native;
+  if (linked !== released || liveBytes) throw Error('retained native mappings');
+}

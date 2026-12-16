@@ -68,7 +68,15 @@ export interface FrameLayout {
   readonly packets: readonly { offset: number; capacity: number }[];
 }
 
+/** Detached statistics for a restartable scalar loop, before dynamic guards. */
+export interface LoopSummary {
+  readonly points: number;
+  readonly calls: number;
+  readonly backEdges: number;
+}
+
 export type Specialization =
+  | ({ kind: 'loop'; id: number } & LoopSummary)
   | { kind: 'kernel'; id: number; kernel: Kernel }
   | { kind: 'call'; id: number; pc: number; name: Word; operator: string; arity: number };
 
@@ -79,6 +87,7 @@ export interface FunctionSites extends NativeFunction {
   /** Approved inline operation names (CL symbol names) indexed by call PC. */
   readonly calls: ReadonlyMap<number, string>;
   readonly kernel?: Kernel;
+  readonly loop?: LoopSummary;
 }
 
 export interface NativeSites {

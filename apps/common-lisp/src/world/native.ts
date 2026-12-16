@@ -45,12 +45,12 @@ export class Native extends Documented<{ plan: string }> implements Backend {
       .node('sites', ['flow', 'kernel'], (flow, proof) => nativeSites(flow, world, proof, select))
       .node('transfers', ['sites'], transfers)
       .node('mid', ['sites', 'kernel'], (sites, proof) => {
-        tk.stage('cl.verify-sites', () => verifySites(sites, world, proof));
-        return lowerNative(sites, world, selected);
+        const loops = tk.stage('cl.verify-sites', () => verifySites(sites, world, proof));
+        return lowerNative(sites, world, selected, loops);
       });
     g.stages().get('kernel').doc({ summary: 'Prove an optional integer entry interval and its operator dependencies.' });
     g.stages().get('flow').doc({ summary: 'Resolve packet depths, active roots and control edges at each reachable instruction.' });
-    g.stages().get('sites').doc({ summary: 'Assign activation lanes and choose guarded specializations.' });
+    g.stages().get('sites').doc({ summary: 'Assign activation lanes and select guarded calls, arithmetic kernels and private loops.' });
     g.stages().get('transfers').doc({ summary: 'Plan the exchange with generated code at each resumption.' });
     g.stages().get('mid').output('Resumable Mid').doc({ summary: 'Check the maps and compile every function to Mid.' });
     return g;

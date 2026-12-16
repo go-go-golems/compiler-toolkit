@@ -1133,6 +1133,24 @@ try {
   stops at unconditional services. The machine retains the full activation for GC and debugging.
   A failed kernel guard enters the ordinary generated body. A failed call guard invokes
   the already evaluated callable with the original operands.
+- `specialize` receives a `Specialization` once per candidate at build time. A `'call'`
+  describes the original operator at a single PC. A `'kernel'` has an interval
+  proof. A `'loop'` describes a complete [private loop](src/world/native-loop.ts)
+  by its function index, number of reachable `points`, guarded `calls` and
+  `backEdges`. The decisions are independent. For example,
+  `native(nativeWindow).specialize(c => c.kind !== 'loop')` retains ordinary
+  call specialization while disabling the whole-loop optimization.
+  Inspect `g.get('sites').functions[i].loop` to see a selected summary.
+- A selected loop carries direct lexical values and fixed-width result packets
+  in Mid until completion. It can implement local `GO` and `RETURN-FROM`,
+  including nested loops. It declines heap writes, escaping locals, cleanup
+  and calls outside the checked [primitive set](src/world/native-arithmetic.ts).
+  A successful invocation publishes the final locals and result once at `done`.
+  Failed callee, tracing, numeric or iteration guards continue with the original
+  arguments at PC zero. The speculation budget covers one full character range
+  (1,114,112 backward transfers). Ordinary execution has no such limit.
+  Both whole-function optimizations report `event.kernel` as 1 on completion
+  or −1 on rejection. `fast` and `steps` count ordinary generated operations.
 - `NativeLink(program, words)` produces a synchronous target with `bytes`,
   `invoke(index, frame)` and `close()`. It may borrow only the indicated prefix of the
   signed 64-bit array during that call. The [test linker](test/native-web.ts) runs

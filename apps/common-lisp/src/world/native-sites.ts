@@ -2,7 +2,8 @@ import type { Kernel } from './kernel.ts';
 import type { FrameLayout, NativeFlow, NativeSites, Specialize } from './native-abi.ts';
 import { verifyNativeFlow } from './native-flow.ts';
 import { frameLayout } from './native-frame.ts';
-import { inlineOperator } from './native-mid.ts';
+import { inlineOperator } from './native-arithmetic.ts';
+import { planLoop, type LoopPlan } from './native-loop.ts';
 import type { World } from './world.ts';
 
 export function nativeSites(flow: NativeFlow, world: World, proof: Kernel | undefined, select: Specialize): NativeSites {
@@ -21,7 +22,10 @@ export function nativeSites(flow: NativeFlow, world: World, proof: Kernel | unde
       const operator = inlineOperator(world, op.direct, op.count);
       if (operator && select({ kind: 'call', id, pc, name: op.direct, arity: op.count, operator })) calls.set(pc, operator);
     }
-    return { ...fn, layout: frameLayout(code, fn, kernel), calls, kernel };
+    const layout = frameLayout(code, fn, kernel);
+    const summary = !kernel && planLoop(program, fn, layout, world)?.summary;
+    const loop = summary && select({ kind: 'loop', id, ...summary }) ? summary : undefined;
+    return { ...fn, layout, calls, kernel, loop };
   });
   return { program, functions };
 }
@@ -42,14 +46,22 @@ function compatible(a: FrameLayout, b: FrameLayout) {
  * structure at that boundary without invoking a specialization policy twice. */
 export function verifySites(sites: NativeSites, world: World, proof?: Kernel) {
   verifyNativeFlow(sites);
+  const loops = new Map<number, LoopPlan>();
   for (const fn of sites.functions) {
     const code = sites.program.functions[fn.id];
     if (fn.kernel && (fn.kernel !== proof || proof.id !== fn.id)) throw Error('invalid native kernel proof');
     if (!compatible(fn.layout, frameLayout(code, fn, fn.kernel))) throw Error('inconsistent native frame layout');
+    if (fn.loop) {
+      const plan = !fn.kernel && planLoop(sites.program, fn, fn.layout, world);
+      if (!plan || fn.loop.points !== plan.summary.points || fn.loop.calls !== plan.summary.calls ||
+          fn.loop.backEdges !== plan.summary.backEdges) throw Error('invalid native loop proof');
+      loops.set(fn.id, plan);
+    }
     for (const [pc, operator] of fn.calls) {
       const op = code.instructions[pc];
       if (!fn.points.has(pc) || op.op !== 'call' || op.direct === undefined ||
           inlineOperator(world, op.direct, op.count) !== operator) throw Error('invalid native call guard');
     }
   }
+  return loops;
 }

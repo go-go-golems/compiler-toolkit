@@ -594,3 +594,58 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8598 cl/ansi-sequences@x64 --tail 3510 | grep -E "MAKE-SEQUENCE.2[45]|mismatch|encoding"
 bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 7a2a98a
 ```
+
+## Step 10 — Qualify the application and repeat the historical comparisons after the driver change
+
+The shared checkpoint exercised both packages changed here. I also ran the complete set of preserved Lisp comparisons from the earlier tickets. I had to repeat the second operation because the first verdict mixed two versions of an executable comparison.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Integrated the Gray and portable stream receipts (`222a4ee` in `2946b25`) and both VM CL-PPCRE TEST-OP results (`f5a5990` in `f05afd9`).
+- Preserved the checkpoint plan and all results from request `r8535`. Ran the final revision against the historical suite set, then compared reuse with the experiments under CTK-CL-RET7.
+- Selected the same 155 demands under a distinct configuration using `gate/89-replay.ts`. The file exports the same definitions and is an historical record of how this was forced before the corrected client was in this branch.
+
+### Why
+
+The octet-vector oracle and descriptor checks were changed after an earlier submission. Most of the earlier successes could be valid, but a record from another driver cannot establish correctness for this revision.
+
+### What worked
+
+The [checkpoint](../sources/cl17-checkpoint.txt) executed all 2,719 items on `9f73e4355c5aaec5`. The Common Lisp suite ran 767 tests in each mode on each host. Run ran 25 in each. The [new comparison](../sources/cl17-historical3.txt) on `bea19cb8286af120`, request `r9302`, passed all 155 items in 19:45, with zero shared or reused items.
+
+### What didn't work
+
+The first [historical verdict](../sources/cl17-historical2.txt) reported `PASS  test ctk-cl/017-system (r8755) on tree a868830dfd2159fe after 38:58: 155 items, 3 run, 0 shared, 152 already proven`. The RET7 lineage audit found 23 declared-input mismatches in those 152. I excluded that result from the release evidence. There was no execution error.
+
+### What I learned
+
+A shared Git repository can have multiple clients with different algorithms. The corrected client in `e9d46aa` fingerprints explicitly declared ticket inputs. This replay used a distinct configuration and all-new jobs independently of that fix.
+
+### What was tricky to build
+
+The final replay had to keep the same planned families and select them explicitly using the plan printed by the first run. A weaker selection could easily have concealed the issue.
+
+### What warrants a second pair of eyes
+
+Compare the selected family list and the number of executed items in the two manifests. Inspect the archived changes to `04-differential.mjs` and its direct readers in RET7.
+
+### What should be done in the future
+
+Finish the separate native x64 run of the upstream regular-expression tests and include the exact work and artifact format boundaries in the release notes.
+
+### Code review instructions
+
+Read `sources/cl17-checkplan.txt`, the two PASS summaries and `gate/89-replay.ts`. The normal way to request these jobs in a checkout with the corrected client remains the RET5 replay script.
+
+### Technical details
+
+```sh
+npm run -s gate -- plan checkpoint --base 7a2a98a
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 7a2a98a --no-supersede --also test/packages/backend,typecheck/packages/backend,test/packages/mid,typecheck/packages/mid,test/packages/toolkit,typecheck/packages/toolkit
+bash ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/48-replay.sh 7a2a98a
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/89-replay.ts && suites=$(awk '$1 == "required" && $2 ~ /^cl\// { print $2 }' ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/cl17-historical2.txt | sort -u | paste -sd, -) && test -n "$suites" && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 7a2a98a --no-supersede --suites "$suites" --also cl/flow-probe; npm run -s gate -- unlink 89-replay.local.ts
+```

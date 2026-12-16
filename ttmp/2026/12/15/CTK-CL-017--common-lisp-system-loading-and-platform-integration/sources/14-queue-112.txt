@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 62-gray.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/62-gray.ts, 63-file-transfer.local.ts -> ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/63-file-transfer.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+uu (x64): up, executor connected; may use 16 of 16 cores, 5.61 charged; load 7.21 10.64 15.19 of 32 CPUs, sampled 7 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 51.5 of 62.7 GiB free; 16 cores beside a timed run
+  j8288 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 9791 s, for ctk-cl-017-asdf
+  j8360 cl/asdf-native-ppcre-upstream @x64, 1 items, 1 cores (charged 1.61, as measured), 7860 s, for ctk-cl-017-asdf
+  j8591 cl/asdf-ppcre-upstream @x64, 1 items, 1 cores, 4930 s, for ctk-cl-017-asdf
+  j8833 cl/churn-native-single @x64, 1 items, 1 cores, 579 s, for ctk-cl-018-install
+  j8835 cl/churn-native-cohort @x64, 1 items, 1 cores, 572 s, for ctk-cl-018-install
+bling (arm64): up, executor connected; may use 10 of 10 cores, 4.17 charged; load 3.37 4.48 4.57 of 20 CPUs, sampled 1 s ago; CPU wait 0 % on the gate's CPUs (host PSI 0 %); 62.9 of 121.7 GiB free
+  j8361 cl/asdf-native-ppcre-upstream @arm64, 1 items, 1 cores (charged 2.17, as measured), 7975 s, for ctk-cl-017-asdf
+  j8834 cl/churn-native-single @arm64, 1 items, 1 cores, 452 s, for ctk-cl-018-install
+  j8836 cl/churn-native-cohort @arm64, 1 items, 1 cores, 452 s, for ctk-cl-018-install

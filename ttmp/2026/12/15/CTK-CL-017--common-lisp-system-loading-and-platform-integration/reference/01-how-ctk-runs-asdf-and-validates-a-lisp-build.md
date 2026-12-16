@@ -352,7 +352,28 @@ The two loops in the pinned `cl-ppcre/test/tests.lisp` serve different purposes.
 
 CTK sets [`CHAR-CODE-LIMIT`](../../../../../../apps/common-lisp/src/world/integers.ts) to 1,114,112. [`CODE-CHAR`](../../../../../../apps/common-lisp/src/world/strings.ts) returns `NIL` for the 2,048 surrogate codes from `#xD800` through `#xDFFF`. Upstream skips those codes. A successful sweep therefore implies `(1,114,112 − 2,048) × 6 × 5 = 33,361,920` result comparisons. This count follows from the loops, separate from the work of building each representation. Each sweep samples five subsets. It covers every representable character for those subsets, while leaving other possible subsets untested.
 
-A separate [AArch64 VM job](../sources/25-eager-vm-arm64.txt.gz) first loaded the test system and then called ASDF's `TEST-OP`. It reported `All tests passed.` and both `test-op cl-ppcre/test` and `test-op cl-ppcre` events with checks off and on. This was one successful demand in an earlier request (`r8285`). Both native jobs in that request exhausted the JavaScript heap during a second compilation of the test system. The [native diagnostics](../sources/29-native-libraries.txt) preserve the initial failure.
+### Eager loading and direct TEST-OP
+
+The earlier VM jobs on [AArch64](../sources/25-eager-vm-arm64.txt.gz) and [x86-64](../sources/25-eager-vm-x64.txt.gz) explicitly loaded `cl-ppcre/test` before requesting `TEST-OP` on `cl-ppcre`. The [integrated VM run](../sources/28-vm-integrated.txt.gz) on tree `9d95395d1137c6a6` invoked `TEST-OP` directly in fresh ASDF sessions on [AArch64](../sources/28-direct-vm-arm64.txt.gz) and [x86-64](../sources/28-direct-vm-x64.txt.gz). All four jobs reported `All tests passed.` followed by completed `test-op cl-ppcre/test` and `test-op cl-ppcre` actions with toolkit checks off and on. In each eager trace, 43 files compiled and loaded twice per mode. CL-PPCRE installs `:CL-PPCRE` in `*FEATURES*` during loading. Starting another operation therefore asks ASDF to recheck the build under a different reader configuration. Both direct traces show 43 compilations and 43 loads per mode. These counts describe action order across different code revisions. They do not measure a speedup.
+
+The [overall verdict for `r8285`](../sources/25-full-remote.txt.gz) was a failure. The two VM jobs and two native Alexandria jobs passed, while the two original native CL-PPCRE jobs exhausted the JavaScript heap. [AArch64](../sources/28-native-full.txt) completed 86 compile actions and 85 load actions. [x86-64](../sources/25-eager-native-x64.txt.gz) completed all 86 compile actions and 86 load actions, then printed two progress dots in the Perl suite. The [isolated lifetime experiment](../scripts/49-window.mjs) found that holding onto an executable also retained two copies of its Mid program. The correction in `1116b1c` separated construction of the published handle from the function that owned those copies.
+
+[The native reload experiment](../scripts/49-reload.mjs) keeps the eager load sequence and runs an actual scanner after each load. With the correction, [x86-64](../sources/49-reload-x64.txt) and [AArch64](../sources/49-reload-arm64.txt) both compiled 43 files, recompiled 43 files, then compiled zero. [The Gate verdict](../sources/cl17-reload.txt) used the ordinary JavaScript heap limit. This experiment checks retention across repeated builds. The direct `TEST-OP` jobs separately evaluate the upstream suite. A combined eager load followed by the complete native `TEST-OP` has not been repeated since the fix. The [local x86-64 VM job](../sources/25-eager-vm-local.txt.gz) did complete that sequence with both check settings.
+
+[The native Gate request](../sources/28-native-fixed.txt.gz) on tree `bf100d2f7593166b` passed the complete direct `TEST-OP` on both targets. Each job ran twice, once per toolkit check mode. Each pass reported 43 compile events, 43 load events, entry into all three test groups, the upstream success message and completion of both ASDF test actions. The native request incorporated the executable lifetime correction in `1116b1c`. The integrated VM request ran later on a different tree.
+
+The harness boots ASDF on the VM, calls `session.use(backend)`, reads the invocation counter and requests `app.perform('test-op', 'cl-ppcre')`. After checking the scanner, stream and test results, it reads the counter again. The lines marked `Post-load native invocations` report that difference.
+
+| Target and raw observations | Checks off | Checks on |
+|---|---:|---:|
+| [x86-64, j8360](../sources/28-direct-native-x64.txt.gz) | 1,128,655,594 | 1,131,008,376 |
+| [AArch64, j8361](../sources/28-direct-native-arm64.txt.gz) | 1,128,187,339 | 1,131,792,505 |
+
+The interval includes execution of the library build, suite and probes. The test constructs random character subsets separately on each run. The numbers establish native activity and carry no information about elapsed time. The direct results give eight full upstream passes across two architectures, two execution engines and two check settings.
+
+Use [the event counter](../scripts/25-test-op-evidence.sh) to reproduce [the observed action counts](../sources/25-test-op-counts.txt). The script distinguishes entry into each test group from the single Lisp success summary and the two ASDF completions. A fatal error produces a partial row. An incomplete row describes how far execution progressed.
+
+### A consumer of both libraries
 
 [EVENT-REPORT](../../../../../../apps/common-lisp/examples/event-report/event-report.asd) uses both application libraries. Its scanner extracts the service, status and duration from each accepted line. The summary function groups requests and calculates mean and median latency. [The workload](../scripts/26-application.mjs) reduces the slow-response threshold from 400 to 200 milliseconds with the source timestamp preserved.
 

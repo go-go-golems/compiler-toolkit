@@ -802,3 +802,259 @@ p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integratio
 bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/28-ppcre-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-ppcre-counts.txt
 docmgr doctor --ticket CTK-CL-017
 ```
+
+## Step 14 — Trace completion of both integrated AArch64 paths and the local eager VM
+
+Commit `f2ed0a1` preserved the independent file checks. The full ASDF test also has a character sweep, a success summary from the library and completed actions for both the test and primary systems. This step records those observables for each settled execution, including the two early native failures.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I extracted the AArch64 direct VM and native logs and both earlier x86-64 logs that had settled. I retained the local VM Gate verdict and added an action counter with separate fields for starts, summaries and ASDF completions. The reference chapter now shows where to read those fields and where the native counter starts.
+
+### Why
+
+A progress dot in the Perl tests or one completed load operation cannot demonstrate a successful upstream test operation. The historical failures also need precise placement in the ASDF event stream.
+
+### What worked
+
+AArch64 VM j8592 on `9d95395d1137c6a6` and native j8361 on `bf100d2f7593166b` each completed both modes. Every pass had 43 completed compilations, 43 completed loads, all three upstream groups, the success summary and both completed test actions. The native invocation differences were 1,128,187,339 and 1,131,792,505. The local VM on `3d15c59d90bd41e5` passed both modes with 86 compilations and 86 loads in each. The ticket doctor passed.
+
+### What didn't work
+
+The earlier x86-64 native job j8290 from r8285 reached 86 compilations, 86 loads and two Perl progress marks before `FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory`. The arm64 native failure j8291 reached 86 compilations and 85 loads. The x86-64 result corrects my earlier assumption that both had failed inside loading. During a preview of compressed traces the pipeline below produced `grep: write error: Broken pipe` and `gzip: stdout: Broken pipe` when `head` exited early. The counter consumes each full stream.
+
+### What I learned
+
+The direct test on the corrected tree starts after ASDF boot and includes native library compilation, upstream testing and the final scanner and stream probes. The invocation counter cannot assign a cost to a particular phase.
+
+### What was tricky to build
+
+The double load in the earlier trial had a different reader configuration during its second operation. The event counter also needs to report an unfinished attempt when a fatal error arrives before the parent completion.
+
+### What warrants a second pair of eyes
+
+Review the differences between the pre-fix eager test, the post-fix direct test and the separate three-load scanner experiment r8365. Neither of the last two is a post-fix repetition of the combined native eager sequence.
+
+### What should be done in the future
+
+Keep waiting for the three remote x86-64 demands and preserve their exact Gate verdicts. The coordinator requested that we avoid an additional combined full sweep.
+
+### Code review instructions
+
+Compare `scripts/25-test-op-evidence.sh` with the two `28-direct-*-arm64.txt.gz` logs. Check the Gate launcher for check-mode order and `23-libraries.mjs` for the interval bracketed by reads of the native invocation counter.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-native-ppcre-upstream@x64 --tail 1400
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8590 cl/asdf-ppcre-upstream --tail 1400
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8359 cl/asdf-native-ppcre-upstream --tail 1400
+f=/home/manuel/.cache/ctk-gate/gated/local-jobs/2ccbcc-j3/log; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-vm-local.txt.gz; test ! -e "$a" && gzip -nc "$f" > "$a" && gzip -dc "$a" | cmp - "$f" && ls -l "$a" | awk '{print $5,$NF}'
+for f in ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/{25-eager-vm-arm64,28-direct-vm-arm64}.txt.gz; do gzip -dc "$f" | grep 'ASDF compile-op' | awk '{if ($9=="inputs") print $5,$9,$10}' | head -n3; gzip -dc "$f" | grep 'ASDF compile-op' |head -n3; done
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/25-test-op-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt
+docmgr doctor --ticket CTK-CL-017
+git diff --check
+```
+
+## Step 15 — Separate the two x86-64 VM passes from the failed historical native request
+
+The complete x86-64 eager VM log joined the previously retained AArch64 and local logs. This completes the historical request documented in `60ba61d`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I read all 437 lines returned by Gate for j8288, archived them together with the overall r8285 verdict and regenerated the ASDF action table. I linked the two additional artifacts in the test chapter.
+
+### Why
+
+The parent request failed for two different demands. Preserving its verdict together with the VM log makes both observations checkable.
+
+### What worked
+
+On x86-64 the eager VM completed 86 compilations and 86 loads in each mode. Both passes printed each test-group announcement, the upstream success summary, and completion of both ASDF test actions. The overall r8285 ledger also lists both native Alexandria demands as successful.
+
+### What didn't work
+
+The r8285 ledger says `FAIL  test ctk-cl/017-asdf (r8285) on tree 314a5a22f783676d`. Both early native CL-PPCRE processes exited 134. Their original heap diagnostics and points of failure are in Step 14. There was no additional failure in the last demand.
+
+### What I learned
+
+A request-level failure contains independent results. Reading the matching architecture's whole log verifies both check modes and avoids accidentally counting the two successful native Alexandria instances as CL-PPCRE.
+
+### What was tricky to build
+
+The same upstream success line contains the first ASDF completion. The counter uses independent matches for both records.
+
+### What warrants a second pair of eyes
+
+Distinguish the eager VM runs on this earlier tree from the integrated direct operation with one load on the newer tree.
+
+### What should be done in the future
+
+Collect the two remaining direct x86-64 demands as each settles.
+
+### Code review instructions
+
+Decompress `sources/25-full-remote.txt.gz` and compare the x86-64 row to `sources/25-eager-vm-x64.txt.gz` and the counter output.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8285 cl/asdf-ppcre-upstream@x64 --tail 1500
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-x64-log.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-eager-vm-x64.txt.gz; grep -q '^r8285 cl/asdf-ppcre-upstream @x64 .*its items passed' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-full-remote.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-full-remote.txt.gz; grep -q '^FAIL  test ctk-cl/017-asdf (r8285) on tree 314a5a22f783676d' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/25-test-op-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt
+git diff --check
+docmgr doctor --ticket CTK-CL-017
+```
+
+## Step 16 — Close the integrated VM run on both architectures
+
+The x86-64 direct `TEST-OP` returned the final verdict for `r8590` while I was working on compiler diagnostics. Both targets passed. I updated the [ASDF chapter](../reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md) from `eebb92d` with the remaining full job log and the Gate record.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Archived all 251 returned lines for job `j8591`, verified both compressed files against the original input and regenerated the [action table](../sources/25-test-op-counts.txt). I then reproduced all three count tables and checked the chapter links.
+
+### Why
+
+This is the direct VM path on the integrated compiler, distinct from the historically successful eager VM tests. The shared verdict covers both AArch64 and x86-64 under a single submitted source tree.
+
+### What worked
+
+The [r8590 verdict](../sources/28-vm-integrated.txt.gz) passed both items on tree `9d95395d1137c6a6`. The [x86-64 log](../sources/28-direct-vm-x64.txt.gz) and [AArch64 log](../sources/28-direct-vm-arm64.txt.gz) each have two passes, 43 compile and 43 load events per pass, all three upstream group announcements, the successful summary and both ASDF completions.
+
+### What didn't work
+
+A previous link inspection used `Path.is_file()` for every chapter reference. It reported `../scripts/sample/` and raised `AssertionError` because that valid link targets a directory. The corrected check uses `Path.exists()`. It found no missing paths among the 67 links in this revision. Both command bodies appear below.
+
+### What I learned
+
+A two-target outcome is meaningful only once both jobs have completed. The exact action counts agree across these VM runs even though their character subsets are sampled independently.
+
+### What was tricky to build
+
+Gate reports the active checkout separately from the submitted tree. I used the tree in the verdict and retained the entire request ledger to preserve that distinction.
+
+### What warrants a second pair of eyes
+
+Review the difference between direct ASDF compilation and explicit eager loading. One invocation compiles the library once in each mode. The eager variant also observes a reader-feature change after its initial load.
+
+### What should be done in the future
+
+Complete the direct native request when its remaining x86-64 result is available.
+
+### Code review instructions
+
+Compare the two `28-direct-vm-*.txt.gz` entries at the bottom of the action table. The commands below use the CL-017 worktree.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-ppcre-upstream
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8590 cl/asdf-ppcre-upstream@x64 --tail 1400
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-direct-vm-last.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-direct-vm-x64.txt.gz; grep -q '^r8590 cl/asdf-ppcre-upstream @x64 .*its items passed' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-vm-integrated.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-vm-integrated.txt.gz; grep -q '^PASS  test ctk-cl/017-asdf (r8590) on tree 9d95395d1137c6a6' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/25-test-op-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt
+for check in 25-test-op 28-ppcre 29-rt; do bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/$check-evidence.sh | cmp - ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/$check-counts.txt || exit 1; echo "$check verified";done
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not (chapter.parent / link).is_file()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not (chapter.parent / link).exists()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+docmgr doctor --ticket CTK-CL-017
+git diff --check
+```
+
+## Step 17 — Complete the direct native CL-PPCRE operation on x86-64
+
+Request `r8359` completed successfully on both architectures. I gathered the remaining x86-64 evidence after `f5a5990` and linked it in the [ASDF chapter](../reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md). The direct VM and native requests now include all eight combinations of engine, architecture and toolkit check setting.
+
+The native result uses tree `bf100d2f7593166b` with the lifetime correction. The integrated VM result uses `9d95395d1137c6a6`. The history of the earlier eager native failures remains in the chapter.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+Read the full 333-line x86-64 log for `j8360`. Archived the input and the original request ledger using deterministic compression, verified both against their source, rebuilt the action counts and compared all three observation tables.
+
+### Why
+
+The completed AArch64 job covered one target. The x86-64 VM run covered a different backend. Neither could establish a complete native operation on x86-64.
+
+### What worked
+
+The [x86-64 result](../sources/28-direct-native-x64.txt.gz) reports two passes with 43 completed compilations, 43 loads, the three group announcements, the upstream success message and both ASDF completions per pass. The native invocation differences were 1,128,655,594 with checks off and 1,131,008,376 with checks on. The [two-host ledger](../sources/28-native-fixed.txt.gz) records two executed demands with no shared result. All three comparison tables reproduced, 69 chapter links resolved and docmgr reported success.
+
+### What didn't work
+
+An interim request for the last seven lines while the job was running only reported `r8359: no item that has an outcome failed (npm run gate -- log r8359 SUITE: a demand's jobs anyway; status r8359: what is pending)`. I kept the original waiting client and retrieved the full log after settlement. The final native request had no failed demand.
+
+### What I learned
+
+A reported number of native invocations covers the entire build and test interval. It includes both the upstream workload and the additional scanner and stream checks. The suite's random character samples are independent across runs.
+
+### What was tricky to build
+
+The upstream success text and the first completed ASDF action share a line. The existing event counter checks each substring independently and verified both success and completion in each attempt.
+
+### What warrants a second pair of eyes
+
+Please distinguish the successful direct native tests and repeated native scanner loads from a combined eager-plus-full native rerun. The latter was not performed after the lifetime correction.
+
+### What should be done in the future
+
+The coordinator can integrate the evidence, finalize the report and close CTK-CL-017. There are no outstanding ASDF jobs from this branch.
+
+### Code review instructions
+
+Start at the native table in section 7 of the chapter. The [action count](../sources/25-test-op-counts.txt) contains separate lines for each raw input, making partial historical attempts and successful direct runs independently auditable.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 54feebc --no-supersede --suites cl/asdf-native-ppcre-upstream
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8359 cl/asdf-native-ppcre-upstream@x64 --tail 7
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8359 cl/asdf-native-ppcre-upstream@x64 --tail 1400
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-direct-native-last.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-direct-native-x64.txt.gz; grep -q '^r8359 cl/asdf-native-ppcre-upstream @x64 .*its items passed' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+p=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-native-fixed.txt; a=ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/28-native-fixed.txt.gz; grep -q '^PASS  test ctk-cl/017-asdf (r8359) on tree bf100d2f7593166b' "$p" && test ! -e "$a" && gzip -nc "$p" > "$a" && gzip -dc "$a" | cmp - "$p" && mv "$p" /tmp/ctk17-asdf-spare-0449/ && ls -l "$a" | awk '{print $5,$NF}'
+bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/25-test-op-evidence.sh > ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/25-test-op-counts.txt
+for check in 25-test-op 28-ppcre 29-rt; do bash ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/$check-evidence.sh | cmp - ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/sources/$check-counts.txt || exit 1; echo "$check verified";done
+python3 - <<'PY'
+from pathlib import Path
+import re
+chapter=Path('ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/reference/01-how-ctk-runs-asdf-and-validates-a-lisp-build.md')
+links=re.findall(r'\]\(([^ )#]+)',chapter.read_text())
+missing=[link for link in links if not (chapter.parent / link).exists()]
+print(len(links), 'links', missing)
+assert not missing
+PY
+docmgr doctor --ticket CTK-CL-017
+git diff --check
+```

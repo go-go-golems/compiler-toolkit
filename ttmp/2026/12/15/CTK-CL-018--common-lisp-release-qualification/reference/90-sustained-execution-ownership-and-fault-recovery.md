@@ -27,6 +27,16 @@ RelatedFiles:
       Note: Measured source-reload exposure
     - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs
       Note: Observation controls for retained native code
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs
+      Note: Single-name and file histories
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-assess.mjs
+      Note: Independent packet and owner reconciliation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt.gz
+      Note: Raw observations from uu and bling
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-verdict.txt
+      Note: r8828 completed matrix
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-first-local.txt
+      Note: Per-profile measured endpoints
 ExternalSources: []
 Summary: Controlled session lifetime, code retirement and recovery under concrete host and language faults.
 LastUpdated: 2026-12-16T01:52:45.929120779-05:00
@@ -231,3 +241,84 @@ The first two-engine [pilot](../sources/91-pilot-raw.txt) passed on both archite
 [90-observe.mjs](../scripts/90-observe.mjs) derives the full plan from the earlier reload records. It hashes the two complete input records in x64 then AArch64 order with SHA-256. The first unsigned little-endian 32-bit integer yields seed `3875438509`. [91-churn.mjs](../scripts/91-churn.mjs) chooses `(seed + epoch + withinGroup) mod width`. This is a repeatable rotation. There is no reliance on host random state. Every held and current closure is called again after collection, and every released function and its pool are checked for retirement.
 
 The pilot's longest 44-definition and 172-definition native exposures in the remote worker records were approximately seven and 26 seconds. Scaling by the selected counts gives about twelve and eleven minutes for one full profile. The Gate plan reserves 24 minutes per native job for two separate processes, with the same 60-minute outer timeout used for the earlier reload study. VM exposures fit the earlier short-test envelope. These are scheduling estimates based on the pilot. Elapsed time is not a verdict condition or a throughput comparison.
+
+## What the full series established
+
+[Gate r8828](../sources/91-full-verdict.txt) ran eight jobs on tree `87c21faa2f05d134`. Each job started a fresh checks-off Node process followed by a fresh checks-on process. The x64 worker on uu used Node 24.18.0 and the arm64 worker on bling used Node 26.8.1. A difference between the workers may include the Node version and the allocator as well as the architecture.
+
+[The independent reconciliation](../scripts/96-assess.mjs) reads the [compressed, unedited Gate log output](../sources/91-full-raw.txt.gz). In addition to reconstructing all 16 identities it checks the packet counts without executing the compiler. Every install immediately invokes its definition. Every sample records counters *before* the calls on current and held functions. Consequently, a sample's packet count equals the installed definition count plus the sum of current and held owners at all prior samples in the same process. A missing call would appear at the first subsequent sample. The reconciliation also reconstructs phase boundaries and compares live programs and mappings at each row.
+
+| Quantity | Single-name process | File-cohort process | Total over 16 processes |
+|---|---:|---:|---:|
+| Collected observations | 215 | 195 | 3,280 |
+| Definition installations | 4,534 | 4,129 | 69,304 |
+| Verified invocation packets | 4,853 | 26,534 | 251,096 |
+| Explicit host root releases | 106 | 4,086 | 33,536 |
+| Native links in a native process | 9,068 | 8,258 | 69,304 across eight native processes |
+| Physical native entries in a native process | 43,358 | 216,401 | 1,039,036 across eight native processes |
+
+The equality between total links and total installations is incidental. Each generated definition in these fixtures also executes a temporary initializer. Half the processes used the native backend. The source and compiled-file paths do not promise any particular number of links. In contrast, the end of each session must release all linked programs.
+
+### Ownership at the peak and after release
+
+The measured library contributes 31 program owners at rest. Replacing the single name alternates between 32 and 33 owners when one predecessor overlaps the current definition. With 43 current definitions the file workload starts at 74 owners. Retaining 668 obsolete definitions raises the total to 742. The native mappings go from 43 to 711 and return to 43. Session close leaves zero program owners and zero generated mappings. This observation concerns the machine and executable windows. The script still owns a World containing interned names, so closing the session does not imply an empty world heap.
+
+```text
+                                     inherited     current   retained    total
+first fixed period after release             31          43          0       74
+peak of intentional overlap                  31          43        668      742
+last fixed period after release              31          43          0       74
+closed machine                                0           0          0        0
+```
+
+No observation showed a surviving discarded function or pool. The driver compared each stale numerical handle with `heap.alive` after releasing its actual root. The descriptor count stayed at 21 in each initialized process. Child count, active foreign calls, retained callbacks, open handles, open streams and pending stream operations were zero at each quiescent sample.
+
+### Fixed-set observations by profile
+
+The table below is derived from [96-first-local.txt](../sources/96-first-local.txt). Time measures the elapsed span of an actual session, with instrumentation active. These are exposure records from scheduled correctness jobs. No throughput claim follows from them. The longest individual session lasted 500.803 seconds. Parallel execution does not justify adding the durations to infer continuous service life.
+
+For the single name, compare the first and last released checkpoints. For the file cohort, compare the last released checkpoint in each full 1,709-edit fixed period. Each process had identical traced object counts and identical used words at **all** its released fixed checkpoints. The table reports one value for each. The boundary samples vary across processes. Compiler construction and runtime initialization are part of each observation. Memory pairs show the start and end observations in MiB, rounded to one decimal place.
+
+| Host | Engine | Checks | Series | Seconds | Objects | Live words | RSS | Used V8 heap |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| x64 | vm | off | single | 13.571 | 1127 | 3259 | 134.2 → 138.2 | 21.7 → 22.5 |
+| x64 | vm | on | single | 12.430 | 1127 | 3259 | 135.1 → 140.1 | 21.7 → 22.5 |
+| x64 | vm | off | cohort | 18.512 | 1253 | 3637 | 153.4 → 191.3 | 23.4 → 23.5 |
+| x64 | vm | on | cohort | 15.901 | 1252 | 3634 | 153.5 → 192.5 | 23.5 → 23.6 |
+| x64 | native | off | single | 397.034 | 1126 | 3256 | 254.8 → 277.0 | 25.1 → 21.8 |
+| x64 | native | on | single | 500.803 | 1127 | 3259 | 262.5 → 284.9 | 26.1 → 23.1 |
+| x64 | native | off | cohort | 383.327 | 1253 | 3636 | 277.7 → 299.1 | 24.2 → 24.2 |
+| x64 | native | on | cohort | 457.161 | 1253 | 3636 | 289.0 → 320.9 | 25.2 → 25.5 |
+| arm64 | vm | off | single | 5.904 | 1127 | 3259 | 128.7 → 144.3 | 21.5 → 22.2 |
+| arm64 | vm | on | single | 6.119 | 1127 | 3259 | 130.8 → 141.9 | 21.4 → 22.2 |
+| arm64 | vm | off | cohort | 8.080 | 1253 | 3636 | 164.5 → 178.3 | 23.2 → 23.3 |
+| arm64 | vm | on | cohort | 8.068 | 1253 | 3637 | 164.2 → 177.6 | 23.2 → 23.3 |
+| arm64 | native | off | single | 327.164 | 1127 | 3258 | 205.1 → 204.9 | 25.2 → 21.7 |
+| arm64 | native | on | single | 424.102 | 1127 | 3259 | 201.1 → 231.8 | 25.9 → 22.6 |
+| arm64 | native | off | cohort | 312.970 | 1253 | 3637 | 207.3 → 222.4 | 24.0 → 24.2 |
+| arm64 | native | on | cohort | 399.297 | 1252 | 3634 | 235.0 → 229.1 | 25.1 → 25.2 |
+
+All eight cohorts grew the Lisp arena from 8,192 to 32,768 words. The corresponding change to Node's ArrayBuffer count was exactly `(32,768 − 8,192) × 8 = 196,608` bytes on every profile. The live Lisp data returned to the earlier size. Retaining this capacity therefore accounts for only a small fraction of the observed RSS increase. For example, the x64 checks-on VM gained 38.953125 MiB of RSS while retaining just under 0.15 MiB of additional used V8 heap. Its total V8 heap capacity changed from about 91.3 to 156.0 MiB. Total capacity and resident pages measure different quantities. Counting the capacity increase as resident usage would overstate that evidence.
+
+The x64 native checks-off cohort is a useful control. Its total V8 capacity stayed at 159.5 MiB while RSS increased by about 21.45 MiB. The arm64 native checks-on cohort ended with about 5.84 MiB *less* RSS. A fixed live set alone therefore cannot explain the resident-memory history. These profiles justify a separate pressure experiment.
+
+### Design addendum for host allocation attribution
+
+The question is how much resident memory the host allocator can return at the end of an otherwise healthy session. Restrict the experiment to the two Linux workers with the existing private Node-API builder, a glibc allocation interface and readable self-process memory counters. Probe that interface on each host before running a larger experiment. Use ordinary C declarations and `bindings(package).source(text).bind(...).plan().get('module')`, with an interned Lisp name in the private world checked through `Session.call`. No production operation, platform setting or external process is needed.
+
+The simplest approach is to stop at the endpoint table. That already distinguishes Lisp arena bytes and V8 capacity but cannot say whether a Linux allocator has free resident extents. A second approach is a targeted request to release unused host pages. Apply that request once in a diagnostic process, after comparing with an identical C call that performs no release. Keep the full-series results separate because an allocator intervention changes future behavior.
+
+```text
+open a private session and install the observation procedure
+run one full rotation of 43 names
+retain 668 obsolete definitions, using the same source, loader and root owner
+drain the retained set and run a final full rotation
+after the driver's ordinary full collection and before its validation calls
+    record V8 and Linux process counters
+    call the procedure without a trim request and record the same counters
+    call the procedure with malloc_trim(0) and record the same counters
+    compare owners and the ordinary current definitions
+close and check resources as in the complete series
+```
+
+One rotation before and after growth touches each current name exactly once. It is enough to reproduce the same peak retained population with a smaller number of fresh compilations. This deliberately changes the number of fixed edits, so the diagnostic can establish a mechanism but cannot apportion every byte in r8828. Include Linux `Rss` and anonymous resident pages, V8 used, reserved and physical heap bytes, plus the private allocator's free and used byte counters where available. Report the signed changes separately, without asserting a minimum reduction. A negative or unchanged result is informative. Unreturned memory could still be in live native structures, partially occupied allocator pages, V8 mappings, the active loader or another process-owned region. A trim response does not justify making the intervention a regular session policy.

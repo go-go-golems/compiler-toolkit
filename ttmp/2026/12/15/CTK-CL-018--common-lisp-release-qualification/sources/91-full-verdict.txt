@@ -1,0 +1,26 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:03] r8828: 2 of 8 items have an outcome; 2 jobs running, 4 queued, 0 provisional item reports in running jobs; about 40 min more (configured times: no run of these suites measured yet)
+[2:04] r8828: 2 of 8 items have an outcome; 4 jobs running, 2 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[3:00] r8828: 2 of 8 items have an outcome; 4 jobs running, 2 queued, 0 provisional item reports in running jobs; about 25 min more (configured times: no run of these suites measured yet)
+[4:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[5:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[6:01] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[7:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[8:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 20 min more (configured times: no run of these suites measured yet)
+[9:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[10:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[11:02] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[12:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[13:00] r8828: 4 of 8 items have an outcome; 4 jobs running, 0 queued, 0 provisional item reports in running jobs; about 15 min more (configured times: no run of these suites measured yet)
+[14:05] r8828: 5 of 8 items have an outcome; 3 jobs running, 0 queued, 0 provisional item reports in running jobs; about 10 min more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-install (r8828) on tree 87c21faa2f05d134 after 15:16: 8 items, 8 run, 0 shared, 0 already proven
+  narrowed to --suites cl/churn-vm-single,cl/churn-vm-cohort,cl/churn-native-single,cl/churn-native-cohort: part of test's plan
+  (judged by the expectations it was submitted with, config 0f9725f46af6; this checkout is tree 78c6d5b8b8753b53)
+pass  cl/churn-vm-single @x64              uu        ok 1
+pass  cl/churn-vm-single @arm64            bling     ok 1
+pass  cl/churn-vm-cohort @x64              uu        ok 1
+pass  cl/churn-vm-cohort @arm64            bling     ok 1
+pass  cl/churn-native-single @x64          uu        ok 1
+pass  cl/churn-native-single @arm64        bling     ok 1
+pass  cl/churn-native-cohort @x64          uu        ok 1
+pass  cl/churn-native-cohort @arm64        bling     ok 1

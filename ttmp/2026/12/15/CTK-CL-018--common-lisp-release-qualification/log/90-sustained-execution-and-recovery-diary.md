@@ -278,3 +278,59 @@ ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-ta
 docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/92-faults.ts:Both toolkit modes on both hosts' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs:Nested handlers and finite arena recovery' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/93-load.mjs:Positioned read interruption' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/94-native.mjs:All suspendable kinds, guard invalidation and pending cleanup' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/95-sqlite.mjs:Nested C row ownership and transfer packets' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/94-first-local.txt:Preserved first missing service observation'
 docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
 ```
+
+## Step 5 — Reconcile the full definition histories and isolate residual RSS
+
+Commit `2928c42` contains the fault drivers. The sustained execution matrix finished independently. I retrieved all eight Gate job logs, stored the raw bytes in one gzip file and checked their identities, schedules, counters and ownership using a ticket-only Node script. The records include 16 distinct processes.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--ground-the-exposure-and-fault-matrix-in-real-owners).
+
+### What I did
+
+Read all START, SAMPLE and END records. Verified coverage of host, checks mode, backend and series. Reconstructed the expected sample sequence and changes to live references. At each point, verified that packets already observed equal one per installed definition plus the prior observations' active and held rechecks. Recorded capacity, used memory, mappings, descriptors, individual UTC spans and physical invocations. Added the per-profile endpoints, limits and a design addendum for controlled allocator attribution to the reference guide.
+
+### Why
+
+A completed Gate job could, in principle, have delivered an incomplete fetched log. Reconstructing all phase boundaries and packet counts catches gaps. Tallying only the current definitions would miss the overlap and draining intervals. Comparing post-collection owners to the observed capacity separates one exact source of memory retention from the other host-level effects.
+
+### What worked
+
+Gate r8828 passed all 8 jobs with no reuse. The local `cl/churn-records` assessment passed on its first request. The 2,341,865-byte raw output compressed to 217,038 bytes with `gzip -n`. Its pre-compression SHA-256 is `49fbbd948950f4cc21025b41b5ba65623034adaa87e5917dbe96e12349963ec8`. All 3,280 samples reconciled. There were 69,304 installations, 251,096 checked packets and 33,536 explicit releases. Both native series together executed 1,039,036 physical entries.
+
+### What didn't work
+
+No job or reconciliation failures. The RSS endpoints did not return to their starting value in most processes. That observation is preserved rather than normalized away. It warrants a targeted host memory investigation.
+
+### What I learned
+
+All 8 cohorts retained exactly 196,608 extra ArrayBuffer bytes, matching the 24,576 extra arena words. In contrast the largest RSS increase was 38.953125 MiB. The x64 VM also grew its total V8 heap capacity. A separate x64 native case had unchanged total V8 capacity and over 21 MiB of additional resident pages. These observations do not identify all remaining owners.
+
+### What was tricky to build
+
+One sample logs its packet counter before invoking the live roots. The reconciliation adds those invocations at the *next* checkpoint. Growth holds roots until the drain. The single-name series intentionally keeps only the predecessor at each interval, so its explicit release count is the number of intervals. Every replaced handle is still checked by the live driver.
+
+### What warrants a second pair of eyes
+
+The reported 500.803 seconds is the longest individual observed session. It is not an uptime guarantee. The two hosts have different Node versions. The largest resident change is about +39 MiB when using the actual bytes. My first progress note subtracted two rounded integer endpoints and understated this by about one MiB.
+
+### What should be done in the future
+
+Probe a private, isolated allocation observation and free-page release through the current Node-API builder. Compare a no-op and a trim only after a separate measured-peak rehearsal, preserving the original r8828 observations.
+
+### Code review instructions
+
+Inspect [96-assess.mjs](../scripts/96-assess.mjs) and [the resulting table](../reference/90-sustained-execution-ownership-and-fault-recovery.md#fixed-set-observations-by-profile). The [raw compressed log](../sources/91-full-raw.txt.gz) also contains the Gate identity for each job.
+
+### Technical details
+
+```sh
+for arch in x64 arm64; do for suite in churn-vm-single churn-vm-cohort churn-native-single churn-native-cohort; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r8828 cl/$suite@$arch --tail 1500; done; done
+wc -lc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt
+sha256sum ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt
+gzip -n ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/96-assess.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 075da21 --no-supersede --suites cl/churn-records; npm run -s gate -- unlink 96-assess.local.ts
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/91-churn.mjs:Single-name and file histories' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-assess.mjs:Independent packet and owner reconciliation' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-verdict.txt:r8828 completed matrix' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt.gz:Raw observations from uu and bling' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-first-local.txt:Per-profile measured endpoints'
+docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/90-sustained-execution-and-recovery-diary.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/90-sustained-execution-ownership-and-fault-recovery.md --suggest-fixes
+```

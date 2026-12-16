@@ -1,0 +1,19 @@
+#gate node_modules ready
+sha256 ok: sqlite-amalgamation-3540100.zip
+sha256 ok: sqlite-src-3540100.zip
+extracted already: /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1
+#gate cl/ffi-release: node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/39j-release.mjs /home/manuel/code/wesen/go-go-golems/_third_party/sqlite-3.54.1/0/sqlite-amalgamation-3540100
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/e74240-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:34:34.258Z
+#gate enforced: 534 of the tree's 9068 files (its declared inputs), traced
+vm HOLD COMPLETE { watched: 7, kept: 7, remaining: 0 }
+vm NORMAL COMPLETE { watched: 7, kept: 0, remaining: 0 }
+vm STOP STOPPED { watched: 7, kept: 0, remaining: 0 }
+vm THROW THROWN { watched: 7, kept: 0, remaining: 0 }
+vm RETURN RETURNED { watched: 7, kept: 0, remaining: 0 }
+vm ERROR CAUGHT { watched: 7, kept: 0, remaining: 0 }
+native HOLD COMPLETE { watched: 7, kept: 7, remaining: 0 }
+native NORMAL COMPLETE { watched: 7, kept: 0, remaining: 0 }
+native STOP STOPPED { watched: 7, kept: 0, remaining: 0 }
+native THROW THROWN { watched: 7, kept: 0, remaining: 0 }
+native RETURN RETURNED { watched: 7, kept: 0, remaining: 0 }
+native ERROR CAUGHT { watched: 7, kept: 0, remaining: 0 }

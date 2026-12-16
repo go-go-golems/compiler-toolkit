@@ -1,0 +1,6 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+bling (arm64): up, executor connected; may use 10 of 10 cores, 9.81 charged; load 8.35 8.53 7.91 of 20 CPUs, sampled 5 s ago; CPU wait 5 % on the gate's CPUs (host PSI 4 %); 55.3 of 121.7 Gi
+  j8848 cl/rt-native @arm64, 1 items, 1 cores, 2129 s, for ctk-cl-018-qualify
+  j8846 cl/rt-vm @arm64, 1 items, 1 cores, 2129 s, for ctk-cl-018-qualify
+  j8550 test/apps/js @arm64, 222 items, 4 cores, 4–16 workers, 4 now (batches of 1) (charged 6.57), 1394 s, for ctk-cl-017-qualify
+  j8995 cl/asdf-ppcre-upstream @arm64, 1 items, 1 cores (charged 1.24, as measured), 1394 s, for ctk-cl-018-qualify

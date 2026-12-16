@@ -9,13 +9,15 @@ import { measure, plan, source } from './90-observe.mjs';
 const [backend,series,scale] = process.argv.slice(2);
 assert(['vm','native'].includes(backend));
 assert(['single','cohort'].includes(series));
-const diagnostic = scale==='release' || scale==='retain';
+const repeat=scale==='repeat';
+const diagnostic = repeat || scale==='release' || scale==='retain';
 assert(diagnostic ? series==='cohort' : ['pilot','full'].includes(scale));
 const linked = backend === 'native', single = series === 'single', pilot = scale === 'pilot';
 const width = single ? 1 : plan.files;
 const stable = pilot || diagnostic ? plan.files : plan.population;
 const growing = pilot ? plan.files : plan.live;
-const expected = single ? (pilot ? plan.files+1 : plan.links) : width+2*stable+growing;
+const peaks = repeat ? 3 : 1; // first exposure followed by two reuse intervals
+const expected = single ? (pilot ? plan.files+1 : plan.links) : width+stable+peaks*(growing+stable);
 const utc = () => new Date().toISOString();
 const emit = (type,data) => console.log(type,JSON.stringify(data));
 emit('START',{utc:utc(),arch:process.arch,node:process.version,checks:tk.checks(),backend,series,scale,plan,expected});
@@ -83,9 +85,9 @@ async function point(phase,discarded=[]) {
   if (warm) assert.equal(host.descriptors,warm.host.descriptors);
   assert.deepEqual(streams,{openFiles:0,pending:0});
   assert.deepEqual(foreign,{openHandles:0,activeCalls:0,retainedCallbacks:0});
-  if (allocation && phase==='after-released') {
+  if (allocation && (phase==='after-released' || (repeat && phase==='before-released'))) {
     // Every active definition still has to survive a call below.
-    emit('RESIDENCY',{arch:process.arch,checks:tk.checks(),backend,scale,edits,packets,...allocation()});
+    emit('RESIDENCY',{arch:process.arch,checks:tk.checks(),backend,scale,phase,edits,packets,...allocation()});
     h.verify();
     assert.equal(s.describe().programs,programs);
   }
@@ -132,10 +134,12 @@ try {
   else {
     await phase('before',stable);
     const accumulate=scale!=='release';
-    await phase('growth',growing,accumulate);
-    assert.equal(held.length,accumulate ? growing : 0);
-    while (held.length) await point('drain',retire(Math.min(plan.files,held.length)));
-    await phase('after',stable);
+    for (let peak=0;peak<peaks;peak++) {
+      await phase('growth',growing,accumulate);
+      assert.equal(held.length,accumulate ? growing : 0);
+      while (held.length) await point('drain',retire(Math.min(plan.files,held.length)));
+      await phase('after',stable);
+    }
   }
   assert.equal(edits,expected);
   assert.equal(held.length,0);

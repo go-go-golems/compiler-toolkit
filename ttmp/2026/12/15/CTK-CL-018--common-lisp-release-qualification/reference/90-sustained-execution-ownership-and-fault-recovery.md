@@ -23,6 +23,10 @@ RelatedFiles:
       Note: Direct calls and submission cleanup
     - Path: repo://apps/common-lisp/test/sqlite.ts
       Note: Nested foreign transfers under collection
+    - Path: repo://packages/run/src/native/window-image.ts
+      Note: Lifetime of the runner image and each open reference
+    - Path: repo://packages/run/src/native/window.c
+      Note: Explicit native window ownership and close
     - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-reload.mjs
       Note: Measured source-reload exposure
     - Path: repo://ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/49-window.mjs
@@ -41,6 +45,8 @@ RelatedFiles:
       Note: Synchronous C callback transfers
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-assess.mjs
       Note: Independent packet and owner reconciliation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/96-memory.mjs
+      Note: Private allocation counters and one controlled trim per measured endpoint
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-raw.txt.gz
       Note: Raw observations from uu and bling
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/91-full-verdict.txt
@@ -51,6 +57,10 @@ RelatedFiles:
       Note: r9050 two-host verdict
     - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-first-local.txt
       Note: Per-profile measured endpoints
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-repeat-raw.txt.gz
+      Note: Three equal local peaks and subsequent calls
+    - Path: repo://ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/96-repeat.txt
+      Note: Original pilot and repeated local checks verdict
 ExternalSources: []
 Summary: Controlled session lifetime, code retirement and recovery under concrete host and language faults.
 LastUpdated: 2026-12-16T01:52:45.929120779-05:00
@@ -410,3 +420,30 @@ The arena test observes no Lisp signal. The simplest interpretation is that the 
 [The hash-table preflight](../../../../../../apps/common-lisp/src/world/hash-tables.ts) checks `capacity(n)` before allocating any buckets. The first excluded size is `storageLengthLimit`, exposed in this implementation as [ARRAY-DIMENSION-LIMIT](../../../../../../apps/common-lisp/src/world/arrays.ts). Ask for that exact size. The preflight signals `STORAGE-CONDITION`. The same kind of declining handler should increment `*signals*` exactly once, an outer clause should observe the condition, and an ordinary follow-up request should still see the preceding cleanup witness. This is a CTK-specific boundary observation, not a portable requirement that all Common Lisp hash tables use the array limit.
 
 The [first local control run](../sources/92-signal-local.txt) confirms [the preflight fixture](../scripts/92-limit.lisp) returns `STORAGE-CONDITION` and 1 in both backends and both checks modes. The following call sees `:TOP`, 87 writes, one observed storage signal and the existing cleanup witness `(:INSIDE 87)`. The preflight and the allocator refusal therefore have distinct visible behavior in the same bounded Lisp world.
+
+### Follow-up design for repeated peaks
+
+The [first completed x64 native job](../sources/96-x64-allocator.txt) in the matched trial left roughly 26–27 MiB of additional resident memory after the trim in the retained variant relative to its release control. Almost all of the difference is anonymous memory. The extra live V8 data and the Lisp arena capacity alone do not explain its size. Simply interpreting that difference as a leak would confuse capacity that can be reused with allocations accumulated on every replacement.
+
+To distinguish these cases, use the same driver, backend, process accounting and post-collection intervention before the first peak and after each of three equal peaks on the local x64 worker. The first peak establishes exposure, the second asks whether capacity can be reused, and a third gives a second distinct interval within the same process to see whether the same increase recurs. These intervals share the process and are not independent statistical trials. Keep one 43-name rotation between peak sets so later calls can still verify each current function. The count is 43 initial names, 43 initial edits and three groups of 668 held replacements plus 43 fixed edits, or 2,219 installations. Inspect the measured deltas between released observations without an RSS threshold. Any monotonic pattern remains an observation for this host, duration and workload. This local diagnostic does not change the release qualification of the separately measured two-host profiles.
+
+### What a second and third peak did locally
+
+The [local x64 Gate request](../sources/96-repeat.txt) ran the original pilot plus both repeated-peak programs. The [compressed record](../sources/96-repeat-raw.txt.gz) contains every checkpoint from both engines with checks off and on. Each process completed 2,219 installations, 2,176 explicit releases and 38,970 checked invocation packets. All four fixed observations have 74 live programs. Native observations report 43 executable windows with a total of 592,368 live ELF bytes. Both engines return to exactly 3,640 live Lisp words in the checks-off worlds and 3,643 words in the checks-on worlds. The arena grows once from 8,192 to 32,768 words.
+
+The cells under edit counts below are RSS in MiB after requesting a host trim. Edit 86 is the first released rotation before a peak, and the next three samples each follow a fresh peak, drain and subsequent fixed rotation. The last column gives the three corresponding physical heap readings reported by V8.
+
+| Engine | Checks | Edit 86 | Edit 797 | Edit 1,508 | Edit 2,219 | V8 physical MiB |
+|---|---|---:|---:|---:|---:|---|
+| vm | off | 134.91 | 187.39 | 187.46 | 187.60 | 98.7 / 98.7 / 99.2 |
+| vm | on | 136.11 | 179.04 | 188.59 | 188.74 | 86.9 / 96.7 / 97.2 |
+| native | off | 275.00 | 295.46 | 301.17 | 306.18 | 160.3 / 161.5 / 160.3 |
+| native | on | 280.71 | 311.33 | 311.75 | 312.99 | 162.0 / 162.3 / 162.8 |
+
+VM checks-off changed by about 0.21 MiB across the two reuse intervals. VM checks-on rose by about 9.55 MiB at the second peak, alongside an increase of about 9.85 MiB in V8's physical heap reading. The third observation changed by only about 0.15 MiB in RSS. The first two samples alone would have missed this delayed growth.
+
+Native checks-off gained another 5.71 and 5.01 MiB in successive reuse intervals. Native checks-on gained 0.42 and 1.24 MiB. Both native sessions had 419,704 ArrayBuffer bytes at the three post-peak samples. The final close had zero programs and zero generated mappings while the process still occupied approximately 305.32 and 312.59 MiB respectively. There is residual anonymous memory growth to investigate. These measurements establish neither an unbounded leak nor a fixed ceiling.
+
+Trace the explicit release path through [Machine.release](../../../../../../apps/common-lisp/src/world/machine.ts), [the native executable](../../../../../../apps/common-lisp/src/world/native.ts), [the runner's window wrapper](../../../../../../packages/run/src/native/window-image.ts) and [the Node-API close function](../../../../../../packages/run/src/native/window.c). A closing window removes the wrap, calls `dlclose` and frees its C allocation. The disappearing generated mappings confirm that the image ownership changed. That counter cannot tell how much of the surrounding JavaScript, loader or allocator state is resident.
+
+A useful follow-up is to keep the same schedule of held handles while comparing two distinct activities. The first opens multiple handles to one compiled image through the existing private `withWindowImage` callback in the runner. The second generates separate images via `nativeWindow`. [The existing runner test](../../../../../../packages/run/test/window.test.ts) demonstrates the first operation. Multiple handles to one image may share mappings, so count both handle releases and distinct mappings in that comparison. Preserve independent writable invocation scratch and explicit handle closure in either case. This belongs to the compilation-unit review.

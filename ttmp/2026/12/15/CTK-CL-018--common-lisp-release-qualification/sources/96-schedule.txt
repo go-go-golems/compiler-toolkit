@@ -1,0 +1,11 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+r9071:
+  cl/churn-pilot @x64, 1 items: queued 4.4 min, rank 1: waiting for 1 cores on uu; the jobs holding them have run past their estimates
+  cl/churn-pilot @arm64, 1 items: queued 4.4 min, rank 1: waiting for 1 cores on bling, free in about 10.4 min
+  cl/fault-recovery @x64, 1 items: queued 4.4 min, rank 1: waiting for 1 cores on uu; the jobs holding them have run past their estimates
+  cl/fault-recovery @arm64, 1 items: queued 4.4 min, rank 1: waiting for 1 cores on bling, free in about 10.4 min
+  cl/residency-vm @x64, 1 items: queued 4.4 min, rank 1: waiting for 1 cores on uu; the jobs holding them have run past their estimates
+  cl/residency-vm @arm64, 1 items: queued 4.4 min, rank 1: waiting for 1 cores on bling, free in about 10.4 min
+  cl/residency-native @x64, 1 items: running on uu for 4.4 min, about 2.6 min left
+  cl/residency-native @arm64, 1 items: queued 4.4 min, rank 1: waiting for 1 cores on bling, free in about 10.4 min
+  expected to end in about 20 min (measured, and configured for 4 of 8 demands not measured yet), if nothing more urgent arrives

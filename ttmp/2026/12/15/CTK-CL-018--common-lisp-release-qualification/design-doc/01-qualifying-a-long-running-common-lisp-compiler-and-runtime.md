@@ -227,6 +227,25 @@ The reference and the corrected implementation produce a positive result with on
 
 `scripts/87-fields.lisp` observes the logarithm, sum, exponential, print and rationalization in sequence. Compare `sources/87-before-log.txt` with `sources/08-exp.txt`. Five of the eight CTK samples originally failed in `EXP`. All eight now complete and round-trip. SBCL and CTK can print different decimal strings that recover the same value. `test/complex.test.ts` separately checks rounded zero at half the least subnormal and below, both formats, exact subnormal units and the lower side of the normal range. `sources/08-numbers.txt` records the 663 historical numeric comparisons.
 
+### Treat the saved world and compiled file as distinct artifacts
+
+A fresh session constructs primitive definitions and the nominal class graph. A saved image stores the resulting bindings and graph, including mutable state. Restore installs them without replaying user code or running library initializers. A compiled file, by contrast, installs definitions **into** the current world. Source digests alone cannot detect a changed primitive definition in TypeScript.
+
+The clean installation experiment built a compiled file and an image on `8a0833b`. On `f6fc049` the compiled file produced 17 and all the expected runtime predicates held. The saved counter resumed at 22 and 23, yet the retrieved world lacked the `STEP` macro and REPL history bindings, and two nominal relationships had reverted. Both images advertised version 2. A counter alone would have produced a false release decision.
+
+Use `CTK-IMAGE/3` for the world with those bindings, class and metaclass relationships. Keep the compiled-file revision when the encoded Core and literal contract are unchanged. Reject earlier images at the envelope in `src/world/image.ts`. The earlier runtime is necessary to export application state that only exists in an older image. Rebuild from sources on the current runtime. Replaying initialization on restore could duplicate effects, so the current reader has no such fallback.
+
+```text
+old Core file ─── decode + verify ─── initialize on fresh world ── observe bindings
+old image     ─── read frame ──────── reject old revision
+new image     ─── read frame ──────── reconstruct words and owners
+                                       compare ordered built-in direct parents
+                                       relink closure pools on receiving backend
+                                       explicitly start entry
+```
+
+The parent check in `NominalTypes.restoreTypes` uses the newly bootstrapped graph, so adding a built-in edge does not require maintaining another list. Compare each ordered parent list by relocated symbol identity before replacing the map. Accept additional user-defined entries. Comparing the entire graph to a fresh one would reject legitimate user conditions and structures. Checking the frame alone would miss an incompatible graph in an envelope with the current revision. This check covers nominal edges. It cannot establish that a program stored in an image is trustworthy. The receiving host still needs a trusted producer and an explicit set of platform capabilities.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

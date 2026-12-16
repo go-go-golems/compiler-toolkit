@@ -897,6 +897,11 @@ try {
 }
 ```
 
+The current image format is `CTK-IMAGE/3`. Its revision includes the
+initial kernel bindings and class relationships. Rebuild older images from
+source, exporting any live application data with the original runtime.
+Compiled files have a separate revision. See the [restore checks](test/image.test.ts).
+
 The entry is optional. Each save visits the world at the time of that
 call. A restored session supports `evaluate`, `compile`, `load` and further
 images. The entry is a package and function name, so later rebinding applies.

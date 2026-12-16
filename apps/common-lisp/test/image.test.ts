@@ -265,6 +265,19 @@ function printed(s: Session, src: string) {
   return s.evaluate(src).map(x => p.print(x));
 }
 
+test('saved worlds require the current kernel bindings and built-in type relationships', () => {
+  const bytes = savedSession('(defvar *application-state* 23) (define-condition example (warning) ())');
+  const body = unframe(imageFormat, bytes);
+  assert.throws(() => restore(frame('CTK-IMAGE/2', body)), /artifact format/);
+  const s = restore(bytes);
+  try {
+    assert.deepEqual(printed(s, `(values *application-state* (functionp (macro-function 'step))
+      (every #'boundp '(* ** *** + ++ +++ / // /// -))
+      (subtypep 'example 'standard-object) (subtypep 'method 'standard-object))`),
+      ['23', 'T', 'T', 'T', 'T']);
+  } finally { s.close(); }
+});
+
 test('obsolete layouts migrate lazily and preserve shared cells, future classes and condition readers', () => {
   const bytes = savedSession(`
     (defvar *updates* 0)
@@ -485,6 +498,7 @@ test('reframing does not bypass digest, entry, program and closure checks', () =
     edit(arena, body);
     return () => restore(frame(imageFormat, [arena, body]));
   }
+  assert.throws(altered((_, body) => { body[4][2] = []; }), /incompatible built-in type hierarchy/);
   assert.throws(altered((_, body) => { body[1][0] = 'absent'; }), /different Lisp library/);
   assert.throws(altered((_, body) => { body[0] = ['COMMON-LISP-USER','NO-SUCH-ENTRY']; }),
     /missing image entry/);

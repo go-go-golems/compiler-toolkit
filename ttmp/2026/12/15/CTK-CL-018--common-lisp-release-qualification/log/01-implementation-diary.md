@@ -367,3 +367,55 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-types --suites cl/rt-vm-types
 python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --save 06-types /home/manuel/.cache/ctk-gate/gated/local-jobs/4ad87c-j2/log
 ```
+
+## Step 6 — Trace the apparent formatting error to the producer of the number
+
+Commit `1621685` changes the final rounding path for real exponentials. The upper and lower control cases continue to signal.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+I compared the original `87-fields.lisp` component stages in SBCL and CTK. The old path treated a very negative exponent as evidence for the same tiny-root policy used by `SIN`. I used the existing explicit format conversion in the real power branch and kept a separate guard for binary64 underflow before conversion.
+
+### Why
+
+The printer is allowed to see the smallest positive subnormal. No formatter adjustment can repair a condition that ends argument evaluation.
+
+### What worked
+
+`f8ae53200db76d51` passed type checking, 25 tests in both modes, the comparison with SBCL and the 663-case historical driver. `sources/08-exp.txt` has all eight nonzero round trips. The offset one quarter is small enough for the exact exponential factor to round to one unit at the lower endpoint.
+
+### What didn't work
+
+The original `sources/87-before-log.txt` reports `:EXP FLOATING-POINT-UNDERFLOW` on five of eight inputs. The first staged diff check below reported `sources/08-exp.txt:50: new blank line at EOF.` I removed the empty terminal log line and reran the check.
+
+### What I learned
+
+The distinction between inexact conversion to a nonzero subnormal and loss to zero already exists in `asFloat`. The power branch needs both this distinction and detection of a zero that arrived from the host computation.
+
+### What was tricky to build
+
+For the input with negative infinite mathematical range, checking the converted value alone loses the original signal. The control uses a finite exponent whose exponential rounds to zero on the host.
+
+### What warrants a second pair of eyes
+
+Check that the integer and complex paths retain their separate operations, and that `SIN` and `SCALE-FLOAT` keep their inexact tiny-result behavior.
+
+### What should be done in the future
+
+Verify the complete printed fields through the original Lisp driver. Record unrelated field width differences separately.
+
+### Code review instructions
+
+Start with `test/complex.test.ts`, compare the logs and step into `elementary` only once the failing stage is known.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/58-powers.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- link ttmp/2026/12/15/CTK-CL-014--common-lisp-numeric-tower-and-arithmetic/gate/80-numbers.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/print-fields,cl/qual-powers,typecheck/apps/common-lisp,cl/numbers --suites cl/print-fields,cl/qual-powers,typecheck/apps/common-lisp,cl/numbers; npm run -s gate -- unlink 80-numbers.local.ts; npm run -s gate -- unlink 87-fields.local.ts; npm run -s gate -- unlink 58-powers.local.ts
+git diff --cached --check -- apps/common-lisp ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/01-implementation-diary.md ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/58-powers.ts ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/{08-*,cl18-powers.txt}
+sed -i '${/^$/d;}' ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/08-exp.txt
+```

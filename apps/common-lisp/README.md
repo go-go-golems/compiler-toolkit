@@ -256,6 +256,18 @@ resolves paths once and calls LOAD on each in order using the current session.
 Passing paths directly to REQUIRE replaces the lookup. The loaded module calls
 PROVIDE when ready. Install a filesystem provider for actual loads.
 
+The bundled module `(require :ctk-gray)` loads the `CTK.GRAY` classes and
+stream methods into the current world. This module is available before host
+module lookup. Ordinary CLOS subclasses participate in stream predicates.
+
+```lisp
+(require :ctk-gray)
+(defclass source (ctk.gray:fundamental-character-input-stream) ())
+(let ((s (make-instance 'source)))
+  (values (typep s 'stream) (stream-element-type s) (close s)))
+;; T, CHARACTER, T
+```
+
 ### Time
 
 The session uses UTC, with no daylight adjustment. DECODE-UNIVERSAL-TIME returns

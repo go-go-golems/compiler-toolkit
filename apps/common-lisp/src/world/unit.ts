@@ -204,7 +204,11 @@ export class UnitBuilder {
         if (isPathname(this.world, word)) return { kind: 'pathname', value: components(this.world, word) };
         {
           const d = this.world.structures.of(word);
-          if (!d) throw Error('cannot save record literal');
+          if (!d) {
+            const tag = h.length(word) ? h.get(word, 0) : undefined;
+            const name = tag !== undefined && h.kind(tag) === 'symbol' ? ' ' + this.world.symbol(tag).name : '';
+            throw Error(this.file + ': cannot save record literal' + name);
+          }
           return {
             kind: 'structure', name: ref(d.name), lineage: d.lineage.map(ref),
             layout: d.fields.map(f => ({ name: ref(f.name), owner: ref(f.owner), type: ref(f.type), fixed: f.fixed })),

@@ -31,7 +31,7 @@ export default (g: GateConfig) => {
     arch: ['x64', 'arm64'], jobs: 1, minutes: 2, timeout: 120,
     workspaces: ['apps/common-lisp', 'packages/mid', 'packages/toolkit'],
     inputs: { tools: ['node'], npm: true },
-    expect: { 'checks-off': at(41), 'checks-on': at(41) }, tiers: ALL,
+    expect: { 'checks-off': at(42), 'checks-on': at(42) }, tiers: ALL,
   });
   g.join('test', { suites: [focus], when: 'reached', strength: 'required', why: 'File phase and artifact regression checks' });
 };

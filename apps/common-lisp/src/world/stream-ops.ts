@@ -1,6 +1,7 @@
 import { isString, text } from './array-text.ts';
 import { integerValue } from './bounds.ts';
 import { fault, typeFault } from './faults.ts';
+import type { MethodTable } from './generics.ts';
 import type { Word } from './heap.ts';
 import { list } from './list.ts';
 import { registration } from './primitives.ts';
@@ -10,7 +11,7 @@ import type { Streams } from './streams.ts';
 
 /** The Lisp interface resolves designators and maps host EOF / pending
  * to Lisp packets. The endpoint never needs to know a caller's fallback. */
-export function installStreamOperations(io: Streams) {
+export function installStreamOperations(io: Streams, methods: MethodTable) {
   const { world: w, machine: m } = io, { heap: h, t, nil } = w;
   const { define, one, test } = registration(w, m.define.bind(m));
   const char = (value: Word) => {
@@ -29,16 +30,21 @@ export function installStreamOperations(io: Streams) {
   const number = (value?: number) => value === undefined ? nil : h.integer(BigInt(value));
 
   test('STREAMP', 1, ([x]) => io.isStream(x));
-  test('OPEN-STREAM-P', 1, ([x]) => io.isOpen(x));
-  test('INPUT-STREAM-P', 1, ([x]) => io.direction(x, 'input'));
-  test('OUTPUT-STREAM-P', 1, ([x]) => io.direction(x, 'output'));
-  test('INTERACTIVE-STREAM-P', 1, ([x]) => io.interactive(x));
-  one('STREAM-ELEMENT-TYPE', 1, ([x]) => io.element(x));
-  one('STREAM-EXTERNAL-FORMAT', 1, ([x]) => io.external(x));
-  one('CLOSE', [1], args => {
+  // A Gray stream supplies more specific methods. Register the host
+  // fallbacks with every kernel so saved generic functions can reconnect.
+  const any = w.types.requireClass(t);
+  const property = (name: string, body: (x: Word) => Word) =>
+    methods.builtin(w.cl(name), [any], ([x]) => [body(x)]);
+  property('OPEN-STREAM-P', x => io.isOpen(x) ? t : nil);
+  property('INPUT-STREAM-P', x => io.direction(x, 'input') ? t : nil);
+  property('OUTPUT-STREAM-P', x => io.direction(x, 'output') ? t : nil);
+  property('INTERACTIVE-STREAM-P', x => io.interactive(x) ? t : nil);
+  property('STREAM-ELEMENT-TYPE', x => io.element(x));
+  property('STREAM-EXTERNAL-FORMAT', x => io.external(x));
+  methods.builtin(w.cl('CLOSE'), [any], args => {
     io.close(args[0], (options(w, args, 1, 'ABORT')('ABORT') ?? nil) !== nil);
-    return t;
-  });
+    return [t];
+  }, { keys: [w.keyword('ABORT')] });
 
   one('MAKE-SYNONYM-STREAM', 1, ([x]) => io.synonym(x));
   one('SYNONYM-STREAM-SYMBOL', 1, ([x]) => io.parts(x, 'synonym')[0]);

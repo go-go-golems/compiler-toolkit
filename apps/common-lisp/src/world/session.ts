@@ -67,11 +67,11 @@ export class KernelSession extends Documented {
     this.machine.define('CTK:RANDOM-SEED', 0, () => [world.heap.integer(half() << 32n | half())]);
     this.macros = new MacroRuntime(world, this.machine, (form, env) => this.process(form, env));
     this.streams = new Streams(world, this.machine);
-    installStreamOperations(this.streams);
     installStreamMacros(this.macros);
     installIteration(this.macros);
     world.types.bootstrap();
     this.generics = new Generics(world, this.machine, this.macros);
+    installStreamOperations(this.streams, this.generics);
     installClassNames(world, this.machine, this.generics);
     installDocumentation(world, this.machine, this.generics);
     installStructures(this.machine, this.macros);
@@ -84,7 +84,12 @@ export class KernelSession extends Documented {
     this.classes = new Classes(world, this.machine, this.macros, this.generics, this.conditions.classes);
     this.customLiteral = installLoadForms(world, this.machine, this.generics, this.classes);
     installCompilation(this.macros, this.conditions);
-    this.platformServices = new Platform(this.streams);
+    this.platformServices = new Platform(this.streams, key => {
+      const source = sources.find(s => s.module === key);
+      if (!source) return false;
+      this.nested(() => this.fileScope('LOAD', undefined, () => this.read(source.text, source.file)));
+      return true;
+    });
     this.release = world.heap.roots(() => this.result);
     this.paths.installCompiler({
       compile: (info, source, save) => this.nested(() => this.conditions.compiling(() =>
@@ -339,7 +344,7 @@ let prepared: ReturnType<typeof prepareLibrary> | undefined;
 function standardLibrary() {
   if (!prepared) {
     const compiler = new KernelSession();
-    try { prepared = prepareLibrary(compiler, sources); }
+    try { prepared = prepareLibrary(compiler, sources.filter(s => !s.module)); }
     finally { compiler.close(); }
   }
   return prepared;

@@ -31,7 +31,7 @@ export class Platform extends Documented<Settings> {
   private readonly times = { ...clocks };
   private sleep = delay;
 
-  constructor(io: Streams) {
+  constructor(io: Streams, loadModule?: (name: string) => boolean) {
     super();
     const { world: w, machine: m } = io;
     this.streams = io;
@@ -72,6 +72,7 @@ export class Platform extends Documented<Settings> {
       const key = spelling(w, x);
       if (provided(key)) return [nil];
       if (paths === nil) {
+        if (loadModule?.(key)) return [nil];
         const located = this.locate?.(key);
         if (!located?.length) fault('no module paths for ' + key, 'ERROR');
         for (const path of typeof located === 'string' ? [located] : located)

@@ -15,3 +15,7 @@ Completed the design guide from the observations committed in f922ac3 and the ap
 ## 2026-12-16
 
 Protected completed character literals from conditional whitespace removal. Both engines and both checking modes passed the six regression cases on local x86-64.
+
+## 2026-12-16
+
+Adopted one-to-one case conversion and protected the package prefix in inversion mode. Rechecked both runtime and generated clients. Recorded physical pathname losses as a new independent counterexample.

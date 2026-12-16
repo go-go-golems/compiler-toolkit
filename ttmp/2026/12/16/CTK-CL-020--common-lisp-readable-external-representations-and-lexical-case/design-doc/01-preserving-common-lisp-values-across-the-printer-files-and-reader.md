@@ -277,6 +277,38 @@ readback check <- format + value + sign of zero <- rounded binary value
 
 **Choice.** Leave numeric algorithms alone while retaining the tests. All sampled paired bases and float settings passed on both CTK engines. Forcing decimal prefixes and explicit float tags globally would change legitimate control behavior. Matching the surrounding bindings solves the unpaired demonstrations at the caller. For a durable interchange format, use `WITH-STANDARD-IO-SYNTAX` on each side and re-establish required packages. Document the distinction between a Lisp data file and a session-specific debugger rendering.
 
+### Resolving previous test expectations
+
+Two earlier CTK tests exposed an inconsistent contract. The original FORMAT expression `(format nil "~:(~A foo-bar~) ~@(word~) ~:@(ß~)" "élève")` expected `"Élève Foo-Bar Word SS"`. The [pre-change comparison](../sources/05-old-format.txt) shows this output alongside `STRING-CAPITALIZE` returning `"éLèVe Foo-Bar"` and `CHAR-UPCASE` returning `#\ß`. In CTK accented letters are uncased and its alphanumeric predicate recognizes ASCII letters and digits. Each following ASCII letter in `élève` starts a new word. The [new comparison](../sources/06-new-format.txt) therefore yields `"éLèVe Foo-Bar Word ß"`. SBCL capitalizes the initial accented letter under its own paired alphabet. It also preserves the sharp s. The implementation now follows the two Lisp character operations in each case.
+
+The [terminal test failure](../sources/07-greek.txt) recorded that its fixture previously expected `"Α"` after supplying Greek `"α"`. Its polling assertions are unchanged. The revised expectation is the original scalar, consistent with the local `CHAR-UPCASE`. The closed compiler's character parser now shares `namedCharacter` with the live reader. An unnamed non-graphic scalar such as `#\U+0000` consequently also works in the closed subset. This removes the duplicate character table without expanding the ASCII identifier grammar.
+
+## Applied case study. Physical pathname components
+
+The same case operation has a second disk-facing client. A program can read a pathname component in `:common` case, transport it to another module and reconstruct a physical pathname using `MAKE-PATHNAME` with `:case :common`. The [local rule](https://www.lispworks.com/documentation/HyperSpec/Body/19_bbaba.htm) keeps the host spelling on a filesystem with both cases. The [common case rule](https://www.lispworks.com/documentation/HyperSpec/Body/19_bbabb.htm) uses uppercase for the customary host case, lowercase for its opposite and preserves mixed case. The round trip from local to common and back must retain the information. CTK's physical filesystem has customary lowercase.
+
+```lisp
+(let* ((local (make-pathname :name "aß" :case :local))
+       (common (pathname-name local :case :common))
+       (copy (make-pathname :name common :case :common)))
+  (values common (pathname-name copy :case :local)))
+```
+
+The [pre-change comparison](../sources/07-path-before.txt) ran this operation and five controls through the VM, native code and SBCL. These are literal component strings. In the third line the combining dot after `i` is a separate scalar.
+
+| Local | CTK common | CTK restored | SBCL common | SBCL restored |
+|---|---|---|---|---|
+| `aß` | `ASS` | `ass` | `Aß` | `aß` |
+| `aſ` | `AS` | `as` | `Aſ` | `aſ` |
+| `Aİ` | `ai̇` | `Aİ` | `aİ` | `Aİ` |
+| `aé` | `AÉ` | `aé` | `AÉ` | `aé` |
+| `MiXß` | `MiXß` | `MiXß` | `MiXß` | `MiXß` |
+| `file` | `FILE` | `file` | `FILE` | `file` |
+
+`world/path-operations.ts` delegates physical conversion in both directions to `common` in `world/path-pattern.ts`. That function detects the ASCII case of the component and then uses a whole-string Unicode transformation. Apply the same shared case functions on the two converting branches, leaving the mixed-case and neutral branches unchanged. This also means CTK will convert `aé` to `Aé`. SBCL has its own paired alphabet and can legitimately choose `AÉ` if the original name is preserved.
+
+Treating every name containing a non-ASCII scalar as opaque is simpler but ignores ordinary ASCII letters in `aß`. Changing all pathname parsing would exceed the observed defect. Keep host selection, logical pathname syntax, local file access, namestring grammar and wildcard matching unchanged. Reconstruct the directory, name and type from common components. Use the result to reopen the same UTF-8 file and compare its contents, so a changed pathname cannot satisfy the test by resolving to another file.
+
 ## Implementation and qualification sequence
 
 1. Start with the existing ticket probe on the named base. Inspect the raw file spelling, first character code, symbol identity, shared cell identities and float format. Record the commands and the job transcript together.

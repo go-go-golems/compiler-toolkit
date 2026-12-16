@@ -24,6 +24,9 @@
               (symbol-name (read-from-string name))
               (format nil "~:@(~A~)" c)
               (if (both-case-p c) :both :neutral))))
+  (format t "CASE-BLOCK ~S STRING-CAPITALIZE ~S UPCASE ~S~%"
+          (format nil "~:(~A foo-bar~) ~@(word~) ~:@(ß~)" "élève")
+          (string-capitalize "élève foo-bar") (char-upcase #\ß))
   (format t "COLLISION ~A~%" (eq (read-from-string "ß") (read-from-string "SS"))))
 
 (defun base-trial ()
@@ -83,7 +86,17 @@
         (format t "GRAPH ~A same ~A shared ~A~%"
                 pretty (equal before copy) (eq (first copy) (second copy)))))))
 
+(defun path-trial ()
+  (dolist (name '("aß" "aſ" "Aİ" "aé" "MiXß" "file"))
+    (let* ((path (make-pathname :name name :case :local))
+           (common (pathname-name path :case :common))
+           (copy (make-pathname :name common :case :common))
+           (local (pathname-name copy :case :local)))
+      (format t "PATH local ~S common ~S restored ~S equal ~A~%"
+              name common local (string= name local)))))
+
 (with-standard-io-syntax
+  (path-trial)
   (char-trial)
   (token-trial)
   (graph-trial)

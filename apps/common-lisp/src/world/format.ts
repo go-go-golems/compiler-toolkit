@@ -3,6 +3,7 @@ import { isString, text } from './array-text.ts';
 import { integer, integerValue } from './bounds.ts';
 import type { MacroRuntime } from './expand.ts';
 import { fault, typeFault } from './faults.ts';
+import { alnum, downcase, lowerText, upcase, upperText } from './characters.ts';
 import { floatFormat } from './float-formats.ts';
 import { character, count, integerField, minimum, padding, realField, repeat, tabSpaces, width, type Parameters } from './format-numbers.ts';
 import { formatCompiler, type Block, type Directive, type FormatOp, type FormatPlan } from './format-plan.ts';
@@ -43,13 +44,12 @@ class Args {
 }
 
 function convertCase(source: string, colon: boolean, at: boolean) {
-  if (at && colon) return source.toUpperCase();
-  if (!at && !colon) return source.toLowerCase();
+  if (at && colon) return upperText(source);
+  if (!at && !colon) return lowerText(source);
   let first = true, out = '';
   for (const c of source) {
-    const letter = c.toUpperCase() !== c.toLowerCase();
-    out += first ? c.toUpperCase() : c.toLowerCase();
-    if (letter || /[0-9]/.test(c)) first = false;
+    out += first ? upcase(c) : downcase(c);
+    if (alnum(c)) first = false;
     else if (colon) first = true;
   }
   return out;

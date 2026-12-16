@@ -85,4 +85,68 @@ next line"))
                    (write-string "B  " s) (terpri s)))
                (format nil "A~%B  ~%")))`);
   });
+
+  test(mode + ' reader, printer and both FORMAT clients share the one-character case rule', t => {
+    const pass = fixture(t, mode === 'native');
+    pass(String.raw`(let ((letters "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                      (others "ßéİµſς水😀"))
+      (let ((text (concatenate 'string letters others)))
+        (and (not (eq (read-from-string "ß") (read-from-string "SS")))
+             (loop for c across text
+                   always (string= (string (char-upcase c)) (symbol-name (read-from-string (string c)))))
+             (string= (format nil "~:@(~A~)" text) (string-upcase text))
+             (string= (format nil (formatter "~(~A~)") text) (string-downcase text))
+             (string= (format nil (formatter "~:(~A~)") "élève 3a-BB") (string-capitalize "élève 3a-BB"))
+             (string= (format nil "~@(ßéword MORE~)") "ßéWord more")
+             (string= (write-to-string (make-symbol "Aİß") :escape nil :case :downcase) "aİß")
+             (equal (map 'list #'char-downcase others) (coerce others 'list)))))`);
+    pass(String.raw`(let ((*readtable* (copy-readtable nil)))
+      (setf (readtable-case *readtable*) :downcase)
+      (and (string= (symbol-name (read-from-string "Aİß")) "aİß")
+           (string= (write-to-string (make-symbol "aİß") :escape nil :case :upcase) "Aİß")
+           (progn (setf (readtable-case *readtable*) :invert)
+                  (string= (symbol-name (read-from-string "éAiß|z|")) "éAißz"))
+           (string= (symbol-name (read-from-string "éAİß|x|")) "éaİßx")))`);
+  });
+
+  test(mode + ' neutral character names and dispatch functions do not alias ASCII letters', t => {
+    const pass = fixture(t, mode === 'native');
+    pass(String.raw`(let* ((*readtable* (copy-readtable nil))
+                       (structure (get-dispatch-macro-character #\# #\s))
+                       (custom (lambda (stream sub arg) (declare (ignore stream arg)) sub)))
+      (set-dispatch-macro-character #\# #\ſ custom)
+      (and (eq structure (get-dispatch-macro-character #\# #\S))
+           (eq custom (get-dispatch-macro-character #\# #\ſ))
+           (eql #\ſ (read-from-string "#ſ"))
+           (null (name-char "ſpace"))
+           (eql #\Space (name-char "sPaCe"))))`);
+    pass(String.raw`(defun |ß| (s x colon at)
+                       (declare (ignore colon at)) (write-string x s))
+      (and (string= (format nil "~/ß/" "X") "X")
+           (string= (format nil (formatter "~/ß/") "Y") "Y"))`);
+  });
+
+  test(mode + ' package and symbol spellings survive the extended readtable token', t => {
+    const pass = fixture(t, mode === 'native');
+    pass(String.raw`(let ((*readtable* (copy-readtable nil)))
+      (dolist (package '("CASE-PORT" "case-port-2" "A|B\\C"))
+        (let ((p (make-package package :use nil)))
+          (unwind-protect
+               (let ((symbols (loop for name in '("A" "a" "MiX" "AA" "ß" "é" "İß" "A.b" "123" "2.0"
+                                                "" "a b" "a|b" "x\\Y")
+                                    collect (intern name p))))
+                 (dolist (visibility '(:internal :external))
+                   (when (eq visibility :external) (export symbols p))
+                   (dolist (mode '(:upcase :downcase :invert :preserve))
+                     (setf (readtable-case *readtable*) mode)
+                     (dolist (letter-case '(:upcase :downcase :capitalize))
+                       (let* ((text (write-to-string symbols :escape t :readably nil :case letter-case))
+                              (copy (read-from-string text))
+                              (readable (write-to-string symbols :readably t :case letter-case)))
+                         (assert (every #'eq symbols copy))
+                         (let ((*readtable* (copy-readtable nil)))
+                           (assert (every #'eq symbols (read-from-string readable)))))))))
+            (delete-package p))))
+      t)`);
+  });
 }

@@ -1,4 +1,5 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
+import { upcase, upperText } from './characters.ts';
 import { fault } from './faults.ts';
 
 /** UTF-16 offsets like a reader occurrence. A quoted parameter is one scalar. */
@@ -62,13 +63,13 @@ function scan(control: string) {
       if (control[pos++] === '@') at = true;
       else colon = true;
     }
-    const code = take(start).toUpperCase();
+    const code = upcase(take(start));
     if (!'ASWCDXOBRFEG$P~%&|TI_*^?()[]{}<>;/\n'.includes(code)) invalid(start, 'unknown directive ~' + code);
     const op: Directive = { kind: 'directive', start, end: pos, code, parameters, colon, at };
     if (code === '/') {
       const slash = control.indexOf('/', pos);
       if (slash < 0) invalid(start, 'unterminated callback name');
-      op.name = control.slice(pos, slash).toUpperCase();
+      op.name = upperText(control.slice(pos, slash));
       pos = slash + 1;
     } else if (code === '\n' && !colon) {
       while (/[ \t\r\f]/.test(control.charAt(pos))) pos++;

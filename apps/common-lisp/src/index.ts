@@ -1,6 +1,7 @@
 import { tk } from '@go-go-golems/compiler-toolkit';
 import { mid, verifyMid } from '@go-go-golems/ctk-mid';
 import type { MidProgram } from '@go-go-golems/ctk-mid';
+import { upperText } from './world/characters.ts';
 import { allocate } from './cons.ts';
 import { Atoms, PAGE } from './atoms.ts';
 import { resolve } from './resolve.ts';
@@ -129,7 +130,7 @@ export function compiler(text: string, { file = '<input>', entry = 'main' }: Com
     .node('source', () => text)
     .node('file', () => file)
     .node('entry', () => entry)
-    .node('resolved', ['source', 'file', 'entry'], (s, f, name) => resolve(s, f, name.toUpperCase()))
+    .node('resolved', ['source', 'file', 'entry'], (s, f, name) => resolve(s, f, upperText(name)))
     .node('layout', ['resolved'], planLayout)
     .node('raw', ['resolved', 'layout'], emit)
     .node('mid', ['resolved', 'raw'], observe);

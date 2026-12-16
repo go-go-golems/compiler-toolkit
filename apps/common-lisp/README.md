@@ -263,6 +263,14 @@ the pretty printer breaks immediately after the Space character.
       (let ((copy (read in))) (values (char-code (first copy)) (second copy))))))
 ```
 
+The reader, symbol printer, `FORMAT`, character predicates, and generated text
+operations use one-to-one ASCII case pairs. Other Unicode scalars retain their
+case. For example, reading `ß` and `SS` interns distinct symbols. Non-ASCII
+letters are uncased in CTK, so `STRING-CAPITALIZE` and `~:(...~)` both start
+a new word at the next ASCII alphanumeric character. With readtable case
+`:invert`, the escaped printer quotes a package prefix to keep its letters
+out of the following symbol's case decision.
+
 The [layout tape](src/world/pretty-layout.ts) preserves a literal blank in
 character syntax before removing separator blanks at a conditional line break.
 Custom `Printer.emit` text targets receive `'literal'` as the second argument
@@ -1069,7 +1077,9 @@ compiled.decode(machine.invoke('run', compiled.encode(9n)));
 // { values: [9n, 10n, 'NIL', 10n], specials: {} }
 ```
 
-The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers, quoted atoms, nested or dotted lists, characters and string literals. Names fold to uppercase. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
+The source reader accepts trusted single-package input, semicolon comments, parentheses, unescaped ASCII names, keywords, decimal integers, quoted atoms, nested or dotted lists, characters and string literals. Names and entry points fold ASCII letters to uppercase. The closed compiler
+and live reader share [character names](src/world/characters.ts), including
+the `U+` spelling for unnamed non-graphic characters. A module contains fixed-arity `defun` definitions and `defparameter` declarations with literal initial values. Use `compileSource(text, { file, entry })` for a named file and entry point. The default entry is `main`. A final expression becomes a zero-argument entry, so `compileSource("(values 1 :ok)")` works directly.
 
 | Area | Supported source |
 |---|---|

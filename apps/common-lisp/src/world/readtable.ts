@@ -1,5 +1,6 @@
 import { entries, flag, oneOf, optional, replace, row, text, value, type Field, type Read, type Ref } from './wire.ts'
 import { Documented } from '@go-go-golems/compiler-toolkit'
+import { downcase, lower, upcase, upper } from './characters.ts'
 import type { Word } from './heap.ts'
 import type { Occurrence, Reader } from './reader.ts'
 
@@ -106,13 +107,13 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
   setDispatch(c: string, sub: string, read: Handler): this {
     const table = this.entry(c)?.sub
     if (!table) throw Error('expected a dispatching macro character')
-    table.set(character(sub).toUpperCase(), read)
+    table.set(upcase(character(sub)), read)
     return this
   }
 
   dispatch(c: string, read: ReadMacro): this { return this.setDispatch('#', c, read) }
   entry(c: string) { return this.entries.get(c) }
-  submacro(c: string, dispatch = '#') { return this.entry(dispatch)?.sub?.get(c.toUpperCase()) }
+  submacro(c: string, dispatch = '#') { return this.entry(dispatch)?.sub?.get(upcase(c)) }
 
   *references() {
     for (const { read, sub } of this.entries.values()) {
@@ -134,11 +135,11 @@ export class Readtable extends Documented<{ caseMode: CaseMode }> {
   fold(chars: readonly string[], escaped: readonly boolean[]): string[] {
     let mode = this.mode
     if (mode === 'invert') {
-      const upper = chars.some((c, i) => !escaped[i] && c.toLowerCase() !== c)
-      const lower = chars.some((c, i) => !escaped[i] && c.toUpperCase() !== c)
-      mode = upper === lower ? 'preserve' : upper ? 'downcase' : 'upcase'
+      const hasUpper = chars.some((c, i) => !escaped[i] && upper(c))
+      const hasLower = chars.some((c, i) => !escaped[i] && lower(c))
+      mode = hasUpper === hasLower ? 'preserve' : hasUpper ? 'downcase' : 'upcase'
     }
     return chars.map((c, i) => escaped[i] || mode === 'preserve' ? c
-      : mode === 'upcase' ? c.toUpperCase() : c.toLowerCase())
+      : mode === 'upcase' ? upcase(c) : downcase(c))
   }
 }

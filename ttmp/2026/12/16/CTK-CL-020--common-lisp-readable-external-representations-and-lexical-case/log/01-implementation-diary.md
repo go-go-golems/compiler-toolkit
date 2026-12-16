@@ -222,3 +222,70 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-externa
 cp /home/manuel/.cache/ctk-gate/gated/local-jobs/29242d-j3/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/04-layout-job.txt
 docmgr task check --ticket CTK-CL-020 --id eh0k && docmgr changelog update --ticket CTK-CL-020 --entry 'Protected completed character literals from conditional whitespace removal. Both engines and both checking modes passed the six regression cases on local x86-64.'
 ```
+
+## Step 4 — Make scalar identity and package case agree across compiler clients
+
+With `c2dd669` protecting literal data, the next test matrix covered the reader, ordinary printer escaping, standard readback, custom dispatch and FORMAT case conversion in both execution engines. Each new example failed before the change. The lexical fixes made all twelve cases green. The existing client suite identified a separate host-case expectation for Greek alpha.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+- Moved the original ASCII predicates and conversion functions into `world/characters.ts`. The string, readtable, equality, hashing, APROPOS, printer, FORMAT and closed compiler clients now use that module. The closed reader dropped its second character-name table.
+- Added cases covering uppercase and lowercase letters, expansion into multiple scalars, accidental aliasing of an ASCII letter and a dispatch key, neutral characters around ASCII words, and lexical FORMAT callbacks.
+- Isolated a qualified package under `:invert` using the existing escaping rule. Compared 3 package spellings × 2 visibilities × 4 readtable cases × 3 print cases with 14 local symbol names per observation. The test distinguishes ordinary active readtable reading from the standard readtable used for `:readably t`.
+- Kept the earlier FORMAT expression and its reference behavior in the diagnostic. Updated the expectations for that expression and for the Greek alpha terminal fixture. Expanded the guide with both findings and a pathname case study.
+
+### Why
+
+[CLHS 22.3.8.1](https://www.lispworks.com/documentation/HyperSpec/Body/22_cha.htm) links the case directives directly to Lisp case conversion. The existing string API treats non-ASCII letters as uncased. [Readtable case](https://www.lispworks.com/documentation/HyperSpec/Body/23_ab.htm) treats all unprotected letters in an extended token together. Protecting the package lets the local name apply its own existing case and escape checks.
+
+### What worked
+
+[Both modes](../sources/06-case.txt) passed the 12 focused cases, the independent disk comparison and typecheck. [The client rerun](../sources/08-clients.txt) passed 114 cases per checking mode. [Old FORMAT](../sources/05-old-format.txt) gave `Élève Foo-Bar Word SS` for the expression whose [corrected result](../sources/06-new-format.txt) is `éLèVe Foo-Bar Word ß`. Both engines now agree with the actual Lisp case operations and resolve all qualified names in the diagnostic.
+
+### What didn't work
+
+[First regression](../sources/05-red-case.txt) had `checks-off 6 (6 failed)`. The [job](../sources/05-red-job.txt) included `Error: readability.lisp:899: <stream>:26: unknown package case-port` and two false predicates per engine. The [existing clients](../sources/07-clients.txt) subsequently had `113 passed, expected at least 114; 1 failed`. [Its job](../sources/07-greek.txt) recorded actual `[ '"α"', '2' ]` and expected `[ '"Α"', '2' ]`. The fixture now expects `α`, retaining the precise stream request sequence. Both first-mode failures stopped their respective second-mode invocation.
+
+Two exploratory `head` commands also found that the historical test names `strings.test.ts` and `native.test.ts` do not exist. Inspected the actual `text.test.ts`, `world-strings.test.ts` and `native-machine.test.ts` instead.
+
+### What I learned
+
+[The physical pathname experiment](../sources/07-path-before.txt) converted `aß` through `ASS` to `ass`, `aſ` through `AS` to `as`, and `Aİ` through a combining dot. SBCL retained all three. This isolates another physical user-data conversion with the same cause.
+
+### What was tricky to build
+
+A dispatch table containing `#S` must survive registering a neutral long s. The closed reader and selected entry function must equally reject unintended aliasing. An explicit pair of cases checks that generated text operations match the local rules.
+
+### What warrants a second pair of eyes
+
+Review the two recorded fixture changes against the matching reader and FORMAT clauses. No original registry expectation changed. Review the newly shared unnamed non-graphic spelling `#\U+0000` in the closed compiler.
+
+### What should be done in the future
+
+Use the guide's physical pathname extension, then assert the larger numeric and graph corpus.
+
+### Code review instructions
+
+Begin at `world/characters.ts`, then `Readtable.fold` and `Printer.symbol`. Use the ticket’s focused suite and client suite. The Gate configuration changed when the diagnostic gained observations, keeping its ticket inputs distinguishable.
+
+### Technical details
+
+```sh
+head -n 55 strings.test.ts
+head -n 43 native.test.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability,cl/readability-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability,cl/readability-probe; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j3/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/05-red-job.txt
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/c98057-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/05-old-format.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability,cl/readability-probe,typecheck/apps/common-lisp && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability,cl/readability-probe,typecheck/apps/common-lisp; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/07b658-j3/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/06-new-format.txt
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/07b658-j4/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/06-case-job.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-clients,cl/readability-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-clients,cl/readability-probe; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/dbd2ee-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/07-path-before.txt
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/dbd2ee-j3/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/07-greek.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-clients && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-clients; npm run -s gate -- unlink 75-readability.local.ts
+docmgr task check --ticket CTK-CL-020 --id agpd && docmgr changelog update --ticket CTK-CL-020 --entry 'Adopted one-to-one case conversion and protected the package prefix in inversion mode. Rechecked both runtime and generated clients. Recorded physical pathname losses as a new independent counterexample.'
+```

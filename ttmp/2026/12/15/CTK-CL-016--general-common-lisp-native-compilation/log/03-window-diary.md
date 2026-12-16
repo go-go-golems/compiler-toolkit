@@ -228,3 +228,9 @@ npm run -s gate -- test --here --base 0c908f6 --no-supersede --suites typecheck/
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 0c908f6 --no-supersede --suites typecheck/packages/run,test/packages/run,cl/window-image-probe,cl/window-views,cl/window-descriptor
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7692 test/packages/run@x64 --tail 400
 ```
+
+### Delivery
+
+**Commit (code)** `40096b4` — verify export indices in the addon, exercise the static and runtime bounds and prove mapping release beyond the previous host slot count.
+
+`docmgr validate frontmatter` and `docmgr doctor --ticket CTK-CL-016 --stale-after 30` passed. I ran `npm run -s gate -- unlink` to remove only the local `60-window` link. `git diff --check 0c908f6..HEAD` was clean. The coordinator owns integration, the combined checkpoint, the report and the upload.

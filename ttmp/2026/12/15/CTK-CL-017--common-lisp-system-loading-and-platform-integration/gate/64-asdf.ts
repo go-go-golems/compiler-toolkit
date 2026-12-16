@@ -24,12 +24,13 @@ export default (g: GateConfig) => {
     if (native) workspaces.push('packages/run', 'packages/backend');
     const paths = [...new Set([scripts + '20-*', scripts + script.slice(0, 2) + '-*', scripts + 'sample/*'])];
     if (upstream) paths.push(scripts + '12-*');
+    if (script === '26-application') paths.push('apps/common-lisp/examples/event-report/*');
     g.suite({
       name, what, cwd: '.', report: 'exit',
       argv: reference || args.includes('--sweep') ? argv : ['bash', '-ec', '"$@" && TK_CHECKS=1 "$@"', 'two-modes', ...argv],
       arch: reference ? ['x64'] : ['x64','arm64'], jobs: 1,
-      minutes: upstream ? 60 : native ? 6 : 2,
-      timeout: upstream ? 240 : 20, fetch: [data], workspaces,
+      minutes: upstream ? 60 : entry === 'native-events' ? 16 : native ? 6 : 2,
+      timeout: upstream ? 240 : entry === 'native-events' ? 60 : 20, fetch: [data], workspaces,
       inputs: { paths, tools: reference || native ? NATIVE_TOOLS : ['node'], npm: true },
       expect: { ok: at(1) }, tiers: ALL,
     });
@@ -46,6 +47,9 @@ export default (g: GateConfig) => {
     ['cl-ppcre', '--upstream', '--sweep']);
   suite('ppcre-upstream', '23-libraries', 'Run the complete upstream CL-PPCRE tests on the VM', ['cl-ppcre', '--upstream']);
   suite('native-ppcre-upstream', '23-libraries', 'Run the complete upstream CL-PPCRE tests natively', ['cl-ppcre', '--upstream', '--native']);
+  suite('events', '26-application', 'Rebuild the service latency report after a macro edit and restore it');
+  suite('native-events', '26-application', 'Compile and run the latency report natively, then restore its session', ['--native']);
+  suite('events-reference', '26-application', 'Compare both reports to a forced SBCL rebuild', ['--sbcl'], true);
   suite('reference', '23-reference', 'Compare ASDF pathnames and both upstream test operations on SBCL', [], true);
   suite('boot', '20-port', 'Observe real ASDF method dispatch in an isolated source registry');
 };

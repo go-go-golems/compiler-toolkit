@@ -33,7 +33,9 @@ def write(env='39-updated-results.txt'):
     # Environment results are recorded twice for checks off/on, construction
     # has the two backends in both modes. Aggregate by test name once.
     platform, files = results(env,2), results('50-results.txt',4)
-    assert not (platform.keys() & files.keys()) and len(files)==77
+    assert not (platform.keys() & files.keys()) and Counter(t[0] for t in files.values()) == {
+        'system-construction':77, 'files':10,
+    }
     current = {**platform,**files}
     union = prior | current.keys()
     assert union <= registry.keys()

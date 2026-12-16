@@ -1,14 +1,14 @@
 #gate node_modules ready
 #gate cl/ansi-construction: bash -ec "$@" && TK_CHECKS=1 "$@" construction node --conditions=ctk-source --stack-size=4000 ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/scripts/50-construction.mjs /home/manuel/code/wesen/go-go-golems/_third_party ttmp/2026/12/13/CTK-COVERAGE-001--measure-language-coverage-against-pinned-upstream-suites ttmp/2026/12/13/CTK-CL-004--inventory-the-complete-common-lisp-ansi-registry/scripts/02-register.lisp ttmp/2026/12/13/CTK-CL-006--compile-common-lisp-strings-and-characters/sources/inventory.tsv ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-and-formatted-output/scripts/40-reference.lisp
-#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/9ee341-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T04:55:04.652Z
-#gate enforced: 539 of the tree's 9051 files (its declared inputs), traced
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ff8e5f-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:03:51.698Z
+#gate enforced: 539 of the tree's 9106 files (its declared inputs), traced
 ;
 ; compilation unit aborted
 ;   caught 1 fatal ERROR condition
 WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
 WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
 
-; file: /home/manuel/.cache/ctk-gate/gated/local-jobs/9ee341-j2/tmp/ctk-cl-ansi-xC0uvC/sandbox/compile-file-test-file-2a.lsp
+; file: /home/manuel/.cache/ctk-gate/gated/local-jobs/ff8e5f-j2/tmp/ctk-cl-ansi-xBHc3L/sandbox/compile-file-test-file-2a.lsp
 ; in: EVAL-WHEN (:COMPILE-TOPLEVEL)
 ;     (EVAL-WHEN (:COMPILE-TOPLEVEL)
 ;       (UNLESS (FIND-CLASS 'CL-TEST::COMPILE-FILE-TEST-CONDITION.2A NIL)
@@ -26,7 +26,7 @@ WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
 ; compilation unit aborted
 ;   caught 1 fatal ERROR condition
 REFERENCE COMPILE-FILE.2 reference-error T NIL SIMPLE-ERROR SBCL mismatch COMPILE-FILE.2 observed (T,(T,(T,(T,(NIL,(T,(T,(T,NIL)))))))) NIL
-chapter 77 reference 74
+chapter 87 reference 84
 PREPARED rt-package.lsp
 PREPARED rt.lsp
 PREPARED cl-test-package.lsp
@@ -35,13 +35,24 @@ PREPARED universe.lsp
 PREPARED auxiliary/ansi-aux.lsp
 PREPARED cl-symbol-names.lsp
 PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
 PREPARED system-construction/compile-file.lsp
 PREPARED system-construction/load-file.lsp
 PREPARED system-construction/with-compilation-unit.lsp
 PREPARED system-construction/features.lsp
 PREPARED system-construction/modules.lsp
 BEGIN vm
-REGISTRATION 77 SETUP-FAILURES 0
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
 RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
@@ -119,7 +130,7 @@ RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	ma
 RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
-SUMMARY {"registrations":77,"setupErrors":0,"total":77,"groups":{"match":77}}
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
 END vm 0
 PREPARED rt-package.lsp
 PREPARED rt.lsp
@@ -129,13 +140,24 @@ PREPARED universe.lsp
 PREPARED auxiliary/ansi-aux.lsp
 PREPARED cl-symbol-names.lsp
 PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
 PREPARED system-construction/compile-file.lsp
 PREPARED system-construction/load-file.lsp
 PREPARED system-construction/with-compilation-unit.lsp
 PREPARED system-construction/features.lsp
 PREPARED system-construction/modules.lsp
 BEGIN native
-REGISTRATION 77 SETUP-FAILURES 0
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
 RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
@@ -213,15 +235,15 @@ RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	ma
 RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
-SUMMARY {"registrations":77,"setupErrors":0,"total":77,"groups":{"match":77}}
-END native 2381
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
+END native 3272
 ;
 ; compilation unit aborted
 ;   caught 1 fatal ERROR condition
 WARNING: slot name of NIL indicates probable syntax error in DEFSTRUCT
 WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
 
-; file: /home/manuel/.cache/ctk-gate/gated/local-jobs/9ee341-j2/tmp/ctk-cl-ansi-Mtutk3/sandbox/compile-file-test-file-2a.lsp
+; file: /home/manuel/.cache/ctk-gate/gated/local-jobs/ff8e5f-j2/tmp/ctk-cl-ansi-UOmPrE/sandbox/compile-file-test-file-2a.lsp
 ; in: EVAL-WHEN (:COMPILE-TOPLEVEL)
 ;     (EVAL-WHEN (:COMPILE-TOPLEVEL)
 ;       (UNLESS (FIND-CLASS 'CL-TEST::COMPILE-FILE-TEST-CONDITION.2A NIL)
@@ -239,7 +261,7 @@ WARNING: Redefining test |SET-SYNTAX-FROM-CHAR-TRAIT-X-NEWLINE|
 ; compilation unit aborted
 ;   caught 1 fatal ERROR condition
 REFERENCE COMPILE-FILE.2 reference-error T NIL SIMPLE-ERROR SBCL mismatch COMPILE-FILE.2 observed (T,(T,(T,(T,(NIL,(T,(T,(T,NIL)))))))) NIL
-chapter 77 reference 74
+chapter 87 reference 84
 PREPARED rt-package.lsp
 PREPARED rt.lsp
 PREPARED cl-test-package.lsp
@@ -248,13 +270,24 @@ PREPARED universe.lsp
 PREPARED auxiliary/ansi-aux.lsp
 PREPARED cl-symbol-names.lsp
 PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
 PREPARED system-construction/compile-file.lsp
 PREPARED system-construction/load-file.lsp
 PREPARED system-construction/with-compilation-unit.lsp
 PREPARED system-construction/features.lsp
 PREPARED system-construction/modules.lsp
 BEGIN vm
-REGISTRATION 77 SETUP-FAILURES 0
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
 RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
@@ -332,7 +365,7 @@ RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	ma
 RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
-SUMMARY {"registrations":77,"setupErrors":0,"total":77,"groups":{"match":77}}
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
 END vm 0
 PREPARED rt-package.lsp
 PREPARED rt.lsp
@@ -342,13 +375,24 @@ PREPARED universe.lsp
 PREPARED auxiliary/ansi-aux.lsp
 PREPARED cl-symbol-names.lsp
 PREPARED auxiliary/ansi-aux.lsp
+PREPARED files/file-write-date.lsp
 PREPARED system-construction/compile-file.lsp
 PREPARED system-construction/load-file.lsp
 PREPARED system-construction/with-compilation-unit.lsp
 PREPARED system-construction/features.lsp
 PREPARED system-construction/modules.lsp
 BEGIN native
-REGISTRATION 77 SETUP-FAILURES 0
+REGISTRATION 87 SETUP-FAILURES 0
+RESULT	FILE-WRITE-DATE.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.3	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.4	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.5	files	checked	files/file-write-date.lsp	match	-	["1"]	["1"]
+RESULT	FILE-WRITE-DATE.6	files	checked	files/file-write-date.lsp	match	-	["NIL"]	["NIL"]
+RESULT	FILE-WRITE-DATE.ERROR.1	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.2	files	checked	files/file-write-date.lsp	match	-	["T"]	["T"]
+RESULT	FILE-WRITE-DATE.ERROR.3	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
+RESULT	FILE-WRITE-DATE.ERROR.4	files	checked	files/file-write-date.lsp	match	-	["T","T"]	["T","T"]
 RESULT	COMPILE-FILE.1	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2	system-construction	reference-error	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
 RESULT	COMPILE-FILE.2A	system-construction	checked	system-construction/compile-file.lsp	match	-	["T","NIL"]	["T","NIL"]
@@ -426,5 +470,5 @@ RESULT	MODULES.10	system-construction	checked	system-construction/modules.lsp	ma
 RESULT	MODULES.11	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.12	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
 RESULT	MODULES.13	system-construction	checked	system-construction/modules.lsp	match	-	["NIL"]	["NIL"]
-SUMMARY {"registrations":77,"setupErrors":0,"total":77,"groups":{"match":77}}
-END native 2381
+SUMMARY {"registrations":87,"setupErrors":0,"total":87,"groups":{"match":87}}
+END native 3272

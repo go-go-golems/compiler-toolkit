@@ -6,7 +6,7 @@ cons	1585	0	0	1585	297	1882
 data-and-control-flow	1361	0	0	1361	62	1423
 environment	57	57	114	171	38	209
 eval-and-compile	300	0	0	300	26	326
-files	86	0	0	86	1	87
+files	86	9	1	87	0	87
 hash-tables	117	0	0	117	41	158
 iteration	831	0	0	831	10	841
 misc	2	0	0	2	738	740
@@ -23,4 +23,4 @@ structures	1394	0	0	1394	0	1394
 symbols	1112	0	0	1112	33	1145
 system-construction	0	0	77	77	0	77
 types-and-classes	485	0	0	485	141	626
-total	15040	57	191	15231	6598	21829
+total	15040	66	192	15232	6597	21829

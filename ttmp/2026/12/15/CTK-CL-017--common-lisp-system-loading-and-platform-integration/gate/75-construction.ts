@@ -13,7 +13,7 @@ const reference = 'ttmp/2026/12/15/CTK-CL-014C--common-lisp-streams-pathnames-an
 export default (g: GateConfig) => {
   const data = 'ctk-ansi-registry';
   if (!g.fetch.get(data)) inventory(g);
-  const name = 'cl/ansi-construction', what = 'Compare 77 registered system construction programs with RT and a separate SBCL run';
+  const name = 'cl/ansi-construction', what = 'Compare 77 original system construction programs and 10 file date programs with RT and SBCL';
   const entry = scripts+'50-construction.mjs';
   const argv = [...NODE,entry,'{thirdParty}',coverage,register,history,reference];
   g.suite({

@@ -8,14 +8,17 @@ import { fixtureFiles, fixtureSession, prepare, compare } from '../../CTK-CL-015
 const args = process.argv.slice(2);
 const { previous, read } = registry(args);
 const chapter = 'system-construction';
-const files = ['compile-file','load-file','with-compilation-unit','features','modules']
+const builders = ['compile-file','load-file','with-compilation-unit','features','modules']
   .map(file => chapter+'/'+file+'.lsp');
-const ids = [...previous].filter(([, r]) => r.chapter === chapter);
+const dates = 'files/file-write-date.lsp';
+const ids = [...previous].filter(([, r]) => r.chapter === chapter || r.file === dates);
+const files = [...new Set(ids.map(([,r])=>r.file))];
+assert.deepEqual(files,[dates,...builders]);
 const omitted = ['LOAD-PATHNAME.1','LOAD-TRUENAME.1'];
 assert.deepEqual(ids.filter(([,r])=>r.state==='omitted-by-doit').map(([id])=>id),omitted);
-assert.deepEqual(files.map(file => ids.filter(([,r])=>r.file===file).length), [26,27,7,4,13]);
+assert.deepEqual(files.map(file => ids.filter(([,r])=>r.file===file).length), [10,26,27,7,4,13]);
 const approved = new Set(ids.filter(([,r])=>r.state==='pending').map(([id])=>id));
-assert.equal(approved.size,75);
+assert.equal(approved.size,85);
 const inputs = read(approved, {
   driver:resolve(args[4]), mode:'review', sandbox:true,
   extraSources:[...fixtureFiles,...files],
@@ -37,7 +40,7 @@ for (const [id,file,raw,,,checked] of inputs.rows) {
     assert.equal(checked,'reference-error T NIL\tSIMPLE-ERROR SBCL mismatch COMPILE-FILE.2\tobserved (T,(T,(T,(T,(NIL,(T,(T,(T,NIL)))))))) NIL');
     console.log('REFERENCE',id,checked.replace(/\s+/g,' '));
   }
-  entries.push({id,site:file,expected,history:status});
+  entries.push({id,chapter:previous.get(id).chapter,site:file,expected,history:status});
 }
 assert.deepEqual(entries.map(e=>e.id),ids.map(([id])=>id));
 console.log('chapter',entries.length,'reference',entries.filter(e=>e.history==='checked').length);
@@ -45,7 +48,7 @@ for (const mode of ['vm','native']) {
   const s = fixtureSession(Object.fromEntries([...inputs.fileset].map(([name, bytes]) => [name,Uint8Array.from(bytes)])));
   try {
     const load = prepare(s,inputs);
-    load('auxiliary/ansi-aux.lsp',[1029,1068]);
+    load('auxiliary/ansi-aux.lsp',[340,343],[1029,1068]);
     s.evaluate('(setf (logical-pathname-translations "CLTEST") (quote (("**;*.*.*" "/**/*.*"))))');
     for (const file of files) load(file);
     s.readEval();

@@ -1,0 +1,130 @@
+#gate node_modules ready
+#gate cl/qual-debug: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/tracing.test.ts test/session.test.ts test/recovery.test.ts test/native-machine.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/tracing.test.ts test/session.test.ts test/recovery.test.ts test/native-machine.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:52:25.050Z
+#gate enforced: 533 of the tree's 9203 files (its declared inputs), traced
+✔ the ordinary path runs every region, including defaults and recursive closures, with both specializations disabled (2158.489454ms)
+✔ two captured functions, recursive reentry and opaque packets retain identities through collection (4455.428571ms)
+✔ the evaluated callable survives a change to its cell while the last argument runs (294.250756ms)
+✔ a transfer crosses bytecode, host callbacks, a pending cleanup and a resumed tagbody (3084.578163ms)
+✔ old bytecode callers see relocated native closures and old function objects still run (357.235794ms)
+✔ the live debugger sees a direct lexical write and can transfer into a suspended compiled caller (3547.673994ms)
+✔ a generated entry reporting an inappropriate PC cannot execute a VM instruction (89.319483ms)
+✔ a native type predicate that reorders a class cannot redirect an assignment to the old neighbor (3193.136934ms)
+✔ the relocated counter preserves its old cell across collecting callbacks, replacement, throw and restart (4135.922121ms)
+✔ a primitive failure carries its operands into a live Lisp handler before cleanup (5645.278072ms)
+✔ the runtime distinguishes cell, type, control and argument failures (4007.816021ms)
+✔ a declining warning handler permits output, MUFFLE-WARNING exits through cleanup (2426.589878ms)
+✔ CERROR offers a lazy report and returns only through its own CONTINUE (2863.751995ms)
+✔ reports write streamed text and invoke lexical closures, object output respects escaping (2788.247833ms)
+✔ the debugger hook executes with its previous value disabled and can recover without a client (2676.193771ms)
+✔ a live debugger separates passive inspection, report callbacks and lexical transfer (2560.896077ms)
+✔ BREAK disables the hook, and break-on-signals pauses before normal handler search (2296.70709ms)
+✔ returning interactive actions retain packets, leaving the stop runs protected cleanups exactly once (1764.287403ms)
+✔ old closure keeps its mutable location, direct calls see redefinition (3100.698318ms)
+✔ pending packets, dynamic restoration and superseding transfers (2609.820723ms)
+✔ nonlocal exits preserve destination demand and invalidate escaped targets (2294.11738ms)
+✔ GO crosses a closure and cleanup repeatedly, including a final tag (2036.890823ms)
+✔ binding defaults are sequential, rest retains duplicate keywords and first value wins (1803.621431ms)
+✔ parallel and sequential specials, defaults and skipped DEFVAR initializers (2502.217945ms)
+✔ zero results and multiple-value calls, padding, discards and saved packets (1787.272246ms)
+✔ shared captured mutations and transitive captures differ across factory calls (2713.980772ms)
+✔ abrupt primitive errors run cleanups and report a source offset (2252.84195ms)
+✔ metadata follows a live literal vector through collection and release (1342.259097ms)
+✔ Lisp recursion uses the VM stack and returns through every continuation (747.400072ms)
+✔ interactive input resumes only an unfinished suffix and binds history across submissions (2164.15038ms)
+✔ a top-level form can change how the next form is read (1655.939227ms)
+✔ variable updates evaluate side effects before fetching the stored value (1873.19458ms)
+✔ escaping local functions keep their code without an extra mutable location (1246.111466ms)
+✖ history belongs to the initial world and only REPL evaluation advances it (48.154318ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in vm (4964.083823ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in native (4594.498271ms)
+✔ a reporting stream can invoke Lisp and collect before delivering a fresh result packet (191.359423ms)
+✔ saved trace names reattach to restored definitions and do not leak into a new session (220.754344ms)
+✖ STEP suspends real calls and resumes the same evaluated function in vm (880.075081ms)
+✖ STEP suspends real calls and resumes the same evaluated function in native (862.826651ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 37
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38461.235412
+
+✖ failing tests:
+
+test at test/session.test.ts:207:1
+✖ history belongs to the initial world and only REPL evaluation advances it (48.154318ms)
+  Error: <string>:6: unbound variable *
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:729:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: unbound variable *
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:145:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:196:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:192:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:84:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:721:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }
+
+test at test/tracing.test.ts:123:38
+✖ STEP suspends real calls and resumes the same evaluated function in vm (880.075081ms)
+  Error: observe.lisp:14: unbound function STEP
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:729:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: unbound function STEP
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:145:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:196:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:192:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:84:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:721:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }
+
+test at test/tracing.test.ts:123:38
+✖ STEP suspends real calls and resumes the same evaluated function in native (862.826651ms)
+  Error: observe.lisp:14: unbound function STEP
+      at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:729:32)
+      at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+      ... 2 lines matching cause stack trace ...
+      at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+      at Session.process (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:230:17)
+      at Session.read (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:218:29)
+      at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:309:44
+      at Session.submit (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:187:14)
+      at Session.evaluate (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:308:17) {
+    [cause]: Error: unbound function STEP
+        at Conditions.enter (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:145:11)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:196:19
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+        at Conditions.problem (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:192:19)
+        at Conditions.machine.onFault (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/conditions.ts:84:39)
+        at Machine.drive (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:721:24)
+        at Machine.run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/machine.ts:652:17)
+        at run (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:286:35)
+        at file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/session.ts:303:24
+        at Heap.scope (file:///home/manuel/.cache/ctk-gate/gated/local-jobs/bf5114-j2/enforce/apps/common-lisp/src/world/heap.ts:108:14)
+  }

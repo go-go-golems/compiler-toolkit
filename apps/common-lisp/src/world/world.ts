@@ -485,6 +485,13 @@ export class World extends Documented {
       for (const cell of live) yield cell.get();
       for (const [pkg, word] of handles) if (canonical.get(pkg.name) === pkg) yield word;
     });
+    // History variables have value cells even in a batch session. Repl
+    // alone advances the three histories after each complete input form.
+    for (const name of ['*', '**', '***', '/', '//', '///', '+', '++', '+++', '-']) {
+      const symbol = this.symbol(this.cl(name));
+      symbol.special = true;
+      symbol.value.set(this.nil);
+    }
     integerConstants(this);
     floatConstants(this);
     arrayConstants(this);

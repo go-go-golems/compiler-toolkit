@@ -127,7 +127,7 @@ export class Machine {
   onFault?: (problem: LispFault) => never;
   /** Selection is passive. The native identity check can ask whether a
    * function requires observation without reporting a call to that function. */
-  observeCall?: (fn: Word) => ((args: Word[]) => OnReturn) | undefined;
+  observeCall?: (fn: Word) => ((args: Word[]) => OnReturn | undefined) | undefined;
 
   constructor(world: World) {
     this.world = world;
@@ -366,7 +366,13 @@ export class Machine {
         const id = Number(heap.integerValue(heap.get(fn, 0)));
         this.calls++;
         const enter = this.observeCall?.(fn);
-        if (enter) (reports ??= []).push(enter(args));
+        if (enter) {
+          // The observer can call Lisp or rebind a name before the callee
+          // owns a frame. Keep the chosen closure and arguments live.
+          release ??= heap.roots(() => [fn, ...args]);
+          const report = enter(args);
+          if (report) (reports ??= []).push(report);
+        }
         if (id < 0) {
           const value = this.host[-1 - id](args, fn);
           if (Array.isArray(value)) {

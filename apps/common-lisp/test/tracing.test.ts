@@ -119,3 +119,45 @@ test('saved trace names reattach to restored definitions and do not leak into a 
   assert.deepEqual(lines(), ['Enter (SETF RATE) (7 (4))','Return (SETF RATE) (7)']);
   assert.deepEqual(run('(untrace) (trace)'), ['NIL']);
 });
+
+for (const mode of ['vm', 'native']) test('STEP suspends real calls and resumes the same evaluated function in ' + mode, t => {
+  const s = new Session(new World(new Heap({ stress: true, verify: true })));
+  t.after(() => s.close());
+  const { run, lines } = driver(s);
+  if (mode === 'native') s.use(native(nativeWindow));
+  assert.deepEqual(run('(let ((x 8)) (step (values x (1+ x))))'), ['8','9']);
+  assert.deepEqual(run('(step (values))'), []);
+  run('(defun trip (x) (values (1+ x) x)) (trace trip)');
+  const stops: string[] = [];
+  s.debug(stop => {
+    assert.equal(stop.type, 'SIMPLE-CONDITION');
+    const snapshot = stop.describe();
+    const note = stop.report();
+    stops.push(note);
+    s.world.heap.collect();
+    assert.equal(s.world.heap.integerValue(stop.evaluate('(+ 5 6)')[0]), 11n);
+    if (note === 'Step into TRIP') {
+      // Rebind after the callee was chosen. The already-started call must
+      // still use its original closure, including through a collection.
+      stop.evaluate('(defun trip (x) (values :new x))');
+      s.world.heap.collect();
+    }
+    assert.deepEqual(stop.describe(), snapshot);
+    const resume = stop.restarts().get('0');
+    assert.equal(resume.name, 'CONTINUE');
+    resume.invoke();
+  });
+  const before = s.describe().native.invocations;
+  assert.deepEqual(run('(let ((x 8)) (step (trip (1+ x))))'), ['10','9']);
+  if (mode === 'native') assert(s.describe().native.invocations > before);
+  assert.equal(stops.filter(x => x === 'Step into TRIP').length, 1);
+  assert.equal(stops.filter(x => x === 'Step into 1+').length, 2);
+  assert.deepEqual(lines(), ['Enter TRIP (9)', 'Return TRIP (10 9)']);
+  assert.deepEqual(run("(catch 'out (step (step (throw 'out (values 4 6)))))"), ['4','6']);
+  const size = stops.length;
+  assert.deepEqual(run('(trip 1)'), [':NEW','1']);
+  assert.equal(stops.length, size);
+  s.debug(); // The invalid form raises a compiler error, not a step condition.
+  assert.throws(() => run('(step 1 2)'), /STEP requires one form/);
+  s.world.heap.verify();
+});

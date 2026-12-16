@@ -175,3 +175,74 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualific
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/registry-boot --suites cl/registry-boot; npm run -s gate -- unlink 50-bootstrap.local.ts
 npm run -s embed-library -w apps/common-lisp
 ```
+
+## Step 3 — Collect real RT verdicts and fix missing debugging operations
+
+Commit `075da21` completed the declaration scanner and identity check. In `662cac1` I started collecting one RT verdict for every enabled case. The first two chapters showed a missing STEP macro and unbound history variables. These affected the public language even in batch sessions.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Reviewed the original driver, RT predicate and environmental effects. Stored an index of file paths and line numbers for the pinned archive. Retained the unmodified notes and RT conditions. Implemented a separate Python audit from the independently recorded name order.
+- Started a continuous VM run and a separate native execution run after VM registration. Added a fresh registry selection for earlier feedback while expensive randomized array cases run.
+- Created the ten specials when constructing a world. Left rotation with the REPL, including preservation when a second REPL attaches to an existing session.
+- Implemented dynamic call observation for STEP in the existing TRACE service. Added a debugger pause using SIMPLE-CONDITION and CONTINUE. Native operator guards still ask a passive question. Only the actual call reports. The machine roots the chosen closure before entering the observer.
+
+### Why
+
+A macro returning its input could preserve results but leave the debugger unable to observe the caller. The two engines share invocation and restart services, which gives one place to handle stopped code and nested evaluation.
+
+### What worked
+
+Tree `6fd5a333ede91840` passed type checking and 40 tests per toolkit checking mode. In both engines a debugger redefined TRIP during the stop. The original function returned 10 and 9 through a collection. The next call returned :NEW and 1. Nonlocal transfer left through nested STEP without leaking the observer. All 1,145 initial native symbol cases entered generated code. Only 1,143 of them matched in that first run.
+
+### What didn't work
+
+- `cl18-debug-before` proved both gaps with `<string>:6: unbound variable *` and `observe.lisp:14: unbound function STEP`. `cl18-debug` failed the test fixtures with `Expected values to be strictly deep-equal`. The printer labeled the identical last form in `+` and `-`. The debugger returned the encoded word `22n` for 11. I corrected the fixture to check sharing and decode the word using `heap.integerValue`.
+- `cl18-debug-packet` still saw `AssertionError [ERR_ASSERTION]: The input did not match the regular expression /STEP requires one form/`. The test callback was still assuming every condition was a step when the deliberate invalid invocation produced `PROGRAM-ERROR`. I detached the debugger for that assertion. See `sources/04-*.txt`.
+- During reconnaissance, `rg ... apps/common-lisp/src/world/{*.ts}` produced `no matches found`. I used `apps/common-lisp/src/world/*.ts`. `head -25 apps/common-lisp/test/native.test.ts` and `rg ... apps/common-lisp/docs` reported `No such file or directory`. The tests are in `native-machine.test.ts`. Searches for `CTK-CL-*iteration*/design-doc/*.md` and `CTK-CL-014D*/reference/*.md` found no matches. The original LOOP evidence is in the CL-014D diary and `sources/40-results.tsv`. An index display truncated with `head` produced `cut: write error: Broken pipe`. The initial web lookup assumed a structured response and got `TypeError: Cannot read properties of undefined (reading 'map')`. Retried reading the returned text.
+
+### What I learned
+
+RT enabled four OPEN tests under CTK that were disabled on SBCL. Two other load-context omissions still apply. This makes 21,828 live executions distinct from 21,829 reference names and 21,830 CTK registrations.
+
+### What was tricky to build
+
+The observer must distinguish checking a potential native call from entering it. A nested evaluation can allocate, change a binding or transfer control. The selected closure needs protection before the observer, even though a machine frame for it does not yet exist.
+
+### What warrants a second pair of eyes
+
+Verify the dynamic extent of reporting and stepping in `src/world/tracing.ts`. Check the ownership of the callee through collection in `Machine.invoke` and the no-debugger redirect. Inspect both observation streams independently of Gate job success.
+
+### What should be done in the future
+
+Inspect the results of the repeat, prioritize real reader and condition failures and record the known four arithmetic LOOP discrepancies separately.
+
+### Code review instructions
+
+Review `03-ledger.py`, `03-run.mjs`, `test/tracing.test.ts` and `test/session.test.ts`. Read the "Interactive inspection" section of the application README.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-review.py /home/manuel/code/wesen/go-go-golems/_third_party/archives/ansi-test-b9536e286dcff1c221c8aa8aa235e45d1cfc4b4b.tar.gz >ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/03-review.tsv
+# cl18-ordered
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/52-observe.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm --suites cl/rt-vm; npm run -s gate -- unlink 52-observe.local.ts
+# cl18-native
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-native --suites cl/rt-native
+# cl18-debug-before
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug --suites cl/qual-debug; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-debug
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug,typecheck/apps/common-lisp --suites cl/qual-debug,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-debug-packet
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug,typecheck/apps/common-lisp --suites cl/qual-debug,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-debug-arity
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/53-debug.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qual-debug,typecheck/apps/common-lisp --suites cl/qual-debug,typecheck/apps/common-lisp; npm run -s gate -- unlink 53-debug.local.ts
+# cl18-later
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/54-chapters.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/rt-vm-language,cl/rt-vm-io --suites cl/rt-vm-language,cl/rt-vm-io; npm run -s gate -- unlink 54-chapters.local.ts
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial /home/manuel/.cache/ctk-gate/gated/local-jobs/6b6b01-j2/log
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py --partial /home/manuel/.cache/ctk-gate/gated/local-jobs/c1e54a-j2/log
+```

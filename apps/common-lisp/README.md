@@ -539,6 +539,39 @@ retain the selected names.
 
 ### Interactive inspection
 
+A fresh world binds the REPL history variables to `NIL`. Only `Repl.submit`
+advances history. Attaching another REPL to the same session preserves it.
+Use `+` for the last form, `*` for its primary value and `/` for the complete
+value list. The doubled and tripled spellings give the preceding two entries.
+The variable `-` holds the form being evaluated. Their function definitions
+remain independent.
+
+`STEP` evaluates a single form in its lexical environment. With a debugger
+attached, it pauses before the entry thunk and each dynamically executed
+call, including calls inside the callee. The observer uses the selected
+function even when the debugger changes its global binding. Here the
+debugger records a report and resumes immediately.
+
+```ts
+const session = new Session();
+const calls: string[] = [];
+try {
+  session.debug(stop => {
+    calls.push(stop.report());
+    const resume = stop.restarts().describe().find(action => action.name === 'CONTINUE');
+    if (resume) stop.restarts().get(resume.id).invoke();
+  });
+  session.evaluate('(let ((n 3)) (step (values (1+ n) n)))');
+} finally {
+  session.close();
+}
+```
+
+Both engines use [the same observer](src/world/tracing.ts). Nested debugger
+evaluation is outside the observation scope. Without a debugger, `STEP`
+evaluates the form normally. This is call-level stepping. Operators such as
+`IF` and `LET` have no function entry and generate no separate stop.
+
 - `(apropos-list "read" :cl-user)` searches accessible symbols by the same
   case rules as CTK strings. Omitting the package or passing NIL searches all
   packages, preserving distinct namesakes and deduplicating inherited identities.

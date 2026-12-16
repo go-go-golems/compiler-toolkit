@@ -1,0 +1,28 @@
+#gate node_modules ready
+#gate cl/tracing: bash -ec node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/tracing.test.ts && TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test apps/common-lisp/test/tracing.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/ff9410-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T05:06:52.396Z
+#gate enforced: 533 of the tree's 9034 files (its declared inputs), traced
+✔ TIME and TRACE preserve lexical bindings and value packets in vm (10081.295282ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in native (16073.229896ms)
+✔ a reporting stream can invoke Lisp and collect before delivering a fresh result packet (891.368598ms)
+✔ saved trace names reattach to restored definitions and do not leak into a new session (839.486946ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32480.37843
+✔ TIME and TRACE preserve lexical bindings and value packets in vm (10650.170471ms)
+✔ TIME and TRACE preserve lexical bindings and value packets in native (15211.468713ms)
+✔ a reporting stream can invoke Lisp and collect before delivering a fresh result packet (653.677187ms)
+✔ saved trace names reattach to restored definitions and do not leak into a new session (717.472888ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31341.529589

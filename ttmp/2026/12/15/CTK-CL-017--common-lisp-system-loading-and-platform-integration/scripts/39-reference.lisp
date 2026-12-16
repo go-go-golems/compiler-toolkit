@@ -3,7 +3,12 @@
 ;; producer's file offset and its independent result next to the registry row.
 (declaim (optimize (safety 3)))
 (assert (equal (fifth sb-ext:*posix-argv*) "sandbox"))
-(load (third sb-ext:*posix-argv*))
+;; No host editor is reachable, even if the reference accepts extra
+;; arguments. The only ED client is the original arity test.
+(assert (equal "/" (namestring (user-homedir-pathname))))
+(let ((sb-ext:*ed-functions* (list (lambda (request)
+                                     (error "Unexpected editor request ~S" request)))))
+  (load (third sb-ext:*posix-argv*)))
 (in-package :cl-test)
 
 (defparameter *ctk-environment* (make-hash-table :test #'eq))

@@ -499,6 +499,35 @@ session.platform()
 session.evaluate('(sleep 1/3) (get-internal-real-time)') // 333334
 ```
 
+### Timing and tracing a form
+
+TIME evaluates its argument once in the current lexical environment and
+reports elapsed and CPU microseconds to `*TRACE-OUTPUT*`. Its ordinary cleanup
+preserves all values and reports on a nonlocal exit.
+
+```lisp
+(defun next-score (score)
+  (values (1+ score) :updated))
+
+(trace next-score)
+(time (next-score 7))    ; returns 8 and :UPDATED
+(trace)                  ; a fresh list of selected names
+(untrace next-score)
+```
+
+TRACE observes calls to the current global definition of each selected name,
+including SETF writers and generic functions. It reports the arguments at
+entry and the complete packet on a normal return. A nonlocal exit has no
+return packet. UNTRACE accepts names or clears every selection when called
+without arguments.
+
+[The observer](src/world/tracing.ts) uses the shared invocation service and
+leaves function identity intact. A selected primitive fails the native
+inlining guard so the call becomes visible. Lisp can bind `*TRACE-OUTPUT*`
+to a string or Gray stream. The reporter suppresses its own recursive
+output and roots the result during Lisp stream callbacks. Saved images
+retain the selected names.
+
 ### Interactive inspection
 
 - `(apropos-list "read" :cl-user)` searches accessible symbols by the same

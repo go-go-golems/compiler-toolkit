@@ -10,6 +10,7 @@ import { parseKeywords } from './keywords.ts';
 import type { Machine } from './machine.ts';
 import { Pretty } from './pretty.ts';
 import { printer, reference, type Labels, type Printer, type PrintSettings } from './printer.ts';
+import { installTracing } from './tracing.ts';
 import type { Streams } from './streams.ts';
 import type { World } from './world.ts';
 
@@ -58,6 +59,7 @@ export class Output {
     const escape = world.cl('*PRINT-ESCAPE*'), readable = world.cl('*PRINT-READABLY*');
     this.installDescription(methods, slotNames);
     installInspection(streams, word => this.show(word));
+    installTracing(macros, streams, word => this.show(word));
     this.methods = methods;
     const generic = world.cl('PRINT-OBJECT'), any = world.types.requireClass(t);
     this.defaults = [any, world.types.requireClass(world.cl('STANDARD-OBJECT')),

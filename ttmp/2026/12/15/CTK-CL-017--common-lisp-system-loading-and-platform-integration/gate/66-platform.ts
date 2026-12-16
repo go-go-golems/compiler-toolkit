@@ -22,6 +22,15 @@ export default (g: GateConfig) => {
     expect:{ok:at(1)},tiers:ALL,
   });
   g.join('test',{suites:[calendar],when:'reached',strength:'required',why:'Cross-check calendar arithmetic'});
+  const observe = NODE.join(' ') + ' --test apps/common-lisp/test/tracing.test.ts';
+  g.suite({
+    name:'cl/tracing', what:'Observe Lisp and native calls, transfers, clock deltas and restored tracing',
+    cwd:'.', argv:['bash','-ec',observe+' && TK_CHECKS=1 '+observe], report:'exit',
+    arch:['x64','arm64'], jobs:1, minutes:1, timeout:10, workspaces,
+    inputs:{paths:['apps/common-lisp/test/tracing.test.ts'],tools:NATIVE_TOOLS,npm:true},
+    expect:{ok:at(1)},tiers:ALL,
+  });
+  g.join('test',{suites:['cl/tracing'],when:'reached',strength:'required',why:'Verify native and VM trace observations'});
   const test = NODE.join(' ') + ' --test apps/common-lisp/test/platform.test.ts';
   const focus = 'cl/platform';
   g.suite({

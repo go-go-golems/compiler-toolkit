@@ -339,9 +339,11 @@ export class Expansion {
     function record(kind: ExpansionEvent['kind'], name: Word, result: Word) {
       keep(result);
       if (host?.observe) {
+        // Macro output may contain live objects, for example an EQL
+        // specializer. Inspection must not require readable serialization.
         const output = printer(world);
         host.observe({ ...span, kind, operator: world.symbol(name).name,
-          before: output.print(value), after: output.print(result) });
+          before: output.print(value, 'escape'), after: output.print(result, 'escape') });
       }
       if (mode !== 'once' && seen.has(value)) throw Error(file + ':' + start + ': cyclic macro expansion');
       seen.add(value);

@@ -1,0 +1,35 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 66-scheme.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/66-scheme.ts, 67-scheme-snapshot.local.ts -> ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/gate/67-scheme-snapshot.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk-cl/ret5-scheme for ctk-cl-ret5-scheme on tree 04235c672602ec1f (HEAD 57509ed + changes): 7 demands, 7 items before listing
+  required    typecheck/apps/scheme               x64
+  required    cl/scheme-roots-direct              x64
+  required    cl/scheme-roots-direct              arm64
+  required    cl/scheme-roots-checked             x64
+  required    cl/scheme-roots-checked             arm64
+  required    cl/scheme-snapshot                  x64
+  required    cl/scheme-snapshot                  arm64
+  --suites leaves out test/apps/scheme, test/packages/run: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree 04235c672602ec1f in 1.7 s
+uu: copied tree 04235c672602ec1f in 7.5 s
+submitted r7971: test ctk-cl/ret5-scheme: 7 items, expected about 7 min (measured, and configured for 6 of 7 demands not measured yet)
+[1:04] r7971: 0 of 7 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 6 min more (measured, and configured for 6 of 7 demands not measured yet)
+[2:03] r7971: 0 of 7 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 6 of 7 demands not measured yet)
+[3:00] r7971: 0 of 7 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 5 min more (measured, and configured for 6 of 7 demands not measured yet)
+[4:01] r7971: 0 of 7 items have an outcome; 0 jobs running, 7 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 6 of 7 demands not measured yet)
+[5:01] r7971: 0 of 7 items have an outcome; 1 job running, 6 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 6 of 7 demands not measured yet)
+[6:00] r7971: 2 of 7 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 4 min more (measured, and configured for 4 of 5 demands not measured yet)
+[7:00] r7971: 2 of 7 items have an outcome; 0 jobs running, 5 queued, 0 provisional item reports in running jobs; about 3 min more (measured, and configured for 4 of 5 demands not measured yet)
+[8:06] r7971: 2 of 7 items have an outcome; 3 jobs running, 2 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 3 of 4 demands not measured yet)
+[9:02] r7971: 5 of 7 items have an outcome; 0 jobs running, 2 queued, 0 provisional item reports in running jobs; about 2 min more (measured, and configured for 1 of 2 demands not measured yet)
+[10:00] r7971: 6 of 7 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (measured times)
+PASS  test ctk-cl/ret5-scheme (r7971) on tree 04235c672602ec1f after 10:07: 7 items, 7 run, 0 shared, 0 already proven
+  narrowed to --suites cl/scheme-roots-direct,cl/scheme-roots-checked,cl/scheme-snapshot,typecheck/apps/scheme: part of test's plan
+  (judged by the expectations it was submitted with, config ad1728b86886; this checkout is tree 6e8413be5dd8783f)
+pass  typecheck/apps/scheme @x64           uu        ok 1
+pass  cl/scheme-roots-direct @x64          uu        ok 1
+pass  cl/scheme-roots-direct @arm64        bling     ok 1
+pass  cl/scheme-roots-checked @x64         uu        ok 1
+pass  cl/scheme-roots-checked @arm64       bling     ok 1
+pass  cl/scheme-snapshot @x64              uu        checks-off 2, checks-on 2
+pass  cl/scheme-snapshot @arm64            bling     checks-off 2, checks-on 2

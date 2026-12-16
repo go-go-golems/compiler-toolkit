@@ -19,6 +19,10 @@ RelatedFiles:
       Note: Program counters and stress observations
     - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/12-programs.mjs
       Note: Source cases and expected observations
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/14-compare.txt
+      Note: Two-architecture scoped Gate verdict
+    - Path: repo://ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/15-scheme-publication.md
+      Note: Observed results, interpretation and reproduction
 ExternalSources: []
 Summary: Measure precise root publication, forwarding and tail transfer with real Scheme programs.
 LastUpdated: 2026-12-15T21:53:48.953315224-05:00
@@ -260,4 +264,60 @@ See `sources/15-scheme-publication.md` for the methodology and reproduction comm
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites cl/scheme-roots-direct,cl/scheme-roots-checked,cl/scheme-snapshot,typecheck/apps/scheme
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r7971
 python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/13-root-summary.py ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/12-select-job.txt
+```
+
+## Step 5 — Qualify the Scheme comparison on two architectures
+
+The cross-engine driver and archive parser landed in `6b52cce` following the re-entry test in `11b14ae`. Gate `r7971` exercised the same source changes while they were still pending on `57509ed`, on submitted tree `04235c672602ec1f`. I preserved that tree identifier with the verdict because the next commit also contains evidence generated after submission.
+
+### Prompt Context
+
+See Step 1 for the user request. The requested retrospective needs evidence of state publication and transfer semantics on both architectures.
+
+### What I did
+
+- Archived the original client verdict and the three suite logs in `sources/14-*.txt`. Generated the table in `sources/15-scheme-publication.md` from the raw observations.
+- Related the evidence and report to this diary through docmgr and removed both local suite links.
+
+### Why
+
+Grouping equal rows after execution makes divergences across compiler routes or architectures visible. The driver separately enforces source results, aliasing and dynamic transfers. The archive can be inspected without another build.
+
+### What worked
+
+All seven scoped items passed, including the Scheme typecheck on uu. The two alias tests passed with checks off and on on each host. On uu (x64, Node v24.18.0) and bling (arm64, Node v26.8.1), eleven cases, two compiler routes and two execution engines matched both with the observer and without it. This covers 176 matrix executions before counting the deliberate stale reload and re-entry tests. Gate took 10 minutes 7 seconds from submission, including at least four minutes while all seven jobs were queued.
+
+### What didn't work
+
+`tail --pid=1042610 -n 2 -f ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/14-compare.txt` exited early without printing an error from inside the sandbox, where the tmux client PID was not visible. Repeating the same observation in the client's context followed the request through completion. No suite failed.
+
+### What I learned
+
+At 129 transfers, self and mutual calls both used 56 bytes of root stack at peak, versus 64 bytes for indirect calls. Ordinary recursion used 1,016 bytes after 30 calls, matching the two-point estimate. Self and mutual calls each executed 523 saves and 523 reloads. The self loop needed only seven clearing stores while the mutual transfer used 523. The held-out shared result `((42) (42))` retained one common inner pair after collection.
+
+### What was tricky to build
+
+The static and dynamic observations count different things. The cyclic case has 451 static saves and 646 static reloads, yet executes only 40 and 41 respectively. Timing and root-stack pressure cannot be inferred from code size alone.
+
+### What warrants a second pair of eyes
+
+Confirm that the read of the two returned inner references in `apps/scheme/test/publication.test.ts` is retained alongside the textual comparison. Equal text alone would also describe two independent but equal pairs.
+
+### What should be done in the future
+
+The coordinator owns the combined checkpoint and the separate Mid call-index repair. Testing a change to frame clearing first requires a proof that each exposed slot is initialized on every path to collection. Any speed comparison belongs on the reserved timing CPUs.
+
+### Code review instructions
+
+Start with the report and archived logs. Recreate the two local suite links as documented in the report before rerunning the following Gate command. The final Python command also works offline with the checked-in data.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base eb52f45 --no-supersede --suites cl/scheme-roots-direct,cl/scheme-roots-checked,cl/scheme-snapshot,typecheck/apps/scheme
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7971 cl/scheme-roots-direct --tail 40 >ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/14-scheme-roots-direct.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7971 cl/scheme-roots-checked --tail 40 >ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/14-scheme-roots-checked.txt && ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7971 cl/scheme-snapshot --tail 40 >ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/14-scheme-snapshot.txt
+python3 ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/scripts/13-root-summary.py ttmp/2026/12/15/CTK-CL-RET5--review-native-runtime-and-compiler-toolkit-reuse/sources/14-scheme-roots-{direct,checked}.txt
+npm run -s gate -- unlink 66-scheme.local.ts
+npm run -s gate -- unlink 67-scheme-snapshot.local.ts
+docmgr doctor --ticket CTK-CL-RET5 --stale-after 30
 ```

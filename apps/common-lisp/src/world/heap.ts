@@ -45,6 +45,10 @@ export class Heap extends Documented<HeapStats> {
   // Slots are dense in physical order. A final sentinel gives the last
   // payload's bound. Keep the full word budget as exact JS integers.
   private count = 0;
+  // Reads of successive fields often revisit one object. This unrooted
+  // hint is valid only until the next compaction.
+  private lastWord?: Word;
+  private lastSlot = 0;
   private buckets: Uint32Array | Float64Array = new Uint32Array(0);
   private starts = new Float64Array(1);
   private types = new Uint8Array(0);
@@ -126,7 +130,9 @@ export class Heap extends Documented<HeapStats> {
   /** @internal Use the collector's strong edge traversal without moving or
    * freeing any object a caller still retains in the source heap. */
   imageLiveness() {
-    const live = this.mark(this.persistent, []);
+    const { slots, owners: live } = this.mark(this.persistent, []);
+    // Image predicates can outlive a slide. Snapshot identities, not slots.
+    for (let i = 0; i < this.count; i++) if (slots[i]) live.add(this.arena[this.starts[i]]);
     return (w: Word) => live.has(w) || (!isHandle(w) && !this.metadata.has(w));
   }
 
@@ -179,7 +185,10 @@ export class Heap extends Documented<HeapStats> {
   // bits. Only the full handle in the object header establishes identity.
   // A zero bucket value denotes an empty slot. At least half the buckets are empty.
   private bucket(w: Word): number {
-    const key = Number(BigInt.asUintN(32, w)) ^ Number(w >> 32n);
+    const n64 = Number(w);
+    const key = Number.isSafeInteger(n64)
+      ? n64 ^ Math.floor(n64 / 0x100000000)
+      : Number(BigInt.asUintN(32, w)) ^ Number(w >> 32n);
     const hash = Math.imul(key, 0x9e3779b9) >>> 0;
     const n = this.buckets.length;
     let i = Math.floor(hash * (n / 0x100000000));
@@ -195,10 +204,17 @@ export class Heap extends Documented<HeapStats> {
     }
   }
 
-  private entry(w: Word, kind?: Kind): Entry {
+  private slot(w: Word): number {
+    if (w === this.lastWord) return this.lastSlot;
     const id = this.buckets[this.bucket(w)];
     if (!id) throw Error('unknown heap handle');
-    const slot = id - 1;
+    this.lastWord = w;
+    this.lastSlot = id - 1;
+    return this.lastSlot;
+  }
+
+  private entry(w: Word, kind?: Kind): Entry {
+    const slot = this.slot(w);
     const actual = kinds[this.types[slot]];
     if (kind && actual !== kind) throw Error('expected ' + kind);
     const offset = this.starts[slot];
@@ -220,7 +236,7 @@ export class Heap extends Documented<HeapStats> {
     if (BigInt.asIntN(64, w) !== w) throw Error('expected a signed i64 word');
     if (!(w & 1n)) return 'fixnum';
     if ((w & 3n) === 1n) return 'symbol';
-    if ((w & 15n) !== 11n) return this.entry(w).kind;
+    if ((w & 15n) !== 11n) return kinds[this.types[this.slot(w)]];
     if (!scalar(Number(w >> 4n))) throw Error('expected a character');
     return 'character';
   }
@@ -444,9 +460,21 @@ export class Heap extends Documented<HeapStats> {
   }
 
   private mark(sources: Iterable<() => Iterable<Word>>, argumentsInFlight: readonly Word[]) {
-    const live = new Set<Word>();
+    // Scratch belongs to one traversal. An interrupted provider leaves no
+    // marks behind. A number names an arena slot, a bigint a host-only owner.
+    const slots = new Uint8Array(this.count), owners = new Set<Word>();
+    const queue: (number | Word)[] = [], weak: number[] = [];
     const mark = (w: Word) => {
-      if (isHandle(w) || this.metadata.has(w)) live.add(w);
+      if (isHandle(w)) {
+        const i = this.slot(w);
+        if (!slots[i]) {
+          slots[i] = 1;
+          queue.push(i);
+        }
+      } else if (this.metadata.has(w) && !owners.has(w)) {
+        owners.add(w);
+        queue.push(w);
+      }
     };
     for (const source of sources) for (const w of source()) {
       if (this.checking) this.kind(w);
@@ -454,37 +482,44 @@ export class Heap extends Documented<HeapStats> {
     }
     for (const w of argumentsInFlight) mark(w);
 
-    // One work list traces paths crossing between host metadata and the arena.
-    // Unrooted cycles never enter the set, regardless of their representation.
-    for (const w of live) {
-      const side = this.metadata.get(w);
-      if (side) for (const field of side.edges()) mark(field);
-      if (!isHandle(w)) continue;
-      const entry = this.entry(w);
-      const first = layouts[entry.kind].firstStrong;
+    // Preserve discovery order even across metadata-only paths.
+    for (const item of queue) {
+      if (this.metadata.size) {
+        const w = typeof item === 'number' ? this.arena[this.starts[item]] : item;
+        const side = this.metadata.get(w);
+        if (side) {
+          owners.add(w);
+          for (const field of side.edges()) mark(field);
+        }
+      }
+      if (typeof item !== 'number') continue;
+      const kind = kinds[this.types[item]];
+      if (kind === 'weak') weak.push(this.starts[item] + 1);
+      const first = layouts[kind].firstStrong;
       if (first !== undefined) {
-        for (let i = first; i < entry.length; i++) mark(this.arena[entry.offset + 1 + i]);
+        const end = this.starts[item + 1];
+        for (let i = this.starts[item] + 1 + first; i < end; i++) mark(this.arena[i]);
       }
     }
-
-    return live;
+    return { slots, owners, weak };
   }
 
   private compact(argumentsInFlight: readonly Word[]) {
     if (this.checking) this.verifyArena();
-    const live = this.mark(this.sources, argumentsInFlight);
+    const { slots, owners, weak } = this.mark(this.sources, argumentsInFlight);
+    // Resolve weak referents while the old slot numbers still apply.
+    for (const at of weak) {
+      const w = this.arena[at];
+      if (isHandle(w) ? !slots[this.slot(w)] : this.metadata.has(w) && !owners.has(w))
+        this.arena[at] = 1n;
+    }
+    this.lastWord = undefined;
     // Insertion order is allocation order. Sliding to a lower offset can't
     // overwrite any later object. Membership in live is now final.
     let write = 0, keep = 0;
     for (let i = 0; i < this.count; i++) {
-      const offset = this.starts[i], w = this.arena[offset];
-      if (!live.has(w)) continue;
-      const length = this.starts[i + 1] - offset - 1;
-      const kind = kinds[this.types[i]];
-      if (kind === 'weak') {
-        const target = this.arena[offset + 1];
-        if ((isHandle(target) || this.metadata.has(target)) && !live.has(target)) this.arena[offset + 1] = 1n;
-      }
+      if (!slots[i]) continue;
+      const offset = this.starts[i], length = this.starts[i + 1] - offset - 1;
       if (offset !== write) {
         this.arena.copyWithin(write, offset, offset + length + 1);
         this.moved += length + 1;
@@ -503,7 +538,7 @@ export class Heap extends Documented<HeapStats> {
       this.buckets.fill(0);
       this.rebuild();
     }
-    for (const [word, side] of this.metadata) if (!live.has(word)) {
+    for (const [word, side] of this.metadata) if (!owners.has(word)) {
       this.metadata.delete(word);
       side.retire?.();
     }

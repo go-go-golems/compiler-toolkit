@@ -1,0 +1,10 @@
+r10557 release -> retain, after trim, MiB
+arch backend checks live_words_release live_words_retain edit_words edit_objects delta_capacity_B delta_live_code_B rss_release rss_retain rss_delta anon_delta physical_v8_delta used_v8_delta arena_inuse_delta
+x64 vm 0 3643 3640 387 129 196608 0 152.16 182.36 30.2 30.18 31.04 0.13 1.4
+x64 vm 1 3640 3640 387 129 196608 0 161.32 183.41 22.09 22.09 16.49 0.1 1.39
+x64 native 0 3643 3643 387 129 196608 0 280.66 306.68 26.02 26.09 1.25 -0.01 0.76
+x64 native 1 3643 3643 387 129 196608 0 284.62 312.45 27.82 27.7 2.75 0.08 0.77
+arm64 vm 0 3643 3640 387 129 196608 0 160.51 158.43 -2.08 -2.09 -5.25 0.06 0.23
+arm64 vm 1 3642 3642 387 129 196608 0 157.0 164.3 7.3 7.3 -5.25 0.06 0.2
+arm64 native 0 3642 3640 387 129 196608 0 181.29 220.31 39.02 39.02 0.75 0.05 0.84
+arm64 native 1 3640 3643 387 129 196608 0 209.6 222.58 12.98 12.99 -0.38 0.13 0.53

@@ -193,3 +193,61 @@ Read `bucket`, `entry` and `compact` in `heap.ts`. Compare [the timings and diag
 ### Technical details
 
 Open addressing uses at most half the bucket array. The capacity and the typed value width are separate choices. A compact 32-bit slot plus one is used only when every stored id fits, with exact doubles for larger capacities.
+
+## Step 4: Trace exact slots and verify host ownership
+
+The heap now marks each occupied slot once, visits side metadata at its discovery position, and clears weak references while the old index is still valid. The collector owns these arrays for one traversal. An image snapshot materializes its stable identities before the next slide. The hot path remembers the last successful handle lookup until compaction.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** Reduce transient tracing cost and determine the remaining host memory cost.
+
+**Inferred user intent** Keep real cross-world identity and recovery behavior while reducing memory pressure.
+
+**Commit (previous index)** `7bf0bd3` — checked sparse index.
+
+### What I did
+
+- Changed `mark` and `compact` in `heap.ts`. Added a single-slot unrooted access hint and a lossless numeric hash path when the entire handle fits in a JavaScript safe integer.
+- Replayed `cl/heap-population` on both hosts, r10621. Called `tools/bench/uu.sh perf05-marks` through the route, r10634. Rechecked the output with `python3 scripts/02-results.py stock:r10548 columns:r10566 sparse:r10610 marks:r10621`.
+- Submitted `ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede` as r10636. This includes the package, stock control suite and repeated peaks with the new representation.
+- Added [the residency reader](../scripts/03-residency.py) and replayed the control with `python3 scripts/03-residency.py r10557`.
+
+### Why
+
+The full-key live set duplicated every handle. During a collection each object has exactly one old slot, so mark one byte per slot and retain complete keys for metadata owners. Reuse explicit queue order so that host callbacks traverse the same graph.
+
+### What worked
+
+r10621 passed. The matched median of the summed three-cycle cost fell to 0.589 of control. Compaction alone reached 0.345. Release reached 0.010. x64 median RSS immediately after allocation fell from 210.1 to 136.8 MiB. Compare [the raw records](../sources/02-results.tsv) for distinct positions.
+
+### What didn't work
+
+- `python3 scripts/03-residency.py r10557` initially stopped at `assert (r['heap']['usedWords'],r['heap']['objects'],r['programs']) == (` with `AssertionError`. Some fresh VMs started with one extra object and three extra words. I traced the possible widths to `CTK:RANDOM-SEED` in `session.ts`. A session starts with a random unsigned 64-bit counter that may occupy a fixnum, a one-limb integer or a two-limb integer. Raw records lack the seed, so this is a plausible mechanism, not proof about a specific session. The reader now reports each total and verifies exact added live words and objects above that process's own recorded boot, in addition to exact equality across fixed checkpoints inside a process.
+- VM and native timings were slower and CPU 11's sibling was busy 24.5 percent in r10634. No application speedup claim follows from this run. Compare in one timing request before recommending a changed execution policy.
+
+### What I learned
+
+The historical residual repeated on x64. At the retained and released endpoints all sessions had 387 words in 129 added objects, with the same live code bytes in each pair. Native x64 retained 26.02 and 27.82 MiB more after trim. The physical V8 difference was only 1.25 and 2.75 MiB. The two arm64 native differences were 39.02 and 12.98 MiB, showing that a specific residual is not a property of the heap format.
+
+### What was tricky to build
+
+Weak referents can precede or follow the weak record in address order. Liveness by old slot must be consulted before moving either record. Clearing an old lookup after moving a slot can accidentally retain a different object. Invalidate all cached access before movement.
+
+### What warrants a second pair of eyes
+
+The host owner set excludes arena identities without side metadata. Verify that image saving still returns the full set of live arena identities and that failed provider enumeration leaves no marks.
+
+### What should be done in the future
+
+Finish r10636 and the release analysis, then evaluate generated group construction and native scanning independently against the published slot contract.
+
+### Code review instructions
+
+Check `heap.ts`, the last two cases of `heap.test.ts` and [the analysis](../sources/03-residency.tsv).
+
+### Technical details
+
+The work list uses numbers for slots and bigints for host-only owners. Every marked slot is appended once. Traversal is iterative. Metadata-only cycles are suppressed by the same owner set used in retirement.

@@ -1,0 +1,12 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-sbcl.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/70-sbcl.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/018-sbcl for ctk-cl-018-sbcl on tree f6680c69b36e30dc (HEAD 08b015c + changes): 1 demands, 1 items before listing
+  required    cl/sbcl-rt-interrupt                x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  fingerprints with the toolchains of x64 (from this machine)
+submitted r1: test ctk-cl/018-sbcl: 1 items, expected about 2 min (configured times: no run of these suites measured yet)
+  cl/sbcl-rt-interrupt: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+PASS  test ctk-cl/018-sbcl (r1) on tree f6680c69b36e30dc after 0:17: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/sbcl-rt-interrupt: part of test's plan
+  (judged by the expectations it was submitted with, config 7d8541280b0c; this checkout is tree ea7915e6779a0a2e)
+pass  cl/sbcl-rt-interrupt @x64            laptop    ok 1

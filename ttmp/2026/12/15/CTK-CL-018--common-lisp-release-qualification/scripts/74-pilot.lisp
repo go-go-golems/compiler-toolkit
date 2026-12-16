@@ -1,0 +1,15 @@
+(load "gclload1.lsp")
+(in-package :cl-test)
+(load "gclload2.lsp")
+(load (second sb-ext:*posix-argv*))
+(format t "~&PROBE ~a ~a~%" (lisp-implementation-type) (lisp-implementation-version))
+(let* ((cases '(copy-seq.18 copy-seq.19 copy-seq.20))
+       (rt::*entries* (cons nil (mapcar #'rt::get-entry cases)))
+       (interrupted nil))
+  (call-with-copy-seq-limit
+   #'rt:do-tests (lambda (name) (push name interrupted)))
+  (format t "~&INTERRUPTED ~s PASSED ~s PENDING ~s~%"
+          interrupted rt::*passed-tests* (rt:pending-tests))
+  (assert (equal interrupted (rt:pending-tests)))
+  (assert (and (member 'copy-seq.18 rt::*passed-tests*)
+               (member 'copy-seq.20 rt::*passed-tests*))))

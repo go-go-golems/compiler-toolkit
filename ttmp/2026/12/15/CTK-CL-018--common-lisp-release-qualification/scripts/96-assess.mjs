@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { plan } from './90-observe.mjs';
 
-const records = gunzipSync(readFileSync(new URL('../sources/91-full-raw.txt.gz',import.meta.url)));
 const arches=['x64','arm64'], engines=['vm','native'], series=['single','cohort'];
 const wanted = new Set();
 for (const arch of arches) for (const backend of engines) for (const family of series)
@@ -15,7 +14,7 @@ const emit = (label,record)=>console.log(label,JSON.stringify(record));
 const totals={sessions:0,samples:0,edits:0,packets:0,explicitReleases:0,links:0,invocations:0};
 const durations=[];
 
-function reconcile({start,rows},end) {
+function reconcile({start,rows,end}) {
   const {arch,backend,series,checks,scale,node,utc} = start;
   assert(wanted.delete([arch,backend,series,checks].join('/')));
   assert.equal(scale,'full');
@@ -56,7 +55,8 @@ function reconcile({start,rows},end) {
     if (row.phase.endsWith('-released')) assert.equal(row.held,0);
   }
   packets+=edits;
-  assert.deepEqual(end,{utc:end.utc,arch,checks,backend,series,scale,edits,packets,released,epoch});
+  const {utc:finished,...summary}=end;
+  assert.deepEqual(summary,{arch,checks,backend,series,scale,edits,packets,released,epoch});
   assert.deepEqual([last.epoch,last.edits,last.packets,last.held,last.released],[epoch,edits,packets,0,released]);
   assert.equal(last.native.invocations>0,native);
   const peak=Math.max(...rows.map(p=>p.held));
@@ -67,9 +67,10 @@ function reconcile({start,rows},end) {
   const left=single ? before[0] : before[before.length-1], right=after[after.length-1];
   const fixedRows=single ? before : [...before,...after];
   const pair=selector=>[selector(left),selector(right)];
-  const seconds=(Date.parse(end.utc)-Date.parse(utc))/1000;
+  const seconds=(Date.parse(finished)-Date.parse(utc))/1000;
+  assert(Number.isFinite(seconds));
   const record={
-    arch,backend,series,checks,node,utc,end:end.utc,seconds,
+    arch,backend,series,checks,node,utc,end:finished,seconds,
     samples:rows.length,edits,packets,released,epoch,links:last.native.linked,invocations:last.native.invocations,
     owners:[first.programs,left.programs,held.programs,right.programs,last.programs],
     windows:[left.host.windows,held.host.windows,right.host.windows,last.host.windows],
@@ -92,21 +93,119 @@ function reconcile({start,rows},end) {
   durations.push(seconds);
 }
 
-let open;
-for (const line of records.toString().split('\n')) {
-  const match=line.match(/^    \| (START|SAMPLE|END|FAILURE) (\{.*\})$/);
-  if (!match) continue;
-  const [,kind,json]=match, data=JSON.parse(json);
-  if (kind==='START') {
-    assert(!open);
-    open={start:data,rows:[]};
-  } else if (kind==='SAMPLE') open.rows.push(data);
-  else {
-    assert.equal(kind,'END');
-    reconcile(open,data);
-    open=undefined;
+function *records(name) {
+  const file=readFileSync(new URL('../sources/'+name,import.meta.url));
+  const raw=name.endsWith('.gz') ? gunzipSync(file) : file;
+  for (const line of raw.toString().split('\n')) {
+    const row=line.match(/^(?:    \| )?([A-Z]+) (\{.*\})$/);
+    if (row) yield [row[1],JSON.parse(row[2])];
   }
 }
-assert(!open);
+function *sessions(name) {
+  let open;
+  for (const [kind,data] of records(name)) {
+    if (kind==='START') {
+      assert(!open);
+      open={start:data,rows:[],measurements:[]};
+    } else if (kind==='SAMPLE') open.rows.push(data);
+    else if (kind==='RESIDENCY') open.measurements.push(data);
+    else if (kind==='END') {
+      yield {...open,end:data};
+      open=undefined;
+    } else assert.notEqual(kind,'FAILURE');
+  }
+  assert(!open);
+}
+
+for (const session of sessions('91-full-raw.txt.gz')) reconcile(session);
 assert.deepEqual([...wanted],[]);
 emit('TOTAL',{...totals,elapsedSeconds:range(durations)});
+
+// The later positive storage control runs in fresh processes and must not
+// inflate the totals of the original fault matrix.
+const diagnostic='96-memory-raw.txt.gz';
+const coverage={};
+for (const [file,labels] of [['95-raw.txt',['DEBUG','PRESSURE','LOAD','SERVICES','SQLITE']],[diagnostic,['STORAGE']]]) {
+  const seen=new Set();
+  for (const [label,row] of records(file)) if (labels.includes(label)) {
+    const variant=row.variant??row.backend;
+    const key=[label,row.arch,row.checks,variant].join('/');
+    assert(!seen.has(key));
+    seen.add(key);
+    coverage[label]=(coverage[label]??0)+1;
+    if (label==='STORAGE') {
+      assert.deepEqual(row.positive,['STORAGE-CONDITION','1']);
+      assert.equal(row.following[2],'1');
+    }
+    if (label==='SERVICES' && row.events) {
+      assert.equal(row.events,row.regions);
+      assert.equal(row.stops,plan.files);
+      assert.equal(row.resumes,row.stops);
+      assert.deepEqual(row.missing,[]);
+    }
+  }
+  for (const label of labels) for (const arch of arches) for (const checks of [false,true]) {
+    const modes=label==='SERVICES' ? [...engines,'observed','unspecialized'] : engines;
+    for (const mode of modes) assert(seen.delete([label,arch,checks,mode].join('/')));
+  }
+  assert.equal(seen.size,0);
+}
+emit('FAULTS',coverage);
+
+const memory=new Set();
+for (const {start,rows,measurements,end} of sessions(diagnostic)) {
+  if (start.scale==='pilot') continue;
+  assert.equal(measurements.length,1);
+  const [measurement]=measurements;
+  const {arch,checks,backend,scale}=start;
+  const keep=scale==='retain', key=[arch,checks,backend,scale].join('/');
+  assert(!memory.has(key));
+  memory.add(key);
+  assert.deepEqual(start.plan,plan);
+  assert.equal(end.edits,3*plan.files+plan.live);
+  assert.equal(end.packets,end.edits+rows.reduce((sum,r)=>sum+r.active+r.held,0));
+  const last=rows.find(r=>r.phase==='after-released');
+  assert.deepEqual([last.edits,last.held,last.released],[end.edits,0,end.edits-plan.files]);
+  assert.deepEqual([measurement.arch,measurement.checks,measurement.backend,measurement.scale,
+    measurement.edits,measurement.packets],[arch,checks,backend,scale,end.edits,last.packets]);
+  const peak=Math.max(...rows.map(r=>r.held));
+  assert.equal(peak,keep ? plan.live : plan.files);
+  const closed=rows[rows.length-1];
+  assert.deepEqual([closed.phase,closed.programs,closed.host.windows],['closed',0,0]);
+  const {initial,control,treated,released}=measurement;
+  emit('RESERVE',{arch,checks,backend,scale,edits:end.edits,packets:end.packets,
+    samples:rows.length,peak,capacity:last.heap.capacityWords,used:last.heap.usedWords,
+    rss:control.rss,noOpDelta:control.rss-initial.rss,returned:control.rss-treated.rss,
+    anonymous:control.anonymous-treated.anonymous,physical:control.v8Physical,
+    physicalDelta:treated.v8Physical-control.v8Physical,usedV8:control.v8Used,
+    arenaFree:control.arenaFree,arenaUsed:control.arenaUsed,released});
+}
+for (const arch of arches) for (const checks of [false,true])
+  for (const backend of engines) for (const scale of ['release','retain'])
+    assert(memory.delete([arch,checks,backend,scale].join('/')));
+assert.equal(memory.size,0);
+
+const repeats=new Set();
+for (const {start,rows,measurements,end} of sessions('96-repeat-raw.txt.gz')) {
+  const {arch,checks,backend,scale}=start;
+  const key=[backend,checks].join('/');
+  assert.equal(arch,'x64');
+  assert.equal(scale,'repeat');
+  assert(!repeats.has(key));
+  repeats.add(key);
+  const endpoints=rows.filter(row=>row.phase==='before-released' || row.phase==='after-released');
+  const edits=Array.from({length:4},(_,i)=>2*plan.files+i*(plan.live+plan.files));
+  assert.deepEqual(endpoints.map(row=>row.edits),edits);
+  assert.deepEqual(measurements.map(row=>row.edits),edits);
+  assert.equal(rows.filter(row=>row.held===plan.live).length,3);
+  assert.equal(end.edits,edits[3]);
+  assert.equal(end.packets,end.edits+rows.reduce((sum,row)=>sum+row.active+row.held,0));
+  emit('REUSE',{arch,checks,backend,edits,packets:end.packets,
+    live:endpoints.map(row=>row.heap.usedWords),capacity:endpoints.map(row=>row.heap.capacityWords),
+    programs:endpoints.map(row=>row.programs),windows:endpoints.map(row=>row.host.windows),
+    before:measurements.map(row=>row.control.rss),after:measurements.map(row=>row.treated.rss),
+    anonymous:measurements.map(row=>row.treated.anonymous),
+    physical:measurements.map(row=>row.treated.v8Physical),usedV8:measurements.map(row=>row.treated.v8Used)});
+}
+for (const backend of engines) for (const checks of [false,true]) assert(repeats.delete([backend,checks].join('/')));
+assert.equal(repeats.size,0);

@@ -1,3 +1,4 @@
+import { GrayStreams } from './gray.ts';
 import { loadStream, saveStream } from './stream-wire.ts';
 import { vector, type Ref, type Read } from './wire.ts';
 import { textCursor, type TextCursor } from './text-cursor.ts';
@@ -28,10 +29,12 @@ export type Port =
   | { kind: 'two-way' | 'echo'; input: Word; output: Word; replay: boolean };
 export type State = {
   port: Port; open: boolean; column: number; last?: string;
-  intercept?: { write: (text: string) => void; column: number };
 };
 type Item = string | bigint;
-type Visit<T> = (word: Word, port: Port, state: State, visit: (word: Word) => T) => T;
+// Gray instances own their state as Lisp slots. The walker visits one
+// without registering another descriptor or retaining the instance.
+type Endpoint = Port | { kind: 'gray'; word: Word };
+type Visit<T> = (word: Word, port: Endpoint, state: Pick<State, 'last' | 'column'>, visit: (word: Word) => T) => T;
 
 function edges(p: Port): Word[] {
   switch (p.kind) {
@@ -62,6 +65,8 @@ function advance(column: number, text: string) {
 export class Streams {
   readonly world: World;
   readonly machine: Machine;
+  readonly gray: GrayStreams;
+  private readonly captures = new Map<Word, { write: (text: string) => void; column: number }>();
   private readonly states = new Map<Word, State>();
   private pending: FileCursor[] = [];
   sink?: Sink;
@@ -72,6 +77,7 @@ export class Streams {
   constructor(w: World, machine: Machine) {
     this.world = w;
     this.machine = machine;
+    this.gray = new GrayStreams(w, machine);
     const bind = (name: string, word: Word) => {
       const sym = w.cl(name);
       w.symbol(sym).special = true;
@@ -87,6 +93,7 @@ export class Streams {
   }
 
   save(ref: Ref, include = (_: Word) => true) {
+    if (this.captures.size) throw Error('cannot save an active output capture');
     this.reap();
     for (const state of this.states.values()) {
       if (state.open && state.port.kind === 'source') throw Error('cannot save an active source reader');
@@ -140,14 +147,24 @@ export class Streams {
       return this.walk(word, (_, p) => p.kind === 'file' ? p.cursor.file : undefined);
     }
   }
-  isStream(word: Word) { return this.states.has(word); }
+  isStream(word: Word) { return this.states.has(word) || this.gray.accepts(word); }
+  directGray(word: Word) {
+    if (this.states.has(word) || this.captures.has(word) || !this.gray.accepts(word)) return false;
+    this.gray.requireOpen(word);
+    return true;
+  }
   private state(word: Word, requireOpen = true) {
     const state = this.states.get(word);
     if (!state) typeFault(this.world, word, 'STREAM', 'expected a stream');
     if (requireOpen && !state.open) streamError(word, 'stream is closed');
     return state;
   }
-  isOpen(word: Word) { return this.state(word, false).open; }
+  isOpen(word: Word) {
+    const state = this.states.get(word);
+    if (state) return state.open;
+    if (this.gray.accepts(word)) return this.gray.property(word, 'OPEN-STREAM-P') !== this.world.nil;
+    typeFault(this.world, word, 'STREAM', 'expected a stream');
+  }
   close(word: Word, abort = false) {
     const state = this.state(word, false);
     if (!state.open) return;
@@ -198,6 +215,10 @@ export class Streams {
   private walk<T>(word: Word, fn: Visit<T>): T {
     let active: Set<Word> | undefined;
     const visit = (x: Word): T => {
+      if (!this.states.has(x) && this.gray.accepts(x)) {
+        this.gray.requireOpen(x);
+        return fn(x, { kind: 'gray', word: x }, { column: 0 }, visit);
+      }
       const state = this.state(x), p = state.port;
       switch (p.kind) {
         case 'synonym': case 'broadcast': case 'concatenated': case 'two-way': case 'echo':
@@ -216,6 +237,7 @@ export class Streams {
     if (!this.isOpen(word)) return false;
     return this.walk(word, (_, p) => {
       switch (p.kind) {
+        case 'gray': return this.gray.property(p.word, kind === 'input' ? 'INPUT-STREAM-P' : 'OUTPUT-STREAM-P') !== this.world.nil;
         case 'file': return p.cursor.file[kind];
         case 'two-way': case 'echo': return true;
         case 'terminal': case 'source': case 'input': case 'concatenated': return kind === 'input';
@@ -229,6 +251,7 @@ export class Streams {
   interactive(word: Word): boolean {
     return this.walk<boolean>(word, (_, p, _s, visit) => {
       if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.input);
+      if (p.kind === 'gray') return this.gray.property(p.word, 'INTERACTIVE-STREAM-P') !== this.world.nil;
       return p.kind === 'terminal' || p.kind === 'sink';
     });
   }
@@ -331,6 +354,7 @@ export class Streams {
           }
           return;
       }
+      if (p.kind === 'gray') return this.gray.read(x, consume, wait, binary);
       if (binary !== undefined && binary !== (p.kind === 'file' && !!p.cursor.file.bytes))
         streamError(x, binary ? 'expected a binary input stream' : 'expected a character input stream');
       switch (p.kind) {
@@ -357,9 +381,20 @@ export class Streams {
   peekAvailable(word: Word) { return this.receive(word, false, false, false) as string | null | undefined; }
   take(word: Word) { return this.receive(word, true, true, false) as string | undefined; }
   poll(word: Word) { return this.receive(word, true, false, false) as string | null | undefined; }
-  available(word: Word) { return this.receive(word, false, false) != null; }
+  available(word: Word) {
+    return this.walk<boolean>(word, (x, p, _state, visit) => {
+      if (p.kind === 'gray') return this.gray.test(x, 'LISTEN');
+      if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.input);
+      if (p.kind === 'concatenated') {
+        for (let i = p.index; i < p.streams.length; i++) if (visit(p.streams[i])) return true;
+        return false;
+      }
+      return this.receive(x, false, false) != null;
+    });
+  }
   readElement(word: Word, binary?: boolean) { return this.receive(word, true, true, binary) ?? undefined; }
   line(word: Word) {
+    if (this.directGray(word)) return this.gray.line(word);
     let line = '';
     for (;;) {
       const c = this.take(word);
@@ -380,6 +415,10 @@ export class Streams {
           if (p.index === p.streams.length) streamError(x, 'no input stream to unread');
           return visit(p.streams[p.index]);
       }
+      if (p.kind === 'gray') {
+        this.gray.call(x, 'UNREAD-CHAR', this.world.heap.character(c));
+        return;
+      }
       if (p.kind === 'source') {
         if (!p.cursor.unread(c)) streamError(x, 'expected the most recently read character');
         return;
@@ -399,6 +438,7 @@ export class Streams {
     this.require(word, 'input');
     this.walk<void>(word, (_, p, state, visit) => {
       switch (p.kind) {
+        case 'gray': this.gray.call(p.word, 'CLEAR-INPUT'); break;
         case 'two-way': case 'echo': p.replay = false; return visit(p.input);
         case 'concatenated': if (p.index < p.streams.length) visit(p.streams[p.index]); break;
         case 'terminal':
@@ -410,13 +450,14 @@ export class Streams {
   write(word: Word, value: string) { this.send(word, value); }
   send(word: Word, value: Item) {
     this.walk<void>(word, (x, p, state, visit) => {
-      const capture = state.intercept;
+      const capture = this.captures.get(x);
       if (capture && typeof value === 'string') {
         capture.write(value);
         capture.column = advance(capture.column, value);
         return;
       }
       switch (p.kind) {
+        case 'gray': return this.gray.write(x, value);
         case 'two-way': case 'echo': return visit(p.output);
         case 'broadcast':
           for (const child of p.streams) visit(child);
@@ -450,17 +491,20 @@ export class Streams {
     });
   }
 
-  finish(word: Word) {
+  finish(word: Word, operation = 'FINISH-OUTPUT') {
     this.require(word, 'output');
     this.walk<void>(word, (_, p, _s, visit) => {
-      if (p.kind === 'file') p.cursor.finish();
+      if (p.kind === 'gray') this.gray.call(p.word, operation);
+      if (p.kind === 'file' && operation !== 'CLEAR-OUTPUT') p.cursor.finish();
       if (p.kind === 'broadcast') for (const output of p.streams) visit(output);
       if (p.kind === 'two-way' || p.kind === 'echo') visit(p.output);
     });
   }
   column(word: Word) {
-    return this.walk<number>(word, (_, p, state, visit) => {
-      if (state.intercept) return state.intercept.column;
+    return this.walk<number>(word, (x, p, state, visit) => {
+      const capture = this.captures.get(x);
+      if (capture) return capture.column;
+      if (p.kind === 'gray') return this.gray.index(x, 'LINE-COLUMN') ?? 0;
       if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.output);
       if (p.kind === 'broadcast' && p.streams.length) return visit(p.streams[p.streams.length - 1]);
       return state.column;
@@ -477,11 +521,14 @@ export class Streams {
   withOutput<T>(word: Word, intercept: (text: string) => void, body: () => T): T {
     return this.world.heap.scope(keep => {
       this.require(keep(word), 'output');
-      const state = this.walk<State>(word, (_, _p, s) => s);
-      const saved = state.intercept;
-      state.intercept = { write: intercept, column: this.column(word) };
+      const key = keep(this.walk<Word>(word, x => x));
+      const saved = this.captures.get(key);
+      this.captures.set(key, { write: intercept, column: this.column(word) });
       try { return body(); }
-      finally { state.intercept = saved; }
+      finally {
+        if (saved) this.captures.set(key, saved);
+        else this.captures.delete(key);
+      }
     });
   }
 
@@ -489,8 +536,9 @@ export class Streams {
    * each output independently. The last broadcast branch determines the result. */
   freshLine(word: Word) {
     this.require(word, 'output');
-    return this.walk<boolean>(word, (x, p, state, visit) => {
-      if (!state.intercept) {
+    return this.walk<boolean>(word, (x, p, _state, visit) => {
+      if (!this.captures.has(x)) {
+        if (p.kind === 'gray') return this.gray.test(x, 'FRESH-LINE');
         if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.output);
         if (p.kind === 'broadcast') {
           let result = false;
@@ -504,7 +552,7 @@ export class Streams {
     });
   }
 
-  private property<T>(word: Word, empty: T, get: (port: Port) => T) {
+  private property<T>(word: Word, empty: T, get: (port: Endpoint) => T) {
     return this.walk<T>(word, (_, p, _state, visit) => {
       if (p.kind === 'broadcast') return p.streams.length ? visit(p.streams[p.streams.length - 1]) : empty;
       if (p.kind === 'two-way' || p.kind === 'echo') return visit(p.input);
@@ -514,12 +562,14 @@ export class Streams {
   }
   element(word: Word) {
     const w = this.world;
-    return this.property(word, w.t, p => p.kind === 'file' ? p.cursor.file.element :
+    return this.property(word, w.t, p => p.kind === 'gray' ? this.gray.property(p.word, 'STREAM-ELEMENT-TYPE') :
+      p.kind === 'file' ? p.cursor.file.element :
       p.kind === 'concatenated' ? w.nil : w.cl(p.kind === 'output' ? p.element : 'CHARACTER'));
   }
   external(word: Word) {
     const w = this.world;
-    return this.property(word, w.keyword('DEFAULT'), p => p.kind === 'file' ? p.cursor.file.external : w.nil);
+    return this.property(word, w.keyword('DEFAULT'), p => p.kind === 'gray' ? this.gray.property(p.word, 'STREAM-EXTERNAL-FORMAT') :
+      p.kind === 'file' ? p.cursor.file.external : w.nil);
   }
   length(word: Word) {
     return this.walk<number>(word, (x, p, _state, visit) => {
@@ -536,6 +586,7 @@ export class Streams {
   }
   position(word: Word, relative = false) {
     return this.property<number | undefined>(word, 0, p => {
+      if (p.kind === 'gray') return this.gray.index(p.word, 'FILE-POSITION');
       if (p.kind === 'file') return p.cursor.position();
       if (p.kind === 'input') return p.at - (relative ? p.start : 0);
       if (p.kind === 'output') return p.at;
@@ -547,6 +598,7 @@ export class Streams {
     return this.walk<boolean>(word, (_, p, state, visit) => {
       state.last = undefined;
       switch (p.kind) {
+        case 'gray': return this.gray.seek(p.word, to);
         case 'file': return p.cursor.seek(to === 'end' ? p.cursor.length() : to);
         case 'broadcast': {
           let result = true;

@@ -115,14 +115,16 @@ export function installStreamOperations(io: Streams, methods: MethodTable) {
 
   one('WRITE-CHAR', [1, 2], ([x, output]) => { io.write(io.output(output), char(x)); return x; });
   one('WRITE-BYTE', 2, ([x, stream]) => { io.send(stream, integerValue(w, x)); return x; });
-  one('TERPRI', [0, 1], ([output]) => { io.write(io.output(output), '\n'); return nil; });
+  one('TERPRI', [0, 1], ([output]) => {
+    const stream = io.output(output);
+    if (io.directGray(stream)) io.gray.call(stream, 'TERPRI');
+    else io.write(stream, '\n');
+    return nil;
+  });
   test('FRESH-LINE', [0, 1], ([output]) => io.freshLine(io.output(output)));
   for (const name of ['FINISH-OUTPUT', 'FORCE-OUTPUT', 'CLEAR-OUTPUT']) {
     one(name, [0, 1], ([output]) => {
-      const stream = io.output(output);
-      // Writes transfer immediately. There is no queued output to discard.
-      if (name === 'CLEAR-OUTPUT') io.require(stream, 'output');
-      else io.finish(stream);
+      io.finish(io.output(output), name);
       return nil;
     });
   }
@@ -131,7 +133,11 @@ export function installStreamOperations(io: Streams, methods: MethodTable) {
       const [s, dest] = args;
       const get = options(w, args, Math.min(2, args.length), 'START', 'END');
       const { start, end } = range(w, sequence(w, string(s)), get('START'), get('END'));
-      io.write(io.output(dest), text(h, s, start, end) + (name === 'WRITE-LINE' ? '\n' : ''));
+      const stream = io.output(dest);
+      if (io.directGray(stream)) {
+        io.gray.call(stream, 'WRITE-STRING', s, number(start), number(end));
+        if (name === 'WRITE-LINE') io.gray.call(stream, 'TERPRI');
+      } else io.write(stream, text(h, s, start, end) + (name === 'WRITE-LINE' ? '\n' : ''));
       return s;
     });
   }
@@ -140,8 +146,12 @@ export function installStreamOperations(io: Streams, methods: MethodTable) {
       const [x, stream] = args;
       const get = options(w, args, 2, 'START', 'END');
       const seq = sequence(w, x, keep), { start, end } = range(w, seq, get('START'), get('END'));
+      io.require(stream, name === 'READ-SEQUENCE' ? 'input' : 'output');
+      if (io.directGray(stream)) {
+        const result = io.gray.call(stream, name, x, number(start), number(end));
+        return name === 'READ-SEQUENCE' ? result : x;
+      }
       if (name === 'READ-SEQUENCE') {
-        io.require(stream, 'input');
         let i = start;
         for (; i < end; i++) {
           const item = io.readElement(stream);
@@ -150,7 +160,6 @@ export function installStreamOperations(io: Streams, methods: MethodTable) {
         }
         return number(i);
       }
-      io.require(stream, 'output');
       for (let i = start; i < end; i++) {
         const value = seq.read(i);
         io.send(stream, h.kind(value) === 'character' ? char(value) : integerValue(w, value));

@@ -135,3 +135,27 @@ test('WITH-COMPILATION-UNIT evaluates its option once and preserves the last res
     assert.deepEqual(run('(catch :out (with-compilation-unit () (throw :out 7)))'), ['7']);
   } finally { s.close(); }
 });
+
+test('unknown declaration names signal in the active compiler and respect live type and proclamation bindings', () => {
+  const { s, run } = fixture(true);
+  try {
+    assert.deepEqual(run(`(block caught
+      (handler-bind ((style-warning
+                       (lambda (c) (return-from caught (simple-condition-format-arguments c)))))
+        (eval '(let () (declare (unchecked tag)) nil))))`), ['(UNCHECKED)']);
+    assert.deepEqual(run(`(handler-bind ((warning #'muffle-warning))
+      (multiple-value-bind (fn warned failed)
+          (compile nil '(lambda () (declare (unchecked)) 7))
+        (values (funcall fn) warned failed)))`), ['7', 'T', 'NIL']);
+    assert.deepEqual(run(`(deftype named () 'integer)
+      (defclass item () ())
+      (proclaim '(declaration unchecked))
+      (handler-case
+        (eval '(let ((x 4))
+                 (declare (unchecked x) (named x) (integer x) ((integer 0 9) x))
+                 (locally (declare (item y)) x)))
+        (warning () :unexpected))`), ['4']);
+    assert.deepEqual(run(`(handler-case (eval '(locally (declare (unknown-local)) t))
+                           (style-warning () :warned))`), [':WARNED']);
+  } finally { s.close(); }
+});

@@ -8,8 +8,8 @@ export const sources: readonly LibraryModule[] = [
     "functions": [],
     "macros": [],
     "file": "lib/package.lisp",
-    "sha256": "a5da8a807142310ab39c975585719469fa597060410b6ebc1e9e843ed3f1babf",
-    "text": ";; Public operators use their inherited COMMON-LISP names. Keep helpers and\n;; parameters out of the package that an interactive user starts in.\n(defpackage #:ctk.library (:use #:common-lisp))\n"
+    "sha256": "9b02d9381762ad9b9301084deb00b45cd813dbbcd4a906e3a302cf10ebe6cb96",
+    "text": ";; Public operators use their inherited COMMON-LISP names. Keep helpers and\n;; parameters out of the package that an interactive user starts in.\n(defpackage #:ctk.library (:use #:common-lisp))\n\n;; A compiler diagnostic with a printable name and the ordinary warning\n;; restart. A style warning does not by itself make compilation fail.\n(define-condition ctk::unknown-declaration (simple-warning style-warning) ())\n"
   },
   {
     "name": "lists",

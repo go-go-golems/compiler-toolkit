@@ -95,3 +95,83 @@ docmgr doctor --ticket CTK-CL-018 --stale-after 30
 remarquee upload bundle /tmp/ctk-cl-018-qualify/ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/design-doc/01-qualifying-a-long-running-common-lisp-compiler-and-runtime.md --name "CTK-CL-018 Qualifying real systems and the complete ANSI registry" --remote-dir "/ai/2026/12/16/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
 remarquee cloud ls /ai/2026/12/16/Compiler-Toolkit/Common-Lisp
 ```
+
+## Step 2 — Load the real driver and check every registered identity
+
+The complete pinned RT library and both chapter loaders constructed 21,830 entries in one CTK world. Exactly 21,829 appeared in the SBCL inventory in the same order. I used `RT:DO-TEST` to execute the first one. These are registration results with one smoke test.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Imported all 906 files using `memoryFiles`. Recorded compilation inputs, the current debugger frames and the first condition.
+- Probed the two-value VM packet, native expression and restored image. Repaired class reporting, bootstrap and initialization in `36cbba0`. Integrated the Gray and ASDF evidence with `5cd13fb`.
+- Compared actual symbol names, preserving case and reader syntax. Generated the SBCL character-name table and joined the 82 generated cases by generator input. Compared the order and the set.
+- Made the live declaration scanner signal a style warning for an unknown custom identifier. Covered reentrant evaluation, warning transfer, muffling, compiled values, user-defined type and recognized declaration paths. Regenerated the embedded library.
+
+### Why
+
+The archived expressions depend on runtime definitions, macro expansions and package identity. Running them in the world that registered them removes the need for a substitute harness. A numeric discrepancy can combine omissions and extras.
+
+### What worked
+
+- Gate local tree `5cc09fd8d900c496` passed type checking and 51 class/stream tests per checking mode. Tree `3757ab5c50229061` passed type checking, registration and 18 compiler tests per mode. Tree `d2d3d09a84b72630` passed the final ordered check with `SYMBOL-&ALLOW-OTHER-KEYS` returning its own name.
+- The declaration warning recovered eight entries. `DISASSEMBLE.ERROR.3` is expressly conditional. See `sources/02-first.txt` for the two SHA-256 digests.
+
+### What didn't work
+
+- `cl18-boot` stopped with `/compile-and-load.lsp:1538: expected a real`. Directly imported WASI nodes had no date. The Lisp file provider assigned one. `cl18-dated` then reported `/objects/defgeneric.lsp:22156: expected a standard instance class`.
+- `cl18-classes-before` failed with `AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:`. The class test observed `STANDARD-CLASS` for fixed layouts. `cl18-classified` exposed `<string>:64: no applicable method`. After giving stream subclasses the right initialization methods, `cl18-layout` exposed `unknown class METHOD-COMBINATION` in bootstrap. The exact outputs are in `sources/01-*.txt`.
+- `git merge --no-ff 2a67aad -m 'Bring complete Gray stream support into upstream qualification'` stopped with `Your local changes to the following files would be overwritten by merge: apps/common-lisp/README.md`. I committed the class work first and integrated `ff7da3a`.
+- The attempted `sed` substitution adding the registry import failed with `sed: -e expression #1, char 53: unknown option to 's'`. `cl18-identities` consequently raised `ReferenceError: withRegistry is not defined`. I replaced the import explicitly and repeated the check.
+- `ls -ld ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts` reported `No such file or directory` prior to ticket setup. My lookup in `word.ts` missed the actual type in `heap.ts`. `rg -n 'warn\b|warning\b|styleWarning|signal\(' apps/common-lisp/src/world/{session,conditions,macro*,compile*,resolve}.ts` failed with `no matches found: apps/common-lisp/src/world/macro*.ts`. The runtime is in `expand.ts`. The diagnostic `rg '^(.*test|\\()' /dev/null` had an unclosed group.
+
+### What I learned
+
+The runtime's metaclass choice is observable in a loader before the first call under test. CTK and SBCL both constructed entries for 82 reader characters with different names. A case-insensitive string join would silently conflate inputs.
+
+### What was tricky to build
+
+The declaration identifier and type namespaces are mutually exclusive. Asking a type expander to run could require parameters or execute user code. The nominal type registry already knows whether a name is in use. Its query now serves both proclamation validation and warning selection.
+
+### What warrants a second pair of eyes
+
+Review the new method metaclass policy and direct stream subclass test. Verify that a warning handler can transfer control from a nested `EVAL` and that a proclamation suppresses the warning. Confirm the raw and projected digest domains.
+
+### What should be done in the future
+
+Execute the original ordered upstream cases, preserve name-level failures and separate the cases disabled only by SBCL. Repeat the image transfer check after the library changes.
+
+### Code review instructions
+
+Start with `scripts/01-archive.mjs` and `02-registry.mjs`, then `src/world/nominal-types.ts` and `environment.ts`. Compare `sources/02-identities.txt` to `02-first.txt`.
+
+### Technical details
+
+```sh
+# cl18-boot
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/registry-boot --suites cl/registry-boot; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-dated
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/registry-boot --suites cl/registry-boot; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-classes-before
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qualification-classes --suites cl/qualification-classes; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-classified
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qualification-classes,cl/registry-boot,typecheck/apps/common-lisp --suites cl/qualification-classes,cl/registry-boot,typecheck/apps/common-lisp; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-layout
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qualification-classes,typecheck/apps/common-lisp --suites cl/qualification-classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-class-dispatch
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qualification-classes,typecheck/apps/common-lisp --suites cl/qualification-classes,typecheck/apps/common-lisp; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-identities
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/registry-boot --suites cl/registry-boot; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-names
+if test -L .gate.d/50-bootstrap.local.ts; then CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --suites cl/registry-boot; else npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --suites cl/registry-boot; npm run -s gate -- unlink 50-bootstrap.local.ts; fi
+# cl18-keys
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/51-identities.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/identity-inputs --suites cl/identity-inputs; npm run -s gate -- unlink 51-identities.local.ts
+# cl18-warn
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/qualification-declarations,cl/registry-boot,typecheck/apps/common-lisp --suites cl/qualification-declarations,cl/registry-boot,typecheck/apps/common-lisp; npm run -s gate -- unlink 50-bootstrap.local.ts
+# cl18-first
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/50-bootstrap.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1cc4a2c --no-supersede --also cl/registry-boot --suites cl/registry-boot; npm run -s gate -- unlink 50-bootstrap.local.ts
+npm run -s embed-library -w apps/common-lisp
+```

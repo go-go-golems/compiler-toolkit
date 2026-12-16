@@ -354,12 +354,17 @@ export abstract class NominalTypes {
     }
   }
 
+  hasTypeName(name: Word): boolean {
+    const w = this.world;
+    return name === w.t || name === w.nil || this.parents.has(name) || this.classes.has(name) ||
+      !!w.structures.get(name) || w.symbol(name).typeExpander.bound;
+  }
+
   /** A type name and a declaration identifier cannot name the same
    * symbol. Check both orders of definition in the live world. */
   declare(name: Word) {
-    const w = this.world, symbol = w.symbol(name);
-    if (name === w.t || name === w.nil || this.parents.has(name) || this.classes.has(name) ||
-        w.structures.get(name) || symbol.typeExpander.bound)
+    const symbol = this.world.symbol(name);
+    if (this.hasTypeName(name))
       fault('a type name cannot be a declaration identifier');
     symbol.declaration = true;
   }

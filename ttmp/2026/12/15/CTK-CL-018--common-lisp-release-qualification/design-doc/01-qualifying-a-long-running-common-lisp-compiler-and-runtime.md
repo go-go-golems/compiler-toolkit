@@ -129,6 +129,27 @@ The simplest outcome check is the truth value returned by `RT:DO-TESTS`. That an
 
 For an ordinary value the CL-011 `observe` function already distinguishes signs of floating zero and encodes exact integers, ratios, complex numbers, characters, strings, arrays and lists. Use it where representable. The CL-015 `compare` function deliberately expects a particular ordered set. Factor shared packet evaluation out if another caller needs it. Do not add a generic testing framework to the compiler toolkit. The workload-specific logic here is RT's test context and a relation over Lisp values.
 
+### A reproducible registration check
+
+In the first run `FILE-WRITE-DATE` returned `NIL` for an input file. The compiler in `compile-and-load.lsp` used `>` on that value. The archived file had been installed directly in the WASI tree, bypassing the Lisp provider's timestamp bookkeeping. The fix is in [01-archive.mjs](../scripts/01-archive.mjs). Write all 906 input files through the same provider that will receive generated files. Fabricating a recent date in the Lisp function would affect ordinary callers and could reverse the loader's decision about recompilation.
+
+A second failure came from `objects/defgeneric.lsp`. The loader asks which representations are open to subclassing. The runtime had advertised `STANDARD-CLASS` for its callable generic functions, then rejected a class that used one as its direct superclass. Read [the rules for class relationships](https://www.lispworks.com/documentation/HyperSpec/Body/04_caa.htm) and [integration with existing types](https://www.lispworks.com/documentation/HyperSpec/Body/04_cg.htm) before changing this policy. A generic function here is a machine closure, a method is a record and neither has a user-definable slot layout. They now answer `BUILT-IN-CLASS`. Specialization still works. A stream has a different requirement. Direct subclasses need a standard instance layout and the initialization methods inherited from `STANDARD-OBJECT`. `STREAM` therefore supplies an empty standard layout. The rejected alternative was an exception in the loader. It would have left the public reflection and construction protocols inconsistent. See [object type tests](../../../../../../apps/common-lisp/test/object-types.test.ts) and [class tests](../../../../../../apps/common-lisp/test/classes.test.ts).
+
+The first successful load registered 21,822 names. Compare the ordered symbol names, including all letters and punctuation, before attributing the difference of seven to any one defect.
+
+| Observation | Count | Resolution |
+|---|---:|---|
+| Same printed symbol name in both first loads | 21,739 | Compare exact symbol names. |
+| Reader cases generated from the same character | 82 | Recompute the name templates with each implementation's `CHAR-NAME` and the original input character. Require uniqueness and the same position. |
+| `DECLARATION.4` through `DECLARATION.11` | 8 | The upstream generator uses a warning handler to decide whether to register the forms. Fix declaration processing and load again. |
+| `DISASSEMBLE.ERROR.3` | 1 | Retain as a CTK-only entry. The source explicitly excludes SBCL. |
+
+[3.3.3 Declaration identifiers](https://www.lispworks.com/documentation/HyperSpec/Body/03_cc.htm) permits a warning for unrecognized identifiers. The compiler now uses `WARN` with a condition inheriting from `SIMPLE-WARNING` and `STYLE-WARNING`. This lets Lisp inspect the name, muffle the warning or leave through an active handler. It avoids recording a compilation failure for style alone. [Declaration specifiers](https://www.lispworks.com/documentation/HyperSpec/Body/03_ca.htm) explains the interaction with type names. For a live custom name the compiler checks the proclamation bit and the same type-name query used to reject conflicting proclamations. Running a type expander just to discover its existence could execute arbitrary Lisp or require arguments. Detached syntax inspection has no live condition context.
+
+[02-names.lisp](../scripts/02-names.lisp) checks that each SBCL name round-trips to its input. [02-registry.mjs](../scripts/02-registry.mjs) computes the local spelling from the same character code. The join retains the real Lisp symbol for `RT:DO-TEST`. Re-reading an uppercased string here could conflate letter case or misread reader syntax.
+
+After this work the [first verified execution](../sources/02-first.txt) registered **21,830** names. The common projection has **21,829** names in the exact reference order. The SHA-256 of that ordered projection, joined by newlines without a final newline, is `1e110b2456d8ba908584697170d5a2c5143355fd4a23fe0977963d09360200d3`. The unmodified registration names have a separate digest in the same log. The first case, `SYMBOL-&ALLOW-OTHER-KEYS`, returned its own name from `RT:DO-TEST`.
+
 ## Read the current evidence correctly
 
 The [upstream ANSI tests](https://github.com/sbcl/ansi-test) are a source of executable examples. Registration identifies named tests and their expected values. The local harness supplies any helper definitions needed to execute an expression. A differential run executes a chosen input under another implementation, such as SBCL, and compares the observations. A semantic obligation can require many such cases, and a single case can exercise many obligations.

@@ -43,6 +43,13 @@ definitions. Keep the reader open while using occurrences or compiler artifacts 
 to heap literals. A session holds its result until the next evaluation, compilation or load. Use
 `session.world.retain(word)` for values needed longer. Run trusted code only.
 
+[Declaration processing](src/world/environment.ts) uses the live type and declaration
+namespaces. Use `(declaim (declaration audit))` before `(declare (audit))` to mark
+a custom declaration. The compiler signals a mufflable `STYLE-WARNING` for an
+unrecognized extension name. A separate, detached resolver has no dynamic
+condition handlers. See [compiler interface tests](test/compiler-interface.test.ts)
+for the return values reported by `COMPILE`.
+
 `session.world.describe()` counts packages, symbol records and symbols without a home
 package. This last count includes imported symbols whose original home no longer
 contains them. Use `session.describe()` for code and arena counters.

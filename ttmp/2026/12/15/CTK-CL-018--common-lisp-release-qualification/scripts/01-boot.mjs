@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Session, native, printer, restore } from '@go-go-golems/ctk-common-lisp';
 import { nativeWindow } from '@go-go-golems/ctk-run/window';
-import { filesystem } from './01-archive.mjs';
+import { withRegistry } from './02-registry.mjs';
 
 const active = new Session();
 try {
@@ -22,22 +22,13 @@ try {
   console.log('GUIDE',process.version,process.arch,42,data.length);
 } finally { active.close(); }
 
-const files = filesystem(process.argv[2]);
-const s = new Session().files(files).readEval();
-try {
-  let last;
-  s.observe(e=>{ last=e.operator; });
-  s.onCompile(e=>console.log('COMPILE',e.input,e.output));
-  s.debug(stop=>{
-    console.log('STOP',stop.describe().type,last,JSON.stringify(stop.frames().describe().slice(0,6).map(({name,file,start,end})=>[name,file,start,end])));
-  });
-  s.evaluate('(setf *default-pathname-defaults* #p"/")');
-  s.evaluate('(load "gclload1.lsp")');
-  console.log('BOOT',s.describe().programs,s.describe().heap.usedWords);
-  s.evaluate('(in-package :cl-test)');
-  const [count] = s.evaluate('(length (cdr rt::*entries*))');
-  console.log('BEFORE',s.world.heap.integerValue(count).toString());
-  s.evaluate('(load "gclload2.lsp")');
-  const [size] = s.evaluate('(length (cdr rt::*entries*))');
-  console.log('REGISTERED',s.world.heap.integerValue(size).toString());
-} finally { s.close(); files.close(); }
+withRegistry(process.argv.slice(2),({s,entries})=>{
+  const rt=s.world.package('REGRESSION-TEST');
+  const [pending]=s.evaluate('(length (rt:pending-tests))');
+  console.log('PENDING',printer(s.world).print(pending));
+  s.evaluate('(setf *default-pathname-defaults* (truename #P"sandbox/"))');
+  const first=entries.values().next().value;
+  assert.equal(s.call(rt.find('DO-TEST'),first)[0],first);
+  console.log('FIRST',s.world.symbol(first).name);
+  s.world.heap.verify();
+});

@@ -244,7 +244,7 @@ export class KernelSession extends Documented {
         switch (op) {
           case 'PROGN': return group(args, env, mode);
           case 'LOCALLY': case 'MACROLET': case 'SYMBOL-MACROLET': {
-            const info = declarations(syntax, op === 'LOCALLY' ? args : args.slice(1));
+            const info = declarations(expansion, op === 'LOCALLY' ? args : args.slice(1));
             const outer = op === 'LOCALLY' ? env : expansion.scope(op, args[0], env, info.specials);
             return group(info.forms, outer.body(info), mode);
           }

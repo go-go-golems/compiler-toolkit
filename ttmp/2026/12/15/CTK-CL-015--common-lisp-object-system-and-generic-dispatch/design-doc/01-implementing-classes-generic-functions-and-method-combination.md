@@ -9,14 +9,20 @@ DocType: design-doc
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: repo://apps/common-lisp/src/world/class-layouts.ts
+      Note: Slot indexing and layout ownership
     - Path: repo://apps/common-lisp/src/world/condition-classes.ts
       Note: Condition slot storage and accessor definitions
     - Path: repo://apps/common-lisp/src/world/expand.ts
       Note: Definition macros and lexical context
+    - Path: repo://apps/common-lisp/src/world/generic-cache.ts
+      Note: Guarded reusable selections
     - Path: repo://apps/common-lisp/src/world/heap.ts
       Note: Tracing class, slot and method identities
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Callable closures and packet control
+    - Path: repo://apps/common-lisp/src/world/method-call.ts
+      Note: Lifetime of a method invocation
     - Path: repo://apps/common-lisp/src/world/output.ts
       Note: PRINT-OBJECT and stream destination
     - Path: repo://apps/common-lisp/src/world/primitives.ts
@@ -31,6 +37,8 @@ RelatedFiles:
       Note: Literal capture and instantiation
     - Path: repo://apps/common-lisp/src/world/world.ts
       Note: Function namespace and canonical writers
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/analysis/01-ctk-and-sbcl-compiler-and-program-benchmark-report.md
+      Note: Paired benchmark evidence
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/01-class.lisp
       Note: Baseline program for class detachment and redefinition
     - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/01-before.txt
@@ -559,3 +567,74 @@ possible emission     B.create   A.create   B.initialize   A.initialize   consum
 A mandatory edge points from a program to the creator of every referenced result, even when reached through data. Each initializer also requires its own creator. Add a preferred edge for the corresponding initializer whenever another object is used. Compute strongly connected components over both edge kinds, then order each cyclic group using only mandatory edges. A mandatory cycle means that some creation form requires its own result. The compiler reports `circular creation forms` while ordering the programs. All emitted units go through the existing graph linker and visitor. No Lisp object address, temporary environment handle or method body is captured by the file.
 
 The acceptance cases include an initialized child inspected by a parent creator, mutual references through a vector, class lookup in a second world, a load-time site nested in a generated form, reloading after collection, and a creation cycle. Persisting the resulting verified unit and restoring it in a second process remains in CL-017.
+
+## What landed and how to verify it
+
+The application checkpoint uses `791f3fd`. The separate compiler and program study is in `801f441`. Use the public `Session` in `apps/common-lisp/src/index.ts` for the examples. The following code exercises dispatch, then resolves contextual help without invoking a Lisp method.
+
+```ts
+const s = new Session()
+try {
+  s.evaluate("(defmethod marker ((x integer)) (1+ x))")
+  const dispatch = s.dispatch()
+  dispatch.clear()
+  s.evaluate("(list (marker 1) (marker 2))")
+  const initial = dispatch.describe()
+  const detail = dispatch.help()
+  dispatch.policy('last').doc(({ params }) => ({ summary: params.mode }))
+  const next = dispatch.help()
+} finally {
+  s.close()
+}
+```
+
+The policy switch takes effect at the next call in that session. Only `help` runs the documentation callback. Both `clear` and `policy` empty the selection entries and reset counters. A public `DispatchControl` omits the internal selectors and retirement callbacks even after a fluent call. The type examples in `test/generic-cache.test.ts` check this distinction.
+
+### The actual representation
+
+The standard instance holds four fields. Its separate vector permits resizing and permits the previous-state view passed to the change-class method. The layout is a traced cell with a link to its successor. A class descriptor keeps its latest layout alive. An old instance can retain several intermediate revisions. Access traverses them in order so removing and subsequently reintroducing a slot does not recover a discarded value. The measured edit workload retained 9,728 extra arena words before a final slot query and none after the query and collection. RET4 will examine this effect.
+
+```text
+name association ----> class identity ----> descriptor
+                              ^                    |
+standard record   [marker, class, layout, locals]   |
+                                    |       |      v
+                                    |       |   current owner
+                                    |       |      ^
+                                    v       |      |
+                                 old owner  |      |
+                                    |       v      |
+                                    |    values    |
+                                    +----> ... ----+
+```
+
+Read `class-forms.ts` for declarations, `class-layouts.ts` for the effective slot map and migration, `classes.ts` for the protocol and `object-protocol.ts` for condition and structure access. A standard record and its vector cost six words plus the local slots, including both headers. The condition record still stores its type followed by alternating name and value fields. Shared fields and the special representation of unbound slots require semantic tests in either representation.
+
+### Applying and caching a method
+
+`generic-dispatch.ts` computes ordered applicability. `generic-cache.ts` memoizes that answer on a generic function while the method revision, class version and combination cell version agree. The key includes a class for each required parameter and a matching specializer in each relevant EQL position. A nonmatching argument never becomes part of the retained key. `method-call.ts` gives each activation a traced next-method context. `method-effective.ts` and `method-combinations.ts` let user combinations generate executable forms. Both system and ordinary methods use the same applicability and keyword rules.
+
+- The two-entry policy is the default. With alternating classes the one-entry case missed 13,312 times and two entries missed twice. On the repeated + combination the median paired speedup over direct search was 17.888. With a larger method body the factor was 1.020.
+- On 4,864 class edits both calls per iteration missed. The second was a system protocol call. Treating the total as one call per source operation gave a false failure in the first workload assertion.
+- The [performance report](../analysis/01-ctk-and-sbcl-compiler-and-program-benchmark-report.md) gives the exact engine, machine, startup, compile, load, throughput, GC, size and memory boundaries. The repeated startup study in [cl15-startup.csv](../sources/cl15-startup.csv) shows 3,117 retained words for a library session compared with 1,964 at CL-014D.
+
+### Evidence and outstanding work
+
+The [checkpoint](../sources/cl15-r7401.txt) completed 286 items. Common Lisp ran 632 tests in each mode on each architecture. The [additional campaign](../sources/cl15-r7407.txt) completed 79 items. Reproduce the named campaign with `bash ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/05-replay.sh` from the repository root and run `python3 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/42-evidence.py` to rebuild the [registration ledger](../sources/42-coverage.tsv) from archived observations.
+
+| Cohort | Executed registrations | Comparable outcomes | New identities |
+|---|---:|---:|---:|
+| Objects | 805 | 805 | 805 |
+| Structures | 1,394 | 1,394 | 95 |
+| Class clients | 84 | 84 | 84 |
+| Documentation | 58 | 57 | 57 |
+
+The union now covers 15,040 of 21,829 distinct names. The remaining 6,789 include DOCUMENTATION.FUNCTION.T.9 which encounters APROPOS first in a list with 26 missing bindings. Its outcome is unresolved. The supplemental 28 long-combination examples exercise a file outside this denominator. The transition matrix satisfies all 42 specified expectations. The retained unbound shared slot disagrees with the local SBCL 2.2.9.debian observation. Review [CLHS 4.3.6](https://www.lispworks.com/documentation/HyperSpec/Body/04_cf.htm), [the observations](../scripts/11-records.tsv) and [the class diary](../log/04-standard-class-layout-and-instance-maintenance-diary.md) before changing that expectation.
+
+### Later
+
+- RET4 evaluates common slot metadata and revision costs against the evidence above.
+- CL-016 must preserve method contexts, multiple values and active transfers when compiled code calls generic functions.
+- CL-017 owns the durable file format and system function availability.
+- CL-018 must account for the remaining named programs, including the incomplete documentation case.
+- User metaclasses and a full Metaobject Protocol need a separately specified extension surface.

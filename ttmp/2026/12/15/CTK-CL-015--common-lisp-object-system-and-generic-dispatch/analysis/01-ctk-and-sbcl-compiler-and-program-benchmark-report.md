@@ -8,12 +8,18 @@ Topics:
 DocType: analysis
 Intent: long-term
 Owners: []
-RelatedFiles: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/47-compare.py
+      Note: Compiler process and consumer harness
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/48-compare.py
+      Note: Paired aggregation
+    - Path: repo://ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources/cl15-ctk-sbcl-two.jsonl
+      Note: Observed rounds
 ExternalSources: []
-Summary: "Compiler and program costs in four paired rounds on uu, with artifact and allocator scope."
+Summary: Compiler and program costs in four paired rounds on uu, with artifact and allocator scope.
 LastUpdated: 2026-12-15T17:41:35.067562608-05:00
-WhatFor: "Establish a reproducible baseline before optimizing the execution pipeline."
-WhenToUse: "Read before judging compiler, VM, dispatch and native backend changes."
+WhatFor: Establish a reproducible baseline before optimizing the execution pipeline.
+WhenToUse: Read before judging compiler, VM, dispatch and native backend changes.
 ---
 
 # Compiling and running the same thirteen programs in CTK and SBCL

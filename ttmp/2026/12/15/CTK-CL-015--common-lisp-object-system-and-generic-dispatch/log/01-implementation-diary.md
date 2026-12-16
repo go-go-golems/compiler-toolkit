@@ -560,3 +560,63 @@ npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-an
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/gate/96-paired-timing.ts && PATH="/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/sources tools/bench/uu.sh cl15-ctk-sbcl-two; npm run -s gate -- unlink 96-paired-timing.local.ts
 python3 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/48-compare.py cl15-ctk-sbcl-two
 ```
+
+## Step 10 — Recover both verdicts and publish the integrated study
+
+Compiler and program evidence is committed as `801f441`. The [project report](https://github.com/go-go-golems/go-go-parc/blob/12f8e20/Projects/2026/12/15/PROJECT%20REPORT%20-%20CTK-CL-015%20-%20Class%20Identity%20and%20Effective%20Methods%20in%20a%20Live%20Common%20Lisp%20Compiler.md) is on go-go-parc main at `12f8e20621aea640393c85c5e368fd32e254364f`.
+
+### Prompt Context
+
+Continuing the request in Step 1.
+
+### What I did
+
+- Joined each registration to the pinned inventory. Recorded 805 object, 95 additional structure, 84 class client and 57 documentation cases.
+- Submitted a checkpoint without local links and an independent replay of 63 named suites. Retrieved both verdicts from the scheduler after reconnection.
+- Uploaded the integrated guide and paired study, checked the ticket, wrote and pushed the article. I verified remote main against the local commit.
+
+### Why
+
+Two earlier campaigns overlap by 1,299 registered structure cases. A sum of successful assertions would overstate coverage. Independent measurements also keep host startup out of the program execution result.
+
+### What worked
+
+Checkpoint r7401 completed 286/286 on ac6f4ad23be09a99 in 4:30. The x86-64 and AArch64 processes each reported 632 checks in each mode. Replay r7407 completed 79/79 on fbfeb6d0b75f6365 in 4:40. The [ledger](../sources/42-coverage.tsv) totals 15,040 distinct cases. Docmgr reported all checks passed. Remarquee reported OK for CTK-CL-015 Object protocol implementation and benchmark results.pdf. The dashboard returned HTTP 200 and data for two hosts.
+
+### What didn't work
+
+Both first clients ended with `gate: the connection closed`. The submission logs retain the request ids. The initial combined Tailscale and dashboard inspection timed out in automatic approval review before execution. I retrieved the requests separately, followed by an independent local HTTP check. The previous dashboard reconnect was a transport failure on port 22, also resolved.
+
+### What I learned
+
+Registered coverage and architecture-level replay answer different questions. The referenced CLHS slot correction disagrees with one local SBCL observation. A VM error for DOCUMENTATION.FUNCTION.T.9 still prevents pairing that program.
+
+### What was tricky to build
+
+Keep a single history of distinct registrations. The separate long-method-combination program file has 28 cases outside the pinned inventory. These stay outside the reported denominator.
+
+### What warrants a second pair of eyes
+
+The class-version guard can invalidate a generic even when none of its relevant classes changed. An untouched instance can hold intermediate layouts until its next access.
+
+### What should be done in the future
+
+Read the revised RET4 design before implementation. Compare common slot metadata and the cost of a layout transition before changing the representations.
+
+### Code review instructions
+
+Start at the ticket index and the benchmark report. Inspect the final request logs and run `scripts/42-evidence.py` from the repository root. Compare output to the per-chapter ledger. Check the class and printer exceptions in the respective implementation diaries.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate checkpoint --base 9eb47fc --no-supersede
+bash ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/05-replay.sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r7401
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r7407
+python3 ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/scripts/42-evidence.py
+remarquee upload bundle ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/design-doc/01-implementing-classes-generic-functions-and-method-combination.md ttmp/2026/12/15/CTK-CL-015--common-lisp-object-system-and-generic-dispatch/analysis/01-ctk-and-sbcl-compiler-and-program-benchmark-report.md --name "CTK-CL-015 Object protocol implementation and benchmark results" --remote-dir "/ai/2026/12/15/Compiler-Toolkit/Common-Lisp" --latex-header-file ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/03-wrapping.tex --toc-depth 2 --non-interactive
+docmgr doctor --ticket CTK-CL-015 --stale-after 30
+git -C ../go-go-parc push origin main
+git -C ../go-go-parc ls-remote origin refs/heads/main
+```

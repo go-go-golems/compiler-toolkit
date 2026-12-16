@@ -5,7 +5,7 @@
 - [x] Deliver design guides for CL-007 through CL-011 and both reviews <!-- t:9wnv -->
 - [x] Run the live counter and forced collection across compile and redefinition <!-- t:6etj -->
 - [x] Qualify the first retrospective and assign follow-up work <!-- t:1nvd -->
-- [ ] Complete CL-012 through CL-015 with file compilation and library evidence <!-- t:hhsn -->
+- [x] Complete CL-012 through CL-015 with file compilation and library evidence <!-- t:hhsn -->
 - [ ] Qualify CL-016 and review full native calls, exits and stack roots after the scalar pilot <!-- t:va35 -->
 - [ ] Deliver CL-017 ecosystem integration and CL-018 qualification with reports <!-- t:rm72 -->
 - [x] Repeat cross-host qualification from CL-012 after uu.local becomes reachable and record both native architectures <!-- t:ofqu -->

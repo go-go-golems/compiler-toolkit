@@ -67,6 +67,73 @@ function totalSize(dimensions: readonly number[]) {
   return Number(size);
 }
 
+// Inspect one consistent descriptor grammar in module slots and image words.
+// A missing value denotes any Lisp object incompatible with the current field.
+type Storage = { element: Element; totalSize: number };
+type ArrayField<T> = 'nil' | number | Storage | { fields: T[] } | undefined;
+
+export function verifyArrayLayouts<T>(roots: Iterable<T>, inspect: (x: T) => ArrayField<T>) {
+  const checked = new Map<T, Storage>();
+  function dimension(x: T) {
+    const n = inspect(x);
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n >= arrayDimensionLimit)
+      throw Error('invalid array descriptor number');
+    return n;
+  }
+  for (const root of roots) {
+    const active = new Set<T>();
+    const stack: { id: T; shape: Storage; offset: number; displaced: boolean }[] = [];
+    let id = root, target: Storage | undefined;
+    for (;;) {
+      if (active.has(id)) throw Error('circular array displacement');
+      if ((target = checked.get(id))) break;
+      const value = inspect(id);
+      if (value === 'nil' && stack.length) break;
+      if (!value || typeof value !== 'object') throw Error('invalid array storage');
+      if ('element' in value) { target = value; break; }
+      const f = value.fields;
+      if (f.length < DIMS || f.length >= DIMS + arrayRankLimit) throw Error('invalid array rank');
+      const flags = dimension(f[FLAGS]), offset = dimension(f[OFFSET]);
+      const element = elements[dimension(f[ELEMENT])];
+      const displaced = !!(flags & DISPLACED);
+      if (!element || flags > (ADJUSTABLE | DISPLACED) || (!displaced && offset))
+        throw Error('invalid array descriptor');
+      const size = totalSize(f.slice(DIMS).map(dimension));
+      if (inspect(f[FILL]) !== 'nil' && (f.length !== DIMS + 1 || dimension(f[FILL]) > size))
+        throw Error('invalid array fill pointer');
+      active.add(id);
+      stack.push({ id, shape: { element, totalSize: size }, offset, displaced });
+      id = f[TARGET];
+    }
+    let descriptor = checked.has(id);
+    while (stack.length) {
+      const { id, shape, offset, displaced } = stack.pop()!;
+      if (!target ? displaced || shape.element !== 'NIL' :
+          shape.element !== target.element || (displaced
+            ? offset + shape.totalSize > target.totalSize
+            : descriptor || shape.totalSize !== target.totalSize))
+        throw Error('incompatible array storage');
+      checked.set(id, shape);
+      target = shape;
+      descriptor = true;
+    }
+  }
+}
+
+/** Validate the array handles of a restored arena before resuming Lisp. */
+export function verifyArrays(heap: Heap, arrays: Iterable<Word>) {
+  verifyArrayLayouts(arrays, x => {
+    if (x === NIL) return 'nil';
+    switch (heap.kind(x)) {
+      case 'fixnum': return number(x);
+      case 'array': return { fields: Array.from({ length: heap.length(x) }, (_, i) => heap.get(x, i)) };
+      case 'string': return { element: 'CHARACTER', totalSize: heap.length(x) };
+      case 'bit-vector': return { element: 'BIT', totalSize: heap.length(x) };
+      case 'vector': return { element: 'T', totalSize: heap.length(x) };
+    }
+  });
+}
+
 /** Inspection requests detached dimensions. A single access only needs the
  * product, so it can skip allocating the shape and stop at the first zero. */
 function descriptorSize(h: Heap, x: Word, dimensions?: number[]) {

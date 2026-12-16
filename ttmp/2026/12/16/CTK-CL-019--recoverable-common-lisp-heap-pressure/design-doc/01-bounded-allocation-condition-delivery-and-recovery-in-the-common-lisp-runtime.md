@@ -59,6 +59,8 @@ RelatedFiles:
       Note: Use the real Lisp kernels and the direct CONS primitive
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/10-costs.py
       Note: Validate fingerprints and counters then compute per-round ratios
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/11-owners.mjs
+      Note: Count peak registrations across successful and exceptional submissions
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/exercise.mjs
       Note: Shared marks for prepared and physically constrained recovery
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/22-demand-arm64.txt
@@ -115,6 +117,12 @@ RelatedFiles:
       Note: Independent profile and charge summary of the second implementation
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/58-reused-local.txt
       Note: Paired medians with wide dispersion in the unchanged controls for r9879
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/60-repeat-local.txt
+      Note: Independent check of the remaining 12.54 percent direct penalty
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/61-refined-local.txt
+      Note: One inert owner reproduces the extra bounded root count without allocating Lisp data
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl
+      Note: Quiet-host replay with identical userspace digests
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl
       Note: Direct host call repeats with the prepared reservation
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt
@@ -869,8 +877,78 @@ The [host record](../sources/cl19-direct-3960f94.state.txt) shows a run time of 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Per drive, `r9698` | 1.8650 | 1.8611 | 1.8956 | 2.1322 | +12.36% | +1.50% | +13.97% | −0.68% |
 | Per session, `r9879` | 2.1750 | 2.0872 | 2.2676 | 2.4343 | +8.55% | +4.20% | +16.98% | −4.04% |
+| Per session, `r9881` | 1.8725 | 1.8652 | 1.8889 | 2.1105 | +11.68% | +0.93% | +12.54% | −0.03% |
 
 The time columns give the median of the four late per-call medians. Compute each percentage separately within each block first and then summarize those four percentages by their median. For `r9879` the finite revision changes D/B were +18.18%, +6.51%, +15.78% and +30.61%. The current budget changes D/C were +10.20%, +3.33%, +15.92% and +6.90%. Changes in both other comparisons crossed zero. CPU and wall D/C and D/B agreed to the displayed precision. Such agreement does not eliminate shared cache or memory interference.
+
+[The independent replay r9881](../sources/59-direct.txt) used the same CPU and the same four qualified fingerprints. Its [state file](../sources/cl19-direct-3960f94-replay.state.txt) recorded 0.1–0.2% sibling activity and a duration of 247 seconds, with frequencies 3,796 and 3,789 MHz. The archive reader checked all [128 records](../sources/cl19-direct-3960f94-replay.jsonl) against the original [worker qualification](../sources/54-host-raw.txt) and the same `01ccbcf` application inventory. [All seven readers](../sources/60-verify.txt) passed. The Gate label recorded `8ddf511+` at submission. The independently checked instrumentation revision was still `3960f94`.
+
+The replay's [paired summary](../sources/60-repeat-local.txt) shows much less variation in the baseline control. B/A was −0.03%, ranging from −3.57% to +0.48%. D/C was +11.68% (+7.90% to +14.18%) and D/B was +12.54% (+10.36% to +14.87%). Every measured batch again performed the same work and completed 245 collections. The small numerical movement from +13.97% to +12.54% does not establish a speedup. The intervals here are observed ranges of four blocks. They are not confidence intervals.
+
+Preparing the reservation once removes redundant setup and the machine's independent active field. The simpler ownership is useful in itself. The measured direct penalty persists. Its cause requires another experiment.
+
+## Separating a root source from reservation entry
+
+### What is being varied
+
+A bounded session using `01ccbcf` calls `World.retain` once on its prepared condition. This method registers a function that returns the condition as a temporary collector root. The owner lasts for the session. It never contributes to `Heap.imageLiveness` on its own. A default session lacks this extra root source. All submissions can still register and remove the short-lived sources on which argument construction and active frames depend.
+
+`Heap.roots` adds one reader to the `sources` set and returns a disposer that removes that exact reader. `Machine.call` uses it to protect its function and arguments. `Machine.drive` uses it to protect the frames and dynamic bindings of the outer drive. Host invocation may add a further owner for the active primitive. Each call therefore mutates the same set that contains the long-lived condition owner. Even if two measurements perform the same number of collections, the cost of repeated updates to this set could depend on how many registrations survive each call. The experiment must measure that dependence before assigning a cause to the observed cost.
+
+The scope is a single initialized `Session`, the public `Session.call` path for `CONS`, and an already live `NIL` symbol. Keep both application source graphs, the exact driver schedule and the checked return value. All four configurations have the ordinary unlimited budget. The second member of each pair retains one extra reference to `NIL` from just after session creation through the timed calls. `NIL` is already permanently reachable. The added reference changes the number of root registrations without creating a Lisp object, installing an allowance or calling `reservation.enter()`. The owner is disposed even if the measurement throws. The new experiment has distinct labels, qualification records and an explicit worker fingerprint.
+
+| Group | Application | Extra temporary source |
+|---|---|---|
+| A | `8df03f6` | None |
+| B | `8df03f6` | `world.retain(world.nil)` |
+| C | `01ccbcf` | None |
+| D | `01ccbcf` | `world.retain(world.nil)` |
+
+Run an unclocked observation first. Wrap the public `Heap.roots` method in a test-only subclass that counts registrations and disposals while delegating to the original implementation. Measure the number live at idle, the per-call additions, peak simultaneous registrations, balance on return and balance after close. Check the same lifecycle under an exceptional primitive call. Compare the unchanged default session against the additional inert source and a genuinely bounded session. A different active source count during a timed loop would need to be explained separately. The timed driver uses the original uninstrumented heap.
+
+This is a second experiment. The B/A and D/C ratios now estimate the effect of the additional source in each application version. They no longer compare two budgets. Start from the same 256 inputs, 4,096 repetitions and four orders used for the preceding direct-call measurements. Check all worker digests and records with Gate. Trace the Lisp allocations, collections, initial live counts, checksum and clock state. Every group must show the ordinary unbounded session behavior. A consistent effect without any additional Lisp objects from the inert source would isolate a sensitivity to the extra root registration. It would say nothing specific about an engine's private table layout, hash policy, or garbage collector.
+
+### Which change this would justify
+
+Keeping the independent `World.retain` is the simplest alternative if the additional source has no measurable effect. If it explains the remaining cost, an existing session owner covers the required lifetime. `KernelSession` registers its result reader before completing initialization and detaches it at close. A result is replaced frequently. The reader itself spans the whole session and has the same runtime-only reachability needed for the prepared condition.
+
+One option would be copying a reference into every returned packet. That would expose an implementation detail in returned values and allocate on every call. Another would be tracking a second set or stack of reserved roots in the heap. The existing temporary owner can enumerate both values, and it runs only when the collector scans roots. There is no need for a second collection mechanism. Keep each call's actual arguments and active frames independently rooted for their present dynamic lifetimes.
+
+```text
+prepareStorage after library initialization or restore:
+    if bounded:
+        condition = allocate a slotless instance in the final world
+        machine.storage = { condition, refusal, reservation }
+
+session's existing temporary reader:
+    if storage exists:
+        enumerate storage.condition
+    enumerate each value of the current result packet
+
+delivery:
+    if problem is this session's refusal:
+        use machine.storage.condition
+
+close at idle:
+    detach the session reader
+    drop the storage record and onFault callback
+```
+
+The allocation and the assignment of the storage record must have no intervening Lisp allocation. A session cannot be closed during an active submission. Suspended callbacks, the evaluator's nested result replacement and ordinary result clearing all leave the session reader active. Saving uses persistent world roots and therefore includes a prepared condition only if program state retains it. The destination initializes a new slotless record after it has installed the image. Test both identity and liveness of the saved record, the continued survival of the new one after application references are removed and its eventual collection after close.
+
+Before attempting that production change, check the additional-source probe, review the observed effect and publish the updated design. Repeat all focused, hardware and checkpoint checks on an accepted revision. Restore the original budget comparison for the final direct measurement and requalify its independently hashed workers. Preserve all preceding observations.
+
+### Unclocked source counts
+
+The first [local observation](../sources/61-owners-local.txt) confirmed that the public `Heap.roots` method sees both the long-lived registration and the short-lived ones. The [refined probe](../scripts/11-owners.mjs) compares live words before and after the inert addition in the same session. The default random-state seed can occupy different numbers of words in two new worlds. Requiring identical absolute live counts across separate startup runs would therefore be inappropriate. Both runs passed with checks off and on using [the ticket suite](../gate/77-owners.ts).
+
+| Configuration at `01ccbcf` | Idle sources | During `CONS` | During invalid `CAR` | After close |
+|---|---:|---:|---:|---:|
+| Unlimited | 6 | 8 | 11 | 3 |
+| Unlimited with one inert owner | 7 | 9 | 12 | 3 |
+| Bounded | 7 | 9 | 12 | 3 |
+
+These are [observations](../sources/61-refined-local.txt) on the default startup image. The failed `CAR` call means `(car 1)` with no handler. Its temporary registrations all release, as do those of `CONS`. Each session returns to its previous count after both calls, and all worlds retain the same three readers after final shutdown. Adding the inert source costs zero Lisp words within the measured session. A bounded session additionally contains its own prepared condition.
 
 ## Reproduce the comparisons
 
@@ -883,7 +961,7 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
   npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
   trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
   npm run -s gate -- test --here --base 8df03f6 --no-supersede \
-    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused
+    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat
 )
 ```
 

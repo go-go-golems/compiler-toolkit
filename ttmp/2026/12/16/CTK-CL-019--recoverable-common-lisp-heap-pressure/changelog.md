@@ -59,3 +59,7 @@ Coordinator reviewed and uploaded b579eb9 before 01ccbcf. Reuse the prepared res
 ## 2026-12-16
 
 Production checkpoint r9842 passed 366 fresh items. The first timing replay r9879 had higher activity on the cache group and large baseline drift. Keep it and request an exact second replay.
+
+## 2026-12-16
+
+Quiet replay r9881 confirms +12.54 percent D/B medians. Isolate the additional source with one inert NIL root and unchanged application graphs.

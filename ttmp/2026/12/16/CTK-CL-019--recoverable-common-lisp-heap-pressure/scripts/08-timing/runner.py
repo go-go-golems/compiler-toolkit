@@ -8,8 +8,8 @@ from sources import staged, verified_inputs
 action, arg1, arg2, pin, backends = sys.argv[1:]
 fixture, driver = verified_inputs(pin)
 workload = sha256(fixture.read_bytes()).hexdigest()
-variants = {'A': ('before', 'unlimited'), 'B': ('before', 'bounded'),
-            'C': ('candidate', 'unlimited'), 'D': ('candidate', 'bounded')}
+variants = {'A': ('before', 'unlimited'), 'B': ('before', 'inert'),
+            'C': ('candidate', 'unlimited'), 'D': ('candidate', 'inert')}
 orders = ['ABDC', 'BCAD', 'CDBA', 'DACB']
 assert all(set(column) == set(variants) for column in zip(*orders))
 assert len({pair for row in orders for pair in zip(row, row[1:])}) == len(variants) * (len(variants) - 1)

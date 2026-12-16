@@ -11,8 +11,9 @@ inventory_file, proof_file, file = map(Path, sys.argv[1:])
 inventory = json.loads(inventory_file.read_text())
 proof = proof_file.read_text()
 direct = '"backend": "host"' in proof
-variants = {'A': ('before', 'unlimited'), 'B': ('before', 'bounded'),
-            'C': ('candidate', 'unlimited'), 'D': ('candidate', 'bounded')}
+paired = 'inert' if '"budget": "inert"' in proof else 'bounded'
+variants = {'A': ('before', 'unlimited'), 'B': ('before', paired),
+            'C': ('candidate', 'unlimited'), 'D': ('candidate', paired)}
 cases = [('host', 'CONS')] if direct else [
     ('vm', 'SUM-KERNEL'), ('vm', 'LIST-KERNEL'), ('vm', 'CONS'),
     ('native', 'SUM-KERNEL'), ('native', 'LIST-KERNEL')
@@ -31,7 +32,7 @@ def check(row):
     assert sha256('|'.join(inputs).encode()).hexdigest() == row['fingerprint']
     assert row['capacity'] == 16384
     assert row['maxWords'] == (32768 if budget == 'bounded' else 2**53 - 1)
-    assert row.get('protected') == (None if version == 'before' else 44 if variant == 'D' else 0)
+    assert row.get('protected') == (None if version == 'before' else 44 if budget == 'bounded' else 0)
     reps = row['repetitions']
     assert row['calls'] == reps * (size if name == 'CONS' else 1)
     assert row['checksum'] == reps * size * (size - 1) // 2

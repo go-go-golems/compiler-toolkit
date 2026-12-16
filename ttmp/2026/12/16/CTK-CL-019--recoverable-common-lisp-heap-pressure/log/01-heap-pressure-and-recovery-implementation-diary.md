@@ -985,3 +985,67 @@ ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
 docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-01ccbcf.json:Inventory of the session-owned implementation in the timed source pair' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-c07e5ea.json:Original per-drive inventory kept with all earlier timing records' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/53-verdict.txt:All 366 fresh checkpoint items with 809 CL tests per mode and worker' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.jsonl:Direct host call repeats with the prepared reservation' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94.state.txt:Cache group activity during r9879' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/58-reused-local.txt:Paired medians with wide dispersion in the unchanged controls for r9879'
 docmgr changelog update --ticket CTK-CL-019 --entry 'Production checkpoint r9842 passed 366 fresh items. The first timing replay r9879 had higher activity on the cache group and large baseline drift. Keep it and request an exact second replay.'
 ```
+
+## Step 16 — Replicate the residual cost and isolate the additional root source
+
+The first session timing and complete checkpoint are in `5e52c7a`. An identical replay on the same CPU reduced sibling activity to 0.1–0.2%. The cost remained positive in every block. I discussed a second ownership experiment with the coordinator and kept it separate from further changes to the product.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Repeated the original four qualified workers as r9881. Added a local registration probe using `Heap.roots`. Its first run checked a pair of independently created worlds. The second checks live words before and after retaining NIL in the same world. Planned the inert comparison using the existing application graphs. Only the preparation for B and D changes, from a finite bound to one additional reference to the already live NIL in an unlimited session.
+
+### Why
+
+The session stability change removed repeated reservation creation without eliminating the cost. An extra root registered before evaluating any timed Lisp code changes the set to which several temporary owners are added and removed on each host call. Isolate this one variable before considering any further design.
+
+### What worked
+
+The restarted host timing yielded 128 matching rows, D/C +11.68% and D/B +12.54% with mixed-sign baseline controls. Seven archive checks passed. Both checks modes confirmed six idle sources for an unlimited session, seven for an unlimited session retaining NIL and seven for the current implementation with a finite budget. Direct CONS temporarily adds two. The invalid CAR path temporarily adds five. Closing left the same three readers in every case.
+
+### What didn't work
+
+The performance hypothesis about constructing the reservation had insufficient explanatory power. No command or suite failed. A potential unstable test compared absolute live words in distinct sessions. The refined run included 3,247 and 3,250 words in two independent unlimited worlds, confirming why the revised within-world measurement matters.
+
+### What I learned
+
+A temporary collector root can remain live for a whole session without becoming an image root. The presence of one additional registration is observable independently of its Lisp referent. The incoming replay state SHA-256 was `4c898934c174351742ee4689a47b20ac5cd968945fc0d119b78a5f03652375c6` before stripping a single trailing space from the processor list.
+
+### What was tricky to build
+
+The coordinator also observed high sibling activity on a concurrent independent workload. I postponed subsequent timings until the coordinator confirms the other replay has completed. This does not affect qualification and unclocked checks.
+
+### What warrants a second pair of eyes
+
+The A/C groups use no added registration. B/D represent the inert reference in this experiment only. The two application graphs and all four initial heap sizes are unchanged.
+
+### What should be done in the future
+
+Requalify the four workers, run the isolated experiment when the timing resource is free, and review the decision with the coordinator before any product edits.
+
+### Code review instructions
+
+Compare `scripts/08-timing/{worker.mjs,runner.py}` against `3960f94`. The timed loop should be unchanged. Compare `sources/60-repeat-local.txt` with `sources/58-reused-local.txt`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-direct-3960f94-replay; npm run -s gate -- unlink 76-host.local.ts
+wc -lc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay*; cat ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.state.txt; grep '^PASS' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/59-direct.txt
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.state.txt
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
+  trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-records,cl/storage-replay,cl/storage-costs,cl/storage-late,cl/storage-direct,cl/storage-reused,cl/storage-repeat
+)
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-owners; npm run -s gate -- unlink 77-owners.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/77-owners.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-owners; npm run -s gate -- unlink 77-owners.local.ts
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-3960f94-replay.jsonl:Quiet-host replay with identical userspace digests' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/60-repeat-local.txt:Independent check of the remaining 12.54 percent direct penalty' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/11-owners.mjs:Count peak registrations across successful and exceptional submissions' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/61-refined-local.txt:One inert owner reproduces the extra bounded root count without allocating Lisp data'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Quiet replay r9881 confirms +12.54 percent D/B medians. Isolate the additional source with one inert NIL root and unchanged application graphs.'
+```

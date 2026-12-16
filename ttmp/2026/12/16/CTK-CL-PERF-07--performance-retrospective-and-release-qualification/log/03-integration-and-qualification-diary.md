@@ -87,3 +87,68 @@ tmux new-session -d -s 'ctk-perf07-12-integrated' -c '/home/manuel/code/wesen/go
 tmux new-session -d -s 'clperf07-system' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e; bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-system system > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-system.log 2>&1 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-system-launch.txt 2>&1'
 tmux new-session -d -s 'clperf07-helpers' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e; bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-helpers helpers > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-helpers.log 2>&1 && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-events events > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-events.log 2>&1 && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-groups groups > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-groups.log 2>&1 && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-calls calls > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-calls.log 2>&1 && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-products products > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.log 2>&1 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-helpers-launch.txt 2>&1'
 ```
+
+## Step 2: Recover interrupted clients and check the first complete integrated rotation
+
+Commit `76d41b2` records the launch. Five local clients lost their connections while the jobs were held by the server. I checked the original request identifiers before taking any further action.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Integrate the two development tracks, reassess shared abstractions and select supported deployment policies.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Reattached wait clients for `r10818`, `r10823`, `r10833` and `r10826` in the original detached worktrees. Retrieved the results of `r10828`, which had already finished. Submitted the remaining studies in one sequential tmux session beginning with `r10885`.
+- Integrated the last native-frame evidence (`615fdf9`, merge `afa5208`), and the isolated closure study (`5e21335`, merge `c855e90`). These are documentation, experiment and evidence changes. The frozen compiler remains `e544e74`.
+
+### Why
+
+The jobs already existed on the remote scheduler. A second submission could waste hours, and two writers sharing a timing label would invalidate the provenance of the result.
+
+### What worked
+
+`r10828` reported PASS. The stored input hash, expected 52-worker sequence, 928 records, checksums and per-operation counters passed `04-summary.py`. The 256-element named calculation took 6.98 microseconds with helper substitution and 5,401.71 without, versus 2.64 for SBCL. Each of the six paired orders favored the specialization.
+
+### What didn't work
+
+The Step 1 commands ending in `gate wait r10818`, `gate wait r10823`, `gate wait r10833` and the two `bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-{system,helpers} …` launches ended with `gate: the connection closed`. Original logs are preserved. A separate `cd ttmp/2026/12/16/CTK-CL-PERF-03--compiler-throughput-and-native-compilation-units && python3 scripts/07-combine.py` reported `FileNotFoundError: [Errno 2] No such file or directory: 'ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/03-workload.lisp'`. In `a0d5fbc` I made the sibling fixture path relative to the ticket. Running from the root and from the ticket now reproduces the stored TSV with `cmp`.
+
+### What I learned
+
+Ticket evidence, workload input and Gate receipts are separate data. A successful reconnect alone would not establish that a recovered file belongs to the recorded request.
+
+### What was tricky to build
+
+Interrupted timing clients miss the final transfer from uu to the local ticket. I copied the completed JSONL and state into temporary names after checking the terminal status, then renamed them and ran the original analyzer. Whitespace at the end of a CPU state line was stripped.
+
+### What warrants a second pair of eyes
+
+Check the recovered [receipt](../sources/clperf07-helpers.receipt.txt) against the [initial launch](../sources/clperf07-helpers.log), the label and revision inside [the table](../sources/clperf07-helpers.tsv), and the record count in the raw JSONL.
+
+### What should be done in the future
+
+Finish the other study families, then test the installed stack, grouped products and both scanners together. The closure transformation stays isolated because it removed an observable debugger binding in the two-host study.
+
+### Code review instructions
+
+Compare [the closure study](../reference/30-eliminating-unused-flet-allocations.md) with [its results](../sources/31-summary.tsv). No elapsed time is implied by those collection counts. Use `git diff e544e74..HEAD -- apps packages` to distinguish later evidence from production changes.
+
+### Technical details
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate status r10828
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/ssh manuel@uu.local 'cat ctk-uu/results/clperf07-helpers.jsonl'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/ssh manuel@uu.local 'cat ctk-uu/results/clperf07-helpers.state.txt'
+python3 -B ttmp/2026/12/16/CTK-CL-PERF-02--native-calls-and-guarded-specialization-across-lisp-functions/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-helpers.jsonl > ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-helpers.tsv
+tmux new-session -d -s 'clperf07-events' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( set -e; bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-events events > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-events.log 2>&1 && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-groups groups > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-groups.log 2>&1 && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-calls calls > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-calls.log 2>&1 && bash ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/12-time.sh e544e74 clperf07-products products > /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-products.log 2>&1 ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-events-launch.txt 2>&1'
+```

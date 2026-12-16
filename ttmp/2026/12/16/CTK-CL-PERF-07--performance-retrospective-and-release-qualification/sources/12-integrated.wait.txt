@@ -1,0 +1,5 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 90-events.ts
+[1:01] r10833: 50 of 2690 items have an outcome; 4 jobs running, 40 queued, 30 provisional item reports in running jobs; about 45 min more (measured times)
+[2:01] r10833: 74 of 2690 items have an outcome; 4 jobs running, 40 queued, 44 provisional item reports in running jobs; about 40 min more (measured times)
+[3:02] r10833: 74 of 2690 items have an outcome; 4 jobs running, 40 queued, 128 provisional item reports in running jobs; about 40 min more (measured times)
+gate: the connection closed

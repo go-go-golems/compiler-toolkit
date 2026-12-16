@@ -1,0 +1,424 @@
+clperf07-helpers e544e74 d7913057f5955fc19fe5f3cfcab08e20b8d3e4208e0c68427d8c5764333c48e3 928 rows, 52 workers, ['2.1.11.debian', '24.18.0']
+profile	combined	stage/allocate+emit	9	9	226.656
+profile	combined	pass/cleanup/simplify	17	17	132.946
+profile	combined	stage/window.assemble	9	9	114.723
+profile	combined	stage/window.loader	1	1	81.229
+profile	combined	stage/mid	9	9	74.749
+profile	combined	lowering/select-x64	9	9	62.989
+profile	combined	pass/function/final-simplify	17	6	50.069
+profile	combined	pass/verify-mid	68	0	39.612
+profile	combined	pass/verify-ssa	102	0	36.295
+profile	combined	pass/function/initial-gvn	17	9	33.369
+profile	combined	pass/0:legalize	34	0	15.754
+profile	combined	stage/flow	9	9	15.147
+profile	combined	pass/2:unroll	34	0	14.412
+profile	combined	pass/4:branches	34	8	13.182
+profile	combined	pass/dce	17	17	11.098
+profile	combined	stage/window.target	9	9	11.021
+profile	combined	stage/cl.verify-sites	9	9	9.605
+profile	combined	pass/1:hoist	34	0	9.382
+profile	combined	pass/fold-loads	17	0	8.623
+profile	combined	pass/function/licm	17	0	6.78
+profile	combined	stage/transfers	9	9	6.66
+profile	combined	pass/function/unswitch	17	0	6.227
+profile	combined	module/module/inline	9	9	5.977
+profile	combined	pass/3:retdup	17	0	3.441
+profile	combined	stage/sites	9	9	2.939
+profile	combined	pass/cleanup/tre	17	0	1.375
+profile	combined	stage/bytecode	9	9	1.36
+profile	combined	module/3:retdup	9	0	1.137
+profile	combined	pass/function/sr	17	0	1.134
+profile	combined	stage/window.open	9	9	1.07
+profile	combined	stage/kernel	9	9	0.994
+profile	combined	stage/cl.verify-bytecode	9	9	0.881
+profile	combined	stage/verified	9	9	0.226
+profile	combined	pass/function/idiom	17	0	0.078
+profile	combined	pass/function/promote	17	0	0.062
+profile	combined	stage/core	9	9	0.019
+profile	helper	stage/allocate+emit	9	9	234.679
+profile	helper	stage/window.assemble	9	9	121.289
+profile	helper	pass/cleanup/simplify	17	17	120.378
+profile	helper	lowering/select-x64	9	9	91.259
+profile	helper	pass/verify-mid	68	0	81.608
+profile	helper	stage/window.loader	1	1	80.933
+profile	helper	stage/mid	9	9	47.38
+profile	helper	pass/0:legalize	34	0	40.096
+profile	helper	pass/function/final-simplify	17	7	32.073
+profile	helper	pass/function/initial-gvn	17	9	26.882
+profile	helper	pass/verify-ssa	102	0	26.366
+profile	helper	pass/4:branches	34	8	26.173
+profile	helper	stage/cl.verify-sites	9	9	19.464
+profile	helper	pass/2:unroll	34	0	19.166
+profile	helper	stage/window.target	9	9	17.816
+profile	helper	stage/flow	9	9	15.253
+profile	helper	pass/1:hoist	34	0	8.928
+profile	helper	pass/fold-loads	17	0	8.804
+profile	helper	stage/transfers	9	9	7.753
+profile	helper	pass/function/unswitch	17	0	7.562
+profile	helper	pass/3:retdup	17	0	6.135
+profile	helper	pass/function/licm	17	0	5.788
+profile	helper	module/module/inline	9	9	5.484
+profile	helper	pass/dce	17	17	4.283
+profile	helper	stage/sites	9	9	2.82
+profile	helper	pass/cleanup/tre	17	0	1.963
+profile	helper	stage/bytecode	9	9	1.386
+profile	helper	pass/function/sr	17	0	1.33
+profile	helper	module/3:retdup	9	0	1.232
+profile	helper	stage/window.open	9	9	1.09
+profile	helper	stage/kernel	9	9	1.012
+profile	helper	stage/cl.verify-bytecode	9	9	0.949
+profile	helper	stage/verified	9	9	0.247
+profile	helper	pass/function/idiom	17	0	0.071
+profile	helper	pass/function/promote	17	0	0.06
+profile	helper	stage/core	9	9	0.016
+profile	helper-baseline	stage/allocate+emit	9	9	433.533
+profile	helper-baseline	stage/window.assemble	9	9	168.308
+profile	helper-baseline	lowering/select-x64	9	9	92.495
+profile	helper-baseline	stage/window.loader	1	1	81.371
+profile	helper-baseline	stage/mid	9	9	70.738
+profile	helper-baseline	pass/verify-mid	68	0	63.222
+profile	helper-baseline	pass/verify-ssa	102	0	52.499
+profile	helper-baseline	pass/4:branches	34	8	35.43
+profile	helper-baseline	pass/2:unroll	34	0	22.702
+profile	helper-baseline	pass/0:legalize	34	0	22.588
+profile	helper-baseline	pass/3:retdup	17	0	17.505
+profile	helper-baseline	stage/cl.verify-sites	9	9	15.575
+profile	helper-baseline	stage/window.target	9	9	13.897
+profile	helper-baseline	pass/1:hoist	34	0	13.492
+profile	helper-baseline	pass/fold-loads	17	0	8.716
+profile	helper-baseline	stage/flow	9	9	8.32
+profile	helper-baseline	stage/transfers	9	9	7.416
+profile	helper-baseline	pass/dce	17	17	5.055
+profile	helper-baseline	stage/sites	9	9	2.612
+profile	helper-baseline	stage/window.open	9	9	1.362
+profile	helper-baseline	stage/bytecode	9	9	1.251
+profile	helper-baseline	module/3:retdup	9	0	1.169
+profile	helper-baseline	stage/kernel	9	9	0.924
+profile	helper-baseline	stage/cl.verify-bytecode	9	9	0.829
+profile	helper-baseline	stage/verified	9	9	0.24
+profile	helper-baseline	stage/core	9	9	0.019
+build	vm	sbcl
+startup_ms	865.183 [812.111, 905.591]	12.8664 [11.6029, 14.7759]
+peak_MiB	139.057 [138.57, 139.328]	31.75 [31.75, 31.75]
+cpu_s	0.940489 [0.876875, 0.970699]	0.0235415 [0.021632, 0.024447]
+minor_faults	26609.5 [26463, 26662]	1791 [1790, 1792]
+major_faults	0 [0, 0]	0 [0, 0]
+build_ms	49.5915 [45.6894, 55.5518]	6.7239 [6.5884, 7.27165]
+build_CPU_ms	47.596 [43.675, 53.236]	6.684 [6.543, 6.826]
+artifact	24576 [24576, 24576]	5546 [5546, 5546]
+deploy	vm	combined	helper	helper-entry	helper-baseline	sbcl
+startup_ms	859.195 [799.05, 878.466]	859.288 [793.379, 891.13]	855.508 [804.414, 868.569]	868.905 [828.13, 891.928]	865.643 [820.312, 889.798]	14.5325 [12.1546, 16.5842]
+peak_MiB	147.309 [146.582, 149.078]	209.936 [206.805, 281.555]	241.568 [213.555, 299.754]	227.941 [222.062, 249.078]	244.941 [214.789, 294.578]	43.6797 [42.6562, 44.7031]
+cpu_s	4.99094 [4.86855, 5.65279]	6.11702 [5.79985, 37.4424]	11.2573 [6.11512, 34.3685]	6.09894 [5.62701, 6.57983]	13.4741 [6.06465, 69.2371]	4.04535 [4.03221, 4.22326]
+minor_faults	28679.5 [28555, 29135]	82386.5 [81950, 102927]	92096.5 [84945, 107161]	87416 [83411, 91207]	95974.5 [88082, 108642]	8886 [8885, 8890]
+major_faults	0 [0, 0]	0 [0, 1]	0 [0, 0]	0 [0, 0]	0 [0, 14]	0 [0, 0]
+load_ms	13.8268 [12.7665, 14.2807]	1092.42 [910.86, 1159.1]	1136.02 [985.541, 1185.24]	13.4656 [12.9727, 14.0967]	1219.88 [1097.83, 1297.74]	0.284404 [0.265399, 0.319089]
+load_CPU_ms	11.944 [11.036, 12.294]	897.845 [743.922, 925.966]	951.983 [782.539, 1006.14]	11.6005 [11.223, 12.161]	1014.74 [915.255, 1090.02]	0.242 [0.229, 0.274]
+load_links	0 [0, 0]	9 [9, 9]	9 [9, 9]	0 [0, 0]	9 [9, 9]	-
+load_bytes	0 [0, 0]	132080 [132080, 132080]	132080 [132080, 132080]	0 [0, 0]	132080 [132080, 132080]	-
+first_work_ms	1.52515 [1.34251, 1.67564]	0.497018 [0.374448, 0.851677]	0.506563 [0.389229, 7.43975]	304.357 [285.847, 320.151]	0.518308 [0.426009, 0.846507]	0.01907 [0.01855, 0.02015]
+load_through_inline1_ms	15.3729 [14.109, 15.8289]	1092.96 [911.255, 1159.47]	1136.63 [985.93, 1185.77]	318.089 [299.244, 333.124]	1220.34 [1098.25, 1298.58]	0.303344 [0.284479, 0.337749]
+ping_ms	0.366354 [0.340579, 0.414959]	0.439884 [0.270229, 9.3441]	2.40689 [0.453458, 7.96894]	0.379629 [0.337419, 0.462418]	2.33639 [0.402878, 18.5874]	0.016615 [0.01626, 0.01703]
+first_links	0 [0, 0]	0 [0, 0]	0 [0, 0]	8 [8, 8]	0 [0, 0]	-
+first_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	118400 [118400, 118400]	0 [0, 0]	-
+inline-1	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	1525.15 [1342.51, 1675.64]	497.018 [374.448, 851.677]	506.563 [389.229, 7439.74]	304357 [285847, 320151]	518.308 [426.009, 846.507]	19.07 [18.55, 20.15]
+first_CPU_us	1306.5 [1185, 1444]	281.5 [212, 333]	293.5 [231, 448]	203796 [177808, 219141]	299.5 [233, 476]	1 [1, 1]
+batch	4096 [2048, 8192]	32768 [16384, 262144]	81920 [32768, 262144]	32768 [32768, 65536]	81920 [32768, 524288]	8.38861e+06 [8.38861e+06, 8.38861e+06]
+batch_ms	118.193 [64.6737, 153.943]	169.041 [89.1788, 1277.84]	359.697 [150.997, 867.831]	155.838 [143.377, 190.128]	436.99 [118.813, 2632.74]	143.696 [137.091, 145.984]
+wall_us	28.8557 [18.7919, 31.5789]	4.85544 [2.74057, 6.37374]	4.56104 [3.31051, 4.85793]	4.56937 [2.90113, 5.20374]	4.48708 [2.72742, 5.52435]	0.01713 [0.0163426, 0.0174027]
+cpu_us	28.7562 [18.7527, 30.7495]	4.84819 [2.7361, 6.36362]	4.55426 [3.30795, 4.845]	4.55362 [2.89629, 5.19196]	4.47423 [2.72463, 5.52154]	0.0171273 [0.0163392, 0.0173995]
+allocated_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	90 [90, 90]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+invocations	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+fast	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	6 [6, 6]	6 [6, 6]	6 [6, 6]	6 [6, 6]	-
+wordsOut	0 [0, 0]	2 [2, 2]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+ratio	inline-1	helper/combined	wall_us	0.939343 [0.734169, 1.20796]
+ratio	inline-1	helper/combined	cpu_us	0.93935 [0.733722, 1.209]
+ratio	inline-1	helper/vm	wall_us	0.15688 [0.143046, 0.184184]
+ratio	inline-1	helper/vm	cpu_us	0.157274 [0.1434, 0.184251]
+ratio	inline-1	helper/sbcl	wall_us	268.941 [192.695, 283.609]
+ratio	inline-1	helper/sbcl	cpu_us	268.386 [192.578, 282.898]
+ratio	inline-1	helper-entry/helper	wall_us	1.00827 [0.876338, 1.11205]
+ratio	inline-1	helper-entry/helper	cpu_us	1.00566 [0.875552, 1.11198]
+ratio	inline-1	helper-baseline/helper	wall_us	1.00869 [0.774859, 1.13718]
+ratio	inline-1	helper-baseline/helper	cpu_us	1.00729 [0.774455, 1.13964]
+repay	inline-1	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	0.294403 [-0.569939, 1.69434]	positive	4	calls	17679.5 [0, 205958]
+repay	inline-1	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	24.4617 [15.4813, 26.8995]	positive	6	calls	44949 [41244, 62836]
+inline-16	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	775.287 [634.868, 952.397]	415.334 [271.269, 434.248]	385.474 [331.429, 567.818]	346.479 [241.54, 548.478]	344.999 [327.289, 610.048]	21.9845 [21.26, 23.05]
+first_CPU_us	481 [366, 597]	49 [37, 67]	49.5 [34, 351]	38.5 [31, 69]	44 [35, 378]	1 [1, 1]
+batch	512 [512, 512]	32768 [16384, 262144]	81920 [32768, 524288]	32768 [32768, 65536]	81920 [32768, 524288]	1.04858e+06 [1.04858e+06, 1.04858e+06]
+batch_ms	112.404 [108.706, 142.808]	179.078 [90.9846, 1253.03]	409.612 [135.622, 1632.94]	189.557 [135.787, 229.886]	433.732 [136.647, 2605.68]	151.834 [150.566, 179.394]
+wall_us	219.54 [212.317, 278.921]	5.35626 [2.88081, 5.55326]	5.05464 [3.11459, 5.65254]	4.95091 [3.35008, 7.01558]	4.33561 [2.91049, 5.52337]	0.1448 [0.143591, 0.171083]
+cpu_us	218.631 [211.428, 278.102]	5.33263 [2.87662, 5.52454]	5.04549 [3.11387, 5.63803]	4.92978 [3.34561, 7.00528]	4.32588 [2.8145, 5.52064]	0.144767 [0.143566, 0.171036]
+allocated_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	960 [960, 960]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+invocations	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+fast	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	6 [6, 6]	6 [6, 6]	6 [6, 6]	6 [6, 6]	-
+wordsOut	0 [0, 0]	2 [2, 2]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+ratio	inline-16	helper/combined	wall_us	0.984464 [0.758444, 1.18255]
+ratio	inline-16	helper/combined	cpu_us	0.988752 [0.758713, 1.17993]
+ratio	inline-16	helper/vm	wall_us	0.0208661 [0.0145288, 0.0240336]
+ratio	inline-16	helper/vm	cpu_us	0.0209191 [0.0145974, 0.0240946]
+ratio	inline-16	helper/sbcl	wall_us	32.0696 [21.5791, 39.3657]
+ratio	inline-16	helper/sbcl	cpu_us	32.0211 [21.5782, 39.2713]
+ratio	inline-16	helper-entry/helper	wall_us	1.03841 [0.816292, 1.33066]
+ratio	inline-16	helper-entry/helper	cpu_us	1.03783 [0.814897, 1.33175]
+ratio	inline-16	helper-baseline/helper	wall_us	0.881519 [0.759269, 1.33452]
+ratio	inline-16	helper-baseline/helper	cpu_us	0.865599 [0.759574, 1.33685]
+repay	inline-16	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	0.0853765 [-0.872599, 1.31818]	positive	3	calls	86031 [0, 220445]
+repay	inline-16	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	214.834 [207.48, 273.636]	positive	6	calls	5021 [4154, 5437]
+inline-256	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	3796.83 [3725.57, 4124.17]	419.973 [251.729, 954.737]	378.473 [304.989, 563.408]	403.063 [295.179, 552.528]	338.389 [292.959, 688.507]	24.565 [22.91, 25.669]
+first_CPU_us	3480 [3435, 3856]	53.5 [38, 72]	50 [39, 76]	99.5 [36, 185]	49.5 [36, 58]	3 [3, 4]
+batch	32 [32, 32]	16384 [16384, 131072]	49152 [16384, 262144]	16384 [16384, 32768]	73728 [16384, 262144]	65536 [65536, 65536]
+batch_ms	108.869 [103.996, 124.047]	122.793 [106.137, 959.247]	365.457 [110.844, 1327.1]	117.786 [98.2138, 170.305]	425.795 [106.916, 2023.91]	137.988 [137.934, 164.618]
+wall_us	3402.15 [3249.86, 3876.47]	6.99423 [4.59535, 7.50691]	6.85121 [5.06248, 7.75308]	6.7192 [5.1973, 7.61045]	7.07716 [5.42051, 8.61282]	2.10554 [2.1047, 2.51187]
+cpu_us	3387.86 [3238.81, 3861.62]	6.98018 [4.56873, 7.47949]	6.80651 [4.96727, 7.74426]	6.68991 [5.17142, 7.58594]	7.05997 [5.41785, 8.59222]	2.10516 [2.10435, 2.51146]
+allocated_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	14880 [14880, 14880]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+invocations	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+fast	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	6 [6, 6]	6 [6, 6]	6 [6, 6]	6 [6, 6]	-
+wordsOut	0 [0, 0]	2 [2, 2]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+ratio	inline-256	helper/combined	wall_us	0.977058 [0.92254, 1.19682]
+ratio	inline-256	helper/combined	cpu_us	0.977348 [0.916663, 1.19983]
+ratio	inline-256	helper/vm	wall_us	0.00199915 [0.00148829, 0.00215905]
+ratio	inline-256	helper/vm	cpu_us	0.00200468 [0.00146488, 0.00215691]
+ratio	inline-256	helper/sbcl	wall_us	3.22198 [2.40507, 3.68206]
+ratio	inline-256	helper/sbcl	cpu_us	3.21276 [2.36032, 3.67849]
+ratio	inline-256	helper-entry/helper	wall_us	1.01471 [0.773176, 1.10251]
+ratio	inline-256	helper-entry/helper	cpu_us	1.022 [0.771079, 1.11065]
+ratio	inline-256	helper-baseline/helper	wall_us	1.08939 [0.853848, 1.27307]
+ratio	inline-256	helper-baseline/helper	cpu_us	1.10051 [0.850806, 1.27464]
+repay	inline-256	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	0.180355 [-1.27499, 0.579588]	positive	3	calls	0 [0, 99237]
+repay	inline-256	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	3396.22 [3242.84, 3868.72]	positive	6	calls	318.5 [287, 346]
+numeric-256	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	5621 [4778.41, 7215.05]	17761.7 [11972.1, 30115.8]	807.743 [513.338, 1323.3]	208270 [180069, 240774]	609.063 [503.209, 907.187]	24.88 [24.2, 27.46]
+first_CPU_us	4948.5 [4510, 6707]	17409.5 [11641, 29616]	360 [231, 415]	186611 [158987, 217506]	258.5 [228, 460]	3.5 [3, 4]
+batch	32 [32, 32]	32 [16, 256]	40960 [16384, 262144]	16384 [8192, 16384]	73728 [16384, 262144]	65536 [65536, 65536]
+batch_ms	148.142 [120.101, 161.619]	172.855 [88.6831, 1210.61]	280.702 [110.742, 1272.75]	113.791 [66.8612, 138.61]	416.789 [100.353, 2053.45]	173.277 [173.218, 199.947]
+wall_us	4629.45 [3753.15, 5050.59]	5401.71 [3498.16, 5542.7]	6.97721 [4.85517, 7.83328]	7.53269 [5.11708, 8.46011]	7.199 [5.22057, 9.11305]	2.644 [2.6431, 3.05095]
+cpu_us	4616.12 [3736.53, 5039.66]	5366.03 [3489.59, 5513.75]	6.95468 [4.85386, 7.81646]	7.51193 [5.09967, 8.43506]	7.18663 [5.21864, 9.08557]	2.64362 [2.64275, 3.05054]
+allocated_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	16672 [16672, 16672]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	257 [257, 257]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	2830 [2830, 2830]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+invocations	0 [0, 0]	2054 [2054, 2054]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+fast	0 [0, 0]	1025 [1025, 1025]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	256 [256, 256]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	4615 [4615, 4615]	7 [7, 7]	7 [7, 7]	7 [7, 7]	-
+wordsOut	0 [0, 0]	2822 [2822, 2822]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+ratio	numeric-256	helper/combined	wall_us	0.00138076 [0.00121947, 0.00152153]
+ratio	numeric-256	helper/combined	cpu_us	0.00138466 [0.00122228, 0.00151548]
+ratio	numeric-256	helper/vm	wall_us	0.00146272 [0.00129363, 0.00198448]
+ratio	numeric-256	helper/vm	cpu_us	0.00146276 [0.00129903, 0.0019852]
+ratio	numeric-256	helper/sbcl	wall_us	2.55568 [1.83398, 2.96305]
+ratio	numeric-256	helper/sbcl	cpu_us	2.55116 [1.83382, 2.95707]
+ratio	numeric-256	helper-entry/helper	wall_us	1.06698 [0.977106, 1.20751]
+ratio	numeric-256	helper-entry/helper	cpu_us	1.06489 [0.978395, 1.20371]
+ratio	numeric-256	helper-baseline/helper	wall_us	1.0266 [0.907296, 1.26654]
+ratio	numeric-256	helper-baseline/helper	cpu_us	1.02776 [0.904381, 1.26817]
+repay	numeric-256	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	5394.16 [3493.3, 5535.94]	positive	6	calls	10 [0, 22]
+repay	numeric-256	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	4622.44 [3748.29, 5043.83]	positive	6	calls	243.5 [233, 270]
+triangular-256	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	2557.21 [2255.92, 3873.15]	374.663 [191.929, 545.068]	376.814 [176.539, 716.298]	75753 [59402.7, 86666]	272.059 [167.359, 436.269]	22.98 [21.98, 26.95]
+first_CPU_us	2271 [2022, 3447]	77.5 [61, 119]	70.5 [54, 93]	64948.5 [49172, 75719]	63.5 [49, 84]	2.5 [2, 3]
+batch	64 [64, 64]	32768 [32768, 262144]	49152 [32768, 262144]	32768 [16384, 32768]	81920 [32768, 524288]	131072 [65536, 131072]
+batch_ms	115.175 [105.073, 132.043]	174.943 [129.451, 1334.84]	279.692 [156.691, 988.574]	139.778 [96.6351, 186.017]	350.543 [145.248, 2789.7]	169.841 [102.719, 170.988]
+wall_us	1799.61 [1641.76, 2063.17]	5.19064 [3.95052, 5.38917]	5.17274 [3.77111, 5.84528]	5.21658 [3.96869, 6.23138]	5.2209 [3.94408, 5.61913]	1.29696 [1.29507, 1.56737]
+cpu_us	1791.33 [1622.06, 2041.53]	5.18481 [3.94119, 5.37842]	5.15979 [3.76975, 5.83575]	5.20679 [3.95837, 6.20294]	5.2183 [3.9411, 5.60739]	1.29677 [1.29489, 1.567]
+allocated_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	9235 [9235, 9235]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+invocations	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+fast	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	4 [4, 4]	4 [4, 4]	4 [4, 4]	4 [4, 4]	-
+wordsOut	0 [0, 0]	2 [2, 2]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+ratio	triangular-256	helper/combined	wall_us	1.01709 [0.921296, 1.10512]
+ratio	triangular-256	helper/combined	cpu_us	1.01899 [0.92012, 1.10546]
+ratio	triangular-256	helper/vm	wall_us	0.00287711 [0.00226477, 0.00354413]
+ratio	triangular-256	helper/vm	cpu_us	0.00288348 [0.00227029, 0.00358483]
+ratio	triangular-256	helper/sbcl	wall_us	3.91863 [2.89077, 4.5135]
+ratio	triangular-256	helper/sbcl	cpu_us	3.91139 [2.89059, 4.50675]
+ratio	triangular-256	helper-entry/helper	wall_us	1.03303 [0.780578, 1.18716]
+ratio	triangular-256	helper-entry/helper	cpu_us	1.02728 [0.780051, 1.1876]
+ratio	triangular-256	helper-baseline/helper	wall_us	0.99881 [0.758324, 1.16971]
+ratio	triangular-256	helper-baseline/helper	cpu_us	0.999052 [0.757868, 1.16991]
+repay	triangular-256	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	-0.108643 [-0.556032, 0.424149]	positive	3	calls	176944 [0, 416257]
+repay	triangular-256	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	1794.44 [1635.94, 2058.38]	positive	6	calls	602 [552, 656]
+simplex-256	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	246493 [214387, 286161]	520.899 [420.499, 9181.97]	620.063 [440.969, 9607.03]	128977 [112657, 164655]	604.848 [483.369, 8600.12]	137.29 [135.059, 171.659]
+first_CPU_us	245498 [213125, 285274]	194.5 [175, 8757]	229.5 [179, 9169]	117728 [102005, 153496]	213.5 [202, 8273]	115.5 [115, 150]
+batch	1 [1, 1]	1024 [1024, 8192]	2560 [1024, 8192]	1024 [1024, 1024]	2560 [1024, 16384]	1024 [1024, 1024]
+batch_ms	253.534 [215.891, 293.791]	122.475 [119.771, 974.528]	306.004 [120.775, 969.677]	121.806 [120.513, 122.878]	323.703 [129.818, 2088.47]	116.982 [116.974, 152.193]
+wall_us	253534 [215891, 293791]	119.186 [116.964, 120.22]	118.88 [117.411, 120.101]	118.951 [117.689, 119.998]	127.594 [125.71, 129.39]	114.24 [114.233, 148.626]
+cpu_us	252974 [215470, 293104]	118.825 [116.859, 119.473]	118.723 [117.346, 119.208]	118.801 [117.566, 119.616]	127.549 [125.66, 128.437]	114.216 [114.201, 148.602]
+allocated_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	1.25238e+06 [1.25238e+06, 1.25238e+06]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+invocations	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+fast	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	4 [4, 4]	4 [4, 4]	4 [4, 4]	4 [4, 4]	-
+wordsOut	0 [0, 0]	2 [2, 2]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+ratio	simplex-256	helper/combined	wall_us	1.00412 [0.984526, 1.00959]
+ratio	simplex-256	helper/combined	cpu_us	1.0031 [0.99043, 1.00568]
+ratio	simplex-256	helper/vm	wall_us	0.000470336 [0.000406379, 0.000543841]
+ratio	simplex-256	helper/vm	cpu_us	0.000469727 [0.000406394, 0.000544606]
+ratio	simplex-256	helper/sbcl	wall_us	1.03424 [0.806981, 1.05137]
+ratio	simplex-256	helper/sbcl	cpu_us	1.03373 [0.802199, 1.04368]
+ratio	simplex-256	helper-entry/helper	wall_us	1.00207 [0.986006, 1.01742]
+ratio	simplex-256	helper-entry/helper	cpu_us	1.0023 [0.992389, 1.01523]
+ratio	simplex-256	helper-baseline/helper	wall_us	1.077 [1.06185, 1.08286]
+ratio	simplex-256	helper-baseline/helper	cpu_us	1.07708 [1.06316, 1.08345]
+repay	simplex-256	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	-0.486924 [-1.14036, 1.85378]	positive	2	calls	30587 [0, 61174]
+repay	simplex-256	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	253415 [215774, 293671]	positive	6	calls	5 [4, 5]
+raster-256	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	5152.61 [4578.48, 6303.79]	322.229 [148.99, 441.859]	413.074 [151.35, 503.318]	199399 [151371, 227628]	379.174 [149.98, 535.758]	26.04 [23.36, 36.14]
+first_CPU_us	4806.5 [4326, 5697]	61.5 [39, 104]	75 [42, 105]	187867 [135476, 210498]	88 [42, 126]	4 [3, 4]
+batch	32 [32, 32]	16384 [16384, 262144]	40960 [16384, 262144]	16384 [16384, 32768]	40960 [16384, 262144]	65536 [32768, 65536]
+batch_ms	138.752 [129.589, 150.811]	129.986 [97.4512, 1959.41]	287.725 [101.746, 1321.27]	133.187 [108.577, 176.571]	319.61 [113.221, 2064.25]	172.273 [107.125, 173.815]
+wall_us	4336 [4049.66, 4712.83]	7.59453 [5.94795, 9.09968]	7.1378 [5.04024, 8.33116]	8.03818 [5.38851, 8.15194]	7.77994 [6.89921, 8.27322]	2.6301 [2.62837, 3.26918]
+cpu_us	4323.5 [4039.78, 4701.47]	7.47747 [5.91919, 9.07123]	7.12616 [5.03916, 8.31]	8.01318 [5.38025, 8.13263]	7.76984 [6.8905, 8.25476]	2.62971 [2.62802, 3.26767]
+allocated_bytes	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	21523 [21523, 21523]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+invocations	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+fast	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	6 [6, 6]	6 [6, 6]	6 [6, 6]	6 [6, 6]	-
+wordsOut	0 [0, 0]	2 [2, 2]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+ratio	raster-256	helper/combined	wall_us	0.88229 [0.840125, 1.1146]
+ratio	raster-256	helper/combined	cpu_us	0.88336 [0.839291, 1.14285]
+ratio	raster-256	helper/vm	wall_us	0.00163401 [0.00124461, 0.00176776]
+ratio	raster-256	helper/vm	cpu_us	0.00163495 [0.00124738, 0.00176753]
+ratio	raster-256	helper/sbcl	wall_us	2.45526 [1.91552, 3.14122]
+ratio	raster-256	helper/sbcl	cpu_us	2.45031 [1.91539, 3.13394]
+ratio	raster-256	helper-entry/helper	wall_us	1.06771 [0.87454, 1.28106]
+ratio	raster-256	helper-entry/helper	cpu_us	1.06794 [0.873122, 1.28173]
+ratio	raster-256	helper-baseline/helper	wall_us	1.05265 [0.993045, 1.36882]
+ratio	raster-256	helper-baseline/helper	cpu_us	1.05362 [0.993353, 1.36862]
+repay	raster-256	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	0.812863 [-0.856601, 1.45482]	positive	5	calls	40659 [0, 157939]
+repay	raster-256	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	4328.86 [4044.62, 4704.5]	positive	6	calls	249.5 [241, 278]
+promote-256	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	2018.45 [1905.71, 2154.5]	9120.3 [3202.7, 14868.6]	13050.8 [3202.06, 25551.9]	112869 [102921, 125485]	14535.8 [3177.78, 25200.1]	26.4345 [24.63, 40.69]
+first_CPU_us	1754 [1685, 1825]	8765 [2902, 14462]	12669 [2931, 25077]	98374.5 [65015, 112857]	14183.5 [2920, 24866]	3 [3, 5]
+batch	128 [128, 128]	64 [64, 512]	160 [64, 512]	64 [64, 64]	160 [64, 1024]	131072 [131072, 131072]
+batch_ms	183.199 [175.971, 195.789]	158.165 [121.641, 1095.12]	370.778 [130.837, 1052.04]	135.897 [121.875, 178.557]	359.409 [140.729, 2553.35]	133.852 [133.093, 170.15]
+wall_us	1431.25 [1374.77, 1529.6]	2443.48 [1900.63, 2512.76]	2165.37 [2044.33, 2355.18]	2123.4 [1904.29, 2789.96]	2226.74 [2163.18, 2578.83]	1.02121 [1.01542, 1.29814]
+cpu_us	1427.85 [1372.63, 1526.49]	2438.82 [1896.44, 2505.94]	2159.23 [2039.42, 2353.86]	2116.11 [1900.12, 2777.77]	2223.54 [2161.9, 2571.59]	1.02085 [1.01512, 1.29785]
+allocated_bytes	16 [16, 16]	16 [16, 16]	16 [16, 16]	16 [16, 16]	16 [16, 16]	63.9999 [63.9999, 63.9999]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	7468 [7468, 7468]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	1296 [1296, 1296]	1296 [1296, 1296]	1296 [1296, 1296]	1296 [1296, 1296]	-
+invocations	0 [0, 0]	1287 [1287, 1287]	1287 [1287, 1287]	1287 [1287, 1287]	1287 [1287, 1287]	-
+fast	0 [0, 0]	770 [770, 770]	770 [770, 770]	770 [770, 770]	770 [770, 770]	-
+misses	0 [0, 0]	2 [2, 2]	2 [2, 2]	2 [2, 2]	2 [2, 2]	-
+kernelHits	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelMisses	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+wordsIn	0 [0, 0]	2065 [2065, 2065]	2065 [2065, 2065]	2065 [2065, 2065]	2065 [2065, 2065]	-
+wordsOut	0 [0, 0]	779 [779, 779]	779 [779, 779]	779 [779, 779]	779 [779, 779]	-
+ratio	promote-256	helper/combined	wall_us	0.940463 [0.840389, 1.0811]
+ratio	promote-256	helper/combined	cpu_us	0.942585 [0.839808, 1.0828]
+ratio	promote-256	helper/vm	wall_us	1.49608 [1.42341, 1.68126]
+ratio	promote-256	helper/vm	cpu_us	1.49629 [1.42293, 1.68344]
+ratio	promote-256	helper/sbcl	wall_us	2011.55 [1690.78, 2305.09]
+ratio	promote-256	helper/sbcl	cpu_us	2009.2 [1687.14, 2304.43]
+ratio	promote-256	helper-entry/helper	wall_us	0.969247 [0.908473, 1.27113]
+ratio	promote-256	helper-entry/helper	cpu_us	0.967404 [0.905108, 1.26859]
+ratio	promote-256	helper-baseline/helper	wall_us	1.05737 [0.944483, 1.20739]
+ratio	promote-256	helper-baseline/helper	cpu_us	1.05759 [0.942818, 1.208]
+repay	promote-256	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	148.949 [-154.14, 388.27]	positive	5	calls	293 [0, 18128]
+repay	promote-256	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	-694.805 [-951.419, -608.106]	positive	0	calls	-
+store-256	vm	combined	helper	helper-entry	helper-baseline	sbcl
+first_us	6769.6 [5017.86, 8250.45]	22984.2 [7480.92, 36136.1]	20961.8 [8884.73, 34683]	110438 [62374.1, 172518]	19555.1 [9050.74, 37910.1]	28.76 [22.45, 35.79]
+first_CPU_us	6432 [4798, 7830]	22588.5 [7212, 35546]	20479 [8648, 34254]	98769 [52683, 160299]	19202 [8769, 37338]	2 [2, 3]
+batch	32 [32, 64]	24 [16, 256]	40 [16, 256]	16 [16, 32]	72 [16, 512]	131072 [131072, 131072]
+batch_ms	104.05 [88.7867, 206.1]	140.597 [117.621, 1450.88]	277.295 [98.6167, 1309.22]	110.048 [97.1418, 142.403]	472.089 [91.5981, 3229.52]	135.793 [135.571, 140.751]
+wall_us	3205.99 [2493.38, 3286.57]	6660.98 [4959.33, 7655.9]	6500.99 [5114.14, 7442.55]	6673.33 [4450.1, 7305.1]	6490.93 [5724.88, 8211.82]	1.03602 [1.03432, 1.07384]
+cpu_us	3196.06 [2489.12, 3274.34]	6637.89 [4949.88, 7630.62]	6489.16 [5112.91, 7417.94]	6622.97 [4430.34, 7284.31]	6487.53 [5704.81, 8163]	1.03575 [1.03407, 1.07354]
+allocated_bytes	24 [24, 24]	24 [24, 24]	24 [24, 24]	24 [24, 24]	24 [24, 24]	16 [16, 16]
+gc_count	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+gc_cpu_us	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]
+instructions	12325 [12325, 12325]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+entries	0 [0, 0]	1 [1, 1]	1 [1, 1]	1 [1, 1]	1 [1, 1]	-
+regions	0 [0, 0]	3344 [3344, 3344]	3344 [3344, 3344]	3344 [3344, 3344]	3344 [3344, 3344]	-
+invocations	0 [0, 0]	2311 [2311, 2311]	2311 [2311, 2311]	2311 [2311, 2311]	2311 [2311, 2311]	-
+fast	0 [0, 0]	769 [769, 769]	769 [769, 769]	769 [769, 769]	769 [769, 769]	-
+misses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelHits	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+kernelMisses	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	0 [0, 0]	-
+wordsIn	0 [0, 0]	4618 [4618, 4618]	4618 [4618, 4618]	4618 [4618, 4618]	4618 [4618, 4618]	-
+wordsOut	0 [0, 0]	3081 [3081, 3081]	3081 [3081, 3081]	3081 [3081, 3081]	3081 [3081, 3081]	-
+ratio	store-256	helper/combined	wall_us	1.02181 [0.854487, 1.16786]
+ratio	store-256	helper/combined	cpu_us	1.02021 [0.857043, 1.16451]
+ratio	store-256	helper/vm	wall_us	2.05442 [1.92887, 2.6824]
+ratio	store-256	helper/vm	cpu_us	2.05613 [1.91901, 2.72059]
+ratio	store-256	helper/sbcl	wall_us	6163.54 [4943.19, 7195.59]
+ratio	store-256	helper/sbcl	cpu_us	6154.5 [4942.94, 7173.52]
+ratio	store-256	helper-entry/helper	wall_us	0.979138 [0.870156, 1.14792]
+ratio	store-256	helper-entry/helper	cpu_us	0.973692 [0.866502, 1.15365]
+ratio	store-256	helper-baseline/helper	wall_us	1.11482 [0.76921, 1.29679]
+ratio	store-256	helper-baseline/helper	cpu_us	1.11823 [0.769056, 1.29636]
+repay	store-256	combined	setup_us	48110.6 [-35384.1, 113403]	saved_us	-123.009 [-951.357, 1087]	positive	2	calls	24.5 [0, 49]
+repay	store-256	vm	setup_us	1.12186e+06 [972774, 1.17192e+06]	saved_us	-3249.42 [-4667.96, -2620.76]	positive	0	calls	-
+order	control	load_delta_ms	load_delta_bytes	peak_delta_MiB	first_delta_us	steady_saved_us	speedup	load_only_payback_calls
+0	combined	74.681	0	72.2	-21584.784	3493.301	720.5	22
+0	vm	972.774	132080	150.68	-3609.399	3748.293	773.02	260
+1	combined	-16.272	0	60.5	-11804.132	5508.91	704.27	0
+1	vm	1061.25	132080	120.5	-3967.286	3939.429	503.91	270
+2	combined	41.334	0	60.0	-29311.411	5523.118	819.13	8
+2	vm	1136.472	132080	119.25	-5269.461	4714.958	699.42	242
+3	combined	54.887	0	-68.0	-11918.14	4721.764	657.23	12
+3	vm	1134.292	132080	65.98	-4780.274	4803.511	668.59	237
+4	combined	113.403	0	6.52	-28957.399	5535.937	820.03	21
+4	vm	1171.922	132080	69.5	-6400.927	5043.83	747.22	233
+5	combined	-35.384	0	3.99	-11175.381	5279.416	728.02	0
+5	vm	1109.436	132080	67.47	-5151.702	4529.93	624.81	245

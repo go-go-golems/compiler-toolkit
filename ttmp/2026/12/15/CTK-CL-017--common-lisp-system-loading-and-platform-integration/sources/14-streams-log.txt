@@ -1,0 +1,43 @@
+#gate node_modules ready
+#gate cl/file-calls: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/compile-file.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/compile-file.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/a4e14f-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:16:31.832Z
+#gate enforced: 513 of the tree's 9110 files (its declared inputs), traced
+✔ COMPILE-FILE-PATHNAME merges components, accepts compiler options and needs no filesystem (7622.949598ms)
+✔ COMPILE-FILE-PATHNAME accepts both open and closed file streams (1688.338961ms)
+✔ compile-file publishes a reloadable unit with dynamic bindings and observer lifetime (3082.330075ms)
+✔ nested source and compiled loads use one dynamic extent and preserve nonlocal control (1931.417122ms)
+✔ caller-owned character and compiled octet streams remain open, positioned after input (64.857577ms)
+✔ warnings, print controls, nested diagnostics and subscriber disposal are scoped to the requested operation (92.624133ms)
+✔ a borrowed stream reads one form at a time and remains positioned at the nonlocal exit (2559.287967ms)
+✔ bounded input handles fragmented reads and rejects invalid file bytes before user code (69.528439ms)
+✔ failed publication preserves the previous file and releases all temporary handles (96.523141ms)
+✔ LOAD reads finite Gray and concatenated octet streams without a filesystem and keeps them open (1082.847835ms)
+✔ borrowed compiled streams check framing before loading and preserve a Lisp transfer (343.993526ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23889.875086
+✔ COMPILE-FILE-PATHNAME merges components, accepts compiler options and needs no filesystem (3409.554118ms)
+✔ COMPILE-FILE-PATHNAME accepts both open and closed file streams (1742.346832ms)
+✔ compile-file publishes a reloadable unit with dynamic bindings and observer lifetime (2421.828229ms)
+✔ nested source and compiled loads use one dynamic extent and preserve nonlocal control (1914.334302ms)
+✔ caller-owned character and compiled octet streams remain open, positioned after input (61.402015ms)
+✔ warnings, print controls, nested diagnostics and subscriber disposal are scoped to the requested operation (91.430767ms)
+✔ a borrowed stream reads one form at a time and remains positioned at the nonlocal exit (2259.454476ms)
+✔ bounded input handles fragmented reads and rejects invalid file bytes before user code (51.503161ms)
+✔ failed publication preserves the previous file and releases all temporary handles (62.513288ms)
+✔ LOAD reads finite Gray and concatenated octet streams without a filesystem and keeps them open (949.391854ms)
+✔ borrowed compiled streams check framing before loading and preserve a Lisp transfer (324.486564ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15522.207531

@@ -1,0 +1,109 @@
+#gate node_modules ready
+#gate cl/portable-files: bash -ec node --conditions=ctk-source --stack-size=4000 --test test/portable.test.ts test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts test/unit.test.ts test/load-time.test.ts test/object-load.test.ts test/phases.test.ts
+TK_CHECKS=1 node --conditions=ctk-source --stack-size=4000 --test test/portable.test.ts test/artifact.test.ts test/compile-file.test.ts test/array-layout.test.ts test/unit.test.ts test/load-time.test.ts test/object-load.test.ts test/phases.test.ts
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/a021e3-j3/enforce/apps/common-lisp on CPUs 0,1,2,3; whole; 2026-12-16T05:17:45.392Z
+#gate enforced: 513 of the tree's 9112 files (its declared inputs), traced
+✔ array verification walks displacement once and rejects corrupt layout fields (201.090756ms)
+✔ portable artifacts preserve UTF-8 and escaped delimiters, including in a larger byte window (71.955453ms)
+✔ artifact version, size and checksum precede decoding (0.692279ms)
+✔ Core reference relocation covers keywords, globals and lexical SET targets independently (323.707514ms)
+✔ Core rejects unknown records, invalid slots and a stale closure before lowering (132.851171ms)
+✔ COMPILE-FILE-PATHNAME merges components, accepts compiler options and needs no filesystem (8648.730085ms)
+✔ COMPILE-FILE-PATHNAME accepts both open and closed file streams (6375.437561ms)
+✔ compile-file publishes a reloadable unit with dynamic bindings and observer lifetime (8003.823821ms)
+✔ nested source and compiled loads use one dynamic extent and preserve nonlocal control (5319.396986ms)
+✔ caller-owned character and compiled octet streams remain open, positioned after input (159.474807ms)
+✔ warnings, print controls, nested diagnostics and subscriber disposal are scoped to the requested operation (158.439641ms)
+✔ a borrowed stream reads one form at a time and remains positioned at the nonlocal exit (6146.452814ms)
+✔ bounded input handles fragmented reads and rejects invalid file bytes before user code (190.752433ms)
+✔ failed publication preserves the previous file and releases all temporary handles (182.012159ms)
+✔ LOAD reads finite Gray and concatenated octet streams without a filesystem and keeps them open (2034.257482ms)
+✔ borrowed compiled streams check framing before loading and preserve a Lisp transfer (1021.172712ms)
+✔ file initializers are ordered before their consumers, once per site and per load (15413.48376ms)
+✔ initializer scope excludes containing lexical bindings and can retain a closure (4633.052503ms)
+✔ nested dependencies run once in each requested phase without snapshotting live results (7682.734798ms)
+✔ immediate evaluation only retains the primary value and ignores lexical symbol macros (4468.531442ms)
+✔ linking requires an initializer result packet and retains the target across collections (4229.02256ms)
+✔ a file reconstructs aliases, cyclic receivers and classes once in each load (24099.123476ms)
+✔ a creator sees initialized objects through data and can use a nested load-time value (4906.44918ms)
+✔ a custom structure method takes priority over the compact layout and can share ordinary structures (5522.824983ms)
+✔ direct and data-mediated cycles of creation forms are identified at compilation (184.245453ms)
+✔ a file installs expanders without re-expanding its source or capturing the original session (12250.189871ms)
+✔ file, immediate, nested and non-top-level actions cover every EVAL-WHEN row (170.156139ms)
+✔ compile-only bodies use evaluation semantics and top-level groups preserve lexical bindings (4719.277149ms)
+✔ definition effects, special proclamations, lexical masking and compiler macro declines happen once (6268.846365ms)
+✔ compound function names and generated SETF functions relocate through the accessor identity (6498.910335ms)
+✔ decoded units lower relocated Core, retaining implicit NIL, paths, symbols and late package creation (1152.239659ms)
+✔ well-framed corrupt units fail before a preceding initializer can run (534.811042ms)
+✔ resource limits include compact records whose decoded storage exceeds the wire item count (117.102366ms)
+✔ compiled named aggregates refer to the providing world instead of copying its object graph (246.619329ms)
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (200.386723ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (54.68299ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (89.456975ms)
+✔ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (275.978547ms)
+✔ interrupted loads release pending shells, completed graphs and callback roots (23.537709ms)
+✔ the file boundary rejects stale analysis and machine-local objects (9.919676ms)
+✔ a list with one cons per unsigned 16-bit value loads without recursive descent or slot truncation (5368.623308ms)
+✔ linking diagnoses inherited or imported collisions until the target establishes the source shadow (22.056536ms)
+✔ array literal shells preserve displacement identity and inactive cycles across unit visits and separate loads (38.170706ms)
+✔ the linked code and Core use one literal graph and fresh mutable templates per load (15.955216ms)
+ℹ tests 44
+ℹ suites 0
+ℹ pass 44
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 92490.828628
+✔ array verification walks displacement once and rejects corrupt layout fields (72.808187ms)
+✔ portable artifacts preserve UTF-8 and escaped delimiters, including in a larger byte window (10.886977ms)
+✔ artifact version, size and checksum precede decoding (0.576833ms)
+✔ Core reference relocation covers keywords, globals and lexical SET targets independently (220.90763ms)
+✔ Core rejects unknown records, invalid slots and a stale closure before lowering (36.843474ms)
+✔ COMPILE-FILE-PATHNAME merges components, accepts compiler options and needs no filesystem (9404.817024ms)
+✔ COMPILE-FILE-PATHNAME accepts both open and closed file streams (5624.364767ms)
+✔ compile-file publishes a reloadable unit with dynamic bindings and observer lifetime (12068.367115ms)
+✔ nested source and compiled loads use one dynamic extent and preserve nonlocal control (7279.672842ms)
+✔ caller-owned character and compiled octet streams remain open, positioned after input (122.510725ms)
+✔ warnings, print controls, nested diagnostics and subscriber disposal are scoped to the requested operation (119.315198ms)
+✔ a borrowed stream reads one form at a time and remains positioned at the nonlocal exit (9261.582388ms)
+✔ bounded input handles fragmented reads and rejects invalid file bytes before user code (309.835064ms)
+✔ failed publication preserves the previous file and releases all temporary handles (376.582696ms)
+✔ LOAD reads finite Gray and concatenated octet streams without a filesystem and keeps them open (3155.630556ms)
+✔ borrowed compiled streams check framing before loading and preserve a Lisp transfer (1363.398086ms)
+✔ file initializers are ordered before their consumers, once per site and per load (15546.402096ms)
+✔ initializer scope excludes containing lexical bindings and can retain a closure (7940.063496ms)
+✔ nested dependencies run once in each requested phase without snapshotting live results (11468.672735ms)
+✔ immediate evaluation only retains the primary value and ignores lexical symbol macros (6863.141755ms)
+✔ linking requires an initializer result packet and retains the target across collections (6105.976229ms)
+✔ a file reconstructs aliases, cyclic receivers and classes once in each load (31348.515729ms)
+✔ a creator sees initialized objects through data and can use a nested load-time value (6850.59531ms)
+✔ a custom structure method takes priority over the compact layout and can share ordinary structures (7977.170976ms)
+✔ direct and data-mediated cycles of creation forms are identified at compilation (122.428006ms)
+✔ a file installs expanders without re-expanding its source or capturing the original session (14879.684689ms)
+✔ file, immediate, nested and non-top-level actions cover every EVAL-WHEN row (173.405973ms)
+✔ compile-only bodies use evaluation semantics and top-level groups preserve lexical bindings (5428.666574ms)
+✔ definition effects, special proclamations, lexical masking and compiler macro declines happen once (5665.512715ms)
+✔ compound function names and generated SETF functions relocate through the accessor identity (5346.665688ms)
+✔ decoded units lower relocated Core, retaining implicit NIL, paths, symbols and late package creation (1481.094429ms)
+✔ well-framed corrupt units fail before a preceding initializer can run (168.920467ms)
+✔ resource limits include compact records whose decoded storage exceeds the wire item count (172.7147ms)
+✔ compiled named aggregates refer to the providing world instead of copying its object graph (286.957572ms)
+✔ a file snapshots aliases and cycles across units, with independent mutable literals per load (221.459278ms)
+✔ late package creation, fresh symbols and canonical SETF names link per instantiation (131.895839ms)
+✔ numeric components retain aliases across units even when a bignum precedes its ratio (72.182585ms)
+✔ relocated Core agrees with fresh resolution, including lexical IDs and global assignment targets (280.916486ms)
+✔ interrupted loads release pending shells, completed graphs and callback roots (17.435225ms)
+✔ the file boundary rejects stale analysis and machine-local objects (21.448528ms)
+✔ a list with one cons per unsigned 16-bit value loads without recursive descent or slot truncation (6098.990215ms)
+✔ linking diagnoses inherited or imported collisions until the target establishes the source shadow (66.912454ms)
+✔ array literal shells preserve displacement identity and inactive cycles across unit visits and separate loads (18.686172ms)
+✔ the linked code and Core use one literal graph and fresh mutable templates per load (7.057417ms)
+ℹ tests 44
+ℹ suites 0
+ℹ pass 44
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 97322.411336

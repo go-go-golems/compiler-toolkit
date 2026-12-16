@@ -1,0 +1,16 @@
+
+added 40 packages in 2s
+.gate.d/75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 73-jvm.ts, 75-events.local.ts -> ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts, 90-events.ts (1 .local: this worktree's own)
+timing timing/clperf01-events for ctk-clperf01-events on tree 156ec734595eb2f8 (HEAD 6ae49ca): 1 demands, 1 items before listing
+  required    bench/timed                         x64
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is 6be1c63176d2: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree 156ec734595eb2f8 in 11.0 s
+submitted r10619: timing timing/clperf01-events: 1 items, expected about 3 min (measured times)
+[1:00] r10619: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; about 2 min more (measured times)
+PASS  timing timing/clperf01-events (r10619) on tree 156ec734595eb2f8 after 1:25: 1 items, 1 run, 0 shared, 0 already proven
+pass  bench/timed @x64                     uu        1 of 1 items
+timed job j10620: at its start 2 cores of other work (j10547 bench/timed; j10574 bench/timed; j10580 test/apps/common-lisp), load 6.50 6.19 3.62
+timed job j10620: at its end 4 cores of other work (j10547 bench/timed; j10574 bench/timed; j10580 test/apps/common-lisp; j10629 cl/helpers; j10631 cl/helper-paired), load 7.72 6.61 3.98
+results: /home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-events.jsonl, clperf01-events.state.txt

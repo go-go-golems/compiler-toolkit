@@ -211,3 +211,65 @@ Read the events worker with the application directory, especially the independen
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-017--common-lisp-system-loading-and-platform-integration/gate/64-asdf.ts && npm run -s gate -- link ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/gate/75-events.ts && npm run -s gate -- plan test --base 9b64a50 --also cl/perf-events,cl/asdf-events-reference --suites cl/perf-events,cl/asdf-events-reference && tmux new-session -d -s 'clperf01-probe' -c '/home/manuel/code/wesen/go-go-golems/compiler-toolkit' '( ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 9b64a50 --no-supersede --also cl/perf-events,cl/asdf-events-reference --suites cl/perf-events,cl/asdf-events-reference ) >/home/manuel/code/wesen/go-go-golems/compiler-toolkit/ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-probe.log 2>&1'
 python3 ttmp/2026/12/16/CTK-CL-022--compile-guarded-scalar-control-flow-for-native-common-lisp/scripts/04-summary.py ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-scalar.jsonl > ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-scalar.tsv && python3 ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/01-payback.py ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-scalar.jsonl > ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-payback.tsv
 ```
+
+## Step 4: Publish the matched baseline and index its evidence
+
+Ran the published driver in `6ae49ca` and audited all three requests after the final ASDF worker exited. The project report is in `reference/01-measuring-the-cost-of-compiling-and-running-common-lisp-programs.md`. The complete article is also on go-go-parc main at `9d32224`.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Explain a slow request by matching phase, code path, host and object ownership to the same input.
+
+**Inferred user intent**
+
+Make each performance claim traceable to correct behavior on a reproducible workload.
+
+### What I did
+
+- Verified the scalar, system and event-report packets through the existing auditors. Added `scripts/04-index.py` and the three checked tables under `sources/04-*`. A writer probe `python3 -c 'import csv,io; o=io.StringIO(); csv.writer(o,delimiter="\t",lineterminator="\n").writerow(["a",None,"b"]); print(repr(o.getvalue()))'` produced `'a\t\tb\n'`. I used a dash for unavailable fields to avoid ambiguous trailing separators.
+- Preserved all JSONL rows. Stripped trailing spaces from the CPU activity lines in the human-readable state logs. Compared the ticket and Obsidian bodies before committing and pushing the one vault note.
+
+### Why
+
+The elapsed intervals have different meanings. Direct links from a worker identity and phase ordinal to the source line make each calculation reconstructible. The original inputs and the independent result checks remain available.
+
+### What worked
+
+`r10551` passed 928 scalar observations from 52 processes. `r10546` passed in 42:01 with one ASDF image producer plus 72 workers in six orders. `r10619` passed both application orders, including the timestamp-preserving edit. The index reports three requests, 130 workers and 1,953 phases.
+
+### What didn't work
+
+The selected native policy did not improve the held-out interaction. The first answer took 2.85 and 2.92 seconds compared with 2.20 and 2.68 for bytecode. It relinked eight units across the edit and the following answer. A timing neighbor reached 12.9% in this short study.
+
+### What I learned
+
+On restore, compiling all 1,052 units took 45.38 s through first output compared with 1.65 s for the VM. Unrestricted first entry deferred work into a later ASDF load taking 9.02 s. Observing only the first answer would have missed it.
+
+### What was tricky to build
+
+One harness records one line per phase, another records nested phase snapshots. The application counters are cumulative. Only the changes between observations should be attributed to one operation.
+
+### What warrants a second pair of eyes
+
+Verify the digest and name of the current application inputs before replaying. Check that a new mechanism supplies its own dynamic path expectations. The scalar check fixes the historical number of helper invocations.
+
+### What should be done in the future
+
+Use these controls for the integrated comparison in PERF-07. Retain both the conditional and never-payback cases.
+
+### Code review instructions
+
+Follow [the article](../reference/01-measuring-the-cost-of-compiling-and-running-common-lisp-programs.md) and [the request table](../sources/04-requests.tsv) to the original rows. The three Gate configurations are in CTK-CL-022, CTK-CL-RET6 and this ticket.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/03-events.py audit ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-events.jsonl > ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-events.tsv
+python3 ttmp/2026/12/16/CTK-CL-RET6--review-native-compilation-units-and-ownership-across-compiler-clients/scripts/05-summary.py ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-system.jsonl > ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/sources/clperf01-system.tsv && python3 ttmp/2026/12/16/CTK-CL-PERF-01--common-lisp-performance-measurement-and-workload-attribution/scripts/04-index.py
+```

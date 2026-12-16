@@ -356,3 +356,57 @@ Review `52-ctk.mjs` from `setup` to `boundary`. In `52-drive.py` follow `verify`
 ### Technical details
 
 The direct timer is a worker wall interval. Parent request latency is a separate clock difference. The two durations can be compared because they refer to the same request and are measured on the same host. No cross-process subtraction of timestamps is used.
+
+## Step 7: Compare the four heap policies at fixed application work
+
+**Commit (instrumented comparison)** — `de9cb0b`. All application checks passed and the controlled run produced 112 measured compactions. Presizing made collections less frequent, but the median, throughput and median worker maximum all worsened.
+
+### Prompt Context
+
+**User prompt (verbatim)** — See Step 5.
+
+**Assistant interpretation** — Separate the impact on empirical tail ranks from individual pause duration and overall throughput.
+
+**Inferred user intent** — Establish what the current collector costs before replacing it.
+
+### What I did
+
+- Collected the r11061 checks and submitted `PATH="/tmp/ctk-perf07-closures/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-perf07-closures/ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources tools/bench/uu.sh clperf07-service-heap`. Gate r11064 used CPU 11 on uu for 260 seconds.
+- Ran `python3 -B ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/scripts/52-summary.py ttmp/2026/12/16/CTK-CL-PERF-07--performance-retrospective-and-release-qualification/sources/clperf07-service-heap.jsonl` with no flag, `--events` and `--ranges`. Added first and worst compaction indices and worst response index to the worker view. Regenerated all three views.
+- Removed the local link using `npm run -s gate -- unlink 83-service-heap.local.ts`. Kept raw observations, host state, check logs and the report in the ticket.
+
+### Why
+
+A low p99 can reflect fewer pauses rather than shorter ones. The direct intervals pair each pause with its caller response and observed heap state.
+
+### What worked
+
+Both hosts agreed across heap choices within their own images. Every measured block had identical tagged allocation count, allocated words, VM steps and calls. The final forced collection yielded 14,353 objects and 123,350 words in each measured worker. Scan entry counts matched selected implementations and all state oracles passed.
+
+### What didn't work
+
+No measurement failure. The hoped-for overall benefit from a larger starting arena did not materialize. The C scanner did not yield a clear compaction duration advantage. Review of `image.ts:181` corrected the initial concern that lazy addon preparation might enter the first REPORT. Image restoration itself always collects. The independent setup phase remains necessary to separate addon cost from restore.
+
+### What I learned
+
+Compaction accounted for approximately 3.82–3.98% of summed caller response times at default capacity and 1.25–1.46% at the larger capacity, comparing medians across workers. All 16 workers' first REPORT-block collection was their longest and coincided with their slowest response. The shared input and image limit the independence of those observations.
+
+### What was tricky to build
+
+The timing slot and image differ from r11054. Conclusions compare the four arms within r11064. Peak RSS includes post-block verification. Point readings and actual arena capacities remain separate.
+
+### What warrants a second pair of eyes
+
+Review the 112 intervals against the counter marks and absolute rank positions. Inspect the first slide and later moved-word counts before recommending changes.
+
+### What should be done in the future
+
+Measure whether explicitly collecting after the primer can move the large relocation into preparation while reducing maximum response time at acceptable charged cost.
+
+### Code review instructions
+
+Read the [comparison](../reference/52-scanner-and-capacity.md), [intervals](../sources/52-events.tsv), [worker summaries](../sources/52-workers.tsv) and [ranges](../sources/52-ranges.tsv). Recompute all tables with [52-summary.py](../scripts/52-summary.py).
+
+### Technical details
+
+The first marked index was 3 at default capacity and 262 at 524,288 words. The first collection moved 39,245 or 39,272 words respectively, with many fewer moved on subsequent collections. The aggregate compaction timer cannot assign a duration exclusively to relocation.

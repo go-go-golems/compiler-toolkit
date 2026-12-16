@@ -25,9 +25,20 @@ for (const mode of ['vm', 'native']) {
   } finally { s.close(); }
 }
 
+// Convert the decimal literal to subnormal units independently of the reader.
+const numerator = 954256n << 149n, denominator = 10n ** 45n;
+const nearest = numerator / denominator + BigInt(2n * (numerator % denominator) > denominator);
+assert.equal(nearest, 680980n);
+console.log('READER-NEAREST', String(nearest), -149);
+let inputs;
 for (const [platform, log] of observations) {
+  if (platform !== 'SBCL') assert.ok(log.includes('READER ' + nearest + ' -149\n'));
   const cases = log.split('\n').filter(line => line.startsWith('COEFFICIENT '));
-  assert.equal(cases.length, 6); // 87-decimal-vm.txt, 88-qualified-vm.json and 88-main-native.json
+  // 87-decimal-vm, 88-qualified-vm, 88-main-native and 88-qualified-native.
+  assert.equal(cases.length, 2 + 1 + 3 + 3);
+  const fractions = cases.map(row => row.split(' ').slice(5, 7));
+  inputs ??= fractions;
+  assert.deepEqual(fractions, inputs, platform);
   for (const row of cases) {
     const [, places, exponent, m, b, n, d, near, den, same, rendered] = row.split(' ');
     // The recorded values are positive, with a negative binary exponent.

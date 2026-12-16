@@ -518,3 +518,81 @@ python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03
 npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
 rg '^RESULT .*","fail",0,' /home/manuel/.cache/ctk-gate/gated/local-jobs/a96e6a-j3/log|wc -l
 ```
+
+## Step 9 — Join all six ordered exports and separate a subnormal reader difference
+
+Commit `701a18f` retained the first paired groups and six exact samples. The final native collection completed at every original identity. The file and stream prerequisite now has the same status on both engines as on its 890-entry control.
+
+### Prompt Context
+
+Continuing the request quoted in Step 1.
+
+### What I did
+
+I derived the final native ledger from its complete raw log. I built [a comparison script](../scripts/88-compare.py) over the six saved exports, the 14 original SBCL statuses, the paired carry observations and the post-change fixed and exponential selection. I added the three samples from the last native failure packet to the exact arithmetic fixture. A comparison between the two literal readers required explicitly constructing one binary input.
+
+### Why
+
+The joined numbers need to distinguish repeated names, changes of registration order, different release trees and responses to random arguments. The subnormal needed a second source representation because a comparison of formatter results requires a common value first.
+
+### What worked
+
+[The joined records](../sources/88-comparison-log.txt) show 3,282 matches in 3,288 on each engine and no status changes between them. Both modes passed every original file and stream entry. The 2,392 printer matches are out of 2,398, including the generated `FORMATTER` names. All 27 observations from [the final fixed-input probe](../sources/88-coeff-exact-log.txt) printed the nearest digits of the exact argument on the same fractions, while the simpler fraction crossed the midpoint in every case. The ticket passed `docmgr doctor` and every local guide link resolved.
+
+### What didn't work
+
+The six original RT disagreements remain in [the native packet export](../sources/88-qualified-native.json) and its VM counterpart. Three additional `FORMAT.E.26` pairs ended with `6615864 / 6615865`, `1680282 / 1680283` and `954256 / 954257`. In the [decimal spelling comparison](../sources/88-coeff-all-log.txt), `9.54256e-40` first gave `COEFFICIENT 6 -39 680979 -149` in SBCL but `COEFFICIENT 6 -39 680980 -149` in CTK. The program completed, but that observation compared different inputs.
+
+### What I learned
+
+The exact decimal literal occupies about 680979.84 single subnormal units. The nearest value uses significand 680980. I kept the original reader output and explicitly constructed the same rounded binary value with `SCALE-FLOAT` before the comparison. Both engines and SBCL then returned `0.954256e-39`.
+
+### What was tricky to build
+
+The same randomized name can differ between the two chapter contexts without any change in the formatter. The comparison preserves both statuses and separates those raw observations from the deterministic reproducer. The post-carry field run has its own counts and never replaces a row of the earlier chapter job.
+
+### What warrants a second pair of eyes
+
+Read the `vm_to_native` and `context_to_qualified` entries of the comparison result. Check that `native_without_invocation` lists the ten original control references. Verify the last few `COEFFICIENT-CHECK` records alongside `READER` and `READER-NEAREST` on the final fixed input.
+
+### What should be done in the future
+
+Record the separate cross-host verdicts for the restoration and precision unit suites. The coordinated whole-registry release run remains the release-wide observation.
+
+### Code review instructions
+
+The input digest, Gate snapshot IDs, run order and comparison constraints are in the final section of the applied guide. The Python helper below only summarizes the already completed fixed-input job.
+
+### Technical details
+
+```sh
+python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/03-ledger.py /home/manuel/.cache/ctk-gate/gated/local-jobs/d5078f-j3/log --save 88-qualified-native
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/88-oracle.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-compare && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-compare; npm run -s gate -- unlink 88-oracle.local.ts
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+python3 - <<'PY'
+n, d = 954256 << 149, 10**45
+q, r = divmod(n, d)
+print('below', q, 'twice remainder', 2 * r, 'denominator', d, 'nearest', q + (2*r>d))
+PY
+npm run -s gate -- link ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/87-fields.ts && npm run -s gate -- plan test --base 1821c24 --suites cl/print-fields && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 1821c24 --no-supersede --suites cl/print-fields; npm run -s gate -- unlink 87-fields.local.ts
+python3 - <<'PY'
+from pathlib import Path
+import json
+rows = [json.loads(row.split(' ', 1)[1]) for row in Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-coeff-exact-log.txt').read_text().splitlines() if row.startswith('COEFFICIENT-CHECK ')]
+for engine in ('SBCL', 'vm', 'native'):
+    samples = [item for item in rows if item['platform']==engine]
+    matched = [item for item in samples if item['rendered']=='0.'+item['exact']['nearest'][0]+'e'+item['exponent']]
+    split = [item for item in matched if [item[key]['midpoint'] for key in ('exact','rationalized')]==['below','above']]
+    print(engine, len(samples), 'match exact', len(matched), 'below/above', len(split))
+PY
+docmgr doc relate --doc ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-compare.py:Join original ordered outcomes across modes without substituting answers' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-comparison-log.txt:Observed outcome changes by original identity' --file-note 'ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/sources/88-coeff-exact-log.txt:Independent decimal checks with identical binary inputs' --file-note 'apps/common-lisp/src/world/native-transfer.ts:Immediate requests for bare control-variable references'
+docmgr doctor --ticket CTK-CL-018 --stale-after 30
+python3 - <<'PY'
+from pathlib import Path
+import re
+for document in [Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/reference/85-qualifying-composite-streams-and-the-common-lisp-printer.md'),Path('ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/log/85-streams-and-printer-qualification-diary.md')]:
+    links = [link for link in re.findall(r'\]\(([^)]+)\)',document.read_text()) if not link.startswith(('https://','http://','#'))]
+    pending = [link for link in links if not (document.parent / link.split('#')[0]).exists()]
+    print(document.name, len(links), pending)
+PY
+```

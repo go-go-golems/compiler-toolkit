@@ -1,0 +1,237 @@
+#gate node_modules ready
+#gate cl/print-compare: python3 ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/scripts/88-compare.py
+#gate in /home/manuel/.cache/ctk-gate/gated/local-jobs/c57917-j2/enforce on CPUs 0,1,2,3; whole; 2026-12-16T07:31:13.889Z
+#gate enforced: 26 of the tree's 9325 files (its declared inputs), traced
+{
+  "vm": {
+    "chapters": {
+      "files": {
+        "cases": 87,
+        "passed": 87,
+        "entered": 0
+      },
+      "streams": {
+        "cases": 803,
+        "passed": 803,
+        "entered": 0
+      },
+      "printer": {
+        "cases": 2398,
+        "passed": 2392,
+        "entered": 0
+      }
+    },
+    "main_to_qualified": {
+      "INPUT-STREAM-P.4": [
+        "fail",
+        "pass"
+      ],
+      "OUTPUT-STREAM-P.4": [
+        "fail",
+        "pass"
+      ],
+      "OPEN-STREAM-P.3": [
+        "fail",
+        "pass"
+      ],
+      "OPEN-STREAM-P.5": [
+        "fail",
+        "pass"
+      ],
+      "FORMAT.E.26": [
+        "pass",
+        "fail"
+      ]
+    },
+    "context_to_qualified": {},
+    "archive_disagreements": [
+      "FORMAT.F.5",
+      "FORMAT.F.8",
+      "FORMAT.F.45",
+      "FORMATTER.F.45",
+      "FORMAT.E.6",
+      "FORMAT.E.26"
+    ]
+  },
+  "native": {
+    "chapters": {
+      "files": {
+        "cases": 87,
+        "passed": 87,
+        "entered": 87
+      },
+      "streams": {
+        "cases": 803,
+        "passed": 803,
+        "entered": 803
+      },
+      "printer": {
+        "cases": 2398,
+        "passed": 2392,
+        "entered": 2388
+      }
+    },
+    "main_to_qualified": {
+      "INPUT-STREAM-P.4": [
+        "fail",
+        "pass"
+      ],
+      "OUTPUT-STREAM-P.4": [
+        "fail",
+        "pass"
+      ],
+      "OPEN-STREAM-P.3": [
+        "fail",
+        "pass"
+      ],
+      "OPEN-STREAM-P.5": [
+        "fail",
+        "pass"
+      ]
+    },
+    "context_to_qualified": {},
+    "archive_disagreements": [
+      "FORMAT.F.5",
+      "FORMAT.F.8",
+      "FORMAT.F.45",
+      "FORMATTER.F.45",
+      "FORMAT.E.6",
+      "FORMAT.E.26"
+    ]
+  },
+  "profile": [
+    "x64",
+    "v24.18.0",
+    "751860c5cc616b4868b94fd8288cbb168347e061cff747504355d03fe36635c9"
+  ],
+  "vm_to_native": {},
+  "native_without_invocation": [
+    "PRINT-LINES.1",
+    "PRINT-BASE.INIT.1",
+    "PRINT-RADIX.INIT.1",
+    "PRINT-CASE.INIT.1",
+    "PRINT-CIRCLE.INIT.1",
+    "PRINT-LEVEL.INIT.1",
+    "PRINT-LENGTH.INIT.1",
+    "PRINT-LINES.INIT.1",
+    "PRINT-READABLY.INIT.1",
+    "PRINT-RIGHT-MARGIN.INIT.1"
+  ],
+  "decimal_after_carry": {
+    "vm": {
+      "cases": 82,
+      "passed": 76,
+      "entered": 0,
+      "status_changes": []
+    },
+    "native": {
+      "cases": 82,
+      "passed": 77,
+      "entered": 82,
+      "status_changes": [
+        "FORMAT.E.26"
+      ]
+    }
+  },
+  "carry_fields": {
+    "SBCL": {
+      "cases": 32,
+      "changed": []
+    },
+    "CTK": {
+      "cases": 32,
+      "changed": [
+        "\"~5e\" 9.9999",
+        "\"~6e\" 9.9999",
+        "\"~7e\" 9.9999",
+        "\"~7e\" -9.9999",
+        "\"~6e\" 9.9999e9",
+        "\"~7e\" 9.9999e9",
+        "\"~7e\" 9.9999e-10",
+        "\"~6,,1,1,'*e\" 9.9999e9",
+        "\"~5,,,0e\" 9.9999",
+        "\"~6,,,0e\" 9.9999",
+        "\"~6,,,-1e\" 9.9999",
+        "\"~7,,,-1e\" 9.9999",
+        "\"~7,,,2e\" 9.9999"
+      ]
+    }
+  },
+  "reference_columns": [
+    "sbcl",
+    "vm",
+    "native"
+  ],
+  "reference": {
+    "FORMAT.F.5": [
+      "fail",
+      "fail",
+      "fail"
+    ],
+    "FORMAT.F.8": [
+      "fail",
+      "fail",
+      "fail"
+    ],
+    "FORMAT.F.45": [
+      "fail",
+      "fail",
+      "fail"
+    ],
+    "FORMATTER.F.45": [
+      "fail",
+      "fail",
+      "fail"
+    ],
+    "FORMAT.F.45B": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "FORMATTER.F.45B": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "FORMAT.F.46": [
+      "fail",
+      "pass",
+      "pass"
+    ],
+    "FORMATTER.F.46": [
+      "fail",
+      "pass",
+      "pass"
+    ],
+    "FORMAT.F.46B": [
+      "fail",
+      "pass",
+      "pass"
+    ],
+    "FORMATTER.F.46B": [
+      "fail",
+      "pass",
+      "pass"
+    ],
+    "FORMAT.F.47": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "FORMATTER.F.47": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "FORMAT.E.5": [
+      "pass",
+      "pass",
+      "pass"
+    ],
+    "FORMAT.E.6": [
+      "fail",
+      "fail",
+      "fail"
+    ]
+  }
+}

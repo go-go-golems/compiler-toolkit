@@ -1,0 +1,7 @@
+r11066 cl/gc-probe @x64 (job j11067 on uu): its items passed
+  uu:~/ctk-uu/gated/jobs/0cfb9f-j11067/log, its last 5 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-x64-node24)
+    | #gate cl/gc-probe: node --conditions=ctk-source ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/00-probe.mjs
+    | #gate in /home/manuel/ctk-uu/gated/jobs/0cfb9f-j11067/enforce on CPUs 0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31; whole; 2026-12-16T18:59:26.019Z
+    | #gate enforced: 553 of the tree's 10998 files (its declared inputs), traced
+    | Verified Collection, help, compact, scan, slot, one marked pair

@@ -99,3 +99,81 @@ docmgr task check --ticket CTK-CL-GC-01 --id xkmd
 ```
 
 Baseline production revision `e544e74`. The ticket starts at `dbf24a3`.
+
+## Step 2: Probe the real collector and compare four discovery rules
+
+I committed the ticket charter in `9374a8e`. I then built an executable plan grammar and a recording heap under `scripts/`. A declaration runs a build callback. The plan reuses the toolkit graph for the dependent computations. A separate subscriber observes one completed collection at a time.
+
+Both workers passed the final service experiment. The ten full intervals wholly within the report stream separate short-lived work from the first slide and the forced flush. They show a small young live set and a large host traversal.
+
+### Prompt Context
+
+**User prompt**
+
+See Step 1.
+
+**Assistant interpretation**
+
+Design a small collector grammar and measure its assumptions against real Common Lisp heaps. Keep the experiment in the ticket and deliver a technical guide on reMarkable.
+
+**Inferred user intent**
+
+Determine how to compare and reuse sound collectors with explicit boundaries between plan construction, execution and inspection.
+
+### What I did
+
+- Verified the visibility of the native scan, slot lookup and compact entry point and the toolkit's passive collection and documentation behavior in `r11066` on both architectures.
+- Verified DAG invalidation, one computation per shared source, cyclic reachability, build snapshot isolation and contextual documentation in `r11069`.
+- Built direct and indirect controls with distinct scalar, vector copy, weak, host, immediate-owner and young-cycle paths.
+- Built private images with PERF-01, used the same report oracle, edited a threshold with its timestamp preserved and checked the dependent recompilations, warm reload and final reply.
+- Summarized the receipts in `sources/03-study.tsv` and audited post-slide counts and bytes across boundaries.
+
+### Why
+
+The real question is whether a smaller set of roots still finds every object the actual collector retains. The probe never frees an object based on an experimental rule. Using the production mark once avoids asking an arbitrary provider to enumerate twice.
+
+### What worked
+
+`r11083` passed the corrected seven-survivor control. `r11088` passed on uu and bling. Of 1,386,005 new words in ten interior x64 intervals, 2,865 survived (0.2067%). On arm64, 3,299 of 1,385,548 survived (0.2381%). Only 30 of 311,040 old strong fields belonged to dirty live holders on either worker. The scalar and bulk rule still missed 32 and 40 young survivors. Recorded host edges explained all remaining survivors. Repeated application loading reclaimed old objects too.
+
+### What didn't work
+
+`cat > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts` reported `zsh:1: no such file or directory: ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts`. `npm run -s gate -- link ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts` returned `gate: ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts: no such file or directory`. I created `gate/` and reran the command. `rg -n 'class Graph|use\\(|set\\(|node\\(|stages\\(|\\bget\\(' packages/toolkit/src/graph.ts` returned `rg: packages/toolkit/src/graph.ts: IO error for operation on packages/toolkit/src/graph.ts: No such file or directory (os error 2)`. The implementation is in `stages.ts`.
+
+The same probe command below failed first in `r11072` with `AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value: assert(heap.alive(w))`. Adding names in `r11075` gave `AssertionError [ERR_ASSERTION]: byOld not live`. I had recorded a provider's edges without forwarding them. I added `yield w` on every path, including the old and immediate cases. The second control now routes an old cell and symbol through a provider. The exact rejected rows and stack traces are in `sources/02-{control,named}-*.txt`. This was instrumentation loss, not a production heap change.
+
+`rg -n '(machine:|machine =|get machine|\\.machine\\.)' apps/common-lisp/src/world/{session,runtime,read}.ts` reported `rg: apps/common-lisp/src/world/runtime.ts: No such file or directory (os error 2)`. The session owns the machine in `session.ts`.
+
+### What I learned
+
+The host yielded 638,732 fields in the ten interior uu traces. A tiny dirty arena cannot by itself establish low pause time. A complete nursery needs a less expensive rule for stable host state.
+
+### What was tricky to build
+
+An old word can reach a young word through a symbol's metadata. A live young owner can also have outgoing host edges. The first observed service row covers the time since a prior collection during restore. I excluded it from the complete intervals, and separated the forced flush.
+
+### What warrants a second pair of eyes
+
+Check the generator forwarding in `02-observe.mjs` and how the full scan restricts the comparison to live old owners. In particular the last variant consumes an oracle unavailable to an independent nursery.
+
+### What should be done in the future
+
+Measure whether installed program names explain repeated side traversal, then specify an implementation that does not depend on the oracle.
+
+### Code review instructions
+
+Start with `00-probe.mjs` and `01-study.mjs`. Follow the synthetic witnesses through `02-controls.mjs`. Compare an individual `CYCLE` with the headings in `04-audit.py`. Review the raw Gate artifacts before relying on an aggregate.
+
+### Technical details
+
+All service executions used Gate in tmux. I used the repository's ticket client and a separate session per attempt. File names in `sources/` track request labels.
+
+```sh
+mkdir -p ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/gate/84-age.ts
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/gc-probe --suites cl/gc-probe
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base dbf24a3 --no-supersede --also cl/gc-age --suites cl/gc-age
+python3 -B ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/04-audit.py 03-study > ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/sources/03-study.tsv
+```
+
+No compiler sources were altered. All timing numbers are from separate timing requests.

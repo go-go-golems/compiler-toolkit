@@ -1,0 +1,29 @@
+r11072 cl/gc-probe @arm64 (job j11074 on bling): 1 item did not pass
+  cl/gc-probe: fail: cl/gc-probe on bling: exited 1; log /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11074/log / cl/gc-probe/ok on bling: 0 passed, expected at least 1; 1 failed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11074/log, its last 26 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/gc-probe: node --conditions=ctk-source ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/00-probe.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11074/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T19:03:35.542Z
+    | #gate enforced: 556 of the tree's 11025 files (its declared inputs), traced
+    | node:internal/modules/run_main:107
+    |     triggerUncaughtException(
+    |     ^
+    |
+    | AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+    |
+    |   assert(heap.alive(w))
+    |
+    |     at controls (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11074/enforce/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/02-controls.mjs:43:70)
+    |     at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11074/enforce/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/02-controls.mjs:55:1
+    |     at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    |     at async node:internal/modules/esm/loader:650:26
+    |     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+    |   generatedMessage: true,
+    |   code: 'ERR_ASSERTION',
+    |   actual: false,
+    |   expected: true,
+    |   operator: '==',
+    |   diff: 'simple'
+    | }
+    |
+    | Node.js v26.8.1

@@ -1,0 +1,26 @@
+r11075 cl/gc-probe @arm64 (job j11077 on bling): 1 item did not pass
+  cl/gc-probe: fail: cl/gc-probe on bling: exited 1; log /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11077/log / cl/gc-probe/ok on bling: 0 passed, expected at least 1; 1 failed
+  bling:~/ctk-arm64/gated/jobs/0cfb9f-j11077/log, its last 23 lines:
+    | #gate node_modules copied from the host's cache (lockfile c4779816d0b45a5d-linux-arm64-node26)
+    | #gate cl/gc-probe: node --conditions=ctk-source ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/00-probe.mjs
+    | #gate in /home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11077/enforce on CPUs 0,1,2,3,4,10,11,12,13,14; whole; 2026-12-16T19:04:47.780Z
+    | #gate enforced: 556 of the tree's 11028 files (its declared inputs), traced
+    | node:internal/modules/run_main:107
+    |     triggerUncaughtException(
+    |     ^
+    |
+    | AssertionError [ERR_ASSERTION]: byOld not live, {"beforeObjects":14,"beforeWords":37,"oldObjects":4,"oldWords":8,"youngObjects":10,"youngWords":29,"liveOld":4,"liveOldWords":8,"liveYoung":4,"liveYoungWords":12,"roots":6,"youngRoots":1,"scalarWrites":4,"bulkWrites":1,"scalarOwners":2,"bulkOwners":1,"oldFields":3,"dirtyFields":2,"oldToYoung":2,"unrecorded":0,"oldWeak":1,"oldWeakToYoung":1,"registrations":4,"providers":3,"providerFields":3,"oldSide":1,"youngSide":1,"immediateSide":1,"movedWords":6,"reclaimedWords":17,"coverage":{"direct":{"missing":2,"missingWords":6,"extra":0},"scalar":{"missing":1,"missingWords":3,"extra":0},"arena":{"missing":0,"missingWords":0,"extra":0},"observed":{"missing":0,"missingWords":0,"extra":3}}}
+    |     at controls (file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11077/enforce/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/02-controls.mjs:44:5)
+    |     at file:///home/manuel/ctk-arm64/gated/jobs/0cfb9f-j11077/enforce/ttmp/2026/12/16/CTK-CL-GC-01--composable-garbage-collection-for-common-lisp-and-the-compiler-toolkit/scripts/02-controls.mjs:56:1
+    |     at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    |     at async node:internal/modules/esm/loader:650:26
+    |     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5) {
+    |   generatedMessage: false,
+    |   code: 'ERR_ASSERTION',
+    |   actual: false,
+    |   expected: true,
+    |   operator: '==',
+    |   diff: 'simple'
+    | }
+    |
+    | Node.js v26.8.1

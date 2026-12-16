@@ -8,6 +8,7 @@ export default (g: GateConfig) => {
   for (const [name, proof, data] of [
     ['cl/storage-costs', '39-workers-raw.txt', 'cl19-ordinary-120ed7b.jsonl'],
     ['cl/storage-late', '45-repeat-raw.txt', 'cl19-repeat-ea0e106.jsonl'],
+    ['cl/storage-direct', '49-host-raw.txt', 'cl19-direct-5d26273.jsonl'],
   ] as const) {
     const records = [ticket + 'sources/' + proof, ticket + 'sources/' + data];
     g.suite({

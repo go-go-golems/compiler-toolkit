@@ -91,6 +91,14 @@ RelatedFiles:
       Note: Qualify eight fresh fingerprints with six sample positions
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/47-late-local.txt
       Note: Check paired differences and early-versus-late drift
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt
+      Note: Independent isolated primitive qualifications
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/51-consolidated.txt
+      Note: Exact article command verifies four archived data cohorts
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/51-direct-local.txt
+      Note: Measured 13.97 percent paired finite regression on 1048576 calls per batch
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.jsonl
+      Note: Long direct-call workload on the original implementation
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-ordinary-120ed7b.jsonl
       Note: Paired ordinary allocation timing on uu
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-repeat-ea0e106.jsonl
@@ -669,10 +677,6 @@ To test whether the single warm-up hid a different long-running result, repeat t
 
 Keep the four balanced process orders, calibration, counters, capacity and two source graphs. Record all six samples, including any below the pilot target. Qualify all eight worker fingerprints again after altering the loop. Calculate the paired comparisons with the late-window medians, record early-to-late changes and treat the four blocks as the independent units. Six measurements sharing a process do not give six independent process histories. The late window describes this interval of work, with no guarantee that the process has reached a stationary distribution.
 
-## Integrated production checkpoint
-
-The production branch at `c07e5ea` passed [r9296](../sources/31-verdict.txt) with 366 of 366 items freshly run on tree `577ed8df21643a97`. Both x64 and arm64 ran 807 Common Lisp tests with checks off and 807 with checks on. Workbench reported 56 tests per mode on x64. Both x64 typechecks passed. The [request](../sources/31-checkpoint.txt) records the scheduler code revision warning. These numbers describe the configured checkpoint, which does not run every optional conformance program. The separate worker and workload probes complement that verdict.
-
 ### Establish which worker actually ran
 
 The repeated-batch qualification exposed an important distinction between reading a file at execution and naming it in a cached verdict. At this ticket's base, `tools/gate/cache.ts` excludes paths under `ttmp/` from the tree index passed to the fingerprint function. The exact workload files can be present in the execution sandbox while a change to those files is absent from the cache key. Changing the loop in `worker.mjs` alone produced [r9523](../sources/43-verdict.txt) with nine previous passes and zero new executions. Its [worker log](../sources/43-repeat-raw.txt) names the previous jobs and contains a single `sample` per workload. A six-batch qualification must include `sample-1` through `sample-6`. Discard this result for the follow-up.
@@ -717,3 +721,151 @@ The simplest follow-up would repeat the same four timed processes for `CONS`, ea
 Choose a single count for these direct calls. The shortest batch in the repeated `CONS` series averaged 1.8417 µs per application. A one-millisecond disturbance represents one part in a thousand of a one-second batch, a smaller fraction than the observed +1.81% to +22.11% effect. At that rate a one-second batch requires at least `ceil(1,000,000 / (1.8417 × 256))` repetitions. The next power of two in the existing doubling protocol is 4,096, giving 1,048,576 applications per batch. Record any batch that proves faster. The longer test uses the same application import, test code, timing method and analysis. Its different execution history is an intentional change.
 
 The calculation still estimates the whole public primitive call, including the returned element check. It cannot establish a cost per comparison in `Heap.make`. Compare `D / B`, `D / C` and the two controls in this setting. Report both the earlier observation and this follow-up even if they disagree.
+
+### Measured cost of an isolated call
+
+The isolated measurement ran the exact source pair `8df03f6` and `c07e5ea` from driver `5d26273`. The [four fresh jobs](../sources/49-verdict.txt) in r9693 supplied [32 unclocked records](../sources/49-host-raw.txt). Their common pin was `1225fbe42ef699a9a85497222359b5bcb7c82761b0be11a6d94b656b4b11e6ed`. The [timing request r9698](../sources/50-direct.txt) returned [128 records](../sources/cl19-direct-5d26273.jsonl). The [archived analysis](../sources/51-direct-local.txt) verifies all four fingerprints and the 96 measured batches. Each batch included 1,048,576 successful applications, 3,145,728 words and 245 collections. The [scheduler](../sources/cl19-direct-5d26273.state.txt) used CPU 15 on uu. Its clock changed from 3,796 to 3,791 MHz. No other CPU in the same group exceeded 0.2% activity during the measurement.
+
+| Isolated primitive | A | B | C | D |
+|---|---:|---:|---:|---:|
+| Early median in µs per call | 1.8793 | 1.8759 | 1.9226 | 2.1514 |
+| Late median in µs per call | 1.8650 | 1.8611 | 1.8956 | 2.1322 |
+| Paired late / early ratio | 0.9902 | 0.9848 | 0.9917 | 0.9966 |
+
+| Paired comparison | Block 1 | Block 2 | Block 3 | Block 4 | Median |
+|---|---:|---:|---:|---:|---:|
+| Current limit, D / C | +16.63% | +11.38% | +13.33% | +10.49% | +12.36% |
+| Default revision, C / A | +0.51% | +2.48% | −0.59% | +2.65% | +1.50% |
+| Finite revision, D / B | +18.58% | +13.66% | +14.28% | +13.66% | +13.97% |
+| Original limit, B / A | −1.14% | +0.43% | −1.41% | −0.21% | −0.68% |
+
+All 96 samples exceeded the one-second target. The isolated experiment confirms a penalty for the frequent bounded calls in this workload. Each of the four finite revision differences exceeds the largest absolute difference in either control. That contrast merits a focused change. The data have not identified which CPU instructions or allocations cause the difference. The experiment compares complete calls, including root registration, dispatch, result handling and checking the returned pair. It cannot attribute the penalty to a particular JavaScript operation or extend it to arbitrary Lisp code.
+
+## Experiment with reservation lifetime
+
+### The observed duplication
+
+The current implementation at `c07e5ea` prepares a condition object and its distinguished refusal once per bounded session. `Machine.drive` calls `Heap.reserve` for every fresh outer drive. That method independently constructs a record with limits and phase, a result object and methods for marking delivery and releasing ownership. `Machine` tracks both a configured `storage` field and an active `reservation` field. The heap also retains a reference to the active reservation.
+
+The direct-call workload makes 1,048,576 outer drives per timed batch. The configured word count, refusal identity and hard limit are identical across all of those drives. The phase, selected transfer and heap's active owner have narrower lifetimes. Repeating the construction of the stable fields on every entry is unnecessary. The observed extra cost could instead be due to steps such as the allocator's fast-path predicate. This experiment tests one hypothesis while keeping the predicate and the generated caller unchanged.
+
+### Domain and invariants
+
+The same initialized synchronous `Session` and legal active allocations remain in scope. The session can make repeated calls, enter a Lisp callback synchronously through the host, select nonlocal exits while a cleanup is pending and reach the hard limit. A restored world has its own session, condition classes, marker and allowance. Keep one owner for the fixed configuration and one explicit association between an active heap and the reservation currently installed on it.
+
+- The measured allowance stays at 44 words inside `M`. The prepared Lisp condition remains a separate two-word object retained by `Conditions`. The reservation owns no additional Lisp root.
+- A bare heap, idle session, completed drive and heap after session close use only the hard limit. A new outer drive starts armed even if the previous one ended during a delivery.
+- Two drives of the same machine reached through a synchronous nested call share the active reservation. The inner call cannot reset or release it. The original machine's `running` flag already identifies this relationship.
+- The collector still publishes no incomplete object and protects the same in-flight fields. Neither compaction, typed condition dispatch, image traversal nor rearming logic changes.
+- The controlling identity for `delivered()` remains the selected transfer, including through host suspension and nested cleanup. Completion of an arbitrary inner drive is never evidence of recovery.
+
+### Proposed ownership and operation
+
+Keep a small reusable reservation object allocated once when the service prepares a bounded session. Let the heap derive `N` and `M - 2B` once from its immutable maximum. The heap's existing active field becomes a borrowed reference, present only for the outer drive. Keep the actual classed `LispFault` with the condition service and machine. The heap needs only the opaque refusal object. The public `Session` constructor, `HeapOptions`, `call`, `describe`, `close` and image APIs do not change. Replace the internal immediate reservation operation directly. No user-facing option selects the two designs.
+
+```text
+bounded Session after bootstrap or restore
+    Conditions ─── temporary owner ── prepared Lisp record
+    Machine.storage ── typed refusal and reusable reservation
+                               │
+              outer entry      │      outer finally
+                 attach        │         detach
+                               ▼
+    Heap.active reservation, present only during that drive
+```
+
+```text
+prepareStorage():
+    skip if the session uses the ordinary unlimited budget
+    prepare and retain the condition as before
+    refusal = the one typed marker
+    storage = { refusal, reservation: heap.reservation(B, refusal) }
+
+outer drive:
+    reservation.enter()                  # set armed before the first allocation
+    try:
+        run the same dispatch loop
+        when the selected transfer arrives:
+            reservation.delivered()
+    finally:
+        reservation.leave()              # drop heap's active reference
+        clear the selected transfer
+
+nested drive:
+    use the existing active reservation   # no enter, no leave
+
+close idle session:
+    drop the prepared condition owner
+    release the machine's storage reference
+```
+
+Creation of a reservation must not activate it. On entry preserve the existing refusal to overwrite an active owner. On leave detach only the reservation that owns the association. Another idle reservation prepared against that heap cannot disarm an active operation. A field on the prepared reservation can expose the immutable `words` value to `session.describe()` without retaining a duplicate machine variable. Markers and limits belong to the reservation's configuration. Its phase is relevant only while the heap owns an active reference. An outer entry overwrites the phase before publishing that reference. This permits recovery from a hard failure in the previous call.
+
+`Session.submit` already marks the session active for its synchronous duration and rejects a second independent submission. Internal callbacks and nested operations reuse the live machine. `Session.close` already refuses to run during an active submission. Use those boundaries rather than introducing another reentrancy flag or queue. On shutdown, `Conditions.close` releases its temporary owner and clears the machine's reference. No session state remains attached to an idle heap. Restoration must build its own reservation only after `restoreImage` has installed the destination world.
+
+### Alternatives and how to decide
+
+Keeping the current code is the simplest alternative. It already implements the correct semantics. Its duplicate active reservation field and measured penalty motivate the experiment. Permanently arming the heap at session construction would be shorter, but would also change allocations made by the embedder between calls. Resetting at every nested drive would allow a callback to open a second delivery while the first transfer is suspended. Caching a pool of reservation objects would add an allocation policy for a state that only one outer drive uses. Special-casing `CONS` or changing its host call path would answer a different question.
+
+Retain the revision if it preserves every tested behavior and gives a simpler ownership model or a measured benefit that justifies its complexity. The speed estimate is evidence for a decision, not an automated correctness threshold. Preserve both results when the data are inconclusive. Reassess another implementation only if the remaining cost can be isolated without a separate call path or duplicated root management.
+
+### Implementation and verification sequence
+
+1. Keep the existing pressure and timing evidence at `c07e5ea`. Before changing runtime code, review this addition and publish the updated guide.
+2. Replace the internal reservation constructor and change the machine and condition service to use the single configured owner. Add a focused heap test that separates preparation from activation, checks that a second owner cannot take over, leaves during delivery, and enters again at the ordinary limit. Use an existing full-data fixture to verify idle allocations and close after actual session pressure. Check the permanent tests in both toolkit checks modes.
+3. Rerun the constrained, literal, historical and transfer probes on both hardware workers with VM and real native execution. Compare the observed charges, invocation counts, hard limits, effects and root lifetimes to the archived evidence. Re-run the ordinary branch checkpoint.
+4. Freeze the candidate source and repeat the same direct A/B/C/D workload. Keep A/B at `8df03f6`. Only replace the candidate graph in C/D, its reverse patch and source manifest. Preserve old records and their own inventory. Verify that the timed worker, coordinator, schedule, fixture and wrappers are byte-for-byte the earlier instrumented programs, then qualify all four new fingerprints on uu before measuring. Use `tools/bench/uu.sh` in tmux and the same analysis of early and late medians. Compare within-block effects in each measurement. A subtraction of wall times across different timing requests would confound changes in execution conditions with changes to the runtime.
+5. Interpret the results and explain which implementation remains. Keep the unchanged Lisp workload and the negative results in the ticket and article.
+
+## Reproduce the comparisons
+
+The following analysis runs on the evidence committed with this ticket. It does not run a timer or need new worker reservations. Use tmux from the repository root. The two configuration links select only the evidence readers.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
+  trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-records,cl/storage-costs,cl/storage-late,cl/storage-direct
+)
+```
+
+Each timing has a distinct instrumentation revision. To rerun one of them, prepare a private worktree containing the exact revision and its workspace dependencies. Use the corresponding configuration in the table. The comparison checks the public application's source graph against the `8df03f6` and `c07e5ea` manifests. Running it on a newer application revision would change the question.
+
+| Measurement | Driver revision | Gate file | Profiles |
+|---|---|---|---|
+| Short | `120ed7b` | `73-compare.ts` | Staging and `a` through `d` on `vm` and `native` |
+| Repeated | `ea0e106` | `73-compare.ts` | Staging and `a` through `d` on `vm` and `native` |
+| Direct | `5d26273` | `76-host.ts` | `a` through `d` on `host` only |
+
+The direct-call selection is shown below. The preceding comparisons use the staging suite `cl/storage-stage` plus the eight corresponding `cl/storage-check-<variant>-<profile>` suites. Use a fresh timing label and output directory so an independent repetition keeps the archived files intact.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/76-host.ts"
+  trap 'npm run -s gate -- unlink 76-host.local.ts' EXIT
+  npm run -s gate -- test --base 8df03f6 --no-supersede \
+    --suites cl/storage-check-a-host,cl/storage-check-b-host,cl/storage-check-c-host,cl/storage-check-d-host
+)
+```
+
+Retrieve the four job logs with `npm run -s gate -- log REQUEST cl/storage-check-a-host@x64 --tail 25` and the other three letters. Verify the distinct worker fingerprints, complete per-worker phases and script pin. The exact remote commands and log capture paths used here are in the implementation diary. For a new measurement, link the same configuration and submit the timing through the repository wrapper. The wrapper owns CPU placement and copies the result and scheduler records.
+
+```sh
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/76-host.ts"
+  trap 'npm run -s gate -- unlink 76-host.local.ts' EXIT
+  OUT="$PWD/$ticket/sources" tools/bench/uu.sh cl19-direct-replication
+)
+```
+
+To compare the new records, point the matching entry in `gate/75-costs.ts` at the new logs and timing file, then run the archival check from this section. Preserve the measured label as the JSONL basename because the reader verifies it on every line. Scripts `08-timing/sources.py` and `08-timing/runner.py` are the relevant inventory and scheduling implementations. The latter is only invoked through Gate.
+
+## Integrated production checkpoint
+
+The production branch at `c07e5ea` passed [r9296](../sources/31-verdict.txt) with 366 of 366 items freshly run on tree `577ed8df21643a97`. Both x64 and arm64 ran 807 Common Lisp tests with checks off and 807 with checks on. Workbench reported 56 tests per mode on x64. Both x64 typechecks passed. The [request](../sources/31-checkpoint.txt) records the scheduler code revision warning. These numbers describe the configured checkpoint, which does not run every optional conformance program. The separate worker and workload probes complement that verdict.

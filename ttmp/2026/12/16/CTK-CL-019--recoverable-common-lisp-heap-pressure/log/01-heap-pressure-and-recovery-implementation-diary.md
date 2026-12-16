@@ -212,7 +212,7 @@ docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common
 
 ## Step 4 — Find a literal-construction boundary that masks pressure
 
-Commit `146e79a` contains the original accounting and exact-boundary controls. A separate audit of local exception translators found a problem that requires a reader test. Both x64 worker jobs in r9274 now pass.
+Commit `1466e79` contains the original accounting and exact-boundary controls. A separate audit of local exception translators found a problem that requires a reader test. Both x64 worker jobs in r9274 now pass.
 
 ### Prompt Context
 
@@ -781,4 +781,78 @@ npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap
 ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate wait r9693
 for suite in storage-check-a-host storage-check-b-host storage-check-c-host storage-check-d-host; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9693 cl/$suite@x64 --tail 25; done
 rg -o '"fingerprint": "[0-9a-f]{64}"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt |sort|uniq -c; rg -c '^r9693 ' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt; rg -o '"phase": "[^"]+"' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt |sort|uniq -c; rg '^    \| #gate cl/storage-' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt |awk '{print $NF}'|sort|uniq -c
+```
+
+## Step 13 — Confirm the per-drive regression and design a lifetime experiment
+
+Driver `5d26273` produced the isolated direct measurement in r9698. The longer batches exposed a regression of about fourteen percent per call at the finite budget. The coordinator asked for a simpler lifetime model if justified by an unchanged workload. This step updates the design before any new production edit.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Ran the focused timing on uu. Extended the archive reader to check the direct profile and executed the exact combined Gate command intended for the article. Read the prior CL-016 and RET5 report structure and the requested vault and textbook writing skills. Recorded how to test one reservation per session while keeping active ownership per outer drive. Corrected a transcription of the early measurement commit to `1466e79` in Step 4.
+
+### Why
+
+The aggregate list kernels do not isolate an outer entry per object. A separate measurement also removes the preceding workloads from this process history. The confirmed result gives a specific reason to reconsider what is allocated on every drive.
+
+### What worked
+
+Gate confirmed the 32 qualifying observations and 128 recorded rows on CPU 15. All 96 measured batches exceeded one second, each with 1,048,576 calls, 3,145,728 charged words and 245 collections. D/C was +12.36% and D/B +13.97%. Both controls crossed zero. All four archival checks passed.
+
+### What didn't work
+
+The isolated finite regression remained positive in every block (+13.66% to +18.58%). The observed timing cannot yet isolate the cause. A source search printed `rg: tools/gate/cli.ts: No such file or directory (os error 2)`. The CLI is in `tools/gate/src/cli.ts` and the multi-link implementation in `tools/gate/load.ts`.
+
+### What I learned
+
+Stable budget values and the refusal marker belong to the session. Only the phase, active owner and transfer selection depend on the current drive. Their ownership can be separated without an additional handler mechanism.
+
+### What was tricky to build
+
+Every timed record retains its original application and instrumentation digest. The incoming scheduler state file SHA-256 was `044b105459e635eb4bffe68de02ebe312175880db20a557c3eabe6bb30676b7a` before removing the trailing CPU-list space. The raw timing data are unchanged.
+
+### What warrants a second pair of eyes
+
+The proposed controller must remain inert outside an outer Lisp drive. A nested drive shares the active phase. It must not overwrite pending selection or clear the association.
+
+### What should be done in the future
+
+Obtain coordinator review and a fresh guide upload. Only then try the new reservation lifetime, validate every profile and compare the same four direct workloads.
+
+### Code review instructions
+
+Read `Measured cost of an isolated call` and `Experiment with reservation lifetime` in the design guide. See `sources/51-direct-local.txt` and the production source at `c07e5ea`.
+
+### Technical details
+
+```sh
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/76-host.ts && PATH="/tmp/ctk-cl-019-storage/ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet:$(dirname "$(command -v node)"):/usr/local/bin:/usr/bin:/bin" OUT=/tmp/ctk-cl-019-storage/ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources tools/bench/uu.sh cl19-direct-5d26273; npm run -s gate -- unlink 76-host.local.ts
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/74-records.ts" "$ticket/gate/75-costs.ts"
+  trap 'npm run -s gate -- unlink 74-records.local.ts 75-costs.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-records,cl/storage-costs,cl/storage-late,cl/storage-direct
+)
+sha256sum ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.state.txt && sed -i 's/ *$//' ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.state.txt
+rg -n 'command.*link|case .link.|-- link |-- unlink ' tools/gate/{docs/user-guide.md,cli.ts} |head -21
+for f in /home/manuel/code/wesen/go-go-golems/go-go-parc/Projects/2026/12/16/*CTK-CL-{016,RET5}*.md; do wc -w "$f"; head -35 "$f"; rg -n '^## ' "$f"; tail -16 "$f"; done
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/49-host-raw.txt:Independent isolated primitive qualifications' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/cl19-direct-5d26273.jsonl:Long direct-call workload on the original implementation' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/51-direct-local.txt:Measured 13.97 percent paired finite regression on 1048576 calls per batch' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/51-consolidated.txt:Exact article command verifies four archived data cohorts'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Confirm the narrow direct-call slowdown on uu in r9698, +13.97 percent for the finite budget. Design the reusable reservation experiment with an unchanged timing workload.'
+docmgr task add --ticket CTK-CL-019 --text 'Measure and review reservation lifetime while preserving nested calls, root ownership and recovery evidence'
+python3 - <<'PY'
+from pathlib import Path
+import re
+for d in [Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md'),Path('ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md')]:
+    links=re.findall(r'\]\(([^)]+)\)',d.read_text())
+    print(d.name,len(links))
+    for link in links:
+        if not (d.parent/link.split('#',1)[0]).exists(): print("missing",link)
+PY
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```

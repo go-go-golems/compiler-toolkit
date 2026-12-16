@@ -9,3 +9,4 @@
 - [x] Cover dynamic exits, native service points, argument construction, nested pressure and restoration <!-- t:p6pv -->
 - [ ] Run focused and checkpoint Gate profiles, publish the actual supported envelope and limits <!-- t:g80a -->
 - [ ] Complete the diary, report and coordinator handoff <!-- t:hiii -->
+- [ ] Measure and review reservation lifetime while preserving nested calls, root ownership and recovery evidence <!-- t:6z09 -->

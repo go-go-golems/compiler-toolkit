@@ -9,10 +9,15 @@ import sys
 
 here = Path(__file__).resolve().parent
 inventory = json.loads((here / '08-timing' / 'sources.json').read_text())
+proof_file, file = map(Path, sys.argv[1:])
+proof = proof_file.read_text()
+direct = '"backend": "host"' in proof
 variants = {'A': ('before', 'unlimited'), 'B': ('before', 'bounded'),
             'C': ('candidate', 'unlimited'), 'D': ('candidate', 'bounded')}
-cases = [('vm', 'SUM-KERNEL'), ('vm', 'LIST-KERNEL'), ('vm', 'CONS'),
-         ('native', 'SUM-KERNEL'), ('native', 'LIST-KERNEL')]
+cases = [('host', 'CONS')] if direct else [
+    ('vm', 'SUM-KERNEL'), ('vm', 'LIST-KERNEL'), ('vm', 'CONS'),
+    ('native', 'SUM-KERNEL'), ('native', 'LIST-KERNEL')
+]
 orders = ('ABDC', 'BCAD', 'CDBA', 'DACB')
 size = 256
 
@@ -72,17 +77,20 @@ def batches(file, qualified, phases):
         else:
             assert r['mode'] == 'measure' and orders[r['block']][r['position']] == v
             measured[b, n, r['block'], v].append(r)
-    assert len(pilots) == len(cases)*len(variants)
-    assert len(measured) == len(pilots)*len(orders)
+    assert len(pilots) == (0 if direct else len(cases)*len(variants))
+    assert len(measured) == len(cases)*len(variants)*len(orders)
     print(file.stem, 'revisions', sorted({r['gateRevision'] for r in rows}), 'records', len(rows))
     for b, n in cases:
-        for v in variants:
-            first, *pilot = pilots[b, n, v]
-            assert first['phase'] == 'first' and first['repetitions'] == 1
-            assert [p['repetitions'] for p in pilot] == [2**i for i in range(len(pilot))]
-            assert all(p['phase'] == 'pilot' and p['wallMs'] < 100 for p in pilot[:-1])
-            assert pilot[-1]['phase'] == 'pilot' and pilot[-1]['wallMs'] >= 100
-        count = max(pilots[b, n, v][-1]['repetitions'] for v in variants)
+        if direct:
+            count = 4096  # Prespecified from the fastest direct call in the original six-batch run.
+        else:
+            for v in variants:
+                first, *pilot = pilots[b, n, v]
+                assert first['phase'] == 'first' and first['repetitions'] == 1
+                assert [p['repetitions'] for p in pilot] == [2**i for i in range(len(pilot))]
+                assert all(p['phase'] == 'pilot' and p['wallMs'] < 100 for p in pilot[:-1])
+                assert pilot[-1]['phase'] == 'pilot' and pilot[-1]['wallMs'] >= 100
+            count = max(pilots[b, n, v][-1]['repetitions'] for v in variants)
         for i in range(len(orders)):
             run = {}
             for v in variants:
@@ -112,7 +120,8 @@ def report(groups):
         runs = groups[b, n]
         series = [row for run in runs for row in run.values()]
         wall = [t for r in series for t in r['wall']]
-        print(f'{b} {n}: {len(runs)} rounds, {sum(t < 100 for t in wall)}/{len(wall)} samples < 100ms')
+        target = 1000 if direct else 100
+        print(f'{b} {n}: {len(runs)} rounds, {sum(t < target for t in wall)}/{len(wall)} samples < {target}ms')
         for key in ('reps', 'calls', 'words', 'entries', 'gc', 'live'):
             print(f'  {key}: {sorted({r[key] for r in series})}', end='')
         print()
@@ -132,8 +141,7 @@ def report(groups):
                   f' CPU {median(cpu):+.2f}% rounds', ' '.join(f'{x:+.2f}' for x in times))
 
 
-proof, file = map(Path, sys.argv[1:])
-qualified, phases = qualify(proof.read_text())
+qualified, phases = qualify(proof)
 data = defaultdict(list)
 for case, run in batches(file, qualified, phases):
     data[case].append(run)

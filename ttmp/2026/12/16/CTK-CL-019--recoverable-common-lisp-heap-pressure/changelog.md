@@ -47,3 +47,7 @@ Detect stale pre-RET7 ticket fingerprints in r9523. Pin the workload in the Gate
 ## 2026-12-16
 
 Verify all 791 records from the repeated uu comparison r9535. Separate the mixed budget effect from the consistently slower finite direct-call result, and design a focused run.
+
+## 2026-12-16
+
+Confirm the narrow direct-call slowdown on uu in r9698, +13.97 percent for the finite budget. Design the reusable reservation experiment with an unchanged timing workload.

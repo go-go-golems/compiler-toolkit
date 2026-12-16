@@ -1,0 +1,21 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 58-native.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/58-native.ts, 60-inputs.ts, 61-flow-observe.local.ts -> ttmp/2026/12/15/CTK-CL-016--general-common-lisp-native-compilation/gate/61-flow-observe.ts, 73-jvm.ts, 90-events.ts (2 .local: this worktree's own)
+test ctk-cl/016-flow for ctk-cl-016-flow on tree ca0a1111916971f4 (HEAD e9f97f8 + changes): 5 demands, 5 items before listing
+  required    typecheck/apps/common-lisp          x64
+  required    cl/native-application               x64
+  required    cl/native-application               arm64
+  required    cl/flow-observe                     x64
+  required    cl/flow-observe                     arm64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+bling: copied tree ca0a1111916971f4 in 1.8 s
+uu: copied tree ca0a1111916971f4 in 5.3 s
+submitted r7729: test ctk-cl/016-flow: 5 items, expected under a minute (measured times)
+PASS  test ctk-cl/016-flow (r7729) on tree ca0a1111916971f4 after 0:19: 5 items, 5 run, 0 shared, 0 already proven
+  narrowed to --suites cl/flow-observe,cl/native-application,typecheck/apps/common-lisp: part of test's plan
+  (judged by the expectations it was submitted with, config 8056de9064f2; this checkout is tree c9f930e3b6ae944c)
+pass  typecheck/apps/common-lisp @x64      uu        ok 1
+pass  cl/native-application @x64           uu        checks-off 29, checks-on 29
+pass  cl/native-application @arm64         bling     checks-off 29, checks-on 29
+pass  cl/flow-observe @x64                 uu        ok 1
+pass  cl/flow-observe @arm64               bling     ok 1

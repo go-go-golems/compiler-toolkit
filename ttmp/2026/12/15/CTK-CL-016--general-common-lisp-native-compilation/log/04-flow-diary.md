@@ -364,3 +364,77 @@ The two hosts reported the same counts. Each tier encountered 102 compiled progr
 | Boundaries inside pending cleanup | 240 | 88 |
 
 The native tier executed 2,562 direct operations, including 82 fast calls. It accepted two kernel guards and declined two. It executed zero VM instructions in these target sessions. Each tier recorded 66 non-ordinary transitions, comprising 10 from THROW, 14 from a suspended CALL, 26 from GO, eight from RETURN-FROM and eight from RESUME. Dynamic counts describe this corpus only. The lower number of observed native boundaries is not a speed measurement.
+
+## Step 5 — Preserve cleanup demand if an observer interrupts a service
+
+The native driver publishes the stopped operation, then calls an observer, then invokes the requested machine service. Inspecting that order identified one more case. The original analysis treated a frame operation such as SCOPE as incapable of transfer. It could still be interrupted by an observer failure before the operation ran.
+
+### Prompt Context
+
+**User prompt** See Step 1.
+
+**Assistant interpretation** The coordinator confirmed observer failures belong to the service boundary. Preserve the nearest cleanup's inputs and continue to list debugger-visible locals separately.
+
+**Inferred user intent** A diagnostic callback can trigger collection or throw. Established cleanup semantics must remain valid.
+
+**Prior commit** `e9f97f8` — Check VM and native control transfers against flow maps under forced collection.
+
+### What I did
+
+- Added a test with an overwrite after several successful frame operations. The old slot is required only if an interrupted operation runs the cleanup before the overwrite. A second, unused local remains active for inspection throughout.
+- Added a real native observer that forces collection and throws when entering a nested SCOPE. The cleanup publishes the original cons. The test checks the propagated error, one resume and the surviving pair after another collection.
+- Introduced `withFailure` in `transfers`. It reads the pre-operation control stack. A local GO or RETURN-FROM can have both an exact lexical successor and an error successor if the lexical target is inside the protected expression.
+
+### Why
+
+Treating every service as an arbitrary Lisp call would also add unrelated tagbody entries and outer block exits. An observer throwing an ordinary host error first reaches the innermost established protect. A pending control is already running its cleanup, so the search skips it. The active list remains the source of debugger visibility.
+
+### What didn't work
+
+Before the fix, the following request passed the typecheck and 28 checks-off cases including the actual observer test, but failed the static assertion for SCOPE. The existing driver kept all active slots in the frame. The computational demand map lacked the failure edge. [Local result](../sources/29a-flow-host-before.txt) on `4c1a9fa964a849f5`, job `4808ba-j3`:
+
+```sh
+CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 41024a4 --no-supersede --suites cl/native-application,typecheck/apps/common-lisp
+```
+
+```text
+test at apps/common-lisp/test/native-flow.test.ts:294:1
+  AssertionError [ERR_ASSERTION]: scope
+    actual: false,
+    expected: true,
+```
+
+### What worked
+
+**Commit** `106ea75` — Retain active cleanup demand when a native Lisp observer interrupts service dispatch.
+
+```sh
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate test --base 41024a4 --no-supersede --suites cl/flow-observe,cl/native-application,typecheck/apps/common-lisp
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r7729 cl/flow-observe --tail 12
+```
+
+[Gate r7729](../sources/29b-flow-host-remote.txt) on tree `ca0a1111916971f4` passed all five narrowed items. This includes 29 checks in each mode on both architectures, the app typecheck and both activation runs. The [per-host records](../sources/29b-flow-host-observations.txt) reproduce the totals from Step 4. I removed the worktree links with `npm run -s gate -- unlink 58-native.local.ts` and `npm run -s gate -- unlink 61-flow-observe.local.ts`.
+
+### What I learned
+
+The live interpreter test passed before and after the correction because the runtime already retains the active lexical sequence. Only the targeted dataflow assertion demonstrated the missing computational demand. That precision matters if a later optimizer uses these maps to reduce the copies it sends to scratch memory.
+
+### What was tricky to build
+
+A native request for PROTECT has yet to establish its record. A request for CLEANUP still has the protected record. A request for RESUME is already executing the pending cleanup. Looking at the record stack after the operation would point at the wrong cleanup for each of these cases. The tests include both a protect nested inside another one and an interrupted scope.
+
+### What warrants a second pair of eyes
+
+When a lexical transfer targets a block inside the protected expression, normal destination search does not cross that protect. Host failure at the service still invokes it. Check both the direct destination and the extra error edge in `withFailure`.
+
+### What should be done in the future
+
+The coordinator has the code and verdicts for the integrated checkpoint. `docmgr doctor --ticket CTK-CL-016 --stale-after 30` at this integration base listed one design-document warning, `[WARNING] missing_related_file — related file not found: repo://apps/common-lisp/src/world/numeric.ts`. I sent that finding to the guide's owner because the native backend replaced that file.
+
+### Code review instructions
+
+Look at the final two cases in `apps/common-lisp/test/native-flow.test.ts`. One tests the static roots for an otherwise dead value, the other exercises genuine native execution and collection. Use the linked scripts and commands above for both architectures.
+
+### Technical details
+
+The service entry map covers host failure at the original operation. Published fields belong to the frame before the callback. This test asserts one cleanup resume, the propagated message `observer stopped before scope` and the final value `(4 . 7)` after collection.

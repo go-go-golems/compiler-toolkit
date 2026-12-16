@@ -101,3 +101,59 @@ zsh:1: no matches found: ttmp/2026/12/16/CTK-CL-PERF-07*/gate/*50*
 ```
 
 Listing the directories showed the shared workspace suite in `.gate.d/10-suites-packages.ts` and the sustained-service timing definition in the PERF-07 ticket's `gate/82-service.ts`. The guide now uses the actual linked file names. The two PERF-07 receipts confirm run IDs `r11047` and `r11054`.
+
+## Step 2: Select indexed reads and character relations from the VM census
+
+The PERF-08 census arrived before implementation. It changes the priority from a possible list projection to the two classes of operation that occur on the regular-expression path. Ordinary entry must receive the improvement because the previous report policy recorded no packed runs.
+
+### Prompt Context
+
+**User prompt** — See Step 1. The instruction to adjust the design when needed applies to the new profile.
+
+**Assistant interpretation** — Compare the census with the sustained baseline, constrain the implementation to a real problem and revise the guide before upload.
+
+**Inferred user intent** — Demonstrate a change on a real application with controlled evidence for both the compiler mechanism and the net performance effect.
+
+**Commit (design)** — `a8ea7d0` supplied the first complete guide, task list and diary.
+
+### What I did
+
+- Read the archived first entry worker in PERF-07 `sources/clperf07-service.jsonl`. Subtracting the pre-block request counts and dividing by 1,000 gives 427 services, including 165 calls, 55 scopes, 35 block entries, 92 leaves and 45 done operations per request. The worker had zero packed runs.
+- Read PERF-08 `sources/01-census-x64.work.txt` and checked `scripts/01-ledger.mjs` and `scripts/02-read.py` to distinguish actual host dispatches from direct sites. Verified the language contracts against `arrays.ts`, `strings.ts` and `text-forms.ts`.
+- Revised the design and marked task `emvn`. Agreed with the continuation owner to keep indexed projections in ordinary transfers and permit character comparisons through shared immediate lowering.
+
+### Why
+
+Two anonymous CL-PPCRE functions account for 18,936 of 50,388 VM steps in two reports. Compiling only the application misses this cost. The proposed indexed reads and two observed relations account for 1,374 host calls and 1,348 statically named calls across the whole workload.
+
+### What worked
+
+The existing comparison parser distinguishes exact relations and case folding. The heap represents simple strings and general vectors directly. A receiver and index can be checked from live sources and matched again at the actual call.
+
+### What didn't work
+
+No command failed during the census review. The aggregate census cannot prove that each counted operation occurred in a selected function or that its arguments can be recovered at entry.
+
+### What I learned
+
+An actual host invocation of `CHAR=` need not arise from a statically named bytecode call. The census reported 256 actual invocations and 230 direct calls. Admission policy needs its own control.
+
+### What was tricky to build
+
+A receiver may have been produced by a global lookup or a captured read. Both are machine services. The current entry packet can supply that value without invoking a lookup twice.
+
+### What warrants a second pair of eyes
+
+Check that a stale projection cannot match on the wrong entry and that a failed character relation still validates the final argument. Check that packed roots decline a frame-only projection.
+
+### What should be done in the future
+
+After publication implement character lowering and guarded reads, then measure with admission fixed. Keep the original application-only policy as a separate reach control.
+
+### Code review instructions
+
+Read the new profile table and selected-design subsection. Compare the four host counts with `HOST vm` and the eligibility bound with `DIRECT vm`. Review the frame-only guard requirement with PERF-10.
+
+### Technical details
+
+All census totals in the design are for two complete reports in `r11137`. Timings still come solely from the archived PERF-07 runs.

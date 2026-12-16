@@ -28,7 +28,7 @@ WhenToUse: "Use when reviewing CTK-CL-PERF-09 or tracing a primitive guard throu
 
 Explain which operations make a native application return to the machine and test whether a guarded implementation can remove the measured cost. Follow one complete event-report request from CL-PPCRE capture values through summarization. Keep a recursive leaf experiment as a control for the cost of publishing nested calls.
 
-The baseline comes from CTK-CL-PERF-07. The implementation choice depends on CTK-CL-PERF-08's attribution of real requests. This ticket owns operation semantics, guards, transfers and generated expressions. CTK-CL-PERF-10 owns continuation handling. CTK-CL-PERF-11 owns library compilation policy.
+The baseline comes from CTK-CL-PERF-07. The PERF-08 census selects character relations and checked simple string and vector reads in CL-PPCRE. This ticket owns operation semantics, guards, transfers and generated expressions. CTK-CL-PERF-10 owns continuation handling. CTK-CL-PERF-11 owns library compilation policy.
 
 ## Reading order
 

@@ -36,7 +36,7 @@ An ordinary call to `CAR` can cost considerably more than reading one field. The
 
 This guide starts with a reproducible result, traces the compiler and runtime responsible for it, and describes how to select and implement a sound optimization. The application target is one complete `REPORT` request from the event-report service, including its calls into libraries. The compiler feature must work on arbitrary programs within its stated domain. A service name, input file, library package, or observed answer must never decide the generated semantics.
 
-**Design status.** The code references describe `23216db`. The data below come from CTK-CL-PERF-07. The proposed operation families are alternatives to be ranked with CTK-CL-PERF-08's application profile. A control experiment on a recursive function answers a cost question. It cannot select the feature for the application on its own. Revise this document with the profile, actual choice, implementation and paired results before closing the ticket.
+**Design status.** The code references describe `23216db`. CTK-CL-PERF-07 supplies the sustained measurements. CTK-CL-PERF-08’s application census selects case-sensitive character relations, simple string reads and simple general-vector reads. A control experiment on a recursive function answers a cost question. It cannot select the feature for the application on its own. Revise this document with the implementation and paired results before closing the ticket.
 
 ### Trace the request
 
@@ -96,6 +96,34 @@ Now compare [four recursive functions](../../CTK-CL-PERF-07--performance-retrosp
 | `(car (cons 0 nil))` | 93.02475 | 17 | 19 | 2 | 24 |
 
 In the second row a single primitive request exposes all seventeen frames. The first two rows have no Lisp collection or allocation. The result supports testing whether a read can execute in place. It does not isolate the cost of `CAR` from exit, adoption and resumption, nor establish how often a comparable stack exists in the report. Measure depth, receiver provenance and native coverage in the application before implementing.
+
+### The profile selects indexed reads and character comparisons
+
+PERF-08's x86-64 Gate census `r11137` measured **two** complete reports. Its `sources/01-census-x64.work.txt` is in the sibling ticket `CTK-CL-PERF-08--attributing-the-common-lisp-performance-gap-with-sbcl`. The VM counted 50,388 instruction dispatches, 5,989 host calls and 1,270 frames. Of 43 active functions, two anonymous functions in `/cl-ppcre/repetition-closures.lisp` accounted for 18,936 dispatches, 37.6% of the total. The following source offsets identify this particular census. Do not encode the program IDs in the compiler.
+
+| Unit, local function and source start | Entries | VM instructions | Host calls |
+| --- | ---: | ---: | ---: |
+| 1561, function 8, offset 32487 | 84 | 11,256 | 1,380 |
+| 1553, function 13, offset 7582 | 48 | 7,680 | 912 |
+
+The other major contributors were `/cl-ppcre/closures.lisp` with 12,924 VM instructions and `/cl-ppcre/convert.lisp` with 6,366. The existing application-only entry and group policies left both anonymous functions unchanged. Across the two reports each policy had 47,302 VM instructions and 854 native service requests. The archived PERF-07 entry worker confirms zero packed runs for this configuration. A packed-only read optimization would miss this workload.
+
+| Operation across both reports | Direct VM sites executed | Host dispatches | Decision |
+| --- | ---: | ---: | --- |
+| `FUNCALL` | 1,234 | 1,234 | Keep generic call behavior, coordinate continuation work with PERF-10 |
+| `>=` | 716 | 716 | Existing checked fixnum operation |
+| `SCHAR` | 620 | 620 | Guarded indexed character read |
+| `+` | 574 | 580 | Existing checked fixnum operation |
+| `1+` | 398 | 398 | Existing checked fixnum operation |
+| `CHAR<=` | 354 | 354 | Adjacent scalar comparisons |
+| `CHAR=` | 230 | 256 | Adjacent scalar equality |
+| `<` | 228 | 228 | Existing checked fixnum operation |
+| `SVREF` | 144 | 144 | Guarded indexed object read |
+| `(SETF SVREF)` | — | 108 | Keep mutation and its barriers with the runtime |
+
+The four chosen operations account for 1,374 host calls and 1,348 statically named calls across the entire VM sample. Only the latter are candidates for direct guarded lowering. A direct call can still fail a guard or occur outside selected functions. These are count bounds. They establish neither the number of hits in the two closures nor a fraction of elapsed time. A follow-up comparison must attribute actual hits within the selected functions.
+
+Use an experiment-local admission predicate to hold the selected compilation units constant. Include the existing application-only policy as a reach control. Compare the same native library admission with the new operators declined, comparisons only, and comparisons plus indexed reads. Confirm the selected functions' instruction and service counts for each configuration. Report the marginal effect of each operation family separately from the effect of compiling additional library code. Production logic must depend on operator semantics, input provenance and current linkage only. An untimed observer can identify the remaining call PCs in ordinary entry mode. Use clean runs for elapsed time.
 
 ## 2. How a direct operation reaches the machine
 
@@ -218,7 +246,7 @@ on publication:     publishStack → suspended frames → Machine.adopt → orig
 
 In the source revision, `optional checked reads` has zero width. Adding data there reduces the available frame budget. Recompute `first`, capacity and the existing masked address proof as a unit. If the required layout cannot fit, use the ordinary execution path. An accepted primitive should stay in the active frame. A rejected one must preserve the same suspended call chain as the unspecialized program. CTK-CL-PERF-10 owns the continuation machinery. Any retained segment that resumes after a host action must refresh a read snapshot or decline that optimization.
 
-## 4. Choose one implementation from measured evidence
+## 4. Choose the implementation from measured evidence
 
 ### Attribute work before choosing an operation
 
@@ -228,9 +256,50 @@ Collect a diagnostic profile of the complete application separately from timing.
 2. For each read, record the producer of the receiver. Distinguish a root argument, a constant, a live local, a packet returned by another service and an object newly produced inside the segment. Record shape counts rather than retaining objects.
 3. Count published frames, resumes, input and output words, and total generated invocations at candidate exits. Include unselected sites and functions which never execute the candidate.
 4. Rank by potential avoided work, using paired changes to estimate costs where possible. One caller and all its suspended parents can describe the same exit. Attribute that event once. Do not multiply an inclusive call time by the count of every nested function.
-5. Select one family with both measured coverage and a tractable guard. If an earlier service prevents reaching it, document the dependency on entry policy or continuation support. Test that alternative before crediting the emitter with a gain.
+5. Select operations with both measured coverage and a tractable guard. If an earlier service prevents reaching it, document the dependency on entry policy or continuation support. Test that alternative before crediting the emitter with a gain.
 
 For one configuration the elapsed-time change can be estimated as the sum of added entry packing cost, guard cost and residual miss cost, less the cost of avoided service and resumption. Charge packing even for untaken branches and guards even for failed calls. These terms guide the experiment. Only a clean, matched application run can establish the net change.
+
+### Selected design after the profile
+
+Use two complementary mechanisms. A comparison needs only values already inside the window. An indexed read additionally needs heap evidence from the current entry. Keep both in the existing selected-call abstraction. The alternatives below explain their tradeoffs and use other primitives to illustrate the representation rules.
+
+**Character comparisons.** Register the case-sensitive monotone relations `CHAR<`, `CHAR<=`, `CHAR=`, `CHAR>=` and `CHAR>` at positive arity using the existing `comparison` parser in [text-forms.ts](../../../../../../apps/common-lisp/src/text-forms.ts) and the Mid relation table. Each character encoding is `16 × scalar + 11`. The multiplier is positive, and even the largest Unicode scalar fits in a positive signed i64 after tagging. Comparing encoded characters directly therefore preserves Unicode scalar order, including supplementary characters. Require the low nibble of **each** operand to be `11`. Combining words with a bitwise OR before checking the nibble can turn mixed inputs into a false match. Validate every argument even if an earlier comparison was false. A unary relation returns true after the character check. Leave case folding and general all-pairs distinctness to the existing implementation.
+
+```text
+valid ← original primitive is still installed and callable without tracing
+relation ← true
+for each operand x at position i:
+    valid ← valid AND (x AND 15) = 11
+    if i > 0: relation ← relation AND compare(previous, x)
+    previous ← x
+return { valid, value = if relation then T else NIL }
+```
+
+**Indexed reads.** Support two-argument `SCHAR` on direct simple string storage and `SVREF` on direct simple general-vector storage with an in-bounds nonnegative fixnum index. For the initial fast domain these correspond to `heap.kind(receiver)` equal to `string` or `vector` respectively. [arrays.ts](../../../../../../apps/common-lisp/src/world/arrays.ts) normalizes those forms in `arrayInfo`. A descriptor-backed array, boxed integer, unexpected type or out-of-range index retains the ordinary primitive, including any condition it would signal. A direct element of a general vector can be an arbitrary live Lisp word. Return it unchanged and retain the usual publication rules.
+
+Use a small transfer-specific projection for each statically recoverable read. Trace both primary operands from the read back to the current resume point. An operand may come from an entry packet, argument, live unboxed lexical binding or literal. A global or captured read that has just executed as a service will often leave the operand in an entry packet. Never re-execute the global lookup while packing. When the source is ambiguous, the original call is still available. Begin with straight-line provenance and revisit joins only if the measured coverage warrants it.
+
+```text
+compile read site p and incoming entry e:
+    derive sources for receiver and index from the verified instructions
+    if both available: associate (p, receiverSource, indexSource, lane) with e
+
+prepare before entering native code:
+    invalidate previously reused evidence
+    resolve receiver and index from current active values
+    if direct storage kind matches and index is a bounded fixnum:
+        copy receiver, index, field and validity to the assigned lanes
+
+emit read at p:
+    require original call guard and valid evidence for p
+    require actual receiver and index equal the copied operands
+    return copied element on hit, otherwise request p with original operands
+```
+
+Four lanes in this sketch store one validity field and the three distinct words required by the identity, index and result checks. A shared lane group must also identify the selected site. The choice between one group per site and reuse depends on measured transfer cost. Never leave evidence usable on a path that did not prepare it. An alternative copies the entire string or vector and emits a masked load. This introduces costs proportional to object size, which a single read cannot justify without measured reuse, and requires a separate proof for both bounds and logical length.
+
+Keep this first indexed-read path in ordinary transfers. The hottest functions are anonymous, outside the named fixed-arity root requirement in `planStack`. A stack body without matching read preparation must decline the projected operator. Character relations remain available to ordinary, packed and eligible loop code because they depend only on existing operands. Record isolated tests for invalid last arguments after a false comparison, high Unicode values, re-entry after a write, receiver rebinding, an out-of-range conditional branch, a service-produced receiver, and nested handles returned by `SVREF`.
 
 ### Option A. Operate on immediate words
 
@@ -295,7 +364,7 @@ The simplest alternative is to keep requesting the field from the machine. That 
 
 ### First establish reachability
 
-Use the evidence from ticket 08 to identify a frequent operator and check a representative PC against `graph.get('sites')`. Inspect `graph.get('transfers')` for the entry at which it can run. Identify whether the function is a native root, a packed peer, a loop helper or VM-only. Confirm the call uses the expected Common Lisp symbol and arity. Compare these facts with the installed primitive's actual implementation. Record the site distribution and the fraction that can use the proposed guard.
+Use the evidence from ticket 08 to locate a selected operator and check a representative PC against `graph.get('sites')`. Inspect `graph.get('transfers')` for the entry at which it can run. Identify whether the function is a native root, a packed peer, a loop helper or VM-only. Confirm the call uses the expected Common Lisp symbol and arity. Compare these facts with the installed primitive's actual implementation. Record the site distribution and the fraction that can use the proposed guard.
 
 If the selected read uses arrays, inspect [arrays.ts](../../../../../../apps/common-lisp/src/world/arrays.ts) at `arrayInfo` and `rowMajorRef` before touching memory. A rank-one array may still have a fill pointer or be displaced into other storage. A string can be backed by a character array. Use the implementation's indexing and element rules. A shape that cannot be sampled safely in the proposed domain should keep the existing call. Never equate the logical length of a sequence with the storage extent for every array operation.
 

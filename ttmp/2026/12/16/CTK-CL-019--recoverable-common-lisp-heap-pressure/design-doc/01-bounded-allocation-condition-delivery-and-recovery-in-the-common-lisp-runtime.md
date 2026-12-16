@@ -17,6 +17,8 @@ RelatedFiles:
       Note: Header charging, in-flight roots and the existing physical ceiling
     - Path: repo://apps/common-lisp/src/world/machine.ts
       Note: Fault classification, active roots and pending control transfer
+    - Path: repo://apps/common-lisp/src/world/reader.ts
+      Note: Literal error translation must preserve active storage refusals
     - Path: repo://apps/common-lisp/src/world/recovery-macros.ts
       Note: Handler and restart expansion selects an action before unwinding
     - Path: repo://apps/common-lisp/src/world/session.ts
@@ -35,6 +37,10 @@ RelatedFiles:
       Note: Measure charged words across moving collection and controlled exits
     - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/03-before.mjs
       Note: Historical full-heap and preallocated-record controls
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs
+      Note: Valid 46-word integer classified as a reader error with 44 free words
+    - Path: repo://ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/26-reader-local.txt
+      Note: Preimplementation VM and native observations with checks off and on
 ExternalSources: []
 Summary: Translate a configured word-budget refusal into a live Lisp condition with measured headroom.
 LastUpdated: 2026-12-16T03:03:22.010114787-05:00
@@ -442,3 +448,38 @@ The full case reports `02-demand.lisp:1274: heap word limit exceeded`. The sourc
 In [CL-018's archived test](../../../15/CTK-CL-018--common-lisp-release-qualification/scripts/92-recovery.mjs), `PRESSURE` installed a declining handler. That test explicitly expected a host failure, zero signals and no debugger visits. Preserve those records as evidence about the release candidate. With this change the *same Lisp fixture* must instead report one storage visit and one debugger stop for each declined refusal, with the original store and allocating witness still visible. A declined failure can still end at the host. A second fixture with an escaping handler must deliver a normal caller result. These two expectations test different recovery choices.
 
 The regression for a user-held condition must keep the delivered object in a Lisp global, force collection, save an image and restore it into another bounded world. A reference in the restored global should still classify as `STORAGE-CONDITION`. New refusals should use the destination's freshly initialized service object. Clear the global and the borrowed result before inspecting liveness after close. A dormant service reference alone must never force a dormant record into an image.
+
+### A valid integer can be misreported as invalid input
+
+[The synchronous reader](../../../../../../apps/common-lisp/src/world/read.ts) runs as an ordinary installed Lisp function. Its [literal builder](../../../../../../apps/common-lisp/src/world/reader.ts) translates local construction errors into reader diagnostics. That builder catches any JavaScript `Error`. Since a `LispFault` is itself an `Error`, an allocator fault needs to retain its identity through this boundary.
+
+The [reader control](../scripts/04-reader.mjs) constructs a hexadecimal literal consisting of `#x1` and 704 zero digits. Each 16 hex digits give a full 64-bit limb. The value is `2^2816`. It requires 44 zero limbs, one more for the leading one, and a header. The unrestricted `READ` returned the exact integer. Constructing the same number independently charged 46 words. The [protected call](../scripts/04-reader.lisp) then used a complete input stream and a collection with 8,148 of 8,192 words live.
+
+On the unmodified runtime, [both local engines, with checks off and on](../sources/26-reader-local.txt), chose the `READER-ERROR` clause. Eight words were charged after the mark. The number is representable in the world but too large for this request's remaining allowance. A malformed token and a storage restriction need different treatment.
+
+Preserve a typed storage fault through the literal builder before mapping ordinary local errors. Keep genuine malformed tokens on the existing reader path. A specific check here is preferable to changing every typed Lisp fault or every host exception into a storage issue. Repeat with the valid literal and with a malformed token after the change. This case is inside a running machine. Reading top-level source before execution has no such current handler.
+
+### How to replay the baseline
+
+Use the compiler and ticket at the measured preimplementation revision. The ordinary probes are in [gate/70-pressure.ts](../gate/70-pressure.ts). The [historical controls](../gate/71-before.ts) deliberately encode the original behavior and are only linked at this revision. A new implementation must use the updated integration expectations. Run the commands from the repository root in a tmux session with the installed workspace links.
+
+```sh
+ticket=ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure
+(
+  set -e
+  npm run -s gate -- link "$ticket/gate/70-pressure.ts" "$ticket/gate/71-before.ts"
+  trap 'npm run -s gate -- unlink 70-pressure.local.ts 71-before.local.ts' EXIT
+  npm run -s gate -- test --here --base 8df03f6 --no-supersede \
+    --suites cl/storage-probe,cl/storage-demand,cl/storage-before,cl/storage-literal
+)
+```
+
+The [shared scheduler wrapper](../../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate) accepts `test --base 8df03f6 --no-supersede --suites …` for the two hardware workers. The [diary](../log/01-heap-pressure-and-recovery-implementation-diary.md) separates the submitted requests from their verdicts and preserves their exact invocations. These are logical allocation and semantic observations. No local timing comparison is used.
+
+### Hardware observations and chosen initial allowance
+
+The [x64 hardware record for r9274](../sources/22-demand-x64.txt) identifies the worker as an AMD Ryzen 9 3950X with Node v24.18.0. The probe and demand jobs both passed. Its eight demand profiles each have twelve rows, including the ordinary controls. Every profile peaked at 44 words. This matches the independent local x64 observations on an Intel Core i7-1165G7 with Node v24.18.0. At the time of design review the arm64 jobs and the second worker's exact-boundary controls were still queued. Their records will be added as separate evidence before qualification.
+
+The proposed allowance is therefore **44 Lisp words inside the hard maximum**. The record itself costs a further two live words and is charged to ordinary capacity. For a bounded session the passive description should report `recoveryWords = 44`. For the unbounded session the value is zero. The active service does not change `HeapStats.maxWords`. The ordinary limit of the example 8,192-word heap is 8,148 words, including the condition record. A second, independent delivery after a transfer can be armed when at least 88 words are available for the first continuation and the next reserve.
+
+This is a reproducible bound for the listed paths rather than a claim about every handler. Continue to test the real refusal under maximum live data after the implementation lands. In particular, inspect the post-collection live set at the failing request, charges during nested callbacks, cleanup and the selected action, and the peak usage while the retained vector is still reachable.

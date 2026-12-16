@@ -209,3 +209,63 @@ docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap
 docmgr changelog update --ticket CTK-CL-019 --entry 'Measure cumulative recovery allocation on the unchanged VM and native engines. Reproduce an actual full live heap and show why preallocating a condition alone fails.'
 docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
 ```
+
+## Step 4 — Find a literal-construction boundary that masks pressure
+
+Commit `146e79a` contains the original accounting and exact-boundary controls. A separate audit of local exception translators found a problem that requires a reader test. Both x64 worker jobs in r9274 now pass.
+
+### Prompt Context
+
+Continuing the request in [Step 1](#step-1--locate-the-reservation-and-condition-boundaries).
+
+### What I did
+
+Checked the reader literal wrapper, path and file services, the host callback lease and machine escape boundary. Built a hexadecimal literal taking 46 words, verified its exact value without pressure, then read it under an active Lisp handler with only 44 words free. Coordinated reader and condition-service ownership with the CL-020 and CL-021 agents.
+
+### Why
+
+The reader turns construction errors into syntax diagnostics, and the intended `LispFault` is an Error. Losing its identity would silently bypass the storage handler even after changing the allocator.
+
+### What worked
+
+The corrected x64 probe passed on both engines and checks settings. Every original call returned `READER-ERROR` and charged eight words. This result is the historical expectation that must change. Jobs j9275 and j9277 passed on uu. The 96 hardware demand rows agreed with the 44-word allowance measured locally.
+
+### What didn't work
+
+The first source search used an unmatched shell glob and produced `zsh:1: no matches found: apps/common-lisp/src/world/numeric*.ts`. A later guess gave `rg: apps/common-lisp/src/world/reading.ts: IO error for operation on apps/common-lisp/src/world/reading.ts: No such file or directory (os error 2)`. Searching for `class Reading` located `read.ts`. The first Gate probe failed with `Error: expected an indexed object` at `Heap.indexed`, `heap.ts:310:40`, when `04-reader.mjs:15:23` called `heap.length(n)` for a raw integer. The failed [job log](../sources/25-reader-local.txt) is preserved.
+
+### What I learned
+
+The public indexed-object accessor deliberately excludes raw limbs. Constructing the same numeric value again and subtracting the existing charge counters verifies its actual representation cost without relying on an internal accessor.
+
+### What was tricky to build
+
+Keep the entire literal in a complete input stream before retaining the pad. Otherwise the probe can hit a setup allocation instead of `Reader.literal`.
+
+### What warrants a second pair of eyes
+
+The reader fix must allow typed storage conditions to propagate while keeping malformed local literals on their ordinary reader path.
+
+### What should be done in the future
+
+Attach the remaining hardware observations when the scheduler completes. Ask the coordinator to review and deliver the guide before production edits.
+
+### Code review instructions
+
+Read the historical `04-reader.mjs` and `04-reader.lisp` together. Check that normal construction verifies the exact power of two and that the pressure test keeps the handler live inside READ.
+
+### Technical details
+
+```sh
+rg -n 'catch\s*(\([^)]*\)\s*)?\{' apps/common-lisp/src/world/{arrays,primitives,world,conditions,machine,types,image,sequence*,numeric*,hash*,callbacks,streams}.ts |head -39; sed -n '1,136p' apps/common-lisp/test/heap.test.ts
+rg -n 'catch\s*(\([^)]*\)\s*)?\{' apps/common-lisp/src/world/ --glob '*.ts' | sed 's@apps/common-lisp/src/world/@@' |head -84
+sed -n '220,242p' apps/common-lisp/src/world/heap.ts; rg -n 'function rational|rational\(' apps/common-lisp/src/world/reader.ts; sed -n '585,629p' apps/common-lisp/src/world/reader.ts; rg -n 'READ\b|reader\(' apps/common-lisp/src/world/reading.ts |head -24; rg -n 'close\(|new (Reader|Input)|next\(' apps/common-lisp/src/world/reading.ts | head -18
+rg -n 'class Reading|\.define\(.READ.' apps/common-lisp/src/world/ --glob '*.ts' | head -20
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-literal; npm run -s gate -- unlink 71-before.local.ts
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/storage-literal; npm run -s gate -- unlink 71-before.local.ts
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --file-note 'apps/common-lisp/src/world/reader.ts:Literal error translation must preserve active storage refusals' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/scripts/04-reader.mjs:Valid 46-word integer classified as a reader error with 44 free words' --file-note 'ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/sources/26-reader-local.txt:Preimplementation VM and native observations with checks off and on'
+docmgr changelog update --ticket CTK-CL-019 --entry 'Demonstrate that the current reader reports an oversized but valid bignum as READ failure. Add a separate regression for active literal construction.'
+ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9274; ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate explain r9279
+for suite in storage-probe storage-demand; do ttmp/2026/12/14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/scripts/04-tailnet/gate log r9274 cl/$suite@x64 --tail 150; done
+docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/index.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/design-doc/01-bounded-allocation-condition-delivery-and-recovery-in-the-common-lisp-runtime.md --suggest-fixes && docmgr validate frontmatter --doc ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/log/01-heap-pressure-and-recovery-implementation-diary.md --suggest-fixes && docmgr doctor --ticket CTK-CL-019 --fail-on error
+```

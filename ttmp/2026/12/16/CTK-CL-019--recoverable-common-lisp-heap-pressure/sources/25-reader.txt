@@ -1,0 +1,19 @@
+.gate.d/71-before.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 71-before.local.ts -> ttmp/2026/12/16/CTK-CL-019--recoverable-common-lisp-heap-pressure/gate/71-before.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+here: laptop, 4 cores; every job enforced (strace)
+test ctk-cl/019-storage for ctk-cl-019-storage on tree f577758100087add (HEAD 1466e79 + changes): 1 demands, 1 items before listing
+  required    cl/storage-literal                  x64
+  fingerprints with the toolchains of x64 (from this machine)
+  --here runs x64 only: 1 demands of other architectures left out (cl/storage-literal)
+submitted r1: test ctk-cl/019-storage: 1 items, expected about 1 min (configured times: no run of these suites measured yet)
+FAIL  test ctk-cl/019-storage (r1) on tree f577758100087add after 0:01: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/storage-literal: part of test's plan
+  (judged by the expectations it was submitted with, config c3203e76d69e; this checkout is tree 6544336d43a5ff81)
+FAIL  cl/storage-literal @x64              laptop    ok 0 (1 failed)
+      cl/storage-literal on laptop: exited 1; log laptop:~/.cache/ctk-gate/gated/local-jobs/93a8cd-j2/log
+      cl/storage-literal/ok on laptop: 0 passed, expected at least 1; 1 failed
+ledger: 1 required items: 0 passed, 0 known failures (suites that allow them), 1 fail; 0 recommended or diagnostic
+  fail     cl/storage-literal @x64  cl/storage-literal  [j2]
+  why they failed: npm run gate -- log r1 (a job's log: --job J)
+  log: npm run gate -- log r1 cl/storage-literal@x64
+removed .gate.d/71-before.local.ts

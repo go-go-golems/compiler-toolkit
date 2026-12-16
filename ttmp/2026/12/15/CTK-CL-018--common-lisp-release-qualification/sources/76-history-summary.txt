@@ -1,0 +1,18 @@
+76-history-log.txt.gz json-bytes 540207 base64-bytes 150228 sha256 f79785f4fea4023afbbf1a347dabded7b4740c983c306755d791b5f842af7203
+74-ordered-log.txt.gz json-bytes 2715608 base64-bytes 494864 sha256 68f41aafdca3408ecd165550af1f9e992e1c4a190e692433c2f8adabffb7a117
+[('FORMAT.E.2', 'fail')] target bytes 61424 sha256 3a9d885e8d8c7446f2c63489f4467603f7785f4eda0bfc63f2a9d0b95bc2ea61
+[('FORMAT.E.1', 'fail'), ('FORMAT.E.2', 'fail')] target bytes 57406 sha256 0e315593c5d2b024e3a3fd8d2ec5fd577c151d571b1f5f05f65199f636d65acb
+[('FORMAT.E.1', 'fail'), ('FORMAT.E.2', 'fail')] target bytes 57406 sha256 0e315593c5d2b024e3a3fd8d2ec5fd577c151d571b1f5f05f65199f636d65acb
+[('FORMAT.E.2', 'fail')] target bytes 61424 sha256 3a9d885e8d8c7446f2c63489f4467603f7785f4eda0bfc63f2a9d0b95bc2ea61
+Repeated alone identical True repeated together identical True alone and together identical False
+Alone matches independent isolated trial True with predecessor matches full ordered trial False
+First input reported by RT -1.820981898805896d158
+First input reported by RT -8.72474820395183d-71
+[('APROPOS-LIST.ERROR.2', 'fail')] target bytes 37242 sha256 11425ae07b6d46e9d2a8e3d417aa383c9cb62b7ca6725e42bfbc6c46a217d6b7
+[('READ-SYMBOL.24', 'pass'), ('APROPOS-LIST.ERROR.2', 'fail')] target bytes 37846 sha256 eecdc56fe5bb6f93cf21bebf3ea4e294bfbea21cdd7bbff275db9a2d53149cdc
+[('READ-SYMBOL.24', 'pass'), ('APROPOS-LIST.ERROR.2', 'fail')] target bytes 37846 sha256 eecdc56fe5bb6f93cf21bebf3ea4e294bfbea21cdd7bbff275db9a2d53149cdc
+[('APROPOS-LIST.ERROR.2', 'fail')] target bytes 37242 sha256 11425ae07b6d46e9d2a8e3d417aa383c9cb62b7ca6725e42bfbc6c46a217d6b7
+Repeated alone identical True repeated together identical True alone and together identical False
+Alone matches independent isolated trial True with predecessor matches full ordered trial False
+Extra matching tokens 88 ['00AX5', '027FX13', '044XP3', '08AX83', '096XC', '099XW96', '0XZ', '144XA2', '14KX984', '179LX6', '17XP8', '1NX45', '1XC3', '1XE939', '2TX47', '2XF', '30MX38', '31VX', '343KX7', '37ZX8', '39TX', '39TX936', '3XM6', '44XV', '4CX289', '4KX', '4XH766', '4XO4', '4XO9', '50XH168', '56XG465', '589XK843', '5CX05', '5IX0', '5NX44', '5UX', '5WX6', '5XJ9', '5YX41', '620XJ', '629OX907', '629XA789', '64TX05', '68RX91', '69KX482', '6CX010', '6XV8', '73XN', '743XM', '79XJ42', '7FX901', '7XH680', '80RX7', '866TX', '8XE', '8XK7', '92XE02', '930XP8', '94WX', 'AX', 'AX1', 'CX97', 'EX6', 'HX078', 'IX614', 'LX2', 'LX687', 'MX007', 'MX25', 'PX13', 'PX97', 'QX00', 'SX', 'UX290', 'UX718', 'UX87', 'XA49', 'XB98', 'XD588', 'XE4', 'XJ554', 'XK34', 'XL187', 'XP1', 'XQ45', 'XR87', 'YX154', 'YX63']
+Missing matching tokens []

@@ -2,6 +2,8 @@
 from hashlib import sha256
 from pathlib import Path
 import argparse
+import gzip
+import json
 import re
 import runpy
 
@@ -12,6 +14,7 @@ parser.add_argument('log', type=Path)
 args = parser.parse_args()
 records = ledger['frame'](args.log)
 baseline = ledger['frame'](ledger['sources'] / '74-ordered-log.txt.gz')
+isolated = json.loads(gzip.decompress((ledger['sources'] / '75-fresh-failures.json.gz').read_bytes()))
 pairs = [('FORMAT.E.1', 'FORMAT.E.2'), ('READ-SYMBOL.24', 'APROPOS-LIST.ERROR.2')]
 assert len(records) == 4 * len(pairs)
 for index, (prior, target) in enumerate(pairs):
@@ -28,10 +31,12 @@ for index, (prior, target) in enumerate(pairs):
     a, b, c, d = reports
     print('Repeated alone identical', a == d, 'repeated together identical', b == c,
           'alone and together identical', a == b)
+    print('Alone matches independent isolated trial', a == isolated[target],
+          'with predecessor matches full ordered trial', b == baseline['failures'][target])
     if a and b:
         if target == 'FORMAT.E.2':
             for report in (a, b):
-                print('First observed input', report.split('Actual value:')[1].split()[0].lstrip('('))
+                print('First input reported by RT', report.split('Actual value:')[1].split()[0].lstrip('('))
         else:
             # READ-SYMBOL.24 constructs 0–3 digits, two letters, then
             # 0–3 digits. Only tokens containing X can occur in this list.

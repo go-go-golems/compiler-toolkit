@@ -1,0 +1,22 @@
+config: .gate.d/ 01-hosts.ts, 02-data.ts, 10-suites-packages.ts, 20-suites-wasm.ts, 30-suites-c.ts, 35-suites-bench.ts, 36-suites-realworld.ts, 37-suites-js-gc.ts, 40-suites-gb.ts, 45-bench-js-programs.ts, 46-js-front-end.ts, 47-qjs.ts, 50-campaigns.ts, 60-inputs.ts, 70-sbcl.local.ts -> ttmp/2026/12/15/CTK-CL-018--common-lisp-release-qualification/gate/70-sbcl.ts, 73-jvm.ts, 90-events.ts (1 .local: this worktree's own)
+test ctk-cl/018-sbcl for ctk-cl-018-sbcl on tree ab96d9fa58624ee8 (HEAD 8fa375f + changes): 1 demands, 1 items before listing
+  required    cl/sbcl-rt-history                  x64
+  --suites leaves out test/apps/common-lisp: the tests of what you changed; add them, or use --also
+  the server runs gate code b24aba9e4bbc; this tree's tools/gate is f00d4eacdefd: its scheduler and executors are not this tree's
+  fingerprints with the toolchains of x64, arm64 (from the server's executors)
+uu: copied tree ab96d9fa58624ee8 in 7.9 s
+submitted r9118: test ctk-cl/018-sbcl: 1 items, expected about 7 min (configured times: no run of these suites measured yet)
+  cl/sbcl-rt-history: fetch ctk-ansi-registry (Pinned ANSI Common Lisp suite archive) runs before its jobs, on each host that runs one: no host has its data yet
+[1:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 7 min more (configured times: no run of these suites measured yet)
+[2:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[3:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 5 min more (configured times: no run of these suites measured yet)
+[4:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[5:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[6:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[7:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[8:00] r9118: 0 of 1 items have an outcome; 0 jobs running, 1 queued, 0 provisional item reports in running jobs; about 2 min more (configured times: no run of these suites measured yet)
+[9:00] r9118: 0 of 1 items have an outcome; 1 job running, 0 queued, 0 provisional item reports in running jobs; under a minute more (configured times: no run of these suites measured yet)
+PASS  test ctk-cl/018-sbcl (r9118) on tree ab96d9fa58624ee8 after 9:31: 1 items, 1 run, 0 shared, 0 already proven
+  narrowed to --suites cl/sbcl-rt-history: part of test's plan
+  (judged by the expectations it was submitted with, config 5b45549950ab; this checkout is tree 6f7400b5ab1ff0ea)
+pass  cl/sbcl-rt-history @x64              uu        ok 1

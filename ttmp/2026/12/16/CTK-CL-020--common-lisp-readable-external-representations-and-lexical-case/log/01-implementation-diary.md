@@ -1,0 +1,103 @@
+---
+Title: Implementation diary
+Ticket: CTK-CL-020
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: log
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: repo://ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md
+      Note: Guide and implementation contracts
+    - Path: repo://ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/02-observations.txt
+      Note: Unmodified baseline with char, package, graph and numeric observations
+ExternalSources: []
+Summary: "Baseline experiments, decisions and changes for readable Lisp output and scalar case."
+LastUpdated: 2026-12-16T03:24:39.410488532-05:00
+WhatFor: "Record evidence, failed commands and revisions."
+WhenToUse: "When verifying the guide and each checkpoint."
+---
+
+# Implementation diary
+
+## Step 1 — Observe the active Lisp file and reader path before changing code
+
+The ticket starts from `8df03f66d4d36ea97b7f9d08d462e579b155c647`. A broad ANSI regression run exercises many individual stream and printer operations. It cannot establish that a character survives a real pretty-printed file, so the first experiment checks the value after closing and reopening a file. Both CTK engines lost a space and agreed on two independent symbol problems. No product code changed in this step.
+
+### Prompt Context
+
+**User prompt (verbatim)**
+
+> ok, the goal is to create an industrial-grade lisp compiler. continue following the roadmap and for whatever tickets ahead of you Create  a detailed analysis / design / implementation guide that is for a new intern, explaining all the parts of the system needed to understand what it is, with prose paragraphs and bullet point sand pseudocode and diagrams and api references and file references. It should be very clear and technical. Store in the ticket and the nupload to remarkable.
+>
+> As you then go trough the tickets and work (in parallel subagents or serially), before you start a ticket, make sure to flesh out the design document in full with all the gained new knowledge, and then start working on them, commit at appropriate intervals and keep a detailed diary as you work (using the diary format from the skill)
+>
+> After each ticket is done,  write a detailed project report for the obsidian vault as a deep dive technical analysis blog post using a textbook writing style (no analogies, see skill).
+>
+> Do add some "retrospective" tickets in there that are used to assess and refactor and tighten up things and take a step back, to stay in line with building a powerful reusable toolkit, using common lisp as a pressure point to make the thing coherent, elegant, reusable, consistent, around a set of sound core components.
+>
+> Leverage the fact that we can so easily define IRs and compiler passes and different approaches to be bold and not hesitate to run experiments and try different avenues.
+>
+>  Commit and push the bsidian vault when done (go-go-parc vault).
+
+**Assistant interpretation.** Take responsibility for the readable external representations and lexical case follow-up. The coordinator owns the review, reMarkable publication and final vault post.
+
+**Inferred user intent.** Use defects exposed by composition to improve the compiler and its implementation discipline. Keep interoperating paths coherent and publish enough evidence to reproduce the decision.
+
+### What I did
+
+- Created `ctk-cl/020-readability` in its own worktree and generated the ticket with docmgr. The toolkit guide, API, design and Gate instructions reviewed in the preceding ticket were unchanged on this base.
+- Inspected the closed compiler, live world, printer, reader and layout implementation. Reused the CL-018 launch pattern with a fresh host directory per run. Added a probe under [scripts](../scripts/01-round-trip.lisp) and an independent [runner](../scripts/01-round-trip.mjs).
+- Extended the first test with package-qualified names in all four readtable modes and a shared list whose first element is Space.
+
+### Why
+
+Inspecting the characters sent to a stream separately from the value seen by READ distinguishes a layout bug from character decoding. Complementary tests hold numeric bindings constant and then deliberately change one.
+
+### What worked
+
+The offline install added the 40 packages. Its warning about an existing esbuild postinstall policy did not block Gate. [First observations](../sources/01-observations.txt) use the smaller original list. [Extended observations](../sources/02-observations.txt) come from the version in the ticket. The second x64 Gate test ran the VM and 4,627 generated function calls in the native mode. The result matched between engines. The disk experiment evaluated 35 radices times two radix flags and two matched float defaults without CTK numeric differences.
+
+### What didn't work
+
+`mkdir -p ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/ && tmux new-session -d -s 'ctk20-install' -c '/tmp/ctk-cl-020-readability' 'npm install --offline --no-audit --no-fund >ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/00-install.txt 2>&1'` reported `error connecting to /tmp/tmux-1000/default (Operation not permitted)`. The same command with tmux permission succeeded. An initial helper adaptation failed in the orchestration process with `Unable to store "o". Only plain serializable objects can be stored.` I initialized the missing per-worktree path variables before using it. An inspection of test files also reported `rg: ../../test/pretty.test.ts: No such file or directory (os error 2)`. The printing and format tests live in separate files. Piping the directory inventory through `head` ended with `ls: write error: Broken pipe` after the requested rows. For evidence I used confirmed absolute job paths.
+
+The Gate jobs were observational. `LAYOUT 32 10`, `COLLISION T` and `TOKEN invert nil bad ("a" "MiX" "A.b")` are pre-change failures of the language behavior despite the process exiting successfully.
+
+### What I learned
+
+The format field tests validated a conversion through JavaScript numbers. The complete Lisp route retained signed zero and the chosen finite extremes under matched settings. Unpaired controls changed the result on SBCL as well. Other SBCL divergences include reading the symbol 1E2 as a float at base two and reporting a loss of sharing with circle printing disabled. SBCL is useful independent evidence without dictating our exact bytes.
+
+### What was tricky to build
+
+Use a pathname relative to a private file provider in CTK and the matching working directory in SBCL. Read exactly one value and then EOF before destructuring it. Observe syntax in a dedicated file so subsequent tests cannot overwrite the evidence.
+
+### What warrants a second pair of eyes
+
+Confirm that the :INVERT example involves the complete package-qualified token. Distinguish ordinary escaping under the same readtable from the standard readtable requirement on readable output.
+
+### What should be done in the future
+
+Submit the design for review and reMarkable upload before edits to the compiler.
+
+### Code review instructions
+
+Read [the second log](../sources/02-observations.txt) alongside `char-trial`, `token-trial` and `graph-trial`. Repeat the linked command to obtain independent evidence. Gate names the local request r1 for each invocation, so the source tree identifiers in the client logs distinguish the runs.
+
+### Technical details
+
+```sh
+git worktree add -b ctk-cl/020-readability /tmp/ctk-cl-020-readability 8df03f6
+docmgr status --summary-only
+docmgr ticket create --ticket CTK-CL-020 --title 'Common Lisp readable external representations and lexical case' --topics frontend,testing && docmgr doc add --ticket CTK-CL-020 --doc-type design-doc --title 'Preserving Common Lisp values across the printer, files and reader' && docmgr doc add --ticket CTK-CL-020 --doc-type log --title 'Implementation diary'
+mkdir -p ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/ && tmux new-session -d -s 'ctk20-install' -c '/tmp/ctk-cl-020-readability' 'npm install --offline --no-audit --no-fund >ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/00-install.txt 2>&1'
+docmgr task add --ticket CTK-CL-020 --text 'Capture a shared VM, native and SBCL disk experiment using Gate and identify minimal counterexamples' && docmgr task add --ticket CTK-CL-020 --text 'Complete the HyperSpec assessment and intern guide for review and reMarkable' && docmgr task add --ticket CTK-CL-020 --text 'Keep escaped tokens intact across layout breaks without replaying Lisp writers' && docmgr task add --ticket CTK-CL-020 --text 'Adopt one scalar case policy for reader, printer, FORMAT and compiler clients' && docmgr task add --ticket CTK-CL-020 --text 'Exercise paired radix and float settings, escaped and mixed package symbols, arrays and shared objects on disk' && docmgr task add --ticket CTK-CL-020 --text 'Record both checking modes, both target hosts and chapter qualification results for the coordinator'
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-probe; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/d49dbd-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/01-observations.txt
+npm run -s gate -- link ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/gate/75-readability.ts && npm run -s gate -- plan test --base 8df03f6 --suites cl/readability-probe && CTK_THIRD_PARTY=/home/manuel/code/wesen/go-go-golems/_third_party npm run -s gate -- test --here --base 8df03f6 --no-supersede --suites cl/readability-probe; npm run -s gate -- unlink 75-readability.local.ts
+cp /home/manuel/.cache/ctk-gate/gated/local-jobs/c80c7b-j2/log ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/02-observations.txt
+docmgr task check --ticket CTK-CL-020 --id qlsf && docmgr changelog update --ticket CTK-CL-020 --entry 'Confirmed lost literal Space, case collisions and incorrectly qualified symbols in the pre-change VM and native compiler. Both matched numeric profiles passed.'
+docmgr doc relate --doc ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/log/01-implementation-diary.md --file-note 'ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md:Guide and implementation contracts' --file-note 'ttmp/2026/12/16/CTK-CL-020--common-lisp-readable-external-representations-and-lexical-case/sources/02-observations.txt:Unmodified baseline with char, package, graph and numeric observations'
+```

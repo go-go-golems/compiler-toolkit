@@ -1,0 +1,27 @@
+---
+Title: Common Lisp readable external representations and lexical case
+Ticket: CTK-CL-020
+Status: active
+Topics:
+    - frontend
+    - testing
+DocType: index
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Preserve character data across conditional pretty breaks and keep symbol lookup consistent across readtable modes and compiler clients."
+LastUpdated: 2026-12-16T03:24:38.100136312-05:00
+WhatFor: "Connect the CL-018 qualification evidence to fixes for source and file readback."
+WhenToUse: "Before changing case conversion, token printing or layout."
+---
+
+# Common Lisp readable external representations and lexical case
+
+[Implementation guide](design-doc/01-preserving-common-lisp-values-across-the-printer-files-and-reader.md) · [Diary](log/01-implementation-diary.md) · [Work list](tasks.md) · [Changes](changelog.md)
+
+This [roadmap](../../14/CTK-CL-ROADMAP--common-lisp-implementation-roadmap/index.md) follow-up extends [release qualification](../../15/CTK-CL-018--common-lisp-release-qualification/index.md) with end-to-end checks. Its unit of observation is a Lisp value after a complete write and read through an actual file. The control matrix records the surrounding readtable, numeric conventions and printing options.
+
+- [Run the disk experiment](scripts/01-round-trip.mjs) with [the shared Lisp source](scripts/01-round-trip.lisp) through [Gate](gate/75-readability.ts).
+- [Inspect pre-change observations](sources/02-observations.txt) for the VM, native compiler and SBCL.
+- Follow the implementation guide for the supported domain, review criteria and reproduction commands.

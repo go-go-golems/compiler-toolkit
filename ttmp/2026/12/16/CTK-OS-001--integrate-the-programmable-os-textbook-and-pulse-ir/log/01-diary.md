@@ -250,3 +250,69 @@ The LAN name failed on the tether. The scheduler itself was reachable. I switche
 ### Technical details
 
 - No change to the daemon socket, server deployment or machine budgets.
+
+## Step 5: Remove raw measurements and clone beside the executors
+
+The user approved trusting the same verified host public key under uu. After that, strict batch SSH and npm run -s gate -- hosts worked. The first checkpoint began sending two full exports. I stopped its two rsync senders and switched to remote Git clones for the cleaned tree.
+
+### Prompt Context
+
+**User prompts (verbatim)** "yes", "are you upoading them from this computer? what's so big ?", "how fast is the upload?" and "remove the benchmarks from the repo and commit. then use git to clone on the remote side, is the rsync an instruction from gate?"
+
+**Assistant interpretation** Remove the large compile-time dumps identified in the transfer, preserve the benchmarking programs and use Git on both hosts.
+
+**Inferred user intent** Reduce mobile traffic while testing the actual worktree.
+**Commit (code)** 2f4dd67 — Reach the gate server through Tailscale MagicDNS and document host verification. dbffe94 — Drop 340 MB of raw JS compile-time benchmark traces and retain their summaries.
+
+### What I did
+
+- Reused the trusted uu.local Ed25519 public key under uu after permission. Verified both hosts were up.
+- Inspected the staged export and sampled rsync byte counters over ten seconds. Stopped the two matching senders with SIGINT.
+- Removed the 14 JSON traces under CTK-JS-016, 017 and 018 compile-time directories. Verified a matching CSV for each. Added a scoped ignore rule. Original data remains in 2f4dd67.
+- Cloned HTTPS main on uu and bling with git clone --no-checkout --depth 1 --filter=blob:none --single-branch --branch main. Created a local increment with git bundle create /tmp/tmp.kIGcemfVZM/os.bundle ab414dc..refs/heads/ctk/os-001. Verified and fetched it in both clones and checked out ctk/os-001.
+- Compared full tree IDs, exported using git checkout-index --all with a temporary prefix on each host, checked the contents with git --work-tree="$stage" diff --quiet HEAD and published the complete directories by rename.
+
+### Why
+
+- tools/gate/src/cli.ts calls upload in tools/gate/src/deploy.ts. On a cache miss it runs rsync -a --mkpath for each executor. tools/gate/cache.ts materializes every tracked path. The inert ticket rule controls planning, not transport. Remote cloning avoids a full laptop transfer and a Git bundle avoids publishing an unpushed branch.
+
+### What worked
+
+- The original 458,802,828 tracked bytes included 429,077,151 under ttmp. The 14 files accounted for 339,922,094 bytes. The cleaned tree has 118,880,848 bytes. Each incremental Git bundle was 2,049,011 bytes.
+- Both clones reported dbffe9403e8a79a35abec6bd11c8312b94c1b669 and tree 508502eff8571a7ed043ccc9e5f83d3fee15b0aa. Both gate hosts reported "tree 508502eff8571a7e is there" before submission.
+
+### What didn't work
+
+- The first known_hosts approval timed out before execution. Copying the existing trusted public key under uu worked on retry.
+- npm run -s gate -- checkpoint --base ab414dc --suites test/os/textbook,test/os/pulse --detach was interrupted deliberately. "rsync error: received SIGINT, SIGTERM, or SIGHUP (code 20) at rsync.c(895) [sender=3.2.8]".
+- git -c core.sshCommand="ssh -o BatchMode=yes -o ConnectTimeout=8" ls-remote git@github.com:go-go-golems/compiler-toolkit.git refs/heads/main on uu gave "Permission denied (publickey)." HTTPS worked on both.
+- npm run -s gate -- plan checkpoint --base ab414dc --suites test/os/textbook,test/os/pulse,test/tools/gate in the sandbox gave "gate: spawnSync git EPERM". The authorized worktree run succeeded.
+- git --work-tree="$stage" diff-files --quiet exited nonzero on uu without a diagnostic. A content comparison against HEAD listed no changes and exited zero.
+
+### What I learned
+
+- The measured send rates were 288 and 223 kB/s. Full exports are expensive over a tether even for a two-workspace request.
+
+### What was tricky to build
+
+- The gate consumes a plain directory under the first 16 digits of the Git tree ID. Keep the clones separate and publish only after the full hash and checkout contents agree.
+
+### What warrants a second pair of eyes
+
+- This seeds a single tree. A future change, even a diary commit, produces a new tree ID. No gate transport code was changed.
+
+### What should be done in the future
+
+- Consider incremental Git transport for ordinary requests, preserving uncommitted inputs and explicitly declared ticket files.
+
+### Code review instructions
+
+- Inspect git diff --stat 2f4dd67 dbffe94 and the upload function. Run npm run gate -- wait r10531 for the shared verdict.
+
+### Technical details
+
+- Clones are in ~/ctk-os-001.4ue93n3r on uu and ~/ctk-os-001.lGjZ4mUw on bling. The remote server reported scheduler revision b24aba9e4bbc against local 6be1c63176d2.
+
+### Shared validation and input repair
+
+npm run -s gate -- checkpoint --base ab414dc --suites test/os/textbook,test/os/pulse,test/tools/gate --detach submitted r10531. npm run -s gate -- wait r10531 reported all four OS jobs passed on uu and bling. The gate's own suite failed with "test/tools/gate on uu: read outside its inputs: os". The workspace scanner now enumerates os/* but WORKSPACE_PACKAGES omitted its manifests. Commit 7f5c24b adds os/*/package.json to the existing declaration. Reuse the two clones with an incremental bundle from dbffe94.

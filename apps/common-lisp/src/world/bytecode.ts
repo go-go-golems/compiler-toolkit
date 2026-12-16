@@ -260,7 +260,7 @@ export function fromCore(core: CoreProgram) {
     .node('bytecode', ['core'], compileBytecode);
 }
 
-type Region = { base: number; outer?: Region } & (
+type Region = { start: number; base: number; outer?: Region } & (
   | { op: 'scope' | 'catch' | 'block' | 'tagbody' | 'pending' }
   | { op: 'protect'; pc: number; pending: Region }
 );
@@ -269,6 +269,22 @@ type Region = { base: number; outer?: Region } & (
  * destinations. A scope introduced at one program point has one Region object,
  * so joins can compare the complete stack of active regions by identity. */
 export function verifyBytecode(program: Bytecode): void {
+  walkBytecode(program);
+}
+
+/** State on entry. A declaration seeds targets even when a local instruction
+ * cannot be proved to transfer there. These are separate from normal edges. */
+export interface BytecodePoint {
+  depth: number;
+  region?: Region;
+  normal: number[];
+  targets: number[];
+}
+
+/** Visit each verified function in discovery order. The first predecessor of
+ * every non-entry point precedes it in the map. VM compilation needs only the
+ * verifier's working states and never materializes successor lists. */
+export function walkBytecode(program: Bytecode, visit?: (id: number, points: ReadonlyMap<number, BytecodePoint>) => void): void {
   const { bindings, functions, literals } = program;
   if (!functions.length) throw Error('bytecode has no entry function');
   // A nested function can transfer to a target declared by another function.
@@ -345,8 +361,14 @@ export function verifyBytecode(program: Bytecode): void {
 
     const work: number[] = [];
     const states = new Map<number, { depth: number; region?: Region }>();
-    function edge(to: number, depth: number, region?: Region) {
+    const points = visit && new Map<number, BytecodePoint>();
+    let point: BytecodePoint | undefined;
+    function edge(to: number, depth: number, region?: Region, target = false) {
       jump(to);
+      if (point) {
+        if (target) point.targets.push(to);
+        else point.normal.unshift(to); // fallthrough, if present, is added last
+      }
       const previous = states.get(to);
       if (previous) {
         check(previous.depth === depth, 'inconsistent packet depth at ' + to);
@@ -362,6 +384,10 @@ export function verifyBytecode(program: Bytecode): void {
       pc = work.pop()!;
       const op = code[pc];
       let { depth, region } = states.get(pc)!;
+      if (points) {
+        point = { depth, region, normal: [], targets: [] };
+        points.set(pc, point);
+      }
       function consume(count: number) {
         check(depth - count >= (region?.base ?? 0), 'packet stack underflow');
         depth -= count;
@@ -390,10 +416,10 @@ export function verifyBytecode(program: Bytecode): void {
         case 'scope': case 'catch': case 'block': case 'tagbody':
           if (op.op === 'catch') consume(1);
           if (op.op === 'block' || op.op === 'catch') {
-            edge(op.pc, depth + (op.context === 'discard' ? 0 : 1), region);
+            edge(op.pc, depth + (op.context === 'discard' ? 0 : 1), region, true);
           }
-          region = { op: op.op, base: depth, outer: region };
-          if (op.op === 'tagbody') for (const to of op.targets) edge(to, depth, region);
+          region = { op: op.op, start: pc, base: depth, outer: region };
+          if (op.op === 'tagbody') for (const to of op.targets) edge(to, depth, region, true);
           break;
         case 'leave':
           check(!!region && region.op !== 'protect' && region.op !== 'pending', 'unmatched leave');
@@ -403,9 +429,9 @@ export function verifyBytecode(program: Bytecode): void {
         case 'protect': {
           // A normal saved packet and a pending transfer enter the same
           // cleanup, both with the protected form's original stack depth.
-          const pending: Region = { op: 'pending', base: depth, outer: region };
-          edge(op.pc, depth, pending);
-          region = { op: 'protect', base: depth, outer: region, pending, pc: op.pc };
+          const pending: Region = { op: 'pending', start: pc, base: depth, outer: region };
+          edge(op.pc, depth, pending, true);
+          region = { op: 'protect', start: pc, base: depth, outer: region, pending, pc: op.pc };
           break;
         }
         case 'cleanup':
@@ -428,5 +454,6 @@ export function verifyBytecode(program: Bytecode): void {
       }
       edge(pc + 1, depth, region);
     }
+    if (points) visit!(owner, points);
   });
 }

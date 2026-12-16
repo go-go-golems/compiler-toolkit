@@ -114,7 +114,9 @@ export function installPathnames(w: World, machine: Machine, streams: Pick<Strea
     const dir = opt('DIRECTORY'), v = opt('VERSION');
     if (dir !== undefined) {
       const d = directory(dir, convert);
-      p.directory = d ? merge({ ...p, directory: d }, base).directory : null;
+      // MAKE-PATHNAME applies :DEFAULTS only to unsupplied components.
+      // A supplied relative directory stays relative until MERGE-PATHNAMES.
+      p.directory = d;
       if (d && d !== 'UNSPECIFIC' && d.parts.some((part, i) =>
         (marked(part, 'UP') || marked(part, 'BACK')) &&
         (i === 0 ? d.absolute : marked(d.parts[i - 1], 'WILD-INFERIORS'))))
